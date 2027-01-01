@@ -5,6 +5,7 @@ import { Ctx } from './context.ts'
 import { withSystem } from './db.ts'
 import { runAs } from './http.ts'
 import type { EventHandler, Schedule } from './module.ts'
+import { followsCloud, isInCharge } from './responsibility.ts'
 import type { Services } from './services.ts'
 
 const MAX_ATTEMPTS = 12
@@ -155,7 +156,8 @@ export class Worker {
 
   /** Which companies and branches this server works for. A connected venue server leaves company-wide work to the cloud. */
   async #responsibilities(): Promise<{ companyId: string; branches: string[]; runsCompanyWork: boolean }[]> {
-    const { db, config, nodeId } = this.#services
+    const { db } = this.#services
+    const linked = await followsCloud(this.#services)
     return withSystem(db, async (tx) => {
       const companies = await tx
         .selectFrom('identity.company')
@@ -168,18 +170,10 @@ export class Worker {
         .where('deletedAt', 'is', null)
         .where('status', '<>', 'closed')
         .execute()
-      const linked =
-        config.nodeKind === 'venue' &&
-        (await tx
-          .selectFrom('platform.syncPeer')
-          .select('id')
-          .where('kind', '=', 'cloud')
-          .where('revokedAt', 'is', null)
-          .executeTakeFirst()) !== undefined
       return companies.map(({ id }) => ({
         companyId: id,
         branches: branches
-          .filter((b) => b.companyId === id && (linked ? b.nodeId === nodeId : b.runMode === 'cloud'))
+          .filter((b) => b.companyId === id && isInCharge(b, this.#services, linked))
           .map((b) => b.id),
         runsCompanyWork: !linked,
       }))

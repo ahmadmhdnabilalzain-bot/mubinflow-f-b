@@ -102,6 +102,25 @@ begin
   return null;
 end $$;
 
+-- The row that already holds the unique values of this one. Only for plain indexes, without conditions or expressions.
+create function platform.find_twin(rel regclass, index_name text, data jsonb) returns uuid language plpgsql stable as $$
+declare
+  same text;
+  found_id uuid;
+begin
+  select string_agg(format('t.%1$I is not distinct from d.%1$I', a.attname), ' and ') into same
+    from pg_index i
+    join pg_class c on c.oid = i.indexrelid
+    join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey::smallint[])
+    where i.indrelid = rel and c.relname = index_name and i.indexprs is null and i.indpred is null;
+  if same is null then
+    return null;
+  end if;
+  execute format('select t.id from %1$s t, jsonb_populate_record(null::%1$s, $1) d where %2$s', rel, same)
+    into found_id using data;
+  return found_id;
+end $$;
+
 /*
  Applies one change from another server. Runs with the rights of the app, so tenant isolation holds.
 
@@ -109,6 +128,9 @@ end $$;
  unsent_after: our own changes after this log entry have not reached the other side. If it changed the same row without
  knowing ours, the losing version is kept for review.
  copying: also takes rows of the same version, which fills columns that did not exist here before an update.
+
+ The same thing created on both sides, such as a dish put into the same section twice: of the two rows, the one with the
+ smaller id stays, on every server. Only where nothing refers to the row. Otherwise it waits until a person decides.
 
  Returns applied, same, kept (ours was newer) or skipped (this server does not know the table).
 */
@@ -123,6 +145,8 @@ declare
   ours boolean;
   cols text;
   sets text;
+  violated text;
+  twin uuid;
   meta constant text[] := '{created_at,updated_at,row_version,row_node}';
 begin
   select * into reg from platform.table_registry where table_name = p_table;
@@ -182,8 +206,21 @@ begin
     end if;
   end if;
 
-  execute format('insert into %1$s (%2$s) select %2$s from jsonb_populate_record(null::%1$s, $1) on conflict (id) do update set %3$s',
-    rel, cols, sets) using p_data;
+  begin
+    execute format('insert into %1$s (%2$s) select %2$s from jsonb_populate_record(null::%1$s, $1) on conflict (id) do update set %3$s',
+      rel, cols, sets) using p_data;
+  exception when unique_violation then
+    get stacked diagnostics violated = constraint_name;
+    twin := platform.find_twin(rel, violated, p_data);
+    if twin is null or exists (select 1 from platform.sync_reference where parent_table = p_table) then
+      raise;
+    elsif twin < p_row then
+      return 'kept';
+    end if;
+    execute format('delete from %s where id = $1', rel) using twin;
+    execute format('insert into %1$s (%2$s) select %2$s from jsonb_populate_record(null::%1$s, $1) on conflict (id) do update set %3$s',
+      rel, cols, sets) using p_data;
+  end;
   return 'applied';
 end $$;
 

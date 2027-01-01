@@ -10,12 +10,19 @@ import { Badge, Button, Dialog, EmptyState, QueryView } from '@/shared/ui'
 
 const TONE = { info: 'info', warning: 'warn', critical: 'danger' } as const
 
-/** Alert "stock.low" is written in the stock texts as "notice.low", with its params filled in. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/
+
+/** Alert "stock.low" is written in the stock texts as "notice.low", with its params filled in. Moments read as dates. */
 function useNoticeText() {
   const { translate } = useI18n()
+  const format = useFormat()
   return (n: Notification) => {
     const [module = '', name = ''] = n.kind.split('.')
-    return translate(module, `notice.${name}`, n.params as Record<string, string | number>)
+    const params = Object.entries(n.params as Record<string, string | number>).map(([key, value]) => [
+      key,
+      typeof value === 'string' && MOMENT.test(value) ? format.dateTime(value) : value,
+    ])
+    return translate(module, `notice.${name}`, Object.fromEntries(params))
   }
 }
 

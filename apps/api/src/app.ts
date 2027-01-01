@@ -37,7 +37,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       config.logLevel === 'silent'
         ? false
         : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
-    trustProxy: true,
+    trustProxy: (_address, hop) => hop < config.proxies,
     bodyLimit: 2 * 1024 * 1024,
     genReqId: () => crypto.randomUUID(),
   })
@@ -57,6 +57,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
     gate: null,
+    guestUrl: () => config.publicUrl,
     nodeId,
   }
 

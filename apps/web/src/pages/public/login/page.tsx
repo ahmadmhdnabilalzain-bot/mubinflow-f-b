@@ -1,8 +1,8 @@
-import { identityApi } from '@mubinflow/contracts'
+import { identityApi, syncApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { rememberDevice } from '@/entities/session'
-import { useAction } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, SelectField, TextField, useErrorText } from '@/shared/ui'
 
@@ -28,12 +28,15 @@ export default function LoginPage() {
       }
     },
   })
+  const server = useApi(syncApi.link)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     login.mutate({
       body: { email, password, ...(code ? { code } : {}), ...(companyId ? { companyId } : {}) },
     })
   }
+  // A new computer in the venue: nobody can sign in before it knows the company.
+  if (server.data?.canLink || server.data?.state === 'copying') return <Navigate to="/connect" replace />
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">{t('login.title')}</h1>
@@ -85,12 +88,14 @@ export default function LoginPage() {
           {t('login.submit')}
         </Button>
       </form>
-      <p className="mt-8 text-ink-soft">
-        {t('login.new')}{' '}
-        <Link to="/sign-up" className="font-medium text-brand underline underline-offset-4">
-          {t('login.create')}
-        </Link>
-      </p>
+      {!server.data?.isVenueServer && (
+        <p className="mt-8 text-ink-soft">
+          {t('login.new')}{' '}
+          <Link to="/sign-up" className="font-medium text-brand underline underline-offset-4">
+            {t('login.create')}
+          </Link>
+        </p>
+      )}
       <p className="mt-3">
         <Link to="/device" className="font-medium text-brand underline underline-offset-4">
           {t('login.device')}

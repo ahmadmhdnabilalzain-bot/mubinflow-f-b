@@ -1,0 +1,147 @@
+import { type EventHandler, on } from '../../../platform/module.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { settleArrival } from './booking.ts'
+
+/** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
+const SEATED_AFTER_ORDER_MS = 60 * 60_000
+
+export const listeners: EventHandler[] = [
+  on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const arrived = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('status', '=', 'booked')
+      .where('startsAt', '>', ctx.now.toISOString())
+      .orderBy('id')
+      .execute()
+    for (const [branchId, rows] of Map.groupBy(arrived, (r) => r.branchId)) {
+      const branch = ctx.inBranch(branchId)
+      if (!(await runsThisBranch(branch))) continue
+      for (const { id } of rows) await settleArrival(branch, id)
+    }
+  }),
+
+  on('ordering.order_opened', 'reservations.table_in_use', async (ctx, event, meta) => {
+    if (event.tableIds.length === 0) return
+    await ctx.tx
+      .insertInto('reservations.occupancy')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId: event.orderId,
+        tableIds: event.tableIds,
+        covers: event.covers,
+        openedAt: meta.occurredAt,
+      })
+      .onConflict((c) => c.columns(['companyId', 'orderId']).doNothing())
+      .execute()
+    const party = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'tableIds'])
+      .where('branchId', '=', ctx.branch)
+      .where('status', 'in', ['arrived', 'seated'])
+      .where('orderId', 'is', null)
+      .orderBy('arrivedAt', 'desc')
+      .execute()
+    const mine = party.find((p) => p.tableIds.some((id) => event.tableIds.includes(id)))
+    if (mine) {
+      await ctx.tx
+        .updateTable('reservations.reservation')
+        .set({ orderId: event.orderId })
+        .where('id', '=', mine.id)
+        .execute()
+    }
+    await ctx.live('reservations')
+  }),
+
+  on('ordering.lines_sent', 'reservations.table_moved', async (ctx, event) => {
+    if (event.tableIds.length === 0) return
+    await ctx.tx
+      .updateTable('reservations.occupancy')
+      .set({ tableIds: event.tableIds })
+      .where('orderId', '=', event.orderId)
+      .execute()
+  }),
+
+  on('ordering.order_closed', 'reservations.table_freed', async (ctx, event, meta) => {
+    await ctx.tx
+      .insertInto('reservations.occupancy')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId: event.orderId,
+        tableIds: event.tableIds,
+        covers: event.covers,
+        openedAt: event.openedAt,
+        closedAt: meta.occurredAt,
+      })
+      .onConflict((c) =>
+        c
+          .columns(['companyId', 'orderId'])
+          .doUpdateSet({ closedAt: meta.occurredAt, tableIds: event.tableIds }),
+      )
+      .execute()
+    const seated = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'tableIds', 'orderId', 'seatedAt'])
+      .where('branchId', '=', ctx.branch)
+      .where('status', 'in', ['arrived', 'seated'])
+      .forUpdate()
+      .execute()
+    const latest = Date.parse(event.openedAt) + SEATED_AFTER_ORDER_MS
+    const gone = seated.filter(
+      (r) =>
+        r.orderId === event.orderId ||
+        (!r.orderId &&
+          r.seatedAt !== null &&
+          Date.parse(r.seatedAt) <= Math.min(latest, Date.parse(meta.occurredAt)) &&
+          r.tableIds.some((id) => event.tableIds.includes(id))),
+    )
+    if (gone.length > 0) {
+      await ctx.tx
+        .updateTable('reservations.reservation')
+        .set({ status: 'left', leftAt: meta.occurredAt })
+        .where(
+          'id',
+          'in',
+          gone.map((r) => r.id),
+        )
+        .execute()
+    }
+    await ctx.live('reservations')
+  }),
+
+  on('ordering.order_cancelled', 'reservations.order_dropped', async (ctx, event, meta) => {
+    await ctx.tx
+      .updateTable('reservations.occupancy')
+      .set({ closedAt: meta.occurredAt })
+      .where('orderId', '=', event.orderId)
+      .execute()
+    await ctx.tx
+      .updateTable('reservations.reservation')
+      .set({ orderId: null })
+      .where('orderId', '=', event.orderId)
+      .execute()
+    await ctx.live('reservations')
+  }),
+
+  on('guests.merged', 'reservations.guests_merged', async (ctx, event) => {
+    await ctx.tx
+      .updateTable('reservations.reservation')
+      .set({ guestId: event.intoId })
+      .where('guestId', '=', event.fromId)
+      .execute()
+  }),
+
+  on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
+    await ctx.tx
+      .updateTable('reservations.reservation')
+      .set({ guestId: null, name: '—', phone: null, notes: null, marketingConsent: false })
+      .where('guestId', '=', event.guestId)
+      .execute()
+  }),
+]

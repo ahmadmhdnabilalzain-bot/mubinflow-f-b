@@ -65,7 +65,10 @@ async function push(table: string, rows: Record<string, unknown>[], op: 'INSERT'
   return response
 }
 /** A stored row as it looks on the line. */
-async function rowOf(table: 'tax.invoice' | 'tax.invoice_line' | 'identity.app_user', of: TestCompany) {
+async function rowOf(
+  table: 'tax.invoice' | 'tax.invoice_line' | 'identity.app_user' | 'platform.counter',
+  of: TestCompany,
+) {
   const { rows } = await cloud.as(of, ({ tx }) =>
     sql<{
       row: Record<string, unknown>
@@ -150,6 +153,14 @@ describe('a venue server that misbehaves', () => {
     }
     expect((await push('tax.invoice', [late])).statusCode).toBe(200)
     expect(await invoiceNumbers(cloud, company)).toContain('B1-000007')
+
+    // The cloud goes on counting. A late counter must not turn the numbers back.
+    const numbers = [await sell(cloud, company, 100), await sell(cloud, company, 200)].map((i) => i.number)
+    const counter = await rowOf('platform.counter', company)
+    await push('platform.counter', [{ ...counter, branch_id: company.branchId, value: 0 }], 'UPDATE')
+    numbers.push((await sell(cloud, company, 300)).number)
+    expect(numbers.map((n) => n.slice(-1))).toEqual(['1', '2', '3'])
+    expect(new Set(numbers.map((n) => n.split('-')[0])).size).toBe(1)
 
     const branch = (await company.owner.call(identityApi.me)).branches.find((b) => b.id === company.branchId)
     expect(branch).toMatchObject({ runMode: 'cloud' })

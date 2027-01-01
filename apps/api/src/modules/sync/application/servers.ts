@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import type { BodyOf, SyncConflict, syncApi, VenueServer } from '@mubinflow/contracts'
+import type { BodyOf, SyncChange, SyncConflict, syncApi, VenueServer } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashToken } from '../../../platform/crypto.ts'
 import { AppError, conflict, notFound } from '../../../platform/errors.ts'
@@ -140,7 +140,26 @@ export async function listConflicts(ctx: Ctx): Promise<SyncConflict[]> {
     .orderBy('createdAt', 'desc')
     .limit(200)
     .execute()
-  return rows as SyncConflict[]
+  // Tried again with every exchange, so these solve themselves once one of the two is changed.
+  const duplicates = await ctx.tx
+    .selectFrom('platform.syncWaiting')
+    .select(['rowId', 'tableName', 'change', 'createdAt'])
+    .where('error', 'like', 'duplicate key%')
+    .orderBy('createdAt', 'desc')
+    .limit(200)
+    .execute()
+  return [
+    ...(rows as SyncConflict[]),
+    ...duplicates.map((d) => ({
+      id: d.rowId,
+      tableName: d.tableName,
+      rowId: d.rowId,
+      kept: null,
+      dropped: (d.change as unknown as SyncChange).data,
+      reason: 'duplicate' as const,
+      createdAt: d.createdAt,
+    })),
+  ]
 }
 
 export async function resolveConflict(ctx: Ctx, id: string): Promise<{ ok: true }> {

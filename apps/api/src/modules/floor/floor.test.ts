@@ -1,0 +1,178 @@
+import { floorApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { nextNames, placeInRows } from './domain/layout.ts'
+import { tableByQrToken } from './index.ts'
+
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+const HALL = { name: 'Hall', nameAr: 'الصالة', count: 12, seats: 4 }
+const OUTSIDE = { name: 'Terrace', nameAr: 'التراس', count: 6, seats: 2, outdoor: true, smoking: true }
+
+async function venue(): Promise<TestCompany> {
+  const company = await t.company()
+  await company.owner.call(floorApi.quickSetup, { body: { areas: [HALL, OUTSIDE] } })
+  return company
+}
+const codeOf = (url: string) => url.split('/t/')[1] ?? ''
+
+describe('naming and placing', () => {
+  it('continues the numbers that are already used, per kind', () => {
+    expect(nextNames(['1', '2', '7', 'B1', 'Window'], 'table', 2)).toEqual(['8', '9'])
+    expect(nextNames(['1', 'B1'], 'bar_seat', 2)).toEqual(['B2', 'B3'])
+  })
+
+  it('never puts a new table on top of another', () => {
+    const size = { width: 90, height: 90 }
+    const first = placeInRows(
+      [],
+      Array.from({ length: 8 }, () => size),
+    )
+    const second = placeInRows(
+      first.map((p) => ({ ...p, ...size })),
+      [size],
+    )
+    const all = [...first, ...second]
+    for (const [i, a] of all.entries())
+      for (const b of all.slice(i + 1))
+        expect(Math.abs(a.x - b.x) >= 90 || Math.abs(a.y - b.y) >= 90).toBe(true)
+  })
+})
+
+describe('setting up a floor', () => {
+  it('creates and names eighteen tables in one step, and a second hall is not made twice', async () => {
+    const company = await venue()
+    const tables = await company.owner.call(floorApi.listTables)
+    expect(tables.map((x) => x.name)).toEqual(Array.from({ length: 18 }, (_, i) => String(i + 1)))
+    expect(tables.at(-1)).toMatchObject({ areaName: 'Terrace', smoking: true, seats: 2 })
+    const again = await company.owner.call(floorApi.quickSetup, { body: { areas: [{ ...HALL, count: 2 }] } })
+    expect(again.areas).toHaveLength(2)
+    expect(again.tables).toHaveLength(20)
+  })
+
+  it('keeps joins two-way, forgets a removed table and refuses a used name', async () => {
+    const company = await venue()
+    const plan = await company.owner.call(floorApi.getPlan)
+    const [a, b] = plan.tables
+    if (!a || !b) throw new Error('no tables')
+    const body = { areaId: a.areaId, name: a.name, seats: 4, minSeats: 1, kind: a.kind, combinesWith: [b.id] }
+    await company.owner.call(floorApi.saveTable, { params: { id: a.id }, body })
+    const joined = await company.owner.call(floorApi.getPlan)
+    expect(joined.tables.find((x) => x.id === b.id)?.combinesWith).toEqual([a.id])
+    await expect(
+      company.owner.call(floorApi.saveTable, { params: { id: a.id }, body: { ...body, name: b.name } }),
+    ).rejects.toMatchObject({ code: 'table_name_taken' })
+    await company.owner.call(floorApi.removeTable, { params: { id: b.id } })
+    const after = await company.owner.call(floorApi.getPlan)
+    expect(after.tables.find((x) => x.id === a.id)?.combinesWith).toEqual([])
+    expect(after.tables).toHaveLength(17)
+  })
+
+  it('needs the permission, and never reaches another branch or company', async () => {
+    const company = await venue()
+    const rival = await venue()
+    const waiter = await t.person(company, 'waiter')
+    await expect(waiter.call(floorApi.listTables)).resolves.toHaveLength(18)
+    await expect(waiter.call(floorApi.quickSetup, { body: { areas: [HALL] } })).rejects.toMatchObject({
+      status: 403,
+    })
+    await expect(waiter.call(floorApi.qrCards)).rejects.toMatchObject({ status: 403 })
+    const theirs = (await rival.owner.call(floorApi.getPlan)).tables[0]
+    if (!theirs) throw new Error('no tables')
+    const id = theirs.id
+    await expect(company.owner.call(floorApi.removeTable, { params: { id } })).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(company.owner.call(floorApi.replaceCode, { params: { id } })).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(
+      company.owner.call(floorApi.saveLayout, { body: { tables: [{ ...theirs, x: 5 }] } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(
+      company.owner.call(floorApi.saveArea, { params: { id: theirs.areaId }, body: { name: 'Mine' } }),
+    ).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('table codes', () => {
+  it('finds company, branch and table without anyone signed in, and a replaced code dies', async () => {
+    const company = await venue()
+    const cards = await company.owner.call(floorApi.qrCards)
+    expect(new Set(cards.map((c) => c.url)).size).toBe(18)
+    const [card] = cards
+    if (!card) throw new Error('no card')
+    expect(card.url).toMatch(/^http.*\/t\/[A-Za-z0-9_-]{16}$/)
+    const services = t.app.services
+    await expect(tableByQrToken({ services }, codeOf(card.url))).resolves.toMatchObject({
+      companyId: company.companyId,
+      branchId: company.branchId,
+      tableId: card.tableId,
+      tableName: '1',
+    })
+    const fresh = await company.owner.call(floorApi.replaceCode, { params: { id: card.tableId } })
+    await expect(tableByQrToken({ services }, codeOf(card.url))).resolves.toBeNull()
+    await expect(tableByQrToken({ services }, codeOf(fresh.url))).resolves.toMatchObject({
+      tableId: card.tableId,
+    })
+    await company.owner.call(floorApi.removeTable, { params: { id: card.tableId } })
+    await expect(tableByQrToken({ services }, codeOf(fresh.url))).resolves.toBeNull()
+  })
+
+  it('does not let one company look up another company’s code from its own session', async () => {
+    const company = await venue()
+    const rival = await venue()
+    const [card] = await rival.owner.call(floorApi.qrCards)
+    await expect(t.as(company, (ctx) => tableByQrToken(ctx, codeOf(card?.url ?? '')))).resolves.toBeNull()
+    const seen = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('floor.diningTable').select('companyId').distinct().execute(),
+    )
+    expect(seen).toEqual([{ companyId: company.companyId }])
+  })
+})
+
+describe('waiter sections', () => {
+  it('gives a table to one section, assigns by day and shift and repeats the last plan', async () => {
+    const company = await venue()
+    const waiter = await t.person(company, 'waiter', { name: 'Sara' })
+    const tables = await company.owner.call(floorApi.listTables)
+    const ids = tables.map((x) => x.id)
+    const front = crypto.randomUUID()
+    const back = crypto.randomUUID()
+    await company.owner.call(floorApi.saveSection, {
+      params: { id: front },
+      body: { name: 'Front', tableIds: ids.slice(0, 4) },
+    })
+    await company.owner.call(floorApi.saveSection, {
+      params: { id: back },
+      body: { name: 'Back', tableIds: ids.slice(3, 6) },
+    })
+    const monday = { day: '2027-01-04', shift: 'evening' as const }
+    await company.owner.call(floorApi.assignSection, {
+      params: { id: front },
+      body: { ...monday, userId: waiter.userId },
+    })
+    const seen = await waiter.call(floorApi.getSections, { query: monday })
+    expect(seen.sections.find((s) => s.id === front)).toMatchObject({ userId: waiter.userId })
+    expect(seen.sections.find((s) => s.id === front)?.tableIds).toHaveLength(3)
+    expect(seen.staff.map((p) => p.name)).toEqual(['Sara'])
+
+    const next = { day: '2027-01-05', shift: 'evening' as const }
+    await expect(company.owner.call(floorApi.repeatSections, { body: next })).resolves.toEqual({ filled: 1 })
+    await expect(
+      waiter.call(floorApi.assignSection, { params: { id: back }, body: { ...next, userId: waiter.userId } }),
+    ).rejects.toMatchObject({ status: 403 })
+    const rival = await venue()
+    const stranger = await t.person(rival, 'waiter')
+    await expect(
+      company.owner.call(floorApi.assignSection, {
+        params: { id: back },
+        body: { ...next, userId: stranger.userId },
+      }),
+    ).rejects.toMatchObject({ status: 404 })
+  })
+})

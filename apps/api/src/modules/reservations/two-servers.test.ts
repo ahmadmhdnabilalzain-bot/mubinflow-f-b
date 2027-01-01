@@ -1,0 +1,105 @@
+import { reservationsApi as api, BookingRules, floorApi, identityApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client, type TestApp } from '../../../test/harness.ts'
+import { createTwoServers, until } from '../../../test/two-servers.ts'
+import { sendDueReminders } from './application/reminders.ts'
+import { manageLink } from './index.ts'
+
+const TOMORROW = '2027-01-02'
+
+let servers: Awaited<ReturnType<typeof createTwoServers>>
+/** The host stand, talking to the server in the venue. */
+let host: Client
+beforeAll(async () => {
+  servers = await createTwoServers()
+  const { company } = servers
+  await company.owner.call(floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] },
+  })
+  await company.owner.call(api.saveRules, { body: BookingRules.parse({ online: true, reminderHours: [24] }) })
+  await servers.connect()
+  const login = await servers.venue.anonymous().call(identityApi.login, {
+    body: { email: 'owner1@example.com', password: 'correct horse battery' },
+  })
+  if (login.next !== 'done') throw new Error('Sign-in did not finish')
+  host = new Client(servers.venue.app, { token: login.token, branchId: company.branchId })
+}, 30_000)
+afterAll(() => servers.close())
+
+const party = (time: string, name: string) => ({ date: TOMORROW, time, partySize: 2, name })
+const onThePage = (time: string, name: string, phone: string) =>
+  servers.cloud.anonymous().call(api.onlineBook, {
+    params: { branchId: servers.company.branchId },
+    body: { ...party(time, name), phone, language: 'en', requestKey: crypto.randomUUID() },
+  })
+const theDay = async () => (await host.call(api.day, { query: { date: TOMORROW } })).reservations
+const find = async (name: string) => (await theDay()).find((r) => r.name === name)
+const inCloud = (name: string) =>
+  servers.cloud.as(servers.company, (ctx) =>
+    ctx.tx
+      .selectFrom('reservations.reservation')
+      .selectAll()
+      .where('name', '=', name)
+      .executeTakeFirstOrThrow(),
+  )
+const announced = (t: TestApp) =>
+  t.as(servers.company, (ctx) =>
+    ctx.tx
+      .selectFrom('platform.event')
+      .select('id')
+      .where('type', '=', 'reservations.reminder_due')
+      .execute(),
+  )
+
+describe('bookings with a server in the venue', () => {
+  it('keeps every guest when both sides gave away the same table while the line was down', async () => {
+    await servers.unplug()
+    const onThePhone = await host.call(api.book, { body: party('20:00', 'Omar') })
+    await onThePage('20:00', 'Aisha', '0501111111')
+    // At lunch the venue fills both tables, and the page sells one of them again.
+    await host.call(api.book, { body: party('13:00', 'Lunch one') })
+    await host.call(api.book, { body: party('13:00', 'Lunch two') })
+    await onThePage('13:00', 'Maha', '0502222222')
+    expect((await inCloud('Aisha')).tableIds).toEqual(onThePhone.tableIds)
+
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('Aisha to get another table', async () => {
+      const [omar, aisha] = [await find('Omar'), await find('Aisha')]
+      return aisha?.tableIds.length === 1 && aisha.tableIds[0] !== omar?.tableIds[0]
+    })
+    await until('the host to hear about Maha', async () => (await find('Maha'))?.overbooked === true)
+    expect(await find('Maha')).toMatchObject({ status: 'booked', tableIds: [] })
+    const { items } = await host.call(identityApi.listNotifications, { query: {} })
+    expect(items.filter((n) => n.kind === 'reservations.no_table_left')).toMatchObject([
+      { severity: 'critical', params: { name: 'Maha', party: 2 }, link: `/host?date=${TOMORROW}` },
+    ])
+    await until('the cloud to know the new table', async () => {
+      const aisha = await find('Aisha')
+      return (await inCloud('Aisha')).tableIds[0] === aisha?.tableIds[0]
+    })
+  }, 30_000)
+
+  it('gives guests links that open in the cloud, also when the venue made the booking', async () => {
+    const booking = await find('Omar')
+    const link = await servers.venue.as(servers.company, (ctx) => manageLink(ctx, booking?.id ?? ''))
+    expect(link.startsWith(`${servers.cable.url}/book/manage/`)).toBe(true)
+    const token = link.split('/').at(-1) ?? ''
+    await expect(servers.cloud.anonymous().call(api.myBooking, { params: { token } })).resolves.toMatchObject(
+      { name: 'Omar' },
+    )
+    const cards = await host.call(floorApi.qrCards)
+    expect(cards.every((c) => c.url.startsWith(`${servers.cable.url}/t/`))).toBe(true)
+  })
+
+  it('sends reminders from the cloud without touching the booking, which the venue may be changing', async () => {
+    const before = await inCloud('Omar')
+    for (const t of [servers.cloud, servers.venue]) t.clock.set('2027-01-01T16:30:00Z')
+    const run = () => servers.cloud.as({ companyId: servers.company.companyId }, sendDueReminders)
+    await run()
+    await run()
+    const due = await announced(servers.cloud)
+    expect(due.length).toBeGreaterThanOrEqual(2)
+    expect(await inCloud('Omar')).toEqual(before)
+  })
+})
