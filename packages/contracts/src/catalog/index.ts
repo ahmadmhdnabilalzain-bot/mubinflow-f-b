@@ -16,6 +16,7 @@ import {
   ItemRow,
   MenuDetail,
   MenuInput,
+  MenuSectionInput,
   MenuSummary,
   OptionGroup,
   OptionGroupKind,
@@ -24,7 +25,6 @@ import {
   PriceRuleInput,
   PriceRuleRow,
   PrintableMenu,
-  SectionInput,
   SetAvailability,
   SoldBy,
 } from './manage.ts'
@@ -251,7 +251,7 @@ export const catalogApi = {
     summary: 'Add a section to a menu',
     access: 'catalog.manage_menu',
     params: IdParams,
-    body: SectionInput,
+    body: MenuSectionInput,
     response: z.object({ id: Id }),
   }),
   updateSection: endpoint({
@@ -260,7 +260,7 @@ export const catalogApi = {
     summary: 'Rename a section',
     access: 'catalog.manage_menu',
     params: IdParams,
-    body: SectionInput,
+    body: MenuSectionInput,
     response: Ok,
   }),
   deleteSection: endpoint({

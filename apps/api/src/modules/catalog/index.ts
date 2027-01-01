@@ -27,5 +27,5 @@ export const catalogModule: AppModule = {
       noteStock(ctx, payload, false, event.occurredAt),
     ),
   ],
-  schedules: [{ name: 'catalog.sold_out_ends', every: { minutes: 5 }, run: endExpired }],
+  schedules: [{ name: 'catalog.sold_out_ends', every: { minutes: 5 }, each: 'branch', run: endExpired }],
 }
