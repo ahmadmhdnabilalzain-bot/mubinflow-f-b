@@ -34,16 +34,20 @@ export default function MenuItemPage() {
   const isNew = itemId === 'new'
   const item = useApi(catalogApi.getItem, { params: { id: itemId }, enabled: !isNew })
   const groups = useApi(catalogApi.listGroups)
+  // The form keeps what it opened with. A refresh in the background must not throw away what is being typed,
+  // and saving over someone else's change is refused by the server.
+  const [opened, setOpened] = useState<ItemDetail | null>(null)
+  const [round, setRound] = useState(0)
+  if (item.data && !item.isFetching && opened?.id !== item.data.id) setOpened(item.data)
+  const reload = () => {
+    setOpened(null)
+    setRound(round + 1)
+  }
   if (item.error) return <ErrorState error={item.error} onRetry={() => item.refetch()} />
   if (groups.error) return <ErrorState error={groups.error} onRetry={() => groups.refetch()} />
-  if (!groups.data || (!isNew && (!item.data || item.isFetching))) return <Loading />
-  return (
-    <Editor
-      key={`${itemId}-${item.data?.version}`}
-      item={isNew ? null : (item.data ?? null)}
-      groups={groups.data}
-    />
-  )
+  const current = isNew || opened?.id !== itemId ? null : opened
+  if (!groups.data || (!isNew && !current)) return <Loading />
+  return <Editor key={`${itemId}-${round}`} item={current} groups={groups.data} onChanged={reload} />
 }
 
 type Values = (typeof ItemInput)['_input']
@@ -51,7 +55,15 @@ type Values = (typeof ItemInput)['_input']
 const textOrNull = { setValueAs: (v: string | null) => v?.trim() || null }
 const numberOrNull = { setValueAs: (v: unknown) => (v === '' || v === null ? null : Number(v)) }
 
-function Editor({ item, groups }: { item: ItemDetail | null; groups: OptionGroup[] }) {
+function Editor({
+  item,
+  groups,
+  onChanged,
+}: {
+  item: ItemDetail | null
+  groups: OptionGroup[]
+  onChanged: () => void
+}) {
   const t = useT('catalog')
   const localName = useLocalName()
   const toast = useToast()
@@ -119,7 +131,9 @@ function Editor({ item, groups }: { item: ItemDetail | null; groups: OptionGroup
     sectionId,
   })
   const submit = form.handleSubmit((body) =>
-    item ? update.mutate({ params: { id: item.id }, body }) : create.mutate({ body }),
+    item
+      ? update.mutate({ params: { id: item.id }, body }, { onSuccess: onChanged })
+      : create.mutate({ body }),
   )
   const error = create.error ?? update.error ?? copy.error ?? archive.error ?? restore.error
   const errorCount = Object.keys(form.formState.errors).length
@@ -155,7 +169,7 @@ function Editor({ item, groups }: { item: ItemDetail | null; groups: OptionGroup
                 variant="secondary"
                 icon={<Archive className="size-4" aria-hidden />}
                 busy={archive.isPending}
-                onClick={() => archive.mutate({ params: { id: item.id } })}
+                onClick={() => archive.mutate({ params: { id: item.id } }, { onSuccess: onChanged })}
               >
                 {t('items.archive')}
               </Button>
@@ -164,7 +178,7 @@ function Editor({ item, groups }: { item: ItemDetail | null; groups: OptionGroup
                 variant="secondary"
                 icon={<RotateCcw className="size-4" aria-hidden />}
                 busy={restore.isPending}
-                onClick={() => restore.mutate({ params: { id: item.id } })}
+                onClick={() => restore.mutate({ params: { id: item.id } }, { onSuccess: onChanged })}
               >
                 {t('items.restore')}
               </Button>

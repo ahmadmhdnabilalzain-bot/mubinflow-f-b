@@ -125,6 +125,10 @@ test('an owner builds a menu, is told what is missing and publishes it', async (
   await page.getByLabel('I have checked allergens, pork and alcohol').click()
   await page.getByRole('button', { name: 'Save item' }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
+  // The form starts again from what was saved, so a second change is accepted.
+  await page.getByLabel('Price (AED)').fill('42.00')
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByText('Someone else changed this')).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
