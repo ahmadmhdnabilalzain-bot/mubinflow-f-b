@@ -1,0 +1,74 @@
+import type { HostDay, ReservationReport, ReservationSource } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+import { invalid } from '../../../platform/errors.ts'
+import { toReservation } from '../infrastructure/mapping.ts'
+import { holdings, today } from './floor.ts'
+import { loadRules } from './rules.ts'
+
+export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
+  const current = await today(ctx)
+  const day = date ?? current
+  const rows = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '=', day)
+    .orderBy('startsAt')
+    .orderBy('id')
+    .execute()
+  const now = ctx.now.getTime()
+  const occupied: HostDay['occupied'] = []
+  if (day === current) {
+    const seated = new Set(rows.filter((r) => r.status === 'seated').map((r) => r.id))
+    for (const h of await holdings(ctx, now, now)) {
+      // Booked parties that are not here yet do not occupy a table.
+      if (h.reservationId && !seated.has(h.reservationId)) continue
+      for (const tableId of h.tableIds) {
+        occupied.push({ tableId, freeAt: new Date(h.end).toISOString(), reservationId: h.reservationId })
+      }
+    }
+  }
+  return {
+    date: day,
+    today: current,
+    now: ctx.now.toISOString(),
+    graceMinutes: (await loadRules(ctx)).graceMinutes,
+    reservations: rows.map(toReservation),
+    occupied,
+  }
+}
+
+const CAME = ['arrived', 'seated', 'left']
+
+export async function report(ctx: Ctx, range: { from: string; to: string }): Promise<ReservationReport> {
+  if (range.to < range.from) throw invalid('date_order', 'The last day comes before the first')
+  const rows = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', range.from)
+    .where('businessDay', '<=', range.to)
+    .orderBy('startsAt')
+    .orderBy('id')
+    .limit(20_000)
+    .execute()
+  const reservations = rows.map(toReservation)
+  const sum = (list: typeof reservations) => ({
+    bookings: list.length,
+    covers: list
+      .filter((r) => r.status === 'booked' || CAME.includes(r.status))
+      .reduce((total, r) => total + r.partySize, 0),
+    noShows: list.filter((r) => r.status === 'no_show').length,
+    cancelled: list.filter((r) => r.status === 'cancelled').length,
+  })
+  const booked = reservations.filter((r) => r.source !== 'walk_in')
+  const noShows = booked.filter((r) => r.status === 'no_show').length
+  const expected = noShows + booked.filter((r) => CAME.includes(r.status)).length
+  const sources = [...new Set(reservations.map((r) => r.source))].sort() as ReservationSource[]
+  return {
+    total: sum(reservations),
+    noShowRateBp: expected ? Math.round((noShows * 10_000) / expected) : 0,
+    bySource: sources.map((source) => ({ source, ...sum(reservations.filter((r) => r.source === source)) })),
+    reservations,
+  }
+}
