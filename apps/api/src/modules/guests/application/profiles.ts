@@ -1,10 +1,12 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import type { GuestInput, MarketingChannel } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { nameKey, searchText } from '../domain/names.ts'
 import { type Allergy, writeAllergies } from '../infrastructure/health.ts'
+import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
 
 /** The profile an id stands for today: a merged profile points on, an erased one is gone. */
@@ -49,10 +51,14 @@ export async function refreshSearch(ctx: Ctx, guestId: string): Promise<void> {
     .executeTakeFirstOrThrow()
   const gone = guest.erasedAt || guest.mergedInto
   const phones = (await phonesOf(ctx, [guestId])).get(guestId) ?? []
+  const search = gone ? '' : searchText({ ...guest, phones })
+  const key = gone ? '' : nameKey(guest.name)
+  // Only when it differs: rewriting the same would travel to the other server for nothing.
   await ctx.tx
     .updateTable('guests.guest')
-    .set({ search: gone ? '' : searchText({ ...guest, phones }), nameKey: gone ? '' : nameKey(guest.name) })
+    .set({ search, nameKey: key })
     .where('id', '=', guestId)
+    .where((eb) => eb.or([eb('search', '!=', search), eb('nameKey', '!=', key)]))
     .execute()
 }
 
@@ -88,20 +94,29 @@ async function setPhones(ctx: Ctx, guestId: string, numbers: string[]): Promise<
       throw conflict('phone_taken', `${number} belongs to another guest`, { phone: number })
     }
   }
-  await ctx.tx.deleteFrom('guests.phone').where('guestId', '=', guestId).execute()
-  if (numbers.length === 0) return
-  await ctx.tx
-    .insertInto('guests.phone')
-    .values(
-      numbers.map((number, position) => ({
-        id: ctx.newId(),
+  const have = await ctx.tx
+    .selectFrom('guests.phone')
+    .select(['id', 'number', 'position'])
+    .where('guestId', '=', guestId)
+    .execute()
+  for (const old of have.filter((p) => !numbers.includes(p.number))) {
+    await ctx.tx.deleteFrom('guests.phone').where('id', '=', old.id).execute()
+  }
+  for (const [position, number] of numbers.entries()) {
+    if (have.some((p) => p.number === number && p.position === position)) continue
+    // One row per number, with the same id on every server.
+    await ctx.tx
+      .insertInto('guests.phone')
+      .values({
+        id: stableId(ctx.companyId, number),
         companyId: ctx.companyId,
         guestId,
         number,
         position,
-      })),
-    )
-    .execute()
+      })
+      .onConflict((c) => c.columns(['companyId', 'number']).doUpdateSet({ guestId, position }))
+      .execute()
+  }
 }
 
 const columns = (input: GuestInput) => ({
@@ -120,29 +135,38 @@ const columns = (input: GuestInput) => ({
 
 /**
  * A number of four digits while there is room, then five and six. Random, so it does not show how many guests
- * there are or when someone joined.
+ * there are or when someone joined. Two servers that are apart can still draw the same one: see arrivals.
  */
-async function insertWithNumber(ctx: Ctx, id: string, values: ReturnType<typeof columns>, source: string) {
+export async function freeNumber(ctx: Ctx): Promise<number> {
   for (let digits = 4; digits <= 8; digits++) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const regularNumber = randomInt(10 ** (digits - 1), 10 ** digits)
-      const row = await ctx.tx
-        .insertInto('guests.guest')
-        .values({
-          id,
-          companyId: ctx.companyId,
-          regularNumber,
-          source,
-          unsubscribeToken: randomBytes(18).toString('base64url'),
-          ...values,
-        })
-        .onConflict((c) => c.columns(['companyId', 'regularNumber']).doNothing())
-        .returning('regularNumber')
+      await ctx.lock(`guests.number:${regularNumber}`)
+      const taken = await ctx.tx
+        .selectFrom('guests.guest')
+        .select('id')
+        .where('companyId', '=', ctx.companyId)
+        .where('regularNumber', '=', regularNumber)
         .executeTakeFirst()
-      if (row) return row.regularNumber
+      if (!taken) return regularNumber
     }
   }
   throw new Error('No free regular number')
+}
+
+/**
+ * A guest with a phone number gets an id made from it, so the same new person entered on two servers is one guest.
+ * If that id already belongs to somebody, who has since changed their number, a fresh one.
+ */
+async function newGuestId(ctx: Ctx, phone: string | undefined): Promise<string> {
+  if (phone) {
+    const { rows } = await sql<{ id: string; taken: boolean }>`
+      select s.id, exists (select 1 from guests.guest g where g.id = s.id) as taken
+      from (select ${stableId(ctx.companyId, phone)} as id) s`.execute(ctx.tx)
+    const [stable] = rows
+    if (stable && !stable.taken) return stable.id
+  }
+  return ctx.newId()
 }
 
 export async function createGuest(
@@ -151,10 +175,21 @@ export async function createGuest(
   source: string,
   options: { audit?: boolean } = {},
 ): Promise<{ id: string; regularNumber: string }> {
-  const id = ctx.newId()
   const numbers = readPhones(input.phones)
   await lockPhones(ctx, numbers)
-  const regularNumber = await insertWithNumber(ctx, id, columns(input), source)
+  const id = await newGuestId(ctx, numbers[0])
+  const regularNumber = await freeNumber(ctx)
+  await ctx.tx
+    .insertInto('guests.guest')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      regularNumber,
+      source,
+      unsubscribeToken: randomBytes(18).toString('base64url'),
+      ...columns(input),
+    })
+    .execute()
   await setPhones(ctx, id, numbers)
   await refreshSearch(ctx, id)
   await ctx.emit('guests.created', { guestId: id })

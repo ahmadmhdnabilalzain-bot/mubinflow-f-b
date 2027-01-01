@@ -123,7 +123,7 @@ async function recipientsOf(ctx: Ctx, campaign: CampaignRow) {
         language === 'ar' ? campaign.messageAr : campaign.messageEn,
         language,
         company.name,
-        `${ctx.services.config.publicUrl}/unsubscribe/${row.unsubscribeToken}`,
+        `${ctx.services.guestUrl()}/unsubscribe/${row.unsubscribeToken}`,
       ),
     }
   })

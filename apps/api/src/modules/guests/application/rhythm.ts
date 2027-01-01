@@ -8,6 +8,7 @@ import { listTables } from '../../floor/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { silenceOf, suggestFor } from '../domain/rhythm.ts'
 import { readAllergies } from '../infrastructure/health.ts'
+import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent } from './consent.ts'
 import { catchUpHabits, pausesBetween, rhythmSettings } from './habits.ts'
 import { phonesOf } from './profiles.ts'
@@ -44,7 +45,7 @@ export async function findMissingRegulars(ctx: Ctx): Promise<number> {
     const added = await ctx.tx
       .insertInto('guests.slip')
       .values({
-        id: ctx.newId(),
+        id: stableId('guests.slip', ctx.companyId, guest.id, silence.lastVisit),
         companyId: ctx.companyId,
         guestId: guest.id,
         branchId: guest.usualBranchId,

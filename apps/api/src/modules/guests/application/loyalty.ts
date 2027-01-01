@@ -13,6 +13,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { type EarnTerms, earned, expired, expiryDay, isBirthday, tierFor } from '../domain/loyalty.ts'
+import { stableId } from '../infrastructure/stable.ts'
 import { lockGuest, requireGuest } from './profiles.ts'
 
 /** The card that holds points. Every other card is a stamp reward. */
@@ -116,7 +117,7 @@ export async function addEntry(ctx: Ctx, entry: NewEntry): Promise<boolean> {
     .insertInto('guests.loyaltyEntry')
     .values({
       ...rest,
-      id: ctx.newId(),
+      id: stableId('guests.loyalty_entry', ctx.companyId, rest.sourceKey),
       companyId: ctx.companyId,
       cardId: card,
       at: ctx.now.toISOString(),

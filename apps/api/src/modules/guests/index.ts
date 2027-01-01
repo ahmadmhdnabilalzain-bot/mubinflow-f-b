@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
@@ -25,6 +26,9 @@ export const guestsModule: AppModule = {
   name: 'guests',
   routes: guestsRoutes,
   handlers: [
+    on('sync.rows_arrived', 'guests.work_out_arrivals', (ctx, { table, ids }) =>
+      rowsArrived(ctx, table, ids),
+    ),
     on('tax.invoice_issued', 'guests.habits_from_invoice', (ctx, invoice) => recordInvoice(ctx, invoice)),
     on('tax.credit_note_issued', 'guests.habits_from_credit_note', (ctx, note) =>
       recordCreditNote(ctx, note),
@@ -57,11 +61,13 @@ export const guestsModule: AppModule = {
       heardOfReservation(ctx, r, 'no_show', event.occurredAt),
     ),
   ],
+  // All decide for the whole company from every branch's records, so they run in the cloud only.
   schedules: [
     {
       name: 'guests.missing_regulars',
       // Late morning: after the night's sales, early enough to act the same day.
       every: { day: '09:10' },
+      each: 'company',
       run: async (ctx) => {
         await findMissingRegulars(ctx)
       },
@@ -69,16 +75,13 @@ export const guestsModule: AppModule = {
     {
       name: 'guests.daily',
       every: { day: '04:40' },
+      each: 'company',
       run: async (ctx) => {
         await catchUpHabits(ctx)
         await dailyLoyalty(ctx)
         await expireValue(ctx)
-        await ctx.tx
-          .deleteFrom('guests.publicHit')
-          .where('at', '<', new Date(ctx.now.getTime() - 2 * 86_400_000).toISOString())
-          .execute()
       },
     },
-    { name: 'guests.campaigns', every: { minutes: 10 }, run: prepareCampaigns },
+    { name: 'guests.campaigns', every: { minutes: 10 }, each: 'company', run: prepareCampaigns },
   ],
 }

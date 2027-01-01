@@ -20,16 +20,16 @@ export default function GuestCardsPage() {
       </div>
       <QueryView query={links}>
         {(items) => {
-          const code = items.find((l) => l.branchId === shown.id)?.code
-          if (!code) return null
+          const link = items.find((l) => l.branchId === shown.id)
+          if (!link) return null
           return (
             <div className="grid gap-6 sm:grid-cols-2">
               {(
                 [
-                  ['join', 'card.join', 'كن من زبائننا الدائمين', 'Become a regular'],
-                  ['rate', 'card.rate', 'كيف كانت زيارتكم؟', 'How was your visit?'],
+                  [link.joinUrl, 'card.join', 'كن من زبائننا الدائمين', 'Become a regular'],
+                  [link.rateUrl, 'card.rate', 'كيف كانت زيارتكم؟', 'How was your visit?'],
                 ] as const
-              ).map(([path, key, ar, en]) => (
+              ).map(([url, key, ar, en]) => (
                 <section
                   key={key}
                   className="grid justify-items-center gap-3 border border-black/30 p-6 text-center"
@@ -43,7 +43,7 @@ export default function GuestCardsPage() {
                   <img
                     className="size-52"
                     alt={t(key)}
-                    src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(`${window.location.origin}/${path}/${code}`))}`}
+                    src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url))}`}
                   />
                   <p className="text-sm">{t('card.scan')}</p>
                   <p className="text-sm font-medium">

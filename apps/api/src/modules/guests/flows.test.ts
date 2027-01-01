@@ -339,7 +339,7 @@ describe('the day', () => {
         ...order(gone.id, left),
         covers: 1,
         totalFils: 100,
-        openedAt: 'x',
+        openedAt: '2027-01-01T10:00:00Z',
       })
       await ctx.emit('ordering.order_opened', { ...order(gone.id, left), covers: 1 })
       await ctx.emit('reservations.booked', {

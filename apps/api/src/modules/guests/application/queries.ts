@@ -201,7 +201,7 @@ export async function getProfile(ctx: Ctx, id: string): Promise<GuestProfile> {
   const consents = await consentHistory(ctx, guest.id)
   const recent = await ctx.tx
     .selectFrom('guests.invoiceFact')
-    .select(['invoiceId', 'issuedAt', 'branchId', 'totalFils', 'lines'])
+    .select(['invoiceId', 'issuedAt', 'soldAtBranchId as branchId', 'totalFils', 'lines'])
     .where('guestId', '=', guest.id)
     .orderBy('issuedAt', 'desc')
     .limit(10)

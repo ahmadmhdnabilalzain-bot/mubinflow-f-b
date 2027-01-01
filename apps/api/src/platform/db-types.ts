@@ -435,7 +435,7 @@ export interface GuestsInvoiceFact {
   id: string
   companyId: string
   guestId: string
-  branchId: string
+  soldAtBranchId: string
   invoiceId: string
   orderId: string | null
   businessDay: string
@@ -517,17 +517,6 @@ export interface GuestsPresence {
   tableIds: Generated<string[]>
   since: string
   leftAt: string | null
-  createdAt: Generated<string>
-  updatedAt: Generated<string>
-  rowVersion: Generated<number>
-  rowNode: string | null
-}
-
-export interface GuestsPublicHit {
-  id: string
-  companyId: string
-  bucket: string
-  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1293,7 +1282,6 @@ export interface DB {
   'guests.loyaltyEntry': GuestsLoyaltyEntry
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
-  'guests.publicHit': GuestsPublicHit
   'guests.redemption': GuestsRedemption
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment

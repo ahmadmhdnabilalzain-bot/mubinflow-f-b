@@ -1,9 +1,10 @@
-import { createHmac, randomInt } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import { IssueValue, type ValueAccount } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { stableId } from '../infrastructure/stable.ts'
 import { requireGuest } from './profiles.ts'
 
 /** No 0, O, 1, I or L: codes are read out and typed. 30 symbols, 16 of them: about 78 bits. */
@@ -13,10 +14,9 @@ const newCode = () =>
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''),
   ).join('-')
 
+/** With the company's key, so every server of the company finds the same card. */
 const hashCode = (ctx: Ctx, code: string) =>
-  createHmac('sha256', ctx.services.config.secretKey)
-    .update(`${ctx.companyId}:${code.toUpperCase().replace(/[^A-Z0-9]/g, '')}`)
-    .digest('hex')
+  ctx.keyedHash(`guests.code:${code.toUpperCase().replace(/[^A-Z0-9]/g, '')}`)
 
 type Reason = 'issue' | 'spend' | 'refund' | 'expire' | 'adjust'
 interface Account {
@@ -36,7 +36,7 @@ async function addValue(
   await ctx.tx
     .insertInto('guests.valueEntry')
     .values({
-      id: ctx.newId(),
+      id: stableId('guests.value_entry', ctx.companyId, entry.sourceKey),
       companyId: ctx.companyId,
       accountId: account.id,
       ...entry,
@@ -72,7 +72,9 @@ async function lockedAccount(ctx: Ctx, by: { code: string } | { accountId: strin
     .select(['id', 'kind', 'guestId', 'expiresOn', 'label', 'menuItemIds'])
     .where('companyId', '=', ctx.companyId)
   query =
-    'code' in by ? query.where('codeHash', '=', hashCode(ctx, by.code)) : query.where('id', '=', by.accountId)
+    'code' in by
+      ? query.where('codeHash', '=', await hashCode(ctx, by.code))
+      : query.where('id', '=', by.accountId)
   const row = await query.forUpdate().executeTakeFirst()
   if (!row) throw invalid('code_unknown', 'No gift card or pass has this code')
   return row as Account
@@ -107,7 +109,7 @@ export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; 
     .values({
       ...account,
       companyId: ctx.companyId,
-      codeHash: hashCode(ctx, code),
+      codeHash: await hashCode(ctx, code),
       codeEnd: code.slice(-4),
       original: value.amount,
       paidFils,

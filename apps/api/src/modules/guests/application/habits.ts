@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { type CreditFact, habitsOf, type SaleFact, type SoldLine } from '../domain/habits.ts'
 import { type Pause, rhythmOf, yearlyPauses } from '../domain/rhythm.ts'
+import { stableId } from '../infrastructure/stable.ts'
 import { earnTerms, settleInvoice } from './loyalty.ts'
 import { lockGuest, resolveGuest } from './profiles.ts'
 
@@ -42,7 +43,7 @@ export async function factsOf(ctx: Ctx, guestId: string) {
     .select([
       'invoiceId',
       'orderId',
-      'branchId',
+      'soldAtBranchId as branchId',
       'businessDay',
       'issuedAt',
       'channel',
@@ -68,9 +69,9 @@ export async function factsOf(ctx: Ctx, guestId: string) {
 
 /**
  * Rebuilds a guest's habits from their invoices and notes a missing regular who came back.
- * The caller holds the guest's lock.
+ * The caller holds the guest's lock. With slips off, only the figures of this server are rebuilt.
  */
-export async function recalculate(ctx: Ctx, guestId: string): Promise<void> {
+export async function recalculate(ctx: Ctx, guestId: string, notes = { slips: true }): Promise<void> {
   const { sales, credits } = await factsOf(ctx, guestId)
   const { favourites, visitDays, channels, regular: _regular, ...habit } = habitsOf(sales, credits)
   const settings = await rhythmSettings(ctx)
@@ -93,22 +94,30 @@ export async function recalculate(ctx: Ctx, guestId: string): Promise<void> {
     .values({ id: ctx.newId(), companyId: ctx.companyId, guestId, ...values })
     .onConflict((c) => c.column('guestId').doUpdateSet(values))
     .execute()
+  if (notes.slips) await noteReturns(ctx, guestId, visitDays)
+  await ctx.live('guests', { id: guestId, branchId: null })
+}
+
+async function noteReturns(ctx: Ctx, guestId: string, visitDays: string[]): Promise<void> {
   const slips = await ctx.tx
     .selectFrom('guests.slip')
-    .select(['id', 'lastVisit', 'returnedOn'])
+    .select(['id', 'lastVisit', 'detectedOn', 'action', 'returnedOn'])
     .where('guestId', '=', guestId)
     .execute()
   for (const slip of slips) {
     const back = visitDays.find((day) => day > slip.lastVisit) ?? null
-    if (back !== slip.returnedOn) {
+    if (back === slip.returnedOn) continue
+    // A visit from before the alarm that was only learnt of now: they were never missing.
+    if (back !== null && back < slip.detectedOn && slip.action === null) {
+      await ctx.tx.deleteFrom('guests.slip').where('id', '=', slip.id).execute()
+    } else {
       await ctx.tx.updateTable('guests.slip').set({ returnedOn: back }).where('id', '=', slip.id).execute()
     }
   }
-  await ctx.live('guests', { id: guestId, branchId: null })
 }
 
 /** One lock per invoice, so the invoice and its credit note cannot pass each other unseen. */
-const lockInvoice = (ctx: Ctx, invoiceId: string) => ctx.lock(`guests.invoice:${invoiceId}`)
+export const lockInvoice = (ctx: Ctx, invoiceId: string) => ctx.lock(`guests.invoice:${invoiceId}`)
 
 export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise<void> {
   if (!invoice.guestId) return
@@ -141,10 +150,10 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
   await ctx.tx
     .insertInto('guests.invoiceFact')
     .values({
-      id: ctx.newId(),
+      id: stableId('guests.invoice_fact', ctx.companyId, invoice.id),
       companyId: ctx.companyId,
       guestId: guest.id,
-      branchId: invoice.branchId,
+      soldAtBranchId: invoice.branchId,
       invoiceId: invoice.id,
       orderId: invoice.orderId,
       businessDay: invoice.businessDay,
@@ -166,7 +175,7 @@ export async function recordCreditNote(ctx: Ctx, note: CreditNoteDocument): Prom
   await ctx.tx
     .insertInto('guests.creditFact')
     .values({
-      id: ctx.newId(),
+      id: stableId('guests.credit_fact', ctx.companyId, note.id),
       companyId: ctx.companyId,
       creditNoteId: note.id,
       invoiceId: note.invoiceId,

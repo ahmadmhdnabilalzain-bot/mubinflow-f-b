@@ -27,10 +27,11 @@ create table guests.guest (
   search text not null default '',
   unsubscribe_token text not null,
   merged_into uuid references guests.guest (id),
-  erased_at timestamptz,
-  unique (company_id, regular_number)
+  erased_at timestamptz
 );
 select platform.register_table('guests.guest', 'both');
+-- Not unique: two servers can draw the same number while apart. The cloud then renumbers the younger guest.
+create index on guests.guest (company_id, regular_number);
 create index on guests.guest (company_id, name_key);
 create index on guests.guest (company_id, lower(email)) where email is not null;
 create index on guests.guest (unsubscribe_token);
@@ -63,21 +64,25 @@ create table guests.consent (
 select platform.register_table('guests.consent', 'both', true);
 create index on guests.consent (guest_id, at);
 
--- Allergies are health data: kept apart and encrypted.
+-- Allergies are health data: kept apart and encrypted. One row per guest and allergen, so that additions made on two
+-- servers both survive. The id is the same everywhere for the same pair. Which allergen, and whether it was taken off
+-- again, is only inside the sealed text. Rows are removed only when a person is erased.
 create table guests.health (
   id uuid primary key,
   company_id uuid not null,
-  guest_id uuid not null unique references guests.guest (id),
+  guest_id uuid not null references guests.guest (id),
   sealed text not null
 );
 select platform.register_table('guests.health', 'both');
+create index on guests.health (guest_id);
 
 -- What this module needs to remember from each invoice and credit note. Habits are worked out from these alone.
 create table guests.invoice_fact (
   id uuid primary key,
   company_id uuid not null,
   guest_id uuid not null,
-  branch_id uuid not null,
+  -- Not named branch_id on purpose: a guest's history is shared, so every server gets the visits to every branch.
+  sold_at_branch_id uuid not null,
   invoice_id uuid not null,
   order_id uuid,
   business_day date not null,
@@ -90,7 +95,7 @@ create table guests.invoice_fact (
   terms jsonb not null,
   unique (company_id, invoice_id)
 );
-select platform.register_table('guests.invoice_fact', 'up');
+select platform.register_table('guests.invoice_fact', 'both');
 create index on guests.invoice_fact (guest_id);
 
 create table guests.credit_fact (
@@ -102,7 +107,7 @@ create table guests.credit_fact (
   lines jsonb not null,
   unique (company_id, credit_note_id)
 );
-select platform.register_table('guests.credit_fact', 'up');
+select platform.register_table('guests.credit_fact', 'both');
 create index on guests.credit_fact (invoice_id);
 
 -- Totals kept so a profile opens at once. Rebuilt from the facts at any time.
@@ -361,13 +366,3 @@ create table guests.join_link (
   code text not null unique
 );
 select platform.register_table('guests.join_link', 'both');
-
--- Counts what anonymous visitors send, to stop abuse.
-create table guests.public_hit (
-  id uuid primary key,
-  company_id uuid not null,
-  bucket text not null,
-  at timestamptz not null
-);
-select platform.register_table('guests.public_hit', 'none');
-create index on guests.public_hit (company_id, bucket, at);

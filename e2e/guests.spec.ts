@@ -51,7 +51,10 @@ test('a guest signs up from the table card, rates the visit and the manager answ
   await phone.getByLabel('Mobile number').fill('0501234567')
   await phone.getByRole('checkbox').click()
   await phone.getByRole('button', { name: 'Get my number' }).click()
-  const number = (await phone.getByTestId('regular-number').innerText()).trim()
+  await expect(phone.getByRole('heading', { name: 'Thank you' })).toBeVisible()
+  // The page never says the number: the till does, once the guest gives their phone number.
+  const { items } = await api(page.request, guestsApi.list, { query: {} })
+  const number = items.find((g) => g.name === 'Noor')?.regularNumber
   expect(number).toMatch(/^\d{4,}$/)
 
   await phone.goto(`/rate/${link?.code}`)

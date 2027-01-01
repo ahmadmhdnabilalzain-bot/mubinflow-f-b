@@ -34,10 +34,7 @@ export default function JoinPage() {
             </p>
             {join.data ? (
               <div className="grid justify-items-center gap-3 rounded-card border border-line bg-surface p-6 text-center">
-                <h1 className="font-medium">{t('join.done')}</h1>
-                <p className="text-6xl font-semibold num" data-testid="regular-number">
-                  {join.data.regularNumber}
-                </p>
+                <h1 className="text-2xl font-semibold">{t('join.done')}</h1>
                 <p className="text-ink-soft">{t('join.done_body')}</p>
               </div>
             ) : (

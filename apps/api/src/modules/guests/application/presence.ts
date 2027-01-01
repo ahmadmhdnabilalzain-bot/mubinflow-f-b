@@ -1,5 +1,6 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { stableId } from '../infrastructure/stable.ts'
 import { resolveGuest } from './profiles.ts'
 
 /** Who is in the house, told by ordering. Events can arrive in any order and more than once. */
@@ -18,7 +19,7 @@ export async function seenOnOrder(
   await ctx.tx
     .insertInto('guests.presence')
     .values({
-      id: ctx.newId(),
+      id: stableId('guests.presence', ctx.companyId, order.orderId),
       companyId: ctx.companyId,
       branchId: ctx.branch,
       orderId: order.orderId,
@@ -48,7 +49,7 @@ export async function heardOfReservation(
   await ctx.tx
     .insertInto('guests.expected')
     .values({
-      id: ctx.newId(),
+      id: stableId('guests.expected', ctx.companyId, reservation.reservationId),
       companyId: ctx.companyId,
       branchId: ctx.branch,
       reservationId: reservation.reservationId,

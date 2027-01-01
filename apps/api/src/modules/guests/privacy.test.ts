@@ -360,50 +360,55 @@ describe('the pages guests open themselves', () => {
   ) =>
     t.anonymous().call(guestsApi.join, { params: { code }, body: { name, phone, language: 'ar', channels } })
 
-  it('sign a guest up without telling whether the number was already known', async () => {
+  it('sign a guest up and answer the same way whether the number was known or not', async () => {
     const c = await t.company()
     const [link] = await c.owner.call(guestsApi.joinLinks)
     const code = link?.code ?? ''
+    expect(link?.joinUrl).toMatch(new RegExp(`^https?://.+/join/${code}$`))
     expect(await t.anonymous().call(guestsApi.joinInfo, { params: { code } })).toMatchObject({
       branch: 'Main',
     })
     const known = await add(c, 'Known', '0501110010')
-    await c.owner.call(guestsApi.setMarketing, { params: { id: known.id }, body: { channels: ['sms'] } })
-    await c.owner.call(guestsApi.setMarketing, { params: { id: known.id }, body: { channels: [] } })
+    const before = await c.owner.call(guestsApi.get, { params: { id: known.id } })
 
     const fresh = await join(code, '0501110011')
+    expect(fresh).toEqual({ ok: true })
     expect(await join(code, '0501110011')).toEqual(fresh)
-    const again = await join(code, '0501110010', ['sms', 'whatsapp'], 'Somebody else')
-    expect(Object.keys(again)).toEqual(Object.keys(fresh))
-    expect(again.regularNumber).toBe(known.regularNumber)
-    // The known profile keeps its name and its "no".
-    expect(await c.owner.call(guestsApi.get, { params: { id: known.id } })).toMatchObject({
-      name: 'Known',
-      marketing: ['whatsapp'],
+    // Somebody types another person's number: nothing is told and nothing is recorded for them.
+    expect(await join(code, '0501110010', ['sms', 'whatsapp'], 'Somebody else')).toEqual(fresh)
+    const after = await c.owner.call(guestsApi.get, { params: { id: known.id } })
+    expect(after).toMatchObject({ name: 'Known', marketing: [], consents: [] })
+    expect(after.consents).toEqual(before.consents)
+    const list = await c.owner.call(guestsApi.list, { query: {} })
+    expect(list.total).toBe(2)
+    const noor = await c.owner.call(guestsApi.get, {
+      params: { id: list.items.find((g) => g.name === 'Noor')?.id ?? '' },
     })
+    expect(noor.marketing).toEqual(['whatsapp'])
     await expect(join('wrong', '0501110012')).rejects.toMatchObject({ status: 404 })
   })
 
-  it('stop a flood from one visitor and ignore robots', async () => {
-    const c = await t.company()
-    const [link] = await c.owner.call(guestsApi.joinLinks)
-    const code = link?.code ?? ''
-    await t.anonymous().call(guestsApi.join, {
-      params: { code },
-      body: { name: 'Bot', phone: '0501110013', language: 'en', website: 'http://spam' },
-    })
-    expect((await c.owner.call(guestsApi.list, { query: {} })).total).toBe(0)
-    const results = []
-    for (let i = 0; i < 10; i++)
-      results.push(
-        await join(code, `05022200${10 + i}`).then(
-          () => 'ok',
-          (e) => e.code,
-        ),
-      )
-    expect(results.filter((r) => r === 'ok')).toHaveLength(8)
-    expect(results.at(-1)).toBe('too_many_requests')
-  })
+  it('stop a flood from one address and ignore robots', async () => {
+    // An app of its own, so nobody else has used up part of the hour.
+    const own = await createTestApp()
+    try {
+      const c = await own.company()
+      const [link] = await c.owner.call(guestsApi.joinLinks)
+      const code = link?.code ?? ''
+      const send = (phone: string, website = '') =>
+        own.anonymous().call(guestsApi.join, {
+          params: { code },
+          body: { name: 'Visitor', phone, language: 'en', website },
+        })
+      await send('0501110013', 'http://spam')
+      expect((await c.owner.call(guestsApi.list, { query: {} })).total).toBe(0)
+      for (let i = 0; i < 39; i++) await send(`05022200${10 + i}`)
+      await expect(send('0502220099')).rejects.toMatchObject({ status: 429, code: 'too_many_requests' })
+      expect((await c.owner.call(guestsApi.list, { query: {} })).total).toBe(39)
+    } finally {
+      await own.close()
+    }
+  }, 30_000)
 
   it('take a rating and raise a poor one at once', async () => {
     const c = await t.company()
