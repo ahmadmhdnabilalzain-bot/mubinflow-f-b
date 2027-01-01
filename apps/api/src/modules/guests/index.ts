@@ -1,7 +1,84 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import { prepareCampaigns } from './application/campaigns.ts'
+import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
+import { dailyLoyalty } from './application/loyalty.ts'
+import { heardOfReservation, seenOnOrder } from './application/presence.ts'
+import { findMissingRegulars } from './application/rhythm.ts'
+import { expireValue } from './application/value.ts'
+import { guestsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from guests. */
+export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
 export { guestForOrder } from './application/for-order.ts'
+export {
+  cancelRedemption,
+  loyaltyFor,
+  loyaltyLiability,
+  type Redemption,
+  redeem,
+} from './application/loyalty.ts'
 export { findOrCreateGuest } from './application/profiles.ts'
+export { lookupGuests } from './application/queries.ts'
+export { balance, giveBack, issue, spend } from './application/value.ts'
 
-export const guestsModule: AppModule = { name: 'guests' }
+export const guestsModule: AppModule = {
+  name: 'guests',
+  routes: guestsRoutes,
+  handlers: [
+    on('tax.invoice_issued', 'guests.habits_from_invoice', (ctx, invoice) => recordInvoice(ctx, invoice)),
+    on('tax.credit_note_issued', 'guests.habits_from_credit_note', (ctx, note) =>
+      recordCreditNote(ctx, note),
+    ),
+    on('ordering.order_opened', 'guests.arrived', (ctx, order, event) =>
+      seenOnOrder(ctx, order, { at: event.occurredAt, left: false }),
+    ),
+    on('ordering.guest_attached', 'guests.attached', (ctx, order, event) =>
+      seenOnOrder(ctx, order, { at: event.occurredAt, left: false }),
+    ),
+    on('ordering.order_closed', 'guests.left', (ctx, order, event) =>
+      seenOnOrder(ctx, order, { at: event.occurredAt, left: true }),
+    ),
+    on('ordering.order_cancelled', 'guests.order_cancelled', (ctx, order, event) =>
+      seenOnOrder(ctx, order, { at: event.occurredAt, left: true }),
+    ),
+    on('reservations.booked', 'guests.expect', (ctx, r, event) =>
+      heardOfReservation(ctx, r, 'booked', event.occurredAt),
+    ),
+    on('reservations.changed', 'guests.expect_changed', (ctx, r, event) =>
+      heardOfReservation(ctx, r, 'booked', event.occurredAt),
+    ),
+    on('reservations.arrived', 'guests.expect_arrived', (ctx, r, event) =>
+      heardOfReservation(ctx, r, 'arrived', event.occurredAt),
+    ),
+    on('reservations.cancelled', 'guests.expect_cancelled', (ctx, r, event) =>
+      heardOfReservation(ctx, r, 'cancelled', event.occurredAt),
+    ),
+    on('reservations.no_show', 'guests.expect_no_show', (ctx, r, event) =>
+      heardOfReservation(ctx, r, 'no_show', event.occurredAt),
+    ),
+  ],
+  schedules: [
+    {
+      name: 'guests.missing_regulars',
+      // Late morning: after the night's sales, early enough to act the same day.
+      every: { day: '09:10' },
+      run: async (ctx) => {
+        await findMissingRegulars(ctx)
+      },
+    },
+    {
+      name: 'guests.daily',
+      every: { day: '04:40' },
+      run: async (ctx) => {
+        await catchUpHabits(ctx)
+        await dailyLoyalty(ctx)
+        await expireValue(ctx)
+        await ctx.tx
+          .deleteFrom('guests.publicHit')
+          .where('at', '<', new Date(ctx.now.getTime() - 2 * 86_400_000).toISOString())
+          .execute()
+      },
+    },
+    { name: 'guests.campaigns', every: { minutes: 10 }, run: prepareCampaigns },
+  ],
+}

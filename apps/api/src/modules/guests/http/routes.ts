@@ -1,0 +1,167 @@
+import { guestsApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import {
+  campaignAudience,
+  cancelCampaign,
+  createCampaign,
+  listCampaigns,
+  saveMarketingSettings,
+} from '../application/campaigns.ts'
+import { addFeedback, handleFeedback, listFeedback } from '../application/feedback.ts'
+import { rhythmSettings, saveRhythmSettings } from '../application/habits.ts'
+import {
+  adjustLoyalty,
+  listRewards,
+  loyaltyFor,
+  loyaltyHistory,
+  loyaltyLiability,
+  loyaltySettings,
+  saveLoyaltySettings,
+  saveReward,
+} from '../application/loyalty.ts'
+import {
+  eraseGuest,
+  exportPerson,
+  findDuplicates,
+  mergeGuests,
+  mergePreview,
+} from '../application/privacy.ts'
+import {
+  createGuest,
+  requireGuest,
+  setAllergies,
+  setMarketing,
+  setStatus,
+  updateGuest,
+} from '../application/profiles.ts'
+import { guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
+import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
+import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
+import { countAudience, listSegments, narrowTo, saveSegment } from '../application/segments.ts'
+import { exportGuests, importGuests } from '../application/transfer.ts'
+import { balance, issue, listValue } from '../application/value.ts'
+
+const ok = { ok: true as const }
+
+export function guestsRoutes(implement: Implement): void {
+  implement(guestsApi.list, async (ctx, { query }) => {
+    const { segment, segmentId, q, cursor, ...rest } = query
+    const audience = segment ? { ready: segment } : segmentId ? { segmentId } : null
+    const narrow = audience ? await narrowTo(ctx, audience) : <T>(x: T) => x
+    return listGuests(ctx, { ...rest, ...(q ? { q } : {}), ...(cursor ? { cursor } : {}) }, narrow)
+  })
+  implement(guestsApi.lookup, (ctx, { query }) => lookupGuests(ctx, query.q))
+  implement(guestsApi.slipping, (ctx, { query }) => listSlipping(ctx, query.show))
+  implement(guestsApi.recordSlipAction, async (ctx, { params, body }) => {
+    await recordSlipAction(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.rhythmSettings, (ctx) => rhythmSettings(ctx))
+  implement(guestsApi.saveRhythmSettings, async (ctx, { body }) => {
+    await saveRhythmSettings(ctx, body)
+    return ok
+  })
+  implement(guestsApi.today, (ctx) => regularsToday(ctx))
+  implement(guestsApi.duplicates, (ctx) => findDuplicates(ctx))
+  implement(guestsApi.mergePreview, (ctx, { query }) => mergePreview(ctx, query))
+  implement(guestsApi.merge, async (ctx, { body }) => {
+    await mergeGuests(ctx, body)
+    return ok
+  })
+  implement(guestsApi.importRows, (ctx, { body }) => importGuests(ctx, body))
+  implement(guestsApi.exportList, (ctx) => exportGuests(ctx))
+  implement(guestsApi.joinLinks, (ctx) => joinLinks(ctx))
+
+  implement(guestsApi.loyaltySetup, async (ctx) => ({
+    settings: await loyaltySettings(ctx),
+    rewards: await listRewards(ctx),
+    liability: await loyaltyLiability(ctx),
+  }))
+  implement(guestsApi.saveLoyaltySettings, async (ctx, { body }) => {
+    await saveLoyaltySettings(ctx, body)
+    return ok
+  })
+  implement(guestsApi.saveReward, async (ctx, { params, body }) => {
+    await saveReward(ctx, params.id, body)
+    return ok
+  })
+
+  implement(guestsApi.listValue, (ctx, { query }) => listValue(ctx, query.guestId))
+  implement(guestsApi.issueValue, (ctx, { body }) => issue(ctx, body))
+  implement(guestsApi.checkValue, async (ctx, { body }) => {
+    const found = await balance(ctx, body)
+    return {
+      kind: found.kind,
+      balance: found.balance,
+      expiresOn: found.expiresOn,
+      expired: found.expired,
+      label: found.label,
+    }
+  })
+
+  implement(guestsApi.segments, (ctx) => listSegments(ctx))
+  implement(guestsApi.countSegment, (ctx, { body }) => countAudience(ctx, body))
+  implement(guestsApi.saveSegment, async (ctx, { params, body }) => {
+    await saveSegment(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.campaigns, (ctx) => listCampaigns(ctx))
+  implement(guestsApi.createCampaign, (ctx, { body }) => createCampaign(ctx, body))
+  implement(guestsApi.cancelCampaign, async (ctx, { params }) => {
+    await cancelCampaign(ctx, params.id)
+    return ok
+  })
+  implement(guestsApi.campaignAudience, (ctx, { params }) => campaignAudience(ctx, params.id))
+  implement(guestsApi.saveMarketingSettings, async (ctx, { body }) => {
+    await saveMarketingSettings(ctx, body)
+    return ok
+  })
+
+  implement(guestsApi.feedback, (ctx, { query }) => listFeedback(ctx, query.show))
+  implement(guestsApi.addFeedback, async (ctx, { body }) => {
+    await addFeedback(ctx, { ...body, source: 'staff' })
+    return ok
+  })
+  implement(guestsApi.handleFeedback, async (ctx, { params, body }) => {
+    await handleFeedback(ctx, params.id, body.note)
+    return ok
+  })
+
+  // Addresses with an id come after the fixed ones, so that "/guests/lookup" is never read as a guest.
+  implement(guestsApi.create, (ctx, { body }) => createGuest(ctx, body, 'staff'))
+  implement(guestsApi.get, (ctx, { params }) => getProfile(ctx, params.id))
+  implement(guestsApi.update, async (ctx, { params, body }) => {
+    await updateGuest(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.setAllergies, async (ctx, { params, body }) => {
+    await setAllergies(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.setMarketing, async (ctx, { params, body }) => {
+    await setMarketing(ctx, params.id, body.channels)
+    return ok
+  })
+  implement(guestsApi.setStatus, async (ctx, { params, body }) => {
+    await setStatus(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.loyalty, async (ctx, { params }) => {
+    const guest = await requireGuest(ctx, params.id)
+    return { state: await loyaltyFor(ctx, guest.id), history: await loyaltyHistory(ctx, guest.id) }
+  })
+  implement(guestsApi.adjustLoyalty, async (ctx, { params, body }) => {
+    await adjustLoyalty(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.privacyExport, (ctx, { params }) => exportPerson(ctx, params.id))
+  implement(guestsApi.erase, async (ctx, { params }) => {
+    await eraseGuest(ctx, params.id)
+    return ok
+  })
+
+  implement.public(guestsApi.joinInfo, (ctx, { params }) => joinInfo(ctx, params.code))
+  implement.public(guestsApi.join, (ctx, { params, body }) => join(ctx, params.code, body))
+  implement.public(guestsApi.guestFeedback, (ctx, { params, body }) => guestFeedback(ctx, params.code, body))
+  implement.public(guestsApi.unsubscribe, (ctx, { params }) => unsubscribe(ctx, params.token))
+}

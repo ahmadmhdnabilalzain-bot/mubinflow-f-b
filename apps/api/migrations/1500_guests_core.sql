@@ -125,7 +125,8 @@ create table guests.habit (
   lunch_visits integer not null default 0,
   usual_gap_days integer,
   regular boolean not null default false,
-  visit_days date[] not null default '{}',
+  -- Days as YYYY-MM-DD text: the driver reads text arrays as they are.
+  visit_days text[] not null default '{}',
   favourites jsonb not null default '[]',
   favourite_item_ids uuid[] not null default '{}',
   channels jsonb not null default '{}'
