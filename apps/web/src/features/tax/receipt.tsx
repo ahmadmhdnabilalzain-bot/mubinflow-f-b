@@ -1,0 +1,234 @@
+import { type ReceiptDocument, taxApi } from '@mubinflow/contracts'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useAction } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import ar from '@/shared/i18n/locales/tax/ar.json'
+import en from '@/shared/i18n/locales/tax/en.json'
+import { Button, PrintButton } from '@/shared/ui'
+
+type Key = keyof typeof en
+
+/** The paper always carries both languages, whatever language the screen is in. */
+const both = (key: Key) => ({ en: en[key], ar: (ar as Record<string, string>)[key] ?? en[key] })
+
+const aed = (fils: number) =>
+  (fils / 100).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const when = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Dubai',
+  }).format(new Date(iso))
+const percent = (bp: number) => `${bp / 100}%`
+
+function Pair({ k, value, strong }: { k: Key; value?: string | undefined; strong?: boolean }) {
+  const text = both(k)
+  return (
+    <div
+      className={
+        strong
+          ? 'flex items-baseline justify-between gap-2 text-[1.15em] font-bold'
+          : 'flex items-baseline justify-between gap-2'
+      }
+    >
+      <span>
+        {text.en} / <bdi lang="ar">{text.ar}</bdi>
+      </span>
+      {value !== undefined && <bdi className="num whitespace-nowrap">{value}</bdi>}
+    </div>
+  )
+}
+
+function titleKey(doc: ReceiptDocument): Key {
+  if (doc.type === 'credit_note') return doc.kind === 'receipt' ? 'doc.refund_receipt' : 'doc.credit_note'
+  return doc.kind === 'receipt' ? 'doc.receipt' : 'doc.tax_invoice'
+}
+
+export function Receipt({ doc }: { doc: ReceiptDocument }) {
+  const t = useT('tax')
+  const [search] = useSearchParams()
+  const narrow = search.get('size') === '80'
+  const title = both(titleKey(doc))
+  const [copy, setCopy] = useState(doc.copy)
+  const mark = useAction(taxApi.markPrinted)
+  const { mutate } = mark
+  useEffect(() => {
+    const printed = () => {
+      mutate({ params: { id: doc.id } })
+      setCopy(true)
+    }
+    window.addEventListener('afterprint', printed)
+    return () => window.removeEventListener('afterprint', printed)
+  }, [doc.id, mutate])
+  const { seller, buyer, totals, credit } = doc
+  return (
+    <main
+      className={
+        narrow
+          ? 'mx-auto w-[80mm] max-w-full p-2 text-[12px] text-black'
+          : 'mx-auto w-full max-w-[210mm] p-6 text-[14px] text-black'
+      }
+    >
+      <style>{narrow ? '@page { size: 80mm auto; margin: 3mm }' : '@page { size: A4; margin: 12mm }'}</style>
+      <div className="mb-4 flex gap-2" data-no-print>
+        <PrintButton />
+        <Button variant="quiet" onClick={() => window.close()}>
+          {t('common:close')}
+        </Button>
+      </div>
+      <header className="mb-3 text-center">
+        <h1 className="text-[1.5em] font-bold">
+          {title.en}
+          <bdi lang="ar" className="block">
+            {title.ar}
+          </bdi>
+        </h1>
+        {copy && (
+          <p className="font-bold">
+            {en['doc.copy']} / <bdi lang="ar">{ar['doc.copy']}</bdi>
+          </p>
+        )}
+        <p className="mt-2 font-semibold">{seller.legalName}</p>
+        {seller.legalNameAr && (
+          <p lang="ar" dir="rtl">
+            {seller.legalNameAr}
+          </p>
+        )}
+        <p>
+          {[seller.branchName, seller.address].filter(Boolean).join(', ')}, {seller.emirate}
+        </p>
+        {seller.addressAr && (
+          <p lang="ar" dir="rtl">
+            {seller.addressAr}
+          </p>
+        )}
+        {seller.phone && <p dir="ltr">{seller.phone}</p>}
+      </header>
+      <section className="grid gap-0.5 border-y border-black py-2">
+        {seller.trn && <Pair k="doc.trn" value={seller.trn} />}
+        {seller.tradeLicenceNo && <Pair k="doc.licence" value={seller.tradeLicenceNo} />}
+        <Pair k="doc.number" value={doc.number} />
+        <Pair k="doc.issued" value={when(doc.issuedAt)} />
+        {doc.supplyDate !== doc.businessDay && <Pair k="doc.supply_date" value={doc.supplyDate} />}
+        {doc.orderNumber && (
+          <Pair k="doc.order" value={[doc.orderNumber, doc.tableName].filter(Boolean).join(' · ')} />
+        )}
+        {doc.replacesNumber && <Pair k="doc.replaces" value={doc.replacesNumber} />}
+      </section>
+      {buyer && (
+        <section className="grid gap-0.5 border-b border-black py-2">
+          <Pair k="doc.buyer" value={buyer.name} />
+          {buyer.address && <Pair k="doc.address" value={buyer.address} />}
+          {buyer.trn && <Pair k="doc.buyer_trn" value={buyer.trn} />}
+        </section>
+      )}
+      {credit && (
+        <section className="grid gap-0.5 border-b border-black py-2">
+          <Pair
+            k="doc.original_invoice"
+            value={`${credit.invoiceNumber} · ${when(credit.invoiceIssuedAt)}`}
+          />
+          <Pair k="doc.original_total" value={aed(credit.originalTotalFils)} />
+          <Pair k="doc.corrected_total" value={aed(credit.correctedTotalFils)} />
+          <Pair k="doc.difference" value={aed(totals.totalFils)} />
+          <Pair k="doc.reason" value={credit.reason} />
+        </section>
+      )}
+      <table className="my-2 w-full border-collapse">
+        <thead>
+          <tr className="border-b border-black text-start align-bottom">
+            {(narrow
+              ? (['doc.item', 'doc.amount'] as const)
+              : (['doc.item', 'doc.qty', 'doc.price', 'doc.vat_column', 'doc.amount'] as const)
+            ).map((k, i) => (
+              <th
+                key={k}
+                scope="col"
+                className={i === 0 ? 'py-1 text-start font-semibold' : 'py-1 text-end font-semibold'}
+              >
+                {both(k).en}
+                <bdi lang="ar" className="block">
+                  {both(k).ar}
+                </bdi>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {doc.lines.map((line) => (
+            <tr key={line.lineId} className="border-b border-black/20 align-top">
+              <td className="py-1">
+                {narrow && `${line.qty / 1000} × `}
+                {line.name}
+                {line.nameAr && (
+                  <bdi lang="ar" className="block">
+                    {line.nameAr}
+                  </bdi>
+                )}
+                {line.options.map((o) => (
+                  <span key={`${o.optionId}${o.name}`} className="block ps-3">
+                    + {o.name}
+                  </span>
+                ))}
+                {line.discountFils > 0 && (
+                  <span className="block">
+                    {en['doc.discount']} <bdi lang="ar">{ar['doc.discount']}</bdi>{' '}
+                    <bdi>-{aed(line.discountFils)}</bdi>
+                  </span>
+                )}
+              </td>
+              {!narrow && (
+                <>
+                  <td className="py-1 text-end num">{line.qty / 1000}</td>
+                  <td className="py-1 text-end num">{aed(line.unitPriceFils)}</td>
+                  <td className="py-1 text-end num">
+                    <bdi>
+                      {line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · {aed(line.vatFils)}
+                    </bdi>
+                  </td>
+                </>
+              )}
+              <td className="py-1 text-end num">{aed(line.amountFils)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <section className="grid gap-0.5 border-t border-black pt-2">
+        {totals.discountFils > 0 && <Pair k="doc.discount" value={aed(totals.discountFils)} />}
+        <Pair k="doc.net" value={aed(totals.netFils)} />
+        {totals.serviceChargeFils !== 0 && (
+          <Pair k="doc.service_charge" value={aed(totals.serviceChargeFils)} />
+        )}
+        {totals.municipalityFeeFils !== 0 && <Pair k="doc.fee" value={aed(totals.municipalityFeeFils)} />}
+        {doc.kind !== 'receipt' &&
+          doc.vatBreakdown.map((v) => (
+            <div key={v.category} className="flex justify-between gap-2">
+              <span>
+                {en['doc.vat']} / <bdi lang="ar">{ar['doc.vat']}</bdi> <bdi>{percent(v.rateBp)}</bdi> (
+                {en['doc.on']} <bdi>{aed(v.taxableFils)}</bdi>)
+              </span>
+              <bdi className="num">{aed(v.vatFils)}</bdi>
+            </div>
+          ))}
+        {totals.roundingFils !== 0 && <Pair k="doc.rounding" value={aed(totals.roundingFils)} />}
+        <Pair k="doc.total" value={`AED ${aed(totals.totalFils)}`} strong />
+        {doc.payments.map((p, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two payments can be alike in every field
+          <Pair key={i} k={`doc.method_${p.method}` as Key} value={aed(p.amountFils)} />
+        ))}
+        {doc.payments.some((p) => p.tipFils > 0) && (
+          <Pair k="doc.tip" value={aed(doc.payments.reduce((s, p) => s + p.tipFils, 0))} />
+        )}
+      </section>
+      {doc.kind !== 'receipt' && (
+        <p className="mt-3 text-center">
+          {en['doc.currency_note']}
+          <bdi lang="ar" className="block">
+            {ar['doc.currency_note']}
+          </bdi>
+        </p>
+      )}
+    </main>
+  )
+}
