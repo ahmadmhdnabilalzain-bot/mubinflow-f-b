@@ -598,6 +598,19 @@ export interface PlatformTableRegistry {
   appendOnly: boolean
 }
 
+export interface TaxCashPayment {
+  id: string
+  companyId: string
+  sourceId: string
+  paymentId: string
+  date: string
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxCreditNote {
   id: string
   companyId: string
@@ -640,6 +653,30 @@ export interface TaxCreditNoteLine {
   rowNode: string | null
 }
 
+export interface TaxEinvoice {
+  id: string
+  companyId: string
+  branchId: string
+  documentType: 'invoice' | 'credit_note'
+  documentId: string
+  invoiceId: string
+  number: string
+  buyerName: string
+  totalFils: number
+  state: 'incomplete' | 'waiting' | 'sent' | 'accepted' | 'rejected' | 'failed'
+  problems: DefaultedJson
+  data: NullableJson
+  attempts: Generated<number>
+  nextAttemptAt: string
+  sentAt: string | null
+  dueBy: string
+  providerId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxFeeProfile {
   id: string
   companyId: string
@@ -652,6 +689,27 @@ export interface TaxFeeProfile {
   vatOnFee: Generated<boolean>
   priceBasis: Generated<'all_inclusive' | 'vat_inclusive' | 'exclusive'>
   note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxIncomingEinvoice {
+  id: string
+  companyId: string
+  providerId: string
+  supplierName: string
+  supplierTrn: string | null
+  number: string
+  date: string
+  netFils: number
+  vatFils: number
+  totalFils: number
+  data: Json
+  status: Generated<'new' | 'used'>
+  usedBy: string | null
+  receivedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -745,6 +803,52 @@ export interface TaxPrintLog {
   rowNode: string | null
 }
 
+export interface TaxPurchase {
+  id: string
+  companyId: string
+  branchId: string | null
+  sourceType: 'bill' | 'supplier_credit' | 'expense'
+  sourceId: string
+  number: string
+  date: string
+  party: string | null
+  netFils: number
+  vatFils: number
+  recoverableVatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxVatReturn {
+  id: string
+  companyId: string
+  periodFrom: string
+  periodTo: string
+  filedAt: string
+  filedBy: string | null
+  reference: string | null
+  snapshot: Json
+  netFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxVatReturnItem {
+  id: string
+  companyId: string
+  vatReturnId: string
+  sourceType: string
+  sourceId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DB {
   'catalog.availability': CatalogAvailability
   'catalog.comboChoice': CatalogComboChoice
@@ -785,11 +889,17 @@ export interface DB {
   'platform.syncConflict': PlatformSyncConflict
   'platform.syncPeer': PlatformSyncPeer
   'platform.tableRegistry': PlatformTableRegistry
+  'tax.cashPayment': TaxCashPayment
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine
+  'tax.einvoice': TaxEinvoice
   'tax.feeProfile': TaxFeeProfile
+  'tax.incomingEinvoice': TaxIncomingEinvoice
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries
   'tax.printLog': TaxPrintLog
+  'tax.purchase': TaxPurchase
+  'tax.vatReturn': TaxVatReturn
+  'tax.vatReturnItem': TaxVatReturnItem
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { Channel, Id, IsoDate, IsoDateTime } from '../shared/fields.ts'
+import { endpoint } from '../shared/endpoint.ts'
+import { Channel, Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
 import { ItemType, VatCategory } from '../shared/food.ts'
 
 /** Public contract of the tax module: endpoints, schemas and types. */
@@ -172,3 +173,457 @@ export const CreditNoteInput = z.object({
     .nullish(),
 })
 export type CreditNoteInput = z.infer<typeof CreditNoteInput>
+
+/** Everything printed on an invoice or credit note. The printer package draws receipts from this. */
+export const ReceiptDocument = z.object({
+  type: z.enum(['invoice', 'credit_note']),
+  id: Id,
+  number: z.string(),
+  /** receipt: the seller has no tax registration, so no VAT and no "Tax Invoice" title. */
+  kind: z.enum(['simplified', 'full', 'receipt']),
+  issuedAt: IsoDateTime,
+  businessDay: IsoDate,
+  /** Shown when it differs from the day of issue. */
+  supplyDate: IsoDate,
+  /** This document was printed before. */
+  copy: z.boolean(),
+  seller: z.object({
+    legalName: z.string(),
+    legalNameAr: z.string().nullable(),
+    branchName: z.string(),
+    branchNameAr: z.string().nullable(),
+    address: z.string().nullable(),
+    addressAr: z.string().nullable(),
+    emirate: z.string(),
+    phone: z.string().nullable(),
+    trn: z.string().nullable(),
+    tradeLicenceNo: z.string().nullable(),
+  }),
+  buyer: Buyer.nullable(),
+  orderNumber: z.string().nullable(),
+  tableName: z.string().nullable(),
+  lines: z.array(InvoiceLine),
+  totals: InvoiceTotals,
+  vatBreakdown: z.array(
+    z.object({ category: z.string(), rateBp: z.int(), taxableFils: z.int(), vatFils: z.int() }),
+  ),
+  serviceChargeBp: z.int(),
+  municipalityFeeBp: z.int(),
+  vatBp: z.int(),
+  priceBasis: FeeProfile.shape.priceBasis,
+  payments: z.array(z.object({ method: PaymentMethod, amountFils: z.int(), tipFils: z.int() })),
+  /** Only on credit notes: what the invoice was, what it is now, and why. */
+  credit: z
+    .object({
+      invoiceId: Id,
+      invoiceNumber: z.string(),
+      invoiceIssuedAt: IsoDateTime,
+      originalTotalFils: z.int(),
+      correctedTotalFils: z.int(),
+      reason: z.string(),
+    })
+    .nullable(),
+  /** Only on an invoice that replaces another: the number it replaces. */
+  replacesNumber: z.string().nullable(),
+})
+export type ReceiptDocument = z.infer<typeof ReceiptDocument>
+
+export const EINVOICE_STATES = ['incomplete', 'waiting', 'sent', 'accepted', 'rejected', 'failed'] as const
+export const EInvoiceState = z.enum(EINVOICE_STATES)
+export type EInvoiceState = z.infer<typeof EInvoiceState>
+
+export const InvoiceSummary = z.object({
+  id: Id,
+  number: z.string(),
+  kind: z.enum(['simplified', 'full', 'receipt']),
+  issuedAt: IsoDateTime,
+  businessDay: IsoDate,
+  channel: Channel,
+  tableName: z.string().nullable(),
+  orderNumber: z.string().nullable(),
+  buyerName: z.string().nullable(),
+  netFils: z.int(),
+  vatFils: z.int(),
+  totalFils: z.int(),
+  creditedFils: z.int(),
+  einvoice: EInvoiceState.nullable(),
+})
+export type InvoiceSummary = z.infer<typeof InvoiceSummary>
+
+export const InvoiceDetail = z.object({
+  invoice: InvoiceDocument,
+  creditNotes: z.array(CreditNoteDocument),
+  /** What can still be refunded, by lineId, in thousandths. */
+  left: z.record(z.string(), z.int()),
+  einvoice: EInvoiceState.nullable(),
+  replacedByNumber: z.string().nullable(),
+  /** More than 14 days since the sale: a company invoice is now late. */
+  late: z.boolean(),
+})
+export type InvoiceDetail = z.infer<typeof InvoiceDetail>
+
+export const FeeSettingsInput = z.object({
+  validFrom: IsoDate,
+  serviceChargeBp: z.int().min(0).max(2_500),
+  serviceChargeChannels: z.array(Channel),
+  municipalityFeeBp: z.int().min(0).max(2_500),
+  /** Unsettled in UAE law. Must be answered when there is a fee. */
+  feeOnServiceCharge: z.boolean().nullable(),
+  vatOnFee: z.boolean().nullable(),
+  priceBasis: z.enum(['all_inclusive', 'vat_inclusive']),
+  /** The owner read the warning that a service charge may not be allowed here. */
+  acceptServiceChargeWarning: z.boolean().default(false),
+  note: z.string().trim().max(500).nullish(),
+})
+export type FeeSettingsInput = z.infer<typeof FeeSettingsInput>
+
+export const FeeSettingsRow = z.object({
+  validFrom: IsoDate,
+  serviceChargeBp: z.int(),
+  serviceChargeChannels: z.array(Channel),
+  municipalityFeeBp: z.int(),
+  feeOnServiceCharge: z.boolean(),
+  vatOnFee: z.boolean(),
+  priceBasis: z.enum(['all_inclusive', 'vat_inclusive', 'exclusive']),
+  note: z.string().nullable(),
+})
+export type FeeSettingsRow = z.infer<typeof FeeSettingsRow>
+
+export const FeeSettings = z.object({
+  today: IsoDate,
+  vatRegistered: z.boolean(),
+  vatBp: z.int(),
+  /** Newest first. */
+  history: z.array(FeeSettingsRow),
+  current: FeeSettingsRow.nullable(),
+  /** The government fee the law probably asks of this branch. Null: none was found for this kind of venue. */
+  suggestion: z
+    .object({
+      key: z.string(),
+      rateBp: z.int().nullable(),
+      confidence: z.enum(['official', 'reported', 'unclear']),
+      source: z.string(),
+    })
+    .nullable(),
+  serviceChargeWarning: z.boolean(),
+})
+export type FeeSettings = z.infer<typeof FeeSettings>
+
+export const VAT_BOXES = [
+  '1a',
+  '1b',
+  '1c',
+  '1d',
+  '1e',
+  '1f',
+  '1g',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  '10',
+  '11',
+  '12',
+  '13',
+  '14',
+] as const
+export const VatBox = z.enum(VAT_BOXES)
+export type VatBox = z.infer<typeof VatBox>
+
+export const VatBoxRow = z.object({
+  box: VatBox,
+  amountFils: z.int(),
+  vatFils: z.int(),
+  /** Late documents of periods already filed, included in the two columns before. */
+  adjustmentFils: z.int(),
+})
+export type VatBoxRow = z.infer<typeof VatBoxRow>
+
+export const VatDocument = z.object({
+  box: VatBox,
+  sourceType: z.enum(['invoice', 'credit_note', 'bill', 'supplier_credit', 'expense']),
+  sourceId: Id,
+  number: z.string(),
+  date: IsoDate,
+  party: z.string().nullable(),
+  amountFils: z.int(),
+  vatFils: z.int(),
+  /** Belongs to a period that was already filed. */
+  late: z.boolean(),
+  /** Paid in cash above the legal limit: its VAT is left out until checked. */
+  blockedCash: z.boolean(),
+})
+export type VatDocument = z.infer<typeof VatDocument>
+
+const Period = z.object({ from: IsoDate, to: IsoDate })
+
+export const VatReturn = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  dueOn: IsoDate,
+  filed: z.object({ at: IsoDateTime, reference: z.string().nullable() }).nullable(),
+  boxes: z.array(VatBoxRow),
+  documents: z.array(VatDocument),
+})
+export type VatReturn = z.infer<typeof VatReturn>
+
+export const FeeStatement = z.object({
+  month: z.string(),
+  branchName: z.string(),
+  emirate: z.string(),
+  /** Which rule the fee comes from, for the authority's name. */
+  ruleKey: z.string().nullable(),
+  fileBy: IsoDate.nullable(),
+  days: z.array(
+    z.object({
+      day: IsoDate,
+      invoices: z.int(),
+      salesFils: z.int(),
+      serviceChargeFils: z.int(),
+      feeFils: z.int(),
+    }),
+  ),
+  totals: z.object({
+    invoices: z.int(),
+    salesFils: z.int(),
+    serviceChargeFils: z.int(),
+    feeFils: z.int(),
+  }),
+})
+export type FeeStatement = z.infer<typeof FeeStatement>
+
+export const EInvoiceRecord = z.object({
+  id: Id,
+  documentType: z.enum(['invoice', 'credit_note']),
+  documentId: Id,
+  invoiceId: Id,
+  number: z.string(),
+  buyerName: z.string(),
+  totalFils: z.int(),
+  state: EInvoiceState,
+  /** Codes of missing or wrong data, or the provider's own reasons. */
+  problems: z.array(z.object({ code: z.string(), detail: z.string().nullable() })),
+  attempts: z.int(),
+  sentAt: IsoDateTime.nullable(),
+  dueBy: IsoDate,
+  providerId: z.string().nullable(),
+})
+export type EInvoiceRecord = z.infer<typeof EInvoiceRecord>
+
+export const IncomingEInvoice = z.object({
+  id: Id,
+  supplierName: z.string(),
+  supplierTrn: z.string().nullable(),
+  number: z.string(),
+  date: IsoDate,
+  netFils: z.int(),
+  vatFils: z.int(),
+  totalFils: z.int(),
+  status: z.enum(['new', 'used']),
+  receivedAt: IsoDateTime,
+})
+export type IncomingEInvoice = z.infer<typeof IncomingEInvoice>
+
+export const EInvoiceSettings = z.object({
+  enabled: z.boolean(),
+  /** Who issued the trade licence, as printed on it. */
+  licenceAuthority: z.string().trim().max(120).nullable(),
+  /** Whether meals count as goods or services is open. The owner's accountant chooses. */
+  itemType: z.enum(['G', 'S']).nullable(),
+  /** HS code for goods, service code for services. */
+  itemCode: z.string().trim().max(20).nullable(),
+  /** When the accredited provider was appointed. */
+  providerAppointedOn: IsoDate.nullable(),
+})
+export type EInvoiceSettings = z.infer<typeof EInvoiceSettings>
+
+export const Readiness = z.object({
+  settings: EInvoiceSettings,
+  salesLast12MonthsFils: z.int(),
+  group: z.enum(['large', 'others']),
+  appointBy: IsoDate,
+  liveBy: IsoDate,
+  provider: z.string(),
+  checks: z.array(z.object({ key: z.string(), ok: z.boolean() })),
+})
+export type Readiness = z.infer<typeof Readiness>
+
+export const taxApi = {
+  listInvoices: endpoint({
+    method: 'GET',
+    path: '/tax/invoices',
+    summary: 'Invoices of this branch',
+    access: 'tax.view',
+    scope: 'branch',
+    query: Page.extend({
+      from: IsoDate.optional(),
+      to: IsoDate.optional(),
+      search: z.string().trim().max(100).optional(),
+      show: z.enum(['all', 'company', 'refunded']).default('all'),
+    }),
+    response: paged(InvoiceSummary),
+  }),
+  getInvoice: endpoint({
+    method: 'GET',
+    path: '/tax/invoices/:id',
+    summary: 'One invoice with its credit notes',
+    access: 'tax.view',
+    scope: 'branch',
+    params: IdParams,
+    response: InvoiceDetail,
+  }),
+  createCreditNote: endpoint({
+    method: 'POST',
+    path: '/tax/credit-notes',
+    summary: 'Refund all or part of an invoice',
+    access: 'tax.issue_credit_notes',
+    scope: 'branch',
+    approval: true,
+    body: CreditNoteInput,
+    response: CreditNoteDocument,
+  }),
+  reissueInvoice: endpoint({
+    method: 'POST',
+    path: '/tax/invoices/:id/reissue',
+    summary: 'Credit an invoice and issue it again with the right buyer',
+    access: 'tax.issue_credit_notes',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({ buyer: Buyer }),
+    response: InvoiceDocument,
+  }),
+  invoiceDocument: endpoint({
+    method: 'GET',
+    path: '/tax/invoices/:id/document',
+    summary: 'An invoice as it is printed',
+    access: 'tax.view',
+    scope: 'branch',
+    params: IdParams,
+    response: ReceiptDocument,
+  }),
+  creditNotePrint: endpoint({
+    method: 'GET',
+    path: '/tax/credit-notes/:id/document',
+    summary: 'A credit note as it is printed',
+    access: 'tax.view',
+    scope: 'branch',
+    params: IdParams,
+    response: ReceiptDocument,
+  }),
+  markPrinted: endpoint({
+    method: 'POST',
+    path: '/tax/documents/:id/printed',
+    summary: 'Note that a document was printed',
+    access: 'tax.view',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  feeSettings: endpoint({
+    method: 'GET',
+    path: '/tax/fee-settings',
+    summary: 'Service charge, fees and price basis of this branch',
+    access: 'tax.view',
+    scope: 'branch',
+    response: FeeSettings,
+  }),
+  saveFeeSettings: endpoint({
+    method: 'PUT',
+    path: '/tax/fee-settings',
+    summary: 'Change charges from a date on',
+    access: 'tax.manage_settings',
+    scope: 'branch',
+    body: FeeSettingsInput,
+    response: FeeSettings,
+  }),
+  vatReturn: endpoint({
+    method: 'GET',
+    path: '/tax/vat-return',
+    summary: 'The VAT return for a period',
+    access: 'tax.view',
+    query: Period,
+    response: VatReturn,
+  }),
+  listVatReturns: endpoint({
+    method: 'GET',
+    path: '/tax/vat-returns',
+    summary: 'Returns already filed',
+    access: 'tax.view',
+    response: z.array(z.object({ from: IsoDate, to: IsoDate, filedAt: IsoDateTime, netFils: z.int() })),
+  }),
+  fileVatReturn: endpoint({
+    method: 'POST',
+    path: '/tax/vat-returns',
+    summary: 'Mark a period as filed and lock it',
+    access: 'tax.file_returns',
+    body: Period.extend({ reference: z.string().trim().max(100).nullish() }),
+    response: VatReturn,
+  }),
+  feeStatement: endpoint({
+    method: 'GET',
+    path: '/tax/fee-statement',
+    summary: 'Municipality or tourism fee of one month',
+    access: 'tax.view',
+    scope: 'branch',
+    query: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
+    response: FeeStatement,
+  }),
+  readiness: endpoint({
+    method: 'GET',
+    path: '/tax/einvoicing/readiness',
+    summary: 'What is needed for e-invoicing',
+    access: 'tax.view',
+    response: Readiness,
+  }),
+  saveEInvoiceSettings: endpoint({
+    method: 'PUT',
+    path: '/tax/einvoicing/settings',
+    summary: 'Change e-invoicing settings',
+    access: 'tax.manage_einvoicing',
+    body: EInvoiceSettings,
+    response: Readiness,
+  }),
+  listEInvoices: endpoint({
+    method: 'GET',
+    path: '/tax/einvoices',
+    summary: 'E-invoices sent and waiting',
+    access: 'tax.manage_einvoicing',
+    query: Page.extend({ state: EInvoiceState.optional() }),
+    response: paged(EInvoiceRecord),
+  }),
+  retryEInvoice: endpoint({
+    method: 'POST',
+    path: '/tax/einvoices/:id/send',
+    summary: 'Check the data again and send now',
+    access: 'tax.manage_einvoicing',
+    params: IdParams,
+    response: EInvoiceRecord,
+  }),
+  listIncoming: endpoint({
+    method: 'GET',
+    path: '/tax/einvoices/incoming',
+    summary: 'E-invoices received from suppliers',
+    access: 'tax.manage_einvoicing',
+    response: z.array(IncomingEInvoice),
+  }),
+  checkIncoming: endpoint({
+    method: 'POST',
+    path: '/tax/einvoices/incoming/check',
+    summary: 'Ask the provider for new supplier e-invoices',
+    access: 'tax.manage_einvoicing',
+    response: z.object({ received: z.int() }),
+  }),
+  auditFile: endpoint({
+    method: 'GET',
+    path: '/tax/audit-file',
+    summary: 'Records for a tax audit',
+    access: 'tax.file_returns',
+    query: Period,
+    response: z.object({ fileName: z.string(), content: z.string(), documents: z.int() }),
+  }),
+}

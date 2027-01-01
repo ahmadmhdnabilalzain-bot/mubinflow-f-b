@@ -1,0 +1,90 @@
+import type { EventPayload } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+
+interface Purchase {
+  sourceType: 'bill' | 'supplier_credit' | 'expense'
+  sourceId: string
+  number: string
+  date: string
+  party: string | null
+  netFils: number
+  vatFils: number
+  recoverableVatFils: number
+}
+
+/** A handler may run twice: the source document is the key. */
+const record = (ctx: Ctx, purchase: Purchase) =>
+  ctx.tx
+    .insertInto('tax.purchase')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branchId, ...purchase })
+    .onConflict((c) => c.columns(['companyId', 'sourceType', 'sourceId']).doNothing())
+    .execute()
+
+export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
+  await record(ctx, {
+    sourceType: 'bill',
+    sourceId: bill.billId,
+    number: bill.number,
+    date: bill.date,
+    party: bill.supplierName,
+    netFils: bill.netFils,
+    vatFils: bill.vatFils,
+    recoverableVatFils: bill.recoverableVatFils,
+  })
+}
+
+export async function purchaseFromCredit(
+  ctx: Ctx,
+  credit: EventPayload<'purchasing.supplier_credit_posted'>,
+) {
+  const bill = credit.billId
+    ? await ctx.tx
+        .selectFrom('tax.purchase')
+        .select(['number', 'party', 'vatFils', 'recoverableVatFils'])
+        .where('sourceType', '=', 'bill')
+        .where('sourceId', '=', credit.billId)
+        .executeTakeFirst()
+    : null
+  // VAT that was never claimed is not given back.
+  const claimable = bill && bill.recoverableVatFils === 0 ? 0 : credit.vatFils
+  await record(ctx, {
+    sourceType: 'supplier_credit',
+    sourceId: credit.creditId,
+    number: bill?.number ?? '',
+    date: credit.date,
+    party: bill?.party ?? null,
+    netFils: -credit.netFils,
+    vatFils: -credit.vatFils,
+    recoverableVatFils: -claimable,
+  })
+}
+
+export async function purchaseFromExpense(ctx: Ctx, expense: EventPayload<'ledger.expense_recorded'>) {
+  await record(ctx, {
+    sourceType: 'expense',
+    sourceId: expense.sourceId,
+    number: expense.description.slice(0, 80),
+    date: expense.date,
+    party: expense.supplierName,
+    netFils: expense.netFils,
+    vatFils: expense.vatFils,
+    recoverableVatFils: expense.vatFils,
+  })
+  if (expense.paidInCashFils > 0) {
+    await cashPaid(ctx, expense.sourceId, expense.sourceId, expense.date, expense.paidInCashFils)
+  }
+}
+
+const cashPaid = (ctx: Ctx, sourceId: string, paymentId: string, date: string, amountFils: number) =>
+  ctx.tx
+    .insertInto('tax.cashPayment')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, sourceId, paymentId, date, amountFils })
+    .onConflict((c) => c.columns(['companyId', 'paymentId', 'sourceId']).doNothing())
+    .execute()
+
+export async function noteCashPayment(ctx: Ctx, payment: EventPayload<'ledger.supplier_paid'>) {
+  if (payment.method !== 'cash') return
+  for (const bill of payment.bills) {
+    await cashPaid(ctx, bill.billId, payment.paymentId, payment.date, bill.amountFils)
+  }
+}
