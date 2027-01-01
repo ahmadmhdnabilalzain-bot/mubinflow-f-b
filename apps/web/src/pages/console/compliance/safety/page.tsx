@@ -46,6 +46,10 @@ export default function SafetyRecordsPage() {
   const t = useT('compliance')
   const [tab, setTab] = useState('records')
   const { can } = useSession()
+  // Safety sheets are for those who handle the chemicals.
+  const chemicals = can('compliance.record')
+    ? [{ key: 'chemicals', label: t('chemicals.tab'), content: <ChemicalsTab /> }]
+    : []
   return (
     <>
       <PageHeader
@@ -69,7 +73,7 @@ export default function SafetyRecordsPage() {
           { key: 'records', label: t('records.tab'), content: <RecordsTab /> },
           { key: 'equipment', label: t('equipment.tab'), content: <EquipmentTab /> },
           { key: 'plans', label: t('plans.tab'), content: <PlansTab /> },
-          { key: 'chemicals', label: t('chemicals.tab'), content: <ChemicalsTab /> },
+          ...chemicals,
         ]}
       />
     </>
@@ -463,7 +467,7 @@ function EquipmentPanel({
                 </div>
               ))}
             </section>
-            {can('compliance.record') && (
+            {can('compliance.manage') && (
               <form
                 className="grid gap-3 rounded-card border border-line p-4"
                 onSubmit={(e) => {

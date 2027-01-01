@@ -312,7 +312,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
           </div>
         </form>
       )}
-      {recall && can('compliance.record') && (
+      {recall && can('compliance.manage') && (
         <form
           className="grid gap-3 rounded-card border border-line p-4"
           onSubmit={(e) => {
@@ -327,7 +327,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
             label={t('trace.what_done')}
             value={action}
             onChange={(e) => setAction(e.target.value as (typeof ACTIONS)[number])}
-            options={ACTIONS.filter((a) => a !== 'released' || can('compliance.manage')).map((a) => ({
+            options={ACTIONS.map((a) => ({
               value: a,
               label: t(`recall.${a}`),
             }))}

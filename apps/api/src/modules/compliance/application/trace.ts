@@ -5,7 +5,7 @@ import type { Selectable } from 'kysely'
 import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import type { DB } from '../../../platform/db-types.ts'
-import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { own, today } from './shared.ts'
 
@@ -304,6 +304,10 @@ export async function recallAction(ctx: Ctx, id: string, body: BodyOf<typeof com
   if (body.action === 'released') {
     if (!body.note) throw invalid('release_reason_needed', 'Say why it is safe to use again')
     const rows = await lotRows(ctx, batch)
+    // Releasing frees the lot everywhere, so it takes the right to do that in every branch that has it.
+    if (rows.some((r) => !can(ctx.actor, 'compliance.manage', r.branchId))) {
+      throw forbidden('compliance.manage')
+    }
     await ctx.tx
       .updateTable('compliance.recall')
       .set({ releasedAt: ctx.now.toISOString() })

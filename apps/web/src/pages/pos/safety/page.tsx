@@ -1,5 +1,5 @@
 import { type CheckKindKey, complianceApi, type Task, type Today } from '@mubinflow/contracts'
-import { ArrowLeft, Check, Clock, IdCard, Siren, Tag, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Check, Clock, FlaskConical, IdCard, Siren, Tag, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -7,6 +7,7 @@ import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialo
 import { useDegrees, useText } from '@/features/compliance/common'
 import { IdCheckDialog } from '@/features/compliance/id-check-dialog'
 import { ReportDialog } from '@/features/compliance/report-dialog'
+import { SheetsDialog } from '@/features/compliance/sheets-dialog'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -35,7 +36,7 @@ export default function SafetyPage() {
   const { branch } = useSession()
   const today = useApi(complianceApi.today, { live: ['compliance.checks'] })
   const [target, setTarget] = useState<CheckTarget | null>(null)
-  const [dialog, setDialog] = useState<'id' | 'incident' | null>(null)
+  const [dialog, setDialog] = useState<'id' | 'incident' | 'sheets' | null>(null)
   return (
     <div className="h-full overflow-y-auto bg-canvas">
       <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
@@ -76,6 +77,14 @@ export default function SafetyPage() {
           >
             {t('incident.report')}
           </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            icon={<FlaskConical className="size-5" aria-hidden />}
+            onClick={() => setDialog('sheets')}
+          >
+            {t('chemicals.sheets')}
+          </Button>
         </div>
       </header>
       <main className="mx-auto grid max-w-5xl gap-8 p-4">
@@ -85,6 +94,7 @@ export default function SafetyPage() {
         <CheckDialog target={target} today={today.data} onClose={() => setTarget(null)} />
       )}
       {dialog === 'id' && <IdCheckDialog onClose={() => setDialog(null)} />}
+      {dialog === 'sheets' && <SheetsDialog onClose={() => setDialog(null)} />}
       {dialog === 'incident' && <ReportDialog onClose={() => setDialog(null)} />}
     </div>
   )

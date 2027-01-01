@@ -127,6 +127,19 @@ describe('the list of licences', () => {
     expect(status.readiness.expired).toBe(1)
   })
 
+  it('only lets people of the company be responsible', async () => {
+    const c = await fresh()
+    const rival = await fresh()
+    const { id } = await itemOf(c, 'trade_licence_dxb')
+    const stranger = (await rival.owner.call(identityApi.me)).user.id
+    await expect(
+      c.owner.call(complianceApi.updateItem, {
+        params: { id },
+        body: { responsibleUserId: stranger, note: '', dismissedReason: '' },
+      }),
+    ).rejects.toMatchObject({ code: 'unknown_person' })
+  })
+
   it('adds a permit per person and refuses one the branch cannot have', async () => {
     const c = await fresh({ emirate: 'SHJ' })
     const addable = await c.owner.call(complianceApi.addable)
@@ -412,6 +425,12 @@ describe('traceability and recall', () => {
       body: { action: 'released', note: 'Lab result is clear' },
     })
     expect((await c.owner.call(complianceApi.batches, { query: {} })).some((b) => b.blocked)).toBe(false)
+    // One branch's manager cannot free a lot that other branches hold too.
+    await c.owner.call(complianceApi.blockBatch, { params, body: { reason: 'Again' } })
+    const local = await t.person(c, 'manager', { branchId: c.branchId })
+    await expect(
+      local.call(complianceApi.recallAction, { params, body: { action: 'released', note: 'fine' } }),
+    ).rejects.toMatchObject({ status: 403 })
     // A batch of another branch cannot be reached through this one.
     await expect(c.owner.call(complianceApi.batch, { params, branchId: other.id })).rejects.toMatchObject({
       status: 404,

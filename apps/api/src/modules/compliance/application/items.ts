@@ -297,6 +297,9 @@ export async function itemDetail(ctx: Ctx, id: string): Promise<ItemDetail> {
 
 export async function updateItem(ctx: Ctx, id: string, body: BodyOf<typeof complianceApi.updateItem>) {
   const row = await itemRow(ctx, id, true)
+  if (body.responsibleUserId && !(await listNames(ctx)).some((p) => p.id === body.responsibleUserId)) {
+    throw invalid('unknown_person', 'Choose a person who works here')
+  }
   const values = {
     responsibleUserId: body.responsibleUserId,
     note: body.note || null,
