@@ -1,5 +1,6 @@
 import type { HolidayYearView, Permission, PunchKind } from '@mubinflow/contracts'
 import { holidayYear } from '@mubinflow/uae-rules'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import type { LeaveSpan } from '../domain/leave.ts'
@@ -19,9 +20,25 @@ export function requireEverywhere(ctx: Ctx, permission: Permission): void {
 export const reaches = (allowed: Set<string> | null, staff: Pick<StaffRow, 'branchIds'>): boolean =>
   allowed === null || staff.branchIds.some((b) => allowed.has(b))
 
+/** Staff with their terms. A venue server holds no terms, so there they read as the defaults. */
+const staffRows = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('people.staff as s')
+    .leftJoin('people.staffTerms as t', 't.staffId', 's.id')
+    .selectAll('s')
+    .select((eb) => [
+      't.nationality',
+      eb.fn.coalesce('t.skilled', sql.lit(false)).as('skilled'),
+      eb.fn.coalesce('t.tipPoints', sql.lit(1)).as('tipPoints'),
+      eb.fn.coalesce('t.commissionBp', sql.lit(0)).as('commissionBp'),
+    ])
+
 export async function allStaff(ctx: Ctx): Promise<StaffRow[]> {
-  return ctx.tx.selectFrom('people.staff').selectAll().orderBy('name').orderBy('id').execute()
+  return staffRows(ctx).orderBy('s.name').orderBy('s.id').execute()
 }
+
+export const findStaff = (ctx: Ctx, id: string): Promise<StaffRow | undefined> =>
+  staffRows(ctx).where('s.id', '=', id).executeTakeFirst()
 
 export async function staffFor(ctx: Ctx, permission: Permission): Promise<StaffRow[]> {
   const allowed = branchesWith(ctx, permission)
@@ -30,7 +47,7 @@ export async function staffFor(ctx: Ctx, permission: Permission): Promise<StaffR
 
 /** One staff member, only when the person asking may see them under this permission. */
 export async function requireStaff(ctx: Ctx, id: string, permission: Permission): Promise<StaffRow> {
-  const row = await ctx.tx.selectFrom('people.staff').selectAll().where('id', '=', id).executeTakeFirst()
+  const row = await findStaff(ctx, id)
   if (!row || !reaches(branchesWith(ctx, permission), row)) throw notFound('Staff member')
   return row
 }
@@ -38,11 +55,7 @@ export async function requireStaff(ctx: Ctx, id: string, permission: Permission)
 /** The staff file of whoever is signed in. */
 export async function myStaff(ctx: Ctx): Promise<StaffRow | null> {
   if (ctx.actor.kind !== 'user' || !ctx.actor.id) return null
-  const row = await ctx.tx
-    .selectFrom('people.staff')
-    .selectAll()
-    .where('userId', '=', ctx.actor.id)
-    .executeTakeFirst()
+  const row = await staffRows(ctx).where('s.userId', '=', ctx.actor.id).executeTakeFirst()
   return row ?? null
 }
 
@@ -50,6 +63,16 @@ export async function requireMe(ctx: Ctx): Promise<StaffRow> {
   const me = await myStaff(ctx)
   if (!me) throw invalid('not_staff', 'Your sign-in is not linked to a staff file yet. Ask your manager.')
   return me
+}
+
+/** Opens sealed values, keeping the gaps where nothing is stored. */
+export async function unsealEach(
+  ctx: Ctx,
+  sealed: readonly (string | null | undefined)[],
+): Promise<(string | null)[]> {
+  const opened = await ctx.unseal(sealed.filter((s): s is string => !!s))
+  let next = 0
+  return sealed.map((s) => (s ? (opened[next++] ?? null) : null))
 }
 
 /** Nobody approves their own request, except the owner who has nobody above them. */

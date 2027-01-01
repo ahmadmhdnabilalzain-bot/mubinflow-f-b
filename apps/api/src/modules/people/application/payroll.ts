@@ -34,6 +34,7 @@ import {
   rateOn,
   unpaidDaysUntil,
   variableItems,
+  type WorkedDay,
   wageOf,
 } from '../domain/pay.ts'
 import { type Sharer, sharePool } from '../domain/share.ts'
@@ -50,6 +51,7 @@ import {
   requireEverywhere,
   requireStaff,
   staffFor,
+  unsealEach,
 } from './common.ts'
 import { payrollSettings } from './settings.ts'
 
@@ -59,6 +61,20 @@ export function dueOn(month: string): string {
   const day = wageDueRules(`${following}-01`).dueDay
   return `${following}-${String(day).padStart(2, '0')}`
 }
+
+/** Put right in a later month for an approved one. */
+interface Correction {
+  month: string
+  staffId: string
+  amountFils: number
+  minutes: number
+}
+
+const minutesIn = (worked: readonly WorkedDay[], month: string) =>
+  worked
+    .filter((w) => w.day.startsWith(month))
+    .flatMap((w) => w.segments)
+    .reduce((sum, [from, to]) => sum + to - from, 0)
 
 const lockPayroll = (ctx: Ctx) => ctx.lock('people.payroll')
 
@@ -274,16 +290,23 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
     .execute()
   const advances = (await advancesLeft(ctx)).filter((a) => a.leftFils > 0 && a.paidOn <= monthEnd(month))
 
-  // The month before, if it was approved: its provision, and whether attendance or leave changed since.
+  // Approved months shortly before this one: hours or leave that reached us since are put right here.
   const before = previousMonth(month)
-  const lastLines = await ctx.tx
+  const recent = [before, previousMonth(before), previousMonth(previousMonth(before))]
+  const approved = await ctx.tx
     .selectFrom('people.payrollLine as l')
     .innerJoin('people.payroll as p', 'p.id', 'l.payrollId')
-    .select(['l.staffId', 'l.provisionFils', 'l.variableFils'])
-    .where('p.month', '=', before)
+    .select(['p.month', 'l.staffId', 'l.provisionFils', 'l.variableFils', 'l.workedMinutes', 'l.corrections'])
+    .where('p.month', '<', month)
     .where('p.status', '<>', 'draft')
     .execute()
-  const lastFacts = lastLines.length ? await monthFacts(ctx, before, settings) : null
+  const settled = approved.flatMap((l) => l.corrections as Correction[])
+  const earlier = []
+  for (const closed of recent) {
+    const closedLines = approved.filter((l) => l.month === closed)
+    if (closedLines.length === 0) continue
+    earlier.push({ month: closed, lines: closedLines, facts: await monthFacts(ctx, closed, settings) })
+  }
 
   // Published shifts already past, with no punches and no leave.
   const today = localDate(ctx.now)
@@ -298,18 +321,34 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
 
   const warnings: PayWarning[] = []
   if (shared.unshared) warnings.push({ staffId: null, code: 'pool_not_shared' })
-  const lines: { person: StaffRow; result: LineResult }[] = []
+  const lines: {
+    person: StaffRow
+    result: LineResult
+    workedMinutes: number
+    corrections: Correction[]
+  }[] = []
   for (const person of staff) {
     const base = facts.input(person)
-    const previous = lastLines.find((l) => l.staffId === person.id)
-    let correctionFils = 0
-    if (previous && lastFacts) {
-      const now = variableItems(lastFacts.input(person) as LineInput).reduce(
-        (sum, i) => sum + i.amountFils,
-        0,
-      )
-      correctionFils = now - previous.variableFils
+    const previous = approved.find((l) => l.staffId === person.id && l.month === before)
+    const corrections: Correction[] = []
+    for (const closed of earlier) {
+      const line = closed.lines.find((l) => l.staffId === person.id)
+      if (!line) continue
+      const input = closed.facts.input(person) as LineInput
+      const done = settled.filter((c) => c.month === closed.month && c.staffId === person.id)
+      const amountFils =
+        variableItems(input).reduce((sum, i) => sum + i.amountFils, 0) -
+        line.variableFils -
+        done.reduce((sum, c) => sum + c.amountFils, 0)
+      const minutes =
+        minutesIn(input.worked, closed.month) -
+        line.workedMinutes -
+        done.reduce((sum, c) => sum + c.minutes, 0)
+      if (amountFils === 0 && minutes === 0) continue
+      corrections.push({ month: closed.month, staffId: person.id, amountFils, minutes })
+      warnings.push({ staffId: person.id, code: 'late_hours', month: closed.month, minutes })
     }
+    const correctionFils = corrections.reduce((sum, c) => sum + c.amountFils, 0)
     const leaving = !!person.endDate && person.endDate.startsWith(month)
     const leaveOwedMilli = leaving ? Math.max(0, await leaveOwed(ctx, person, person.endDate as string)) : 0
     const result = payLine({
@@ -346,7 +385,7 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
         .map((s) => s.day),
     ).size
     if (absent) warnings.push({ staffId: person.id, code: 'absent_days', days: absent })
-    lines.push({ person, result })
+    lines.push({ person, result, workedMinutes: minutesIn(base.worked, month), corrections })
   }
 
   const total = (pick: (r: (typeof lines)[number]['result']) => number) =>
@@ -372,12 +411,14 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
     await ctx.tx
       .insertInto('people.payrollLine')
       .values(
-        lines.map(({ person, result }) => ({
+        lines.map(({ person, result, workedMinutes, corrections }) => ({
+          workedMinutes,
+          corrections: json(corrections),
           id: ctx.newId(),
           companyId: ctx.companyId,
           payrollId: id,
           staffId: person.id,
-          branchId: person.homeBranchId,
+          costBranchId: person.homeBranchId,
           earnings: json(result.earnings),
           deductions: json(result.deductions),
           grossFils: result.grossFils,
@@ -544,7 +585,7 @@ export async function approvePayroll(ctx: Ctx, id: string, seenNetFils: number) 
   const branches = new Map<string | null, number>()
   let tipsFils = 0
   for (const line of lines) {
-    branches.set(line.branchId, (branches.get(line.branchId) ?? 0) + line.grossFils)
+    branches.set(line.costBranchId, (branches.get(line.costBranchId) ?? 0) + line.grossFils)
     tipsFils += (line.earnings as PayItem[])
       .filter((i) => i.kind === 'tips')
       .reduce((sum, i) => sum + i.amountFils, 0)
@@ -605,7 +646,16 @@ export async function makeWageFile(ctx: Ctx, id: string): Promise<WageFile> {
   const settings = await payrollSettings(ctx)
   const lines = await linesOf(ctx, id)
   const staff = await allStaff(ctx)
-  const banks = await ctx.tx.selectFrom('people.bank').selectAll().execute()
+  const banks = await Promise.all(
+    (await ctx.tx.selectFrom('people.bank').selectAll().execute()).map(async (b) => {
+      const [labourPersonId, iban, salaryCardNo] = await unsealEach(ctx, [
+        b.labourPersonIdSealed,
+        b.ibanSealed,
+        b.salaryCardSealed,
+      ])
+      return { staffId: b.staffId, routingCode: b.routingCode, labourPersonId, iban, salaryCardNo }
+    }),
+  )
   const fixed = new Set<ItemKind>([
     'basic',
     'housing',

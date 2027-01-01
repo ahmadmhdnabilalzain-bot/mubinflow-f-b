@@ -606,5 +606,6 @@
   "validation.after_from": "Must be on or after the first day.",
   "validation.time": "Enter a time.",
   "staff.nothing": "Nothing right now.",
-  "leave.dates": "Dates"
+  "leave.dates": "Dates",
+  "paywarn.late_hours": "Hours or leave for {{month}} changed after it was approved ({{hours}}). Any difference in pay is in this month."
 }

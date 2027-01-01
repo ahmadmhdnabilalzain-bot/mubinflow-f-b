@@ -3,7 +3,12 @@ import type { Selectable } from 'kysely'
 import type { PeopleShift, PeopleStaff } from '../../../platform/db-types.ts'
 import { shiftMinutes } from '../domain/time.ts'
 
-export type StaffRow = Selectable<PeopleStaff>
+export type StaffRow = Selectable<PeopleStaff> & {
+  nationality: string | null
+  skilled: boolean
+  tipPoints: number
+  commissionBp: number
+}
 export type ShiftRow = Selectable<PeopleShift>
 
 export const toPerson = (r: StaffRow): Person => ({

@@ -3,7 +3,7 @@ import { ArrowLeft, FileText, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
-import { today, useMonthName } from '@/features/people/common'
+import { today, useDuration, useMonthName } from '@/features/people/common'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -36,6 +36,7 @@ function View({ data, onBack }: { data: Payroll; onBack: () => void }) {
   const format = useFormat()
   const localName = useLocalName()
   const monthName = useMonthName()
+  const duration = useDuration()
   const toast = useToast()
   const errorText = useErrorText('people')
   const { can } = useSession()
@@ -200,11 +201,15 @@ function View({ data, onBack }: { data: Payroll; onBack: () => void }) {
               {data.warnings.map((w) => {
                 const line = data.lines.find((l) => l.staffId === w.staffId)
                 return (
-                  <li key={`${w.staffId}${w.code}`} className="flex items-start gap-2">
+                  <li key={`${w.staffId}${w.code}${w.month ?? ''}`} className="flex items-start gap-2">
                     <TriangleAlert className="mt-1 size-4 shrink-0 text-warn" aria-hidden />
                     <span>
                       {line && <strong>{localName(line)}: </strong>}
-                      {t(`paywarn.${w.code}`, { days: w.days ?? 0 })}
+                      {t(`paywarn.${w.code}`, {
+                        days: w.days ?? 0,
+                        month: w.month ? monthName(w.month) : '',
+                        hours: duration(Math.abs(w.minutes ?? 0)),
+                      })}
                     </span>
                   </li>
                 )

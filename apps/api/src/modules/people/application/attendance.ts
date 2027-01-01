@@ -10,11 +10,21 @@ import type {
 import { addDays, businessDay, localDate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { getBranch } from '../../identity/index.ts'
+import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
+import { getBranch, listBranches } from '../../identity/index.ts'
 import { allowedNext, distanceMetres, workOfDay } from '../domain/attendance.ts'
 import { datesBetween, instant, minuteOfDay, monthEnd, monthStart, span, toHhmm } from '../domain/time.ts'
 import { type StaffRow, toPerson } from '../infrastructure/mappers.ts'
-import { allStaff, approvedLeave, myStaff, type PunchRow, punches, refuseOwn, requireMe } from './common.ts'
+import {
+  allStaff,
+  approvedLeave,
+  findStaff,
+  myStaff,
+  type PunchRow,
+  punches,
+  refuseOwn,
+  requireMe,
+} from './common.ts'
 import { attendanceSettings } from './settings.ts'
 
 /** A clock-in older than this that was never closed counts as forgotten, not as still working. */
@@ -44,6 +54,14 @@ async function openDay(ctx: Ctx, staffId: string) {
   return work.status === 'out' || stale ? null : { day: last.day, punches: mine, work, since: last.at }
 }
 
+/** Whether this server may be missing punches the person made in another of their branches. */
+async function mayBeElsewhere(ctx: Ctx, staff: StaffRow): Promise<boolean> {
+  const others = staff.branchIds.filter((b) => b !== ctx.branch)
+  if (others.length === 0) return false
+  if (await followsCloud(ctx.services)) return true
+  return (await listBranches(ctx)).some((b) => others.includes(b.id) && b.runMode !== 'cloud')
+}
+
 /** The day a shift that starts now belongs to: the planned shift's day, else today. */
 async function dayFor(ctx: Ctx, staffId: string): Promise<string> {
   const today = localDate(ctx.now)
@@ -71,6 +89,7 @@ export async function clockState(ctx: Ctx): Promise<ClockState> {
       breakMinutes: 0,
       canClock,
       todayShift: null,
+      elsewhere: false,
     }
   }
   const open = await openDay(ctx, me.id)
@@ -82,7 +101,9 @@ export async function clockState(ctx: Ctx): Promise<ClockState> {
         (await punches(ctx, { from: today, to: today, staffId: me.id })).filter((p) => !p.voided),
       )
   const shift = (await shiftsOf(ctx, today, today)).find((s) => s.staffId === me.id && s.publishedAt)
+  const elsewhere = !open && (await mayBeElsewhere(ctx, me))
   return {
+    elsewhere,
     staff: toPerson(me),
     status: open?.work.status ?? 'out',
     since: open?.since ?? null,
@@ -118,8 +139,24 @@ export async function clock(ctx: Ctx, input: BodyOf<typeof peopleApi.clock>): Pr
   }
   const open = await openDay(ctx, me.id)
   const status = open?.work.status ?? 'out'
-  if (!allowedNext(status).includes(input.kind)) throw conflict('clock_order', 'This was already recorded')
-  const day = open?.day ?? (await dayFor(ctx, me.id))
+  // Someone who started in another branch may finish here, where that clock-in has not arrived.
+  const unseen = !open && input.kind !== 'in' && (await mayBeElsewhere(ctx, me))
+  if (!unseen && !allowedNext(status).includes(input.kind)) {
+    throw conflict('clock_order', 'This was already recorded')
+  }
+  if (unseen) {
+    const last = (
+      await punches(ctx, { from: addDays(await today(ctx), -1), to: await today(ctx), staffId: me.id })
+    )
+      .filter((p) => !p.voided)
+      .at(-1)
+    // A second tap on the same button.
+    if (last?.kind === input.kind && ctx.now.getTime() - Date.parse(last.at) < 5 * 60_000) {
+      throw conflict('clock_order', 'This was already recorded')
+    }
+  }
+  // Finishing a day that started elsewhere: after midnight it still belongs to the business day before.
+  const day = open?.day ?? (unseen ? await today(ctx) : await dayFor(ctx, me.id))
   await addPunch(ctx, me.id, day, input.kind, ctx.now, ctx.actor.deviceId ? 'device' : 'phone', position)
   await ctx.live('people.attendance')
   return clockState(ctx)
@@ -165,7 +202,8 @@ export async function attendanceRows(
   lateAfter: number,
 ): Promise<AttendanceRow[]> {
   const today = localDate(ctx.now)
-  const all = await punches(ctx, { from, to, ...(branchId ? { branchId } : {}) })
+  // A day may start in one branch and end in another, so all of a person's punches are read together.
+  const all = await punches(ctx, { from, to })
   // A draft rota commits nobody: only published shifts make someone late or absent.
   const shifts = (await shiftsOf(ctx, from, to)).filter(
     (s) => s.publishedAt && (!branchId || s.branchId === branchId),
@@ -177,7 +215,8 @@ export async function attendanceRows(
       const mine = all.filter((p) => p.staffId === person.id && p.day === day)
       const planned = shifts.find((s) => s.staffId === person.id && s.day === day)
       const away = leave.some((l) => l.staffId === person.id && l.from <= day && l.to >= day)
-      if (mine.length === 0 && !planned && !away) continue
+      const here = mine.filter((p) => !branchId || p.branchId === branchId)
+      if (here.length === 0 && !planned && !away) continue
       const counted = mine.filter((p) => !p.voided)
       const first = counted.find((p) => p.kind === 'in')
       const live = !!first && ctx.now.getTime() - Date.parse(first.at) < OPEN_HOURS * 3_600_000
@@ -354,7 +393,15 @@ export async function requestCorrection(ctx: Ctx, input: CorrectionInput) {
   await ctx.lock(`people.clock:${me.id}`)
   const recorded = (await punches(ctx, { from: input.day, to: input.day, staffId: me.id }))[0]
   const planned = (await shiftsOf(ctx, input.day, input.day)).find((s) => s.staffId === me.id)
-  const branchId = recorded?.branchId ?? planned?.branchId ?? me.homeBranchId ?? me.branchIds[0]
+  let branchId = recorded?.branchId ?? planned?.branchId ?? me.homeBranchId ?? me.branchIds[0]
+  // A venue server writes for its own branch only.
+  if (await followsCloud(ctx.services)) {
+    const mine = []
+    for (const id of [branchId, ...me.branchIds]) {
+      if (id && (await runsThisBranch(ctx.inBranch(id)))) mine.push(id)
+    }
+    branchId = mine[0]
+  }
   if (!branchId) throw invalid('not_your_branch', 'You are not set up to work in a branch')
   await addCorrection(ctx, me, branchId, input)
   await ctx.notify({
@@ -371,11 +418,7 @@ export async function requestCorrection(ctx: Ctx, input: CorrectionInput) {
 export async function correctAttendance(ctx: Ctx, input: BodyOf<typeof peopleApi.correctAttendance>) {
   const { staffId, ...correction } = input
   await ctx.lock(`people.clock:${staffId}`)
-  const staff = await ctx.tx
-    .selectFrom('people.staff')
-    .selectAll()
-    .where('id', '=', staffId)
-    .executeTakeFirst()
+  const staff = await findStaff(ctx, staffId)
   if (!staff?.branchIds.includes(ctx.branch)) throw notFound('Staff member')
   refuseOwn(ctx, staff)
   await apply(ctx, await addCorrection(ctx, staff, ctx.branch, correction))
@@ -393,11 +436,7 @@ export async function decideCorrection(ctx: Ctx, id: string, approve: boolean) {
   if (!row || row.branchId !== ctx.branch) throw notFound('Correction')
   if (row.status !== 'requested') throw conflict('already_decided', 'This was already decided')
   await ctx.lock(`people.clock:${row.staffId}`)
-  const staff = await ctx.tx
-    .selectFrom('people.staff')
-    .selectAll()
-    .where('id', '=', row.staffId)
-    .executeTakeFirstOrThrow()
+  const staff = (await findStaff(ctx, row.staffId)) as StaffRow
   refuseOwn(ctx, staff)
   if (approve) await apply(ctx, id)
   else {

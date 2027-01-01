@@ -461,10 +461,10 @@ export interface PeopleBank {
   id: string
   companyId: string
   staffId: string
-  labourPersonId: string | null
+  labourPersonIdSealed: string | null
   routingCode: string | null
-  iban: string | null
-  salaryCardNo: string | null
+  ibanSealed: string | null
+  salaryCardSealed: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -526,7 +526,7 @@ export interface PeopleDocument {
   companyId: string
   staffId: string
   kind: string
-  number: string | null
+  numberSealed: string | null
   issuedOn: string | null
   expiresOn: string | null
   fileId: string | null
@@ -636,7 +636,7 @@ export interface PeoplePayrollLine {
   companyId: string
   payrollId: string
   staffId: string
-  branchId: string | null
+  costBranchId: string | null
   earnings: Json
   deductions: Json
   grossFils: number
@@ -644,6 +644,8 @@ export interface PeoplePayrollLine {
   netFils: number
   provisionFils: number
   variableFils: number
+  workedMinutes: number
+  corrections: DefaultedJson
   advanceTaken: DefaultedJson
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -737,12 +739,22 @@ export interface PeopleStaff {
   restDay: number
   shiftWorker: Generated<boolean>
   outdoor: Generated<boolean>
-  nationality: 'uae' | 'gcc' | 'other' | null
-  skilled: Generated<boolean>
   birthDate: string | null
   phone: string | null
-  tipPoints: Generated<number>
-  commissionBp: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleStaffTerms {
+  id: string
+  companyId: string
+  staffId: string
+  nationality: 'uae' | 'gcc' | 'other' | null
+  skilled: boolean
+  tipPoints: number
+  commissionBp: number
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1295,6 +1307,7 @@ export interface DB {
   'people.shift': PeopleShift
   'people.shiftTemplate': PeopleShiftTemplate
   'people.staff': PeopleStaff
+  'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
   'platform.audit': PlatformAudit

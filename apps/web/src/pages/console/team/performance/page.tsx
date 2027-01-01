@@ -116,7 +116,7 @@ export default function PerformancePage() {
                     {
                       key: 'wages',
                       header: t('perf.wages'),
-                      cell: (d) => format.amount(d.labourFils),
+                      cell: (d) => (d.labourFils === null ? '—' : format.amount(d.labourFils)),
                       align: 'end',
                       optional: true,
                     },

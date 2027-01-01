@@ -13,9 +13,10 @@ import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { emiratiRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { followsCloud } from '../../../platform/responsibility.ts'
 import { listBranches, listNames } from '../../identity/index.ts'
 import { toStaff } from '../infrastructure/mappers.ts'
-import { branchesWith, reaches, refuseOwn, requireStaff, staffFor } from './common.ts'
+import { branchesWith, findStaff, reaches, refuseOwn, requireStaff, staffFor, unsealEach } from './common.ts'
 
 const documents = (ctx: Ctx) =>
   ctx.tx.selectFrom('people.document').where('removedAt', 'is', null).orderBy('expiresOn')
@@ -57,14 +58,14 @@ export async function getStaff(ctx: Ctx, id: string): Promise<StaffDetail> {
       issuedOn: d.issuedOn,
       expiresOn: d.expiresOn,
       fileId: d.fileId,
-      hasNumber: !!d.number,
+      hasNumber: !!d.numberSealed,
     })),
   }
 }
 
 export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promise<StaffDetail> {
   await ctx.lock(`people.staff:${id}`)
-  const before = await ctx.tx.selectFrom('people.staff').selectAll().where('id', '=', id).executeTakeFirst()
+  const before = await findStaff(ctx, id)
   const allowed = branchesWith(ctx, 'people.manage_staff')
   if (before && !reaches(allowed, before)) throw notFound('Staff member')
   // Branches the person saving does not manage stay as they were.
@@ -114,10 +115,12 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
     restDay: input.restDay,
     shiftWorker: input.shiftWorker,
     outdoor: input.outdoor,
-    nationality: input.nationality ?? null,
-    skilled: input.skilled,
     birthDate: input.birthDate ?? null,
     phone: input.phone || null,
+  }
+  const terms = {
+    nationality: input.nationality ?? null,
+    skilled: input.skilled,
     tipPoints: input.tipPoints,
     commissionBp: input.commissionBp,
   }
@@ -125,6 +128,11 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
     .insertInto('people.staff')
     .values({ id, companyId: ctx.companyId, ...values })
     .onConflict((c) => c.column('id').doUpdateSet(values))
+    .execute()
+  await ctx.tx
+    .insertInto('people.staffTerms')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, staffId: id, ...terms })
+    .onConflict((c) => c.columns(['companyId', 'staffId']).doUpdateSet(terms))
     .execute()
   await ctx.audit(before ? 'people.staff_changed' : 'people.staff_added', {
     entity: 'staff',
@@ -148,14 +156,30 @@ export async function openSensitive(ctx: Ctx, id: string): Promise<Sensitive> {
     .execute()
   const bank = await ctx.tx
     .selectFrom('people.bank')
-    .select(['labourPersonId', 'routingCode', 'iban', 'salaryCardNo'])
+    .select(['labourPersonIdSealed', 'routingCode', 'ibanSealed', 'salaryCardSealed'])
     .where('staffId', '=', id)
     .executeTakeFirst()
-  const numbers = await documents(ctx).select(['id', 'number']).where('staffId', '=', id).execute()
+  const numbers = await documents(ctx).select(['id', 'numberSealed']).where('staffId', '=', id).execute()
+  const [labourPersonId, iban, salaryCardNo] = await unsealEach(ctx, [
+    bank?.labourPersonIdSealed,
+    bank?.ibanSealed,
+    bank?.salaryCardSealed,
+  ])
+  const opened = await unsealEach(
+    ctx,
+    numbers.map((n) => n.numberSealed),
+  )
   return {
     pay,
-    bank: bank ?? { labourPersonId: null, routingCode: null, iban: null, salaryCardNo: null },
-    documentNumbers: Object.fromEntries(numbers.flatMap((n) => (n.number ? [[n.id, n.number]] : []))),
+    bank: {
+      labourPersonId: labourPersonId ?? null,
+      routingCode: bank?.routingCode ?? null,
+      iban: iban ?? null,
+      salaryCardNo: salaryCardNo ?? null,
+    },
+    documentNumbers: Object.fromEntries(
+      numbers.flatMap((n, i) => (opened[i] ? [[n.id, opened[i] as string]] : [])),
+    ),
   }
 }
 
@@ -196,11 +220,12 @@ export async function addPay(ctx: Ctx, staffId: string, input: PayInput) {
 
 export async function saveBank(ctx: Ctx, staffId: string, input: BankInput) {
   const staff = await requireStaff(ctx, staffId, 'people.manage_pay')
+  const sealed = async (value: string | null | undefined) => (value ? ctx.seal(value) : null)
   const values = {
-    labourPersonId: input.labourPersonId || null,
+    labourPersonIdSealed: await sealed(input.labourPersonId),
     routingCode: input.routingCode || null,
-    iban: input.iban || null,
-    salaryCardNo: input.salaryCardNo || null,
+    ibanSealed: await sealed(input.iban),
+    salaryCardSealed: await sealed(input.salaryCardNo),
   }
   await ctx.tx
     .insertInto('people.bank')
@@ -219,7 +244,7 @@ export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
   const staff = await requireStaff(ctx, input.staffId, 'people.manage_staff')
   const before = await ctx.tx
     .selectFrom('people.document')
-    .select(['staffId', 'number'])
+    .select(['staffId', 'numberSealed'])
     .where('id', '=', id)
     .executeTakeFirst()
   if (before && before.staffId !== staff.id) throw notFound('Document')
@@ -233,8 +258,13 @@ export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
   }
   const values = {
     kind: input.kind,
-    number:
-      input.number === undefined || input.number === null ? (before?.number ?? null) : input.number || null,
+    // Left out keeps the number. Empty removes it.
+    numberSealed:
+      input.number === undefined || input.number === null
+        ? (before?.numberSealed ?? null)
+        : input.number
+          ? await ctx.seal(input.number)
+          : null,
     issuedOn: input.issuedOn ?? null,
     expiresOn: input.expiresOn ?? null,
     fileId: input.fileId ?? null,
@@ -282,7 +312,14 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
   const ids = new Set(staff.map((s) => s.id))
   const emiratis = staff.filter((s) => s.nationality === 'uae').length
   const rules = emiratiRules(today)
-  const rule = staff.length >= rules.largeFrom ? 'large' : staff.length >= rules.smallFrom ? 'small' : 'none'
+  // Nationality is not copied to venue servers, so the target is judged in the cloud only.
+  const rule = (await followsCloud(ctx.services))
+    ? 'none'
+    : staff.length >= rules.largeFrom
+      ? 'large'
+      : staff.length >= rules.smallFrom
+        ? 'small'
+        : 'none'
   const needed =
     rule === 'large'
       ? Math.ceil((staff.filter((s) => s.skilled).length * rules.largeShareBp) / 10_000)

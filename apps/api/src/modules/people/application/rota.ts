@@ -3,6 +3,7 @@ import { addDays, localDate } from '@mubinflow/core'
 import { labourRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { followsCloud } from '../../../platform/responsibility.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
 import { rateOn, wageOf } from '../domain/pay.ts'
 import { rotaWarnings, shiftCost, shortHours } from '../domain/rota.ts'
@@ -130,7 +131,8 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
     .orderBy('fromHour')
     .execute()
   const typedNeeds = needs.map((n) => ({ ...n, job: n.job as Job }))
-  const seeCost = ctx.can('people.view_labour_cost')
+  // Pay is not copied to venue servers, so there the cost is not shown.
+  const seeCost = ctx.can('people.view_labour_cost') && !(await followsCloud(ctx.services))
   const pay = seeCost ? await ctx.tx.selectFrom('people.pay').selectAll().orderBy('id').execute() : []
   const sales = seeCost
     ? await ctx.tx
@@ -524,6 +526,15 @@ export async function decideSwap(ctx: Ctx, id: string, approve: boolean) {
   if (!swap || swap.branchId !== ctx.branch) throw notFound('Swap')
   if (swap.status !== 'accepted' && !(swap.status === 'requested' && !approve)) {
     throw conflict('swap_gone', 'This swap cannot be decided now')
+  }
+  if (approve) {
+    // Two servers may each have taken a swap for this shift. Only the one that still fits is carried out.
+    const held = await ctx.tx
+      .selectFrom('people.shift')
+      .select('staffId')
+      .where('id', '=', swap.shiftId)
+      .executeTakeFirst()
+    if (held?.staffId !== swap.fromStaffId) throw conflict('swap_gone', 'This swap cannot be decided now')
   }
   await ctx.tx
     .updateTable('people.swap')

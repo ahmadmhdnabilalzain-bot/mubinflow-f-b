@@ -606,5 +606,6 @@
   "validation.after_from": "يجب ألا يسبق أول يوم.",
   "validation.time": "أدخل الوقت.",
   "staff.nothing": "لا شيء حالياً.",
-  "leave.dates": "التواريخ"
+  "leave.dates": "التواريخ",
+  "paywarn.late_hours": "تغيّرت ساعات أو إجازات {{month}} بعد اعتماده ({{hours}}). أي فرق في الأجر مُدرج في هذا الشهر."
 }

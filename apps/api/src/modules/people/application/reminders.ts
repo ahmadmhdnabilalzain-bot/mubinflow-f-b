@@ -1,7 +1,6 @@
 import type { CreditNoteDocument, InvoiceDocument } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
-import { listBranches } from '../../identity/index.ts'
 import { previousMonth } from '../domain/time.ts'
 import { allStaff } from './common.ts'
 import { dueOn, unpaidMonth } from './payroll.ts'
@@ -66,23 +65,21 @@ export async function remindWages(ctx: Ctx): Promise<void> {
 }
 
 export async function remindOpenTasks(ctx: Ctx): Promise<void> {
-  for (const branch of await listBranches(ctx)) {
-    const { day, lists } = await tasks(ctx, branch.id)
-    const open = lists
-      .filter((l) => l.moment === 'opening')
-      .flatMap((l) => l.items)
-      .filter((i) => !i.done).length
-    if (open === 0) continue
-    await ctx.notify({
-      kind: 'people.tasks_open',
-      severity: 'warning',
-      permission: 'people.manage_tasks',
-      branchId: branch.id,
-      params: { count: open },
-      link: '/team/tasks',
-      dedupeKey: `people.tasks:${branch.id}:${day}`,
-    })
-  }
+  const { day, lists } = await tasks(ctx, ctx.branch)
+  const open = lists
+    .filter((l) => l.moment === 'opening')
+    .flatMap((l) => l.items)
+    .filter((i) => !i.done).length
+  if (open === 0) return
+  await ctx.notify({
+    kind: 'people.tasks_open',
+    severity: 'warning',
+    permission: 'people.manage_tasks',
+    branchId: ctx.branch,
+    params: { count: open },
+    link: '/team/tasks',
+    dedupeKey: `people.tasks:${ctx.branch}:${day}`,
+  })
 }
 
 /** Keeps what each person sold. A second delivery of the same event adds nothing. */
@@ -102,7 +99,7 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
       // Cash tips stay with whoever received them. Card and other tips reach the company first.
       tipFils: invoice.payments.filter((p) => p.method !== 'cash').reduce((sum, p) => sum + p.tipFils, 0),
     })
-    .onConflict((c) => c.columns(['companyId', 'sourceId']).doNothing())
+    .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
     .execute()
 }
 
@@ -126,6 +123,6 @@ export async function noteCreditNote(ctx: Ctx, note: CreditNoteDocument): Promis
       serviceChargeFils: -note.totals.serviceChargeFils,
       tipFils: 0,
     })
-    .onConflict((c) => c.columns(['companyId', 'sourceId']).doNothing())
+    .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
     .execute()
 }

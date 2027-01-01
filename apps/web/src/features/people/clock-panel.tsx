@@ -74,21 +74,23 @@ export function ClockPanel({ onDone }: { onDone?: (name: string, kind: Kind) => 
             {now.canClock === 'no' ? (
               <p className="rounded-control bg-sunken p-3">{t('clock.useDevice')}</p>
             ) : (
-              NEXT[now.status].map((kind, i) => {
-                const Icon = ICON[kind]
-                return (
-                  <Button
-                    key={kind}
-                    size="lg"
-                    variant={i === 0 ? 'primary' : 'secondary'}
-                    busy={locating || clock.isPending}
-                    icon={<Icon className="size-6 rtl:-scale-x-100" aria-hidden />}
-                    onClick={() => press(kind, now)}
-                  >
-                    {t(`clock.${kind}`)}
-                  </Button>
-                )
-              })
+              (now.elsewhere && now.status === 'out' ? (['in', 'out'] as const) : NEXT[now.status]).map(
+                (kind, i) => {
+                  const Icon = ICON[kind]
+                  return (
+                    <Button
+                      key={kind}
+                      size="lg"
+                      variant={i === 0 ? 'primary' : 'secondary'}
+                      busy={locating || clock.isPending}
+                      icon={<Icon className="size-6 rtl:-scale-x-100" aria-hidden />}
+                      onClick={() => press(kind, now)}
+                    >
+                      {t(`clock.${kind}`)}
+                    </Button>
+                  )
+                },
+              )
             )}
           </div>
         )

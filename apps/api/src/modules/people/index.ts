@@ -17,8 +17,13 @@ export const peopleModule: AppModule = {
     on('tax.credit_note_issued', 'people.note_credit_note', noteCreditNote),
   ],
   schedules: [
-    { name: 'people.document_expiry', every: { day: '07:00' }, run: remindExpiringDocuments },
-    { name: 'people.wages_due', every: { day: '08:00' }, run: remindWages },
-    { name: 'people.open_tasks', every: { day: '13:00' }, run: remindOpenTasks },
+    {
+      name: 'people.document_expiry',
+      every: { day: '07:00' },
+      each: 'company',
+      run: remindExpiringDocuments,
+    },
+    { name: 'people.wages_due', every: { day: '08:00' }, each: 'company', run: remindWages },
+    { name: 'people.open_tasks', every: { day: '13:00' }, each: 'branch', run: remindOpenTasks },
   ],
 }

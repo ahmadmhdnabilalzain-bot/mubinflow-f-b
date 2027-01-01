@@ -163,7 +163,7 @@ export async function tick(ctx: Ctx, itemId: string, photoFileId: string | null)
       photoFileId,
     })
     // The first tick stands when two people tick at once.
-    .onConflict((c) => c.columns(['companyId', 'itemId', 'day']).doNothing())
+    .onConflict((c) => c.columns(['companyId', 'branchId', 'itemId', 'day']).doNothing())
     .execute()
   await ctx.live('people.tasks')
   return { ok: true as const }

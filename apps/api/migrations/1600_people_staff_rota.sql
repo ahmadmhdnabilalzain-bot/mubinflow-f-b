@@ -1,3 +1,4 @@
+-- Tables whose rows belong to one branch are 'up': a venue server holds and writes only its own branch's rows.
 -- People: staff files, documents, rota, attendance, leave and checklists.
 create schema people;
 
@@ -20,15 +21,24 @@ create table people.staff (
   rest_day integer not null check (rest_day between 0 and 6),
   shift_worker boolean not null default false,
   outdoor boolean not null default false,
-  nationality text check (nationality in ('uae', 'gcc', 'other')),
-  skilled boolean not null default false,
   birth_date date,
-  phone text,
-  tip_points integer not null default 1,
-  commission_bp integer not null default 0
+  phone text
 );
 select platform.register_table('people.staff', 'both');
 create unique index on people.staff (company_id, user_id) where user_id is not null;
+
+-- What only pay and company rules need. 'up' with no branch, so no venue server ever gets it.
+create table people.staff_terms (
+  id uuid primary key,
+  company_id uuid not null,
+  staff_id uuid not null references people.staff (id),
+  nationality text check (nationality in ('uae', 'gcc', 'other')),
+  skilled boolean not null,
+  tip_points integer not null,
+  commission_bp integer not null,
+  unique (company_id, staff_id)
+);
+select platform.register_table('people.staff_terms', 'up');
 
 -- Pay from a date. A change is a new row, so earlier months keep their figures.
 create table people.pay (
@@ -41,27 +51,29 @@ create table people.pay (
   transport_fils bigint not null check (transport_fils >= 0),
   other_fils bigint not null check (other_fils >= 0)
 );
-select platform.register_table('people.pay', 'both', true);
+-- Salaries and bank details are not copied to venue servers: written in the cloud only.
+select platform.register_table('people.pay', 'up', true);
 create index on people.pay (company_id, staff_id, from_date);
 
 create table people.bank (
   id uuid primary key,
   company_id uuid not null,
   staff_id uuid not null references people.staff (id),
-  labour_person_id text,
+  -- Numbers are stored sealed (ctx.seal).
+  labour_person_id_sealed text,
   routing_code text,
-  iban text,
-  salary_card_no text,
+  iban_sealed text,
+  salary_card_sealed text,
   unique (company_id, staff_id)
 );
-select platform.register_table('people.bank', 'both');
+select platform.register_table('people.bank', 'up');
 
 create table people.document (
   id uuid primary key,
   company_id uuid not null,
   staff_id uuid not null references people.staff (id),
   kind text not null,
-  number text,
+  number_sealed text,
   issued_on date,
   expires_on date,
   file_id uuid,
@@ -84,7 +96,7 @@ create table people.shift (
   job text not null,
   published_at timestamptz
 );
-select platform.register_table('people.shift', 'both');
+select platform.register_table('people.shift', 'up');
 create index on people.shift (company_id, branch_id, day);
 create index on people.shift (company_id, staff_id, day);
 
@@ -97,7 +109,7 @@ create table people.shift_template (
   end_time text not null,
   break_minutes integer not null
 );
-select platform.register_table('people.shift_template', 'both');
+select platform.register_table('people.shift_template', 'up');
 
 create table people.need (
   id uuid primary key,
@@ -109,7 +121,7 @@ create table people.need (
   job text not null,
   count integer not null
 );
-select platform.register_table('people.need', 'both');
+select platform.register_table('people.need', 'up');
 
 create table people.swap (
   id uuid primary key,
@@ -120,8 +132,9 @@ create table people.swap (
   to_staff_id uuid,
   status text not null check (status in ('requested', 'accepted', 'approved', 'rejected', 'cancelled'))
 );
-select platform.register_table('people.swap', 'both');
-create unique index on people.swap (company_id, shift_id) where status in ('requested', 'accepted');
+select platform.register_table('people.swap', 'up');
+-- One open swap per shift is kept by the use case. A unique index could stop sync: a phone and the venue can both ask.
+create index on people.swap (company_id, shift_id);
 
 -- Punches are only added. A correction adds new ones and rows that cancel the old ones, so both stay.
 create table people.punch (
@@ -144,7 +157,7 @@ create table people.punch (
 select platform.register_table('people.punch', 'up', true);
 create index on people.punch (company_id, staff_id, day);
 create index on people.punch (company_id, branch_id, day);
-create unique index on people.punch (company_id, voids_id) where voids_id is not null;
+create unique index on people.punch (company_id, branch_id, voids_id) where voids_id is not null;
 
 create table people.correction (
   id uuid primary key,
@@ -161,7 +174,7 @@ create table people.correction (
   decided_by uuid,
   decided_at timestamptz
 );
-select platform.register_table('people.correction', 'both');
+select platform.register_table('people.correction', 'up');
 
 create table people.leave_request (
   id uuid primary key,
@@ -210,7 +223,7 @@ create table people.checklist (
   job text,
   active boolean not null default true
 );
-select platform.register_table('people.checklist', 'both');
+select platform.register_table('people.checklist', 'up');
 
 create table people.checklist_item (
   id uuid primary key,
@@ -222,7 +235,7 @@ create table people.checklist_item (
   position integer not null,
   removed_at timestamptz
 );
-select platform.register_table('people.checklist_item', 'both');
+select platform.register_table('people.checklist_item', 'up');
 
 create table people.tick (
   id uuid primary key,
@@ -234,6 +247,6 @@ create table people.tick (
   user_name text not null,
   at timestamptz not null,
   photo_file_id uuid,
-  unique (company_id, item_id, day)
+  unique (company_id, branch_id, item_id, day)
 );
 select platform.register_table('people.tick', 'up');
