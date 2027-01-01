@@ -1,0 +1,162 @@
+import { type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
+import { type FormEvent, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
+import { GuestTimes } from '@/features/reservations/guest-times'
+import { useAction, useApi } from '@/shared/api'
+import { useI18n, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
+
+export default function BookPage() {
+  const t = useT('reservations')
+  const { branchId = '' } = useParams()
+  const { lang } = useI18n()
+  const venue = useApi(reservationsApi.venue, { params: { branchId } })
+  if (venue.error) {
+    return (
+      <GuestShell>
+        <h1 className="sr-only">{t('guest.title')}</h1>
+        <EmptyState title={t('guest.no_page')} />
+      </GuestShell>
+    )
+  }
+  if (!venue.data) {
+    return (
+      <GuestShell>
+        <Loading />
+      </GuestShell>
+    )
+  }
+  const v = venue.data
+  const pick = (en: string | null, ar: string | null) => (lang === 'ar' ? (ar ?? en) : en)
+  return (
+    <GuestShell>
+      <h1 className="text-2xl font-semibold" dir="auto">
+        {pick(v.name, v.nameAr)}
+      </h1>
+      <p className="mb-6 text-ink-soft" dir="auto">
+        {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
+      </p>
+      {v.online ? (
+        <BookForm branchId={branchId} venue={v} />
+      ) : (
+        <EmptyState title={t('guest.closed')} body={v.phone ? t('guest.call', { phone: v.phone }) : ''} />
+      )}
+    </GuestShell>
+  )
+}
+
+function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }) {
+  const t = useT('reservations')
+  const format = useFormat()
+  const errorText = useErrorText('reservations')
+  const { lang } = useI18n()
+  const [party, setParty] = useState(Math.max(venue.minParty, Math.min(2, venue.maxParty)))
+  const [date, setDate] = useState(venue.firstDate)
+  const [time, setTime] = useState('')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [requestKey] = useState(() => crypto.randomUUID())
+  const [problem, setProblem] = useState<string>()
+  const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
+  if (book.data) {
+    const { booking, token } = book.data
+    return (
+      <div className="grid gap-4" role="status">
+        <h2 className="text-xl font-semibold">{t('guest.done')}</h2>
+        <p className="text-lg">
+          {t('guest.summary', {
+            date: format.date(booking.at),
+            time: format.time(booking.at),
+            count: booking.partySize,
+          })}
+        </p>
+        {booking.depositFils > 0 && (
+          <p>{t('guest.deposit', { amount: format.money(booking.depositFils) })}</p>
+        )}
+        {booking.noShowFeeFils > 0 && (
+          <p>{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>
+        )}
+        <p className="text-ink-soft">{t('guest.keep_link')}</p>
+        <Link to={`/book/manage/${token}`} className="inline-flex min-h-12 items-center underline">
+          {t('guest.manage')}
+        </Link>
+      </div>
+    )
+  }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const body = OnlineBookInput.safeParse({
+      date,
+      time,
+      partySize: party,
+      name,
+      phone,
+      language: lang,
+      marketingConsent: consent,
+      requestKey,
+    })
+    const wrong = body.success ? null : body.error.issues[0]?.path[0]
+    setProblem(
+      body.success
+        ? undefined
+        : t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name'),
+    )
+    if (body.success) book.mutate({ body: body.data, params: { branchId } })
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-5">
+      <GuestParty
+        value={party}
+        min={venue.minParty}
+        max={venue.maxParty}
+        onChange={(n) => {
+          setParty(n)
+          setTime('')
+          book.reset()
+        }}
+      />
+      <TextField
+        label={t('date')}
+        type="date"
+        min={venue.firstDate}
+        max={venue.lastDate}
+        value={date}
+        onChange={(e) => {
+          setDate(e.target.value || venue.firstDate)
+          setTime('')
+          book.reset()
+        }}
+      />
+      <GuestTimes branchId={branchId} date={date} partySize={party} value={time} onChange={setTime} />
+      <TextField
+        label={t('name')}
+        autoComplete="name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <TextField
+        label={t('phone')}
+        type="tel"
+        dir="ltr"
+        autoComplete="tel"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+      />
+      <CheckboxField label={t('guest.consent')} checked={consent} onChange={setConsent} />
+      {(problem || book.error) && (
+        <p role="alert" className="text-danger">
+          {problem ?? errorText(book.error)}
+        </p>
+      )}
+      <Button type="submit" size="lg" busy={book.isPending}>
+        {t('guest.book')}
+      </Button>
+      {venue.phone && (
+        <p className="text-center text-sm text-ink-soft">{t('guest.call', { phone: venue.phone })}</p>
+      )}
+    </form>
+  )
+}
