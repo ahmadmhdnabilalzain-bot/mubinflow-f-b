@@ -228,15 +228,25 @@ describe('platform guarantees', () => {
         (await ctx.tx.selectFrom('platform.changeLog').select('tableName').execute()).map((r) => r.tableName),
       )
     expect(await count()).toEqual([])
+    const addBranch = (name: string) =>
+      other.owner.call(identityApi.createBranch, { body: { name, emirate: 'RAK', venueTypes: ['bar'] } })
     await t.as(other, (ctx) =>
       ctx.tx
         .insertInto('platform.syncPeer')
         .values({ id: ctx.newId(), companyId: other.companyId, kind: 'venue', name: 'Counter PC' })
         .execute(),
     )
-    await other.owner.call(identityApi.createBranch, {
-      body: { name: 'B', emirate: 'RAK', venueTypes: ['bar'] },
-    })
+    await addBranch('A')
+    // Prepared, but nobody has used the code yet.
+    expect(await count()).toEqual([])
+    await t.as(other, (ctx) =>
+      ctx.tx
+        .updateTable('platform.syncPeer')
+        .set({ state: 'copying' })
+        .where('companyId', '=', other.companyId)
+        .execute(),
+    )
+    await addBranch('B')
     expect(await count()).toEqual(expect.arrayContaining(['identity.branch', 'platform.audit']))
   })
 

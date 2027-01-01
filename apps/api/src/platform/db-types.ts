@@ -413,7 +413,6 @@ export interface PlatformAudit {
 
 export interface PlatformChangeLog {
   seq: GeneratedAlways<number>
-  txid: Generated<string>
   companyId: string
   branchId: string | null
   tableName: string
@@ -423,6 +422,11 @@ export interface PlatformChangeLog {
   originNode: string
   data: NullableJson
   loggedAt: Generated<string>
+}
+
+export interface PlatformCloudColumn {
+  tableName: string
+  columnName: string
 }
 
 export interface PlatformCounter {
@@ -586,10 +590,48 @@ export interface PlatformSyncPeer {
   kind: 'cloud' | 'venue'
   name: string
   tokenHash: string | null
-  ackedPosition: string | null
+  ackedPosition: number | null
   lastSeenAt: string | null
   createdAt: Generated<string>
   revokedAt: string | null
+  branchId: string | null
+  nodeId: string | null
+  pairingCodeHash: string | null
+  pairingExpiresAt: string | null
+  pairedAt: string | null
+  url: string | null
+  tokenSealed: string | null
+  state: Generated<'waiting' | 'copying' | 'live' | 'releasing' | 'replaced'>
+  receivedPosition: number | null
+  copyCursor: string | null
+  clockSkewMs: number | null
+  version: string | null
+  lastError: string | null
+}
+
+export interface PlatformSyncReference {
+  tableName: string | null
+  parentTable: string | null
+  columnName: string | null
+}
+
+export interface PlatformSyncTable {
+  tableName: string | null
+  sync: string | null
+  appendOnly: boolean | null
+  hasBranch: boolean | null
+}
+
+export interface PlatformSyncWaiting {
+  id: GeneratedAlways<number>
+  companyId: string
+  peerId: string
+  tableName: string
+  rowId: string
+  change: Json
+  error: string
+  attempts: Generated<number>
+  createdAt: Generated<string>
 }
 
 export interface PlatformTableRegistry {
@@ -1228,6 +1270,7 @@ export interface DB {
   'identity.userRole': IdentityUserRole
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
+  'platform.cloudColumn': PlatformCloudColumn
   'platform.counter': PlatformCounter
   'platform.event': PlatformEvent
   'platform.eventDelivery': PlatformEventDelivery
@@ -1241,6 +1284,9 @@ export interface DB {
   'platform.setting': PlatformSetting
   'platform.syncConflict': PlatformSyncConflict
   'platform.syncPeer': PlatformSyncPeer
+  'platform.syncReference': PlatformSyncReference
+  'platform.syncTable': PlatformSyncTable
+  'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
   'purchasing.bill': PurchasingBill
   'purchasing.billLine': PurchasingBillLine

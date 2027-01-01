@@ -222,6 +222,13 @@ export async function createTestApp(options: { nodeKind?: 'cloud' | 'venue' } = 
   await admin.query('select pg_advisory_lock(727003)')
   await admin.query(`create database ${name} template ${provided('templateDb')}`)
   await admin.end()
+  if (options.nodeKind === 'venue') {
+    // Copies of one template would otherwise all be the same server.
+    const own = new pg.Client({ connectionString: ADMIN_URL(name) })
+    await own.connect()
+    await own.query('update platform.node set id = gen_random_uuid()')
+    await own.end()
+  }
   const dataDir = mkdtempSync(path.join(tmpdir(), 'mf-test-'))
   const clock = new TestClock()
   const app = await buildApp(
@@ -240,6 +247,13 @@ export async function createTestApp(options: { nodeKind?: 'cloud' | 'venue' } = 
   return new TestApp(app, clock, async () => {
     const client = new pg.Client({ connectionString: ADMIN_URL('postgres') })
     await client.connect()
+    // A closed pool still needs a moment to hang up. Cutting those connections would look like a crash. One that stays
+    // open longer was forgotten, and then the forced drop makes the test run fail.
+    for (let i = 0; i < 100; i++) {
+      const { rows } = await client.query('select 1 from pg_stat_activity where datname = $1 limit 1', [name])
+      if (rows.length === 0) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
     await client.query(`drop database if exists ${name} with (force)`)
     await client.end()
     rmSync(dataDir, { recursive: true, force: true })

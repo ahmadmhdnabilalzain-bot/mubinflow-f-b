@@ -24,7 +24,12 @@ export interface Schedule {
   name: string
   /** day: once a day after the given UAE time. hour: once an hour. minutes: every n minutes. */
   every: { day: string } | { hour: true } | { minutes: number }
-  /** Runs once per company and period. */
+  /**
+   * company (default): once per company and period. With venue servers, only the cloud runs it.
+   * branch: once per branch, on the server in charge of that branch. ctx.branch is set.
+   * server: on every server, for its own upkeep.
+   */
+  each?: 'company' | 'branch' | 'server'
   run: (ctx: Ctx) => Promise<void>
 }
 

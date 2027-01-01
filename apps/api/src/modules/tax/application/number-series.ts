@@ -31,3 +31,21 @@ export async function nextDocumentNumber(ctx: Ctx, document: 'invoice' | 'credit
   const number = String(await ctx.nextNumber(`tax.${document}`)).padStart(6, '0')
   return document === 'invoice' ? `${prefix}-${number}` : `${prefix}-CN-${number}`
 }
+
+/** Changes the branch's prefix, for when a lost server may have used numbers nobody here knows about. */
+export async function startNewSeries(ctx: Ctx, branchId: string): Promise<void> {
+  const current = await ctx.tx
+    .selectFrom('tax.numberSeries')
+    .select(['id', 'prefix'])
+    .where('branchId', '=', branchId)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!current) return
+  const [, base, letter] = /^(.*?\d)([A-Z]?)$/.exec(current.prefix) ?? [null, current.prefix, '']
+  const next = letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : 'A'
+  await ctx.tx
+    .updateTable('tax.numberSeries')
+    .set({ prefix: `${base}${next}` })
+    .where('id', '=', current.id)
+    .execute()
+}

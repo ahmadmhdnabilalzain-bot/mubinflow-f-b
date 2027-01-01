@@ -44,6 +44,9 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   const { db, pool } = createDatabase(config.databaseUrl)
   const handlers = modules.flatMap((m) => m.handlers ?? [])
   const schedules = modules.flatMap((m) => m.schedules ?? [])
+  const { id: nodeId } = await withSystem(db, (tx) =>
+    tx.updateTable('platform.node').set({ kind: config.nodeKind }).returning('id').executeTakeFirstOrThrow(),
+  )
   const services: Services = {
     config,
     db,
@@ -53,9 +56,9 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
-    relay: null,
+    gate: null,
+    nodeId,
   }
-  await withSystem(db, (tx) => tx.updateTable('platform.node').set({ kind: config.nodeKind }).execute())
 
   await http.register(helmet, {
     contentSecurityPolicy: {
