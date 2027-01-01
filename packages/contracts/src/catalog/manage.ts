@@ -1,0 +1,459 @@
+import { z } from 'zod'
+import { Channel, Id, IsoDateTime, Name, PositiveFils } from '../shared/fields.ts'
+import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
+import { WeeklySchedule } from '../shared/schedule.ts'
+
+/** Shapes for running the menu: what owners create and change. */
+
+/** How an item is priced. weight: the price is per kilogram. open: the cashier types the price. */
+export const SoldBy = z.enum(['portion', 'weight', 'open'])
+export type SoldBy = z.infer<typeof SoldBy>
+
+/**
+ * size: pick exactly one, for example small or large. choice: pick between limits, such as the side dish.
+ * extra: optional additions. remove: things to leave out, such as onion.
+ */
+export const OptionGroupKind = z.enum(['size', 'choice', 'extra', 'remove'])
+export type OptionGroupKind = z.infer<typeof OptionGroupKind>
+
+const OptionalName = z.string().trim().max(120).nullish()
+const LongText = z.string().trim().max(500).nullish()
+const Price = PositiveFils.max(100_000_000)
+
+export const PictureOrigin = z.enum(['own', 'licensed', 'ai'])
+export type PictureOrigin = z.infer<typeof PictureOrigin>
+
+export const Picture = z
+  .object({ fileId: Id, origin: PictureOrigin, credit: z.string().trim().max(300).nullish() })
+  .refine((p) => p.origin !== 'licensed' || Boolean(p.credit), {
+    message: 'credit_needed',
+    path: ['credit'],
+  })
+export type Picture = z.infer<typeof Picture>
+
+export const ComboStepInput = z
+  .object({
+    id: Id,
+    name: Name,
+    nameAr: OptionalName,
+    min: z.int().min(0).max(20),
+    max: z.int().min(1).max(20),
+    choices: z.array(z.object({ itemId: Id, surchargeFils: Price })).min(1),
+  })
+  .refine((s) => s.max >= s.min, { message: 'max_below_min', path: ['max'] })
+export type ComboStepInput = z.infer<typeof ComboStepInput>
+
+const itemShape = {
+  brandId: Id,
+  name: Name,
+  nameAr: OptionalName,
+  description: LongText,
+  descriptionAr: LongText,
+  type: ItemType,
+  soldBy: SoldBy,
+  /** Per portion, or per kilogram when sold by weight. Includes VAT. */
+  priceFils: Price,
+  vatCategory: VatCategory,
+  prepArea: PrepArea,
+  picture: Picture.nullable(),
+  allergens: z.array(Allergen),
+  /** Someone checked the allergens, alcohol and pork. */
+  allergensConfirmed: z.boolean(),
+  diets: z.array(Diet),
+  tags: z.array(FoodTag).max(40),
+  containsAlcohol: z.boolean(),
+  containsPork: z.boolean(),
+  minAge: z.int().min(1).max(99).nullable(),
+  calories: z.int().min(0).max(20_000).nullable(),
+  prepMinutes: z.int().min(0).max(600).nullable(),
+  barcode: z.string().trim().max(60).nullable(),
+  sku: z.string().trim().max(60).nullable(),
+  /** Branches where this item is not offered. */
+  notInBranches: z.array(Id),
+}
+
+export const ItemInput = z.object({
+  ...itemShape,
+  /** Option groups, in the order they are asked. */
+  groupIds: z.array(Id).max(20),
+  /** Filled for set menus only. */
+  comboSteps: z.array(ComboStepInput).max(12),
+  /** The version that was opened. Saving fails when someone else has saved since. */
+  version: z.int().optional(),
+  /** Where to put a new item. Ignored when changing one. */
+  sectionId: Id.nullish(),
+})
+export type ItemInput = z.infer<typeof ItemInput>
+
+export const ItemDetail = z.object({
+  ...itemShape,
+  picture: z.object({ fileId: Id, origin: PictureOrigin, credit: z.string().nullable() }).nullable(),
+  nameAr: z.string().nullable(),
+  description: z.string().nullable(),
+  descriptionAr: z.string().nullable(),
+  tags: z.array(z.string()),
+  id: Id,
+  status: z.enum(['active', 'archived']),
+  version: z.int(),
+  groupIds: z.array(Id),
+  comboSteps: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      min: z.int(),
+      max: z.int(),
+      choices: z.array(z.object({ itemId: Id, surchargeFils: z.int() })),
+    }),
+  ),
+  placements: z.array(
+    z.object({
+      menuId: Id,
+      menuName: z.string(),
+      menuNameAr: z.string().nullable(),
+      menuStatus: z.enum(['draft', 'live', 'archived']),
+      sectionId: Id,
+      sectionName: z.string(),
+      sectionNameAr: z.string().nullable(),
+    }),
+  ),
+})
+export type ItemDetail = z.infer<typeof ItemDetail>
+
+export const ItemRow = z.object({
+  ...itemShape,
+  nameAr: z.string().nullable(),
+  description: z.string().nullable(),
+  descriptionAr: z.string().nullable(),
+  tags: z.array(z.string()),
+  picture: z.object({ fileId: Id, origin: PictureOrigin, credit: z.string().nullable() }).nullable(),
+  id: Id,
+  status: z.enum(['active', 'archived']),
+  sectionNames: z.array(z.string()),
+})
+export type ItemRow = z.infer<typeof ItemRow>
+
+export const MenuStatus = z.enum(['draft', 'live', 'archived'])
+
+export const MenuInput = z.object({
+  brandId: Id,
+  name: Name,
+  nameAr: OptionalName,
+  /** Empty means every channel. */
+  channels: z.array(Channel),
+  /** Null means every branch. */
+  branchIds: z.array(Id).min(1).nullable(),
+  /** Null means always. */
+  schedule: WeeklySchedule.nullable(),
+})
+export type MenuInput = z.infer<typeof MenuInput>
+
+export const MenuSummary = z.object({
+  id: Id,
+  brandId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  channels: z.array(Channel),
+  branchIds: z.array(Id).nullable(),
+  schedule: WeeklySchedule.nullable(),
+  status: MenuStatus,
+  sectionCount: z.int(),
+  itemCount: z.int(),
+})
+export type MenuSummary = z.infer<typeof MenuSummary>
+
+export const SectionItem = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  type: ItemType,
+  soldBy: SoldBy,
+  priceFils: z.int(),
+  imageFileId: Id.nullable(),
+  status: z.enum(['active', 'archived']),
+})
+export type SectionItem = z.infer<typeof SectionItem>
+
+export const MenuDetail = MenuSummary.extend({
+  sections: z.array(
+    z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), items: z.array(SectionItem) }),
+  ),
+})
+export type MenuDetail = z.infer<typeof MenuDetail>
+
+export const MenuSectionInput = z.object({ name: Name, nameAr: OptionalName })
+
+export const CheckProblem = z.object({
+  /** error: the menu cannot be published. warning: worth fixing. */
+  severity: z.enum(['error', 'warning']),
+  code: z.string(),
+  kind: z.enum(['menu', 'section', 'item', 'group']),
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** A date the problem is about, such as when a rule starts. */
+  date: z.string().nullable(),
+})
+export type CheckProblem = z.infer<typeof CheckProblem>
+
+export const GroupOption = z.object({
+  id: Id,
+  name: Name,
+  nameAr: OptionalName,
+  /** Added to the price of the item. */
+  priceFils: Price,
+  isDefault: z.boolean(),
+  maxQty: z.int().min(1).max(20),
+  addsAllergens: z.array(Allergen),
+  removesAllergens: z.array(Allergen),
+  removesTag: FoodTag.nullable(),
+  calories: z.int().min(0).max(20_000).nullable(),
+})
+export type GroupOption = z.infer<typeof GroupOption>
+
+export const GroupInput = z
+  .object({
+    kind: OptionGroupKind,
+    name: Name,
+    nameAr: OptionalName,
+    min: z.int().min(0).max(20),
+    max: z.int().min(1).max(20),
+    options: z.array(GroupOption).min(1).max(40),
+  })
+  .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] })
+export type GroupInput = z.infer<typeof GroupInput>
+
+export const OptionGroup = z.object({
+  id: Id,
+  kind: OptionGroupKind,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  min: z.int(),
+  max: z.int(),
+  options: z.array(GroupOption.extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() })),
+  /** How many active items ask this. */
+  usedBy: z.int(),
+})
+export type OptionGroup = z.infer<typeof OptionGroup>
+
+export const PriceRuleKind = z.enum(['fixed', 'percent_off', 'amount_off', 'percent_up'])
+
+const ruleShape = {
+  name: Name,
+  nameAr: OptionalName,
+  itemIds: z.array(Id),
+  sectionIds: z.array(Id),
+  itemTypes: z.array(ItemType),
+  branchIds: z.array(Id).min(1).nullable(),
+  channels: z.array(Channel),
+  schedule: WeeklySchedule.nullable(),
+  kind: PriceRuleKind,
+  /** fils for fixed and amount_off, basis points for the percentages */
+  value: Price,
+  /** The highest wins. Rules never add up. */
+  priority: z.int().min(0).max(100),
+}
+export const PriceRuleInput = z
+  .object(ruleShape)
+  .refine((r) => r.itemIds.length + r.sectionIds.length + r.itemTypes.length > 0, {
+    message: 'rule_covers_nothing',
+    path: ['itemIds'],
+  })
+  .refine((r) => !r.kind.startsWith('percent') || r.value <= 10_000, {
+    message: 'percent_too_high',
+    path: ['value'],
+  })
+export type PriceRuleInput = z.infer<typeof PriceRuleInput>
+
+export const PriceRuleRow = z.object({
+  ...ruleShape,
+  nameAr: z.string().nullable(),
+  id: Id,
+  status: z.enum(['active', 'archived']),
+  /** On at this moment, in at least one place. */
+  onNow: z.boolean(),
+})
+export type PriceRuleRow = z.infer<typeof PriceRuleRow>
+
+export const BulkPriceChange = z.object({
+  /** Items picked directly, by section or by type. All empty with all=true means every item. */
+  all: z.boolean(),
+  sectionIds: z.array(Id),
+  itemTypes: z.array(ItemType),
+  itemIds: z.array(Id),
+  /** percent in basis points, amount in fils. Negative lowers the price. */
+  kind: z.enum(['percent', 'amount']),
+  value: z.int().min(-100_000_000).max(100_000_000),
+  /** New prices are rounded to the nearest multiple of this many fils. 1 keeps them exact. */
+  roundToFils: z.union([z.literal(1), z.literal(25), z.literal(50), z.literal(100)]),
+})
+export type BulkPriceChange = z.infer<typeof BulkPriceChange>
+
+export const PriceRow = z.object({
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  oldFils: z.int(),
+  newFils: z.int(),
+})
+
+export const PriceChangeRow = z.object({
+  id: Id,
+  itemId: Id,
+  itemName: z.string(),
+  optionName: z.string().nullable(),
+  oldFils: z.int().nullable(),
+  newFils: z.int(),
+  at: IsoDateTime,
+  byName: z.string(),
+  source: z.enum(['edit', 'bulk', 'import']),
+})
+export type PriceChangeRow = z.infer<typeof PriceChangeRow>
+
+export const AvailabilityState = z.object({
+  status: z.enum(['available', 'counting', 'sold_out']),
+  remaining: z.int().nullable(),
+  until: z.string().nullable(),
+  /** Sold out because stock ran out, not because someone switched it off. */
+  byStock: z.boolean(),
+})
+export type AvailabilityState = z.infer<typeof AvailabilityState>
+
+export const AvailabilityBoard = z.object({
+  items: z.array(
+    z.object({
+      itemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      soldBy: SoldBy,
+      sectionName: z.string(),
+      sectionNameAr: z.string().nullable(),
+      state: AvailabilityState,
+    }),
+  ),
+  options: z.array(
+    z.object({
+      optionId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      groupName: z.string(),
+      groupNameAr: z.string().nullable(),
+      state: AvailabilityState,
+    }),
+  ),
+})
+export type AvailabilityBoard = z.infer<typeof AvailabilityBoard>
+
+export const SetAvailability = z
+  .object({
+    itemId: Id.nullish(),
+    optionId: Id.nullish(),
+    action: z.enum(['sold_out', 'count', 'available']),
+    /** How long: until the business day ends, until a time, or until someone switches it back. */
+    for: z.enum(['today', 'until', 'manual']).default('today'),
+    until: IsoDateTime.nullish(),
+    remaining: z.int().min(0).max(9999).nullish(),
+  })
+  .refine((a) => Boolean(a.itemId) !== Boolean(a.optionId), { message: 'one_target', path: ['itemId'] })
+  .refine((a) => a.action !== 'count' || a.remaining != null, {
+    message: 'count_needed',
+    path: ['remaining'],
+  })
+  .refine((a) => a.for !== 'until' || a.until != null, { message: 'time_needed', path: ['until'] })
+export type SetAvailability = z.infer<typeof SetAvailability>
+
+export const CatalogSettings = z.object({
+  /** Mark dishes sold out by themselves when stock runs out. */
+  autoSoldOut: z.boolean(),
+})
+
+/** The columns of the menu spreadsheet, in order. Export and import use the same ones. */
+export const IMPORT_FIELDS = [
+  'section',
+  'sectionAr',
+  'name',
+  'nameAr',
+  'description',
+  'descriptionAr',
+  'price',
+  'type',
+  'soldBy',
+  'prepArea',
+  'allergens',
+  'allergensConfirmed',
+  'diets',
+  'tags',
+  'containsAlcohol',
+  'containsPork',
+  'minAge',
+  'calories',
+  'prepMinutes',
+  'barcode',
+  'sku',
+] as const
+export const ImportField = z.enum(IMPORT_FIELDS)
+export type ImportField = z.infer<typeof ImportField>
+
+export const ImportRequest = z.object({
+  brandId: Id,
+  /** New items are placed here, in the section each row names. Null: items are created without a menu. */
+  menuId: Id.nullable(),
+  /** false only checks the rows. */
+  apply: z.boolean(),
+  rows: z
+    .array(z.partialRecord(ImportField, z.string().max(1000)))
+    .min(1)
+    .max(2000),
+})
+
+export const ImportResult = z.object({
+  applied: z.boolean(),
+  rows: z.array(
+    z.object({
+      /** Counting from 1, without the heading row. */
+      row: z.int(),
+      action: z.enum(['create', 'update', 'skip']),
+      name: z.string(),
+      problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
+    }),
+  ),
+})
+export type ImportResult = z.infer<typeof ImportResult>
+
+export const PrintableMenu = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  brandName: z.string(),
+  brandNameAr: z.string().nullable(),
+  logoFileId: Id.nullable(),
+  /** The daily energy figures to quote when the menu shows calories. */
+  dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullable(),
+  sections: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      /** Dishes with pork are listed apart from the rest. */
+      pork: z.boolean(),
+      items: z.array(
+        z.object({
+          id: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          description: z.string().nullable(),
+          descriptionAr: z.string().nullable(),
+          soldBy: SoldBy,
+          priceFils: z.int(),
+          /** Sizes with their full price, when the item has sizes. */
+          sizes: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() })),
+          allergens: z.array(Allergen),
+          diets: z.array(Diet),
+          containsAlcohol: z.boolean(),
+          containsPork: z.boolean(),
+          calories: z.int().nullable(),
+        }),
+      ),
+    }),
+  ),
+})
+export type PrintableMenu = z.infer<typeof PrintableMenu>
