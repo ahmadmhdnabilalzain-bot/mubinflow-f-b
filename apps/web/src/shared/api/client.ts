@@ -77,7 +77,7 @@ export async function call<E extends Endpoint>(
 export async function uploadFile(
   file: File,
   options: {
-    origin?: 'own_photo' | 'enhanced_photo' | 'licensed_photo' | 'ai_image' | 'document'
+    origin?: 'own_photo' | 'enhanced_photo' | 'licensed_photo' | 'document'
     isPublic?: boolean
   } = {},
 ): Promise<{ id: string; mime: string }> {

@@ -1,5 +1,5 @@
 import type { Allergen, Diet, ItemType, PrintableMenu, SoldBy, WeeklySchedule } from '@mubinflow/contracts'
-import { menuRules } from '@mubinflow/uae-rules'
+import { DAILY_KCAL, menuRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
@@ -105,7 +105,7 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     brandName: brand?.name ?? '',
     brandNameAr: brand?.nameAr ?? null,
     logoFileId: brand?.logoFileId ?? null,
-    showDailyIntake: items.some((i) => i.calories !== null),
+    dailyKcal: items.some((i) => i.calories !== null) ? DAILY_KCAL : null,
     sections: [...part(false), ...part(true)],
   }
 }

@@ -426,8 +426,8 @@ export const PrintableMenu = z.object({
   brandName: z.string(),
   brandNameAr: z.string().nullable(),
   logoFileId: Id.nullable(),
-  /** Calories must be quoted with the daily intake figures. */
-  showDailyIntake: z.boolean(),
+  /** The daily energy figures to quote when the menu shows calories. */
+  dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullable(),
   sections: z.array(
     z.object({
       id: Id,

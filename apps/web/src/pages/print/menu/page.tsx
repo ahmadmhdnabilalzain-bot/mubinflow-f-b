@@ -1,0 +1,154 @@
+import { catalogApi, type PrintableMenu } from '@mubinflow/contracts'
+import { formatAed } from '@mubinflow/core'
+import { useParams } from 'react-router'
+import { fileUrl, useApi } from '@/shared/api'
+import ar from '@/shared/i18n/locales/catalog/ar.json'
+import en from '@/shared/i18n/locales/catalog/en.json'
+import { PrintButton, QueryView } from '@/shared/ui'
+
+type Dish = PrintableMenu['sections'][number]['items'][number]
+const EN = en as Record<string, string>
+const AR = ar as Record<string, string>
+
+/** Paper carries both languages at once, whatever language the person printing it works in. */
+function Both({ en: english, ar: arabic, className }: { en: string; ar: string | null; className?: string }) {
+  return (
+    <span className={`flex flex-wrap justify-between gap-x-6 ${className ?? ''}`}>
+      <span lang="en" dir="ltr">
+        {english}
+      </span>
+      {arabic && (
+        <span lang="ar" dir="rtl">
+          {arabic}
+        </span>
+      )}
+    </span>
+  )
+}
+
+const text = (key: string, params: Record<string, number> = {}) => {
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (all, k: string) => String(params[k] ?? all))
+  return { en: fill(EN[key] ?? key), ar: fill(AR[key] ?? key) }
+}
+
+export default function PrintMenuPage() {
+  const { id = '' } = useParams()
+  const menu = useApi(catalogApi.printableMenu, { params: { id } })
+  return <QueryView query={menu}>{(data) => <Sheet menu={data} />}</QueryView>
+}
+
+function Sheet({ menu }: { menu: PrintableMenu }) {
+  const hasPork = menu.sections.some((s) => s.pork)
+  return (
+    <main className="mx-auto grid max-w-3xl gap-6 bg-white p-6 text-black">
+      <div className="flex justify-end" data-no-print>
+        <PrintButton />
+      </div>
+      <header className="grid justify-items-center gap-2 text-center">
+        {menu.logoFileId && (
+          <img src={fileUrl(menu.logoFileId, 320)} alt="" className="h-20 object-contain" />
+        )}
+        <h1 className="text-3xl font-semibold">
+          <span dir="ltr">{menu.brandName}</span>
+          {menu.brandNameAr && (
+            <span lang="ar" dir="rtl" className="block">
+              {menu.brandNameAr}
+            </span>
+          )}
+        </h1>
+        <p className="text-lg">
+          {menu.name}
+          {menu.nameAr && (
+            <span lang="ar" dir="rtl">
+              {' '}
+              · {menu.nameAr}
+            </span>
+          )}
+        </p>
+      </header>
+      <div className="border-y border-black py-2 text-sm">
+        <Both {...text('print.vat')} />
+        <Both {...text('print.allergy')} />
+        {hasPork && <Both {...text('print.pork_apart')} className="font-bold" />}
+      </div>
+      {menu.sections.map((section) => (
+        <section key={`${section.id}-${section.pork}`} className="grid gap-3">
+          <h2 className="border-b border-black pb-1 text-xl font-semibold">
+            <Both en={section.name} ar={section.nameAr} />
+            {section.pork && <Both {...text('mark.pork')} className="text-base font-bold" />}
+          </h2>
+          {section.items.map((dish) => (
+            <DishLine key={dish.id} dish={dish} />
+          ))}
+        </section>
+      ))}
+      {menu.dailyKcal && (
+        <footer className="border-t border-black pt-2 text-sm">
+          <Both {...text('print.daily', menu.dailyKcal)} />
+        </footer>
+      )}
+    </main>
+  )
+}
+
+function DishLine({ dish }: { dish: Dish }) {
+  const marks = [
+    ...(dish.containsPork ? ['mark.pork'] : []),
+    ...(dish.containsAlcohol ? ['mark.alcohol'] : []),
+  ]
+  const words = (keys: string[], table: Record<string, string>, join: string) =>
+    keys.map((k) => table[k] ?? k).join(join)
+  const allergens = dish.allergens.map((a) => `allergen.${a}`)
+  const diets = dish.diets.map((d) => `diet.${d}`)
+  const price = (fils: number) => `AED ${formatAed(fils)}${dish.soldBy === 'weight' ? ' / kg' : ''}`
+  return (
+    <article className="break-inside-avoid">
+      <div className="flex items-start justify-between gap-4 font-semibold">
+        <span lang="en" dir="ltr" className="flex-1">
+          {dish.name}
+        </span>
+        <span dir="ltr" className="num">
+          {dish.sizes.length === 0 && dish.soldBy !== 'open' ? price(dish.priceFils) : ''}
+        </span>
+        <span lang="ar" dir="rtl" className="flex-1 text-end">
+          {dish.nameAr}
+        </span>
+      </div>
+      {(dish.description || dish.descriptionAr) && (
+        <Both en={dish.description ?? ''} ar={dish.descriptionAr} className="text-sm" />
+      )}
+      {dish.sizes.map((s) => (
+        <p key={s.name} className="flex justify-between gap-4 text-sm">
+          <span dir="ltr">{s.name}</span>
+          <span dir="ltr" className="num">
+            {price(s.priceFils)}
+          </span>
+          <span lang="ar" dir="rtl">
+            {s.nameAr}
+          </span>
+        </p>
+      ))}
+      {marks.length > 0 && (
+        <Both en={words(marks, EN, ' · ')} ar={words(marks, AR, ' · ')} className="text-sm font-bold" />
+      )}
+      {allergens.length > 0 && (
+        <Both
+          en={`${EN['preview.contains']} ${words(allergens, EN, ', ')}`}
+          ar={`${AR['preview.contains']} ${words(allergens, AR, '، ')}`}
+          className="text-sm"
+        />
+      )}
+      {(dish.calories !== null || diets.length > 0) && (
+        <Both
+          en={[dish.calories !== null ? `${dish.calories} ${EN['preview.kcal']}` : '', words(diets, EN, ', ')]
+            .filter(Boolean)
+            .join(' · ')}
+          ar={[dish.calories !== null ? `${dish.calories} ${AR['preview.kcal']}` : '', words(diets, AR, '، ')]
+            .filter(Boolean)
+            .join(' · ')}
+          className="text-sm"
+        />
+      )}
+    </article>
+  )
+}

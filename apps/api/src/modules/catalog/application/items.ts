@@ -9,6 +9,7 @@ import type {
   PrepArea,
   SoldBy,
 } from '@mubinflow/contracts'
+import { alcoholMinAge } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -20,6 +21,7 @@ import {
   blankToNull,
   lockMenus,
   menuChanged,
+  openBranches,
   type PriceChange,
   recordPrices,
 } from './shared.ts'
@@ -268,7 +270,7 @@ async function saveParts(ctx: Ctx, id: string, input: ItemValues): Promise<void>
   }
 }
 
-const columns = (input: ItemValues) => ({
+const columns = (input: ItemValues, alcoholAge: number) => ({
   brandId: input.brandId,
   name: input.name,
   nameAr: blankToNull(input.nameAr),
@@ -286,7 +288,8 @@ const columns = (input: ItemValues) => ({
   tags: [...new Set(input.tags)],
   containsAlcohol: input.containsAlcohol || input.type === 'alcohol',
   containsPork: input.containsPork,
-  minAge: input.minAge,
+  // Alcohol always carries an age, the strictest of the branches when the owner gave none.
+  minAge: input.minAge ?? (input.type === 'alcohol' ? alcoholAge : null),
   calories: input.calories,
   prepMinutes: input.prepMinutes,
   barcode: blankToNull(input.barcode),
@@ -330,14 +333,16 @@ export async function writeItem(
   await assertReferences(ctx, id, input)
   if (input.picture) await savePicture(ctx, input.picture)
 
+  const alcoholAge = Math.max(...(await openBranches(ctx)).map((b) => alcoholMinAge(b.emirate)))
   await keepingLiveMenusLawful(
     ctx,
     async () => {
-      if (before) await tx.updateTable('catalog.item').set(columns(input)).where('id', '=', id).execute()
+      if (before)
+        await tx.updateTable('catalog.item').set(columns(input, alcoholAge)).where('id', '=', id).execute()
       else {
         await tx
           .insertInto('catalog.item')
-          .values({ id, companyId: ctx.companyId, ...columns(input) })
+          .values({ id, companyId: ctx.companyId, ...columns(input, alcoholAge) })
           .execute()
       }
       await saveParts(ctx, id, input)
