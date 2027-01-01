@@ -10,6 +10,7 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  *         'device' a paired device, 'operator' the product's own staff, otherwise the permission required.
  * scope:  'branch' operations act on the branch in the X-Branch-Id header. When a venue runs its own server,
  *         they are carried out there. 'company' operations work on shared data such as menus.
+ * only:   'cloud' operations decide about the whole company, such as adding branches. A connected venue server refuses them.
  * approval: a manager's PIN can stand in when the person lacks the permission.
  */
 export interface Endpoint<
@@ -23,6 +24,7 @@ export interface Endpoint<
   summary: string
   access: 'public' | 'session' | 'guest' | 'device' | 'operator' | Permission
   scope?: 'company' | 'branch'
+  only?: 'cloud'
   approval?: boolean
   /** The answer holds a code or token. It is then never stored, so a repeated request runs again. */
   secret?: boolean

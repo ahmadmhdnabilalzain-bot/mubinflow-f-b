@@ -1,4 +1,4 @@
-import { syncApi } from '@mubinflow/contracts'
+import { identityApi, syncApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TestApp } from '../../../test/harness.ts'
 import {
@@ -113,6 +113,22 @@ describe('random work on both servers while the cable comes and goes', () => {
     expect(sales).toBeGreaterThan(20)
     expect(await invoiceNumbers(cloud, company)).toEqual(expected)
   }, 60_000)
+
+  it('gives a branch its invoice prefix before its first sale, so no two servers choose the same', async () => {
+    const fresh = await createTwoServers()
+    try {
+      const second = await fresh.company.owner.call(identityApi.createBranch, {
+        body: { name: 'Second', emirate: 'AUH', venueTypes: ['cafe'] },
+      })
+      await fresh.connect()
+      await fresh.unplug()
+      const there = await sell(fresh.venue, fresh.company, 1_000)
+      const here = await sell(fresh.cloud, { ...fresh.company, branchId: second.id }, 1_000)
+      expect([there.number, here.number]).toEqual(['B1-000001', 'B2-000001'])
+    } finally {
+      await fresh.close()
+    }
+  })
 
   it('keeps the order when a long job writes a detail of a record that was made meanwhile', async () => {
     const { cloud, venue, company, menu } = servers

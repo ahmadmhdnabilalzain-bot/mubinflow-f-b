@@ -57,6 +57,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
     gate: null,
+    followsCloud: () => false,
     nodeId,
   }
 

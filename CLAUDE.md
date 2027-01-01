@@ -52,6 +52,7 @@ Modules use each other only through `modules/<other>/index.ts` or events. Never 
 - When two people could change the same thing, lock the row (`forUpdate()`) or the rule (`ctx.lock('name')`) before reading it.
 - Invoices, payments, stock movements, journal entries and logs are only added. Mistakes are corrected with new records.
 - Event handlers can run twice. Make the second run harmless: a unique key on the source event or document.
+- A branch can run on its own server and sync with the cloud (`docs/modules/sync.md`). So: recurring work names who runs it (`each: 'company' | 'branch' | 'server'`), unique keys on shared tables include the branch or use `platform.stable_id`, figures filled by event handlers are worked out again on `sync.rows_arrived`, and a branch never writes `'up'` rows of another branch.
 - Numbers that come from the law carry a start date and a source, and live in `packages/uae-rules`. When the research says a rule is uncertain, make it a setting that asks.
 - Errors: `throw invalid('code', 'Sentence')`. The code gets a text in both languages as `errors.<code>`.
 

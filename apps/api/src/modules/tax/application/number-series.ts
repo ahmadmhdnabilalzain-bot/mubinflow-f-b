@@ -1,13 +1,12 @@
 import type { Ctx } from '../../../platform/context.ts'
 
-/** The branch's own prefix, so numbers stay unique across branches and servers. */
-async function prefixOf(ctx: Ctx): Promise<string> {
+/**
+ * The branch's own prefix, so numbers stay unique across branches and servers. Given out in one place only: the cloud
+ * reserves it before a venue server takes over, because two servers that cannot see each other could choose the same.
+ */
+export async function reserveSeries(ctx: Ctx, branchId: string): Promise<string> {
   const find = () =>
-    ctx.tx
-      .selectFrom('tax.numberSeries')
-      .select('prefix')
-      .where('branchId', '=', ctx.branch)
-      .executeTakeFirst()
+    ctx.tx.selectFrom('tax.numberSeries').select('prefix').where('branchId', '=', branchId).executeTakeFirst()
   const existing = await find()
   if (existing) return existing.prefix
   await ctx.lock('tax.number_series')
@@ -20,14 +19,14 @@ async function prefixOf(ctx: Ctx): Promise<string> {
   const prefix = `B${Number(count) + 1}`
   await ctx.tx
     .insertInto('tax.numberSeries')
-    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branch, prefix })
+    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId, prefix })
     .execute()
   return prefix
 }
 
 /** Document numbers such as B1-000042 and B1-CN-000007. Given inside the transaction, so there are no gaps. */
 export async function nextDocumentNumber(ctx: Ctx, document: 'invoice' | 'credit_note'): Promise<string> {
-  const prefix = await prefixOf(ctx)
+  const prefix = await reserveSeries(ctx, ctx.branch)
   const number = String(await ctx.nextNumber(`tax.${document}`)).padStart(6, '0')
   return document === 'invoice' ? `${prefix}-${number}` : `${prefix}-CN-${number}`
 }
@@ -41,11 +40,15 @@ export async function startNewSeries(ctx: Ctx, branchId: string): Promise<void> 
     .forUpdate()
     .executeTakeFirst()
   if (!current) return
-  const [, base, letter] = /^(.*?\d)([A-Z]?)$/.exec(current.prefix) ?? [null, current.prefix, '']
-  const next = letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : 'A'
+  // B1, B1A, B1B ... B1Z, B1AA.
+  const [, base = current.prefix, letters = ''] = /^(.*?\d)([A-Z]*)$/.exec(current.prefix) ?? []
+  const next = letters.endsWith('Z') || !letters ? `${letters.replace(/Z$/, 'A')}A` : nextLetter(letters)
   await ctx.tx
     .updateTable('tax.numberSeries')
     .set({ prefix: `${base}${next}` })
     .where('id', '=', current.id)
     .execute()
 }
+
+const nextLetter = (letters: string) =>
+  letters.slice(0, -1) + String.fromCharCode(letters.charCodeAt(letters.length - 1) + 1)

@@ -1,4 +1,4 @@
-import { type ToCloud, ToVenue } from '@mubinflow/contracts'
+import { type CloudLink, type ToCloud, ToVenue } from '@mubinflow/contracts'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import WebSocket from 'ws'
@@ -19,6 +19,7 @@ import { loadSyncTables, type SyncTables } from './tables.ts'
 
 const LOOK_AGAIN_MS = 15_000
 const SILENCE_MS = 50_000
+const MAX_LIVE = 200
 /** A venue must be back in step soon after its internet returns. */
 const MAX_WAIT_MS = 5_000
 /** When the cloud asked for the branch but still has not taken it after this time, the venue carries on. */
@@ -93,6 +94,8 @@ export class CloudLine {
       live.subscribe(({ companyId: _, via, ...message }) => {
         if (via || !this.#link) return
         this.#outgoing.push(message)
+        // During a long outage only the latest matter: screens load everything again afterwards.
+        if (this.#outgoing.length > MAX_LIVE) this.#outgoing.shift()
         this.kick()
       }),
     ]
@@ -217,7 +220,7 @@ export class CloudLine {
     await this.#pull(client)
     if (link.state === 'copying') await this.#goLive(client)
     const messages = this.#outgoing.splice(0)
-    if (messages.length > 0) this.#tell({ t: 'live', messages: messages.slice(-200) })
+    if (messages.length > 0) this.#tell({ t: 'live', messages })
     await this.#update({ lastSeenAt: this.#services.clock.now().toISOString(), lastError: null })
   }
 
@@ -426,6 +429,7 @@ export class CloudLine {
     this.#socket?.terminate()
     this.#socket = socket
     this.#lastHeard = Date.now()
+    this.#tellScreens()
     const watch = setInterval(() => {
       if (Date.now() - this.#lastHeard > SILENCE_MS) socket.terminate()
     }, 5_000)
@@ -441,8 +445,17 @@ export class CloudLine {
     socket.on('close', () => {
       clearInterval(watch)
       if (this.#socket === socket) this.#socket = null
+      this.#tellScreens()
       this.kick()
     })
+  }
+
+  /** Screens in the venue show whether there is a connection. */
+  #tellScreens(): void {
+    if (!this.#running) return
+    this.#as((ctx) => ctx.live('sync', { branchId: null })).catch((error) =>
+      this.#services.log.warn({ err: error }, 'Could not tell the screens about the connection'),
+    )
   }
 
   #tell(message: ToCloud): void {
@@ -528,8 +541,12 @@ export class CloudLine {
     return Number(count)
   }
 
-  async about() {
+  async about(): Promise<CloudLink> {
+    const { db, config } = this.#services
     const row = this.#link ? await this.#row() : null
+    const company = await withSystem(db, (tx) =>
+      tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst(),
+    )
     return {
       state: this.state,
       online: this.online,
@@ -537,6 +554,9 @@ export class CloudLine {
       lastSeenAt: row?.lastSeenAt ?? null,
       copied: this.state === 'copying' ? this.#copied : null,
       lastError: row?.lastError ?? null,
+      isVenueServer: true,
+      canLink: !row && !company,
+      cloudUrl: row?.url ?? config.cloudUrl,
     }
   }
 

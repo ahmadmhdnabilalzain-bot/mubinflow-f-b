@@ -18,6 +18,10 @@ _Avoid_: Concept, restaurant
 One physical location with its own trade licence, stock, tables, tills and fees. A Branch has one or more Venue Types.
 _Avoid_: Outlet, store, site, location
 
+**Venue Server**:
+A computer in a Branch that runs the system for that Branch and goes on working without internet. A Branch without one runs in the cloud.
+_Avoid_: Local server, node, box
+
 **Venue Type**:
 What kind of business a Branch is: restaurant, café, bar, nightclub, lounge, shisha café, cloud kitchen, bakery, food truck, catering. It decides which features are switched on.
 

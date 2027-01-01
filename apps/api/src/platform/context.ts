@@ -181,14 +181,17 @@ export class Ctx {
     )
   }
 
-  /** The next number in a sequence without gaps, for the current branch. */
+  /**
+   * The next number in a sequence without gaps, for the current branch. Never for the whole company: the cloud and a
+   * venue server that cannot see each other would give out the same one.
+   */
   async nextNumber(name: string): Promise<number> {
     const row = await this.tx
       .insertInto('platform.counter')
       .values({
-        id: sql<string>`platform.stable_id(${this.companyId}::text, ${this.branchId}::text, ${name})`,
+        id: sql<string>`platform.stable_id(${this.companyId}::text, ${this.branch}::text, ${name})`,
         companyId: this.companyId,
-        branchId: this.branchId,
+        branchId: this.branch,
         name,
         value: 1,
       })

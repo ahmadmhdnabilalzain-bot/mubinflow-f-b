@@ -44,4 +44,6 @@ export interface Services {
   handlersFor(event: EventName): string[]
   /** Set by the sync module. */
   gate: BranchGate | null
+  /** True on a venue server that is connected to a cloud. Set by the sync module. */
+  followsCloud: () => boolean
 }

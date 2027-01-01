@@ -25,6 +25,9 @@ const NOT_LINKED: CloudLink = {
   lastSeenAt: null,
   copied: null,
   lastError: null,
+  isVenueServer: false,
+  canLink: false,
+  cloudUrl: null,
 }
 
 export const syncModule: AppModule = {
@@ -51,6 +54,7 @@ export const syncModule: AppModule = {
       const line = new CloudLine(services, app)
       lineOf.set(services, line)
       services.gate = line.gate
+      services.followsCloud = () => line.state !== 'unlinked'
     }
   },
   schedules: [

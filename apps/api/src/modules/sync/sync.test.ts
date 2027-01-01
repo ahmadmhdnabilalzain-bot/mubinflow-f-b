@@ -213,6 +213,91 @@ describe('without a connection', () => {
     expect(await company.owner.call(syncApi.listConflicts)).toEqual([])
   })
 
+  it('settles the same thing made on both sides, and shows a person what only they can solve', async () => {
+    await servers.settled()
+    await servers.unplug()
+    const { menu } = servers
+    const place = (t: TestApp) =>
+      t.as(company, (ctx) =>
+        ctx.tx
+          .insertInto('catalog.sectionItem')
+          .values({
+            id: ctx.newId(),
+            companyId: company.companyId,
+            sectionId: menu.sectionId,
+            itemId: twice,
+            position: 5,
+          })
+          .execute(),
+      )
+    const addPerson = (t: TestApp, name: string) =>
+      t.as(company, (ctx) =>
+        ctx.tx
+          .insertInto('identity.appUser')
+          .values({ id: ctx.newId(), companyId: company.companyId, name, email: 'same@example.com' })
+          .execute(),
+      )
+    const twice = menu.items.margherita
+    for (const t of [cloud, venue]) {
+      await t.as(company, (ctx) =>
+        ctx.tx.deleteFrom('catalog.sectionItem').where('itemId', '=', twice).execute(),
+      )
+      await place(t)
+    }
+    await addPerson(cloud, 'Sara of the cloud')
+    await addPerson(venue, 'Sara of the venue')
+    servers.cable.plugIn()
+    await servers.settled()
+
+    const placed = (t: TestApp) =>
+      t.as(company, (ctx) =>
+        ctx.tx.selectFrom('catalog.sectionItem').select('id').where('itemId', '=', twice).execute(),
+      )
+    await until('one and the same place in the menu', async () => {
+      const [inCloud, atVenue] = [await placed(cloud), await placed(venue)]
+      return inCloud.length === 1 && atVenue.length === 1 && inCloud[0]?.id === atVenue[0]?.id
+    })
+
+    const open = (await company.owner.call(syncApi.listConflicts)).filter((c) => c.reason === 'duplicate')
+    expect(open).toMatchObject([{ tableName: 'identity.app_user', dropped: { name: 'Sara of the venue' } }])
+    await cloud.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('identity.appUser')
+        .set({ email: 'sara@example.com' })
+        .where('name', '=', 'Sara of the cloud')
+        .execute(),
+    )
+    await until('both people on both sides', async () => {
+      const people = (t: TestApp) =>
+        t.as(company, (ctx) =>
+          ctx.tx.selectFrom('identity.appUser').select('id').where('name', 'like', 'Sara of%').execute(),
+        )
+      return (await people(cloud)).length === 2 && (await people(venue)).length === 2
+    })
+    expect((await company.owner.call(syncApi.listConflicts)).filter((c) => c.reason === 'duplicate')).toEqual(
+      [],
+    )
+  }, 30_000)
+
+  it('leaves decisions about the whole company to the cloud', async () => {
+    await expect(
+      inVenue.call(identityApi.createBranch, {
+        body: { name: 'Third', emirate: 'DXB', venueTypes: ['cafe'] },
+      }),
+    ).rejects.toMatchObject({ code: 'cloud_only' })
+    await expect(
+      venue.anonymous().call(identityApi.signUp, {
+        body: {
+          companyName: 'Someone on the guest Wi-Fi',
+          ownerName: 'X',
+          email: 'x@example.com',
+          password: 'correct horse battery',
+          branch: { name: 'X', emirate: 'DXB', venueTypes: ['cafe'] },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'sign_up_closed' })
+  })
+
   it('does not let a venue change what only the cloud decides', async () => {
     await venue.as(company, (ctx) =>
       ctx.tx.updateTable('identity.company').set({ status: 'closed', name: 'New name' }).execute(),

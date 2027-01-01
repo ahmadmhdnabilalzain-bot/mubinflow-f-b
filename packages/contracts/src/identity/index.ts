@@ -334,6 +334,7 @@ export const identityApi = {
     path: '/identity/branches',
     summary: 'Add a branch',
     access: 'identity.manage_company',
+    only: 'cloud',
     body: BranchInput,
     response: Branch,
   }),

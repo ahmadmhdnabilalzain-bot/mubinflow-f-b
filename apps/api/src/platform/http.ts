@@ -140,6 +140,9 @@ export function createImplement(
         const session = await readSession(services.db, request, kind, now)
         if (!session?.companyId) throw unauthenticated()
         const { actor, companyId } = session
+        if (endpoint.only === 'cloud' && services.followsCloud()) {
+          throw new AppError(409, 'cloud_only', 'This is done in the cloud.')
+        }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
