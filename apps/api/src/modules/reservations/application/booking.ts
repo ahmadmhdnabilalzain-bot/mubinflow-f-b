@@ -399,6 +399,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     const same = {
       arrive: 'arrived',
       seat: 'seated',
+      ready: 'ready',
       cancel: 'cancelled',
       no_show: 'no_show',
       finish: 'left',

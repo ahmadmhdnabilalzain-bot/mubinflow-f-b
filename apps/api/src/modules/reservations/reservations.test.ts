@@ -273,6 +273,17 @@ describe('table time', () => {
     const report = await v.owner.call(api.report, { query: { from: TODAY, to: TODAY } })
     expect(report.averageTurnMinutes).toBe(75)
   })
+
+  it('does nothing when "table ready" is pressed twice', async () => {
+    const v = await venue(2)
+    const party = await v.owner.call(api.addToWaitlist, {
+      body: { partySize: 2, name: 'Layla', phone: '0501112222' },
+    })
+    const ready = () => v.owner.call(api.setStatus, { params: { id: party.id }, body: { action: 'ready' } })
+    await ready()
+    await expect(ready()).resolves.toMatchObject({ status: 'ready' })
+    await expect(events(v, 'reservations.table_ready')).resolves.toHaveLength(1)
+  })
 })
 
 describe('the booking page', () => {

@@ -1,4 +1,5 @@
 import { type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
@@ -60,7 +61,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
-  const [requestKey] = useState(() => crypto.randomUUID())
+  const [requestKey] = useState(newId)
   const [problem, setProblem] = useState<string>()
   const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
   if (book.data) {
