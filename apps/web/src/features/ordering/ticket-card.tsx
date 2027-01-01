@@ -1,0 +1,150 @@
+import type { Ticket } from '@mubinflow/contracts'
+import { Check, TriangleAlert, Zap } from 'lucide-react'
+import { minutesSince, useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
+import { useLocalName, useT } from '@/shared/i18n'
+import { cx } from '@/shared/lib/cx'
+
+/** One ticket on the kitchen screen, readable at arm's length. The whole bottom button moves it on. */
+export function TicketCard({
+  ticket,
+  now,
+  keyNumber,
+  showStation,
+  onBump,
+  onLine,
+}: {
+  ticket: Ticket
+  now: number
+  keyNumber: number | null
+  showStation: boolean
+  onBump: () => void
+  onLine: (lineId: string, ready: boolean) => void
+}) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const words = useFoodWords()
+  const qtyText = useQtyText()
+  const optionsText = useOptionsText()
+  const late = Boolean(ticket.dueBy && ticket.state !== 'held' && Date.parse(ticket.dueBy) < now)
+  const where = ticket.tableNames.length
+    ? ticket.tableNames.join(' + ')
+    : (ticket.customerName ?? t(`channel.${ticket.channel}`))
+  const allergic = ticket.allergies.length > 0 || ticket.lines.some((l) => l.allergyConflicts.length > 0)
+  const action =
+    ticket.state === 'new'
+      ? allergic
+        ? t('kds.seen_allergy')
+        : t('kds.start')
+      : ticket.state === 'preparing'
+        ? t('kds.ready')
+        : null
+  return (
+    <article
+      aria-label={`#${ticket.orderNumber} ${where}`}
+      className={cx(
+        'flex flex-col overflow-hidden rounded-card border-2 bg-surface',
+        late ? 'border-danger' : ticket.state === 'preparing' ? 'border-warn' : 'border-line',
+        ticket.state === 'held' && 'opacity-60',
+      )}
+    >
+      <header className="flex items-start gap-2 bg-sunken px-3 py-2">
+        {keyNumber !== null && (
+          <kbd className="rounded-control border border-line px-2 text-lg font-semibold num">{keyNumber}</kbd>
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-2xl font-semibold">{where}</h2>
+          <p className="text-sm text-ink-soft">
+            #{ticket.orderNumber}
+            {ticket.course > 0 && ` · ${t(`course.${ticket.course}`)}`}
+            {showStation &&
+              ticket.stationName &&
+              ` · ${localName({ name: ticket.stationName, nameAr: ticket.stationNameAr })}`}
+            {ticket.waiterName && ` · ${ticket.waiterName}`}
+          </p>
+        </div>
+        <div className="text-end">
+          {ticket.firedAt ? (
+            <p className={cx('text-2xl font-semibold num', late && 'text-danger')}>
+              {t('minutes', { count: minutesSince(ticket.firedAt, now) })}
+            </p>
+          ) : (
+            <p className="font-semibold">{t('kds.held')}</p>
+          )}
+          {late && <p className="text-sm font-semibold text-danger">{t('kds.late')}</p>}
+          {ticket.recalled && <p className="text-sm font-semibold">{t('kds.recalled')}</p>}
+        </div>
+      </header>
+      {ticket.rush && (
+        <p className="flex items-center gap-2 bg-warn-soft px-3 py-1 font-semibold">
+          <Zap className="size-5" aria-hidden />
+          {t('kds.rush')}
+        </p>
+      )}
+      {ticket.allergies.length > 0 && (
+        <p className="flex items-center gap-2 bg-danger px-3 py-2 text-xl font-bold text-white dark:text-black">
+          <TriangleAlert className="size-7 shrink-0" aria-hidden />
+          {t('allergy.kitchen', { allergens: words.allergens(ticket.allergies) })}
+        </p>
+      )}
+      {ticket.note && <p className="px-3 pt-2 font-medium">{ticket.note}</p>}
+      <ul className="flex-1 divide-y divide-line">
+        {ticket.lines.map((line) => (
+          <li key={line.id}>
+            <button
+              type="button"
+              disabled={line.cancelled || ticket.state === 'held'}
+              aria-pressed={line.ready}
+              onClick={() => onLine(line.id, !line.ready)}
+              className={cx(
+                'flex min-h-14 w-full gap-3 px-3 py-2 text-start',
+                line.ready && 'text-ink-soft',
+                line.allergyConflicts.length > 0 && 'bg-danger-soft',
+              )}
+            >
+              <span className="text-2xl font-semibold num">{qtyText(line)}</span>
+              <span className={cx('min-w-0 flex-1', line.cancelled && 'line-through')}>
+                <span className="block text-xl font-semibold">{localName(line)}</span>
+                {line.options.length > 0 && (
+                  <span className="block text-lg">{optionsText(line.options)}</span>
+                )}
+                {line.leaveOut.length > 0 && (
+                  <span className="block text-lg font-semibold">
+                    {t('line.leave_out', { what: line.leaveOut.map(words.tag).join(t('list_comma')) })}
+                  </span>
+                )}
+                {line.note && <span className="block text-lg font-semibold">{line.note}</span>}
+                {line.allergyConflicts.length > 0 && (
+                  <span className="block font-bold text-danger">
+                    {t('allergy.confirmed', {
+                      allergens: words.allergens(line.allergyConflicts),
+                      name: line.allergyConfirmedBy ?? '',
+                    })}
+                  </span>
+                )}
+                <span className="block text-sm text-ink-soft">
+                  {[line.seat && t('seat.number', { seat: line.seat }), line.setName]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              {line.cancelled && <span className="font-semibold text-danger">{t('kds.cancelled')}</span>}
+              {line.ready && <Check className="size-6 shrink-0 text-good" aria-label={t('kds.ready')} />}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {action && (
+        <button
+          type="button"
+          onClick={onBump}
+          className={cx(
+            'min-h-16 w-full text-xl font-semibold',
+            ticket.state === 'new' ? 'bg-sunken' : 'bg-brand text-on-brand',
+          )}
+        >
+          {action}
+        </button>
+      )}
+    </article>
+  )
+}

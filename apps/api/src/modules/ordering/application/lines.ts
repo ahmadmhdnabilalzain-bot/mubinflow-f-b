@@ -15,7 +15,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type LineRequest, type ResolvedLine, resolveLines } from '../../catalog/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
-import { about, guestOf, markChanged, tableIdsOf } from './shared.ts'
+import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
   discountRules,
@@ -254,6 +254,7 @@ export async function changeLine(ctx: Ctx, lineId: string, input: OrderLineReque
   await ctx.tx.updateTable('ordering.orderLine').set(columns(priced)).where('id', '=', lineId).execute()
   await logAllergyConfirmations(ctx, order, lines, ctx.actor.name)
   await markChanged(ctx, order)
+  await touched(ctx, order.id)
   return order.id
 }
 
@@ -265,6 +266,7 @@ export async function removeLine(ctx: Ctx, lineId: string): Promise<string> {
   await resetSplit(ctx, state)
   await ctx.tx.updateTable('ordering.orderLine').set({ state: 'removed' }).where('id', '=', lineId).execute()
   await markChanged(ctx, order)
+  await touched(ctx, order.id)
   return order.id
 }
 
@@ -415,6 +417,7 @@ export async function cancelLine(
   await resetSplit(ctx, state)
   const target = input.qty !== undefined && input.qty < line.qty ? await splitOff(ctx, line, input.qty) : line
   await voidSent(ctx, order, [target], input)
+  await touched(ctx, order.id)
   return order.id
 }
 

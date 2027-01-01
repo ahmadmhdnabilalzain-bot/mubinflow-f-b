@@ -1,0 +1,259 @@
+import { type Channel, type FloorTable, floorApi, type OrderSummary, orderingApi } from '@mubinflow/contracts'
+import { Bell, Clock, Flame, UserRound } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { minutesSince, useNow } from '@/entities/order'
+import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  QueryView,
+  TextArea,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+const LOOKS: Record<OrderSummary['state'], string> = {
+  seated: 'border-info bg-info-soft',
+  ordered: 'border-brand bg-brand-soft',
+  food_ready: 'border-good bg-good-soft',
+  bill_asked: 'border-warn bg-warn-soft',
+}
+
+export default function TablesPage() {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const tables = useApi(floorApi.listTables)
+  const board = useApi(orderingApi.board, { live: ['ordering'] })
+  const [details, setDetails] = useState<Channel | null>(null)
+  const open = useAction(orderingApi.openOrder, {
+    refreshes: [orderingApi.board],
+    onDone: (order) => navigate(`/pos/order/${order.id}`),
+  })
+  const start = (channel: Channel, tableIds: string[] = []) =>
+    open.mutate({ body: { channel, tableIds } }, { onError: (e) => toast('error', errorText(e)) })
+
+  const orders = board.data?.orders ?? []
+  const byTable = new Map(orders.flatMap((o) => o.tableIds.map((id) => [id, o] as const)))
+  const rest = orders.filter((o) => o.tableIds.length === 0)
+  const areas = Map.groupBy(tables.data ?? [], (table) => table.areaId)
+
+  return (
+    <div className="flex h-full flex-col">
+      <PosHeader title={t('nav.tables')} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Button size="lg" onClick={() => start('takeaway')}>
+            {t('new.takeaway')}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => start('counter')}>
+            {t('new.counter')}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => setDetails('own_delivery')}>
+            {t('new.delivery')}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => setDetails('phone')}>
+            {t('new.phone')}
+          </Button>
+        </div>
+
+        {rest.length > 0 && (
+          <section className="mb-6" aria-labelledby="no-table">
+            <h2 id="no-table" className="mb-2 font-semibold">
+              {t('tables.without')}
+            </h2>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+              {rest.map((order) => (
+                <li key={order.id}>
+                  <Tile
+                    name={`#${order.number}`}
+                    hint={order.customerName ?? t(`channel.${order.channel}`)}
+                    order={order}
+                    onClick={() => navigate(`/pos/order/${order.id}`)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <QueryView query={tables}>
+          {(all) =>
+            all.length === 0 ? (
+              <EmptyState title={t('tables.empty')} body={t('tables.empty_hint')} />
+            ) : (
+              [...areas.values()].map((list) => {
+                const first = list[0] as FloorTable
+                return (
+                  <section key={first.areaId} className="mb-6" aria-labelledby={`area-${first.areaId}`}>
+                    <h2 id={`area-${first.areaId}`} className="mb-2 font-semibold">
+                      {localName({ name: first.areaName, nameAr: first.areaNameAr })}
+                    </h2>
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+                      {list.map((table) => {
+                        const order = byTable.get(table.id)
+                        return (
+                          <li key={table.id}>
+                            <Tile
+                              name={table.name}
+                              hint={t('tables.seats', { count: table.seats })}
+                              order={order}
+                              onClick={() =>
+                                order ? navigate(`/pos/order/${order.id}`) : start('waiter', [table.id])
+                              }
+                            />
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                )
+              })
+            )
+          }
+        </QueryView>
+      </div>
+      {details && <CustomerDialog channel={details} onClose={() => setDetails(null)} />}
+    </div>
+  )
+}
+
+function Tile({
+  name,
+  hint,
+  order,
+  onClick,
+}: {
+  name: string
+  hint: string
+  order: OrderSummary | undefined
+  onClick: () => void
+}) {
+  const t = useT('ordering')
+  const format = useFormat()
+  const now = useNow(30_000)
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        'flex min-h-28 w-full flex-col items-start gap-1 rounded-card border-2 p-3 text-start',
+        order ? LOOKS[order.state] : 'border-line bg-surface hover:bg-sunken',
+        order?.late && 'border-danger',
+      )}
+    >
+      <span className="flex w-full items-baseline justify-between gap-2">
+        <span className="text-2xl font-semibold">{name}</span>
+        {order?.covers ? (
+          <span className="flex items-center gap-1 text-sm num">
+            <UserRound className="size-4" aria-hidden />
+            {order.covers}
+          </span>
+        ) : null}
+      </span>
+      {order ? (
+        <>
+          <span className="font-medium">{t(`state.${order.state}`)}</span>
+          <span className="flex w-full items-center justify-between gap-2 text-sm">
+            <span className="flex items-center gap-1">
+              <Clock className="size-4" aria-hidden />
+              {t('minutes', { count: minutesSince(order.lastVisitAt, now) })}
+            </span>
+            <span className="num">{format.amount(order.totalFils)}</span>
+          </span>
+          {order.pending > 0 && (
+            <span className="flex items-center gap-1 text-sm font-semibold">
+              <Bell className="size-4" aria-hidden />
+              {t('tables.guest_ordered')}
+            </span>
+          )}
+          {(order.late || order.overTime) && (
+            <span className="flex items-center gap-1 text-sm font-semibold">
+              <Flame className="size-4" aria-hidden />
+              {t(order.late ? 'tables.late' : 'tables.over_time')}
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="font-medium text-ink-soft">{t('state.free')}</span>
+          <span className="text-sm text-ink-soft">{hint}</span>
+        </>
+      )}
+      {order && order.tableIds.length === 0 && <span className="text-sm">{hint}</span>}
+    </button>
+  )
+}
+
+/** A delivery or phone order needs to know who it is for. */
+function CustomerDialog({ channel, onClose }: { channel: Channel; onClose: () => void }) {
+  const t = useT('ordering')
+  const navigate = useNavigate()
+  const errorText = useErrorText('ordering')
+  const [form, setForm] = useState({ customerName: '', phone: '', address: '', time: '' })
+  const open = useAction(orderingApi.openOrder, {
+    refreshes: [orderingApi.board],
+    onDone: (order) => navigate(`/pos/order/${order.id}`),
+  })
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [key]: e.target.value })
+  const submit = () => {
+    const due = form.time ? new Date(form.time) : null
+    open.mutate({
+      body: {
+        channel,
+        customerName: form.customerName || null,
+        phone: form.phone || null,
+        address: form.address || null,
+        dueAt: due ? due.toISOString() : null,
+      },
+    })
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t(`new.${channel === 'own_delivery' ? 'delivery' : 'phone'}`)}
+      footer={
+        <Button size="lg" busy={open.isPending} disabled={!form.customerName && !form.phone} onClick={submit}>
+          {t('new.start')}
+        </Button>
+      }
+    >
+      <div className="grid gap-4">
+        {open.error && (
+          <p role="alert" className="text-danger">
+            {errorText(open.error)}
+          </p>
+        )}
+        <TextField label={t('customer.name')} value={form.customerName} onChange={set('customerName')} />
+        <TextField
+          label={t('customer.phone')}
+          type="tel"
+          dir="ltr"
+          value={form.phone}
+          onChange={set('phone')}
+        />
+        {channel === 'own_delivery' && (
+          <TextArea label={t('customer.address')} value={form.address} onChange={set('address')} />
+        )}
+        <TextField
+          label={t('customer.due')}
+          hint={t('customer.due_hint')}
+          type="datetime-local"
+          value={form.time}
+          onChange={set('time')}
+        />
+      </div>
+    </Dialog>
+  )
+}

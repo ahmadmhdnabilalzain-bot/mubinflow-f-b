@@ -1,0 +1,61 @@
+import type { Allergen, SellableItem } from '@mubinflow/contracts'
+import { useEffect, useState } from 'react'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+
+/** Names of allergens and food tags in the person's language. */
+export function useFoodWords() {
+  const t = useT('ordering')
+  const { lookup } = useI18n()
+  return {
+    allergens: (list: readonly Allergen[]) => list.map((a) => t(`allergen.${a}`)).join(t('list_comma')),
+    /** "Leave out: onion". Unknown tags are shown as they are written on the menu. */
+    tag: (tag: string) => lookup('ordering', `tag.${tag}`) ?? tag.replaceAll('_', ' '),
+  }
+}
+
+/** "2×", or "350 g" for things sold by weight. Parts of a shared dish show as a fraction. */
+export function useQtyText() {
+  const format = useFormat()
+  const t = useT('ordering')
+  return (line: { qty: number; soldBy: string }) =>
+    line.soldBy === 'weight'
+      ? t('grams', { grams: format.number(line.qty / 1000) })
+      : `${format.number(line.qty / 1000)}×`
+}
+
+/** The chosen options of a line, as one short sentence. */
+export function useOptionsText() {
+  const localName = useLocalName()
+  const t = useT('ordering')
+  return (options: readonly { name: string; nameAr: string | null; qty: number }[]) =>
+    options.map((o) => (o.qty > 1 ? `${o.qty}× ${localName(o)}` : localName(o))).join(t('list_comma'))
+}
+
+/** The time now, ticking, for timers on screens that stay open. */
+export function useNow(everyMs = 10_000): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), everyMs)
+    return () => clearInterval(timer)
+  }, [everyMs])
+  return now
+}
+
+export const minutesSince = (iso: string, now: number) =>
+  Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
+
+export interface Choice {
+  optionId: string
+  qty: number
+}
+
+/** Allergens of an item with the chosen options, the same way the server works them out. */
+export function allergensOf(item: SellableItem, chosen: readonly Choice[]): Allergen[] {
+  const ids = new Set(chosen.map((c) => c.optionId))
+  const picked = item.groups.flatMap((g) => g.options).filter((o) => ids.has(o.id))
+  const removed = new Set(picked.flatMap((o) => o.removesAllergens))
+  return [
+    ...new Set([...item.allergens.filter((a) => !removed.has(a)), ...picked.flatMap((o) => o.addsAllergens)]),
+  ]
+}

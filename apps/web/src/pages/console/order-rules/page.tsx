@@ -1,0 +1,190 @@
+import { type OrderingSettings, orderingApi, type Reason } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import {
+  Button,
+  Card,
+  Dialog,
+  PageHeader,
+  QueryView,
+  TextField,
+  Toggle,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+export default function OrderRulesPage() {
+  const t = useT('ordering')
+  const settings = useApi(orderingApi.settings)
+  const reasons = useApi(orderingApi.reasons)
+  const [editing, setEditing] = useState<Reason | 'cancel' | 'discount' | null>(null)
+  const localName = useLocalName()
+  return (
+    <>
+      <PageHeader title={t('rules.title')} intro={t('rules.intro')} />
+      <div className="grid gap-6">
+        <QueryView query={settings}>{(data) => <Limits current={data} />}</QueryView>
+        <QueryView query={reasons}>
+          {(list) => (
+            <div className="grid gap-6 md:grid-cols-2">
+              {(['cancel', 'discount'] as const).map((kind) => (
+                <Card key={kind}>
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="font-semibold">{t(`rules.${kind}_reasons`)}</h2>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Plus className="size-4" aria-hidden />}
+                      onClick={() => setEditing(kind)}
+                    >
+                      {t('rules.add_reason')}
+                    </Button>
+                  </div>
+                  <ul className="divide-y divide-line">
+                    {list
+                      .filter((r) => r.kind === kind)
+                      .map((reason) => (
+                        <li key={reason.id}>
+                          <button
+                            type="button"
+                            className="min-h-11 w-full text-start hover:underline"
+                            onClick={() => setEditing(reason)}
+                          >
+                            {localName(reason)}
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                </Card>
+              ))}
+            </div>
+          )}
+        </QueryView>
+      </div>
+      {editing && <ReasonDialog reason={editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+function Limits({ current }: { current: OrderingSettings }) {
+  const t = useT('ordering')
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const save = useAction(orderingApi.saveSettings, {
+    refreshes: [orderingApi.settings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const [form, setForm] = useState({
+    staff: String(current.staffDiscountBp / 100),
+    manager: String(current.managerDiscountBp / 100),
+    late: String(current.lateAfterMinutes),
+    table: String(current.tableMinutes),
+    lead: String(current.releaseLeadMinutes),
+    accept: current.acceptGuestOrders,
+  })
+  const number = (key: 'staff' | 'manager' | 'late' | 'table' | 'lead', label: string, hint: string) => (
+    <TextField
+      label={label}
+      hint={hint}
+      inputMode="numeric"
+      dir="ltr"
+      value={form[key]}
+      onChange={(e) => setForm({ ...form, [key]: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+    />
+  )
+  return (
+    <Card>
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({
+            body: {
+              staffDiscountBp: Number(form.staff) * 100,
+              managerDiscountBp: Number(form.manager) * 100,
+              lateAfterMinutes: Number(form.late),
+              tableMinutes: Number(form.table),
+              releaseLeadMinutes: Number(form.lead),
+              acceptGuestOrders: form.accept,
+            },
+          })
+        }}
+      >
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {number('staff', t('rules.staff_limit'), t('rules.staff_limit_hint'))}
+          {number('manager', t('rules.manager_limit'), t('rules.manager_limit_hint'))}
+          {number('late', t('rules.late'), t('rules.late_hint'))}
+          {number('table', t('rules.table_time'), t('rules.table_time_hint'))}
+          {number('lead', t('rules.lead'), t('rules.lead_hint'))}
+        </div>
+        <Toggle
+          label={t('rules.accept_guest')}
+          checked={form.accept}
+          onChange={(accept) => setForm({ ...form, accept })}
+        />
+        <div>
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function ReasonDialog({ reason, onClose }: { reason: Reason | 'cancel' | 'discount'; onClose: () => void }) {
+  const t = useT('ordering')
+  const existing = typeof reason === 'string' ? null : reason
+  const [id] = useState(() => existing?.id ?? newId())
+  const [name, setName] = useState(existing?.name ?? '')
+  const [nameAr, setNameAr] = useState(existing?.nameAr ?? '')
+  const save = useAction(orderingApi.saveReason, { refreshes: [orderingApi.reasons], onDone: onClose })
+  const submit = (archived: boolean) =>
+    save.mutate({
+      params: { id },
+      body: {
+        kind: typeof reason === 'string' ? reason : reason.kind,
+        name,
+        nameAr: nameAr || null,
+        archived,
+      },
+    })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="sm"
+      title={existing ? t('rules.edit_reason') : t('rules.add_reason')}
+      footer={
+        <>
+          {existing && (
+            <Button variant="secondary" className="me-auto" onClick={() => submit(true)}>
+              {t('rules.remove_reason')}
+            </Button>
+          )}
+          <Button busy={save.isPending} disabled={!name.trim()} onClick={() => submit(false)}>
+            {t('common:save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <TextField label={t('stations.name')} value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField
+          label={t('stations.name_ar')}
+          dir="rtl"
+          value={nameAr}
+          onChange={(e) => setNameAr(e.target.value)}
+        />
+      </div>
+    </Dialog>
+  )
+}

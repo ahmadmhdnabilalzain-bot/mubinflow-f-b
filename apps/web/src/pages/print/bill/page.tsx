@@ -1,0 +1,91 @@
+import { type Bill, orderingApi } from '@mubinflow/contracts'
+import { ArrowLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router'
+import { useOptionsText, useQtyText } from '@/entities/order'
+import { useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { Button, PrintButton, QueryView } from '@/shared/ui'
+
+/** The bill a guest sees before paying. It is not a tax invoice: that is issued when they pay. */
+export default function BillPage() {
+  const { checkId = '' } = useParams()
+  const t = useT('ordering')
+  const navigate = useNavigate()
+  const bill = useApi(orderingApi.bill, { params: { id: checkId } })
+  return (
+    <main className="mx-auto max-w-sm p-4 text-black">
+      <div className="mb-4 flex justify-between gap-2 print:hidden">
+        <Button
+          variant="secondary"
+          size="lg"
+          onClick={() => navigate(-1)}
+          icon={<ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden />}
+        >
+          {t('common:back')}
+        </Button>
+        <PrintButton />
+      </div>
+      <QueryView query={bill}>{(data) => <Sheet bill={data} />}</QueryView>
+    </main>
+  )
+}
+
+function Sheet({ bill }: { bill: Bill }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const format = useFormat()
+  const qtyText = useQtyText()
+  const optionsText = useOptionsText()
+  const { seller, totals } = bill
+  const row = (label: string, fils: number, strong = false) => (
+    <div className={strong ? 'flex justify-between text-lg font-bold' : 'flex justify-between'}>
+      <dt>{label}</dt>
+      <dd className="num">{format.amount(fils)}</dd>
+    </div>
+  )
+  return (
+    <article className="grid gap-3 text-sm">
+      <header className="text-center">
+        <p className="text-lg font-bold">{seller.name}</p>
+        <p>{localName({ name: seller.branchName, nameAr: seller.branchNameAr })}</p>
+        {seller.address && <p>{localName({ name: seller.address, nameAr: seller.addressAr })}</p>}
+        {seller.phone && <p dir="ltr">{seller.phone}</p>}
+        {seller.trn && <p>{t('bill.trn', { trn: seller.trn })}</p>}
+      </header>
+      <h1 className="border-y border-black py-1 text-center text-base font-bold">
+        {t('bill.not_invoice')}
+        {bill.copy && ` · ${t('bill.copy')}`}
+      </h1>
+      <p className="flex flex-wrap justify-between gap-2">
+        <span>
+          #{bill.orderNumber}
+          {bill.tableNames.length > 0 && ` · ${bill.tableNames.join(' + ')}`}
+          {bill.waiterName && ` · ${bill.waiterName}`}
+        </span>
+        <span>{format.dateTime(bill.printedAt)}</span>
+      </p>
+      {bill.buyer && <p>{t('bill.for', { name: bill.buyer.name })}</p>}
+      <ul className="divide-y divide-neutral-300">
+        {bill.lines.map((line) => (
+          <li key={line.lineId} className="flex justify-between gap-3 py-1">
+            <span>
+              <span className="num">{qtyText(line)}</span> {localName(line)}
+              {line.options.length > 0 && <span className="block text-xs">{optionsText(line.options)}</span>}
+            </span>
+            <span className="num">{format.amount(line.amountFils)}</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="grid gap-1 border-t border-black pt-2">
+        {totals.discountFils > 0 && row(t('bill.discount'), -totals.discountFils)}
+        {totals.serviceChargeFils > 0 && row(t('bill.service'), totals.serviceChargeFils)}
+        {totals.municipalityFeeFils > 0 && row(t('bill.municipality'), totals.municipalityFeeFils)}
+        {row(t('bill.vat'), totals.vatFils)}
+        {row(t('bill.total'), totals.totalFils, true)}
+        {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
+      </dl>
+      <p className="text-center">{t('bill.thanks')}</p>
+    </article>
+  )
+}
