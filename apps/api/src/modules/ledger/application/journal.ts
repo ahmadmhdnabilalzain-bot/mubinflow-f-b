@@ -97,6 +97,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
         branchId: line.branchId ?? branchId,
         brandId: line.brandId ?? null,
         partyId: line.partyId ?? null,
+        // biome-ignore lint/complexity/useMathMinMax: reads as the debit column, beside the credit one
         debitFils: line.fils > 0 ? line.fils : 0,
         creditFils: line.fils < 0 ? -line.fils : 0,
       })),

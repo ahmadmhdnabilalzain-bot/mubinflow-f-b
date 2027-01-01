@@ -6,8 +6,22 @@ import { EmptyState, ExportButton, QueryView, Table } from '@/shared/ui'
 
 type Kind = 'pl' | 'balance' | 'trial' | 'flow'
 
-export function Statement({ kind, from, to }: { kind: Kind; from: string; to: string }) {
-  const query = useApi(ledgerApi.statements, { query: { from, to }, live: ['ledger'], keepPrevious: true })
+export function Statement({
+  kind,
+  from,
+  to,
+  branchId,
+}: {
+  kind: Kind
+  from: string
+  to: string
+  branchId: string
+}) {
+  const query = useApi(ledgerApi.statements, {
+    query: { from, to, ...(branchId ? { branchId } : {}) },
+    live: ['ledger'],
+    keepPrevious: true,
+  })
   return <QueryView query={query}>{(data) => <View kind={kind} data={data} />}</QueryView>
 }
 

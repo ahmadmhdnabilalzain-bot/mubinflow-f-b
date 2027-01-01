@@ -8,7 +8,7 @@ import { PageHeader, Tabs } from '@/shared/ui'
 
 export default function ExpensesPage() {
   const t = useT('ledger')
-  const { can } = useSession()
+  const { can, me } = useSession()
   const [tab, setTab] = useState('expenses')
   return (
     <>
@@ -21,7 +21,10 @@ export default function ExpensesPage() {
           ...(can('ledger.view')
             ? [{ key: 'repeating', label: t('repeat.tab'), content: <Repeating /> }]
             : []),
-          { key: 'money', label: t('places.tab'), content: <MoneyPlaces /> },
+          // Cash and bank belong to the whole company.
+          ...(me.permissions.includes('ledger.record_expenses')
+            ? [{ key: 'money', label: t('places.tab'), content: <MoneyPlaces /> }]
+            : []),
         ]}
       />
     </>

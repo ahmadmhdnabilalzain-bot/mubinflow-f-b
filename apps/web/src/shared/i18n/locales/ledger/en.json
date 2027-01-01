@@ -406,5 +406,12 @@
   "audit.cheque_clear": "Marked a cheque as cashed",
   "audit.cheque_bounce": "Marked a cheque as bounced",
   "audit.cheque_cancel": "Cancelled a cheque",
-  "notice.cash_low": "Money may run short in the week of {date}"
+  "notice.cash_low": "Money may run short in the week of {date}",
+  "profit.lost_today": "Lost today",
+  "profit.lost_week": "Lost this week",
+  "profit.lost_month": "Lost this month",
+  "profit.prime": "Food and staff together (prime cost): {amount}, {percent} of sales.",
+  "repeat.asset": "This is equipment or fit-out that will be used for years",
+  "repeat.life": "How many months will it be used?",
+  "errors.asset_paid_once": "Equipment is recorded as paid from the bank in one amount."
 }

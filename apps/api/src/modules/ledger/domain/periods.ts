@@ -19,7 +19,9 @@ export function addMonths(month: string, count: number): string {
 
 /** Days both ranges have in common. */
 export function overlapDays(a: Range, b: Range): number {
+  // biome-ignore lint/complexity/useMathMinMax: these are ISO dates (text), which Math cannot compare
   const from = a.from > b.from ? a.from : b.from
+  // biome-ignore lint/complexity/useMathMinMax: these are ISO dates (text), which Math cannot compare
   const to = a.to < b.to ? a.to : b.to
   return to < from ? 0 : daysBetween(from, to) + 1
 }

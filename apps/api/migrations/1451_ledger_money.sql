@@ -26,9 +26,11 @@ create table ledger.recurring (
   total_fils bigint not null check (total_fils > 0),
   vat_fils bigint not null check (vat_fils >= 0),
   starts_on date not null,
-  months integer not null check (months between 1 and 60),
+  months integer not null check (months between 1 and 120),
   -- True: paid each month from the bank. False: by the cheques or dates listed in ledger.cheque.
   pay_monthly boolean not null,
+  -- Equipment: the monthly share is depreciation, not the use of something paid in advance.
+  asset boolean not null default false,
   stopped_on date
 );
 select platform.register_table('ledger.recurring', 'both');

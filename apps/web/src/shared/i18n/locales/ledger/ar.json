@@ -406,5 +406,12 @@
   "audit.cheque_clear": "سجّل صرف شيك",
   "audit.cheque_bounce": "سجّل ارتجاع شيك",
   "audit.cheque_cancel": "ألغى شيكاً",
-  "notice.cash_low": "قد لا تكفي النقود في أسبوع {date}"
+  "notice.cash_low": "قد لا تكفي النقود في أسبوع {date}",
+  "profit.lost_today": "خسارة اليوم",
+  "profit.lost_week": "خسارة هذا الأسبوع",
+  "profit.lost_month": "خسارة هذا الشهر",
+  "profit.prime": "الأطعمة والموظفون معاً (التكلفة الأولية): {amount}، أي {percent} من المبيعات.",
+  "repeat.asset": "هذه معدات أو تجهيزات ستُستخدم لسنوات",
+  "repeat.life": "كم شهراً ستُستخدم؟",
+  "errors.asset_paid_once": "تُسجَّل المعدات مدفوعة من البنك بمبلغ واحد."
 }

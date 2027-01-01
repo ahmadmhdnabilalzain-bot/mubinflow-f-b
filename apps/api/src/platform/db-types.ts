@@ -573,6 +573,7 @@ export interface LedgerRecurring {
   startsOn: string
   months: number
   payMonthly: boolean
+  asset: Generated<boolean>
   stoppedOn: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>

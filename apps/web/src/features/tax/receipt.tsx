@@ -148,9 +148,9 @@ export function Receipt({ doc }: { doc: ReceiptDocument }) {
                 className={i === 0 ? 'py-1 text-start font-semibold' : 'py-1 text-end font-semibold'}
               >
                 {both(k).en}
-                <bdi lang="ar" className="block">
-                  {both(k).ar}
-                </bdi>
+                <span className="block">
+                  <bdi lang="ar">{both(k).ar}</bdi>
+                </span>
               </th>
             ))}
           </tr>
@@ -162,9 +162,9 @@ export function Receipt({ doc }: { doc: ReceiptDocument }) {
                 {narrow && `${line.qty / 1000} × `}
                 {line.name}
                 {line.nameAr && (
-                  <bdi lang="ar" className="block">
-                    {line.nameAr}
-                  </bdi>
+                  <span className="block">
+                    <bdi lang="ar">{line.nameAr}</bdi>
+                  </span>
                 )}
                 {line.options.map((o) => (
                   <span key={`${o.optionId}${o.name}`} className="block ps-3">

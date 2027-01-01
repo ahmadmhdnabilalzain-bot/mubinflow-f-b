@@ -152,13 +152,14 @@ function AddRecurring({ onClose }: { onClose: () => void }) {
   const [total, setTotal] = useState<Fils | null>(null)
   const [hasVat, setHasVat] = useState(false)
   const [startsOn, setStartsOn] = useState(todayDate)
+  const [asset, setAsset] = useState(false)
   const [months, setMonths] = useState('12')
   const [cheques, setCheques] = useState('0')
   const [numbers, setNumbers] = useState<Record<number, string>>({})
   const [dates, setDates] = useState<Record<number, string>>({})
   const save = useAction(ledgerApi.addRecurring, { refreshes: REFRESH, onDone: onClose })
-  const term = Math.min(Math.max(Number(months) || 1, 1), 60)
-  const count = Number(cheques)
+  const term = Math.min(Math.max(Number(months) || 1, 1), 120)
+  const count = asset ? 0 : Number(cheques)
   const plan =
     total && count > 0 && startsOn
       ? schedule(total, count, startsOn, term).map((p, i) => ({
@@ -167,12 +168,15 @@ function AddRecurring({ onClose }: { onClose: () => void }) {
           number: numbers[i] ?? '',
         }))
       : []
-  const ready = title.trim() && accountId && total && startsOn
+  // The server books equipment to its own account whatever is sent here.
+  const costAccount = asset ? (accounts.data ?? []).find((a) => a.type === 'expense')?.id : accountId
+  const ready = title.trim() && costAccount && total && startsOn
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const body: RecurringInput = {
       name: title,
-      accountId,
+      accountId: costAccount ?? '',
+      asset,
       branchId: branch.id,
       totalFils: total ?? 0,
       vatFils: hasVat ? extractVat(total ?? 0).vatFils : 0,
@@ -202,15 +206,18 @@ function AddRecurring({ onClose }: { onClose: () => void }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <SelectField
-          label={t('expenses.category')}
-          placeholder={t('choose')}
-          value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
-          options={(accounts.data ?? [])
-            .filter((a) => a.type === 'expense')
-            .map((a) => ({ value: a.id, label: name(a) }))}
-        />
+        <CheckboxField label={t('repeat.asset')} checked={asset} onChange={setAsset} />
+        {!asset && (
+          <SelectField
+            label={t('expenses.category')}
+            placeholder={t('choose')}
+            value={accountId}
+            onChange={(e) => setAccountId(e.target.value)}
+            options={(accounts.data ?? [])
+              .filter((a) => a.type === 'expense')
+              .map((a) => ({ value: a.id, label: name(a) }))}
+          />
+        )}
         <MoneyField label={t('repeat.total')} value={total} onChange={setTotal} />
         <CheckboxField label={t('repeat.has_vat')} checked={hasVat} onChange={setHasVat} />
         <TextField
@@ -220,23 +227,25 @@ function AddRecurring({ onClose }: { onClose: () => void }) {
           onChange={(e) => setStartsOn(e.target.value)}
         />
         <TextField
-          label={t('repeat.months')}
+          label={t(asset ? 'repeat.life' : 'repeat.months')}
           type="number"
           min={1}
-          max={60}
+          max={120}
           dir="ltr"
           value={months}
           onChange={(e) => setMonths(e.target.value)}
         />
-        <SelectField
-          label={t('repeat.paid_by')}
-          value={cheques}
-          onChange={(e) => setCheques(e.target.value)}
-          options={['0', '1', '2', '3', '4', '6', '12'].map((n) => ({
-            value: n,
-            label: n === '0' ? t('repeat.each_month') : t('repeat.cheques', { count: Number(n) }),
-          }))}
-        />
+        {!asset && (
+          <SelectField
+            label={t('repeat.paid_by')}
+            value={cheques}
+            onChange={(e) => setCheques(e.target.value)}
+            options={['0', '1', '2', '3', '4', '6', '12'].map((n) => ({
+              value: n,
+              label: n === '0' ? t('repeat.each_month') : t('repeat.cheques', { count: Number(n) }),
+            }))}
+          />
+        )}
         {plan.map((p, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the cheque's position is its identity
           <fieldset key={i} className="grid grid-cols-2 gap-3">

@@ -242,12 +242,8 @@ describe('the books themselves', () => {
     await t.drainEvents()
     expect((await b.owner.call(ledgerApi.journal)).items).toEqual([])
     const cashier = await t.person(a, 'cashier')
-    for (const call of [
-      cashier.call(ledgerApi.profitNow),
-      cashier.call(ledgerApi.openBills),
-      cashier.call(ledgerApi.journal),
-    ]) {
-      await expect(call).rejects.toMatchObject({ code: 'forbidden' })
+    for (const endpoint of [ledgerApi.profitNow, ledgerApi.openBills, ledgerApi.journal]) {
+      await expect(cashier.call(endpoint)).rejects.toMatchObject({ code: 'forbidden' })
     }
     const manager = await t.person(a, 'manager', { branchId: a.branchId })
     await expect(manager.call(ledgerApi.journal)).rejects.toMatchObject({ code: 'forbidden' })
@@ -395,5 +391,33 @@ describe('money, bank and what is coming', () => {
     const budget = await company.owner.call(ledgerApi.budget, { query: { month: '2027-01' } })
     expect(budget.find((r) => r.group === 'other')?.budgetFils).toBe(900_000)
     await t.drainEvents()
+  })
+})
+
+describe('equipment', () => {
+  it('is paid once and written off month by month, with its VAT claimed once', async () => {
+    const company = await registered()
+    const accounts = await company.owner.call(ledgerApi.accounts)
+    await company.owner.call(ledgerApi.addRecurring, {
+      body: {
+        name: 'Oven',
+        accountId: accounts.find((a) => a.code === '6900')?.id as string,
+        branchId: company.branchId,
+        totalFils: 1_260_000,
+        vatFils: 60_000,
+        startsOn: '2027-01-01',
+        months: 60,
+        asset: true,
+      },
+    })
+    const books = await balance(company)
+    expect(books.of('1700')).toBe(1_200_000)
+    expect(books.of('1710')).toBe(-20_000)
+    expect(books.of('6350')).toBe(20_000)
+    expect(books.of('1500')).toBe(60_000)
+    expect(books.of('1100')).toBe(-1_260_000)
+    expect(await company.owner.call(ledgerApi.listRecurring)).toMatchObject([
+      { name: 'Oven', monthlyFils: 20_000, nextPayment: null },
+    ])
   })
 })

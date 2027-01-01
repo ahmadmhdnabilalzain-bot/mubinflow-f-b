@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { Chart, CloseBooks, CorporateTaxPaper, ExportBooks, Journal } from '@/features/ledger/books'
-import { todayDate } from '@/features/ledger/common'
+import { BranchFilter, todayDate, useStartBranch } from '@/features/ledger/common'
 import { Statement } from '@/features/ledger/statements'
 import { useT } from '@/shared/i18n'
 import { PageHeader, PrintButton, Tabs, TextField } from '@/shared/ui'
@@ -12,15 +12,16 @@ export default function AccountsPage() {
   const [tab, setTab] = useState('pl')
   const [from, setFrom] = useState(() => `${todayDate().slice(0, 4)}-01-01`)
   const [to, setTo] = useState(todayDate)
+  const [branchId, setBranchId] = useState(useStartBranch())
   const dated = ['pl', 'balance', 'trial', 'flow'].includes(tab)
   const statement = (kind: 'pl' | 'balance' | 'trial' | 'flow') => (
-    <Statement kind={kind} from={from} to={to} />
+    <Statement kind={kind} from={from} to={to} branchId={branchId} />
   )
   return (
     <>
       <PageHeader title={t('books.title')} intro={t('books.intro')} actions={<PrintButton />} />
       {dated && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:w-1/2">
+        <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:w-3/4">
           <TextField
             label={t('common_from')}
             type="date"
@@ -33,6 +34,7 @@ export default function AccountsPage() {
             value={to}
             onChange={(e) => e.target.value && setTo(e.target.value)}
           />
+          <BranchFilter value={branchId} onChange={setBranchId} />
         </div>
       )}
       <Tabs

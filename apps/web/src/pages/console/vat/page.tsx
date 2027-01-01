@@ -136,8 +136,8 @@ function Return({ data }: { data: VatReturn }) {
             header: t('vat.box'),
             cell: (b) => (
               <span>
-                <span dir="ltr" className="me-2 font-semibold">
-                  {b.box}
+                <span className="me-2 font-semibold">
+                  <bdi dir="ltr">{b.box}</bdi>
                 </span>
                 {t(`vat.box_${b.box}`)}
                 {b.adjustmentFils !== 0 && (

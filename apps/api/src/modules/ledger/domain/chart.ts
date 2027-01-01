@@ -76,6 +76,13 @@ export const CHART = {
     'مصروفات مدفوعة مقدماً (إيجار ورخص)',
   ),
   equipment: a('1700', 'asset', 'balance', 'Equipment and fit-out', 'المعدات والتجهيزات'),
+  accumulated_depreciation: a(
+    '1710',
+    'asset',
+    'balance',
+    'Equipment value already used up',
+    'مجمع إهلاك المعدات',
+  ),
 
   payables: a('2000', 'liability', 'balance', 'Owed to suppliers', 'مستحقات للموردين'),
   grni: a('2010', 'liability', 'balance', 'Goods received, bill not yet in', 'بضاعة مستلمة لم تصل فاتورتها'),
@@ -144,6 +151,7 @@ export const CHART = {
   ),
   software: a('6320', 'expense', 'other', 'Software and subscriptions', 'البرامج والاشتراكات'),
   transport: a('6330', 'expense', 'other', 'Transport and fuel', 'النقل والوقود'),
+  depreciation: a('6350', 'expense', 'other', 'Wear of equipment (depreciation)', 'إهلاك المعدات'),
   loyalty_cost: a('6400', 'expense', 'other', 'Loyalty rewards', 'مكافآت الولاء'),
   other_costs: a('6900', 'expense', 'other', 'Other costs', 'مصروفات أخرى'),
   cash_differences: a('6910', 'expense', 'other', 'Cash over or short', 'عجز أو زيادة النقد'),

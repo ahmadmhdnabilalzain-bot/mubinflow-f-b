@@ -18,11 +18,16 @@ const equal = (total: number, months: number) =>
 export async function addRecurring(ctx: Ctx, input: RecurringInput, today: string): Promise<void> {
   within(ctx, 'ledger.pay_suppliers', input.branchId)
   if (input.vatFils >= input.totalFils) throw invalid('vat_too_big', 'VAT is more than the amount')
+  if (input.asset && input.payments.length) {
+    throw invalid('asset_paid_once', 'Equipment is recorded as paid from the bank')
+  }
   const planned = input.payments.reduce((s, p) => s + p.amountFils, 0)
   if (input.payments.length && planned !== input.totalFils) {
     throw invalid('payments_differ', 'The payments must add up to the total')
   }
-  const account = (await listAccounts(ctx)).find((a) => a.id === input.accountId)
+  const ids = await accountIds(ctx)
+  const accountId = input.asset ? ids.depreciation : input.accountId
+  const account = (await listAccounts(ctx)).find((a) => a.id === accountId)
   if (account?.type !== 'expense') throw invalid('not_expense', 'Choose a kind of cost')
   const id = ctx.newId()
   await ctx.tx
@@ -32,14 +37,42 @@ export async function addRecurring(ctx: Ctx, input: RecurringInput, today: strin
       companyId: ctx.companyId,
       branchId: input.branchId,
       name: input.name,
-      accountId: input.accountId,
+      accountId,
       totalFils: input.totalFils,
       vatFils: input.vatFils,
       startsOn: input.startsOn,
       months: input.months,
-      payMonthly: input.payments.length === 0,
+      payMonthly: !input.asset && input.payments.length === 0,
+      asset: input.asset,
     })
     .execute()
+  if (input.asset) {
+    const net = input.totalFils - input.vatFils
+    const paid = await writeEntry(ctx, {
+      sourceType: 'recurring_pay',
+      sourceKey: `${id}:asset`,
+      date: input.startsOn,
+      memoKey: 'recurring_paid',
+      memo: { name: input.name },
+      branchId: input.branchId,
+      lines: [
+        { accountId: ids.equipment, fils: net },
+        { accountId: ids.vat_input, fils: input.vatFils },
+        { accountId: ids.bank, fils: -input.totalFils },
+      ],
+    })
+    if (paid && input.vatFils > 0) {
+      await ctx.emit('ledger.expense_recorded', {
+        sourceId: paid,
+        date: input.startsOn,
+        description: input.name,
+        supplierName: input.name,
+        netFils: net,
+        vatFils: input.vatFils,
+        paidInCashFils: 0,
+      })
+    }
+  }
   if (input.payments.length) {
     const vat = allocate(
       input.vatFils,
@@ -98,7 +131,7 @@ export async function recognise(ctx: Ctx, today: string): Promise<void> {
         spread: range,
         lines: [
           { accountId: r.accountId, fils: cost },
-          { accountId: ids.prepaid, fils: -cost },
+          { accountId: r.asset ? ids.accumulated_depreciation : ids.prepaid, fils: -cost },
         ],
       })
       if (!r.payMonthly) continue
@@ -154,7 +187,7 @@ export async function listRecurring(ctx: Ctx, today: string): Promise<Recurring[
     )
     .map((r) => {
       const endsOn = monthRange(addMonths(monthOf(r.startsOn), r.months - 1)).to
-      const monthly = equal(r.totalFils, r.months)[0] ?? 0
+      const monthly = equal(r.asset ? r.totalFils - r.vatFils : r.totalFils, r.months)[0] ?? 0
       const nextMonth = monthsOf(r.startsOn, r.months).find((m) => `${m}-01` > today)
       const next = pending.find((p) => p.recurringId === r.id)
       return {

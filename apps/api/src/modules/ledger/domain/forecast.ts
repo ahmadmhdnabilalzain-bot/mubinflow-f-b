@@ -59,6 +59,7 @@ export function forecast(input: ForecastInput): Pick<CashForecast, 'weeks' | 'wa
     if (w >= BILLED_WEEKS) add('suppliers_usual', -input.usual.suppliersFils)
     add('running_usual', -input.usual.runningFils)
     for (const item of items) {
+      // biome-ignore lint/complexity/useMathMinMax: these are ISO dates (text), which Math cannot compare
       const date = item.date < today ? today : item.date
       if (date >= from && date <= to && date <= end) add(item.kind, item.amountFils)
     }

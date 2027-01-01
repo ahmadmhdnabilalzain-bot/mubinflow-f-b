@@ -81,7 +81,9 @@ function Answer({ period, branchId, brandId }: { period: Period; branchId: strin
   return (
     <div className="grid gap-4 lg:max-w-3xl">
       <section className="rounded-card border border-line bg-surface p-6" data-testid="left">
-        <p className="text-ink-soft">{t(`profit.answer_${period.period}`)}</p>
+        <p className="text-ink-soft">
+          {t(losing ? `profit.lost_${period.period}` : `profit.answer_${period.period}`)}
+        </p>
         <p
           className={
             losing ? 'mt-1 text-4xl font-semibold text-danger num' : 'mt-1 text-4xl font-semibold num'
@@ -137,6 +139,16 @@ function Answer({ period, branchId, brandId }: { period: Period; branchId: strin
             ),
         )}
       </ul>
+      {current.foodFils !== null && current.staffFils !== null && current.salesFils > 0 && (
+        <p className="text-ink-soft">
+          {t('profit.prime', {
+            amount: format.money(current.foodFils + current.staffFils),
+            percent: format.percent(
+              Math.round(((current.foodFils + current.staffFils) * 10_000) / current.salesFils),
+            ),
+          })}
+        </p>
+      )}
       {brandId && <p className="text-sm text-ink-soft">{t('profit.brand_note')}</p>}
       {open && (
         <Behind

@@ -187,7 +187,9 @@ export const RecurringInput = z.object({
   vatFils: PositiveFils.default(0),
   startsOn: IsoDate,
   /** The cost is spread evenly over these months. */
-  months: z.int().min(1).max(60),
+  months: z.int().min(1).max(120),
+  /** Equipment or fit-out: paid now from the bank and written off over the months (depreciation). */
+  asset: z.boolean().default(false),
   /** Cheques handed over or dates agreed. Empty: paid each month from the bank. */
   payments: z.array(ScheduledPayment).max(60).default([]),
   bankName: z.string().trim().max(80).nullish(),
