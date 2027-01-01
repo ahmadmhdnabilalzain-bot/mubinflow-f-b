@@ -33,7 +33,20 @@ It holds the Company's shared records, so whoever controls that computer can cha
 
 - Recurring work: `each: 'company'` (default) runs in the cloud, `'branch'` on the server in charge of the Branch, `'server'` on both.
 - A unique key on a shared table includes the Branch, or the id comes from `platform.stable_id`. Otherwise both sides can create the same thing and one of them waits forever.
-- Rows in tables registered `'up'` belong to the Branch that writes them. Goods going to another Branch are sent here and received there.
+- **`branch_id` decides where a row goes**, not `'up'` or `'both'` (`who-gets-what.test.ts`):
+
+  | The row | Reaches a venue server |
+  | --- | --- |
+  | has the `branch_id` of that venue, in either kind of table | yes, both ways, also from before it was connected |
+  | has the `branch_id` of another Branch, in either kind of table | never |
+  | has no Branch, `'both'` | yes, every venue |
+  | has no Branch, `'up'` | never |
+
+  A table without `branch_id` follows the record it belongs to. `'up'` also stops a venue from writing rows of other Branches, so it is right for everything that belongs to one Branch.
+- What a venue needs from all Branches, such as bill prices or a transfer between two Branches, has no column called `branch_id`. Name it `bill_branch_id`, `from_branch_id`.
+- What must not lie on a computer in a venue, such as salaries, is `'up'` without `branch_id`.
+- Figures over all Branches are worked out where `runsCompanyWork(ctx)` is true. A venue only has its own Branch's records, so it shows the last figures it received.
+- A handler that changes records of every Branch asks `branchesRunHere(ctx)` first.
 
 ## Testing
 

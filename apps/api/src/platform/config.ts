@@ -50,11 +50,23 @@ export interface Config {
 
 const DEVELOPMENT_KEY = '11'.repeat(32)
 
+/** What is public in this repository must never protect a real restaurant. */
+function refuseDevelopmentValues(source: Record<string, string | undefined>): void {
+  const password = (url: string | undefined) => (url ? new URL(url).password : '')
+  const unsafe = [
+    (!source.MF_SECRET_KEY || source.MF_SECRET_KEY === DEVELOPMENT_KEY) && 'MF_SECRET_KEY',
+    ['', 'mubinflow_app'].includes(password(source.MF_DATABASE_URL)) && 'MF_DATABASE_URL',
+    ['', 'mubinflow'].includes(password(source.MF_ADMIN_DATABASE_URL)) && 'MF_ADMIN_DATABASE_URL',
+    !source.MF_PUBLIC_URL && 'MF_PUBLIC_URL',
+  ].filter((name) => name !== false)
+  if (unsafe.length > 0) {
+    throw new Error(`Set your own value for ${unsafe.join(', ')} before using this server for real`)
+  }
+}
+
 export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
   const env = Env.parse(source)
-  if (env.NODE_ENV === 'production' && !env.MF_SECRET_KEY) {
-    throw new Error('MF_SECRET_KEY is required in production')
-  }
+  if (env.NODE_ENV === 'production') refuseDevelopmentValues(source)
   return {
     env: env.NODE_ENV,
     port: env.MF_PORT,
