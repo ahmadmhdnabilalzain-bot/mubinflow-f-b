@@ -1,0 +1,540 @@
+import { identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { sql } from 'kysely'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { noteCreditNote, noteSale, remindExpiringDocuments, remindWages } from './application/reminders.ts'
+
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+const staffInput = (branchId: string, more: Partial<StaffInput> = {}) => ({
+  name: 'Ravi',
+  job: 'cook' as const,
+  homeBranchId: branchId,
+  branchIds: [branchId],
+  startDate: '2025-01-01',
+  ...more,
+})
+
+async function hire(company: TestCompany, more: Partial<StaffInput> = {}, basicFils = 300_000) {
+  const id = newId()
+  await company.owner.call(peopleApi.saveStaff, { params: { id }, body: staffInput(company.branchId, more) })
+  await company.owner.call(peopleApi.addPay, {
+    params: { id },
+    body: { fromDate: more.startDate ?? '2025-01-01', basicFils, housingFils: 100_000 },
+  })
+  return id
+}
+
+/** A waiter with a sign-in, linked to a staff file. */
+async function member(company: TestCompany, name: string, more: Partial<StaffInput> = {}) {
+  const client = await t.person(company, 'waiter', { name, pin: '2468' })
+  const staffId = await hire(company, { name, job: 'waiter', userId: client.userId, ...more })
+  return { client, staffId }
+}
+
+async function onTill(company: TestCompany, userId: string) {
+  const { pairingCode } = await company.owner.call(identityApi.createDevice, {
+    body: { name: 'Clock tablet', kind: 'till' },
+  })
+  const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
+  const login = await new Client(t.app, { deviceToken }).call(identityApi.pinLogin, {
+    body: { userId, pin: '2468' },
+  })
+  return new Client(t.app, { token: login.token, branchId: company.branchId })
+}
+
+const events = (company: TestCompany, type: string) =>
+  t.as(company, async (ctx) =>
+    (await ctx.tx.selectFrom('platform.event').select('payload').where('type', '=', type).execute()).map(
+      (e) => e.payload as Record<string, unknown>,
+    ),
+  )
+
+describe('staff files', () => {
+  it('keeps pay and document numbers to those allowed, and logs every opening', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const id = await hire(company)
+    const document = newId()
+    await company.owner.call(peopleApi.saveDocument, {
+      params: { id: document },
+      body: { staffId: id, kind: 'passport', number: 'N1234567', expiresOn: '2029-01-01' },
+    })
+    const manager = await t.person(company, 'manager')
+    const seen = await manager.call(peopleApi.getStaff, { params: { id } })
+    expect(JSON.stringify(seen)).not.toContain('N1234567')
+    expect(JSON.stringify(seen)).not.toContain('300000')
+    await expect(manager.call(peopleApi.openSensitive, { params: { id } })).rejects.toMatchObject({
+      status: 403,
+    })
+    await expect(
+      manager.call(peopleApi.settlement, { params: { id }, query: { lastDay: '2027-03-01' } }),
+    ).rejects.toMatchObject({ status: 403 })
+
+    const accountant = await t.person(company, 'accountant')
+    const open = await accountant.call(peopleApi.openSensitive, { params: { id } })
+    expect(open.pay[0]?.basicFils).toBe(300_000)
+    expect(open.documentNumbers[document]).toBe('N1234567')
+    await accountant.call(peopleApi.openSensitive, { params: { id } })
+    const log = await company.owner.call(identityApi.listAudit, {
+      query: { action: 'people.sensitive_opened' },
+    })
+    expect(log.items).toHaveLength(2)
+
+    const rival = await t.company()
+    await expect(rival.owner.call(peopleApi.getStaff, { params: { id } })).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(rival.owner.call(peopleApi.openSensitive, { params: { id } })).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(
+      rival.owner.call(peopleApi.saveStaff, { params: { id }, body: staffInput(rival.branchId) }),
+    ).rejects.toThrow()
+    expect(await rival.owner.call(peopleApi.listStaff)).toEqual([])
+  })
+
+  it('shows a branch manager only their own branch', async () => {
+    const company = await t.company()
+    const other = await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Mall', emirate: 'DXB', venueTypes: ['cafe'] },
+    })
+    const here = await hire(company)
+    const there = await hire(company, { name: 'Lina', homeBranchId: other.id, branchIds: [other.id] })
+    const manager = await t.person(company, 'manager', { branchId: company.branchId })
+    const list = await manager.call(peopleApi.listStaff)
+    expect(list.map((s) => s.id)).toEqual([here])
+    await expect(manager.call(peopleApi.getStaff, { params: { id: there } })).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(
+      manager.call(peopleApi.saveStaff, { params: { id: newId() }, body: staffInput(other.id) }),
+    ).rejects.toMatchObject({ code: 'branch_not_yours' })
+    await expect(
+      manager.call(peopleApi.rotaWeek, { branchId: other.id, query: { week: '2027-01-04' } }),
+    ).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+
+  it('reminds about a document once at each step', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const id = await hire(company)
+    await company.owner.call(peopleApi.saveDocument, {
+      params: { id: newId() },
+      body: { staffId: id, kind: 'health_card', expiresOn: '2027-01-24' },
+    })
+    const alerts = async () => (await company.owner.call(identityApi.listNotifications, { query: {} })).items
+    await t.as(company, remindExpiringDocuments)
+    await t.as(company, remindExpiringDocuments)
+    expect(await alerts()).toHaveLength(1)
+    t.clock.set('2027-01-12T08:00:00Z')
+    await t.as(company, remindExpiringDocuments)
+    expect(await alerts()).toHaveLength(2)
+    const overview = await company.owner.call(peopleApi.overview)
+    expect(overview.expiring).toMatchObject([{ kind: 'health_card', daysLeft: 12 }])
+  })
+})
+
+describe('rota', () => {
+  it('warns while planning, publishes to staff and lets only one colleague take a swap', async () => {
+    t.clock.set('2027-01-01T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const omar = await member(company, 'Omar')
+    const nour = await member(company, 'Nour')
+    const shiftId = newId()
+    await company.owner.call(peopleApi.saveShift, {
+      params: { id: shiftId },
+      body: {
+        staffId: sara.staffId,
+        day: '2027-01-05',
+        from: '16:00',
+        to: '02:00',
+        breakMinutes: 60,
+        job: 'waiter',
+      },
+    })
+    const week = await company.owner.call(peopleApi.rotaWeek, { query: { week: '2027-01-06' } })
+    expect(week.weekStart).toBe('2027-01-04')
+    expect(week.shifts[0]).toMatchObject({ minutes: 540, published: false })
+    expect(week.warnings).toMatchObject([{ code: 'over_day', minutes: 60 }])
+    expect(week.days[1]?.plannedCostFils).toBeGreaterThan(0)
+    // Nobody sees a draft.
+    expect((await sara.client.call(peopleApi.myRota)).shifts).toEqual([])
+    await company.owner.call(peopleApi.publishWeek, { body: { week: '2027-01-04' } })
+    expect((await sara.client.call(peopleApi.myRota)).shifts).toHaveLength(1)
+    const alerts = await sara.client.call(identityApi.listNotifications, { query: {} })
+    expect(alerts.items.map((n) => n.kind)).toContain('people.rota_published')
+
+    await expect(
+      omar.client.call(peopleApi.requestSwap, { body: { shiftId, toStaffId: null } }),
+    ).rejects.toMatchObject({
+      status: 404,
+    })
+    await sara.client.call(peopleApi.requestSwap, { body: { shiftId, toStaffId: null } })
+    const [offer] = (await omar.client.call(peopleApi.myRota)).offered
+    const answers = await Promise.allSettled(
+      [omar, nour].map((p) =>
+        p.client.call(peopleApi.answerSwap, { params: { id: offer?.id ?? '' }, body: { answer: 'accept' } }),
+      ),
+    )
+    expect(answers.filter((a) => a.status === 'fulfilled')).toHaveLength(1)
+    await company.owner.call(peopleApi.decideSwap, {
+      params: { id: offer?.id ?? '' },
+      body: { approve: true },
+    })
+    const after = await company.owner.call(peopleApi.rotaWeek, { query: { week: '2027-01-04' } })
+    expect([omar.staffId, nour.staffId]).toContain(after.shifts[0]?.staffId)
+  })
+
+  it('copies a week only into an empty one, even when asked twice at once', async () => {
+    const company = await t.company()
+    const id = await hire(company)
+    await company.owner.call(peopleApi.saveShift, {
+      params: { id: newId() },
+      body: { staffId: id, day: '2027-01-05', from: '09:00', to: '17:00', job: 'cook' },
+    })
+    const copy = () =>
+      company.owner.call(peopleApi.copyWeek, { body: { fromWeek: '2027-01-04', toWeek: '2027-01-11' } })
+    const results = await Promise.allSettled([copy(), copy()])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const week = await company.owner.call(peopleApi.rotaWeek, { query: { week: '2027-01-11' } })
+    expect(week.shifts.map((s) => s.day)).toEqual(['2027-01-12'])
+  })
+})
+
+describe('attendance', () => {
+  it('records on a till, keeps a night shift together and corrects without losing the original', async () => {
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    t.clock.set('2027-01-05T14:00:00Z') // 18:00 in Dubai
+    // Her own phone is not allowed until the branch says so.
+    await expect(sara.client.call(peopleApi.clock, { body: { kind: 'in' } })).rejects.toMatchObject({
+      code: 'use_device',
+    })
+    const till = await onTill(company, sara.client.userId)
+    const twice = await Promise.allSettled([
+      till.call(peopleApi.clock, { body: { kind: 'in' } }),
+      till.call(peopleApi.clock, { body: { kind: 'in' } }),
+    ])
+    expect(twice.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    t.clock.set('2027-01-05T23:00:00Z') // 03:00 the next morning
+    const out = await till.call(peopleApi.clock, { body: { kind: 'out' } })
+    expect(out.status).toBe('out')
+    const day = () =>
+      company.owner.call(peopleApi.attendance, { query: { from: '2027-01-05', to: '2027-01-06' } })
+    let view = await day()
+    expect(view.rows).toMatchObject([{ day: '2027-01-05', workedMinutes: 540, status: 'ok' }])
+
+    await sara.client.call(peopleApi.requestCorrection, {
+      body: { day: '2027-01-05', from: '18:00', to: '02:00', reason: 'Forgot to clock out' },
+    })
+    view = await day()
+    const [waiting] = view.corrections
+    await company.owner.call(peopleApi.decideCorrection, {
+      params: { id: waiting?.id ?? '' },
+      body: { approve: true },
+    })
+    view = await day()
+    expect(view.rows[0]?.workedMinutes).toBe(480)
+    expect(view.rows[0]?.punches.filter((p) => p.replaced)).toHaveLength(2)
+    await expect(
+      company.owner.call(peopleApi.decideCorrection, {
+        params: { id: waiting?.id ?? '' },
+        body: { approve: true },
+      }),
+    ).rejects.toMatchObject({ code: 'already_decided' })
+    // The punches themselves can never be rewritten.
+    await expect(
+      t.as(company, (ctx) => sql`update people.punch set at = now()`.execute(ctx.tx)),
+    ).rejects.toThrow()
+  })
+
+  it('allows a phone only near the branch, and never approves a manager’s own hours', async () => {
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    t.clock.set('2027-01-05T06:00:00Z')
+    await company.owner.call(peopleApi.saveAttendanceSettings, {
+      body: { phoneAllowed: true, latitude: 25.08, longitude: 55.14, radiusMetres: 100 },
+    })
+    await expect(
+      sara.client.call(peopleApi.clock, {
+        body: { kind: 'in', location: { latitude: 25.2, longitude: 55.3 } },
+      }),
+    ).rejects.toMatchObject({ code: 'too_far' })
+    const state = await sara.client.call(peopleApi.clock, {
+      body: { kind: 'in', location: { latitude: 25.0801, longitude: 55.14 } },
+    })
+    expect(state.status).toBe('in')
+
+    const manager = await t.person(company, 'manager')
+    const managerStaff = await hire(company, { name: 'Mona', userId: manager.userId })
+    t.clock.set('2027-01-06T06:00:00Z')
+    await expect(
+      manager.call(peopleApi.correctAttendance, {
+        body: { staffId: managerStaff, day: '2027-01-05', from: '09:00', to: '17:00', reason: 'Was there' },
+      }),
+    ).rejects.toMatchObject({ code: 'own_request' })
+  })
+})
+
+describe('leave', () => {
+  it('checks the balance and refuses two requests for the same days', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara', { startDate: '2026-06-01' })
+    // Seven months of service: 14 days.
+    await expect(
+      sara.client.call(peopleApi.requestLeave, {
+        body: { kind: 'annual', from: '2027-02-01', to: '2027-02-20' },
+      }),
+    ).rejects.toMatchObject({ code: 'not_enough_leave' })
+    const ask = () =>
+      sara.client.call(peopleApi.requestLeave, {
+        body: { kind: 'annual', from: '2027-02-01', to: '2027-02-05' },
+      })
+    const both = await Promise.allSettled([ask(), ask()])
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const { requests } = await company.owner.call(peopleApi.listLeave)
+    await company.owner.call(peopleApi.decideLeave, {
+      params: { id: requests[0]?.id ?? '' },
+      body: { approve: true },
+    })
+    const mine = await sara.client.call(peopleApi.myLeave)
+    expect(mine.balance?.annualMilli).toBe(9_000)
+    expect(mine.holidays.map((h) => h.date)).toContain('2027-12-02')
+  })
+})
+
+describe('payroll', () => {
+  it('drafts, approves, locks, pays and carries corrections into the next month', async () => {
+    t.clock.set('2027-01-31T08:00:00Z')
+    const company = await t.company()
+    const ravi = await hire(company, { name: 'Ravi' })
+    await company.owner.call(peopleApi.giveAdvance, {
+      body: { staffId: ravi, amountFils: 120_000, paidOn: '2027-01-10', months: 2 },
+    })
+    expect(await events(company, 'people.advance_paid')).toMatchObject([
+      { amountFils: 120_000, staffId: ravi },
+    ])
+
+    const manager = await t.person(company, 'manager')
+    await expect(
+      manager.call(peopleApi.preparePayroll, { body: { month: '2027-01' } }),
+    ).rejects.toMatchObject({
+      status: 403,
+    })
+    const accountant = await t.person(company, 'accountant')
+    const draft = await accountant.call(peopleApi.preparePayroll, { body: { month: '2027-01' } })
+    expect(draft).toMatchObject({ status: 'draft', dueOn: '2027-02-01', netFils: 340_000 })
+    await expect(
+      accountant.call(peopleApi.approvePayroll, { params: { id: draft.id }, body: { netFils: 340_000 } }),
+    ).rejects.toMatchObject({ status: 403 })
+    await expect(
+      company.owner.call(peopleApi.approvePayroll, { params: { id: draft.id }, body: { netFils: 1 } }),
+    ).rejects.toMatchObject({ code: 'payroll_changed' })
+    const approve = () =>
+      company.owner.call(peopleApi.approvePayroll, { params: { id: draft.id }, body: { netFils: 340_000 } })
+    const both = await Promise.allSettled([approve(), approve()])
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const [approved, ...more] = await events(company, 'people.payroll_approved')
+    expect(more).toEqual([])
+    expect(approved).toMatchObject({
+      month: '2027-01',
+      grossFils: 400_000,
+      deductionsFils: 60_000,
+      netFils: 340_000,
+      byBranch: [{ branchId: company.branchId, grossFils: 400_000 }],
+      dueOn: '2027-02-01',
+    })
+
+    // Locked, in the code and in the database.
+    await expect(
+      accountant.call(peopleApi.preparePayroll, { body: { month: '2027-01' } }),
+    ).rejects.toMatchObject({
+      code: 'month_closed',
+    })
+    await expect(
+      accountant.call(peopleApi.addAdjustment, {
+        body: { staffId: ravi, month: '2027-01', kind: 'bonus', amountFils: 1_000, note: 'late bonus' },
+      }),
+    ).rejects.toMatchObject({ code: 'month_closed' })
+    await expect(
+      t.as(company, (ctx) => sql`update people.payroll_line set net_fils = 1`.execute(ctx.tx)),
+    ).rejects.toThrow(/locked/)
+
+    // The wage file refuses until bank details are there.
+    const early = await accountant.call(peopleApi.wageFile, { params: { id: draft.id } })
+    expect(early.content).toBeNull()
+    expect(early.problems.map((p) => p.code)).toEqual(
+      expect.arrayContaining(['employer_id', 'employer_bank', 'person_id', 'account']),
+    )
+    await accountant.call(peopleApi.savePayrollSettings, {
+      body: { employerId: '0000001234567', employerRoutingCode: '402620108' },
+    })
+    await accountant.call(peopleApi.saveBank, {
+      params: { id: ravi },
+      body: { labourPersonId: '123456', routingCode: '302620122', iban: 'AE070331234567890123456' },
+    })
+    const file = await accountant.call(peopleApi.wageFile, { params: { id: draft.id } })
+    expect(file.content).toContain(
+      'EDR,00000000123456,302620122,AE070331234567890123456,2027-01-01,2027-01-31,31,3400.00,0.00,0',
+    )
+    expect(file.content).toContain(',012027,1,3400.00,AED')
+
+    await company.owner.call(peopleApi.markPaid, { params: { id: draft.id }, body: { paidOn: '2027-01-31' } })
+    expect(await events(company, 'people.payroll_paid')).toMatchObject([{ netFils: 340_000 }])
+
+    // Unpaid leave recorded afterwards for January is taken off in February.
+    t.clock.set('2027-02-27T08:00:00Z')
+    await company.owner.call(peopleApi.addLeave, {
+      body: { staffId: ravi, kind: 'unpaid', from: '2027-01-20', to: '2027-01-20' },
+    })
+    const february = await accountant.call(peopleApi.preparePayroll, { body: { month: '2027-02' } })
+    const line = february.lines[0]
+    expect(line?.earnings.find((i) => i.kind === 'correction')?.amountFils).toBe(-13_333)
+    expect(line?.deductions).toMatchObject([{ kind: 'advance', amountFils: 60_000 }])
+    expect(february.changes).toMatchObject([{ kind: 'correction', beforeFils: 0, nowFils: -13_333 }])
+
+    const slips = await accountant.call(peopleApi.payslip, { params: { payrollId: draft.id, staffId: ravi } })
+    expect(slips.netFils).toBe(340_000)
+  })
+
+  it('shows staff only their own approved payslip', async () => {
+    t.clock.set('2027-03-31T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const omar = await member(company, 'Omar')
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-03' } })
+    expect(await sara.client.call(peopleApi.myPayslips)).toEqual([])
+    await company.owner.call(peopleApi.approvePayroll, {
+      params: { id: draft.id },
+      body: { netFils: draft.netFils },
+    })
+    expect(await sara.client.call(peopleApi.myPayslips)).toHaveLength(1)
+    await expect(
+      sara.client.call(peopleApi.payslip, { params: { payrollId: draft.id, staffId: omar.staffId } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(sara.client.call(peopleApi.getPayroll, { params: { id: draft.id } })).rejects.toMatchObject({
+      status: 403,
+    })
+  })
+
+  it('settles a leaver with the month they leave', async () => {
+    t.clock.set('2027-03-15T08:00:00Z')
+    const company = await t.company()
+    const id = await hire(company, { name: 'Ravi', startDate: '2023-12-01' }, 240_000)
+    const result = await company.owner.call(peopleApi.endEmployment, {
+      params: { id },
+      body: { lastDay: '2027-03-31', reason: 'resigned' },
+    })
+    // 3 years and 121 days at AED 80 a day, 21 days a year.
+    expect(result).toMatchObject({ serviceDays: 1216, gratuityFils: 559_693, payBy: '2027-04-14' })
+    t.clock.set('2027-04-01T08:00:00Z')
+    const payroll = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-03' } })
+    expect(payroll.lines[0]?.earnings.find((i) => i.kind === 'gratuity')?.amountFils).toBe(559_693)
+    expect(payroll.gratuityFils).toBeLessThan(0)
+  })
+
+  it('reminds of wages before the 1st until they are paid', async () => {
+    t.clock.set('2027-05-25T08:00:00Z')
+    const company = await t.company()
+    await hire(company)
+    await t.as(company, remindWages)
+    await t.as(company, remindWages)
+    const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items).toMatchObject([
+      { kind: 'people.wages_due', params: { month: '2027-05', day: '2027-06-01' } },
+    ])
+  })
+})
+
+describe('sales per person and checklists', () => {
+  it('counts a sale once and takes a credit note off', async () => {
+    t.clock.set('2027-06-07T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { serviceChargeShareBp: 10_000, tipsThroughPayroll: true, shareBy: 'equal' },
+    })
+    const till = await onTill(company, sara.client.userId)
+    await till.call(peopleApi.clock, { body: { kind: 'in' } })
+    t.clock.advance({ hours: 4 })
+    await till.call(peopleApi.clock, { body: { kind: 'out' } })
+    const invoice = {
+      id: newId(),
+      branchId: company.branchId,
+      businessDay: '2027-06-07',
+      staffId: sara.client.userId,
+      totals: { netFils: 40_000, serviceChargeFils: 4_000 },
+      payments: [
+        { method: 'card', tipFils: 1_000 },
+        { method: 'cash', tipFils: 500 },
+      ],
+    } as unknown as Parameters<typeof noteSale>[1]
+    await t.as(company, (ctx) => noteSale(ctx, invoice))
+    await t.as(company, (ctx) => noteSale(ctx, invoice))
+    await t.as(company, (ctx) =>
+      noteCreditNote(ctx, {
+        ...invoice,
+        id: newId(),
+        invoiceId: invoice.id,
+        totals: { ...invoice.totals, netFils: 10_000, serviceChargeFils: 1_000 },
+      } as unknown as Parameters<typeof noteCreditNote>[1]),
+    )
+    const result = await company.owner.call(peopleApi.performance, {
+      query: { from: '2027-06-07', to: '2027-06-07' },
+    })
+    expect(result.staff).toMatchObject([
+      { salesFils: 30_000, invoices: 1, workedMinutes: 240, perHourFils: 7_500 },
+    ])
+    expect(result.days[0]?.labourBp).toBeGreaterThan(0)
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
+    const earned = (kind: string) => draft.lines[0]?.earnings.find((i) => i.kind === kind)?.amountFils
+    expect([earned('service_charge'), earned('tips')]).toEqual([3_000, 1_000])
+  })
+
+  it('needs a photo where asked and keeps the first of two ticks', async () => {
+    t.clock.set('2027-06-07T05:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const [plain, photo] = [newId(), newId()]
+    await company.owner.call(peopleApi.saveChecklist, {
+      params: { id: newId() },
+      body: {
+        name: 'Opening',
+        moment: 'opening',
+        items: [
+          { id: plain, title: 'Lights on' },
+          { id: photo, title: 'Fridge temperature', photoRequired: true },
+        ],
+      },
+    })
+    await expect(sara.client.call(peopleApi.tick, { params: { id: photo }, body: {} })).rejects.toMatchObject(
+      {
+        code: 'photo_needed',
+      },
+    )
+    await Promise.all([
+      sara.client.call(peopleApi.tick, { params: { id: plain }, body: {} }),
+      company.owner.call(peopleApi.tick, { params: { id: plain }, body: {} }),
+    ])
+    const { lists, day } = await sara.client.call(peopleApi.tasks)
+    expect(day).toBe('2027-06-07')
+    expect(lists[0]?.items.filter((i) => i.done)).toHaveLength(1)
+    await expect(sara.client.call(peopleApi.listChecklists)).rejects.toMatchObject({ status: 403 })
+    const rival = await t.company()
+    await expect(rival.owner.call(peopleApi.tick, { params: { id: plain }, body: {} })).rejects.toMatchObject(
+      {
+        status: 404,
+      },
+    )
+  })
+})

@@ -1,0 +1,88 @@
+import { peopleApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import * as attendance from '../application/attendance.ts'
+import { holidaysOf } from '../application/common.ts'
+import * as leave from '../application/leave.ts'
+import * as payroll from '../application/payroll.ts'
+import { performance } from '../application/reports.ts'
+import * as rota from '../application/rota.ts'
+import * as settings from '../application/settings.ts'
+import * as staff from '../application/staff.ts'
+import * as tasks from '../application/tasks.ts'
+
+export function peopleRoutes(implement: Implement): void {
+  implement(peopleApi.overview, (ctx) => staff.overview(ctx))
+  implement(peopleApi.listStaff, (ctx) => staff.listStaff(ctx))
+  implement(peopleApi.listAccounts, (ctx) => staff.listAccounts(ctx))
+  implement(peopleApi.getStaff, (ctx, { params }) => staff.getStaff(ctx, params.id))
+  implement(peopleApi.saveStaff, (ctx, { params, body }) => staff.saveStaff(ctx, params.id, body))
+  implement(peopleApi.openSensitive, (ctx, { params }) => staff.openSensitive(ctx, params.id))
+  implement(peopleApi.addPay, (ctx, { params, body }) => staff.addPay(ctx, params.id, body))
+  implement(peopleApi.saveBank, (ctx, { params, body }) => staff.saveBank(ctx, params.id, body))
+  implement(peopleApi.saveDocument, (ctx, { params, body }) => staff.saveDocument(ctx, params.id, body))
+  implement(peopleApi.removeDocument, (ctx, { params }) => staff.removeDocument(ctx, params.id))
+  implement(peopleApi.settlement, (ctx, { params, query }) =>
+    payroll.settlement(ctx, params.id, query.lastDay),
+  )
+  implement(peopleApi.endEmployment, (ctx, { params, body }) => payroll.endEmployment(ctx, params.id, body))
+
+  implement(peopleApi.rotaWeek, (ctx, { query }) => rota.rotaWeek(ctx, query.week))
+  implement(peopleApi.saveShift, (ctx, { params, body }) => rota.saveShift(ctx, params.id, body))
+  implement(peopleApi.removeShift, (ctx, { params }) => rota.removeShift(ctx, params.id))
+  implement(peopleApi.copyWeek, (ctx, { body }) => rota.copyWeek(ctx, body))
+  implement(peopleApi.publishWeek, (ctx, { body }) => rota.publishWeek(ctx, body.week))
+  implement(peopleApi.saveTemplate, (ctx, { params, body }) => rota.saveTemplate(ctx, params.id, body))
+  implement(peopleApi.removeTemplate, (ctx, { params }) => rota.removeTemplate(ctx, params.id))
+  implement(peopleApi.saveNeeds, (ctx, { body }) => rota.saveNeeds(ctx, body))
+  implement(peopleApi.decideSwap, (ctx, { params, body }) => rota.decideSwap(ctx, params.id, body.approve))
+  implement(peopleApi.myRota, (ctx) => rota.myRota(ctx))
+  implement(peopleApi.requestSwap, (ctx, { body }) => rota.requestSwap(ctx, body))
+  implement(peopleApi.answerSwap, (ctx, { params, body }) => rota.answerSwap(ctx, params.id, body.answer))
+
+  implement(peopleApi.clockState, (ctx) => attendance.clockState(ctx))
+  implement(peopleApi.clock, (ctx, { body }) => attendance.clock(ctx, body))
+  implement(peopleApi.myHours, (ctx, { query }) => attendance.myHours(ctx, query.month))
+  implement(peopleApi.requestCorrection, (ctx, { body }) => attendance.requestCorrection(ctx, body))
+  implement(peopleApi.attendance, (ctx, { query }) => attendance.attendance(ctx, query))
+  implement(peopleApi.correctAttendance, (ctx, { body }) => attendance.correctAttendance(ctx, body))
+  implement(peopleApi.decideCorrection, (ctx, { params, body }) =>
+    attendance.decideCorrection(ctx, params.id, body.approve),
+  )
+  implement(peopleApi.attendanceSettings, (ctx) => settings.attendanceSettings(ctx))
+  implement(peopleApi.saveAttendanceSettings, (ctx, { body }) => settings.saveAttendanceSettings(ctx, body))
+
+  implement(peopleApi.myLeave, (ctx) => leave.myLeave(ctx))
+  implement(peopleApi.requestLeave, (ctx, { body }) => leave.requestLeave(ctx, body))
+  implement(peopleApi.cancelMyLeave, (ctx, { params }) => leave.cancelMyLeave(ctx, params.id))
+  implement(peopleApi.listLeave, (ctx) => leave.listLeave(ctx))
+  implement(peopleApi.addLeave, (ctx, { body }) => leave.addLeave(ctx, body))
+  implement(peopleApi.decideLeave, (ctx, { params, body }) => leave.decideLeave(ctx, params.id, body.approve))
+  implement(peopleApi.adjustLeave, (ctx, { body }) => leave.adjustLeave(ctx, body))
+  implement(peopleApi.holidays, (ctx, { params }) => holidaysOf(ctx, params.year))
+  implement(peopleApi.saveHolidays, (ctx, { params, body }) => leave.saveHolidays(ctx, params.year, body))
+
+  implement(peopleApi.listPayrolls, (ctx) => payroll.listPayrolls(ctx))
+  implement(peopleApi.preparePayroll, (ctx, { body }) => payroll.preparePayroll(ctx, body.month))
+  implement(peopleApi.getPayroll, (ctx, { params }) => payroll.getPayroll(ctx, params.id))
+  implement(peopleApi.approvePayroll, (ctx, { params, body }) =>
+    payroll.approvePayroll(ctx, params.id, body.netFils),
+  )
+  implement(peopleApi.markPaid, (ctx, { params, body }) => payroll.markPaid(ctx, params.id, body.paidOn))
+  implement(peopleApi.wageFile, (ctx, { params }) => payroll.makeWageFile(ctx, params.id))
+  implement(peopleApi.listAdjustments, (ctx, { query }) => payroll.listAdjustments(ctx, query.month))
+  implement(peopleApi.addAdjustment, (ctx, { body }) => payroll.addAdjustment(ctx, body))
+  implement(peopleApi.removeAdjustment, (ctx, { params }) => payroll.removeAdjustment(ctx, params.id))
+  implement(peopleApi.listAdvances, (ctx) => payroll.listAdvances(ctx))
+  implement(peopleApi.giveAdvance, (ctx, { body }) => payroll.giveAdvance(ctx, body))
+  implement(peopleApi.payrollSettings, (ctx) => settings.payrollSettings(ctx))
+  implement(peopleApi.savePayrollSettings, (ctx, { body }) => settings.savePayrollSettings(ctx, body))
+  implement(peopleApi.myPayslips, (ctx) => payroll.myPayslips(ctx))
+  implement(peopleApi.payslip, (ctx, { params }) => payroll.payslip(ctx, params.payrollId, params.staffId))
+
+  implement(peopleApi.performance, (ctx, { query }) => performance(ctx, query))
+  implement(peopleApi.listChecklists, (ctx) => tasks.listChecklists(ctx))
+  implement(peopleApi.saveChecklist, (ctx, { params, body }) => tasks.saveChecklist(ctx, params.id, body))
+  implement(peopleApi.tasks, (ctx) => tasks.tasks(ctx))
+  implement(peopleApi.tick, (ctx, { params, body }) => tasks.tick(ctx, params.id, body.photoFileId ?? null))
+  implement(peopleApi.untick, (ctx, { params }) => tasks.untick(ctx, params.id))
+}
