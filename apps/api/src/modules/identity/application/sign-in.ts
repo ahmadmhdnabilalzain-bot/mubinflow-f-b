@@ -1,5 +1,6 @@
 import type { BodyOf, identityApi, ResponseInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
+import { companyKey } from '../../../platform/company-key.ts'
 import { hashSecret, unseal, verifySecret, verifyTotp } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
@@ -68,8 +69,8 @@ export async function signIn(
   }
   if (user.totpSecret) {
     if (!input.code) return { next: 'code' }
-    if (!verifyTotp(unseal(user.totpSecret, config.secretKey, user.companyId), input.code, ctx.now))
-      throw await fail()
+    const key = await withSystem(db, (tx) => companyKey(tx, ctx.services, user.companyId))
+    if (!verifyTotp(unseal(user.totpSecret, key, user.companyId), input.code, ctx.now)) throw await fail()
   }
   await clearFailures(db, subject)
   return { next: 'done', ...(await openUserSession(ctx, user)) }

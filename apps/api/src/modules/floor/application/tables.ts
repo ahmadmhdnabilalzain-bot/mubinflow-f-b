@@ -1,9 +1,8 @@
-import type { FloorTable } from '@mubinflow/contracts'
+import type { FloorPlanData, FloorTable, PlanTable } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 
-/** Tables of the current branch that are in use, in the order of their area and name. */
-export async function listTables(ctx: Ctx): Promise<FloorTable[]> {
-  const rows = await ctx.tx
+function tableQuery(ctx: Ctx) {
+  return ctx.tx
     .selectFrom('floor.diningTable as t')
     .innerJoin('floor.area as a', 'a.id', 't.areaId')
     .select(['t.id', 't.branchId', 't.areaId', 't.name', 't.seats', 't.minSeats', 't.kind', 't.combinesWith'])
@@ -11,7 +10,36 @@ export async function listTables(ctx: Ctx): Promise<FloorTable[]> {
     .where('t.branchId', '=', ctx.branch)
     .where('t.archivedAt', 'is', null)
     .orderBy('a.position')
+    .orderBy((eb) => eb.fn<number>('length', ['t.name']))
     .orderBy('t.name')
-    .execute()
+}
+
+/** Tables of the current branch that are in use, in the order of their area and name. */
+export async function listTables(ctx: Ctx): Promise<FloorTable[]> {
+  const rows = await tableQuery(ctx).execute()
   return rows.map((r) => ({ ...r, kind: r.kind as FloorTable['kind'] }))
+}
+
+export async function listPlanTables(ctx: Ctx): Promise<PlanTable[]> {
+  const rows = await tableQuery(ctx)
+    .select(['a.outdoor', 't.x', 't.y', 't.width', 't.height', 't.rotation', 't.shape'])
+    .execute()
+  return rows.map((r) => ({
+    ...r,
+    kind: r.kind as PlanTable['kind'],
+    shape: r.shape as PlanTable['shape'],
+  }))
+}
+
+/** Areas and tables with their places, for screens that draw the floor. */
+export async function getFloorPlan(ctx: Ctx): Promise<FloorPlanData> {
+  const areas = await ctx.tx
+    .selectFrom('floor.area')
+    .select(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'position'])
+    .where('branchId', '=', ctx.branch)
+    .where('archivedAt', 'is', null)
+    .orderBy('position')
+    .orderBy('id')
+    .execute()
+  return { areas, tables: await listPlanTables(ctx) }
 }

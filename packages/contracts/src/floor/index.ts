@@ -1,8 +1,13 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, Name, Ok, OptionalText } from '../shared/fields.ts'
 
 /** Public contract of the floor module: endpoints, schemas and types. */
+
+export const TableKind = z.enum(['table', 'bar_seat', 'vip', 'sunbed', 'room'])
+export type TableKind = z.infer<typeof TableKind>
+export const TableShape = z.enum(['square', 'round', 'rectangle'])
+export type TableShape = z.infer<typeof TableShape>
 
 export const FloorTable = z.object({
   id: Id,
@@ -13,12 +18,98 @@ export const FloorTable = z.object({
   name: z.string(),
   seats: z.int(),
   minSeats: z.int(),
-  kind: z.enum(['table', 'bar_seat', 'vip', 'sunbed', 'room']),
+  kind: TableKind,
   smoking: z.boolean(),
   /** Can be pushed together with these. */
   combinesWith: z.array(Id),
 })
 export type FloorTable = z.infer<typeof FloorTable>
+
+/** Where a table stands on the plan. Centimetres and degrees. */
+export const Placement = z.object({
+  x: z.int().min(0).max(5000),
+  y: z.int().min(0).max(5000),
+  width: z.int().min(40).max(600),
+  height: z.int().min(40).max(600),
+  rotation: z.int().min(0).max(359),
+  shape: TableShape,
+})
+export type Placement = z.infer<typeof Placement>
+
+export const PlanTable = FloorTable.extend({ outdoor: z.boolean(), ...Placement.shape })
+export type PlanTable = z.infer<typeof PlanTable>
+
+export const FloorArea = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  smoking: z.boolean(),
+  outdoor: z.boolean(),
+  position: z.int(),
+})
+export type FloorArea = z.infer<typeof FloorArea>
+
+export const FloorPlanData = z.object({ areas: z.array(FloorArea), tables: z.array(PlanTable) })
+export type FloorPlanData = z.infer<typeof FloorPlanData>
+
+export const AreaInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  smoking: z.boolean().default(false),
+  outdoor: z.boolean().default(false),
+})
+export type AreaInput = z.infer<typeof AreaInput>
+
+const Seats = z.int().min(1).max(200)
+export const QuickSetupInput = z.object({
+  areas: z
+    .array(
+      AreaInput.extend({ kind: TableKind.default('table'), count: z.int().min(1).max(100), seats: Seats }),
+    )
+    .min(1)
+    .max(10),
+})
+export type QuickSetupInput = z.infer<typeof QuickSetupInput>
+
+export const AddTableInput = z.object({
+  areaId: Id,
+  kind: TableKind.default('table'),
+  seats: Seats.default(4),
+})
+export const TableInput = z
+  .object({
+    areaId: Id,
+    name: z.string().trim().min(1).max(20),
+    seats: Seats,
+    minSeats: Seats,
+    kind: TableKind,
+    combinesWith: z.array(Id).max(20),
+  })
+  .refine((t) => t.minSeats <= t.seats, { path: ['minSeats'], message: 'Not more than the seats' })
+export type TableInput = z.infer<typeof TableInput>
+
+export const QrCard = z.object({
+  tableId: Id,
+  name: z.string(),
+  areaName: z.string(),
+  areaNameAr: z.string().nullable(),
+  /** The address in the code: <public url>/t/<table code>. */
+  url: z.string(),
+})
+export type QrCard = z.infer<typeof QrCard>
+
+export const SHIFTS = ['morning', 'afternoon', 'evening'] as const
+export const FloorShift = z.enum(SHIFTS)
+export type FloorShift = z.infer<typeof FloorShift>
+
+export const SectionInput = z.object({ name: Name, tableIds: z.array(Id).max(300) })
+export const Sections = z.object({
+  sections: z.array(z.object({ id: Id, name: z.string(), tableIds: z.array(Id), userId: Id.nullable() })),
+  /** People who can be given a section, and anyone who already has one. */
+  staff: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), active: z.boolean() })),
+})
+export type Sections = z.infer<typeof Sections>
+const When = z.object({ day: IsoDate, shift: FloorShift })
 
 export const floorApi = {
   listTables: endpoint({
@@ -28,5 +119,147 @@ export const floorApi = {
     access: 'session',
     scope: 'branch',
     response: z.array(FloorTable),
+  }),
+  getPlan: endpoint({
+    method: 'GET',
+    path: '/floor/plan',
+    summary: 'Areas and tables with their place on the floor plan',
+    access: 'session',
+    scope: 'branch',
+    response: FloorPlanData,
+  }),
+  quickSetup: endpoint({
+    method: 'POST',
+    path: '/floor/setup',
+    summary: 'Create areas with numbered tables in one step',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: QuickSetupInput,
+    response: FloorPlanData,
+  }),
+  saveArea: endpoint({
+    method: 'PUT',
+    path: '/floor/areas/:id',
+    summary: 'Add or change an area',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: AreaInput,
+    response: FloorArea,
+  }),
+  removeArea: endpoint({
+    method: 'DELETE',
+    path: '/floor/areas/:id',
+    summary: 'Remove an area and its tables',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  addTable: endpoint({
+    method: 'POST',
+    path: '/floor/tables',
+    summary: 'Add one table',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: AddTableInput,
+    response: PlanTable,
+  }),
+  saveTable: endpoint({
+    method: 'PUT',
+    path: '/floor/tables/:id',
+    summary: 'Change a table',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: TableInput,
+    response: PlanTable,
+  }),
+  saveLayout: endpoint({
+    method: 'PUT',
+    path: '/floor/layout',
+    summary: 'Save where tables stand',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: z.object({
+      tables: z
+        .array(Placement.extend({ id: Id }))
+        .min(1)
+        .max(400),
+    }),
+    response: Ok,
+  }),
+  removeTable: endpoint({
+    method: 'DELETE',
+    path: '/floor/tables/:id',
+    summary: 'Remove a table',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  qrCards: endpoint({
+    method: 'GET',
+    path: '/floor/qr-cards',
+    summary: 'The address behind every table code, for printing',
+    access: 'floor.manage',
+    scope: 'branch',
+    response: z.array(QrCard),
+  }),
+  replaceCode: endpoint({
+    method: 'POST',
+    path: '/floor/tables/:id/code',
+    summary: 'Give a table a new code. Printed cards with the old one stop working',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: QrCard,
+  }),
+  getSections: endpoint({
+    method: 'GET',
+    path: '/floor/sections',
+    summary: 'Waiter sections for a day and shift',
+    access: 'session',
+    scope: 'branch',
+    query: When,
+    response: Sections,
+  }),
+  saveSection: endpoint({
+    method: 'PUT',
+    path: '/floor/sections/:id',
+    summary: 'Add or change a section',
+    access: 'floor.assign_sections',
+    scope: 'branch',
+    params: IdParams,
+    body: SectionInput,
+    response: Ok,
+  }),
+  removeSection: endpoint({
+    method: 'DELETE',
+    path: '/floor/sections/:id',
+    summary: 'Remove a section',
+    access: 'floor.assign_sections',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  assignSection: endpoint({
+    method: 'PUT',
+    path: '/floor/sections/:id/waiter',
+    summary: 'Give a section to a waiter for a day and shift',
+    access: 'floor.assign_sections',
+    scope: 'branch',
+    params: IdParams,
+    body: When.extend({ userId: Id.nullable() }),
+    response: Ok,
+  }),
+  repeatSections: endpoint({
+    method: 'POST',
+    path: '/floor/sections/repeat',
+    summary: 'Use the waiters of the last time this shift was planned',
+    access: 'floor.assign_sections',
+    scope: 'branch',
+    body: When,
+    response: z.object({ filled: z.int() }),
   }),
 }
