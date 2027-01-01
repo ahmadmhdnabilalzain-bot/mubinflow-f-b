@@ -9,10 +9,15 @@ import {
   REQUIREMENTS,
   requirementsFor,
 } from '@mubinflow/uae-rules'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { getBranch } from '../../identity/index.ts'
 import { today } from './shared.ts'
+
+/** The same on every server, so that the same thing made twice becomes one row. */
+export const idOf = (ctx: Ctx, ...parts: string[]) =>
+  sql<string>`platform.stable_id(${sql.join([ctx.companyId, ...parts].map((p) => sql`${p}::text`))})`
 
 export async function storedAnswers(ctx: Ctx, branchId: string) {
   const row = await ctx.tx
@@ -57,7 +62,7 @@ export async function setUpCompliance(
   await ctx.tx
     .insertInto('compliance.profile')
     .values({
-      id: ctx.newId(),
+      id: idOf(ctx, branchId, 'profile'),
       companyId: ctx.companyId,
       branchId,
       answers: json(merged),
@@ -83,7 +88,7 @@ export async function setUpCompliance(
       .insertInto('compliance.item')
       .values(
         added.map((r) => ({
-          id: ctx.newId(),
+          id: idOf(ctx, branchId, 'item', r.key),
           companyId: ctx.companyId,
           branchId,
           ruleKey: r.key,
@@ -152,7 +157,7 @@ async function planRoutineChecks(ctx: Ctx, branch: Branch): Promise<void> {
     .insertInto('compliance.checkPlan')
     .values(
       missing.map((p) => ({
-        id: ctx.newId(),
+        id: idOf(ctx, branch.id, 'plan', p.key),
         companyId: ctx.companyId,
         branchId: branch.id,
         startsAt: ctx.now.toISOString(),

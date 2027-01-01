@@ -6,7 +6,9 @@ import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
+import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
+import { idOf } from './setup.ts'
 import { own, today } from './shared.ts'
 
 type Row = Selectable<DB['compliance.batch']>
@@ -263,10 +265,16 @@ export async function blockBatch(ctx: Ctx, id: string, reason: string) {
 }
 
 async function insertRecall(ctx: Ctx, batch: Row, reason: string, byName: string): Promise<void> {
+  const { n } = await ctx.tx
+    .selectFrom('compliance.recall')
+    .select((eb) => eb.fn.countAll<number>().as('n'))
+    .where('batchId', '=', batch.id)
+    .executeTakeFirstOrThrow()
   await ctx.tx
     .insertInto('compliance.recall')
     .values({
-      id: ctx.newId(),
+      // The cloud and a venue blocking the same batch make one row.
+      id: idOf(ctx, batch.branchId, 'recall', batch.id, String(n)),
       companyId: ctx.companyId,
       branchId: batch.branchId,
       batchId: batch.id,
@@ -330,6 +338,72 @@ export async function recallAction(ctx: Ctx, id: string, body: BodyOf<typeof com
 }
 
 // ----- From events -----
+
+/**
+ * Recalls and batches that came from the other server. Events do not travel, so the server in charge of the
+ * branch tells stock here. The cloud, which sees every branch, blocks the rest of a blocked lot.
+ */
+export async function settleArrivals(ctx: Ctx, table: string, ids: string[]): Promise<void> {
+  if (table === 'compliance.recall') {
+    const recalls = await ctx.tx
+      .selectFrom('compliance.recall')
+      .select(['batchId', 'branchId', 'reason', 'releasedAt'])
+      .where('id', 'in', ids)
+      .execute()
+    for (const recall of recalls) {
+      const batch = await ctx.tx
+        .selectFrom('compliance.batch')
+        .selectAll()
+        .where('id', '=', recall.batchId)
+        .executeTakeFirst()
+      if (!batch) continue
+      const branch = ctx.inBranch(recall.branchId)
+      if (await runsThisBranch(branch)) {
+        if (recall.releasedAt) await branch.emit('compliance.batch_released', blockedEvent(batch))
+        else await branch.emit('compliance.batch_blocked', { ...blockedEvent(batch), reason: recall.reason })
+      }
+      if (!recall.releasedAt && (await runsCompanyWork(ctx))) await blockRestOfLot(ctx, batch)
+    }
+  } else if (table === 'compliance.batch' && (await runsCompanyWork(ctx))) {
+    const batches = await ctx.tx.selectFrom('compliance.batch').selectAll().where('id', 'in', ids).execute()
+    for (const batch of batches) await blockRestOfLot(ctx, batch)
+  }
+}
+
+/** Blocks every delivery of a blocked lot that nobody has decided about yet. */
+async function blockRestOfLot(ctx: Ctx, batch: Row): Promise<void> {
+  await ctx.lock(`compliance.lot:${lotOf(batch)}`)
+  const rows = await lotRows(ctx, batch)
+  const recalls = await ctx.tx
+    .selectFrom('compliance.recall')
+    .select(['batchId', 'reason', 'releasedAt'])
+    .where(
+      'batchId',
+      'in',
+      rows.map((r) => r.id),
+    )
+    .execute()
+  const open = recalls.find((r) => r.releasedAt === null)
+  if (!open) return
+  const decided = new Set(recalls.map((r) => r.batchId))
+  for (const row of rows) {
+    if (decided.has(row.id)) continue
+    await insertRecall(ctx, row, open.reason, ctx.actor.name)
+    await ctx.notify({
+      kind: 'compliance.batch_blocked',
+      severity: 'critical',
+      params: { name: row.ingredientName ?? '', code: row.batchCode ?? '' },
+      link: '/compliance/trace',
+      permission: 'compliance.record',
+      branchId: row.branchId,
+      dedupeKey: `compliance.blocked_arrival:${row.id}`,
+    })
+    const branch = ctx.inBranch(row.branchId)
+    if (await runsThisBranch(branch)) {
+      await branch.emit('compliance.batch_blocked', { ...blockedEvent(row), reason: open.reason })
+    }
+  }
+}
 
 export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.goods_received'>) {
   const branchId = ctx.branchId

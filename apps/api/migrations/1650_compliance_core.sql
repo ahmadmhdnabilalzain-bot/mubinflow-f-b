@@ -1,4 +1,6 @@
 -- Compliance: licences and permits, food safety checks, equipment, traceability, incidents, inspections.
+-- Every table travels both ways, the histories too: a venue server must be able to show an inspector its papers
+-- and records without internet, also those from before it was connected.
 create schema compliance;
 
 -- The yes or no answers a branch gave, on top of what the branch record already says.
@@ -53,7 +55,7 @@ create table compliance.item_record (
   recorded_at timestamptz not null,
   device_id uuid
 );
-select platform.register_table('compliance.item_record', 'up', true);
+select platform.register_table('compliance.item_record', 'both', true);
 create index on compliance.item_record (company_id, item_id, recorded_at desc);
 
 create table compliance.renewal_step (
@@ -97,7 +99,7 @@ create table compliance.equipment_event (
   recorded_by_name text not null,
   recorded_at timestamptz not null
 );
-select platform.register_table('compliance.equipment_event', 'up', true);
+select platform.register_table('compliance.equipment_event', 'both', true);
 
 -- What has to be checked and when. A change ends the old plan and starts a new one,
 -- so missed checks of the past stay what they were.
@@ -155,7 +157,7 @@ create table compliance.safety_log (
   device_at timestamptz,
   recorded_at timestamptz not null
 );
-select platform.register_table('compliance.safety_log', 'up', true);
+select platform.register_table('compliance.safety_log', 'both', true);
 create index on compliance.safety_log (company_id, branch_id, business_day);
 create index on compliance.safety_log (company_id, equipment_id, recorded_at);
 -- One answer per scheduled check, even when two tablets send it.
@@ -184,7 +186,7 @@ create table compliance.batch (
   too_warm boolean not null default false,
   unique (company_id, receipt_id, line_no)
 );
-select platform.register_table('compliance.batch', 'up', true);
+select platform.register_table('compliance.batch', 'both', true);
 create index on compliance.batch (company_id, branch_id, received_on desc);
 
 -- What went to the kitchen, from the lines sent event. Used to trace a batch to days and orders.
@@ -201,7 +203,7 @@ create table compliance.sent_line (
   sent_at timestamptz not null,
   unique (company_id, line_id)
 );
-select platform.register_table('compliance.sent_line', 'up', true);
+select platform.register_table('compliance.sent_line', 'both', true);
 create index on compliance.sent_line (company_id, branch_id, business_day);
 
 create table compliance.recall (
@@ -228,7 +230,7 @@ create table compliance.recall_action (
   by_name text not null,
   at timestamptz not null
 );
-select platform.register_table('compliance.recall_action', 'up', true);
+select platform.register_table('compliance.recall_action', 'both', true);
 
 create table compliance.incident (
   id uuid primary key,
@@ -260,7 +262,7 @@ create table compliance.incident_note (
   by_name text not null,
   at timestamptz not null
 );
-select platform.register_table('compliance.incident_note', 'up', true);
+select platform.register_table('compliance.incident_note', 'both', true);
 
 create table compliance.chemical (
   id uuid primary key,
@@ -327,5 +329,5 @@ create table compliance.id_check (
   device_id uuid,
   at timestamptz not null
 );
-select platform.register_table('compliance.id_check', 'up', true);
+select platform.register_table('compliance.id_check', 'both', true);
 create index on compliance.id_check (company_id, branch_id, at desc);

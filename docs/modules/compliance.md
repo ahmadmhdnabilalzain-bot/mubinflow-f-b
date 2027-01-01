@@ -1,0 +1,45 @@
+# Compliance
+
+Licences and permits, food safety checks, equipment, traceability, incidents, inspections, and the rules for selling alcohol and shisha. The specification is `docs/research/02-uae-food-safety-licensing-labour-privacy.md`.
+
+## What it does
+
+| Part | Place |
+| --- | --- |
+| The rule book: what a branch needs, checks, limits, incident guides | `packages/uae-rules/src/licences.ts`, `safety.ts` |
+| A branch's own list, made from its record and a few questions | `application/setup.ts`, `items.ts`, page Licences and permits |
+| Checks, equipment, schedules, limits, chemicals | `application/checks.ts`, pages Food safety and `/safety` on a tablet |
+| Batches, tracing, recalls | `application/trace.ts`, page Traceability |
+| Incidents, inspection visits, inspection mode | `incidents.ts`, `visits.ts`, `inspection.ts` |
+| May the branch serve now, ID checks | `application/serving.ts` |
+
+## For other modules
+
+- `mayServe(ctx, { kind, at?, channel? })`: ask before an alcohol or shisha item is added.
+- `setUpCompliance(ctx, branchId, answers?)`: safe to repeat. For the setup wizard.
+- `complianceStatus(ctx)`: what needs attention, most urgent first. For the home page.
+- `eventReadiness(ctx, { date, name?, ticketed? })`: permits needed before an event.
+- Events `compliance.batch_blocked` and `compliance.batch_released`: stock should stop and allow the use of the lot.
+
+## Decisions
+
+- Every rule carries a source, a start date and how sure the research is. Unsure ones say "check with the authority".
+- A venue may make a limit or a schedule stricter, never looser than the rule.
+- Records are only added. A correction is a new record that shows the old one. The server's time is the time of the record.
+- A missed time cannot be filled in later. What is checked late is recorded as its own reading.
+- Missed checks are not stored. They are worked out from the schedules, so changing a schedule ends the old one and starts a new one.
+- A time before the branch's closing hour belongs to the day before.
+
+## With a server in the venue
+
+- All tables are `'both'`, histories too, so the venue can show an inspector records from before it was connected. The histories stay append-only. The price: a venue server could add such records under another branch, as with any shared table.
+- The server in charge of the branch keeps its list (05:00) and warns of missed checks (every 15 minutes), also offline. Licence and deadline reminders are sent once, by the cloud (08:00).
+- What both servers can make (list entries, schedules, renewal ticks, recalls) gets an id from `platform.stable_id`.
+- A lot blocked at a venue is blocked in the other branches by the cloud when the block arrives. Releasing is done branch by branch unless the person may release in all of them.
+
+## Open
+
+- Temperature sensors. Readings are typed.
+- No municipal platform has an official way to send records.
+- Tracing goes by days and orders, not by ingredient: stock should export which dishes use an ingredient and how much of each batch was used.
+- Health cards and training come from the people module once it exports them. Until then they are added per person.

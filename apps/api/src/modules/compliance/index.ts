@@ -1,7 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { dailyReminders } from './application/reminders.ts'
+import { dailyReminders, refreshList, warnMissedChecks } from './application/reminders.ts'
 import { setUpCompliance } from './application/setup.ts'
-import { noteSentLines, receiveGoods } from './application/trace.ts'
+import { noteSentLines, receiveGoods, settleArrivals } from './application/trace.ts'
 import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
@@ -21,6 +21,13 @@ export const complianceModule: AppModule = {
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),
     ),
+    on('sync.rows_arrived', 'compliance.settle_arrivals', (ctx, payload) =>
+      settleArrivals(ctx, payload.table, payload.ids),
+    ),
   ],
-  schedules: [{ name: 'compliance.reminders', every: { day: '08:00' }, run: dailyReminders }],
+  schedules: [
+    { name: 'compliance.reminders', every: { day: '08:00' }, run: dailyReminders },
+    { name: 'compliance.lists', every: { day: '05:00' }, each: 'branch', run: refreshList },
+    { name: 'compliance.missed_checks', every: { minutes: 15 }, each: 'branch', run: warnMissedChecks },
+  ],
 }

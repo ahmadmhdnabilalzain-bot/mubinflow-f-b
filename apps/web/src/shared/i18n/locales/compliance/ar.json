@@ -565,6 +565,6 @@
   "notice.batch_blocked": "لا تستخدم: {name} {code} محجوبة",
   "notice.received_warm": "توريد دافئ: {name} بحرارة {temp} °م",
   "notice.incident_reported": "حادث رقم {number}: {whatAr}",
-  "notice.checks_missed": "فحوص سلامة فائتة أمس: {count}",
+  "notice.checks_missed": "فحوص سلامة فائتة: {count}",
   "notice.violation_overdue": "مخالفة تجاوزت مهلتها: {text}"
 }

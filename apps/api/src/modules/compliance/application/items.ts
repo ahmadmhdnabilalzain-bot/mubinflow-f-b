@@ -25,7 +25,7 @@ import { invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch, listBranches, listNames } from '../../identity/index.ts'
 import { itemState } from '../domain/calendar.ts'
 import { checkHealth } from './checks.ts'
-import { profileOf, setUpCompliance, storedAnswers } from './setup.ts'
+import { idOf, profileOf, setUpCompliance, storedAnswers } from './setup.ts'
 import { checkFiles, currentBranch, own, today } from './shared.ts'
 
 /** Items with their state, for the given branches. */
@@ -362,7 +362,7 @@ export async function setStep(ctx: Ctx, id: string, body: BodyOf<typeof complian
   await ctx.tx
     .insertInto('compliance.renewalStep')
     .values({
-      id: ctx.newId(),
+      id: idOf(ctx, row.branchId, 'step', id, cycleId, body.step),
       companyId: ctx.companyId,
       branchId: row.branchId,
       itemId: id,

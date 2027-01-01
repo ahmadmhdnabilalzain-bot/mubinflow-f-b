@@ -521,6 +521,6 @@
   "notice.batch_blocked": "Do not use: {name} {code} is blocked",
   "notice.received_warm": "Delivery too warm: {name} at {temp} °C",
   "notice.incident_reported": "Incident {number}: {what}",
-  "notice.checks_missed": "Safety checks missed yesterday: {count}",
+  "notice.checks_missed": "Safety checks missed: {count}",
   "notice.violation_overdue": "Violation past its deadline: {text}"
 }

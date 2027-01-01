@@ -5,14 +5,16 @@ import { reminderFor } from '../domain/calendar.ts'
 import { records } from './checks.ts'
 import { listItems } from './items.ts'
 import { setUpCompliance, storedAnswers } from './setup.ts'
-import { today } from './shared.ts'
+import { currentBranch, today } from './shared.ts'
 
-/** Once a day: brings each list up to date with today's rules and says what is running out. */
+/**
+ * Once a day for the whole company, so in the cloud: what is running out and what is past its deadline.
+ * It only reads records and sends alerts; the lists themselves are kept by the server in charge of each branch.
+ */
 export async function dailyReminders(ctx: Ctx): Promise<void> {
   const day = today(ctx)
   for (const branch of await listBranches(ctx)) {
     if (branch.status === 'closed' || (await storedAnswers(ctx, branch.id)) === null) continue
-    await setUpCompliance(ctx, branch.id)
     const items = await listItems(ctx, [branch.id])
     const records_ = await ctx.tx
       .selectFrom('compliance.itemRecord')
@@ -48,27 +50,6 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
       }
     }
 
-    const yesterday = addDays(businessDay(ctx.now, branch.closingHour), -1)
-    const inBranch = new (ctx.constructor as typeof Ctx)({
-      tx: ctx.tx,
-      companyId: ctx.companyId,
-      branchId: branch.id,
-      actor: ctx.actor,
-      now: ctx.now,
-      services: ctx.services,
-    })
-    const { missed } = await records(inBranch, { from: yesterday, to: yesterday })
-    if (missed.length > 0) {
-      await ctx.notify({
-        kind: 'compliance.checks_missed',
-        severity: 'warning',
-        params: { count: missed.length },
-        link: '/compliance/safety',
-        permission: 'compliance.manage',
-        branchId: branch.id,
-        dedupeKey: `compliance.missed:${branch.id}:${yesterday}`,
-      })
-    }
     const violations = await ctx.tx
       .selectFrom('compliance.violation')
       .select(['id', 'text'])
@@ -88,4 +69,32 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
       })
     }
   }
+}
+
+/** Brings the branch's list up to date with today's rules and its record. */
+export async function refreshList(ctx: Ctx): Promise<void> {
+  if ((await storedAnswers(ctx, ctx.branch)) === null) return
+  await setUpCompliance(ctx, ctx.branch)
+}
+
+/**
+ * Says that a check was missed, on the server the branch works with, so also without internet. One alert each
+ * time another scheduled time passes unanswered.
+ */
+export async function warnMissedChecks(ctx: Ctx): Promise<void> {
+  const branch = await currentBranch(ctx)
+  const day = businessDay(ctx.now, branch.closingHour)
+  const { missed } = await records(ctx, { from: addDays(day, -1), to: day })
+  const latest = missed[0]?.dueAt
+  if (!latest) return
+  const latestDay = businessDay(new Date(latest), branch.closingHour)
+  const count = missed.filter((m) => businessDay(new Date(m.dueAt), branch.closingHour) === latestDay).length
+  await ctx.notify({
+    kind: 'compliance.checks_missed',
+    severity: 'warning',
+    params: { count },
+    link: '/compliance/safety',
+    permission: 'compliance.manage',
+    dedupeKey: `compliance.missed:${branch.id}:${latest}`,
+  })
 }
