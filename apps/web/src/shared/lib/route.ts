@@ -1,0 +1,33 @@
+import type { Permission } from '@mubinflow/contracts'
+import type { LucideIcon } from 'lucide-react'
+import type { ComponentType } from 'react'
+
+export const NAV_GROUPS = [
+  'sell',
+  'menu',
+  'guests',
+  'stock',
+  'money',
+  'team',
+  'compliance',
+  'reports',
+  'settings',
+] as const
+
+export interface PageRoute {
+  /**
+   * console: owner and manager screens with the side menu. pos: full-screen till, waiter, kitchen and door screens.
+   * guest: opened by guests without signing in. operator: the product's own staff. public: sign-in and similar.
+   */
+  area: 'console' | 'pos' | 'guest' | 'operator' | 'public'
+  /** Without the leading slash. May contain :params. */
+  path: string
+  /** Hides the page and its menu entry from people without it. */
+  permission?: Permission
+  /** Adds an entry to the side menu. The label is a text key such as "identity:people.title". */
+  nav?: { group: (typeof NAV_GROUPS)[number]; label: string; icon: LucideIcon; order: number }
+  page: () => Promise<{ default: ComponentType }>
+}
+
+/** Each page folder has a route.ts that default-exports this. Pages are found automatically. */
+export const defineRoute = (route: PageRoute): PageRoute => route

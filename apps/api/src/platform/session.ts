@@ -1,0 +1,183 @@
+import { type BuiltinRole, PERMISSION_KEYS, type Permission, permissionsOf } from '@mubinflow/contracts'
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import type { Actor } from './actor.ts'
+import { hashToken, newToken } from './crypto.ts'
+import { type Database, json, type Tx, withSystem } from './db.ts'
+
+export const SESSION_COOKIE = 'mf_session'
+export const DEVICE_COOKIE = 'mf_device'
+
+export type SessionKind = 'user' | 'guest' | 'device' | 'operator'
+
+export interface NewSession {
+  id: string
+  companyId: string | null
+  kind: SessionKind
+  subjectId: string
+  deviceId?: string | null
+  data?: Record<string, unknown>
+  expiresAt: Date
+}
+
+export async function createSession(tx: Tx, input: NewSession): Promise<string> {
+  const token = newToken()
+  await tx
+    .insertInto('platform.session')
+    .values({
+      id: input.id,
+      companyId: input.companyId,
+      kind: input.kind,
+      subjectId: input.subjectId,
+      deviceId: input.deviceId ?? null,
+      tokenHash: hashToken(token),
+      data: json(input.data ?? {}),
+      expiresAt: input.expiresAt.toISOString(),
+    })
+    .execute()
+  return token
+}
+
+/** Guests, till staff and the office share one site, so each kind has its own cookie. */
+export function cookieFor(kind: SessionKind): string {
+  return kind === 'device' ? DEVICE_COOKIE : kind === 'user' ? SESSION_COOKIE : `mf_${kind}`
+}
+
+export function setSessionCookie(
+  reply: FastifyReply,
+  kind: SessionKind,
+  token: string,
+  expires: Date,
+  secure: boolean,
+) {
+  reply.setCookie(cookieFor(kind), token, { path: '/', httpOnly: true, sameSite: 'lax', secure, expires })
+}
+
+export interface SessionInfo {
+  companyId: string | null
+  actor: Actor
+  expiresAt: string
+}
+
+function tokenFrom(request: FastifyRequest, kind: SessionKind): string | undefined {
+  if (kind === 'device') {
+    const header = request.headers['x-device-token']
+    if (typeof header === 'string') return header
+  } else {
+    const bearer = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1]
+    if (bearer) return bearer
+  }
+  return request.cookies[cookieFor(kind)]
+}
+
+/** Finds who sent this request. Null when there is no valid session of that kind. */
+export async function readSession(
+  db: Database,
+  request: FastifyRequest,
+  kind: SessionKind,
+  now: Date,
+): Promise<SessionInfo | null> {
+  const token = tokenFrom(request, kind)
+  if (!token) return null
+  return withSystem(db, async (tx) => {
+    const session = await tx
+      .selectFrom('platform.session')
+      .selectAll()
+      .where('tokenHash', '=', hashToken(token))
+      .where('kind', '=', kind)
+      .where('revokedAt', 'is', null)
+      .where('expiresAt', '>', now.toISOString())
+      .executeTakeFirst()
+    if (!session) return null
+    const actor = await loadActor(tx, { ...session, data: session.data as Record<string, unknown> })
+    return actor && { companyId: session.companyId, actor, expiresAt: session.expiresAt }
+  })
+}
+
+interface StoredSession {
+  id: string
+  companyId: string | null
+  kind: SessionKind
+  subjectId: string
+  deviceId: string | null
+  data: Record<string, unknown>
+}
+
+async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> {
+  const base = {
+    id: session.subjectId,
+    sessionId: session.id,
+    deviceId: session.deviceId,
+    homeBranchId: null,
+    everywhere: new Set<Permission>(),
+    byBranch: new Map<string, Set<Permission>>(),
+    data: session.data,
+  }
+  if (session.kind === 'guest') {
+    return { ...base, kind: 'guest', name: 'Guest', homeBranchId: (session.data.branchId as string) ?? null }
+  }
+  if (session.kind === 'operator') {
+    const operator = await tx
+      .selectFrom('identity.operatorUser')
+      .select('name')
+      .where('id', '=', session.subjectId)
+      .where('disabledAt', 'is', null)
+      .executeTakeFirst()
+    return operator ? { ...base, kind: 'operator', name: operator.name } : null
+  }
+
+  const deviceId = session.kind === 'device' ? session.subjectId : session.deviceId
+  const device = deviceId
+    ? await tx
+        .selectFrom('identity.device')
+        .select(['name', 'branchId'])
+        .where('id', '=', deviceId)
+        .where('revokedAt', 'is', null)
+        .executeTakeFirst()
+    : undefined
+  if (deviceId && !device) return null
+  if (session.kind === 'device') {
+    return {
+      ...base,
+      kind: 'device',
+      name: device?.name ?? '',
+      deviceId,
+      homeBranchId: device?.branchId ?? null,
+    }
+  }
+
+  const user = await tx
+    .selectFrom('identity.appUser as u')
+    .innerJoin('identity.company as c', 'c.id', 'u.companyId')
+    .select(['u.name', 'c.status'])
+    .where('u.id', '=', session.subjectId)
+    .where('u.status', '=', 'active')
+    .where('u.deletedAt', 'is', null)
+    .executeTakeFirst()
+  if (!user || user.status === 'closed') return null
+  const granted = await permissionsOfUser(tx, session.subjectId)
+  return { ...base, ...granted, kind: 'user', name: user.name, homeBranchId: device?.branchId ?? null }
+}
+
+/** What a person may do: in every branch, and in single branches. */
+export async function permissionsOfUser(
+  tx: Tx,
+  userId: string,
+): Promise<Pick<Actor, 'everywhere' | 'byBranch'>> {
+  const everywhere = new Set<Permission>()
+  const byBranch = new Map<string, Set<Permission>>()
+  const roles = await tx
+    .selectFrom('identity.userRole as ur')
+    .leftJoin('identity.role as r', 'r.id', 'ur.roleId')
+    .select(['ur.branchId', 'ur.builtinRole', 'r.permissions'])
+    .where('ur.userId', '=', userId)
+    .execute()
+  for (const role of roles) {
+    const granted = role.builtinRole
+      ? permissionsOf(role.builtinRole as BuiltinRole)
+      : (role.permissions ?? []).filter((p): p is Permission => (PERMISSION_KEYS as string[]).includes(p))
+    const target = role.branchId ? (byBranch.get(role.branchId) ?? new Set<Permission>()) : everywhere
+    for (const permission of granted) target.add(permission)
+    if (role.branchId) byBranch.set(role.branchId, target)
+  }
+  return { everywhere, byBranch }
+}

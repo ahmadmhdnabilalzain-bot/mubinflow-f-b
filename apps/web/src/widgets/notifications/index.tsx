@@ -1,0 +1,106 @@
+import { identityApi, type Notification } from '@mubinflow/contracts'
+import { Bell } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useAction, useApi } from '@/shared/api'
+import { useI18n, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import { Badge, Button, Dialog, EmptyState, QueryView } from '@/shared/ui'
+
+const TONE = { info: 'info', warning: 'warn', critical: 'danger' } as const
+
+/** Alert "stock.low" is written in the stock texts as "notice.low", with its params filled in. */
+function useNoticeText() {
+  const { translate } = useI18n()
+  return (n: Notification) => {
+    const [module = '', name = ''] = n.kind.split('.')
+    return translate(module, `notice.${name}`, n.params as Record<string, string | number>)
+  }
+}
+
+export function NotificationBell() {
+  const t = useT('common')
+  const format = useFormat()
+  const text = useNoticeText()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const query = useApi(identityApi.listNotifications, { query: {}, live: ['notifications'] })
+  const read = useAction(identityApi.readNotifications, { refreshes: [identityApi.listNotifications] })
+  const unread = query.data?.unread ?? 0
+
+  const openNotice = (n: Notification) => {
+    if (!n.read) read.mutate({ body: { ids: [n.id] } })
+    if (n.link) {
+      setOpen(false)
+      navigate(n.link)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={unread ? t('notifications.unread', { count: unread }) : t('notifications')}
+        className="relative grid size-10 place-items-center rounded-control text-nav-ink hover:bg-white/10 hover:text-white"
+      >
+        <Bell className="size-5" aria-hidden />
+        {unread > 0 && (
+          <span className="absolute end-0.5 top-0.5 min-w-5 rounded-full bg-[#f0b429] px-1 text-center text-xs leading-5 font-semibold text-black num">
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
+      </button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('notifications')}
+        kind="panel"
+        footer={
+          unread > 0 && (
+            <Button
+              variant="secondary"
+              busy={read.isPending}
+              onClick={() =>
+                read.mutate({
+                  body: { ids: (query.data?.items ?? []).filter((n) => !n.read).map((n) => n.id) },
+                })
+              }
+            >
+              {t('notifications.read_all')}
+            </Button>
+          )
+        }
+      >
+        <QueryView query={query}>
+          {({ items }) =>
+            items.length === 0 ? (
+              <EmptyState title={t('notifications.empty')} />
+            ) : (
+              <ul className="grid gap-2">
+                {items.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      onClick={() => openNotice(n)}
+                      className={cx(
+                        'grid w-full gap-1 rounded-card border border-line p-4 text-start hover:bg-sunken',
+                        !n.read && 'bg-brand-soft/40 font-medium',
+                      )}
+                    >
+                      <span>{text(n)}</span>
+                      <span className="text-sm font-normal text-ink-soft">
+                        {n.severity !== 'info' && <Badge tone={TONE[n.severity]}>!</Badge>}{' '}
+                        {format.dateTime(n.createdAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </QueryView>
+      </Dialog>
+    </>
+  )
+}

@@ -1,0 +1,75 @@
+import { identityApi } from '@mubinflow/contracts'
+import { type FormEvent, useState } from 'react'
+import { renderSVG } from 'uqr'
+import { useAction } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { Button, Card, PageHeader, TextField, useErrorText, useToast } from '@/shared/ui'
+
+export default function AccountPage() {
+  const t = useT('identity')
+  return (
+    <>
+      <PageHeader title={t('account.title')} />
+      <Card title={t('account.two_step')} className="max-w-xl">
+        <TwoStep />
+      </Card>
+    </>
+  )
+}
+
+function TwoStep() {
+  const t = useT('identity')
+  const toast = useToast()
+  const errorText = useErrorText('identity')
+  const [code, setCode] = useState('')
+  const start = useAction(identityApi.startTwoStep)
+  const confirm = useAction(identityApi.confirmTwoStep, {
+    onDone: () => {
+      toast('done', t('account.two_step_done'))
+      start.reset()
+    },
+  })
+  if (!start.data) {
+    return (
+      <div className="grid justify-items-start gap-4">
+        <p>{t('account.two_step_body')}</p>
+        <Button busy={start.isPending} onClick={() => start.mutate({})}>
+          {t('account.two_step_start')}
+        </Button>
+      </div>
+    )
+  }
+  const { secret, uri } = start.data
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    confirm.mutate({ body: { secret, code } })
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <p>{t('account.two_step_scan')}</p>
+      <img
+        src={`data:image/svg+xml,${encodeURIComponent(renderSVG(uri))}`}
+        alt=""
+        className="size-48 rounded bg-white"
+      />
+      <p className="text-sm text-ink-soft">
+        {t('account.two_step_key')}:{' '}
+        <code dir="ltr" className="text-ink select-all">
+          {secret}
+        </code>
+      </p>
+      <TextField
+        label={t('login.code')}
+        inputMode="numeric"
+        dir="ltr"
+        maxLength={6}
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+        error={confirm.error ? errorText(confirm.error) : undefined}
+      />
+      <Button type="submit" busy={confirm.isPending} disabled={code.length !== 6}>
+        {t('common:confirm')}
+      </Button>
+    </form>
+  )
+}

@@ -1,0 +1,102 @@
+import type { FastifyInstance } from 'fastify'
+import { sql } from 'kysely'
+import { z } from 'zod'
+import type { LiveMessage } from './context.ts'
+import { withSystem } from './db.ts'
+import { invalid, notFound, unauthenticated } from './errors.ts'
+import { MAX_UPLOAD_BYTES, saveFile } from './files.ts'
+import { identify, runAs } from './http.ts'
+import type { Services } from './services.ts'
+
+const UploadQuery = z.object({
+  origin: z.enum(['own_photo', 'enhanced_photo', 'licensed_photo', 'document']).default('own_photo'),
+  public: z.enum(['true', 'false']).default('false'),
+  attribution: z.string().max(500).optional(),
+})
+const FileParams = z.object({ id: z.uuid() })
+
+/** Health, files and live updates: the parts that are not JSON requests and answers. */
+export function platformRoutes(api: FastifyInstance, services: Services): void {
+  api.get('/health', async () => {
+    const node = await withSystem(services.db, (tx) =>
+      tx.selectFrom('platform.node').select(['id', 'kind']).executeTakeFirstOrThrow(),
+    )
+    return { ok: true, node: node.kind, time: services.clock.now().toISOString() }
+  })
+
+  api.post('/files', { bodyLimit: MAX_UPLOAD_BYTES + 100_000 }, async (request) => {
+    const who = await identify(services, request)
+    if (!who) throw unauthenticated()
+    const query = UploadQuery.parse(request.query)
+    const part = await request.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } })
+    if (!part) throw invalid('file_missing', 'No file was sent')
+    const data = await part.toBuffer()
+    return runAs(services, who, (ctx) =>
+      saveFile(ctx, {
+        data,
+        mime: part.mimetype,
+        name: part.filename,
+        origin: query.origin,
+        attribution: query.attribution ?? null,
+        isPublic: query.public === 'true',
+      }),
+    )
+  })
+
+  api.get('/files/:id', async (request, reply) => {
+    const { id } = FileParams.parse(request.params)
+    const { w } = z.object({ w: z.coerce.number().int().min(16).max(4000).optional() }).parse(request.query)
+    const file = await withSystem(services.db, (tx) =>
+      tx
+        .selectFrom('platform.file')
+        .select(['companyId', 'mime', 'isPublic', 'name'])
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    )
+    if (!file) throw notFound('File')
+    if (!file.isPublic) {
+      const who = await identify(services, request, ['user', 'device'])
+      if (who?.companyId !== file.companyId) throw notFound('File')
+    }
+    const image = file.mime.startsWith('image/')
+    const data = image && w ? await services.files.resized(id, w) : await services.files.read(id)
+    reply
+      .type(file.mime)
+      .header(
+        'cache-control',
+        file.isPublic ? 'public, max-age=31536000, immutable' : 'private, max-age=3600',
+      )
+      .header('x-content-type-options', 'nosniff')
+    if (!image)
+      reply.header(
+        'content-disposition',
+        `attachment; filename*=UTF-8''${encodeURIComponent(file.name ?? id)}`,
+      )
+    return reply.send(data)
+  })
+
+  api.get('/live', { websocket: true }, async (socket, request) => {
+    const who = await identify(services, request, ['user', 'device', 'guest'])
+    if (!who) return socket.close(4401, 'Please sign in')
+    const { actor, companyId } = who
+    const stop = services.live.subscribe((message) => {
+      if (message.companyId !== companyId) return
+      if (actor.kind === 'guest') {
+        if (message.guestId !== actor.id) return
+      } else if (message.branchId && actor.homeBranchId && message.branchId !== actor.homeBranchId) return
+      const { topic, branchId, id }: LiveMessage = message
+      socket.send(JSON.stringify({ topic, branchId, id }))
+    })
+    const ping = setInterval(() => socket.ping(), 25_000)
+    socket.on('close', () => {
+      clearInterval(ping)
+      stop()
+    })
+    socket.send(JSON.stringify({ topic: 'ready', branchId: null }))
+  })
+
+  api.get('/ready', async () => {
+    await sql`select 1`.execute(services.db)
+    return { ok: true }
+  })
+}

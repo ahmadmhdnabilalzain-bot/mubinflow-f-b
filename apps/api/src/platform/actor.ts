@@ -1,0 +1,45 @@
+import type { Permission } from '@mubinflow/contracts'
+
+/** Who is making a request. */
+export interface Actor {
+  kind: 'user' | 'guest' | 'device' | 'operator' | 'system'
+  id: string | null
+  name: string
+  sessionId: string | null
+  deviceId: string | null
+  /** The branch a paired device or a guest belongs to. */
+  homeBranchId: string | null
+  /** Permissions held in every branch. */
+  everywhere: ReadonlySet<Permission>
+  byBranch: ReadonlyMap<string, ReadonlySet<Permission>>
+  /** Extra facts kept with the session, for example the table a guest sits at. */
+  data: Record<string, unknown>
+}
+
+const NONE: ReadonlySet<Permission> = new Set()
+
+export const SYSTEM_ACTOR: Actor = {
+  kind: 'system',
+  id: null,
+  name: 'System',
+  sessionId: null,
+  deviceId: null,
+  homeBranchId: null,
+  everywhere: NONE,
+  byBranch: new Map(),
+  data: {},
+}
+
+/** Without a branch this asks "anywhere at all", which fits company-wide screens. */
+export function can(actor: Actor, permission: Permission, branchId?: string | null): boolean {
+  if (actor.kind === 'system') return true
+  if (actor.everywhere.has(permission)) return true
+  if (branchId) return actor.byBranch.get(branchId)?.has(permission) ?? false
+  return [...actor.byBranch.values()].some((set) => set.has(permission))
+}
+
+/** Whether the person may see this branch at all. */
+export function reachesBranch(actor: Actor, branchId: string): boolean {
+  if (actor.kind === 'system' || actor.everywhere.size > 0) return true
+  return actor.homeBranchId === branchId || actor.byBranch.has(branchId)
+}

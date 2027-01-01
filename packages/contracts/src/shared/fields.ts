@@ -1,0 +1,60 @@
+import { z } from 'zod'
+
+/** Building blocks used by every module's contracts. */
+export const Id = z.uuid()
+export const IdParams = z.object({ id: Id })
+export const Fils = z.int()
+export const PositiveFils = z.int().min(0)
+export const QtyMilli = z.int()
+export const BasisPoints = z.int().min(0).max(10_000)
+export const IsoDate = z.iso.date()
+export const IsoDateTime = z.iso.datetime({ offset: true })
+export const Name = z.string().trim().min(1).max(120)
+export const OptionalText = z.string().trim().max(500).nullish()
+export const Language = z.enum(['en', 'ar'])
+export const Ok = z.object({ ok: z.literal(true) })
+
+/** Uploads and lists. */
+export const Page = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().optional(),
+})
+export const paged = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), nextCursor: z.string().nullable() })
+
+export const EMIRATES = ['AUH', 'DXB', 'SHJ', 'AJM', 'UAQ', 'RAK', 'FUJ'] as const
+export const Emirate = z.enum(EMIRATES)
+export type Emirate = z.infer<typeof Emirate>
+
+export const VENUE_TYPES = [
+  'restaurant',
+  'cafe',
+  'bakery',
+  'bar',
+  'lounge',
+  'nightclub',
+  'shisha',
+  'cloud_kitchen',
+  'food_truck',
+  'catering',
+  'hotel_outlet',
+  'beach_club',
+  'canteen',
+] as const
+export const VenueType = z.enum(VENUE_TYPES)
+export type VenueType = z.infer<typeof VenueType>
+
+/** How an order reaches the kitchen. */
+export const CHANNELS = [
+  'waiter',
+  'counter',
+  'table_qr',
+  'takeaway',
+  'own_delivery',
+  'phone',
+  'web',
+  'kiosk',
+  'aggregator',
+] as const
+export const Channel = z.enum(CHANNELS)
+export type Channel = z.infer<typeof Channel>

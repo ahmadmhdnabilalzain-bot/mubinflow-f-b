@@ -1,0 +1,51 @@
+import { writeFileSync } from 'node:fs'
+import path from 'node:path'
+import pg from 'pg'
+import { loadConfig } from './platform/config.ts'
+import { generateTypes } from './platform/generate-types.ts'
+import { createDatabaseIfMissing, migrate } from './platform/migrate.ts'
+
+const config = loadConfig()
+const say = (text: string) => process.stdout.write(`${text}\n`)
+
+async function runMigrate() {
+  await createDatabaseIfMissing(config.adminDatabaseUrl)
+  const applied = await migrate(config.adminDatabaseUrl, config.databaseUrl)
+  say(applied.length ? `Applied: ${applied.join(', ')}` : 'Database is up to date')
+}
+
+async function runReset() {
+  if (config.env === 'production') throw new Error('Refusing to reset a production database')
+  const url = new URL(config.adminDatabaseUrl)
+  const name = url.pathname.slice(1)
+  url.pathname = '/postgres'
+  const client = new pg.Client({ connectionString: url.toString() })
+  await client.connect()
+  await client.query(`drop database if exists ${client.escapeIdentifier(name)} with (force)`)
+  await client.end()
+  await runMigrate()
+}
+
+const commands: Record<string, () => Promise<void>> = {
+  migrate: runMigrate,
+  reset: runReset,
+  types: async () => {
+    await runMigrate()
+    const file = path.resolve(import.meta.dirname, 'platform/db-types.ts')
+    writeFileSync(file, await generateTypes(config.adminDatabaseUrl))
+    say(`Wrote ${path.relative(process.cwd(), file)}`)
+  },
+  seed: async () => {
+    await runMigrate()
+    const { seedDemo } = await import('./seed.ts')
+    await seedDemo(config, say)
+  },
+}
+
+const command = commands[process.argv[2] ?? '']
+if (!command) {
+  say(`Usage: node src/cli.ts <${Object.keys(commands).join('|')}>`)
+  process.exitCode = 1
+} else {
+  await command()
+}

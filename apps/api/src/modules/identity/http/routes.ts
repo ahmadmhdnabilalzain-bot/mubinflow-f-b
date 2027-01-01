@@ -1,0 +1,51 @@
+import { identityApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { listAudit, listNotifications, readNotifications } from '../application/activity.ts'
+import { createBranch, saveBrand, updateBranch, updateCompany } from '../application/branches.ts'
+import {
+  approve,
+  createDevice,
+  deviceStaff,
+  listDevices,
+  pairDevice,
+  pinLogin,
+  revokeDevice,
+} from '../application/devices.ts'
+import { confirmTwoStep, getMe, setLanguage, signOut, startTwoStep } from '../application/me.ts'
+import { signIn } from '../application/sign-in.ts'
+import { signUp } from '../application/sign-up.ts'
+import { createUser, listRoles, listUsers, saveRole, updateUser } from '../application/users.ts'
+
+export function identityRoutes(implement: Implement): void {
+  implement.public(identityApi.signUp, (ctx, { body }) => signUp(ctx, body))
+  implement.public(identityApi.login, (ctx, { body }) => signIn(ctx, body))
+  implement.public(identityApi.pairDevice, (ctx, { body }) => pairDevice(ctx, body.code))
+
+  implement(identityApi.logout, (ctx) => signOut(ctx))
+  implement(identityApi.me, (ctx) => getMe(ctx))
+  implement(identityApi.setLanguage, (ctx, { body }) => setLanguage(ctx, body.language))
+  implement(identityApi.startTwoStep, (ctx) => startTwoStep(ctx))
+  implement(identityApi.confirmTwoStep, (ctx, { body }) => confirmTwoStep(ctx, body))
+
+  implement(identityApi.updateCompany, (ctx, { body }) => updateCompany(ctx, body))
+  implement(identityApi.createBranch, (ctx, { body }) => createBranch(ctx, body))
+  implement(identityApi.updateBranch, (ctx, { params, body }) => updateBranch(ctx, params.id, body))
+  implement(identityApi.saveBrand, (ctx, { params, body }) => saveBrand(ctx, params.id, body))
+
+  implement(identityApi.listUsers, (ctx) => listUsers(ctx))
+  implement(identityApi.createUser, (ctx, { body }) => createUser(ctx, body))
+  implement(identityApi.updateUser, (ctx, { params, body }) => updateUser(ctx, params.id, body))
+  implement(identityApi.listRoles, (ctx) => listRoles(ctx))
+  implement(identityApi.saveRole, (ctx, { params, body }) => saveRole(ctx, params.id, body))
+
+  implement(identityApi.listDevices, (ctx) => listDevices(ctx))
+  implement(identityApi.createDevice, (ctx, { body }) => createDevice(ctx, body))
+  implement(identityApi.revokeDevice, (ctx, { params }) => revokeDevice(ctx, params.id))
+  implement(identityApi.deviceStaff, (ctx) => deviceStaff(ctx))
+  implement(identityApi.pinLogin, (ctx, { body }, http) => pinLogin(ctx, body, http))
+  implement(identityApi.approve, (ctx, { body }) => approve(ctx, body))
+
+  implement(identityApi.listAudit, (ctx, { query }) => listAudit(ctx, query))
+  implement(identityApi.listNotifications, (ctx, { query }) => listNotifications(ctx, query))
+  implement(identityApi.readNotifications, (ctx, { body }) => readNotifications(ctx, body.ids))
+}

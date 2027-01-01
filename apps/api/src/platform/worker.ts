@@ -1,0 +1,203 @@
+import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
+import { sql } from 'kysely'
+import { SYSTEM_ACTOR } from './actor.ts'
+import { Ctx } from './context.ts'
+import { withSystem } from './db.ts'
+import { runAs } from './http.ts'
+import type { EventHandler, Schedule } from './module.ts'
+import type { Services } from './services.ts'
+
+const MAX_ATTEMPTS = 12
+
+/** Delivers events to handlers and runs scheduled jobs. Safe to run on several servers at once. */
+export class Worker {
+  readonly #services: Services
+  readonly #handlers: Map<string, EventHandler>
+  readonly #schedules: Schedule[]
+  #running = false
+  #wake: (() => void) | null = null
+  #loops: Promise<void>[] = []
+  #unsubscribe: (() => void) | null = null
+
+  constructor(services: Services, handlers: EventHandler[], schedules: Schedule[]) {
+    this.#services = services
+    this.#handlers = new Map(handlers.map((h) => [h.name, h]))
+    if (this.#handlers.size !== handlers.length) throw new Error('Two event handlers share a name')
+    if (new Set(schedules.map((s) => s.name)).size !== schedules.length)
+      throw new Error('Two schedules share a name')
+    this.#schedules = schedules
+  }
+
+  start(): void {
+    this.#running = true
+    this.#unsubscribe = this.#services.live.onEvents(() => this.#wake?.())
+    this.#loops = [this.#eventLoop(), this.#scheduleLoop()]
+  }
+
+  async stop(): Promise<void> {
+    this.#running = false
+    this.#unsubscribe?.()
+    this.#wake?.()
+    await Promise.all(this.#loops)
+  }
+
+  async #eventLoop(): Promise<void> {
+    while (this.#running) {
+      try {
+        const results = await Promise.all([this.deliverNext(), this.deliverNext(), this.deliverNext()])
+        if (results.some((r) => r !== 'idle')) continue
+      } catch (error) {
+        this.#services.log.error({ err: error }, 'Event delivery stopped for a moment')
+      }
+      if (!this.#running) return
+      await this.#sleep(2_000)
+    }
+  }
+
+  async #scheduleLoop(): Promise<void> {
+    let last = 0
+    while (this.#running) {
+      if (Date.now() - last >= 30_000) {
+        last = Date.now()
+        try {
+          await this.runDueSchedules()
+        } catch (error) {
+          this.#services.log.error({ err: error }, 'Scheduled jobs stopped for a moment')
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+  }
+
+  #sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms)
+      this.#wake = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+  }
+
+  /** Delivers one waiting event. The handler's work and the "done" mark commit together, so it takes effect once. */
+  async deliverNext(): Promise<'idle' | 'done' | 'failed'> {
+    const now = this.#services.clock.now()
+    let current: { id: string; handler: string; attempts: number } | null = null
+    try {
+      return await withSystem(this.#services.db, async (tx) => {
+        const row = await tx
+          .selectFrom('platform.eventDelivery as d')
+          .innerJoin('platform.event as e', 'e.id', 'd.eventId')
+          .select([
+            'd.id',
+            'd.handler',
+            'd.attempts',
+            'e.id as eventId',
+            'e.companyId',
+            'e.branchId',
+            'e.payload',
+            'e.occurredAt',
+          ])
+          .where('d.status', '=', 'pending')
+          .where('d.nextAttemptAt', '<=', now.toISOString())
+          .orderBy('e.id')
+          .limit(1)
+          .forUpdate('d')
+          .skipLocked()
+          .executeTakeFirst()
+        if (!row) return 'idle'
+        current = row
+        const handler = this.#handlers.get(row.handler)
+        if (!handler) throw new Error(`No handler called ${row.handler}`)
+        await sql`select set_config('app.system', '', true), set_config('app.company_id', ${row.companyId}, true)`.execute(
+          tx,
+        )
+        const ctx = new Ctx({
+          tx,
+          companyId: row.companyId,
+          branchId: row.branchId,
+          actor: SYSTEM_ACTOR,
+          now,
+          services: this.#services,
+        })
+        await handler.run(ctx, row.payload as never, { id: row.eventId, occurredAt: row.occurredAt })
+        await tx
+          .updateTable('platform.eventDelivery')
+          .set({ status: 'done' })
+          .where('id', '=', row.id)
+          .execute()
+        return 'done'
+      })
+    } catch (error) {
+      const failed = current as { id: string; handler: string; attempts: number } | null
+      if (!failed) throw error
+      const attempts = failed.attempts + 1
+      const dead = attempts >= MAX_ATTEMPTS
+      this.#services.log.error(
+        { err: error, handler: failed.handler, attempts, dead },
+        'Event handler failed',
+      )
+      await withSystem(this.#services.db, (tx) =>
+        tx
+          .updateTable('platform.eventDelivery')
+          .set({
+            attempts,
+            status: dead ? 'dead' : 'pending',
+            lastError: (error as Error).stack ?? String(error),
+            nextAttemptAt: new Date(now.getTime() + Math.min(2 ** attempts, 3_600) * 1_000).toISOString(),
+          })
+          .where('id', '=', failed.id)
+          .execute(),
+      )
+      return 'failed'
+    }
+  }
+
+  /** Runs every schedule whose period has not run yet, for each company. */
+  async runDueSchedules(): Promise<void> {
+    const now = this.#services.clock.now()
+    const due = this.#schedules
+      .map((schedule) => ({ schedule, period: duePeriod(schedule.every, now) }))
+      .filter((d): d is { schedule: Schedule; period: string } => d.period !== null)
+    if (due.length === 0) return
+    const companies = await withSystem(this.#services.db, (tx) =>
+      tx.selectFrom('identity.company').select('id').where('status', 'in', ['trial', 'active']).execute(),
+    )
+    for (const { id: companyId } of companies) {
+      const as = { companyId, actor: SYSTEM_ACTOR }
+      for (const { schedule, period } of due) {
+        const claimed = await runAs(this.#services, as, (ctx) =>
+          ctx.tx
+            .insertInto('platform.jobRun')
+            .values({ companyId, job: schedule.name, period })
+            .onConflict((c) => c.columns(['companyId', 'job', 'period']).doNothing())
+            .returning('id')
+            .executeTakeFirst(),
+        )
+        if (!claimed) continue
+        const finish = (status: 'done' | 'failed', error: string | null) =>
+          runAs(this.#services, as, (ctx) =>
+            ctx.tx
+              .updateTable('platform.jobRun')
+              .set({ status, error })
+              .where('id', '=', claimed.id)
+              .execute(),
+          )
+        try {
+          await runAs(this.#services, as, (ctx) => schedule.run(ctx))
+          await finish('done', null)
+        } catch (error) {
+          this.#services.log.error({ err: error, job: schedule.name, companyId }, 'Scheduled job failed')
+          await finish('failed', String(error))
+        }
+      }
+    }
+  }
+}
+
+export function duePeriod(every: Schedule['every'], now: Date): string | null {
+  const local = new Date(now.getTime() + UAE_OFFSET_MINUTES * 60_000).toISOString()
+  if ('day' in every) return local.slice(11, 16) >= every.day ? local.slice(0, 10) : null
+  if ('hour' in every) return local.slice(0, 13)
+  return `m${every.minutes}:${Math.floor(now.getTime() / (every.minutes * 60_000))}`
+}

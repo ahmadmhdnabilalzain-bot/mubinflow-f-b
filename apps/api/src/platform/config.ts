@@ -1,0 +1,67 @@
+import path from 'node:path'
+import { z } from 'zod'
+
+const Env = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  MF_PORT: z.coerce.number().int().default(4000),
+  MF_HOST: z.string().default('0.0.0.0'),
+  /** cloud: serves many companies. venue: the server inside one venue. */
+  MF_NODE_KIND: z.enum(['cloud', 'venue']).default('cloud'),
+  /** Used by the running app: limited rights, tenant isolation applies. */
+  MF_DATABASE_URL: z.string().default('postgres://mubinflow_app:mubinflow_app@localhost:5432/mubinflow_dev'),
+  /** Used only for migrations. */
+  MF_ADMIN_DATABASE_URL: z.string().default('postgres://mubinflow:mubinflow@localhost:5432/mubinflow_dev'),
+  MF_DATA_DIR: z.string().default(path.resolve(import.meta.dirname, '../../../../.data')),
+  /** Encrypts stored secrets. 32 bytes in hex. */
+  MF_SECRET_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i)
+    .optional(),
+  MF_PUBLIC_URL: z.url().default('http://localhost:5173'),
+  /** Venue servers: address of the cloud they sync with. */
+  MF_CLOUD_URL: z.url().optional(),
+  MF_WEB_DIR: z.string().optional(),
+  MF_LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  /** Password hashing cost. Lowered in tests only. */
+  MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
+})
+
+export interface Config {
+  env: 'development' | 'test' | 'production'
+  port: number
+  host: string
+  nodeKind: 'cloud' | 'venue'
+  databaseUrl: string
+  adminDatabaseUrl: string
+  dataDir: string
+  secretKey: Buffer
+  publicUrl: string
+  cloudUrl: string | null
+  webDir: string | null
+  logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
+  scryptCost: number
+}
+
+const DEVELOPMENT_KEY = '11'.repeat(32)
+
+export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
+  const env = Env.parse(source)
+  if (env.NODE_ENV === 'production' && !env.MF_SECRET_KEY) {
+    throw new Error('MF_SECRET_KEY is required in production')
+  }
+  return {
+    env: env.NODE_ENV,
+    port: env.MF_PORT,
+    host: env.MF_HOST,
+    nodeKind: env.MF_NODE_KIND,
+    databaseUrl: env.MF_DATABASE_URL,
+    adminDatabaseUrl: env.MF_ADMIN_DATABASE_URL,
+    dataDir: env.MF_DATA_DIR,
+    secretKey: Buffer.from(env.MF_SECRET_KEY ?? DEVELOPMENT_KEY, 'hex'),
+    publicUrl: env.MF_PUBLIC_URL.replace(/\/$/, ''),
+    cloudUrl: env.MF_CLOUD_URL?.replace(/\/$/, '') ?? null,
+    webDir: env.MF_WEB_DIR ?? null,
+    logLevel: env.MF_LOG_LEVEL,
+    scryptCost: env.MF_SCRYPT_COST,
+  }
+}

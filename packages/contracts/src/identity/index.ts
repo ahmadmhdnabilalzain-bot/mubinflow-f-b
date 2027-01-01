@@ -1,0 +1,452 @@
+import { z } from 'zod'
+import { BUILTIN_ROLES, PERMISSION_KEYS } from '../permissions.ts'
+import { endpoint } from '../shared/endpoint.ts'
+import {
+  Emirate,
+  Id,
+  IdParams,
+  IsoDateTime,
+  Language,
+  Name,
+  Ok,
+  OptionalText,
+  Page,
+  paged,
+  VenueType,
+} from '../shared/fields.ts'
+
+/** Public contract of the identity module: endpoints, schemas and types. */
+
+export const PermissionKey = z.enum(PERMISSION_KEYS as [string, ...string[]])
+export const Password = z.string().min(10, 'At least 10 characters').max(200)
+export const Pin = z.string().regex(/^\d{4,6}$/, '4 to 6 digits')
+/** Tax Registration Number: 15 digits, starts with 1 and ends with 3. */
+export const Trn = z.string().regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+
+export const Branch = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  emirate: Emirate,
+  zone: z.string(),
+  area: z.string().nullable(),
+  address: z.string().nullable(),
+  addressAr: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  tradeLicenceNo: z.string().nullable(),
+  venueTypes: z.array(VenueType),
+  insideHotel: z.boolean(),
+  alcoholLicensed: z.boolean(),
+  shishaLicensed: z.boolean(),
+  seats: z.number().nullable(),
+  closingHour: z.number(),
+  runMode: z.enum(['cloud', 'venue']),
+  status: z.enum(['active', 'paused', 'closed']),
+})
+export type Branch = z.infer<typeof Branch>
+
+export const BranchInput = z
+  .object({
+    name: Name,
+    nameAr: OptionalText,
+    emirate: Emirate,
+    zone: z.string().trim().min(1).max(40).default('mainland'),
+    area: OptionalText,
+    address: OptionalText,
+    addressAr: OptionalText,
+    phone: OptionalText,
+    email: z.email().nullish(),
+    tradeLicenceNo: OptionalText,
+    venueTypes: z.array(VenueType).min(1),
+    insideHotel: z.boolean().default(false),
+    alcoholLicensed: z.boolean().default(false),
+    shishaLicensed: z.boolean().default(false),
+    seats: z.int().min(0).max(20_000).nullish(),
+    closingHour: z.int().min(0).max(23).default(5),
+    status: z.enum(['active', 'paused', 'closed']).default('active'),
+  })
+  .refine((b) => !(b.emirate === 'SHJ' && b.alcoholLicensed), {
+    path: ['alcoholLicensed'],
+    message: 'Alcohol cannot be sold in Sharjah',
+  })
+  .refine((b) => !(b.emirate === 'SHJ' && b.shishaLicensed), {
+    path: ['shishaLicensed'],
+    message: 'Shisha cannot be served in Sharjah',
+  })
+export type BranchInput = z.infer<typeof BranchInput>
+
+export const Brand = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  logoFileId: Id.nullable(),
+  color: z.string().nullable(),
+})
+export type Brand = z.infer<typeof Brand>
+
+export const Company = z.object({
+  id: Id,
+  name: z.string(),
+  legalName: z.string(),
+  legalNameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  tradeLicenceNo: z.string().nullable(),
+  language: Language,
+  largeTaxpayer: z.boolean(),
+  status: z.enum(['trial', 'active', 'suspended', 'closed']),
+  setupCompletedAt: IsoDateTime.nullable(),
+})
+export type Company = z.infer<typeof Company>
+
+export const Me = z.object({
+  user: z.object({ id: Id, name: z.string(), language: Language, email: z.string().nullable() }),
+  company: Company,
+  branches: z.array(Branch),
+  brands: z.array(Brand),
+  /** Permissions held in every branch. */
+  permissions: z.array(z.string()),
+  /** Extra permissions per branch. */
+  branchPermissions: z.record(Id, z.array(z.string())),
+  device: z.object({ id: Id, name: z.string(), kind: z.string(), branchId: Id }).nullable(),
+  node: z.enum(['cloud', 'venue']),
+})
+export type Me = z.infer<typeof Me>
+
+export const RoleRef = z.object({
+  branchId: Id.nullable(),
+  builtinRole: z.enum(BUILTIN_ROLES).nullable(),
+  roleId: Id.nullable(),
+})
+export const User = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  language: Language,
+  status: z.enum(['active', 'disabled']),
+  hasPassword: z.boolean(),
+  hasPin: z.boolean(),
+  roles: z.array(RoleRef),
+})
+export type User = z.infer<typeof User>
+export const UserInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  email: z.email().nullish(),
+  phone: OptionalText,
+  language: Language.default('en'),
+  status: z.enum(['active', 'disabled']).default('active'),
+  roles: z.array(RoleRef).min(1),
+  /** Leave out to keep the current one. */
+  password: Password.optional(),
+  pin: Pin.optional(),
+})
+export type UserInput = z.infer<typeof UserInput>
+
+export const Role = z.object({ id: Id, name: z.string(), permissions: z.array(z.string()) })
+export const RoleInput = z.object({ name: Name, permissions: z.array(PermissionKey) })
+
+export const DeviceKind = z.enum(['till', 'waiter', 'kitchen', 'customer_display', 'door', 'bridge'])
+export const Device = z.object({
+  id: Id,
+  branchId: Id,
+  name: z.string(),
+  kind: DeviceKind,
+  config: z.record(z.string(), z.unknown()),
+  pairedAt: IsoDateTime.nullable(),
+  lastSeenAt: IsoDateTime.nullable(),
+})
+export type Device = z.infer<typeof Device>
+
+export const AuditEntry = z.object({
+  id: Id,
+  at: IsoDateTime,
+  branchId: Id.nullable(),
+  actorKind: z.string(),
+  actorName: z.string().nullable(),
+  approvedByName: z.string().nullable(),
+  action: z.string(),
+  entity: z.string().nullable(),
+  entityId: Id.nullable(),
+  details: z.record(z.string(), z.unknown()),
+})
+
+export const Notification = z.object({
+  id: Id,
+  branchId: Id.nullable(),
+  kind: z.string(),
+  severity: z.enum(['info', 'warning', 'critical']),
+  params: z.record(z.string(), z.unknown()),
+  link: z.string().nullable(),
+  createdAt: IsoDateTime,
+  read: z.boolean(),
+})
+export type Notification = z.infer<typeof Notification>
+
+const SignedIn = z.object({ token: z.string(), expiresAt: IsoDateTime })
+
+export const SignUpInput = z.object({
+  companyName: Name,
+  ownerName: Name,
+  email: z.email(),
+  password: Password,
+  language: Language.default('en'),
+  branch: BranchInput,
+})
+export type SignUpInput = z.infer<typeof SignUpInput>
+export const CompanyInput = z.object({
+  name: Name,
+  legalName: Name,
+  legalNameAr: OptionalText,
+  trn: Trn.nullish(),
+  tradeLicenceNo: OptionalText,
+  language: Language,
+  largeTaxpayer: z.boolean().default(false),
+})
+export type CompanyInput = z.infer<typeof CompanyInput>
+export const BrandInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  logoFileId: Id.nullish(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .nullish(),
+})
+export type BrandInput = z.infer<typeof BrandInput>
+
+export const identityApi = {
+  signUp: endpoint({
+    method: 'POST',
+    path: '/identity/sign-up',
+    summary: 'Create a company with its first branch and owner',
+    access: 'public',
+    body: SignUpInput,
+    response: SignedIn,
+  }),
+  login: endpoint({
+    method: 'POST',
+    path: '/identity/login',
+    summary: 'Sign in with email and password',
+    access: 'public',
+    body: z.object({
+      email: z.email(),
+      password: z.string().min(1).max(200),
+      /** Six digits, when two-step sign-in is on. */
+      code: z.string().optional(),
+      /** When the same email belongs to several companies. */
+      companyId: Id.optional(),
+    }),
+    response: z.union([
+      SignedIn.extend({ next: z.literal('done') }),
+      z.object({
+        next: z.literal('choose_company'),
+        companies: z.array(z.object({ id: Id, name: z.string() })),
+      }),
+      z.object({ next: z.literal('code') }),
+    ]),
+  }),
+  logout: endpoint({
+    method: 'POST',
+    path: '/identity/logout',
+    summary: 'Sign out',
+    access: 'session',
+    response: Ok,
+  }),
+  me: endpoint({
+    method: 'GET',
+    path: '/identity/me',
+    summary: 'Who is signed in',
+    access: 'session',
+    response: Me,
+  }),
+  setLanguage: endpoint({
+    method: 'PUT',
+    path: '/identity/me/language',
+    summary: 'Change my language',
+    access: 'session',
+    body: z.object({ language: Language }),
+    response: Ok,
+  }),
+  startTwoStep: endpoint({
+    method: 'POST',
+    path: '/identity/me/two-step',
+    summary: 'Begin two-step sign-in',
+    access: 'session',
+    secret: true,
+    response: z.object({ secret: z.string(), uri: z.string() }),
+  }),
+  confirmTwoStep: endpoint({
+    method: 'PUT',
+    path: '/identity/me/two-step',
+    summary: 'Turn on two-step sign-in',
+    access: 'session',
+    body: z.object({ secret: z.string(), code: z.string().regex(/^\d{6}$/) }),
+    response: Ok,
+  }),
+
+  pairDevice: endpoint({
+    method: 'POST',
+    path: '/identity/devices/pair',
+    summary: 'Connect this screen using a pairing code',
+    access: 'public',
+    body: z.object({ code: z.string().regex(/^\d{8}$/) }),
+    response: z.object({ deviceToken: z.string(), device: Device }),
+  }),
+  deviceStaff: endpoint({
+    method: 'GET',
+    path: '/identity/device/staff',
+    summary: 'People who can sign in on this device',
+    access: 'device',
+    response: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+  }),
+  pinLogin: endpoint({
+    method: 'POST',
+    path: '/identity/device/login',
+    summary: 'Sign in on a paired device with a PIN',
+    access: 'device',
+    secret: true,
+    body: z.object({ userId: Id, pin: Pin }),
+    response: SignedIn,
+  }),
+  approve: endpoint({
+    method: 'POST',
+    path: '/identity/approvals',
+    summary: 'A manager approves one action with their PIN',
+    access: 'session',
+    secret: true,
+    body: z.object({ pin: Pin, permission: PermissionKey, branchId: Id.nullish() }),
+    response: z.object({ approvalToken: z.string(), approverName: z.string() }),
+  }),
+
+  updateCompany: endpoint({
+    method: 'PUT',
+    path: '/identity/company',
+    summary: 'Change company details',
+    access: 'identity.manage_company',
+    body: CompanyInput,
+    response: Company,
+  }),
+  createBranch: endpoint({
+    method: 'POST',
+    path: '/identity/branches',
+    summary: 'Add a branch',
+    access: 'identity.manage_company',
+    body: BranchInput,
+    response: Branch,
+  }),
+  updateBranch: endpoint({
+    method: 'PUT',
+    path: '/identity/branches/:id',
+    summary: 'Change a branch',
+    access: 'identity.manage_company',
+    params: IdParams,
+    body: BranchInput,
+    response: Branch,
+  }),
+  saveBrand: endpoint({
+    method: 'PUT',
+    path: '/identity/brands/:id',
+    summary: 'Add or change a brand',
+    access: 'identity.manage_company',
+    params: IdParams,
+    body: BrandInput,
+    response: Brand,
+  }),
+
+  listUsers: endpoint({
+    method: 'GET',
+    path: '/identity/users',
+    summary: 'People who can sign in',
+    access: 'identity.manage_users',
+    response: z.array(User),
+  }),
+  createUser: endpoint({
+    method: 'POST',
+    path: '/identity/users',
+    summary: 'Add a person',
+    access: 'identity.manage_users',
+    body: UserInput,
+    response: User,
+  }),
+  updateUser: endpoint({
+    method: 'PUT',
+    path: '/identity/users/:id',
+    summary: 'Change a person',
+    access: 'identity.manage_users',
+    params: IdParams,
+    body: UserInput,
+    response: User,
+  }),
+  listRoles: endpoint({
+    method: 'GET',
+    path: '/identity/roles',
+    summary: 'Roles made by this company',
+    access: 'identity.manage_users',
+    response: z.array(Role),
+  }),
+  saveRole: endpoint({
+    method: 'PUT',
+    path: '/identity/roles/:id',
+    summary: 'Add or change a role',
+    access: 'identity.manage_users',
+    params: IdParams,
+    body: RoleInput,
+    response: Role,
+  }),
+
+  listDevices: endpoint({
+    method: 'GET',
+    path: '/identity/devices',
+    summary: 'Tills and screens of this branch',
+    access: 'identity.manage_devices',
+    scope: 'branch',
+    response: z.array(Device),
+  }),
+  createDevice: endpoint({
+    method: 'POST',
+    path: '/identity/devices',
+    summary: 'Add a till or screen and get its pairing code',
+    access: 'identity.manage_devices',
+    secret: true,
+    scope: 'branch',
+    body: z.object({ name: Name, kind: DeviceKind }),
+    response: z.object({ device: Device, pairingCode: z.string(), expiresAt: IsoDateTime }),
+  }),
+  revokeDevice: endpoint({
+    method: 'DELETE',
+    path: '/identity/devices/:id',
+    summary: 'Disconnect a till or screen',
+    access: 'identity.manage_devices',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+
+  listAudit: endpoint({
+    method: 'GET',
+    path: '/identity/audit',
+    summary: 'Activity log',
+    access: 'identity.view_audit',
+    query: Page.extend({ action: z.string().optional(), entityId: Id.optional(), branchId: Id.optional() }),
+    response: paged(AuditEntry),
+  }),
+  listNotifications: endpoint({
+    method: 'GET',
+    path: '/identity/notifications',
+    summary: 'My alerts',
+    access: 'session',
+    query: Page,
+    response: paged(Notification).extend({ unread: z.number() }),
+  }),
+  readNotifications: endpoint({
+    method: 'POST',
+    path: '/identity/notifications/read',
+    summary: 'Mark alerts as read',
+    access: 'session',
+    body: z.object({ ids: z.array(Id).min(1).max(200) }),
+    response: Ok,
+  }),
+}

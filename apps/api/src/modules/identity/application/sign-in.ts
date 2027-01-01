@@ -1,0 +1,76 @@
+import type { BodyOf, identityApi, ResponseInput } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { hashSecret, unseal, verifySecret, verifyTotp } from '../../../platform/crypto.ts'
+import { withSystem } from '../../../platform/db.ts'
+import { AppError } from '../../../platform/errors.ts'
+import type { PublicCtx } from '../../../platform/http.ts'
+import { createSession, setSessionCookie } from '../../../platform/session.ts'
+import { clearFailures, noteFailure, refuseIfGuessing } from './guard.ts'
+
+const SESSION_DAYS = 30
+let decoy: string | null = null
+
+export async function openUserSession(ctx: PublicCtx, user: { id: string; companyId: string }) {
+  const expiresAt = new Date(ctx.now.getTime() + SESSION_DAYS * 86_400_000)
+  const token = await withSystem(ctx.services.db, (tx) =>
+    createSession(tx, {
+      id: newId(ctx.now.getTime()),
+      companyId: user.companyId,
+      kind: 'user',
+      subjectId: user.id,
+      expiresAt,
+    }),
+  )
+  setSessionCookie(ctx.reply, 'user', token, expiresAt, ctx.request.protocol === 'https')
+  return { token, expiresAt: expiresAt.toISOString() }
+}
+
+export async function signIn(
+  ctx: PublicCtx,
+  input: BodyOf<typeof identityApi.login>,
+): Promise<ResponseInput<typeof identityApi.login>> {
+  const { db, config } = ctx.services
+  const subject = `login:${input.email.toLowerCase()}`
+  await refuseIfGuessing(db, subject, ctx.now)
+  const fail = async () => {
+    await noteFailure(db, subject, ctx.now)
+    return new AppError(401, 'wrong_login', 'The email or password is not right')
+  }
+
+  const candidates = await withSystem(db, (tx) =>
+    tx
+      .selectFrom('identity.appUser as u')
+      .innerJoin('identity.company as c', 'c.id', 'u.companyId')
+      .select(['u.id', 'u.companyId', 'u.passwordHash', 'u.totpSecret', 'c.name as companyName'])
+      .where((eb) => eb(eb.fn('lower', ['u.email']), '=', input.email.toLowerCase()))
+      .where('u.status', '=', 'active')
+      .where('u.deletedAt', 'is', null)
+      .where('c.status', '<>', 'closed')
+      .execute(),
+  )
+  if (candidates.length === 0) {
+    // Takes as long as a real check, so response time does not reveal which emails exist.
+    decoy ??= await hashSecret('decoy', config.scryptCost)
+    await verifySecret(input.password, decoy)
+    throw await fail()
+  }
+  const matches = []
+  for (const user of candidates) {
+    if (await verifySecret(input.password, user.passwordHash)) matches.push(user)
+  }
+  const user = input.companyId ? matches.find((m) => m.companyId === input.companyId) : matches[0]
+  if (!user) throw await fail()
+  if (!input.companyId && matches.length > 1) {
+    return {
+      next: 'choose_company',
+      companies: matches.map((m) => ({ id: m.companyId, name: m.companyName })),
+    }
+  }
+  if (user.totpSecret) {
+    if (!input.code) return { next: 'code' }
+    if (!verifyTotp(unseal(user.totpSecret, config.secretKey, user.companyId), input.code, ctx.now))
+      throw await fail()
+  }
+  await clearFailures(db, subject)
+  return { next: 'done', ...(await openUserSession(ctx, user)) }
+}

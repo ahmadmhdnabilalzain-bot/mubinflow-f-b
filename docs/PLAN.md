@@ -33,7 +33,7 @@ Nothing counts as done until the proof in the last column has been run.
 | 2 | Automatic pictures for famous dishes | Dish Library: pick "Margherita" and get the picture, Arabic and English names, allergens and a starter recipe | Add 10 known dishes with no photo upload |
 | 3 | Their own pictures | Upload, auto-crop, replace at any time | Upload from a phone |
 | 4 | QR per table, printed and labelled | Table cards with table name and logo, ready to print; codes can be reissued | Print sheet, scan each code |
-| 5 | Scan and pay at the table | Order, call waiter, split, tip and pay by card, Apple Pay or Google Pay, on the same bill the waiter sees | Two phones and a waiter on one table |
+| 5 | Scan and pay at the table | Call waiter, split, tip and pay by card, Apple Pay or Google Pay, on the same bill the waiter sees | Two phones and a waiter on one table |
 | 6 | Regulars' preferences and allergies apply by themselves | Guest profile with preferences. "No onion" is applied to the order. An allergy warns the waiter and prints in red in the kitchen | Regular orders a dish containing their allergen and it is stopped for confirmation |
 | 7 | Regular number, logged in on arrival | Attach by phone number, regular number or QR in two taps | Timed at the till |
 | 8 | Average monthly spend | On the profile, with visits, favourites and last visit | Matches a hand calculation |
@@ -53,6 +53,9 @@ Nothing counts as done until the proof in the last column has been run.
 | 22 | Cloud, or their own small server | One installer, same features | Installed on a clean machine with the internet unplugged |
 | 23 | You sell it to restaurants | Your own console: customers, plans, trials, support access | Create a customer and sell |
 | 24 | No other system needed | Everything above, with the exceptions in section 7 | |
+| 25 | Order from the table code without waiting for a waiter | The guest scans, customises each item, writes a note and sends. The order goes straight to the kitchen and onto the table's bill. Holding orders until staff accept them is an option, off by default. It switches itself on only where an ID check is needed, such as alcohol | From a phone: customise, add a note, send; the kitchen screen shows it with nobody touching it |
+| 26 | Bookings by phone | When the phone rings, the screen shows who is calling, their past visits, allergies and bookings. Book, change or cancel from that window. Missed calls become a to-do with a ready reply | Simulated call from a known and an unknown number |
+| 27 | Bookings and questions on WhatsApp | WhatsApp messages arrive in one shared inbox, linked to the guest. Staff reply, book or send the menu from there. Simple booking requests can be answered automatically | A message becomes a confirmed booking with a reminder |
 
 The full list behind this is the [298-item checklist](research/03-competitors-and-feature-checklist.md#7-master-feature-checklist): 122 must-haves, 148 expected, 28 that set us apart. Each build package is checked against its part of that list.
 
@@ -150,13 +153,23 @@ Prices were read from search extracts and need re-checking before use in sales m
 
 ## 6. How it gets built
 
+**Decided by you on 1 January 2027**
+
+| Question | Answer | What it means |
+|---|---|---|
+| Does a venue's own server also sync with the cloud? | Yes, and the venue keeps working without a connection | Every record is built to sync from day one. The venue's own server is in charge of that branch's sales |
+| What stands on the counter? | A Windows touch PC, or whatever they already have | Everything runs in a browser. A small helper program connects printers, drawer and card machine |
+| Who is first? | All venue types | No type is postponed. Each is tested before the pilot |
+
+**The rule for "done":** tested, proven, and merged to `main` with every check green. Anything else is reported as not done.
+
 The lead session designs and reviews. Sub-sessions build the packages. Each gets a written brief, its part of the checklist, its own folder and its own proof to deliver. Nothing is merged until the lead session has run it.
 
 | Stage | Packages (each is one sub-session) | At the end you can |
 |---|---|---|
 | **0. Foundation** (lead session) | Project skeleton, money and tax engine, database, logins and permissions, audit trail, design system, one finished example module for the others to copy | See the login and setup screens |
 | **1. Core** (6 in parallel) | Menu and dish library · Orders, tables and kitchen · Suppliers, stock and recipe costing · Guests, loyalty and reservations · Invoices, VAT, accounting and cash flow · Staff, payroll, licences and food safety | Run a sale from order to profit |
-| **2. Front line** (6 in parallel) | Till, payments and shifts · Table QR and online ordering · Bars and nightclubs · Printers, drawer, terminal and offline mode · Delivery apps and payout checks · Dashboards and alerts | Run a full evening in a demo venue |
+| **2. Front line** (7 in parallel) | Till, payments and shifts · Table QR and online ordering · Phone calls, WhatsApp and bookings inbox · Bars and nightclubs · Printers, drawer, terminal and offline mode · Delivery apps and payout checks · Dashboards and alerts | Run a full evening in a demo venue |
 | **3. Ready to sell** | Setup wizard and imports · Your operator console · On-site installer, backup and updates · Security review, load test, Arabic and accessibility checks | Install it at a first customer |
 | **4. Pilot** | One or two real venues, running beside their current till first | Sell |
 
@@ -172,7 +185,8 @@ Each package ships with its test results, screenshots in both languages and a sh
 | An accredited e-invoice provider | Only accredited providers may transmit to the tax authority | Choose one; about 90 are listed |
 | Dubai Municipality's FoodWatch | Records must be kept there and no public connection was found | A meeting with them. Until then we prepare the records for entry |
 | Delivery apps | Each approves partners itself. Talabat, Deliveroo, Careem and Keeta have a route; nothing public found for noon and Smiles | Partner applications, as early as possible |
-| WhatsApp and SMS | Need a registered business sender | Company account |
+| WhatsApp and SMS | Need a registered business sender. Each restaurant connects its own WhatsApp number | Company account with Meta, and a UAE SMS provider |
+| The phone company | Caller pop-up needs a phone line that can announce calls: an internet phone system, or a phone with our helper app | Which phone systems your first customers use |
 
 **Pictures.** Deliveroo bans AI-made menu photos and Talabat's UAE guidance rejects fully AI-made ones. So each picture is labelled as own photo, licensed photo or AI image, and AI images never go to those apps. They are fine on your own QR menu.
 
