@@ -31,6 +31,7 @@ export function openDays(from: string, to: string, pauses: readonly Pause[]): nu
     } else merged.push({ ...p })
   }
   for (const p of merged) {
+    // biome-ignore lint/complexity/useMathMinMax: these are dates as text, which Math.max would break
     const start = p.from > first ? p.from : first
     const end = p.to < to ? p.to : to
     if (start <= end) total -= daysBetween(start, end) + 1

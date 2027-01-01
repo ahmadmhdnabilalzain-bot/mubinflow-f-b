@@ -22,7 +22,11 @@ export const guestsPermissions = {
     ar: 'عرض وتسجيل حالات الحساسية',
     roles: ['manager', 'cashier', 'waiter', 'host', 'kitchen'],
   },
-  'guests.block': { en: 'Block a guest or mark as VIP', ar: 'حظر ضيف أو تمييزه كشخصية مهمة', roles: ['manager'] },
+  'guests.block': {
+    en: 'Block a guest or mark as VIP',
+    ar: 'حظر ضيف أو تمييزه كشخصية مهمة',
+    roles: ['manager'],
+  },
   'guests.privacy': {
     en: "Merge, erase and export one person's data",
     ar: 'دمج بيانات الضيف ومحوها وتصديرها',

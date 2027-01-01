@@ -336,6 +336,7 @@ export const RewardInput = z.object({
   valueFils: z.int().min(0).default(0),
   active: z.boolean().default(true),
 })
+export type RewardInput = z.input<typeof RewardInput>
 export const Reward = RewardInput.extend({ id: Id })
 export type Reward = z.infer<typeof Reward>
 
@@ -483,9 +484,7 @@ export const ImportResult = z.object({
     z.object({
       row: z.int(),
       outcome: z.enum(['new', 'update', 'skip']),
-      problem: z
-        .enum(['no_name', 'bad_phone', 'duplicate_in_file', 'bad_email', 'bad_birthday'])
-        .nullable(),
+      problem: z.enum(['no_name', 'bad_phone', 'duplicate_in_file', 'bad_email', 'bad_birthday']).nullable(),
       name: z.string(),
     }),
   ),
@@ -683,7 +682,11 @@ export const guestsApi = {
     params: IdParams,
     body: z.object({
       rewardId: Id.nullish(),
-      amount: z.int().min(-1_000_000).max(1_000_000).refine((n) => n !== 0, 'not_zero'),
+      amount: z
+        .int()
+        .min(-1_000_000)
+        .max(1_000_000)
+        .refine((n) => n !== 0, 'not_zero'),
       reason: short(300).min(3),
     }),
     response: Ok,
@@ -728,9 +731,7 @@ export const guestsApi = {
     access: 'guests.marketing',
     response: z.object({
       ready: z.array(z.object({ key: ReadySegment, count: z.int() })),
-      own: z.array(
-        z.object({ id: Id, name: z.string(), rules: z.array(SegmentRule), count: z.int() }),
-      ),
+      own: z.array(z.object({ id: Id, name: z.string(), rules: z.array(SegmentRule), count: z.int() })),
     }),
   }),
   countSegment: endpoint({
