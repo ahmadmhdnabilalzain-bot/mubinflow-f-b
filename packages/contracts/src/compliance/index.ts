@@ -38,7 +38,7 @@ export const ComplianceItem = z.object({
 })
 export type ComplianceItem = z.infer<typeof ComplianceItem>
 
-export const ItemDetail = ComplianceItem.extend({
+export const ComplianceItemDetail = ComplianceItem.extend({
   who: Text.nullable(),
   documents: z.array(Text),
   consequence: Text.nullable(),
@@ -70,7 +70,7 @@ export const ItemDetail = ComplianceItem.extend({
     }),
   ),
 })
-export type ItemDetail = z.infer<typeof ItemDetail>
+export type ComplianceItemDetail = z.infer<typeof ComplianceItemDetail>
 
 export const Readiness = z.object({
   ready: z.boolean(),
@@ -106,7 +106,7 @@ export const NewItemInput = z
   })
   .refine((v) => v.ruleKey || v.title, { path: ['title'], message: 'Give it a name' })
 
-export const ItemInput = z.object({
+export const ComplianceItemInput = z.object({
   responsibleUserId: Id.nullable(),
   note: OptionalText,
   /** Why the branch does not need it. Empty means it does. */
@@ -712,7 +712,7 @@ export const complianceApi = {
     access: View,
     ...branch,
     params: IdParams,
-    response: ItemDetail,
+    response: ComplianceItemDetail,
   }),
   updateItem: endpoint({
     method: 'PUT',
@@ -721,7 +721,7 @@ export const complianceApi = {
     access: Manage,
     ...branch,
     params: IdParams,
-    body: ItemInput,
+    body: ComplianceItemInput,
     response: Ok,
   }),
   addRecord: endpoint({

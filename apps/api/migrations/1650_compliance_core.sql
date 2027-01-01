@@ -1,6 +1,7 @@
 -- Compliance: licences and permits, food safety checks, equipment, traceability, incidents, inspections.
--- Every table travels both ways, the histories too: a venue server must be able to show an inspector its papers
--- and records without internet, also those from before it was connected.
+-- Every table belongs to one branch. Its rows travel to that branch's server and back, also those from before the
+-- server was connected, so it can show an inspector its papers and records without internet. 'up' also means a
+-- venue server cannot write another branch's records.
 create schema compliance;
 
 -- The yes or no answers a branch gave, on top of what the branch record already says.
@@ -13,7 +14,7 @@ create table compliance.profile (
   answered boolean not null default false,
   unique (company_id, branch_id)
 );
-select platform.register_table('compliance.profile', 'both');
+select platform.register_table('compliance.profile', 'up');
 
 -- One thing that has to be held or done: a licence, permit, certificate, contract or standing duty.
 create table compliance.item (
@@ -35,7 +36,7 @@ create table compliance.item (
   responsible_user_id uuid,
   note text
 );
-select platform.register_table('compliance.item', 'both');
+select platform.register_table('compliance.item', 'up');
 create unique index on compliance.item (company_id, branch_id, rule_key, holder_name) where rule_key is not null;
 create index on compliance.item (company_id, branch_id);
 
@@ -55,7 +56,7 @@ create table compliance.item_record (
   recorded_at timestamptz not null,
   device_id uuid
 );
-select platform.register_table('compliance.item_record', 'both', true);
+select platform.register_table('compliance.item_record', 'up', true);
 create index on compliance.item_record (company_id, item_id, recorded_at desc);
 
 create table compliance.renewal_step (
@@ -71,7 +72,7 @@ create table compliance.renewal_step (
   done_at timestamptz not null,
   unique (company_id, item_id, cycle_id, step)
 );
-select platform.register_table('compliance.renewal_step', 'both');
+select platform.register_table('compliance.renewal_step', 'up');
 
 create table compliance.equipment (
   id uuid primary key,
@@ -84,7 +85,7 @@ create table compliance.equipment (
   service_every_months integer check (service_every_months between 1 and 120),
   active boolean not null default true
 );
-select platform.register_table('compliance.equipment', 'both');
+select platform.register_table('compliance.equipment', 'up');
 create index on compliance.equipment (company_id, branch_id);
 
 create table compliance.equipment_event (
@@ -99,7 +100,7 @@ create table compliance.equipment_event (
   recorded_by_name text not null,
   recorded_at timestamptz not null
 );
-select platform.register_table('compliance.equipment_event', 'both', true);
+select platform.register_table('compliance.equipment_event', 'up', true);
 
 -- What has to be checked and when. A change ends the old plan and starts a new one,
 -- so missed checks of the past stay what they were.
@@ -121,7 +122,7 @@ create table compliance.check_plan (
   starts_at timestamptz not null,
   ends_at timestamptz
 );
-select platform.register_table('compliance.check_plan', 'both');
+select platform.register_table('compliance.check_plan', 'up');
 create unique index on compliance.check_plan (company_id, branch_id, key) where ends_at is null;
 
 -- The food safety record. Only added: a correction is a new row that points at the old one.
@@ -157,7 +158,7 @@ create table compliance.safety_log (
   device_at timestamptz,
   recorded_at timestamptz not null
 );
-select platform.register_table('compliance.safety_log', 'both', true);
+select platform.register_table('compliance.safety_log', 'up', true);
 create index on compliance.safety_log (company_id, branch_id, business_day);
 create index on compliance.safety_log (company_id, equipment_id, recorded_at);
 -- One answer per scheduled check, even when two tablets send it.
@@ -186,7 +187,7 @@ create table compliance.batch (
   too_warm boolean not null default false,
   unique (company_id, receipt_id, line_no)
 );
-select platform.register_table('compliance.batch', 'both', true);
+select platform.register_table('compliance.batch', 'up', true);
 create index on compliance.batch (company_id, branch_id, received_on desc);
 
 -- What went to the kitchen, from the lines sent event. Used to trace a batch to days and orders.
@@ -203,7 +204,7 @@ create table compliance.sent_line (
   sent_at timestamptz not null,
   unique (company_id, line_id)
 );
-select platform.register_table('compliance.sent_line', 'both', true);
+select platform.register_table('compliance.sent_line', 'up', true);
 create index on compliance.sent_line (company_id, branch_id, business_day);
 
 create table compliance.recall (
@@ -216,7 +217,7 @@ create table compliance.recall (
   blocked_at timestamptz not null,
   released_at timestamptz
 );
-select platform.register_table('compliance.recall', 'both');
+select platform.register_table('compliance.recall', 'up');
 create unique index on compliance.recall (company_id, batch_id) where released_at is null;
 
 create table compliance.recall_action (
@@ -230,7 +231,7 @@ create table compliance.recall_action (
   by_name text not null,
   at timestamptz not null
 );
-select platform.register_table('compliance.recall_action', 'both', true);
+select platform.register_table('compliance.recall_action', 'up', true);
 
 create table compliance.incident (
   id uuid primary key,
@@ -249,7 +250,7 @@ create table compliance.incident (
   status text not null default 'open' check (status in ('open', 'closed')),
   unique (company_id, branch_id, number)
 );
-select platform.register_table('compliance.incident', 'both');
+select platform.register_table('compliance.incident', 'up');
 
 -- The history of an incident, including what was changed. Only added.
 create table compliance.incident_note (
@@ -262,7 +263,7 @@ create table compliance.incident_note (
   by_name text not null,
   at timestamptz not null
 );
-select platform.register_table('compliance.incident_note', 'both', true);
+select platform.register_table('compliance.incident_note', 'up', true);
 
 create table compliance.chemical (
   id uuid primary key,
@@ -276,7 +277,7 @@ create table compliance.chemical (
   sds_file_id uuid,
   active boolean not null default true
 );
-select platform.register_table('compliance.chemical', 'both');
+select platform.register_table('compliance.chemical', 'up');
 
 create table compliance.visit (
   id uuid primary key,
@@ -293,7 +294,7 @@ create table compliance.visit (
   recorded_by_name text not null,
   recorded_at timestamptz not null
 );
-select platform.register_table('compliance.visit', 'both');
+select platform.register_table('compliance.visit', 'up');
 
 create table compliance.violation (
   id uuid primary key,
@@ -311,7 +312,7 @@ create table compliance.violation (
   closed_by_name text,
   proof_ids uuid[] not null default '{}'
 );
-select platform.register_table('compliance.violation', 'both');
+select platform.register_table('compliance.violation', 'up');
 create index on compliance.violation (company_id, branch_id, status);
 
 -- ID checks and refused sales. No picture of the ID is kept.
@@ -329,5 +330,5 @@ create table compliance.id_check (
   device_id uuid,
   at timestamptz not null
 );
-select platform.register_table('compliance.id_check', 'both', true);
+select platform.register_table('compliance.id_check', 'up', true);
 create index on compliance.id_check (company_id, branch_id, at desc);

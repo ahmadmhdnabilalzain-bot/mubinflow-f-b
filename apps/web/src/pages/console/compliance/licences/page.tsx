@@ -1,8 +1,8 @@
 import {
   type Addable,
   type ComplianceItem,
+  type ComplianceItemDetail,
   complianceApi,
-  type ItemDetail,
   NewItemInput,
   type Overview,
   RecordInput,
@@ -300,7 +300,7 @@ function ItemBody({
   people,
   manage,
 }: {
-  item: ItemDetail
+  item: ComplianceItemDetail
   people: Overview['people']
   manage: boolean
 }) {

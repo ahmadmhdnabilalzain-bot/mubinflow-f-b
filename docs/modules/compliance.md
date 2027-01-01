@@ -32,7 +32,7 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 
 ## With a server in the venue
 
-- All tables are `'both'`, histories too, so the venue can show an inspector records from before it was connected. The histories stay append-only. The price: a venue server could add such records under another branch, as with any shared table.
+- All tables are `'up'` and carry their branch. The venue has its papers and history, also from before it was connected, and cannot write another branch's records.
 - The server in charge of the branch keeps its list (05:00) and warns of missed checks (every 15 minutes), also offline. Licence and deadline reminders are sent once, by the cloud (08:00).
 - What both servers can make (list entries, schedules, renewal ticks, recalls) gets an id from `platform.stable_id`.
 - A lot blocked at a venue is blocked in the other branches by the cloud when the block arrives. Releasing is done branch by branch unless the person may release in all of them.

@@ -1,0 +1,129 @@
+import type { CheckProblem, Emirate } from '@mubinflow/contracts'
+import { type MenuRequirement, menuRules, startsLater } from '@mubinflow/uae-rules'
+
+export interface BranchFacts {
+  id: string
+  emirate: Emirate
+  insideHotel: boolean
+  alcoholLicensed: boolean
+}
+
+export interface Named {
+  id: string
+  name: string
+  nameAr: string | null
+}
+
+export interface ItemFacts extends Named {
+  type: string
+  soldBy: string
+  priceFils: number
+  description: string | null
+  descriptionAr: string | null
+  imageFileId: string | null
+  allergensConfirmed: boolean
+  containsAlcohol: boolean
+  containsPork: boolean
+  calories: number | null
+  diets: readonly string[]
+  notInBranches: readonly string[]
+  groups: readonly (Named & { options: readonly { name: string; nameAr: string | null }[] })[]
+  /** How many dishes can still be chosen in each step of a set menu. */
+  comboSteps: readonly { min: number; choices: number }[]
+}
+
+export interface SectionFacts extends Named {
+  items: readonly ItemFacts[]
+}
+
+export interface MenuFacts extends Named {
+  /** The branches the menu reaches. */
+  branches: readonly BranchFacts[]
+  sections: readonly SectionFacts[]
+}
+
+const ARABIC = /\p{Script=Arabic}/u
+const hasArabic = (text: string | null) => text !== null && ARABIC.test(text)
+
+function problem(
+  kind: CheckProblem['kind'],
+  about: Named,
+  code: string,
+  severity: CheckProblem['severity'] = 'error',
+  date: string | null = null,
+): CheckProblem {
+  return { severity, code, kind, id: about.id, name: about.name, nameAr: about.nameAr, date }
+}
+
+/** What the rules of these branches ask for. true: publishing is refused without it. */
+function required(branches: readonly BranchFacts[], day: string): Map<MenuRequirement, boolean> {
+  const all = new Map<MenuRequirement, boolean>()
+  for (const branch of branches) {
+    for (const rule of menuRules(branch, day)) all.set(rule.requirement, rule.blocks)
+  }
+  return all
+}
+
+export function checkItem(item: ItemFacts, branches: readonly BranchFacts[], day: string): CheckProblem[] {
+  const sold = branches.filter((b) => !item.notInBranches.includes(b.id))
+  const rules = required(sold, day)
+  const found: CheckProblem[] = []
+  const add = (code: string, severity?: CheckProblem['severity'], date?: string) =>
+    found.push(problem('item', item, code, severity, date ?? null))
+  const severity = (r: MenuRequirement) => (rules.get(r) ? 'error' : 'warning')
+
+  if (rules.has('arabic_names') && !hasArabic(item.nameAr))
+    add('missing_arabic_name', severity('arabic_names'))
+  if (rules.has('allergens_marked') && !item.allergensConfirmed) {
+    add('allergens_not_checked', severity('allergens_marked'))
+  }
+  if (item.calories === null) {
+    if (rules.has('calories')) add('missing_calories', severity('calories'))
+    else {
+      const from = sold.map((b) => startsLater('calories', b.emirate, day)).find(Boolean)
+      if (from) add('calories_soon', 'warning', from)
+    }
+  }
+  if (item.type === 'alcohol' || item.containsAlcohol) {
+    if (rules.has('no_alcohol')) add('alcohol_not_allowed', severity('no_alcohol'))
+    else if (sold.some((b) => !b.alcoholLicensed)) add('alcohol_unlicensed')
+  }
+  if (item.priceFils === 0 && item.soldBy !== 'open') add('no_price', 'warning')
+  if (!item.imageFileId) add('no_picture', 'warning')
+  if (item.description && !item.descriptionAr) add('missing_arabic_description', 'warning')
+  if (item.comboSteps.some((s) => s.choices < s.min)) add('combo_without_choices')
+  if (rules.has('arabic_names')) {
+    for (const group of item.groups) {
+      if (!hasArabic(group.nameAr) || group.options.some((o) => !hasArabic(o.nameAr))) {
+        found.push(problem('group', group, 'missing_arabic_option', severity('arabic_names')))
+      }
+    }
+  }
+  return found
+}
+
+/** Everything that is missing or wrong on one menu, most serious first. Each problem is listed once. */
+export function checkMenu(menu: MenuFacts, day: string): CheckProblem[] {
+  const rules = required(menu.branches, day)
+  const found: CheckProblem[] = []
+  if (rules.has('arabic_names') && !hasArabic(menu.nameAr)) {
+    found.push(problem('menu', menu, 'missing_arabic_name'))
+  }
+  if (menu.sections.every((s) => s.items.length === 0)) found.push(problem('menu', menu, 'empty_menu'))
+  for (const section of menu.sections) {
+    if (section.items.length === 0) continue
+    if (rules.has('arabic_names') && !hasArabic(section.nameAr)) {
+      found.push(problem('section', section, 'missing_arabic_name'))
+    }
+    const pork = section.items.filter((i) => i.containsPork).length
+    if (rules.has('pork_apart') && pork > 0 && pork < section.items.length) {
+      found.push(problem('section', section, 'pork_not_apart', 'warning'))
+    }
+    if (rules.has('healthy_option') && !section.items.some((i) => i.diets.includes('healthy'))) {
+      found.push(problem('section', section, 'no_healthy_option', 'warning'))
+    }
+    for (const item of section.items) found.push(...checkItem(item, menu.branches, day))
+  }
+  const unique = new Map(found.map((p) => [`${p.code}:${p.id}`, p]))
+  return [...unique.values()].sort((a, b) => a.severity.localeCompare(b.severity))
+}

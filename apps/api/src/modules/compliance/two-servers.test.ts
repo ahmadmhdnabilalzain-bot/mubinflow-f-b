@@ -158,6 +158,9 @@ describe('compliance with a server in the venue', () => {
       ctx.tx.selectFrom('platform.syncWaiting').select('id').execute(),
     )
     expect(waiting).toEqual([])
+    // Nothing of the other branch is on the venue's computer.
+    const atVenue = Object.values(await compliance(servers.venue)).flat() as { branch_id: string }[]
+    expect(atVenue.filter((r) => r.branch_id !== servers.company.branchId)).toEqual([])
     expect(await alerts(servers.company.owner, 'compliance.checks_missed')).toHaveLength(1)
 
     // Both may bring the list up to date. It stays one list.

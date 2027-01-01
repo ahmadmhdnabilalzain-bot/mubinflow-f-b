@@ -1,8 +1,8 @@
 import type {
   BodyOf,
   ComplianceItem,
+  ComplianceItemDetail,
   complianceApi,
-  ItemDetail,
   Overview,
   Readiness,
   RecordInput,
@@ -241,7 +241,7 @@ async function latestRecordId(ctx: Ctx, itemId: string): Promise<string> {
   return row?.id ?? FIRST_CYCLE
 }
 
-export async function itemDetail(ctx: Ctx, id: string): Promise<ItemDetail> {
+export async function itemDetail(ctx: Ctx, id: string): Promise<ComplianceItemDetail> {
   const row = await itemRow(ctx, id)
   const [item] = await listItems(ctx, [row.branchId], [id])
   if (!item) throw notFound('Licence')
