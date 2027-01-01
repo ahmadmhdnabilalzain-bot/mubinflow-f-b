@@ -1,0 +1,98 @@
+import type { Emirate } from '@mubinflow/contracts'
+import type { Dated } from './rule.ts'
+
+/** What a menu must show or keep to. Details: docs/research/02, section 3.1, and docs/research/01, section 4. */
+export type MenuRequirement =
+  'arabic_names' | 'allergens_marked' | 'calories' | 'no_alcohol' | 'pork_apart' | 'healthy_option'
+
+export interface MenuRule extends Dated {
+  requirement: MenuRequirement
+  emirates: readonly Emirate[]
+  /** Only for outlets inside a hotel or licensed by the tourism department. */
+  hotelOnly?: boolean
+  /** true: a menu cannot be published without it. false: the owner is warned. */
+  blocks: boolean
+}
+
+const EVERYWHERE: readonly Emirate[] = ['AUH', 'DXB', 'SHJ', 'AJM', 'UAQ', 'RAK', 'FUJ']
+
+export const MENU_RULES: readonly MenuRule[] = [
+  {
+    requirement: 'arabic_names',
+    emirates: EVERYWHERE,
+    blocks: true,
+    validFrom: '2023-10-14',
+    source:
+      'Cabinet Resolution 66/2023 (Arabic on receipts); Dubai Food Code (printed menus in both languages)',
+    confidence: 'reported',
+  },
+  {
+    // Guests are never shown a dish whose allergens nobody has checked.
+    requirement: 'allergens_marked',
+    emirates: EVERYWHERE,
+    blocks: true,
+    validFrom: '2013-01-01',
+    source: 'Dubai Municipality Food Code: allergens and non-halal ingredients clearly identified',
+    confidence: 'official',
+  },
+  {
+    requirement: 'calories',
+    emirates: ['AUH'],
+    blocks: true,
+    validFrom: '2027-06-01',
+    source: 'Abu Dhabi menu labelling policy, Abu Dhabi Media Office',
+    confidence: 'official',
+  },
+  {
+    requirement: 'no_alcohol',
+    emirates: ['SHJ'],
+    blocks: true,
+    validFrom: '2000-01-01',
+    source: 'Alcohol is prohibited in Sharjah; no official text seen',
+    confidence: 'reported',
+  },
+  {
+    requirement: 'pork_apart',
+    emirates: ['DXB'],
+    blocks: false,
+    validFrom: '2013-01-01',
+    source: 'Dubai Food Code: non-halal dishes flagged and not mixed with other dishes',
+    confidence: 'official',
+  },
+  {
+    requirement: 'healthy_option',
+    emirates: ['AUH'],
+    hotelOnly: true,
+    blocks: false,
+    validFrom: '2026-10-01',
+    source: 'DCT Abu Dhabi Circular 7/2026, read from press',
+    confidence: 'reported',
+  },
+]
+
+/** The rules in force on a day for one branch. */
+export function menuRules(
+  branch: { emirate: Emirate; insideHotel: boolean },
+  day: string,
+): readonly MenuRule[] {
+  return MENU_RULES.filter(
+    (r) =>
+      r.emirates.includes(branch.emirate) &&
+      (!r.hotelOnly || branch.insideHotel) &&
+      r.validFrom <= day &&
+      (!r.validTo || r.validTo >= day),
+  )
+}
+
+/** The day a requirement starts in an emirate, when it is still to come. For warning ahead of time. */
+export function startsLater(requirement: MenuRequirement, emirate: Emirate, day: string): string | undefined {
+  return MENU_RULES.find(
+    (r) => r.requirement === requirement && r.emirates.includes(emirate) && r.validFrom > day,
+  )?.validFrom
+}
+
+/** Daily energy figures a menu with calories has to quote. Dubai Municipality calorie guide, November 2020. */
+export const DAILY_KCAL = { adult: 2000, child: 1500 } as const
+
+/** Youngest age to be served alcohol. Federal Decree-Law 31/2021; Ras Al Khaimah reported 18 since 2026. */
+export const alcoholMinAge = (emirate: Emirate): number => (emirate === 'RAK' ? 18 : 21)

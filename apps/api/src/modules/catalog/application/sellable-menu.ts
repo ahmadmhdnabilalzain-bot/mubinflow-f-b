@@ -8,8 +8,12 @@ import type {
   SellableMenu,
   WeeklySchedule,
 } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import { menuRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
+import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow } from '../domain/pricing.ts'
+import { availabilityNow } from './availability.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -106,13 +110,21 @@ async function loadItems(
           .orderBy('position')
           .execute()
   const all = [...new Set([...ids, ...choices.map((c) => c.itemId)])]
-  const rows = await tx
-    .selectFrom('catalog.item')
-    .selectAll()
-    .where('id', 'in', all)
-    .where('status', '=', 'active')
-    .orderBy('name')
-    .execute()
+  const branch = await getBranch(ctx)
+  const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
+  const rows = (
+    await tx
+      .selectFrom('catalog.item')
+      .selectAll()
+      .where('id', 'in', all)
+      .where('status', '=', 'active')
+      .orderBy('name')
+      .execute()
+  ).filter(
+    (r) =>
+      !r.notInBranches.includes(branch.id) && !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
+  )
+  const sold = new Set(rows.map((r) => r.id))
   const links = await tx
     .selectFrom('catalog.itemOptionGroup as l')
     .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')
@@ -148,14 +160,8 @@ async function loadItems(
       schedule: r.schedule as WeeklySchedule | null,
     }),
   )
-  const availability = (
-    await tx.selectFrom('catalog.availability').selectAll().where('branchId', '=', where.branchId).execute()
-  ).filter((a) => !a.until || a.until > ctx.now.toISOString())
-  const stateOf = new Map(availability.map((a) => [a.itemId ?? a.optionId, a]))
-  const isOut = (id: string) => {
-    const state = stateOf.get(id)
-    return Boolean(state && (state.soldOut || state.remaining === 0))
-  }
+  const stateOf = await availabilityNow(ctx)
+  const isOut = (id: string) => stateOf(id).status === 'sold_out'
   const sectionIdsOf = groupBy(placed, 'itemId')
   const linksOf = groupBy(links, 'itemId')
   const optionsOf = groupBy(options, 'groupId')
@@ -198,7 +204,7 @@ async function loadItems(
       prepMinutes: row.prepMinutes,
       barcode: row.barcode,
       soldOut: isOut(row.id),
-      remaining: stateOf.get(row.id)?.remaining ?? null,
+      remaining: stateOf(row.id).remaining,
       groups: (linksOf.get(row.id) ?? []).map((g) => ({
         id: g.id,
         kind: g.kind as SellableItem['groups'][number]['kind'],
@@ -225,10 +231,12 @@ async function loadItems(
         nameAr: s.nameAr,
         min: s.minChoices,
         max: s.maxChoices,
-        choices: (choicesOf.get(s.id) ?? []).map((c) => ({
-          itemId: c.itemId,
-          surchargeFils: c.surchargeFils,
-        })),
+        choices: (choicesOf.get(s.id) ?? [])
+          .filter((c) => sold.has(c.itemId))
+          .map((c) => ({
+            itemId: c.itemId,
+            surchargeFils: c.surchargeFils,
+          })),
       })),
     }
   })

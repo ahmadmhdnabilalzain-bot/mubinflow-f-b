@@ -1,0 +1,111 @@
+import type { Allergen, Diet, ItemType, PrintableMenu, SoldBy, WeeklySchedule } from '@mubinflow/contracts'
+import { menuRules } from '@mubinflow/uae-rules'
+import type { Ctx } from '../../../platform/context.ts'
+import { notFound } from '../../../platform/errors.ts'
+import { getBranch, listBrands } from '../../identity/index.ts'
+import { type PriceRule, priceNow } from '../domain/pricing.ts'
+import { today } from './shared.ts'
+
+/**
+ * A menu as it is printed for one branch: usual prices of that branch, without timed offers, and dishes with
+ * pork listed apart.
+ */
+export async function printableMenu(ctx: Ctx, menuId: string): Promise<PrintableMenu> {
+  const { tx } = ctx
+  const menu = await tx.selectFrom('catalog.menu').selectAll().where('id', '=', menuId).executeTakeFirst()
+  if (!menu) throw notFound('Menu')
+  const branch = await getBranch(ctx)
+  const brand = (await listBrands(ctx)).find((b) => b.id === menu.brandId)
+  const noAlcohol = menuRules(branch, today(ctx)).some((r) => r.requirement === 'no_alcohol')
+  const sections = await tx
+    .selectFrom('catalog.section')
+    .selectAll()
+    .where('menuId', '=', menuId)
+    .orderBy('position')
+    .execute()
+  const rows = await tx
+    .selectFrom('catalog.sectionItem as p')
+    .innerJoin('catalog.section as s', 's.id', 'p.sectionId')
+    .innerJoin('catalog.item as i', 'i.id', 'p.itemId')
+    .selectAll('i')
+    .select('p.sectionId')
+    .where('s.menuId', '=', menuId)
+    .where('i.status', '=', 'active')
+    .orderBy('p.position')
+    .execute()
+  const items = rows.filter(
+    (i) =>
+      !i.notInBranches.includes(branch.id) && !(noAlcohol && (i.type === 'alcohol' || i.containsAlcohol)),
+  )
+  const sizes =
+    items.length === 0
+      ? []
+      : await tx
+          .selectFrom('catalog.itemOptionGroup as l')
+          .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')
+          .innerJoin('catalog.option as o', 'o.groupId', 'g.id')
+          .select(['l.itemId', 'o.name', 'o.nameAr', 'o.priceFils'])
+          .where(
+            'l.itemId',
+            'in',
+            items.map((i) => i.id),
+          )
+          .where('g.kind', '=', 'size')
+          .where('o.status', '=', 'active')
+          .orderBy('o.position')
+          .execute()
+  // Offers limited to certain times do not belong on paper.
+  const rules = (
+    await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
+  )
+    .filter((r) => r.schedule === null)
+    .map((r): PriceRule => ({ ...r, kind: r.kind, schedule: r.schedule as WeeklySchedule | null }))
+  const where = { branchId: branch.id, channel: 'waiter' as const, at: ctx.now }
+  const sizesOf = Map.groupBy(sizes, (s) => s.itemId)
+
+  const dish = (item: (typeof items)[number]) => {
+    const { priceFils } = priceNow(
+      { id: item.id, type: item.type as ItemType, priceFils: item.priceFils, sectionIds: [item.sectionId] },
+      rules,
+      where,
+    )
+    return {
+      id: item.id,
+      name: item.name,
+      nameAr: item.nameAr,
+      description: item.description,
+      descriptionAr: item.descriptionAr,
+      soldBy: item.soldBy as SoldBy,
+      priceFils,
+      sizes: (sizesOf.get(item.id) ?? []).map((s) => ({
+        name: s.name,
+        nameAr: s.nameAr,
+        priceFils: priceFils + s.priceFils,
+      })),
+      allergens: item.allergens as Allergen[],
+      diets: item.diets as Diet[],
+      containsAlcohol: item.containsAlcohol || item.type === 'alcohol',
+      containsPork: item.containsPork,
+      calories: item.calories,
+    }
+  }
+  const part = (pork: boolean) =>
+    sections
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        nameAr: s.nameAr,
+        pork,
+        items: items.filter((i) => i.sectionId === s.id && i.containsPork === pork).map(dish),
+      }))
+      .filter((s) => s.items.length > 0)
+  return {
+    name: menu.name,
+    nameAr: menu.nameAr,
+    brandName: brand?.name ?? '',
+    brandNameAr: brand?.nameAr ?? null,
+    logoFileId: brand?.logoFileId ?? null,
+    showDailyIntake: items.some((i) => i.calories !== null),
+    sections: [...part(false), ...part(true)],
+  }
+}

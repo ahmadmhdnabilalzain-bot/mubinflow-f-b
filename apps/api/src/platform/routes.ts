@@ -9,7 +9,7 @@ import { identify, runAs } from './http.ts'
 import type { Services } from './services.ts'
 
 const UploadQuery = z.object({
-  origin: z.enum(['own_photo', 'enhanced_photo', 'licensed_photo', 'document']).default('own_photo'),
+  origin: z.enum(['own_photo', 'enhanced_photo', 'licensed_photo', 'ai_image', 'document']).default('own_photo'),
   public: z.enum(['true', 'false']).default('false'),
   attribution: z.string().max(500).optional(),
 })
