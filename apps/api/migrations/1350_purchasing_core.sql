@@ -19,7 +19,8 @@ create table purchasing.supplier (
   status text not null default 'active' check (status in ('active', 'archived'))
 );
 select platform.register_table('purchasing.supplier', 'both');
-create unique index on purchasing.supplier (company_id, lower(name)) where status = 'active';
+-- Not unique: two servers can add the same name while apart, and neither row may get stuck. The use case refuses it.
+create index on purchasing.supplier (company_id, lower(name));
 
 -- Every price ever agreed. The newest per ingredient and pack is the price list.
 create table purchasing.price (
@@ -48,7 +49,7 @@ create table purchasing.order (
   total_fils bigint not null,
   approved_by uuid
 );
-select platform.register_table('purchasing.order', 'both');
+select platform.register_table('purchasing.order', 'up');
 create index on purchasing.order (branch_id, created_at desc);
 
 create table purchasing.order_line (
@@ -64,7 +65,7 @@ create table purchasing.order_line (
   price_fils bigint not null,
   position integer not null default 0
 );
-select platform.register_table('purchasing.order_line', 'both');
+select platform.register_table('purchasing.order_line', 'up');
 create index on purchasing.order_line (order_id);
 
 create table purchasing.receipt (
@@ -124,7 +125,7 @@ create table purchasing.bill (
   vat_fils bigint not null,
   total_fils bigint not null,
   recoverable_vat_fils bigint not null,
-  unique (company_id, supplier_id, number_key)
+  unique (company_id, branch_id, supplier_id, number_key)
 );
 select platform.register_table('purchasing.bill', 'up', true);
 create index on purchasing.bill (branch_id, date desc);
@@ -159,7 +160,7 @@ create table purchasing.credit (
   net_fils bigint not null,
   vat_fils bigint not null,
   total_fils bigint not null,
-  unique (company_id, supplier_id, number)
+  unique (bill_id, number)
 );
 select platform.register_table('purchasing.credit', 'up', true);
 
@@ -180,7 +181,9 @@ create table purchasing.payment (
   bill_id uuid not null references purchasing.bill (id),
   payment_id uuid not null,
   date date not null,
-  amount_fils bigint not null,
-  unique (payment_id, bill_id)
+  -- Negative when the payment is taken back, such as a cheque that bounced.
+  amount_fils bigint not null
 );
 select platform.register_table('purchasing.payment', 'up', true);
+-- One payment and one reversal of it for each bill.
+create unique index on purchasing.payment (payment_id, bill_id, (amount_fils < 0));

@@ -2,6 +2,7 @@ import type { EventPayload } from '@mubinflow/contracts'
 import { costOf, microToFils, movingAverage, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { returnShare } from '../domain/stock.ts'
@@ -254,7 +255,7 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
   await ctx.live('stock', { branchId: null })
 }
 
-/** Remembers what was paid and moves the weighted average. The goods are already counted in stock. */
+/** Remembers what was paid. The goods are already counted in stock. */
 export async function recordPrice(
   ctx: Ctx,
   paid: {
@@ -269,35 +270,88 @@ export async function recordPrice(
     supplierName: string | null
   },
 ): Promise<void> {
-  const old = await ctx.tx
-    .selectFrom('stock.average')
-    .select('unitCostMicro')
-    .where('ingredientId', '=', paid.ingredientId)
-    .forUpdate()
-    .executeTakeFirst()
-  const held = await sql<{ qty: string | null }>`
-    select sum(qty) as qty from stock.level where ingredient_id = ${paid.ingredientId}`.execute(ctx.tx)
-  const unit = unitCostFrom(paid.netFils, paid.qty)
-  const average = old
-    ? movingAverage(
-        { qty: Number(held.rows[0]?.qty ?? 0) - paid.qty, unitCost: old.unitCostMicro },
-        { qty: paid.qty, unitCost: unit },
-      )
-    : unit
   await ctx.tx
     .insertInto('stock.price')
     .values({ id: ctx.newId(), companyId: ctx.companyId, ...paid })
     .execute()
-  await ctx.tx
-    .insertInto('stock.average')
-    .values({
-      id: ctx.newId(),
-      companyId: ctx.companyId,
-      ingredientId: paid.ingredientId,
-      unitCostMicro: average,
-    })
-    .onConflict((c) => c.column('ingredientId').doUpdateSet({ unitCostMicro: average }))
+  if (await runsCompanyWork(ctx)) await foldAverages(ctx, [paid.ingredientId])
+}
+
+/**
+ * Moves the weighted average by every price that is not in it yet. Only one server does this, so the two sides of a
+ * venue never keep different running figures. A venue reads the last value the cloud sent.
+ */
+async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise<void> {
+  await ctx.lock('stock.prices')
+  for (const ingredientId of [...new Set(ingredientIds)].sort()) {
+    const fresh = await ctx.tx
+      .selectFrom('stock.price as p')
+      .select(['p.id', 'p.netFils', 'p.qty'])
+      .where('p.ingredientId', '=', ingredientId)
+      .where((eb) =>
+        eb.not(
+          eb.exists(eb.selectFrom('stock.averaged as a').select('a.id').whereRef('a.priceId', '=', 'p.id')),
+        ),
+      )
+      .orderBy('p.date')
+      .orderBy('p.createdAt')
+      .orderBy('p.lineKey')
+      .execute()
+    if (fresh.length === 0) continue
+    const old = await ctx.tx
+      .selectFrom('stock.average')
+      .select('unitCostMicro')
+      .where('ingredientId', '=', ingredientId)
+      .executeTakeFirst()
+    const held = await sql<{ qty: string | null }>`
+      select sum(qty) as qty from stock.level where ingredient_id = ${ingredientId}`.execute(ctx.tx)
+    // What was there before these goods. Every branch counts, as far as its movements have arrived.
+    let qty = Number(held.rows[0]?.qty ?? 0) - fresh.reduce((s, p) => s + p.qty, 0)
+    let average = old?.unitCostMicro
+    for (const price of fresh) {
+      const unit = unitCostFrom(price.netFils, price.qty)
+      average =
+        average === undefined
+          ? unit
+          : movingAverage({ qty, unitCost: average }, { qty: price.qty, unitCost: unit })
+      qty += price.qty
+    }
+    await ctx.tx
+      .insertInto('stock.average')
+      .values({
+        id: sql<string>`platform.stable_id('stock.average', ${ctx.companyId}::text, ${ingredientId}::text)`,
+        companyId: ctx.companyId,
+        ingredientId,
+        unitCostMicro: average as number,
+      })
+      .onConflict((c) => c.column('ingredientId').doUpdateSet({ unitCostMicro: average as number }))
+      .execute()
+    await ctx.tx
+      .insertInto('stock.averaged')
+      .values(fresh.map((p) => ({ id: ctx.newId(), companyId: ctx.companyId, priceId: p.id })))
+      .execute()
+  }
+}
+
+/** Bills entered at a venue reach the cloud as rows. The average is worked out there. */
+export async function onPricesArrived(ctx: Ctx, event: EventPayload<'sync.rows_arrived'>): Promise<void> {
+  if (event.table !== 'stock.price' || !(await runsCompanyWork(ctx))) return
+  const rows = await ctx.tx
+    .selectFrom('stock.price')
+    .select(['ingredientId', 'sourceId'])
+    .where('id', 'in', event.ids)
+    .orderBy('sourceId')
     .execute()
+  const first = rows[0]
+  if (!first) return
+  await ctx.lock('stock.prices')
+  const before = await dishCosts(ctx)
+  await foldAverages(
+    ctx,
+    rows.map((r) => r.ingredientId),
+  )
+  await alertPriceRises(ctx, before, first.sourceId)
+  await ctx.live('stock', { branchId: null })
 }
 
 export async function onSupplierCredit(
@@ -332,6 +386,7 @@ export async function alertExpiring(ctx: Ctx): Promise<void> {
     .selectFrom('stock.batch as b')
     .innerJoin('stock.ingredient as i', 'i.id', 'b.ingredientId')
     .select(['b.id', 'b.branchId', 'b.expiresOn', 'i.name', 'i.nameAr'])
+    .where('b.branchId', '=', ctx.branch)
     .where('b.expiresOn', '<=', sql<string>`${day.rows[0]?.day}::date + 2`)
     .where((eb) =>
       eb.exists(

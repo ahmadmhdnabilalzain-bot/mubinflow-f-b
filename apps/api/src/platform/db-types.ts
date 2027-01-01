@@ -968,6 +968,16 @@ export interface StockAverage {
   rowNode: string | null
 }
 
+export interface StockAveraged {
+  id: string
+  companyId: string
+  priceId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockBatch {
   id: string
   companyId: string
@@ -1423,6 +1433,7 @@ export interface DB {
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
   'stock.average': StockAverage
+  'stock.averaged': StockAveraged
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.count': StockCount

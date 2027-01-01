@@ -8,5 +8,6 @@ export const purchasingModule: AppModule = {
   name: 'purchasing',
   routes: purchasingRoutes,
   handlers: [on('ledger.supplier_paid', 'purchasing.mark_paid', (ctx, event) => onSupplierPaid(ctx, event))],
-  schedules: [{ name: 'purchasing.licences', every: { day: '07:00' }, run: alertLicences }],
+  // Also on a venue server, so it warns when the line is down. The shared key makes the two warnings one in the cloud.
+  schedules: [{ name: 'purchasing.licences', every: { day: '07:00' }, each: 'server', run: alertLicences }],
 }

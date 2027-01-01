@@ -8,6 +8,7 @@ import {
   type StockRow,
 } from '@mubinflow/contracts'
 import { addDays, baseUnitOf, costOf, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
+import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -278,7 +279,14 @@ export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<
   }
   await ctx.tx
     .insertInto('stock.branchIngredient')
-    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branch, ingredientId, ...values })
+    .values({
+      // The same on the venue and in the cloud, so that the two do not make two rows for one thing.
+      id: sql<string>`platform.stable_id('stock.branch_ingredient', ${ctx.branch}::text, ${ingredientId}::text)`,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      ingredientId,
+      ...values,
+    })
     .onConflict((c) => c.columns(['branchId', 'ingredientId']).doUpdateSet(values))
     .execute()
   // Raising the level above what is there is a crossing too: the owner should hear about it now.

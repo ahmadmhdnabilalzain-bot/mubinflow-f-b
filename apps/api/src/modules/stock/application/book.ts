@@ -40,6 +40,7 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
     .orderBy('kind')
     .orderBy('targetId')
     .orderBy('version', 'desc')
+    .orderBy('id', 'desc')
     .execute()
   // The newest twelve bills of each ingredient are as far back as any method looks.
   const prices = await sql<{ ingredientId: string; date: string; netFils: number; qty: number }>`

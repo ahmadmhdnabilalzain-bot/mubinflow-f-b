@@ -363,5 +363,7 @@
   "audit.transfer_created": "Started a transfer",
   "audit.transfer_send": "Sent a transfer",
   "audit.transfer_receive": "Received a transfer",
-  "audit.transfer_cancel": "Cancelled a transfer"
+  "audit.transfer_cancel": "Cancelled a transfer",
+  "transfers.refuse": "Refuse the goods",
+  "errors.transfer_away": "The other branch has its own server. Ask it to refuse the goods, then they come back here."
 }

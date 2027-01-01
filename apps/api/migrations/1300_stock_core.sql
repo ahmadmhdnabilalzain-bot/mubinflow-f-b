@@ -21,7 +21,8 @@ create table stock.ingredient (
   status text not null default 'active' check (status in ('active', 'archived'))
 );
 select platform.register_table('stock.ingredient', 'both');
-create unique index on stock.ingredient (company_id, lower(name)) where status = 'active';
+-- Not unique: two servers can add the same name while apart, and neither row may get stuck. The use case refuses it.
+create index on stock.ingredient (company_id, lower(name));
 
 create table stock.pack (
   id uuid primary key,
@@ -42,7 +43,7 @@ create table stock.place (
   name_ar text,
   position integer not null default 0
 );
-select platform.register_table('stock.place', 'both');
+select platform.register_table('stock.place', 'up');
 
 -- What one branch wants to know about one ingredient.
 create table stock.branch_ingredient (
@@ -55,7 +56,7 @@ create table stock.branch_ingredient (
   lead_days integer not null default 2,
   unique (branch_id, ingredient_id)
 );
-select platform.register_table('stock.branch_ingredient', 'both');
+select platform.register_table('stock.branch_ingredient', 'up');
 
 create table stock.batch (
   id uuid primary key,
@@ -132,10 +133,11 @@ create table stock.price (
   line_key text not null default '',
   unique (source_id, line_key)
 );
-select platform.register_table('stock.price', 'up', true);
+select platform.register_table('stock.price', 'both', true);
 create index on stock.price (ingredient_id, date desc);
 
 -- The moving weighted average, kept as bills arrive so changing the method back and forth stays possible.
+-- Worked out by one server only: the cloud, or a venue that has none.
 create table stock.average (
   id uuid primary key,
   company_id uuid not null,
@@ -144,6 +146,15 @@ create table stock.average (
   unique (ingredient_id)
 );
 select platform.register_table('stock.average', 'both');
+
+-- Which prices are already in the average, so that a price counts once however often it is looked at.
+create table stock.averaged (
+  id uuid primary key,
+  company_id uuid not null,
+  price_id uuid not null references stock.price (id),
+  unique (price_id)
+);
+select platform.register_table('stock.averaged', 'none', true);
 
 create table stock.recipe_version (
   id uuid primary key,
@@ -155,10 +166,11 @@ create table stock.recipe_version (
   output_qty bigint not null check (output_qty > 0),
   scale_bp integer not null default 10000,
   method text,
-  lines jsonb not null,
-  unique (company_id, kind, target_id, version)
+  lines jsonb not null
 );
 select platform.register_table('stock.recipe_version', 'both', true);
+-- Not unique: the cloud and a venue can both change a recipe while apart. Both stay, the later one is current.
+create index on stock.recipe_version (kind, target_id, version desc, id desc);
 
 -- One row for every order line sent to the kitchen, with its cost frozen.
 create table stock.sale_line (

@@ -76,6 +76,31 @@ export async function costOf(
   return new Map(menuItemIds.map((id) => [id, costOfDish(book, id, weight.has(id))]))
 }
 
+/**
+ * The allergens in each menu item's own recipe, including what is inside prepared items. Items without a recipe are
+ * left out: nothing is known about them, which is not the same as no allergens.
+ */
+export async function allergensOf(
+  ctx: Ctx,
+  menuItemIds: readonly string[],
+): Promise<Map<string, Allergen[]>> {
+  const book = await loadBook(ctx)
+  const found = new Map<string, Allergen[]>()
+  for (const id of menuItemIds) {
+    const recipe = book.recipes.get(`item:${id}`)
+    if (recipe) found.set(id, allergensIn(book, recipe.lines))
+  }
+  return found
+}
+
+function allergensIn(book: LoadedBook, lines: Parameters<typeof allIngredients>[1]): Allergen[] {
+  const all = new Set<string>()
+  for (const ingredientId of allIngredients(book, lines)) {
+    for (const a of book.ingredients.get(ingredientId)?.allergens ?? []) all.add(a)
+  }
+  return [...all].sort() as Allergen[]
+}
+
 /** What these lines would cost if they were sent now. Nothing is stored. */
 export async function expectedCost(
   ctx: Ctx,
@@ -103,10 +128,6 @@ export async function getRecipe(ctx: Ctx, kind: RecipeKind, id: string): Promise
   const lines = recipe ? [...recipe.lines] : []
   const added = lines.filter((l) => l.mode === 'add')
   const priced = price(book, new Map(added.map((l) => [l.ingredientId, l.qty])), book.unit)
-  const allergens = new Set<string>()
-  for (const ingredientId of allIngredients(book, lines)) {
-    for (const a of book.ingredients.get(ingredientId)?.allergens ?? []) allergens.add(a)
-  }
   return {
     version: recipe?.version ?? 0,
     outputQty: recipe?.outputQty ?? (kind === 'prep' ? 1_000_000 : 1_000),
@@ -121,7 +142,7 @@ export async function getRecipe(ctx: Ctx, kind: RecipeKind, id: string): Promise
     })),
     costFils: withCost && recipe ? microToFils(priced.totalMicro) : null,
     incomplete: priced.incomplete,
-    allergens: [...allergens] as Allergen[],
+    allergens: allergensIn(book, lines),
   }
 }
 

@@ -367,5 +367,7 @@
   "log.portions_zero": "لا حصص",
   "log.portions_two": "حصتان",
   "log.portions_few": "{count} حصص",
-  "log.portions_many": "{count} حصة"
+  "log.portions_many": "{count} حصة",
+  "transfers.refuse": "رفض البضاعة",
+  "errors.transfer_away": "للفرع الآخر خادم خاص. اطلب منه رفض البضاعة لتعود إليكم."
 }

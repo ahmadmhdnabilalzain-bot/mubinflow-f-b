@@ -355,7 +355,7 @@ export async function onSupplierPaid(ctx: Ctx, event: EventPayload<'ledger.suppl
         date: event.date,
         amountFils: bill.amountFils,
       })
-      .onConflict((c) => c.columns(['paymentId', 'billId']).doNothing())
+      .onConflict((c) => c.doNothing())
       .execute()
   }
   await ctx.live('purchasing', { branchId: null })

@@ -5,13 +5,15 @@ import {
   onGoodsReceived,
   onLinesSent,
   onLineVoided,
+  onPricesArrived,
   onSupplierCredit,
 } from './application/sales.ts'
+import { onTransfersArrived } from './application/transfers.ts'
 import { stockRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from stock. */
 export { ingredientIndex, recentUse, stockList } from './application/ingredients.ts'
-export { costOf, expectedCost } from './application/recipes.ts'
+export { allergensOf, costOf, expectedCost } from './application/recipes.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',
@@ -24,6 +26,9 @@ export const stockModule: AppModule = {
     on('purchasing.supplier_credit_posted', 'stock.return_to_supplier', (ctx, event) =>
       onSupplierCredit(ctx, event),
     ),
+    on('sync.rows_arrived', 'stock.average_prices', (ctx, event) => onPricesArrived(ctx, event)),
+    on('sync.rows_arrived', 'stock.settle_transfers', (ctx, event) => onTransfersArrived(ctx, event)),
   ],
-  schedules: [{ name: 'stock.expiring', every: { day: '07:00' }, run: alertExpiring }],
+  // Each branch on its own, so a venue warns its kitchen also when the line is down.
+  schedules: [{ name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring }],
 }

@@ -136,8 +136,8 @@ function One({ transfer, from, to, date }: { transfer: Transfer; from: string; t
   const { branch } = useSession()
   const sending = transfer.status === 'requested' && transfer.fromBranchId === branch.id
   const receiving = transfer.status === 'sent' && transfer.toBranchId === branch.id
-  const cancellable =
-    transfer.status === 'requested' || (transfer.status === 'sent' && transfer.fromBranchId === branch.id)
+  // The sender calls sent goods back; the branch they go to refuses them.
+  const cancellable = transfer.status === 'requested' || transfer.status === 'sent'
   const [qty, setQty] = useState<Record<string, number | null>>(
     Object.fromEntries(transfer.lines.map((l) => [l.ingredientId, sending ? l.requestedQty : l.sentQty])),
   )
@@ -209,7 +209,7 @@ function One({ transfer, from, to, date }: { transfer: Transfer; from: string; t
           )}
           {cancellable && (
             <Button variant="quiet" onClick={() => act('cancel')}>
-              {t('transfers.cancel')}
+              {receiving ? t('transfers.refuse') : t('transfers.cancel')}
             </Button>
           )}
         </div>
