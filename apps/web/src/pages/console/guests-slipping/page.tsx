@@ -149,7 +149,7 @@ function Missing({ guest }: { guest: SlippingGuest }) {
       {!guest.returnedOn && (
         <div className="self-center print:hidden">
           <Button variant={guest.action ? 'secondary' : 'primary'} onClick={() => setRecording(true)}>
-            {t('slipping.save')}
+            {t('slipping.follow_up')}
           </Button>
         </div>
       )}

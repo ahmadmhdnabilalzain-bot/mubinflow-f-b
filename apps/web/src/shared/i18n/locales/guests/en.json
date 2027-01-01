@@ -538,5 +538,6 @@
   "errors.outside_hours": "Choose a time inside your sending hours.",
   "errors.same_guest": "These are already one profile.",
   "segment.count": "Count matches",
-  "errors.amount_invalid": "Enter an amount above zero."
+  "errors.amount_invalid": "Enter an amount above zero.",
+  "slipping.follow_up": "Record follow-up"
 }

@@ -115,7 +115,11 @@ function One({ feedback }: { feedback: Feedback }) {
         )}
         <span className="text-sm text-ink-soft">{format.dateTime(feedback.at)}</span>
       </p>
-      {feedback.comment && <p>{feedback.comment}</p>}
+      {feedback.comment && (
+        <p dir="auto" className="text-start">
+          {feedback.comment}
+        </p>
+      )}
       {feedback.handledAt ? (
         <p className="text-sm text-ink-soft">
           {t('feedback.answered', { name: feedback.handledBy ?? '', note: feedback.handledNote ?? '' })}

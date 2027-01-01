@@ -1,5 +1,5 @@
 import { guestsApi, READY_SEGMENTS, type ReadySegment } from '@mubinflow/contracts'
-import { Copy, Plus, QrCode, Upload } from 'lucide-react'
+import { Copy, Download, Plus, QrCode, Upload } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -258,7 +258,12 @@ function ExportAll() {
     }
   }
   return (
-    <Button variant="secondary" busy={take.isPending} onClick={() => void run()}>
+    <Button
+      variant="secondary"
+      busy={take.isPending}
+      icon={<Download className="size-4" aria-hidden />}
+      onClick={() => void run()}
+    >
       {t('common:export')}
     </Button>
   )
