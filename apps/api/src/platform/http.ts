@@ -142,9 +142,7 @@ export function createImplement(
         const { actor, companyId } = session
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
-        if (branch?.runMode === 'venue' && services.relay) {
-          if (await services.relay(endpoint, branch, request, reply)) return reply
-        }
+        if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
         const repeatable =

@@ -14,6 +14,8 @@ export interface LiveMessage {
   id?: string | undefined
   /** Guests only receive messages addressed to their own session subject. */
   guestId?: string | undefined
+  /** The server this message came from, so it is not sent back there. */
+  via?: string | undefined
 }
 
 export interface NotificationInput {

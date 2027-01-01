@@ -1,4 +1,74 @@
+import { type CloudLink, syncApi } from '@mubinflow/contracts'
 import type { AppModule } from '../../platform/module.ts'
+import type { Services } from '../../platform/services.ts'
+import { linkToCloud } from './application/link.ts'
+import { connectVenue, listConflicts, listServers, resolveConflict, takeBack } from './application/servers.ts'
+import { nodeRoutes } from './http/node-routes.ts'
+import { trimChangeLog } from './infrastructure/change-log.ts'
+import { CloudLine } from './infrastructure/cloud-line.ts'
+import { VenueConnections } from './infrastructure/venue-connections.ts'
 
-/** The only file other modules may import from sync. */
-export const syncModule: AppModule = { name: 'sync' }
+/** Each running server has its own connections. */
+const connectionsOf = new WeakMap<Services, VenueConnections>()
+const lineOf = new WeakMap<Services, CloudLine>()
+
+function connections(services: Services): VenueConnections {
+  const existing = connectionsOf.get(services) ?? new VenueConnections(services)
+  connectionsOf.set(services, existing)
+  return existing
+}
+
+const NOT_LINKED: CloudLink = {
+  state: 'unlinked',
+  online: false,
+  unsent: 0,
+  lastSeenAt: null,
+  copied: null,
+  lastError: null,
+}
+
+export const syncModule: AppModule = {
+  name: 'sync',
+  routes(implement) {
+    implement(syncApi.listServers, (ctx) => listServers(ctx, connections(ctx.services)))
+    implement(syncApi.connectVenue, (ctx, { params, body }) => connectVenue(ctx, params.branchId, body))
+    implement(syncApi.takeBack, (ctx, { params, body }) =>
+      takeBack(ctx, connections(ctx.services), params.branchId, body),
+    )
+    implement(syncApi.listConflicts, listConflicts)
+    implement(syncApi.resolveConflict, (ctx, { params }) => resolveConflict(ctx, params.id))
+    implement.public(syncApi.link, async ({ services }) => lineOf.get(services)?.about() ?? NOT_LINKED)
+    implement.public(syncApi.linkToCloud, ({ services }, { body }) =>
+      linkToCloud(services, lineOf.get(services), body),
+    )
+  },
+  rawRoutes(app, services) {
+    if (services.config.nodeKind === 'cloud') {
+      const open = connections(services)
+      services.gate = open.gate
+      nodeRoutes(app, services, open)
+    } else {
+      const line = new CloudLine(services, app)
+      lineOf.set(services, line)
+      services.gate = line.gate
+    }
+  },
+  schedules: [
+    {
+      name: 'sync.trim_log',
+      every: { hour: true },
+      each: 'server',
+      run: (ctx) => trimChangeLog(ctx.tx, ctx.companyId),
+    },
+  ],
+  async start(services) {
+    const open = connectionsOf.get(services)
+    open?.start()
+    const line = lineOf.get(services)
+    await line?.start()
+    return async () => {
+      open?.stop()
+      await line?.stop()
+    }
+  },
+}
