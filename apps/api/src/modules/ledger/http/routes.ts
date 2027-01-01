@@ -1,0 +1,108 @@
+import { ledgerApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { addAccount, listAccounts, within } from '../application/accounts.ts'
+import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
+import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
+import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
+import { closePeriod, getLock, journal, postManual, reverse } from '../application/journal.ts'
+import { moneyBalances, transfer } from '../application/money.ts'
+import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
+import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
+import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
+import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
+
+const ok = { ok: true as const }
+
+export function ledgerRoutes(implement: Implement): void {
+  implement(ledgerApi.profitNow, (ctx, { query }) => profitNow(ctx, query))
+  implement(ledgerApi.lines, (ctx, { query }) => ledgerLines(ctx, query))
+  implement(ledgerApi.statements, (ctx, { query }) => statements(ctx, query))
+  implement(ledgerApi.accounts, (ctx) => listAccounts(ctx))
+  implement(ledgerApi.addAccount, (ctx, { body }) => {
+    within(ctx, 'ledger.manage', null)
+    return addAccount(ctx, body)
+  })
+  implement(ledgerApi.journal, (ctx, { query }) => {
+    within(ctx, 'ledger.view', null)
+    return journal(ctx, query)
+  })
+  implement(ledgerApi.postJournal, async (ctx, { body }) => {
+    await postManual(ctx, body)
+    return ok
+  })
+  implement(ledgerApi.reverseEntry, async (ctx, { params, body }) => {
+    within(ctx, 'ledger.manage', null)
+    await reverse(ctx, params.id, body.date)
+    return ok
+  })
+  implement(ledgerApi.lock, (ctx) => getLock(ctx))
+  implement(ledgerApi.closePeriod, async (ctx, { body }) => {
+    within(ctx, 'ledger.manage', null)
+    await closePeriod(ctx, body.through, await today(ctx))
+    return ok
+  })
+
+  implement(ledgerApi.listExpenses, (ctx, { query }) => listExpenses(ctx, query))
+  implement(ledgerApi.addExpense, (ctx, { body }) => addExpense(ctx, body))
+  implement(ledgerApi.cancelExpense, async (ctx, { params }) => {
+    await cancelExpense(ctx, params.id, await today(ctx))
+    return ok
+  })
+  implement(ledgerApi.listRecurring, async (ctx) => listRecurring(ctx, await today(ctx)))
+  implement(ledgerApi.addRecurring, async (ctx, { body }) => {
+    await addRecurring(ctx, body, await today(ctx))
+    return ok
+  })
+  implement(ledgerApi.stopRecurring, async (ctx, { params }) => {
+    await stopRecurring(ctx, params.id, await today(ctx))
+    return ok
+  })
+  implement(ledgerApi.money, (ctx) => {
+    within(ctx, 'ledger.record_expenses', null)
+    return moneyBalances(ctx)
+  })
+  implement(ledgerApi.transfer, async (ctx, { body }) => {
+    await transfer(ctx, body)
+    return ok
+  })
+
+  implement(ledgerApi.openBills, (ctx) => openBills(ctx))
+  implement(ledgerApi.pay, (ctx, { body }) => pay(ctx, body))
+  implement(ledgerApi.getPayment, (ctx, { params }) => getPayment(ctx, params.id))
+  implement(ledgerApi.listCheques, (ctx) => {
+    within(ctx, 'ledger.pay_suppliers', null)
+    return listCheques(ctx)
+  })
+  implement(ledgerApi.receiveCheque, async (ctx, { body }) => {
+    await receiveCheque(ctx, body, await today(ctx))
+    return ok
+  })
+  implement(ledgerApi.settleCheque, async (ctx, { params, body }) => {
+    await settleCheque(ctx, params.id, params.action, body.date)
+    return ok
+  })
+
+  implement(ledgerApi.bank, (ctx) => bank(ctx))
+  implement(ledgerApi.importBank, (ctx, { body }) => importBank(ctx, body.rows))
+  implement(ledgerApi.matchBankLine, async (ctx, { params, body }) => {
+    await matchBankLine(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.unmatchBankLine, async (ctx, { params }) => {
+    await unmatchBankLine(ctx, params.id)
+    return ok
+  })
+
+  implement(ledgerApi.cashForecast, (ctx, { query }) => cashForecast(ctx, query))
+  implement(ledgerApi.settings, (ctx) => ledgerSettings(ctx))
+  implement(ledgerApi.saveSettings, (ctx, { body }) => saveLedgerSettings(ctx, body))
+  implement(ledgerApi.corporateTax, (ctx, { query }) =>
+    corporateTaxPaper(ctx, query.year, query.addBackFils ?? 0),
+  )
+  implement(ledgerApi.budget, (ctx, { query }) => budget(ctx, query.month, query.branchId))
+  implement(ledgerApi.saveBudget, async (ctx, { body }) => {
+    await saveBudget(ctx, body)
+    return ok
+  })
+  implement(ledgerApi.exportJournal, (ctx, { query }) => exportJournal(ctx, query))
+}

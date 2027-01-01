@@ -391,6 +391,208 @@ export interface IdentityUserRole {
   rowNode: string | null
 }
 
+export interface LedgerAccount {
+  id: string
+  companyId: string
+  code: string
+  name: string
+  nameAr: string
+  type: 'asset' | 'liability' | 'equity' | 'income' | 'expense'
+  grp: 'sales' | 'food' | 'staff' | 'other' | 'balance'
+  key: string | null
+  money: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerBankLine {
+  id: string
+  companyId: string
+  date: string
+  description: string
+  reference: string | null
+  amountFils: number
+  fingerprint: string
+  matchedLineId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerBill {
+  id: string
+  companyId: string
+  branchId: string | null
+  supplierId: string
+  supplierName: string
+  number: string
+  date: string
+  dueDate: string
+  totalFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerBudget {
+  id: string
+  companyId: string
+  branchId: string | null
+  month: string
+  grp: 'sales' | 'food' | 'staff' | 'other'
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerCheque {
+  id: string
+  companyId: string
+  branchId: string | null
+  direction: 'given' | 'received'
+  purpose: 'supplier' | 'recurring' | 'customer'
+  number: string | null
+  bankName: string | null
+  date: string
+  amountFils: number
+  vatFils: Generated<number>
+  party: string
+  paymentId: string | null
+  recurringId: string | null
+  status: Generated<'pending' | 'cleared' | 'bounced' | 'cancelled'>
+  clearedOn: string | null
+  entryId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerEntry {
+  id: string
+  companyId: string
+  branchId: string | null
+  date: string
+  memoKey: string
+  memo: DefaultedJson
+  note: string | null
+  sourceType: string
+  sourceKey: string
+  reversesId: string | null
+  lineCount: number
+  spreadFrom: string | null
+  spreadTo: string | null
+  postedBy: string | null
+  postedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerExpense {
+  id: string
+  companyId: string
+  branchId: string | null
+  date: string
+  accountId: string
+  grossFils: number
+  vatFils: number
+  paidFrom: 'bank' | 'petty_cash' | 'cash_safe' | 'cash_other' | 'owner_capital'
+  supplierName: string | null
+  note: string | null
+  fileId: string | null
+  entryId: string
+  cancelled: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerLine {
+  id: string
+  companyId: string
+  entryId: string
+  position: number
+  accountId: string
+  date: string
+  branchId: string | null
+  brandId: string | null
+  partyId: string | null
+  debitFils: Generated<number>
+  creditFils: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPayment {
+  id: string
+  companyId: string
+  supplierId: string
+  supplierName: string
+  date: string
+  method: 'bank' | 'cash' | 'cheque'
+  reference: string | null
+  chequeDate: string | null
+  totalFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPeriodLock {
+  id: string
+  companyId: string
+  through: string
+  lockedAt: string
+  lockedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerRecurring {
+  id: string
+  companyId: string
+  branchId: string | null
+  name: string
+  accountId: string
+  totalFils: number
+  vatFils: number
+  startsOn: string
+  months: number
+  payMonthly: boolean
+  stoppedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerSettlement {
+  id: string
+  companyId: string
+  billId: string
+  sourceId: string
+  kind: 'payment' | 'credit' | 'returned'
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAudit {
   id: string
   companyId: string
@@ -873,6 +1075,18 @@ export interface DB {
   'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
+  'ledger.account': LedgerAccount
+  'ledger.bankLine': LedgerBankLine
+  'ledger.bill': LedgerBill
+  'ledger.budget': LedgerBudget
+  'ledger.cheque': LedgerCheque
+  'ledger.entry': LedgerEntry
+  'ledger.expense': LedgerExpense
+  'ledger.line': LedgerLine
+  'ledger.payment': LedgerPayment
+  'ledger.periodLock': LedgerPeriodLock
+  'ledger.recurring': LedgerRecurring
+  'ledger.settlement': LedgerSettlement
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.counter': PlatformCounter
