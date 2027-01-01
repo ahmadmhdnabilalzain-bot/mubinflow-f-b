@@ -23,6 +23,7 @@ const ANY_TIME: CheckKindKey[] = [
   'fridge',
   'freezer',
   'frying_oil',
+  'cleaning',
   'staff_health',
   'allergen',
   'calibration',
@@ -49,31 +50,33 @@ export default function SafetyPage() {
           <h1 className="text-xl font-semibold">{t('checks.title')}</h1>
           <p className="text-ink-soft">{localName(branch)}</p>
         </div>
-        {(branch.alcoholLicensed || branch.shishaLicensed) && (
+        <div className="flex w-full flex-wrap gap-2 *:flex-1 sm:w-auto sm:*:flex-none">
+          {(branch.alcoholLicensed || branch.shishaLicensed) && (
+            <Button
+              size="lg"
+              variant="secondary"
+              icon={<IdCard className="size-5" aria-hidden />}
+              onClick={() => setDialog('id')}
+            >
+              {t('id.title')}
+            </Button>
+          )}
+          <Link
+            to="/print/label"
+            className="inline-flex min-h-14 items-center justify-center gap-2.5 rounded-control border border-line bg-surface px-5 text-lg font-medium hover:bg-sunken"
+          >
+            <Tag className="size-5" aria-hidden />
+            {t('label.title')}
+          </Link>
           <Button
             size="lg"
             variant="secondary"
-            icon={<IdCard className="size-5" aria-hidden />}
-            onClick={() => setDialog('id')}
+            icon={<Siren className="size-5" aria-hidden />}
+            onClick={() => setDialog('incident')}
           >
-            {t('id.title')}
+            {t('incident.report')}
           </Button>
-        )}
-        <Link
-          to="/print/label"
-          className="inline-flex min-h-14 items-center gap-2.5 rounded-control border border-line bg-surface px-5 text-lg font-medium hover:bg-sunken"
-        >
-          <Tag className="size-5" aria-hidden />
-          {t('label.title')}
-        </Link>
-        <Button
-          size="lg"
-          variant="secondary"
-          icon={<Siren className="size-5" aria-hidden />}
-          onClick={() => setDialog('incident')}
-        >
-          {t('incident.report')}
-        </Button>
+        </div>
       </header>
       <main className="mx-auto grid max-w-5xl gap-8 p-4">
         <QueryView query={today}>{(data) => <Board data={data} onOpen={setTarget} />}</QueryView>

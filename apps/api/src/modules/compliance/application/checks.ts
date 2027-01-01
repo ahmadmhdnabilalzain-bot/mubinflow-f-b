@@ -306,6 +306,9 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
       .where('branchId', '=', branch.id)
       .executeTakeFirst()
     if (!equipment) throw notFound('Equipment')
+    if ((kind === 'fridge' || kind === 'freezer') && equipment.kind !== kind) {
+      throw invalid('wrong_record', 'The unit is not of this kind')
+    }
   } else if (kind === 'fridge' || kind === 'freezer') {
     throw invalid('equipment_needed', 'Choose which unit you read')
   }

@@ -27,7 +27,8 @@ export default function LabelPage() {
   const count = Math.min(Math.max(Number(copies) || 1, 1), 50)
   const wrong = useBy <= madeAt
   const word = (key: keyof typeof en) => `${en[key]} / ${ar[key]}`
-  const names = (words: Record<string, string>) => allergens.map((a) => words[`allergen.${a}`]).join('، ')
+  const names = (words: Record<string, string>, separator: string) =>
+    allergens.map((a) => words[`allergen.${a}`]).join(separator)
 
   return (
     <main className="mx-auto grid max-w-3xl gap-6 p-4 print:m-0 print:p-0">
@@ -85,9 +86,13 @@ export default function LabelPage() {
             // biome-ignore lint/suspicious/noArrayIndexKey: copies are identical and never move
             key={i}
             data-testid="food-label"
+            // The label reads the same whatever language the screen is in.
+            dir="ltr"
             className={`h-[40mm] w-[60mm] overflow-hidden border border-black p-[2mm] text-[8pt] leading-tight text-black print:break-after-page print:border-0 ${i > 0 ? 'hidden print:block' : ''}`}
           >
-            <p className="truncate text-[11pt] font-bold">{food || t('label.food')}</p>
+            <p dir="auto" className="truncate text-[11pt] font-bold">
+              {food || t('label.food')}
+            </p>
             <p>{word('label.made')}</p>
             <p dir="ltr" className="font-semibold">
               {stamp(madeAt)}
@@ -97,10 +102,11 @@ export default function LabelPage() {
               {stamp(useBy)}
             </p>
             <p className="font-semibold">
-              {word('label.contains')}:{' '}
-              <span dir="ltr">{allergens.length ? names(en) : en['label.none']}</span>
+              {en['label.contains']}: {allergens.length ? names(en, ', ') : en['label.none']}
             </p>
-            <p dir="rtl">{allergens.length ? names(ar) : ar['label.none']}</p>
+            <p dir="rtl" className="font-semibold">
+              {ar['label.contains']}: {allergens.length ? names(ar, '، ') : ar['label.none']}
+            </p>
             <p className="truncate text-[6pt]">
               {me.company.name} · {branch.name} · {me.user.name}
             </p>

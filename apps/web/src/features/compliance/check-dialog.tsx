@@ -2,10 +2,11 @@ import { type CheckKindKey, complianceApi, type LogInput, type Today } from '@mu
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { useAction } from '@/shared/api'
-import { ApiError } from '@/shared/api/client'
+import { ApiError, uploadFile } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
 import { Button, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
 import { FilePicker, useDegrees, useText } from './common.tsx'
+import { SignaturePad } from './signature.tsx'
 import { TempPad, toTenths } from './temp-pad.tsx'
 
 /** What is being checked: everything already known when the dialog opens. */
@@ -50,6 +51,8 @@ export function CheckDialog({
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
   const [fileIds, setFileIds] = useState<string[]>([])
+  const [signature, setSignature] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
   const save = useAction(complianceApi.record, {
     refreshes: READS,
     onDone: (result) => {
@@ -73,7 +76,19 @@ export function CheckDialog({
   const [asked, setAsked] = useState(false)
   const showActions = outside || asked
 
-  const submit = () => {
+  const submit = async () => {
+    let files = fileIds
+    if (signature) {
+      setUploading(true)
+      try {
+        files = [...fileIds, (await uploadFile(signature, { origin: 'document' })).id]
+      } catch (error) {
+        toast('error', errorText(error))
+        return
+      } finally {
+        setUploading(false)
+      }
+    }
     const body: LogInput = {
       kind,
       planId: target.planId,
@@ -92,7 +107,7 @@ export function CheckDialog({
       roomTemperature,
       correctiveAction: action,
       note,
-      fileIds,
+      fileIds: files,
       deviceName: navigator.userAgent.includes('Mobile') ? t('device.phone') : t('device.screen'),
       deviceAt: new Date().toISOString(),
     }
@@ -118,7 +133,7 @@ export function CheckDialog({
       onClose={onClose}
       title={target.title}
       footer={
-        <Button size="lg" busy={save.isPending} disabled={!ready} onClick={submit}>
+        <Button size="lg" busy={save.isPending || uploading} disabled={!ready} onClick={() => void submit()}>
           {showActions ? t('check.save_with_action') : t('check.save')}
         </Button>
       }
@@ -135,7 +150,9 @@ export function CheckDialog({
         {needsUnit && units.length === 0 && <p>{t('check.no_units')}</p>}
         {!target.equipmentId && !needsUnit && !target.planId && !target.followsId && (
           <TextField
-            label={t(`check.subject.${delivery ? 'delivery' : kind === 'staff_health' ? 'person' : 'food'}`)}
+            label={t(
+              `check.subject.${delivery ? 'delivery' : kind === 'staff_health' ? 'person' : kind === 'cleaning' ? 'task' : 'food'}`,
+            )}
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           />
@@ -228,6 +245,7 @@ export function CheckDialog({
         )}
         <TextField label={t('check.note')} value={note} onChange={(e) => setNote(e.target.value)} />
         <FilePicker label={t('files.photo')} value={fileIds} onChange={setFileIds} large />
+        {kind === 'cleaning' && <SignaturePad onChange={setSignature} />}
         {save.error && !outside && (
           <p role="alert" className="text-danger">
             {errorText(save.error)}

@@ -56,7 +56,7 @@ export async function complianceStatus(
       state: item.state,
       dueOn: item.expiresOn,
       count: 1,
-      link: '/compliance',
+      link: '/compliance/licences',
     })
   }
   for (const branchId of branchIds) {
@@ -70,7 +70,7 @@ export async function complianceStatus(
         state: 'missing',
         dueOn: null,
         count: 1,
-        link: '/compliance',
+        link: '/compliance/licences',
       })
     }
     const one = await readiness(ctx, [branchId], [])

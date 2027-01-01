@@ -5,7 +5,7 @@ const day = (offset = 0) => new Date(Date.now() + (4 + offset * 24) * 3_600_000)
 
 test('an owner gets the list of permits and records a licence', async ({ page }) => {
   await signUp(page)
-  await page.goto('/compliance')
+  await page.goto('/compliance/licences')
   await expect(page.getByText('This branch is not ready for an inspection today.')).toBeVisible()
   await page.getByLabel('We have seating outdoors').check()
   await page.getByRole('button', { name: 'Make my list' }).click()
@@ -47,6 +47,31 @@ test('a warm fridge asks what was done before it is saved', async ({ page }) => 
   await page.getByRole('tab', { name: 'Equipment' }).click()
   await page.getByRole('button', { name: 'Walk-in' }).click()
   await expect(page.getByRole('img', { name: /Temperatures of Walk-in/ })).toBeVisible()
+})
+
+test('an opening checklist is signed with a finger and kept with its signature', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/safety')
+  await page
+    .getByRole('button', { name: /^Cleaning/ })
+    .last()
+    .click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What was cleaned or checked?').fill('Opening checklist')
+  await dialog.getByRole('button', { name: 'Yes, all good' }).click()
+  const pad = dialog.getByRole('img', { name: 'Sign here' })
+  await pad.scrollIntoViewIfNeeded()
+  const box = await pad.boundingBox()
+  if (!box) throw new Error('no signature pad')
+  await page.mouse.move(box.x + 30, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 120, box.y + 60, { steps: 5 })
+  await page.mouse.up()
+  await dialog.getByRole('button', { name: 'Save check' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.goto('/compliance/safety')
+  await page.getByRole('button', { name: /Opening checklist/ }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'File 1' })).toBeVisible()
 })
 
 test('an inspection visit is recorded, shown in inspection mode and followed until fixed', async ({
@@ -115,7 +140,7 @@ test('a bar logs a refused sale and prints a label in both languages', async ({ 
 })
 
 const PAGES = [
-  '/compliance',
+  '/compliance/licences',
   '/safety',
   '/compliance/safety',
   '/compliance/trace',

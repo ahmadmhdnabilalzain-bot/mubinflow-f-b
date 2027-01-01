@@ -255,7 +255,12 @@ function RecordsList({
               </span>
             ),
           },
-          { key: 'when', header: t('records.when'), cell: (e) => format.dateTime(e.recordedAt) },
+          {
+            key: 'when',
+            header: t('records.when'),
+            optional: true,
+            cell: (e) => format.dateTime(e.recordedAt),
+          },
           { key: 'who', header: t('records.person'), optional: true, cell: (e) => e.userName },
         ]}
       />

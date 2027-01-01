@@ -34,7 +34,7 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
           nameAr: [item.title.ar, item.holderName].filter(Boolean).join(': '),
           days: item.daysLeft,
         },
-        link: '/compliance',
+        link: '/compliance/licences',
         branchId: branch.id,
       }
       const key = `compliance.expiry:${latest.get(item.id)}:${reminder.step}`

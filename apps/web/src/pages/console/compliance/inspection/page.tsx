@@ -96,7 +96,7 @@ function Visits() {
               <article key={visit.id} className="rounded-card border border-line bg-surface p-5">
                 <header className="flex flex-wrap items-center gap-3">
                   <h2 className="font-semibold">
-                    {visit.authority} · {format.date(visit.visitedOn)}
+                    <bdi>{visit.authority}</bdi> · <bdi>{format.date(visit.visitedOn)}</bdi>
                   </h2>
                   <Badge tone={visit.result === 'passed' ? 'good' : 'warn'}>
                     {t(`visit.results.${visit.result}`)}
