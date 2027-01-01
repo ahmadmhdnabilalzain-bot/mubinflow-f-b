@@ -676,8 +676,15 @@ export const complianceApi = {
     summary: 'Licences and permits with their state, and whether the branch could be inspected today',
     access: View,
     ...branch,
-    query: z.object({ scope: z.enum(['branch', 'group']).default('branch') }),
     response: Overview,
+  }),
+  // Not tied to a branch, so it is answered by the cloud, which has every branch's records.
+  groupCalendar: endpoint({
+    method: 'GET',
+    path: '/compliance/calendar',
+    summary: 'Licences and permits of every branch the person may see, in one list',
+    access: View,
+    response: z.object({ readiness: Readiness, items: z.array(ComplianceItem) }),
   }),
   saveAnswers: endpoint({
     method: 'PUT',

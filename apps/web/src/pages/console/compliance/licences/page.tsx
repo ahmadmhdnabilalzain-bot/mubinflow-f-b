@@ -42,7 +42,7 @@ import {
   useToast,
 } from '@/shared/ui'
 
-const READS = [complianceApi.overview, complianceApi.item]
+const READS = [complianceApi.overview, complianceApi.groupCalendar, complianceApi.item]
 const FILTERS = ['all', 'attention', 'valid', 'not_needed'] as const
 type Filter = (typeof FILTERS)[number]
 
@@ -63,10 +63,14 @@ export default function LicencesPage() {
   const [adding, setAdding] = useState(false)
   const [asking, setAsking] = useState(false)
   const overview = useApi(complianceApi.overview, {
-    query: { scope: group ? 'group' : 'branch' },
     live: ['compliance', 'compliance.checks'],
-    keepPrevious: true,
   })
+  const everywhere = useApi(complianceApi.groupCalendar, {
+    enabled: group,
+    live: ['compliance', 'compliance.checks'],
+  })
+  // The branch's own list stays up until the group's has arrived.
+  const shown = (group && everywhere.data) || overview.data
   const manage = can('compliance.manage')
   const branchName = (id: string) => {
     const branch = me.branches.find((b) => b.id === id)
@@ -88,7 +92,7 @@ export default function LicencesPage() {
             )}
             <ExportButton
               fileName={t('licences.title')}
-              rows={overview.data?.items ?? []}
+              rows={shown?.items ?? []}
               columns={[
                 { header: t('licences.name'), value: title },
                 { header: t('licences.authority'), value: (i) => (i.authority ? text(i.authority) : '') },
@@ -107,10 +111,11 @@ export default function LicencesPage() {
       />
       <QueryView query={overview}>
         {(data) => {
-          const rows = data.items.filter((i) => shows(filter, i))
+          const list = shown ?? data
+          const rows = list.items.filter((i) => shows(filter, i))
           return (
             <>
-              <ReadinessLine readiness={data.readiness} />
+              <ReadinessLine readiness={list.readiness} />
               {data.bans.map((ban) => (
                 <p key={ban.en} className="mb-4 rounded-card border border-line bg-sunken px-5 py-3">
                   {text(ban)}

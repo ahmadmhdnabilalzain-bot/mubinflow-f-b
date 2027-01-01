@@ -108,9 +108,7 @@ describe('compliance with a server in the venue', () => {
     await kitchen.call(api.reportIncident, {
       body: { kind: 'complaint', happenedAt: '2027-01-01T08:00:00.000Z', summary: 'Cold soup' },
     })
-    const licence = (await kitchen.call(api.overview, { query: {} })).items.find(
-      (i) => i.ruleKey === 'trade_licence_dxb',
-    )
+    const licence = (await kitchen.call(api.overview)).items.find((i) => i.ruleKey === 'trade_licence_dxb')
     await kitchen.call(api.addRecord, {
       params: { id: licence?.id ?? '' },
       body: { number: 'TL-1', issuedOn: '2026-06-01', expiresOn: '2027-06-01', fileIds: [] },
@@ -161,6 +159,11 @@ describe('compliance with a server in the venue', () => {
     // Nothing of the other branch is on the venue's computer.
     const atVenue = Object.values(await compliance(servers.venue)).flat() as { branch_id: string }[]
     expect(atVenue.filter((r) => r.branch_id !== servers.company.branchId)).toEqual([])
+    // The group calendar at the venue lists what it holds, and the cloud has every branch.
+    const listed = async (who: Client) =>
+      new Set((await who.call(api.groupCalendar)).items.map((i) => i.branchId)).size
+    expect(await listed(kitchen)).toBe(1)
+    expect(await listed(servers.company.owner)).toBe(2)
     expect(await alerts(servers.company.owner, 'compliance.checks_missed')).toHaveLength(1)
 
     // Both may bring the list up to date. It stays one list.

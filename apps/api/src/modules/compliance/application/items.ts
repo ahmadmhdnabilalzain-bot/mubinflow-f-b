@@ -22,6 +22,7 @@ import { sql } from 'kysely'
 import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch, listBranches, listNames } from '../../identity/index.ts'
 import { itemState } from '../domain/calendar.ts'
 import { checkHealth } from './checks.ts'
@@ -123,17 +124,27 @@ export async function readiness(ctx: Ctx, branchIds: string[], items: Compliance
   }
 }
 
-async function visibleBranches(ctx: Ctx, group: boolean): Promise<string[]> {
-  if (!group) return [ctx.branch]
-  return (await listBranches(ctx))
-    .filter((b) => b.status !== 'closed' && can(ctx.actor, 'compliance.view', b.id))
-    .map((b) => b.id)
+/** Every open branch the person may see. A venue server holds only its own, so it lists only that. */
+async function visibleBranches(ctx: Ctx): Promise<string[]> {
+  const venue = await followsCloud(ctx.services)
+  const ids: string[] = []
+  for (const branch of await listBranches(ctx)) {
+    if (branch.status === 'closed' || !can(ctx.actor, 'compliance.view', branch.id)) continue
+    if (!venue || (await runsThisBranch(ctx.inBranch(branch.id)))) ids.push(branch.id)
+  }
+  return ids
 }
 
-export async function overview(ctx: Ctx, scope: 'branch' | 'group'): Promise<Overview> {
+export async function groupCalendar(ctx: Ctx) {
+  const branchIds = await visibleBranches(ctx)
+  const items = await listItems(ctx, branchIds)
+  return { readiness: await readiness(ctx, branchIds, items), items }
+}
+
+export async function overview(ctx: Ctx): Promise<Overview> {
   const branch = await currentBranch(ctx)
   const stored = await storedAnswers(ctx, branch.id)
-  const branchIds = await visibleBranches(ctx, scope === 'group')
+  const branchIds = [branch.id]
   const items = await listItems(ctx, branchIds)
   const profile = profileOf(branch, stored?.answers ?? {})
   const ready = await readiness(ctx, branchIds, items)

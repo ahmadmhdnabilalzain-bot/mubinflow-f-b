@@ -20,7 +20,7 @@ async function fresh(branch: Parameters<TestApp['company']>[0] = {}) {
   await t.drainEvents()
   return company
 }
-const overview = (c: TestCompany) => c.owner.call(complianceApi.overview, { query: {} })
+const overview = (c: TestCompany) => c.owner.call(complianceApi.overview)
 const itemOf = async (c: TestCompany, ruleKey: string) => {
   const item = (await overview(c)).items.find((i) => i.ruleKey === ruleKey)
   if (!item) throw new Error(`no ${ruleKey}`)
@@ -138,6 +138,19 @@ describe('the list of licences', () => {
         body: { responsibleUserId: stranger, note: '', dismissedReason: '' },
       }),
     ).rejects.toMatchObject({ code: 'unknown_person' })
+  })
+
+  it('shows every branch in one calendar, to those who may see them', async () => {
+    const c = await fresh()
+    const marina = await c.owner.call(identityApi.createBranch, {
+      body: { name: 'Marina', emirate: 'SHJ', venueTypes: ['cafe'] },
+    })
+    await t.drainEvents()
+    const branches = async (who: TestCompany['owner']) =>
+      new Set((await who.call(complianceApi.groupCalendar)).items.map((i) => i.branchId))
+    expect(await branches(c.owner)).toEqual(new Set([c.branchId, marina.id]))
+    const local = await t.person(c, 'manager', { branchId: c.branchId })
+    expect(await branches(local)).toEqual(new Set([c.branchId]))
   })
 
   it('adds a permit per person and refuses one the branch cannot have', async () => {
@@ -313,7 +326,7 @@ describe('food safety checks', () => {
     const fridge = await addFridge(c)
     const cook = await t.person(c, 'kitchen', { branchId: c.branchId })
     await cook.call(complianceApi.record, { body: { kind: 'fridge', equipmentId: fridge, tempTenthC: 30 } })
-    await expect(cook.call(complianceApi.overview, { query: {} })).rejects.toMatchObject({ status: 403 })
+    await expect(cook.call(complianceApi.overview)).rejects.toMatchObject({ status: 403 })
     await expect(
       cook.call(complianceApi.saveLimit, { body: { kind: 'fridge', maxTenthC: 30 } }),
     ).rejects.toMatchObject({ status: 403 })

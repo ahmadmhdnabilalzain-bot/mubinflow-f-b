@@ -23,6 +23,7 @@ import {
   addable,
   addItem,
   addRecord,
+  groupCalendar,
   itemDetail,
   overview,
   saveAnswers,
@@ -36,7 +37,8 @@ import { addVisit, closeViolation, listVisits } from '../application/visits.ts'
 const ok = { ok: true as const }
 
 export function complianceRoutes(implement: Implement): void {
-  implement(complianceApi.overview, (ctx, { query }) => overview(ctx, query.scope))
+  implement(complianceApi.overview, (ctx) => overview(ctx))
+  implement(complianceApi.groupCalendar, (ctx) => groupCalendar(ctx))
   implement(complianceApi.saveAnswers, (ctx, { body }) => saveAnswers(ctx, body))
   implement(complianceApi.addable, (ctx) => addable(ctx))
   implement(complianceApi.addItem, (ctx, { body }) => addItem(ctx, body))
