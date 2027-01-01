@@ -84,7 +84,7 @@ function Start({ list, onOpen }: { list: Count[]; onOpen: (id: string) => void }
             ))}
         </div>
       )}
-      {list.length > 0 && (
+      {list.some((c) => c.status !== 'open') && (
         <Table
           caption={t('count.earlier')}
           rows={list.filter((c) => c.status !== 'open')}

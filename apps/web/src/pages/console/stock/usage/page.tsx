@@ -37,8 +37,12 @@ export default function UsagePage() {
       />
       {fields}
       <QueryView query={report}>
-        {({ rows, missingFils, wasteFils, counts }) =>
-          rows.length === 0 ? (
+        {({ rows: all, missingFils, wasteFils, counts }) => {
+          // Ingredients that were only bought or moved have nothing to compare.
+          const rows = all.filter(
+            (r) => r.soldQty || r.preparedQty || r.wasteQty || r.staffQty || r.differenceQty,
+          )
+          return rows.length === 0 ? (
             <EmptyState title={t('usage.empty')} body={t('usage.empty_body')} />
           ) : (
             <>
@@ -107,7 +111,7 @@ export default function UsagePage() {
               />
             </>
           )
-        }
+        }}
       </QueryView>
     </>
   )

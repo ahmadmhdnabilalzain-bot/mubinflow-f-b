@@ -101,7 +101,7 @@
   "ingredient.in_use": "قيد الاستخدام",
   "level.label": "نبهني عندما يقل عن",
   "level.hint": "اتركه فارغاً لعدم التنبيه.",
-  "level.suggestion": "تستهلك نحو {daily} يومياً والتوريد يستغرق {days} أيام، لذا نقترح {level}.",
+  "level.suggestion": "تستهلك نحو {daily} يومياً، ومدة التوريد بالأيام {days}، لذا نقترح {level}.",
   "level.use": "استخدم هذا",
   "level.place": "يُحفظ عادة في",
   "level.any_place": "المخزن الرئيسي",

@@ -113,7 +113,8 @@ function SideMenu() {
                     <li key={path}>
                       <NavLink
                         to={`/${path}`}
-                        end={path === ''}
+                        // A page with other pages under it must not stay marked while those are open.
+                        end={path === '' || visible.some((r) => r.path.startsWith(`${path}/`))}
                         className={({ isActive }) =>
                           cx(
                             'flex min-h-10 items-center gap-3 rounded-control px-3 text-[0.9375rem]',
