@@ -76,6 +76,19 @@ describe('pricing order lines', () => {
     await expect(resolve(line())).rejects.toMatchObject({ code, status: 409 })
   })
 
+  it('lists every item with its options for other modules', async () => {
+    const index = await company.owner.call(catalogApi.itemIndex)
+    const pizza = index.find((i) => i.id === menu.items.margherita)
+    expect(pizza).toMatchObject({ priceFils: 4_500, sectionNames: ['All'] })
+    expect(pizza?.options.map((o) => o.name)).toEqual([
+      'Regular',
+      'Large',
+      'Extra cheese',
+      'Cashew pesto',
+      'No onion',
+    ])
+  })
+
   it('uses a timed price only while it is on, and shows the usual one next to it', async () => {
     await t.as(company, (ctx) =>
       ctx.tx

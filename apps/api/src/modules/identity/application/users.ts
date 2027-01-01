@@ -38,6 +38,21 @@ export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
   }))
 }
 
+/** Names of everyone who ever worked here, also those who left, so old records keep their names. */
+export async function listNames(
+  ctx: Ctx,
+): Promise<{ id: string; name: string; nameAr: string | null; active: boolean }[]> {
+  const rows = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select(['id', 'name', 'nameAr', 'status', 'deletedAt'])
+    .orderBy('name')
+    .execute()
+  return rows.map(({ status, deletedAt, ...about }) => ({
+    ...about,
+    active: status === 'active' && !deletedAt,
+  }))
+}
+
 async function getUser(ctx: Ctx, id: string): Promise<User> {
   const [user] = await listUsers(ctx, id)
   if (!user) throw notFound('Person')

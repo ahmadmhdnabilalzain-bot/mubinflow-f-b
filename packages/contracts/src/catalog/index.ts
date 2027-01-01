@@ -105,7 +105,38 @@ export const SellableMenu = z.object({
 })
 export type SellableMenu = z.infer<typeof SellableMenu>
 
+/** A short list of everything on the menus, for pages of other modules that link to menu items. */
+export const IndexedItem = z.object({
+  id: Id,
+  brandId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  type: ItemType,
+  soldBy: SellableItem.shape.soldBy,
+  /** The usual price, without timed offers. */
+  priceFils: z.int(),
+  status: z.enum(['active', 'archived']),
+  sectionNames: z.array(z.string()),
+  options: z.array(
+    z.object({
+      id: Id,
+      groupName: z.string(),
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      priceFils: z.int(),
+    }),
+  ),
+})
+export type IndexedItem = z.infer<typeof IndexedItem>
+
 export const catalogApi = {
+  itemIndex: endpoint({
+    method: 'GET',
+    path: '/catalog/item-index',
+    summary: 'Every menu item with its options, for recipes, offers and reports',
+    access: 'session',
+    response: z.array(IndexedItem),
+  }),
   sellableMenu: endpoint({
     method: 'GET',
     path: '/catalog/sellable-menu',

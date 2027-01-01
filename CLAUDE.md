@@ -38,7 +38,7 @@ Several working copies on one machine: run `bash scripts/workspace.sh <number>` 
 | Screens                            | `apps/web/src/pages/<area>/<page>/{route.ts,page.tsx}`, found automatically. Reusable parts in `features`, `widgets`, `entities`                               |
 | Texts                              | `apps/web/src/shared/i18n/locales/<module>/{en,ar}.json`, found automatically                                                                                  |
 | Browser tests                      | `e2e/<module>.spec.ts`                                                                                                                                         |
-| Notes for the next person | `docs/modules/<module>.md`, one page: what it does, decisions, what is open |
+| Notes for the next person          | `docs/modules/<module>.md`, one page: what it does, decisions, what is open                                                                                    |
 
 Modules use each other only through `modules/<other>/index.ts` or events. Never query another module's tables, and add no foreign keys between modules.
 

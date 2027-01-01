@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
 import { Id } from '../shared/fields.ts'
 
 /** Public contract of the floor module: endpoints, schemas and types. */
@@ -18,3 +19,14 @@ export const FloorTable = z.object({
   combinesWith: z.array(Id),
 })
 export type FloorTable = z.infer<typeof FloorTable>
+
+export const floorApi = {
+  listTables: endpoint({
+    method: 'GET',
+    path: '/floor/tables',
+    summary: 'Tables in use in this branch',
+    access: 'session',
+    scope: 'branch',
+    response: z.array(FloorTable),
+  }),
+}

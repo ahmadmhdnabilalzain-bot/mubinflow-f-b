@@ -168,7 +168,7 @@ The lead session designs and reviews. Sub-sessions build the packages. Each gets
 | Stage | Packages (each is one sub-session) | At the end you can |
 |---|---|---|
 | **0. Foundation** (lead session) | Project skeleton, money and tax engine, database, logins and permissions, audit trail, design system, one finished example module for the others to copy | See the login and setup screens |
-| **1. Core** (6 in parallel) | Menu and dish library · Orders, tables and kitchen · Suppliers, stock and recipe costing · Guests, loyalty and reservations · Invoices, VAT, accounting and cash flow · Staff, payroll, licences and food safety | Run a sale from order to profit |
+| **1. Core** (8 in parallel) | Menu · Orders and kitchen · Tables and reservations · Guests and loyalty · Suppliers, stock and recipe costing · Invoices, VAT, accounting and cash flow · Staff and payroll · Licences and food safety | Run a sale from order to profit |
 | **2. Front line** (7 in parallel) | Till, payments and shifts · Table QR and online ordering · Phone calls, WhatsApp and bookings inbox · Bars and nightclubs · Printers, drawer, terminal and offline mode · Delivery apps and payout checks · Dashboards and alerts | Run a full evening in a demo venue |
 | **3. Ready to sell** | Setup wizard and imports · Your operator console · On-site installer, backup and updates · Security review, load test, Arabic and accessibility checks | Install it at a first customer |
 | **4. Pilot** | One or two real venues, running beside their current till first | Sell |
