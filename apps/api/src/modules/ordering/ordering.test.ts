@@ -1,4 +1,4 @@
-import { identityApi, type OrderGuest, orderingApi } from '@mubinflow/contracts'
+import { identityApi, type OrderGuest, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -39,7 +39,11 @@ beforeEach(async () => {
   )
 })
 
-const item = (menuItemId: string, qty = 1, extra: Record<string, unknown> = {}) => ({
+const item = (
+  menuItemId: string,
+  qty = 1,
+  extra: Omit<Partial<OrderLineRequest>, 'qty'> = {},
+): OrderLineRequest => ({
   menuItemId,
   qty: qty * 1_000,
   ...extra,
@@ -50,7 +54,7 @@ const open = (tableIds: string[], client: Client = waiter) =>
   client.call(orderingApi.openOrder, { body: { channel: 'waiter', tableIds } })
 const add = (
   orderId: string,
-  lines: ReturnType<typeof item>[],
+  lines: OrderLineRequest[],
   client: Client = waiter,
   send = true,
   holdCourses: number[] = [],
@@ -180,7 +184,7 @@ describe('sending to the kitchen', () => {
       ['Bar', [['Latte', 'Lunch set']]],
     ])
     const [sent] = await events('ordering.lines_sent', order.id)
-    expect((sent?.lines as { menuItemId: string }[]).map((l) => l.menuItemId)).toEqual([
+    expect(((sent?.lines ?? []) as { menuItemId: string }[]).map((l) => l.menuItemId)).toEqual([
       menu.items.lunch,
       menu.items.margherita,
       menu.items.latte,
@@ -636,7 +640,7 @@ describe('moving people and food', () => {
 })
 
 describe('orders from a guest’s phone', () => {
-  const guestOrder = (lines: ReturnType<typeof item>[], tableId = tables.T5) =>
+  const guestOrder = (lines: OrderLineRequest[], tableId = tables.T5) =>
     t.as(company, (ctx) => placeGuestOrder(ctx, { tableId, lines }))
 
   it('joins the table’s order and goes straight to the kitchen', async () => {
