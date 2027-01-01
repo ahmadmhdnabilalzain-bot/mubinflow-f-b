@@ -1,10 +1,12 @@
-import { catalogApi } from '@mubinflow/contracts'
 import type { AppModule } from '../../platform/module.ts'
-import { itemIndex } from './application/item-index.ts'
-import { sellableMenu } from './application/sellable-menu.ts'
+import { on } from '../../platform/module.ts'
+import { endExpired, noteStock } from './application/availability.ts'
+import { catalogRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from catalog. */
+export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
 export { itemIndex } from './application/item-index.ts'
+export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,
@@ -16,8 +18,14 @@ export type { LineRequest } from './domain/selection.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',
-  routes(implement) {
-    implement(catalogApi.itemIndex, itemIndex)
-    implement(catalogApi.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
-  },
+  routes: catalogRoutes,
+  handlers: [
+    on('stock.depleted', 'catalog.sold_out_without_stock', (ctx, payload, event) =>
+      noteStock(ctx, payload, true, event.occurredAt),
+    ),
+    on('stock.replenished', 'catalog.back_with_stock', (ctx, payload, event) =>
+      noteStock(ctx, payload, false, event.occurredAt),
+    ),
+  ],
+  schedules: [{ name: 'catalog.sold_out_ends', every: { minutes: 5 }, each: 'branch', run: endExpired }],
 }
