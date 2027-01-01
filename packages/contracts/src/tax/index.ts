@@ -129,6 +129,11 @@ export const InvoiceDocument = Sale.omit({ lines: true, roundingFils: true }).ex
   issuedAt: IsoDateTime,
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
+  /**
+   * Set when this invoice takes the place of one that was credited to correct the buyer. No new goods were sold:
+   * stock must not be deducted again.
+   */
+  replacesInvoiceId: Id.nullish(),
 })
 export type InvoiceDocument = z.infer<typeof InvoiceDocument>
 
@@ -149,3 +154,21 @@ export const CreditNoteDocument = z.object({
   totals: InvoiceTotals,
 })
 export type CreditNoteDocument = z.infer<typeof CreditNoteDocument>
+
+/** What to credit. Leave lines out to credit everything that is left. */
+export const CreditNoteInput = z.object({
+  invoiceId: Id,
+  reason: z.string().trim().min(2).max(300),
+  lines: z
+    .array(
+      z.object({
+        /** The invoice line's lineId. */
+        lineId: Id,
+        /** Thousandths, like the invoice. Leave out for all that is left of the line. */
+        qty: z.int().positive().nullish(),
+      }),
+    )
+    .min(1)
+    .nullish(),
+})
+export type CreditNoteInput = z.infer<typeof CreditNoteInput>

@@ -690,6 +690,8 @@ export interface TaxInvoice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  replacesInvoiceId: string | null
+  supplyDate: string | null
 }
 
 export interface TaxInvoiceLine {
@@ -724,6 +726,19 @@ export interface TaxNumberSeries {
   companyId: string
   branchId: string
   prefix: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxPrintLog {
+  id: string
+  companyId: string
+  branchId: string
+  documentId: string
+  printedAt: string
+  staffId: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -776,4 +791,5 @@ export interface DB {
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries
+  'tax.printLog': TaxPrintLog
 }
