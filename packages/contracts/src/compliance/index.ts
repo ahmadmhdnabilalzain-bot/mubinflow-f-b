@@ -12,6 +12,8 @@ export const ItemState = z.enum(['valid', 'due_soon', 'expired', 'missing'])
 export type ItemState = z.infer<typeof ItemState>
 export const Holder = z.enum(['branch', 'staff', 'vehicle', 'event'])
 
+const RenewalStepKey = z.enum(['documents', 'apply', 'pay', 'upload'])
+
 export const ComplianceItem = z.object({
   id: Id,
   branchId: Id,
@@ -60,7 +62,7 @@ export const ItemDetail = ComplianceItem.extend({
   ),
   steps: z.array(
     z.object({
-      key: z.string(),
+      key: RenewalStepKey,
       name: Text,
       done: z.boolean(),
       doneByName: z.string().nullable(),
@@ -131,6 +133,7 @@ export const Addable = z.object({
   holder: Holder,
   authority: Text,
 })
+export type Addable = z.infer<typeof Addable>
 
 // ----- Food safety checks -----
 
@@ -274,6 +277,8 @@ export const Today = z.object({
   ),
   equipment: z.array(z.object({ id: Id, kind: EquipmentKindKey, name: z.string() })),
   limits: z.record(z.string(), Limits),
+  /** Name of every check, and whether it reads a temperature or a yes or no. */
+  kinds: z.record(z.string(), z.object({ name: Text, reads: z.enum(['temperature', 'pass', 'cooling']) })),
   actions: z.record(z.string(), z.array(Text)),
 })
 export type Today = z.infer<typeof Today>
@@ -286,6 +291,7 @@ const Period = z.object({
 })
 
 export const Records = z.object({ entries: z.array(LogEntry), missed: z.array(MissedCheck) })
+export type Records = z.infer<typeof Records>
 
 export const Equipment = z.object({
   id: Id,
@@ -735,7 +741,7 @@ export const complianceApi = {
     access: Manage,
     ...branch,
     params: IdParams,
-    body: z.object({ step: z.enum(['documents', 'apply', 'pay', 'upload']), done: z.boolean() }),
+    body: z.object({ step: RenewalStepKey, done: z.boolean() }),
     response: Ok,
   }),
 

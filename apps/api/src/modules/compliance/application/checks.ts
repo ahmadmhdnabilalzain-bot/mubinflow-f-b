@@ -235,6 +235,9 @@ export async function todayView(ctx: Ctx): Promise<Today> {
   return {
     ...state,
     equipment,
+    kinds: Object.fromEntries(
+      CHECK_KINDS.map((kind) => [kind, { name: CHECK_RULES[kind].name, reads: CHECK_RULES[kind].reads }]),
+    ),
     limits: Object.fromEntries(
       CHECK_KINDS.map((kind) => [kind, limitsFor(kind, branch.emirate, ownOnes[kind])]),
     ),
@@ -262,7 +265,7 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
   let dueAt = original?.dueAt ?? null
   let equipmentId = original ? original.equipmentId : (input.equipmentId ?? null)
   let day = original?.businessDay ?? businessDay(ctx.now, branch.closingHour)
-  let subject = input.subject ?? original?.subject ?? null
+  let subject = input.subject || original?.subject || null
 
   if (!original && planId) {
     const plan = await plansOf(ctx, branch.id).where('id', '=', planId).executeTakeFirst()
