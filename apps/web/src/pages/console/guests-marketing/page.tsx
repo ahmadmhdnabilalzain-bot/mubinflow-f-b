@@ -13,7 +13,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { call, useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { saveSheet } from '@/shared/lib/spreadsheet'
 import {
@@ -183,6 +183,7 @@ function SegmentDialog({ onClose }: { onClose: () => void }) {
   const t = useT('guests')
   const errorText = useErrorText('guests')
   const { me } = useSession()
+  const localName = useLocalName()
   const [name, setName] = useState('')
   const [rules, setRules] = useState([
     {
@@ -289,7 +290,7 @@ function SegmentDialog({ onClose }: { onClose: () => void }) {
                           { value: 'en', label: 'English' },
                           { value: 'ar', label: 'العربية' },
                         ]
-                      : me.branches.map((b) => ({ value: b.id, label: b.name }))
+                      : me.branches.map((b) => ({ value: b.id, label: localName(b) }))
                 }
               />
             ) : (
