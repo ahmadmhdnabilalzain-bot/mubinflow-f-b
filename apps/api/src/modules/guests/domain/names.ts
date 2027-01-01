@@ -80,10 +80,13 @@ export function skeleton(word: string): string {
   return text.replace(/h$/, '').replace(/(.)\1+/g, '$1')
 }
 
+/** "المنصوري" and "Almansoori" are also found as "منصوري" and "Mansoori". */
+const withoutArticle = (word: string) => /^(ال|al|el)(?=\p{L}{3})/u.exec(word)?.[0].length ?? 0
+
 /** The skeletons of every word, and of the whole name without spaces, for "Abdullah" and "عبد الله". */
 export function nameSkeletons(name: string): string[] {
   const words = normaliseText(name).split(' ').filter(Boolean)
-  const parts = words.map(skeleton)
+  const parts = words.flatMap((w) => [skeleton(w), skeleton(w.slice(withoutArticle(w)))])
   if (words.length > 1) parts.push(skeleton(words.join('')))
   return [...new Set(parts.filter((p) => p.length >= 2))]
 }
@@ -144,7 +147,7 @@ export function planSearch(query: string): SearchPlan {
     .filter(Boolean)
     .slice(0, 5)
     .map((text) => {
-      const s = skeleton(text)
+      const s = skeleton(text.slice(withoutArticle(text)))
       return { text, skeleton: s.length >= 2 && text.length >= 3 ? s : null }
     })
   return words.length ? { kind: 'words', words } : { kind: 'empty' }

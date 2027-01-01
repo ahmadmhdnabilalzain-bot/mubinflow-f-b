@@ -22,6 +22,13 @@ describe('names in either script', () => {
     expect(nameSkeletons('عبد الله')).toContain(skeleton('Abdullah'))
   })
 
+  it('finds a family name with or without the article', () => {
+    for (const written of ['المنصوري', 'Al Mansoori', 'Almansoori']) {
+      expect(nameSkeletons(written)).toContain(skeleton('Mansoori'))
+    }
+    expect(planSearch('المنصوري')).toMatchObject({ words: [{ skeleton: skeleton('Mansoori') }] })
+  })
+
   it('does not call different names the same', () => {
     expect(nameKey('Khalid Saeed')).not.toBe(nameKey('Khalid Salem'))
     expect(nameKey('Ali')).toBe('')
