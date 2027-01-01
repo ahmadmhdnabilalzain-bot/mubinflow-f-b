@@ -22,6 +22,7 @@ export {
   Toggle,
 } from './field.tsx'
 export { ImageUpload } from './image-upload.tsx'
+export { ImportDialog, type ImportField } from './import-dialog.tsx'
 export { Badge, Card, PageHeader, Stat } from './layout.tsx'
 export { PinPad } from './pin-pad.tsx'
 export { type Column, Table } from './table.tsx'
