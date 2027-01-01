@@ -233,6 +233,33 @@ export interface FloorDiningTable {
   rowNode: string | null
 }
 
+export interface FloorSection {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  tableIds: Generated<string[]>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface FloorSectionAssignment {
+  id: string
+  companyId: string
+  branchId: string
+  sectionId: string
+  day: string
+  shift: 'morning' | 'afternoon' | 'evening'
+  userId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityAppUser {
   id: string
   companyId: string
@@ -598,6 +625,78 @@ export interface PlatformTableRegistry {
   appendOnly: boolean
 }
 
+export interface ReservationsOccupancy {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  tableIds: Generated<string[]>
+  covers: number | null
+  openedAt: string
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ReservationsPublicAttempt {
+  id: Generated<string>
+  subject: string
+  at: string
+}
+
+export interface ReservationsReservation {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  startsAt: string
+  durationMinutes: number
+  partySize: number
+  tableIds: Generated<string[]>
+  status: 'waiting' | 'ready' | 'booked' | 'arrived' | 'seated' | 'left' | 'cancelled' | 'no_show'
+  source: 'staff' | 'phone' | 'whatsapp' | 'web' | 'walk_in' | 'partner'
+  name: string
+  phone: string | null
+  language: Generated<'en' | 'ar'>
+  guestId: string | null
+  notes: string | null
+  occasion: 'birthday' | 'anniversary' | 'business' | 'other' | null
+  highChairs: Generated<number>
+  seating: Generated<'any' | 'indoor' | 'outdoor'>
+  smoking: Generated<boolean>
+  marketingConsent: Generated<boolean>
+  depositFils: Generated<number>
+  noShowFeeFils: Generated<number>
+  overbooked: Generated<boolean>
+  lateMinutes: number | null
+  quotedMinutes: number | null
+  remindedHours: Generated<number[]>
+  requestKey: string | null
+  orderId: string | null
+  cancelReason: string | null
+  arrivedAt: string | null
+  seatedAt: string | null
+  leftAt: string | null
+  cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ReservationsRules {
+  id: string
+  companyId: string
+  branchId: string
+  rules: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxCreditNote {
   id: string
   companyId: string
@@ -744,6 +843,8 @@ export interface DB {
   'catalog.sectionItem': CatalogSectionItem
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
+  'floor.section': FloorSection
+  'floor.sectionAssignment': FloorSectionAssignment
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
@@ -770,6 +871,10 @@ export interface DB {
   'platform.syncConflict': PlatformSyncConflict
   'platform.syncPeer': PlatformSyncPeer
   'platform.tableRegistry': PlatformTableRegistry
+  'reservations.occupancy': ReservationsOccupancy
+  'reservations.publicAttempt': ReservationsPublicAttempt
+  'reservations.reservation': ReservationsReservation
+  'reservations.rules': ReservationsRules
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine
   'tax.feeProfile': TaxFeeProfile

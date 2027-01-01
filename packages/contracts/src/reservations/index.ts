@@ -1,2 +1,475 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Language, Name, Ok, PositiveFils } from '../shared/fields.ts'
+
 /** Public contract of the reservations module: endpoints, schemas and types. */
-export {}
+
+export const ReservationStatus = z.enum([
+  /** On the waiting list. */
+  'waiting',
+  /** On the waiting list, told that the table is ready. */
+  'ready',
+  'booked',
+  /** At the door. */
+  'arrived',
+  'seated',
+  'left',
+  'cancelled',
+  'no_show',
+])
+export type ReservationStatus = z.infer<typeof ReservationStatus>
+export const ReservationSource = z.enum(['staff', 'phone', 'whatsapp', 'web', 'walk_in', 'partner'])
+export type ReservationSource = z.infer<typeof ReservationSource>
+export const Occasion = z.enum(['birthday', 'anniversary', 'business', 'other'])
+export type Occasion = z.infer<typeof Occasion>
+export const SeatingWish = z.enum(['any', 'indoor', 'outdoor'])
+export type SeatingWish = z.infer<typeof SeatingWish>
+
+const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time such as 19:30')
+const Party = z.int().min(1).max(500)
+const Minutes = z.int().min(15).max(720)
+/** Digits with an optional leading plus. Spaces and dashes are dropped. */
+export const Phone = z
+  .string()
+  .transform((s) => s.replace(/[\s\-().]/g, ''))
+  .pipe(z.string().regex(/^\+?\d{7,15}$/, 'A phone number'))
+
+/**
+ * When tables can be booked. Times are UAE time. "to" is the last time a party can arrive;
+ * a "to" before "from" runs past midnight, and the same "from" and "to" is one sitting, such as iftar.
+ */
+export const MealPeriod = z.object({
+  name: Name,
+  nameAr: z.string().trim().max(120).default(''),
+  /** 0 is Sunday. Empty means every day. */
+  days: z.array(z.int().min(0).max(6)).default([]),
+  from: Hhmm,
+  to: Hhmm,
+  /** Every table of this sitting is kept this long, whatever the party size. */
+  stayMinutes: Minutes.nullable().default(null),
+})
+export type MealPeriod = z.infer<typeof MealPeriod>
+
+/** Dates with their own sittings, such as Ramadan. They replace the normal ones. */
+export const SpecialDays = z
+  .object({
+    name: Name,
+    nameAr: z.string().trim().max(120).default(''),
+    from: IsoDate,
+    to: IsoDate,
+    periods: z.array(MealPeriod).min(1).max(8),
+  })
+  .refine((d) => d.to >= d.from, { path: ['to'], message: 'The last day comes before the first' })
+export type SpecialDays = z.infer<typeof SpecialDays>
+
+export const DepositRule = z.object({
+  /** Applies to parties of this size and larger. The rule with the largest size that fits wins. */
+  minParty: Party,
+  depositPerGuestFils: PositiveFils,
+  noShowFeePerGuestFils: PositiveFils,
+  /** Cancelling later than this many hours before also counts for the fee. */
+  lateCancelHours: z.int().min(0).max(240).default(24),
+})
+export type DepositRule = z.infer<typeof DepositRule>
+
+export const BookingRules = z.object({
+  /** Guests can book on the public page. */
+  online: z.boolean().default(false),
+  periods: z
+    .array(MealPeriod)
+    .max(12)
+    .default([
+      { name: 'All day', nameAr: 'طوال اليوم', days: [], from: '12:00', to: '22:00', stayMinutes: null },
+    ]),
+  slotMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]).default(30),
+  /** How long a table is kept, by party size. The first line that covers the party applies. */
+  stays: z
+    .array(z.object({ upTo: Party, minutes: Minutes }))
+    .min(1)
+    .max(10)
+    .default([
+      { upTo: 2, minutes: 90 },
+      { upTo: 4, minutes: 105 },
+      { upTo: 6, minutes: 120 },
+      { upTo: 500, minutes: 150 },
+    ]),
+  /** Most guests who may arrive in the same quarter hour. Null means no limit. */
+  coversPerQuarterHour: z.int().min(1).max(1000).nullable().default(null),
+  onlineMinParty: Party.default(1),
+  onlineMaxParty: Party.default(10),
+  /** How long before arrival a guest can still book, change or cancel online. */
+  noticeMinutes: z.int().min(0).max(10_080).default(60),
+  maxDaysAhead: z.int().min(1).max(365).default(60),
+  closedDates: z.array(IsoDate).max(200).default([]),
+  specialDays: z.array(SpecialDays).max(30).default([]),
+  /** Reminders become due this many hours before arrival. */
+  reminderHours: z.array(z.int().min(1).max(168)).max(4).default([24, 3]),
+  /** After this many minutes a party that has not come is shown as late. */
+  graceMinutes: z.int().min(0).max(120).default(15),
+  deposits: z.array(DepositRule).max(10).default([]),
+})
+export type BookingRules = z.infer<typeof BookingRules>
+
+export const Reservation = z.object({
+  id: Id,
+  businessDay: IsoDate,
+  at: IsoDateTime,
+  durationMinutes: z.int(),
+  partySize: z.int(),
+  tableIds: z.array(Id),
+  status: ReservationStatus,
+  source: ReservationSource,
+  name: z.string(),
+  phone: z.string().nullable(),
+  language: Language,
+  guestId: Id.nullable(),
+  notes: z.string().nullable(),
+  occasion: Occasion.nullable(),
+  highChairs: z.int(),
+  seating: SeatingWish,
+  smoking: z.boolean(),
+  marketingConsent: z.boolean(),
+  depositFils: z.int(),
+  noShowFeeFils: z.int(),
+  overbooked: z.boolean(),
+  lateMinutes: z.int().nullable(),
+  /** What the waiting guest was told, in minutes. */
+  quotedMinutes: z.int().nullable(),
+  cancelReason: z.string().nullable(),
+  createdAt: IsoDateTime,
+  arrivedAt: IsoDateTime.nullable(),
+  seatedAt: IsoDateTime.nullable(),
+  leftAt: IsoDateTime.nullable(),
+})
+export type Reservation = z.infer<typeof Reservation>
+
+const Details = {
+  notes: z.string().trim().max(500).nullish(),
+  occasion: Occasion.nullish(),
+  highChairs: z.int().min(0).max(20).default(0),
+  seating: SeatingWish.default('any'),
+  smoking: z.boolean().default(false),
+  language: Language.default('en'),
+  marketingConsent: z.boolean().default(false),
+}
+
+export const BookInput = z.object({
+  date: IsoDate,
+  time: Hhmm,
+  partySize: Party,
+  name: Name,
+  phone: Phone.nullish(),
+  source: ReservationSource.exclude(['walk_in']).default('phone'),
+  /** Leave out to have the best free tables chosen. */
+  tableIds: z.array(Id).max(10).optional(),
+  ...Details,
+})
+export type BookInput = z.infer<typeof BookInput>
+
+export const ChangeInput = z.object({
+  date: IsoDate.optional(),
+  time: Hhmm.optional(),
+  partySize: Party.optional(),
+  name: Name.optional(),
+  phone: Phone.nullish(),
+  tableIds: z.array(Id).max(10).optional(),
+  durationMinutes: Minutes.optional(),
+  notes: z.string().trim().max(500).nullish(),
+  occasion: Occasion.nullish(),
+  highChairs: z.int().min(0).max(20).optional(),
+})
+export type ChangeInput = z.infer<typeof ChangeInput>
+
+export const OverbookInput = z.union([
+  z.object({ reservationId: Id, change: ChangeInput }),
+  z.object({ book: BookInput }),
+])
+
+export const PartyInput = z.object({
+  partySize: Party,
+  name: z.string().trim().max(120).nullish(),
+  phone: Phone.nullish(),
+  tableIds: z.array(Id).max(10).optional(),
+  ...Details,
+})
+export type PartyInput = z.infer<typeof PartyInput>
+export const WaitlistInput = PartyInput.extend({ name: Name, phone: Phone })
+export type WaitlistInput = z.infer<typeof WaitlistInput>
+
+export const StatusAction = z.enum([
+  'arrive',
+  'seat',
+  'late',
+  'no_show',
+  'cancel',
+  /** The party has gone and the table is free. */
+  'finish',
+  /** Tell a waiting party their table is ready. */
+  'ready',
+  /** Undo a cancellation or a no-show marked by mistake. */
+  'restore',
+])
+export type StatusAction = z.infer<typeof StatusAction>
+
+export const Slot = z.object({
+  time: z.string(),
+  at: IsoDateTime,
+  period: z.string(),
+  periodAr: z.string(),
+  free: z.boolean(),
+})
+export type Slot = z.infer<typeof Slot>
+
+export const HostDay = z.object({
+  date: IsoDate,
+  today: IsoDate,
+  now: IsoDateTime,
+  graceMinutes: z.int(),
+  reservations: z.array(Reservation),
+  /** Tables in use right now, by a party on this list or by an order, and when each should be free. */
+  occupied: z.array(z.object({ tableId: Id, freeAt: IsoDateTime, reservationId: Id.nullable() })),
+})
+export type HostDay = z.infer<typeof HostDay>
+
+export const WaitQuote = z.object({
+  /** Null when no table is likely within the next four hours. */
+  minutes: z.int().nullable(),
+  ahead: z.int(),
+})
+
+export const ReportRow = z.object({
+  bookings: z.int(),
+  covers: z.int(),
+  noShows: z.int(),
+  cancelled: z.int(),
+})
+export const ReservationReport = z.object({
+  total: ReportRow,
+  /** Share of parties that were expected and never came, in basis points. */
+  noShowRateBp: z.int(),
+  bySource: z.array(ReportRow.extend({ source: ReservationSource })),
+  reservations: z.array(Reservation),
+})
+export type ReservationReport = z.infer<typeof ReservationReport>
+
+export const BookingVenue = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  branchName: z.string(),
+  branchNameAr: z.string().nullable(),
+  address: z.string().nullable(),
+  addressAr: z.string().nullable(),
+  phone: z.string().nullable(),
+  online: z.boolean(),
+  minParty: z.int(),
+  maxParty: z.int(),
+  firstDate: IsoDate,
+  lastDate: IsoDate,
+})
+export type BookingVenue = z.infer<typeof BookingVenue>
+
+/** What a guest sees of their own booking, through their private link. */
+export const GuestBooking = z.object({
+  branchId: Id,
+  at: IsoDateTime,
+  partySize: z.int(),
+  name: z.string(),
+  status: ReservationStatus,
+  /** False once it is too close to the time, or the booking is over. */
+  canChange: z.boolean(),
+  depositFils: z.int(),
+  noShowFeeFils: z.int(),
+})
+export type GuestBooking = z.infer<typeof GuestBooking>
+
+export const OnlineBookInput = z.object({
+  date: IsoDate,
+  time: Hhmm,
+  partySize: Party,
+  name: Name,
+  phone: Phone,
+  language: Language,
+  marketingConsent: z.boolean().default(false),
+  /** Made up by the page, so that tapping twice books once. */
+  requestKey: z.uuid(),
+})
+
+const BranchParams = z.object({ branchId: Id })
+const TokenParams = z.object({ token: z.string().min(20).max(200) })
+const Day = z.object({ date: IsoDate, partySize: z.coerce.number().int().min(1).max(500) })
+
+export const reservationsApi = {
+  day: endpoint({
+    method: 'GET',
+    path: '/reservations/day',
+    summary: 'Everything the host needs for one day',
+    access: 'reservations.view',
+    scope: 'branch',
+    query: z.object({ date: IsoDate.optional() }),
+    response: HostDay,
+  }),
+  availability: endpoint({
+    method: 'GET',
+    path: '/reservations/availability',
+    summary: 'Times of a day and whether a party of this size fits',
+    access: 'reservations.view',
+    scope: 'branch',
+    query: Day.extend({
+      seating: SeatingWish.default('any'),
+      smoking: z.enum(['true', 'false']).default('false'),
+      /** The booking being moved, so it does not block itself. */
+      ignore: Id.optional(),
+    }),
+    response: z.array(Slot),
+  }),
+  waitQuote: endpoint({
+    method: 'GET',
+    path: '/reservations/wait',
+    summary: 'How long a walk-in party would wait',
+    access: 'reservations.view',
+    scope: 'branch',
+    query: z.object({ partySize: z.coerce.number().int().min(1).max(500) }),
+    response: WaitQuote,
+  }),
+  book: endpoint({
+    method: 'POST',
+    path: '/reservations',
+    summary: 'Book a table',
+    access: 'reservations.manage',
+    scope: 'branch',
+    body: BookInput,
+    response: Reservation,
+  }),
+  overbook: endpoint({
+    method: 'POST',
+    path: '/reservations/overbook',
+    summary: 'Book or move although the tables or the pace do not allow it',
+    access: 'reservations.overbook',
+    approval: true,
+    scope: 'branch',
+    body: OverbookInput,
+    response: Reservation,
+  }),
+  change: endpoint({
+    method: 'PUT',
+    path: '/reservations/:id',
+    summary: 'Change or move a reservation',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: ChangeInput,
+    response: Reservation,
+  }),
+  setStatus: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/status',
+    summary: 'Arrived, seated, late, no-show, cancelled or gone',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      action: StatusAction,
+      tableIds: z.array(Id).max(10).optional(),
+      lateMinutes: z.int().min(5).max(240).optional(),
+      reason: z.string().trim().max(200).optional(),
+    }),
+    response: Reservation,
+  }),
+  walkIn: endpoint({
+    method: 'POST',
+    path: '/reservations/walk-ins',
+    summary: 'Seat a party that came without booking',
+    access: 'reservations.manage',
+    scope: 'branch',
+    body: PartyInput,
+    response: Reservation,
+  }),
+  addToWaitlist: endpoint({
+    method: 'POST',
+    path: '/reservations/waitlist',
+    summary: 'Put a party on the waiting list',
+    access: 'reservations.manage',
+    scope: 'branch',
+    body: WaitlistInput,
+    response: Reservation,
+  }),
+  getRules: endpoint({
+    method: 'GET',
+    path: '/reservations/rules',
+    summary: 'Booking rules of this branch and the address of its booking page',
+    access: 'reservations.view',
+    scope: 'branch',
+    response: z.object({ rules: BookingRules, bookingUrl: z.string() }),
+  }),
+  saveRules: endpoint({
+    method: 'PUT',
+    path: '/reservations/rules',
+    summary: 'Change the booking rules',
+    access: 'reservations.settings',
+    scope: 'branch',
+    body: BookingRules,
+    response: Ok,
+  }),
+  report: endpoint({
+    method: 'GET',
+    path: '/reservations/report',
+    summary: 'Bookings, covers, no-shows and sources between two dates',
+    access: 'reservations.view_report',
+    scope: 'branch',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: ReservationReport,
+  }),
+
+  venue: endpoint({
+    method: 'GET',
+    path: '/reservations/public/:branchId',
+    summary: 'The restaurant behind a booking page',
+    access: 'public',
+    params: BranchParams,
+    response: BookingVenue,
+  }),
+  onlineTimes: endpoint({
+    method: 'GET',
+    path: '/reservations/public/:branchId/times',
+    summary: 'Free times a guest can book',
+    access: 'public',
+    params: BranchParams,
+    query: Day.extend({ token: z.string().max(200).optional() }),
+    response: z.array(z.object({ time: z.string(), at: IsoDateTime })),
+  }),
+  onlineBook: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId',
+    summary: 'A guest books a table',
+    access: 'public',
+    secret: true,
+    params: BranchParams,
+    body: OnlineBookInput,
+    response: z.object({ token: z.string(), booking: GuestBooking }),
+  }),
+  myBooking: endpoint({
+    method: 'GET',
+    path: '/reservations/manage/:token',
+    summary: 'A guest looks at their booking',
+    access: 'public',
+    params: TokenParams,
+    response: GuestBooking,
+  }),
+  myChange: endpoint({
+    method: 'PUT',
+    path: '/reservations/manage/:token',
+    summary: 'A guest moves their booking',
+    access: 'public',
+    params: TokenParams,
+    body: z.object({ date: IsoDate, time: Hhmm, partySize: Party }),
+    response: GuestBooking,
+  }),
+  myCancel: endpoint({
+    method: 'POST',
+    path: '/reservations/manage/:token/cancel',
+    summary: 'A guest cancels their booking',
+    access: 'public',
+    params: TokenParams,
+    response: GuestBooking,
+  }),
+}

@@ -1,13 +1,8 @@
-import { floorApi } from '@mubinflow/contracts'
 import type { AppModule } from '../../platform/module.ts'
-import { listTables } from './application/tables.ts'
+import { floorRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from floor. */
-export { listTables } from './application/tables.ts'
+export { type QrTable, tableByQrToken } from './application/qr.ts'
+export { getFloorPlan, listTables } from './application/tables.ts'
 
-export const floorModule: AppModule = {
-  name: 'floor',
-  routes(implement) {
-    implement(floorApi.listTables, listTables)
-  },
-}
+export const floorModule: AppModule = { name: 'floor', routes: floorRoutes }
