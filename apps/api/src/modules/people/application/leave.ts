@@ -155,7 +155,11 @@ export async function requestLeave(ctx: Ctx, input: LeaveInput) {
   await ctx.lock(`people.leave:${me.id}`)
   if (input.kind === 'annual') {
     const [balance] = await balances(ctx, [me])
-    if (balance && leaveDays(input).length * 1000 > balance.annualMilli) {
+    // What is already waiting for an answer is spoken for.
+    const waiting = (await requests(ctx, [me]))
+      .filter((r) => r.kind === 'annual' && r.status === 'requested')
+      .reduce((sum, r) => sum + r.days, 0)
+    if (balance && (leaveDays(input).length + waiting) * 1000 > balance.annualMilli) {
       throw invalid('not_enough_leave', 'You do not have that many days of annual leave')
     }
   }

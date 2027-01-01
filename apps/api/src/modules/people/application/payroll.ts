@@ -46,6 +46,7 @@ import {
   calendar,
   myStaff,
   punches,
+  refuseOwn,
   requireEverywhere,
   requireStaff,
   staffFor,
@@ -504,10 +505,16 @@ export async function getPayroll(ctx: Ctx, id: string): Promise<Payroll> {
 export async function approvePayroll(ctx: Ctx, id: string, seenNetFils: number) {
   requireEverywhere(ctx, 'people.approve_payroll')
   await lockPayroll(ctx)
-  const row = await payrollRow(ctx, id, true)
-  if (row.status !== 'draft') throw conflict('month_closed', 'This month is already approved')
+  const { status, month } = await payrollRow(ctx, id, true)
+  if (status !== 'draft') throw conflict('month_closed', 'This month is already approved')
+  // Worked out again, so that nothing added after the draft is left out for good.
+  await preparePayroll(ctx, month)
+  const row = await payrollRow(ctx, id)
   if (row.netFils !== seenNetFils) {
-    throw conflict('payroll_changed', 'The draft changed since you opened it. Look at it again.')
+    throw conflict(
+      'payroll_changed',
+      'Something changed since this draft was worked out. Work it out again and check it.',
+    )
   }
   const lines = await ctx.tx
     .selectFrom('people.payrollLine')
@@ -729,6 +736,7 @@ export async function listAdjustments(ctx: Ctx, month: string): Promise<Adjustme
 export async function addAdjustment(ctx: Ctx, input: AdjustmentInput) {
   requireEverywhere(ctx, 'people.run_payroll')
   const staff = await requireStaff(ctx, input.staffId, 'people.run_payroll')
+  refuseOwn(ctx, staff)
   await openMonth(ctx, input.month)
   await ctx.tx
     .insertInto('people.adjustment')
@@ -783,6 +791,7 @@ export async function listAdvances(ctx: Ctx): Promise<Advance[]> {
 
 export async function giveAdvance(ctx: Ctx, input: AdvanceInput) {
   const staff = await requireStaff(ctx, input.staffId, 'people.manage_pay')
+  refuseOwn(ctx, staff)
   await lockPayroll(ctx)
   if (input.paidOn > localDate(ctx.now)) throw invalid('date_ahead', 'This date has not come yet')
   if (staff.endDate && staff.endDate < input.paidOn)

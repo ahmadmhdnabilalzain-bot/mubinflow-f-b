@@ -15,7 +15,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listBranches, listNames } from '../../identity/index.ts'
 import { toStaff } from '../infrastructure/mappers.ts'
-import { branchesWith, reaches, requireStaff, staffFor } from './common.ts'
+import { branchesWith, reaches, refuseOwn, requireStaff, staffFor } from './common.ts'
 
 const documents = (ctx: Ctx) =>
   ctx.tx.selectFrom('people.document').where('removedAt', 'is', null).orderBy('expiresOn')
@@ -67,7 +67,11 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
   const before = await ctx.tx.selectFrom('people.staff').selectAll().where('id', '=', id).executeTakeFirst()
   const allowed = branchesWith(ctx, 'people.manage_staff')
   if (before && !reaches(allowed, before)) throw notFound('Staff member')
-  const branchIds = [...new Set([...input.branchIds, ...(input.homeBranchId ? [input.homeBranchId] : [])])]
+  // Branches the person saving does not manage stay as they were.
+  const outside = allowed ? (before?.branchIds ?? []).filter((b) => !allowed.has(b)) : []
+  const branchIds = [
+    ...new Set([...input.branchIds, ...outside, ...(input.homeBranchId ? [input.homeBranchId] : [])]),
+  ]
   const known = new Set((await listBranches(ctx)).map((b) => b.id))
   if (branchIds.some((b) => !known.has(b))) throw notFound('Branch')
   if (
@@ -75,6 +79,16 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
     (branchIds.length === 0 || branchIds.some((b) => !allowed.has(b) && !before?.branchIds.includes(b)))
   ) {
     throw invalid('branch_not_yours', 'You can only add staff to branches you manage')
+  }
+  // Nobody gives themselves someone's payslips or a bigger share.
+  const me = ctx.actor.id
+  const owner = ctx.actor.everywhere.has('identity.manage_company')
+  const takesOver = !!before && input.userId === me && before.userId !== me
+  const ownShare =
+    before?.userId === me &&
+    (before.tipPoints !== input.tipPoints || before.commissionBp !== input.commissionBp)
+  if (!owner && (takesOver || ownShare)) {
+    throw invalid('own_request', 'Someone else has to change this on your own file')
   }
   if (input.userId) {
     if (!(await listNames(ctx)).some((n) => n.id === input.userId)) throw notFound('Person')
@@ -147,6 +161,7 @@ export async function openSensitive(ctx: Ctx, id: string): Promise<Sensitive> {
 
 export async function addPay(ctx: Ctx, staffId: string, input: PayInput) {
   const staff = await requireStaff(ctx, staffId, 'people.manage_pay')
+  refuseOwn(ctx, staff)
   await ctx.lock('people.payroll')
   const closed = await ctx.tx
     .selectFrom('people.payroll')

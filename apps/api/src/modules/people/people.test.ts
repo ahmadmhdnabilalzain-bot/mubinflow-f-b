@@ -122,6 +122,48 @@ describe('staff files', () => {
     })
   })
 
+  it('keeps people from giving themselves pay or somebody else’s file', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const other = await hire(company)
+    const manager = await t.person(company, 'manager')
+    await expect(
+      manager.call(peopleApi.saveStaff, {
+        params: { id: other },
+        body: staffInput(company.branchId, { userId: manager.userId }),
+      }),
+    ).rejects.toMatchObject({ code: 'own_request' })
+    const accountant = await t.person(company, 'accountant')
+    const own = await hire(company, { name: 'Acc', userId: accountant.userId })
+    await expect(
+      accountant.call(peopleApi.addPay, {
+        params: { id: own },
+        body: { fromDate: '2027-02-01', basicFils: 9_000_000 },
+      }),
+    ).rejects.toMatchObject({ code: 'own_request' })
+    await expect(
+      accountant.call(peopleApi.addAdjustment, {
+        body: { staffId: own, month: '2027-01', kind: 'bonus', amountFils: 100_000, note: 'for me' },
+      }),
+    ).rejects.toMatchObject({ code: 'own_request' })
+  })
+
+  it('does not approve a draft that has fallen behind', async () => {
+    t.clock.set('2027-01-31T08:00:00Z')
+    const company = await t.company()
+    const id = await hire(company)
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-01' } })
+    await company.owner.call(peopleApi.addAdjustment, {
+      body: { staffId: id, month: '2027-01', kind: 'bonus', amountFils: 5_000, note: 'after the draft' },
+    })
+    await expect(
+      company.owner.call(peopleApi.approvePayroll, {
+        params: { id: draft.id },
+        body: { netFils: draft.netFils },
+      }),
+    ).rejects.toMatchObject({ code: 'payroll_changed' })
+  })
+
   it('reminds about a document once at each step', async () => {
     t.clock.set('2027-01-04T08:00:00Z')
     const company = await t.company()

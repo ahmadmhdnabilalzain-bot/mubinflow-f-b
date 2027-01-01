@@ -2,7 +2,7 @@ import type { CreditNoteDocument, InvoiceDocument } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { listBranches } from '../../identity/index.ts'
-import { nextMonth, previousMonth } from '../domain/time.ts'
+import { previousMonth } from '../domain/time.ts'
 import { allStaff } from './common.ts'
 import { dueOn, unpaidMonth } from './payroll.ts'
 import { tasks } from './tasks.ts'
@@ -51,9 +51,6 @@ export async function remindWages(ctx: Ctx): Promise<void> {
   const month = day >= 25 ? thisMonth : previousMonth(thisMonth)
   const due = dueOn(month)
   const left = daysBetween(today, due)
-  // Nothing is chased for months before the company used payroll here.
-  const used = await ctx.tx.selectFrom('people.payroll').select('id').executeTakeFirst()
-  if (!used && month !== thisMonth && due !== `${nextMonth(month)}-01`) return
   if (left > 7 || left < -10) return
   if (!(await unpaidMonth(ctx, month))) return
   const step = left > 3 ? 'week' : left > 0 ? 'soon' : left === 0 ? 'today' : 'late'

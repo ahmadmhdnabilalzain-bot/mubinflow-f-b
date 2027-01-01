@@ -166,7 +166,10 @@ export async function attendanceRows(
 ): Promise<AttendanceRow[]> {
   const today = localDate(ctx.now)
   const all = await punches(ctx, { from, to, ...(branchId ? { branchId } : {}) })
-  const shifts = (await shiftsOf(ctx, from, to)).filter((s) => !branchId || s.branchId === branchId)
+  // A draft rota commits nobody: only published shifts make someone late or absent.
+  const shifts = (await shiftsOf(ctx, from, to)).filter(
+    (s) => s.publishedAt && (!branchId || s.branchId === branchId),
+  )
   const leave = await approvedLeave(ctx)
   const rows: AttendanceRow[] = []
   for (const day of datesBetween(from, to)) {

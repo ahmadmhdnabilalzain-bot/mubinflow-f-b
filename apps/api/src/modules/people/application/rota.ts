@@ -220,6 +220,19 @@ const cancelSwaps = (ctx: Ctx, shiftId: string) =>
     .where('status', 'in', ['requested', 'accepted'])
     .execute()
 
+/** A shift people already saw: tell the person it is no longer theirs. */
+async function tellRemoved(ctx: Ctx, shift: { staffId: string | null; day: string }) {
+  if (!shift.staffId) return
+  const person = (await allStaff(ctx)).find((s) => s.id === shift.staffId)
+  if (!person?.userId) return
+  await ctx.notify({
+    kind: 'people.shift_removed',
+    userId: person.userId,
+    params: { day: shift.day },
+    link: '/my',
+  })
+}
+
 export async function saveShift(ctx: Ctx, id: string, input: ShiftInput) {
   await lockRota(ctx, ctx.branch)
   if (input.from === input.to) throw invalid('empty_shift', 'A shift needs a start and a different end')
@@ -236,6 +249,9 @@ export async function saveShift(ctx: Ctx, id: string, input: ShiftInput) {
   }
   if (before) {
     await cancelSwaps(ctx, id)
+    if (before.publishedAt && (before.staffId !== input.staffId || before.day !== input.day)) {
+      await tellRemoved(ctx, before)
+    }
     await ctx.tx.updateTable('people.shift').set(values).where('id', '=', id).execute()
   } else {
     await ctx.tx
@@ -253,18 +269,7 @@ export async function removeShift(ctx: Ctx, id: string) {
   if (!row) throw notFound('Shift')
   await cancelSwaps(ctx, id)
   await ctx.tx.deleteFrom('people.shift').where('id', '=', id).execute()
-  // A shift people already saw: tell the person it is gone.
-  if (row.publishedAt && row.staffId) {
-    const person = await requireBranchStaff(ctx, row.staffId)
-    if (person.userId) {
-      await ctx.notify({
-        kind: 'people.shift_removed',
-        userId: person.userId,
-        params: { day: row.day },
-        link: '/my',
-      })
-    }
-  }
+  if (row.publishedAt) await tellRemoved(ctx, row)
   await ctx.live('people.rota')
   return { ok: true as const }
 }
