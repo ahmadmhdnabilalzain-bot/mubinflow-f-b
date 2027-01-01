@@ -181,7 +181,7 @@ export const MenuDetail = MenuSummary.extend({
 })
 export type MenuDetail = z.infer<typeof MenuDetail>
 
-export const SectionInput = z.object({ name: Name, nameAr: OptionalName })
+export const MenuSectionInput = z.object({ name: Name, nameAr: OptionalName })
 
 export const CheckProblem = z.object({
   /** error: the menu cannot be published. warning: worth fixing. */

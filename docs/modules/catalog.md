@@ -1,0 +1,24 @@
+# Catalog
+
+Menus, sections, items, sizes and options, set menus, prices per channel and branch, happy hour, pictures, and what is sold out. The Dish Library comes later.
+
+## How it works
+
+- An item exists once. A menu places it in sections, for some or all branches, channels and times.
+- A menu is a draft until published. Publishing is refused while something the law asks for is missing (`packages/uae-rules/src/menu.ts`): an Arabic name, allergens, calories where they are due. A live menu is checked again with each change.
+- `resolveLines` turns what somebody wants into names, prices and allergens, on the server. Nobody sends a price.
+- `takePortions` is called once for each line when it is ordered. It locks the countdown, so only one of two waiters sells the last portion. `returnPortions` gives back what was cancelled before it was made.
+- Stock says "out" into `catalog.stock_block`, people say it into `catalog.availability`. Neither undoes the other.
+- Every change of a usual price is kept in `catalog.price_change`.
+- Each picture says where it came from. `menuPictures` tells it, and AI pictures are not for delivery apps.
+
+## With a server in the venue
+
+- Menus and prices can be changed on both sides. The later change of a record wins, and the other version is shown to the owner.
+- What is sold out belongs to the server in charge of the branch. It also brings dishes back when their time is over.
+- Delivery apps are served by the cloud, which learns of sold-out dishes through `sync.rows_arrived` for `catalog.availability` and `catalog.stock_block`, not through `catalog.availability_changed`.
+
+## Open
+
+- Allergens of an item are typed in. `allergensOf` of the stock module can fill them from the recipe.
+- Promotions (buy one get one, coupons), price lists per group of guests, menu versions to go back to, reading a menu from a photo.

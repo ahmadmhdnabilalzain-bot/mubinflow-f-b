@@ -1,7 +1,6 @@
 import type { AvailabilityBoard, AvailabilityState, SetAvailability, SoldBy } from '@mubinflow/contracts'
 import { z } from 'zod'
-import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
-import { Ctx } from '../../../platform/context.ts'
+import type { Ctx } from '../../../platform/context.ts'
 import { AppError, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { endOfBusinessDay, isOver, portions, stateOf } from '../domain/availability.ts'
@@ -366,24 +365,20 @@ export async function noteStock(
 
 /** Brings back what was sold out until a time that has passed, and tells the screens and delivery apps. */
 export async function endExpired(ctx: Ctx): Promise<void> {
+  await lock(ctx)
   const gone = await ctx.tx
     .deleteFrom('catalog.availability')
+    .where('branchId', '=', ctx.branch)
     .where('until', '<=', ctx.now.toISOString())
-    .returning(['branchId', 'itemId', 'optionId', 'soldOut', 'remaining'])
+    .returning(['itemId', 'optionId', 'soldOut', 'remaining'])
     .execute()
+  if (gone.length === 0) return
+  const state = await availabilityNow(ctx)
   for (const row of gone) {
-    const branch = new Ctx({
-      tx: ctx.tx,
-      companyId: ctx.companyId,
-      branchId: row.branchId,
-      actor: SYSTEM_ACTOR,
-      now: ctx.now,
-      services: ctx.services,
-    })
     const id = (row.itemId ?? row.optionId) as string
-    if ((row.soldOut || row.remaining === 0) && (await availabilityNow(branch))(id).status !== 'sold_out') {
-      await announce(branch, row, false)
+    if ((row.soldOut || row.remaining === 0) && state(id).status !== 'sold_out') {
+      await announce(ctx, row, false)
     }
-    await branch.live('catalog', { id })
+    await ctx.live('catalog', { id })
   }
 }
