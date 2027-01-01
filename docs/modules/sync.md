@@ -1,0 +1,46 @@
+# Sync
+
+Lets a Branch run on its own server in the venue. It goes on selling without internet, and the cloud gets everything afterwards.
+
+## What it does
+
+| Part | Place |
+| --- | --- |
+| Connect a server, take a Branch back, look at clashed changes | `application/servers.ts`, page Settings, Venue servers |
+| What the cloud does when a venue calls | `application/serve-venue.ts`, `http/node-routes.ts` |
+| The venue's side: copy, send, fetch, keep the line open | `infrastructure/cloud-line.ts` |
+| Open lines, passing requests to a venue | `infrastructure/venue-connections.ts` |
+| Reading and applying changes | `infrastructure/change-log.ts`, `applier.ts`, `0003_sync.sql` |
+
+States of a server: **waiting** (code not used yet), **copying**, **live** (in charge of the Branch), **releasing** (handing it back), **replaced** (the cloud took over while it was away).
+
+## Decisions
+
+- **The venue opens every connection.** It needs no open port and no fixed address.
+- **Entries are read only up to a point where no earlier one can still appear.** Entries get their number when written but show up when their transaction ends. Writers hold a shared lock per Company, and a reader lets the ones it sees finish first. So a detail never overtakes the record it belongs to, and nothing is skipped.
+- **The position is saved together with the rows.** After a crash or a cut line the same page is sent again and changes nothing twice.
+- **The later change wins**, by `row_version`, then by server. Both sides decide alike. When both changed the same record without knowing of each other, the other version is kept and shown.
+- **A row that cannot be stored yet waits** in `sync_waiting` and is tried again. It never holds up the rest.
+- **Events do not travel.** A module that keeps worked-out figures listens to `sync.rows_arrived`.
+- **Tills in the venue use the venue server. Everybody else uses the cloud**, which passes requests for that Branch on. While the venue is away, reads come from the cloud's copy with the header `x-mf-copy`, and changes are refused.
+- **A lost server** is replaced with "The computer is lost or broken". Invoices go on with a new prefix, because nobody knows which numbers the lost server still used. It may deliver sales from before for 30 days, but it gets no data and cannot change people or rights.
+
+## What a venue server may do
+
+It holds the Company's shared records, so whoever controls that computer can change them, as in any system with a server on site. It cannot reach other Companies, cannot write sales, stock or money of another Branch (those rows are set aside for the owner), and cannot change which server runs a Branch or the Company's status. `hostile-server.test.ts` checks this.
+
+## For other modules
+
+- Recurring work: `each: 'company'` (default) runs in the cloud, `'branch'` on the server in charge of the Branch, `'server'` on both.
+- A unique key on a shared table includes the Branch, or the id comes from `platform.stable_id`. Otherwise both sides can create the same thing and one of them waits forever.
+- Rows in tables registered `'up'` belong to the Branch that writes them. Goods going to another Branch are sent here and received there.
+
+## Testing
+
+`test/two-servers.ts` gives a cloud, a venue and a cable to pull out. `chaos.test.ts` does random work on both while the cable comes and goes. `MF_CHAOS_SEED=7 npx vitest run apps/api/src/modules/sync/chaos.test.ts` tries another order of events.
+
+## Open
+
+- One cloud process is assumed: a request is passed on by the process that holds the line. Several processes need the lines to be found across them.
+- One Branch per venue server.
+- No alert yet when a venue has been away for long.

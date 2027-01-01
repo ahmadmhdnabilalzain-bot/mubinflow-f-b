@@ -18,6 +18,11 @@ const Env = z.object({
     .regex(/^[0-9a-f]{64}$/i)
     .optional(),
   MF_PUBLIC_URL: z.url().default('http://localhost:5173'),
+  /**
+   * How many proxies stand in front of this server. Only they are believed about a visitor's address and https.
+   * By default one when the public address is https, because this server itself speaks plain http, otherwise none.
+   */
+  MF_PROXIES: z.coerce.number().int().min(0).max(10).optional(),
   /** Venue servers: address of the cloud they sync with. */
   MF_CLOUD_URL: z.url().optional(),
   MF_WEB_DIR: z.string().optional(),
@@ -36,6 +41,7 @@ export interface Config {
   dataDir: string
   secretKey: Buffer
   publicUrl: string
+  proxies: number
   cloudUrl: string | null
   webDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
@@ -59,6 +65,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     dataDir: env.MF_DATA_DIR,
     secretKey: Buffer.from(env.MF_SECRET_KEY ?? DEVELOPMENT_KEY, 'hex'),
     publicUrl: env.MF_PUBLIC_URL.replace(/\/$/, ''),
+    proxies: env.MF_PROXIES ?? (env.MF_PUBLIC_URL.startsWith('https:') ? 1 : 0),
     cloudUrl: env.MF_CLOUD_URL?.replace(/\/$/, '') ?? null,
     webDir: env.MF_WEB_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,

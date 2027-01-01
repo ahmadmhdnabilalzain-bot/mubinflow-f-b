@@ -74,6 +74,7 @@ test('a company invoice is made from a bill and shows on the e-invoicing page', 
   await form.getByLabel('Company name').fill('Gulf Trading LLC')
   await form.getByLabel('Tax registration number').fill('100000000000003')
   await form.getByLabel('Address').fill('Office 4, Deira')
+  await form.getByLabel('Emirate of the company').selectOption('DXB')
   await form.getByRole('button', { name: 'Issue new invoice' }).click()
   await expect(page.getByText(/Invoice .* issued/).first()).toBeVisible()
 

@@ -13,7 +13,8 @@ create table ledger.expense (
   entry_id uuid not null references ledger.entry (id),
   cancelled boolean not null default false
 );
-select platform.register_table('ledger.expense', 'both');
+-- Company bookkeeping is done in the cloud, and these point at journal entries, which only travel up.
+select platform.register_table('ledger.expense', 'up');
 create index on ledger.expense (company_id, date);
 
 -- Rent, licences, insurance: one agreement, spread over its months.
@@ -96,7 +97,7 @@ create table ledger.cheque (
   cleared_on date,
   entry_id uuid references ledger.entry (id)
 );
-select platform.register_table('ledger.cheque', 'both');
+select platform.register_table('ledger.cheque', 'up');
 create index on ledger.cheque (company_id, status, date);
 
 create table ledger.bank_line (
@@ -112,7 +113,7 @@ create table ledger.bank_line (
   unique (company_id, fingerprint),
   unique (matched_line_id)
 );
-select platform.register_table('ledger.bank_line', 'both');
+select platform.register_table('ledger.bank_line', 'up');
 create index on ledger.bank_line (company_id, date);
 
 create table ledger.budget (

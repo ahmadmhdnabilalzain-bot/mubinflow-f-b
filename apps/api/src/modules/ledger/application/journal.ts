@@ -1,5 +1,6 @@
 import type { JournalEntry } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -24,6 +25,8 @@ export interface NewEntry {
   note?: string | null
   branchId?: string | null
   reversesId?: string | null
+  /** Ids worked out from this text, for an entry that two servers may each write, such as a reversal. */
+  stableAs?: string
   spread?: { from: string; to: string } | undefined
   lines: EntryLine[]
 }
@@ -34,6 +37,12 @@ export async function lockedThrough(ctx: Ctx): Promise<string | null> {
     .select((eb) => eb.fn.max('through').as('through'))
     .executeTakeFirst()
   return row?.through ?? null
+}
+
+async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
+  const { rows } = await sql<{ id: string }>`
+    select platform.stable_id(${ctx.companyId}::text, ${table}::text, ${key}::text) as id`.execute(ctx.tx)
+  return rows[0]?.id as string
 }
 
 /**
@@ -59,7 +68,10 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
     if (strict) throw conflict('period_closed', 'The books are closed for this date')
     date = addDays(closed, 1)
   }
-  const id = ctx.newId()
+  const id = entry.stableAs ? await stableId(ctx, 'ledger.entry', entry.stableAs) : ctx.newId()
+  const lineIds = await Promise.all(
+    lines.map((_, i) => (entry.stableAs ? stableId(ctx, 'ledger.line', `${id}:${i}`) : ctx.newId())),
+  )
   const branchId = entry.branchId === undefined ? ctx.branchId : entry.branchId
   const inserted = await ctx.tx
     .insertInto('ledger.entry')
@@ -88,7 +100,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
     .insertInto('ledger.line')
     .values(
       lines.map((line, position) => ({
-        id: ctx.newId(),
+        id: lineIds[position] as string,
         companyId: ctx.companyId,
         entryId: id,
         position,
@@ -145,6 +157,7 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
     {
       sourceType: 'reversal',
       sourceKey: entryId,
+      stableAs: `reversal:${entryId}`,
       date,
       memoKey: 'reversal',
       memo: {},

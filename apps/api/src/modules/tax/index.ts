@@ -19,6 +19,7 @@ export { creditNoteReceipt, markPrinted, receiptDocument } from './application/d
 export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { feeProfile } from './application/fee-profile.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
+export { reserveSeries, startNewSeries } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
@@ -37,6 +38,8 @@ export const taxModule: AppModule = {
     {
       name: 'tax.send_einvoices',
       every: { minutes: 1 },
+      // Only the cloud talks to the provider: a venue queues, and the row travels up.
+      each: 'company',
       run: async (ctx) => {
         await sendDueEInvoices(ctx)
       },
@@ -44,6 +47,7 @@ export const taxModule: AppModule = {
     {
       name: 'tax.receive_einvoices',
       every: { hour: true },
+      each: 'company',
       run: async (ctx) => {
         await receiveEInvoices(ctx)
       },

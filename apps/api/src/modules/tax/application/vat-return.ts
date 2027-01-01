@@ -102,7 +102,16 @@ export async function vatReturn(ctx: Ctx, period: { from: string; to: string }):
     .where('periodTo', '=', period.to)
     .executeTakeFirst()
   if (filed) {
-    return { ...(filed.snapshot as VatReturn), filed: { at: filed.filedAt, reference: filed.reference } }
+    // Dated in these days but not in any return: a venue sent them late. The next return takes them.
+    const waiting = await openDocuments(ctx, period.from, period.to)
+    const arrivedAfterFiling = new Set(
+      waiting.filter((d) => d.date >= period.from).map((d) => `${d.sourceType}:${d.sourceId}`),
+    ).size
+    return {
+      ...(filed.snapshot as VatReturn),
+      filed: { at: filed.filedAt, reference: filed.reference },
+      arrivedAfterFiling,
+    }
   }
   const documents = await openDocuments(ctx, period.from, period.to)
   return { ...period, dueOn: dueOn(period.to), filed: null, boxes: boxesOf(documents), documents }

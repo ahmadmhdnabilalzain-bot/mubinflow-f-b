@@ -9,6 +9,12 @@
 - Posting rules are pure functions in `domain/posting.ts`. `posting.test.ts` is the table an accountant reviews.
 - Equipment is paid from the bank and written off monthly. Cost is spread evenly, with no residual value.
 
+**With a server in the venue**
+- The books are kept in the cloud. The venue records its own branch's expenses and posts its own events. Everything else is cloud only.
+- Standard accounts have the same ids on every server (`platform.stable_id`).
+- Reversals have stable ids, so an expense cancelled on both sides is undone once.
+- A late sale for closed days is booked on its own date when the venue did not know of the closing.
+
 **Open**
 - Selling or scrapping equipment needs a manual entry for the value left.
 - No loan schedule: enter instalments as repeating costs or expenses.

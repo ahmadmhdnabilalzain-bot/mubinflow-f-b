@@ -277,5 +277,9 @@
   "audit.vat_return_filed": "Marked a VAT return as filed",
   "audit.audit_file_exported": "Downloaded the tax audit file",
   "audit.einvoicing_changed": "Changed e-invoicing settings",
-  "notice.einvoice_problem": "E-invoice {number} could not be sent"
+  "notice.einvoice_problem": "E-invoice {number} could not be sent",
+  "vat.late_included": "{count} documents from a period already filed are included here.",
+  "vat.arrived_after": "{count} documents dated in this period arrived after it was filed. They are in the next return.",
+  "buyer.emirate": "Emirate of the company",
+  "buyer.emirate_none": "Not known"
 }

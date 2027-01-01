@@ -9,6 +9,12 @@
 - A filed return is a snapshot. Documents that arrive later for filed dates go into the next return.
 - Money going back to a guest is the payments module's work.
 
+**With a server in the venue**
+- The venue sells, refunds, reissues and prints for its own branch offline. VAT returns, audit file and e-invoicing pages are cloud only.
+- The venue only queues e-invoices. The cloud sends them after they arrive.
+- Documents that arrive for a filed period go into the next return. Both returns say so.
+- Charge settings belong to the branch and are changed on its server. The cloud passes the request on, and refuses while the venue is offline.
+
 **Open**
 - E-invoicing has a test provider only. A real accredited provider implements `EInvoiceProvider`.
 - The audit file follows the description in the research, not a verified official FTA layout.

@@ -1,6 +1,7 @@
 import type { Channel, FeeSettings, FeeSettingsInput, FeeSettingsRow } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import { feeFor, serviceChargeNeedsWarning, VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
@@ -67,7 +68,7 @@ export async function saveFeeSettings(ctx: Ctx, input: FeeSettingsInput): Promis
   await ctx.tx
     .insertInto('tax.feeProfile')
     .values({
-      id: ctx.newId(),
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'tax.fee_profile', ${branch.id}::text, ${input.validFrom}::text)`,
       companyId: ctx.companyId,
       branchId: branch.id,
       validFrom: input.validFrom,

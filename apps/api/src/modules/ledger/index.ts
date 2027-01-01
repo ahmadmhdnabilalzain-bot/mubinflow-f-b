@@ -31,8 +31,10 @@ export const ledgerModule: AppModule = {
     {
       name: 'ledger.repeating_costs',
       every: { day: '00:05' },
+      // Bookkeeping of the whole company: the cloud's work, as twice-booked rent would be.
+      each: 'company',
       run: async (ctx) => recognise(ctx, await today(ctx)),
     },
-    { name: 'ledger.cash_warning', every: { day: '07:00' }, run: warnLowCash },
+    { name: 'ledger.cash_warning', every: { day: '07:00' }, each: 'company', run: warnLowCash },
   ],
 }

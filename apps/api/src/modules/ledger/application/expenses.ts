@@ -1,8 +1,17 @@
 import type { Expense, ExpenseInput } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { accountIds, listAccounts, within } from './accounts.ts'
 import { reverse, writeEntry } from './journal.ts'
+
+/** A venue server writes the books of its own branch only: the cloud would set anything else aside. */
+async function ownBranchOnly(ctx: Ctx, branchId: string | null): Promise<void> {
+  if (!branchId || !(await followsCloud(ctx.services))) return
+  if (!(await runsThisBranch(ctx.inBranch(branchId)))) {
+    throw invalid('expense_other_branch', 'Record costs of another branch in the cloud')
+  }
+}
 
 export async function listExpenses(
   ctx: Ctx,
@@ -39,6 +48,7 @@ export async function listExpenses(
 
 export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense> {
   within(ctx, 'ledger.record_expenses', input.branchId)
+  await ownBranchOnly(ctx, input.branchId)
   const account = (await listAccounts(ctx)).find((a) => a.id === input.accountId)
   if (!account) throw notFound('Account')
   if (account.type !== 'expense' && account.key !== 'equipment') {
@@ -123,11 +133,13 @@ export async function cancelExpense(ctx: Ctx, id: string, today: string): Promis
     .executeTakeFirst()
   if (!expense) throw notFound('Expense')
   within(ctx, 'ledger.record_expenses', expense.branchId)
+  await ownBranchOnly(ctx, expense.branchId)
   if (expense.cancelled) throw conflict('already_cancelled', 'This expense is already cancelled')
-  await reverse(ctx, expense.entryId, today)
+  const reversal = await reverse(ctx, expense.entryId, today)
   await ctx.tx.updateTable('ledger.expense').set({ cancelled: true }).where('id', '=', id).execute()
   await ctx.emit('ledger.expense_recorded', {
-    sourceId: ctx.newId(),
+    // The same from every server, so the VAT is given back once.
+    sourceId: reversal,
     date: today,
     description: 'Cancelled expense',
     supplierName: expense.supplierName,

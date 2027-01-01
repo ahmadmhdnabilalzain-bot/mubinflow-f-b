@@ -1,4 +1,5 @@
 import type { EventPayload } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 
 interface Purchase {
@@ -16,7 +17,13 @@ interface Purchase {
 const record = (ctx: Ctx, purchase: Purchase) =>
   ctx.tx
     .insertInto('tax.purchase')
-    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branchId, ...purchase })
+    .values({
+      // The same on any server that hears of this document.
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'tax.purchase', ${purchase.sourceType}::text, ${purchase.sourceId}::text)`,
+      companyId: ctx.companyId,
+      branchId: ctx.branchId,
+      ...purchase,
+    })
     .onConflict((c) => c.columns(['companyId', 'sourceType', 'sourceId']).doNothing())
     .execute()
 
@@ -78,7 +85,14 @@ export async function purchaseFromExpense(ctx: Ctx, expense: EventPayload<'ledge
 const cashPaid = (ctx: Ctx, sourceId: string, paymentId: string, date: string, amountFils: number) =>
   ctx.tx
     .insertInto('tax.cashPayment')
-    .values({ id: ctx.newId(), companyId: ctx.companyId, sourceId, paymentId, date, amountFils })
+    .values({
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'tax.cash_payment', ${paymentId}::text, ${sourceId}::text)`,
+      companyId: ctx.companyId,
+      sourceId,
+      paymentId,
+      date,
+      amountFils,
+    })
     .onConflict((c) => c.columns(['companyId', 'paymentId', 'sourceId']).doNothing())
     .execute()
 

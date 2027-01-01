@@ -1,4 +1,15 @@
 import type { AppModule } from '../../platform/module.ts'
+import { listeners } from './application/listeners.ts'
+import { sendDueReminders } from './application/reminders.ts'
+import { reservationsRoutes } from './http/routes.ts'
 
-/** The only file other modules may import from reservations. */
-export const reservationsModule: AppModule = { name: 'reservations' }
+/** The only file other modules may import from reservations. All of these need a ctx with a branch. */
+export { availability, book, cancel, change } from './application/booking.ts'
+export { manageLink } from './application/public.ts'
+
+export const reservationsModule: AppModule = {
+  name: 'reservations',
+  routes: reservationsRoutes,
+  handlers: listeners,
+  schedules: [{ name: 'reservations.reminders', every: { minutes: 5 }, run: sendDueReminders }],
+}

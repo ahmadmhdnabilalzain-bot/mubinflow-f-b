@@ -1,0 +1,91 @@
+import { PairRequest, PushRequest, ServerHello } from '@mubinflow/contracts'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { notFound } from '../../../platform/errors.ts'
+import { MAX_UPLOAD_BYTES } from '../../../platform/files.ts'
+import type { Services } from '../../../platform/services.ts'
+import {
+  copy,
+  goLive,
+  hello,
+  missingFiles,
+  mustServe,
+  ownsFile,
+  pair,
+  pull,
+  push,
+  tablesOf,
+  venuePeer,
+} from '../application/serve-venue.ts'
+import type { SyncTables } from '../infrastructure/tables.ts'
+import type { VenueConnections } from '../infrastructure/venue-connections.ts'
+
+const FileId = z.object({ id: z.uuid() })
+const PUSH_LIMIT = 32 * 1024 * 1024
+
+/** What venue servers call on the cloud. Each call carries the server's token. */
+export function nodeRoutes(app: FastifyInstance, services: Services, connections: VenueConnections): void {
+  const peerOf = (request: FastifyRequest) => venuePeer(services, request.headers.authorization)
+  let tables: Promise<SyncTables> | null = null
+  const syncTables = () => {
+    tables ??= tablesOf(services)
+    return tables
+  }
+
+  app.post('/sync/node/pair', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, (request) =>
+    pair(services, PairRequest.parse(request.body)),
+  )
+  app.post('/sync/node/hello', async (request) =>
+    hello(services, await peerOf(request), ServerHello.parse(request.body)),
+  )
+  app.get('/sync/node/copy', async (request) => {
+    const { cursor } = z.object({ cursor: z.string().max(100).optional() }).parse(request.query)
+    return copy(services, await syncTables(), await peerOf(request), cursor ?? null)
+  })
+  app.get('/sync/node/pull', async (request) => {
+    const { after } = z.object({ after: z.coerce.number().int().min(0) }).parse(request.query)
+    return pull(services, await syncTables(), await peerOf(request), after)
+  })
+  app.post('/sync/node/push', { bodyLimit: PUSH_LIMIT }, async (request) =>
+    push(services, await syncTables(), await peerOf(request), PushRequest.parse(request.body)),
+  )
+  app.post('/sync/node/live', async (request) => goLive(services, await peerOf(request)))
+
+  app.post('/sync/node/files/missing', async (request) => {
+    const { ids } = z.object({ ids: z.array(z.uuid()).max(1_000) }).parse(request.body)
+    return missingFiles(services, await peerOf(request), ids)
+  })
+  app.get('/sync/node/files/:id', async (request, reply) => {
+    const { id } = FileId.parse(request.params)
+    const peer = await peerOf(request)
+    mustServe(peer)
+    if (!(await ownsFile(services, peer, id)) || !(await services.files.has(id))) throw notFound('File')
+    return reply.type('application/octet-stream').send(await services.files.read(id))
+  })
+  app.register(async (scope) => {
+    scope.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES },
+      (_request, body, done) => done(null, body),
+    )
+    scope.post('/sync/node/files/:id', { bodyLimit: MAX_UPLOAD_BYTES }, async (request) => {
+      const { id } = FileId.parse(request.params)
+      const peer = await peerOf(request)
+      if (!(await ownsFile(services, peer, id))) throw notFound('File')
+      // Contents never change: the first copy stays.
+      if (!(await services.files.has(id))) await services.files.write(id, request.body as Buffer)
+      return { ok: true }
+    })
+  })
+
+  app.get(
+    '/sync/node/line',
+    {
+      websocket: true,
+      preValidation: async (request) => {
+        await peerOf(request)
+      },
+    },
+    async (socket, request) => connections.open(await peerOf(request), socket),
+  )
+}

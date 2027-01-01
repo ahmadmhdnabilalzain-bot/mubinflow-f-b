@@ -277,5 +277,9 @@
   "audit.vat_return_filed": "سجّل تقديم إقرار الضريبة",
   "audit.audit_file_exported": "نزّل ملف التدقيق الضريبي",
   "audit.einvoicing_changed": "غيّر إعدادات الفوترة الإلكترونية",
-  "notice.einvoice_problem": "تعذر إرسال الفاتورة الإلكترونية {number}"
+  "notice.einvoice_problem": "تعذر إرسال الفاتورة الإلكترونية {number}",
+  "vat.late_included": "يشمل هذا الإقرار {count} من المستندات العائدة لفترة سبق تقديمها.",
+  "vat.arrived_after": "وصل {count} من المستندات المؤرخة في هذه الفترة بعد تقديمها، وستظهر في الإقرار القادم.",
+  "buyer.emirate": "إمارة الشركة",
+  "buyer.emirate_none": "غير معروفة"
 }

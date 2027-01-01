@@ -1,4 +1,4 @@
-import { type Buyer, type InvoiceDetail, taxApi } from '@mubinflow/contracts'
+import { type Buyer, EMIRATES, type InvoiceDetail, taxApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
@@ -10,6 +10,7 @@ import {
   CheckboxField,
   Dialog,
   QueryView,
+  SelectField,
   TextField,
   useErrorText,
   useToast,
@@ -201,6 +202,7 @@ function Reissue({ detail, onClose }: { detail: InvoiceDetail; onClose: () => vo
     trn: before?.trn ?? '',
     address: before?.address ?? '',
     email: before?.email ?? '',
+    emirate: before?.emirate ?? '',
   })
   const save = useAction(taxApi.reissueInvoice, {
     refreshes: REFRESH,
@@ -216,7 +218,8 @@ function Reissue({ detail, onClose }: { detail: InvoiceDetail; onClose: () => vo
       trn: buyer.trn || null,
       address: buyer.address || null,
       email: buyer.email || null,
-      emirate: before?.emirate ?? null,
+      // E-invoices cannot be built without it.
+      emirate: buyer.emirate || null,
     }
     save.mutate({ params: { id: detail.invoice.id }, body: { buyer: body } })
   }
@@ -245,6 +248,15 @@ function Reissue({ detail, onClose }: { detail: InvoiceDetail; onClose: () => vo
         {field('name', { error: save.error ? errorText(save.error) : undefined })}
         {field('trn', { inputMode: 'numeric', dir: 'ltr', hint: t('buyer.trn_hint') })}
         {field('address')}
+        <SelectField
+          label={t('buyer.emirate')}
+          value={buyer.emirate}
+          onChange={(e) => setBuyer({ ...buyer, emirate: e.target.value })}
+          options={[
+            { value: '', label: t('buyer.emirate_none') },
+            ...EMIRATES.map((e) => ({ value: e, label: t(`common:emirate.${e}`) })),
+          ]}
+        />
         {field('email', { type: 'email', dir: 'ltr' })}
       </form>
     </Dialog>

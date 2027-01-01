@@ -1,0 +1,242 @@
+import {
+  ChangeInput,
+  floorApi,
+  type Reservation,
+  reservationsApi,
+  type StatusAction,
+} from '@mubinflow/contracts'
+import { useState } from 'react'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { Button, ChipGroup, Dialog, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
+import { CAN_OVERBOOK } from './booking-dialog.tsx'
+import { clock, nextAction, StatusBadge, shownName } from './common.tsx'
+import { PartySize } from './party-size.tsx'
+import { TimePicker } from './times.tsx'
+
+const refreshes = [reservationsApi.day, reservationsApi.availability, reservationsApi.waitQuote]
+
+/** One party: what is known, what can happen next, and changing it. */
+export function ReservationDialog({
+  reservation: r,
+  late,
+  onClose,
+}: {
+  reservation: Reservation
+  late: boolean
+  onClose: () => void
+}) {
+  const t = useT('reservations')
+  const format = useFormat()
+  const errorText = useErrorText('reservations')
+  const toast = useToast()
+  const [editing, setEditing] = useState(false)
+  const [tableIds, setTableIds] = useState(r.tableIds)
+  const tables = useApi(floorApi.listTables)
+  const act = useAction(reservationsApi.setStatus, { refreshes })
+  const names = r.tableIds.map((id) => tables.data?.find((x) => x.id === id)?.name ?? '').join(', ')
+  const picked = [...tableIds].sort().join() !== [...r.tableIds].sort().join()
+  const move = useAction(reservationsApi.change, {
+    refreshes,
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const next = nextAction(r)
+  const run = (action: StatusAction) =>
+    act.mutate(
+      {
+        params: { id: r.id },
+        body: {
+          action,
+          ...(picked && (action === 'seat' || action === 'ready') ? { tableIds } : {}),
+          ...(action === 'late' ? { lateMinutes: 15 } : {}),
+        },
+      },
+      { onSuccess: onClose },
+    )
+  const open = ['waiting', 'ready', 'booked', 'arrived', 'seated'].includes(r.status)
+  const button = (
+    action: StatusAction,
+    variant: 'primary' | 'secondary' | 'quiet' | 'danger' = 'secondary',
+  ) => (
+    <Button key={action} size="lg" variant={variant} disabled={act.isPending} onClick={() => run(action)}>
+      {t(`action.${action}`)}
+    </Button>
+  )
+  if (editing) return <EditDialog reservation={r} onClose={() => setEditing(false)} />
+  return (
+    <Dialog open onClose={onClose} title={shownName(r, t('source.walk_in'))} kind="panel">
+      <div className="grid gap-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge reservation={r} late={late} />
+          <span className="text-lg font-semibold num">
+            {format.date(r.at)} {clock(r.at)}
+          </span>
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+          <Fact label={t('party')} value={t('guests', { count: r.partySize })} />
+          <Fact label={t('tables')} value={names || t('no_table')} />
+          {r.phone && (
+            <>
+              <dt className="text-ink-soft">{t('phone')}</dt>
+              <dd>
+                <a href={`tel:${r.phone}`} dir="ltr" className="underline">
+                  {r.phone}
+                </a>
+              </dd>
+            </>
+          )}
+          <Fact label={t('source')} value={t(`source.${r.source}`)} />
+          {r.occasion && <Fact label={t('occasion')} value={t(`occasion.${r.occasion}`)} />}
+          {r.highChairs > 0 && <Fact label={t('high_chairs')} value={String(r.highChairs)} />}
+          {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
+          {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
+          {r.notes && <Fact label={t('notes')} value={r.notes} />}
+          {r.depositFils > 0 && <Fact label={t('deposit')} value={format.money(r.depositFils)} />}
+          {r.noShowFeeFils > 0 && <Fact label={t('no_show_fee')} value={format.money(r.noShowFeeFils)} />}
+          {r.overbooked && <Fact label={t('overbooked')} value={t('common:yes')} />}
+          {r.quotedMinutes !== null && (
+            <Fact label={t('was_told')} value={t('minutes', { count: r.quotedMinutes })} />
+          )}
+        </dl>
+        {open && tables.data && (
+          <div className="grid gap-2">
+            <ChipGroup
+              label={t('table_for_party')}
+              value={tableIds}
+              onChange={setTableIds}
+              options={tables.data.map((x) => ({ value: x.id, label: x.name }))}
+            />
+            {picked && r.status !== 'waiting' && (
+              <Button
+                variant="secondary"
+                busy={move.isPending}
+                onClick={() => move.mutate({ params: { id: r.id }, body: { tableIds } })}
+              >
+                {t('move_here')}
+              </Button>
+            )}
+          </div>
+        )}
+        {(act.error || move.error) && (
+          <p role="alert" className="text-danger">
+            {errorText(act.error ?? move.error)}
+          </p>
+        )}
+        <div className="grid gap-2">
+          {next && button(next, 'primary')}
+          {(r.status === 'booked' || r.status === 'waiting') && button('seat')}
+          {r.status === 'booked' && button('late')}
+          {open && (
+            <Button size="lg" variant="secondary" onClick={() => setEditing(true)}>
+              {t('edit')}
+            </Button>
+          )}
+          {(r.status === 'booked' || r.status === 'ready') && button('no_show', 'quiet')}
+          {open && r.status !== 'seated' && button('cancel', 'danger')}
+          {(r.status === 'cancelled' || r.status === 'no_show') && button('restore')}
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+const Fact = ({ label, value }: { label: string; value: string }) => (
+  <>
+    <dt className="text-ink-soft">{label}</dt>
+    <dd className="font-medium">
+      <bdi>{value}</bdi>
+    </dd>
+  </>
+)
+
+function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onClose: () => void }) {
+  const t = useT('reservations')
+  const errorText = useErrorText('reservations')
+  const [party, setParty] = useState(r.partySize)
+  const [day, setDay] = useState(r.businessDay)
+  const [time, setTime] = useState(clock(r.at))
+  const [name, setName] = useState(r.name)
+  const [phone, setPhone] = useState(r.phone ?? '')
+  const [notes, setNotes] = useState(r.notes ?? '')
+  const [problem, setProblem] = useState<string>()
+  const save = useAction(reservationsApi.change, { refreshes, onDone: onClose })
+  const force = useAction(reservationsApi.overbook, { refreshes, onDone: onClose })
+  const movable = r.status === 'booked'
+  const changes = () => {
+    const body = ChangeInput.safeParse({
+      partySize: party,
+      name,
+      phone: phone.trim() || null,
+      notes: notes || null,
+      ...(movable && (day !== r.businessDay || time !== clock(r.at)) ? { date: day, time } : {}),
+    })
+    setProblem(body.success ? undefined : t('check.phone'))
+    return body.success ? body.data : null
+  }
+  const full = save.error && CAN_OVERBOOK.includes(save.error.code)
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('edit_of', { name: r.name })}
+      kind="panel"
+      footer={
+        <>
+          {full && (
+            <Button
+              variant="secondary"
+              size="lg"
+              busy={force.isPending}
+              onClick={() => {
+                const change = changes()
+                if (change) force.mutate({ body: { reservationId: r.id, change } })
+              }}
+            >
+              {t('book_anyway')}
+            </Button>
+          )}
+          <Button
+            size="lg"
+            busy={save.isPending}
+            onClick={() => {
+              const body = changes()
+              if (body) save.mutate({ params: { id: r.id }, body })
+            }}
+          >
+            {t('common:save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-5">
+        <PartySize value={party} onChange={setParty} />
+        {movable && (
+          <>
+            <TextField
+              label={t('date')}
+              type="date"
+              value={day}
+              onChange={(e) => setDay(e.target.value || day)}
+            />
+            <TimePicker date={day} partySize={party} ignore={r.id} value={time} onChange={setTime} />
+          </>
+        )}
+        <TextField label={t('name')} value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField
+          label={t('phone')}
+          type="tel"
+          dir="ltr"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
+        <TextArea label={t('notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        {(problem || save.error || force.error) && (
+          <p role="alert" className="text-danger">
+            {problem ?? errorText(force.error ?? save.error)}
+          </p>
+        )}
+      </div>
+    </Dialog>
+  )
+}

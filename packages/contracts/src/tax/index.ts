@@ -368,6 +368,8 @@ export const VatReturn = z.object({
   filed: z.object({ at: IsoDateTime, reference: z.string().nullable() }).nullable(),
   boxes: z.array(VatBoxRow),
   documents: z.array(VatDocument),
+  /** Filed periods only: documents dated in them that arrived afterwards. The next return takes them. */
+  arrivedAfterFiling: z.int().optional(),
 })
 export type VatReturn = z.infer<typeof VatReturn>
 
@@ -542,6 +544,7 @@ export const taxApi = {
     response: FeeSettings,
   }),
   vatReturn: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/tax/vat-return',
     summary: 'The VAT return for a period',
@@ -550,6 +553,7 @@ export const taxApi = {
     response: VatReturn,
   }),
   listVatReturns: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/tax/vat-returns',
     summary: 'Returns already filed',
@@ -557,6 +561,7 @@ export const taxApi = {
     response: z.array(z.object({ from: IsoDate, to: IsoDate, filedAt: IsoDateTime, netFils: z.int() })),
   }),
   fileVatReturn: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/tax/vat-returns',
     summary: 'Mark a period as filed and lock it',
@@ -574,6 +579,7 @@ export const taxApi = {
     response: FeeStatement,
   }),
   readiness: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/tax/einvoicing/readiness',
     summary: 'What is needed for e-invoicing',
@@ -581,6 +587,7 @@ export const taxApi = {
     response: Readiness,
   }),
   saveEInvoiceSettings: endpoint({
+    only: 'cloud',
     method: 'PUT',
     path: '/tax/einvoicing/settings',
     summary: 'Change e-invoicing settings',
@@ -589,6 +596,7 @@ export const taxApi = {
     response: Readiness,
   }),
   listEInvoices: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/tax/einvoices',
     summary: 'E-invoices sent and waiting',
@@ -597,6 +605,7 @@ export const taxApi = {
     response: paged(EInvoiceRecord),
   }),
   retryEInvoice: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/tax/einvoices/:id/send',
     summary: 'Check the data again and send now',
@@ -605,6 +614,7 @@ export const taxApi = {
     response: EInvoiceRecord,
   }),
   listIncoming: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/tax/einvoices/incoming',
     summary: 'E-invoices received from suppliers',
@@ -612,6 +622,7 @@ export const taxApi = {
     response: z.array(IncomingEInvoice),
   }),
   checkIncoming: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/tax/einvoices/incoming/check',
     summary: 'Ask the provider for new supplier e-invoices',
@@ -619,6 +630,7 @@ export const taxApi = {
     response: z.object({ received: z.int() }),
   }),
   auditFile: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/tax/audit-file',
     summary: 'Records for a tax audit',

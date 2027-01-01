@@ -30,9 +30,8 @@ export async function ensureChart(ctx: Ctx): Promise<void> {
     .insertInto('ledger.account')
     .values(
       Object.entries(CHART).map(([key, a]) => ({
-        // The same on every installation, and marked as a valid version 8 identifier.
-        id: sql<string>`overlay(overlay(platform.stable_id(${ctx.companyId}::text, 'ledger.account', ${key})::text
-          placing '8' from 15) placing '8' from 20)::uuid`,
+        // A venue server and the cloud each set up the chart, and journal lines must point at the same accounts.
+        id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'ledger.account', ${key})`,
         companyId: ctx.companyId,
         code: a.code,
         name: a.en,

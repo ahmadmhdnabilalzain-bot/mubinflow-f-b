@@ -401,6 +401,7 @@ const Range = z.object({ from: IsoDate, to: IsoDate, branchId: Id.optional() })
 
 export const ledgerApi = {
   profitNow: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/profit-now',
     summary: 'Am I making money: today, this week and this month',
@@ -409,6 +410,7 @@ export const ledgerApi = {
     response: ProfitNow,
   }),
   lines: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/lines',
     summary: 'What is behind a figure',
@@ -421,6 +423,7 @@ export const ledgerApi = {
     response: z.array(LedgerLine),
   }),
   statements: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/statements',
     summary: 'Profit and loss, balance sheet, trial balance and cash flow',
@@ -436,6 +439,7 @@ export const ledgerApi = {
     response: z.array(Account),
   }),
   addAccount: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/accounts',
     summary: 'Add an account',
@@ -450,6 +454,7 @@ export const ledgerApi = {
     response: Account,
   }),
   journal: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/journal',
     summary: 'Journal entries, newest first',
@@ -458,6 +463,7 @@ export const ledgerApi = {
     response: paged(JournalEntry),
   }),
   postJournal: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/journal',
     summary: 'Post a manual entry',
@@ -471,6 +477,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   reverseEntry: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/journal/:id/reverse',
     summary: 'Correct an entry by posting its opposite',
@@ -480,6 +487,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   lock: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/lock',
     summary: 'Up to which day the books are closed',
@@ -487,6 +495,7 @@ export const ledgerApi = {
     response: z.object({ through: IsoDate.nullable(), lockedAt: IsoDateTime.nullable() }),
   }),
   closePeriod: endpoint({
+    only: 'cloud',
     method: 'PUT',
     path: '/ledger/lock',
     summary: 'Close the books up to a day',
@@ -520,6 +529,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   listRecurring: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/recurring',
     summary: 'Repeating costs',
@@ -527,6 +537,7 @@ export const ledgerApi = {
     response: z.array(Recurring),
   }),
   addRecurring: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/recurring',
     summary: 'Add rent, a licence or another repeating cost',
@@ -535,6 +546,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   stopRecurring: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/recurring/:id/stop',
     summary: 'Stop a repeating cost and cancel its waiting cheques',
@@ -543,6 +555,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   money: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/money',
     summary: 'What is in the bank, safe, drawers and petty cash',
@@ -550,6 +563,7 @@ export const ledgerApi = {
     response: z.array(MoneyBalance),
   }),
   transfer: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/transfers',
     summary: 'Move money between drawer, safe, petty cash and bank',
@@ -566,6 +580,7 @@ export const ledgerApi = {
   }),
 
   openBills: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/bills',
     summary: 'Supplier bills still to pay',
@@ -573,6 +588,7 @@ export const ledgerApi = {
     response: z.array(OpenBill),
   }),
   pay: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/payments',
     summary: 'Pay one supplier for one or more bills',
@@ -581,6 +597,7 @@ export const ledgerApi = {
     response: SupplierPayment,
   }),
   getPayment: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/payments/:id',
     summary: 'A payment voucher',
@@ -589,6 +606,7 @@ export const ledgerApi = {
     response: SupplierPayment,
   }),
   listCheques: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/cheques',
     summary: 'Cheques and planned payments',
@@ -596,6 +614,7 @@ export const ledgerApi = {
     response: z.array(Cheque),
   }),
   receiveCheque: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/cheques',
     summary: 'Record a post-dated cheque you were given',
@@ -604,6 +623,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   settleCheque: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/cheques/:id/:action',
     summary: 'A cheque cleared, bounced or was cancelled',
@@ -614,6 +634,7 @@ export const ledgerApi = {
   }),
 
   bank: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/bank',
     summary: 'Bank statement lines and what they match',
@@ -621,6 +642,7 @@ export const ledgerApi = {
     response: Bank,
   }),
   importBank: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/bank/import',
     summary: 'Add lines of a bank statement',
@@ -629,6 +651,7 @@ export const ledgerApi = {
     response: z.object({ added: z.int(), known: z.int() }),
   }),
   matchBankLine: endpoint({
+    only: 'cloud',
     method: 'POST',
     path: '/ledger/bank/:id/match',
     summary: 'Say what a statement line is',
@@ -642,6 +665,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   unmatchBankLine: endpoint({
+    only: 'cloud',
     method: 'DELETE',
     path: '/ledger/bank/:id/match',
     summary: 'Undo a match',
@@ -651,6 +675,7 @@ export const ledgerApi = {
   }),
 
   cashForecast: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/cash-forecast',
     summary: 'Money now and in the coming 13 weeks',
@@ -659,6 +684,7 @@ export const ledgerApi = {
     response: CashForecast,
   }),
   settings: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/settings',
     summary: 'Cash limit and VAT period',
@@ -666,6 +692,7 @@ export const ledgerApi = {
     response: LedgerSettings,
   }),
   saveSettings: endpoint({
+    only: 'cloud',
     method: 'PUT',
     path: '/ledger/settings',
     summary: 'Change cash limit and VAT period',
@@ -674,6 +701,7 @@ export const ledgerApi = {
     response: LedgerSettings,
   }),
   corporateTax: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/corporate-tax',
     summary: 'Corporate tax working paper for a calendar year',
@@ -685,6 +713,7 @@ export const ledgerApi = {
     response: CorporateTax,
   }),
   budget: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/budget',
     summary: 'Budget against actual for a month',
@@ -693,6 +722,7 @@ export const ledgerApi = {
     response: z.array(BudgetRow),
   }),
   saveBudget: endpoint({
+    only: 'cloud',
     method: 'PUT',
     path: '/ledger/budget',
     summary: 'Set the budget of a month',
@@ -707,6 +737,7 @@ export const ledgerApi = {
     response: Ok,
   }),
   exportJournal: endpoint({
+    only: 'cloud',
     method: 'GET',
     path: '/ledger/export',
     summary: 'Journal for an outside accountant or their software',

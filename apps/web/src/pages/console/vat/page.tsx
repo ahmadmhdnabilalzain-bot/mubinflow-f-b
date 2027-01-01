@@ -93,6 +93,7 @@ function Return({ data }: { data: VatReturn }) {
     { header: t('vat.amount'), value: (d: VatDocument) => d.amountFils, kind: 'money' as const },
     { header: t('invoices.vat'), value: (d: VatDocument) => d.vatFils, kind: 'money' as const },
   ]
+  const late = new Set(data.documents.filter((d) => d.late).map((d) => d.sourceId)).size
   const shown = data.documents.filter((d) => d.box === box)
   return (
     <>
@@ -110,6 +111,16 @@ function Return({ data }: { data: VatReturn }) {
             : { note: t('vat.portal') })}
         />
       </div>
+      {!data.filed && late > 0 && (
+        <p role="status" className="mb-4 rounded-card border border-line bg-surface p-3">
+          <Badge tone="warn">{t('vat.late_included', { count: late })}</Badge>
+        </p>
+      )}
+      {(data.arrivedAfterFiling ?? 0) > 0 && (
+        <p role="status" className="mb-4 rounded-card border border-line bg-surface p-3">
+          <Badge tone="warn">{t('vat.arrived_after', { count: data.arrivedAfterFiling ?? 0 })}</Badge>
+        </p>
+      )}
       <div className="mb-4 flex flex-wrap gap-2" data-no-print>
         <ExportButton
           fileName={`vat-${data.from}-${data.to}`}
