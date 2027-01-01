@@ -1,8 +1,24 @@
 import type { RecipeLine } from '@mubinflow/contracts'
 import { allocate, microToFils, toMilli } from '@mubinflow/core'
 import { describe, expect, it } from 'vitest'
-import { type Book, fromStock, type IngredientFacts, price, type Recipe, unitCosts, usableQuantities } from './recipes.ts'
-import { crossings, menuGroups, priceForTarget, returnShare, suggestedLevel, takeFefo, withoutVat } from './stock.ts'
+import {
+  type Book,
+  fromStock,
+  type IngredientFacts,
+  price,
+  type Recipe,
+  unitCosts,
+  usableQuantities,
+} from './recipes.ts'
+import {
+  crossings,
+  menuGroups,
+  priceForTarget,
+  returnShare,
+  suggestedLevel,
+  takeFefo,
+  withoutVat,
+} from './stock.ts'
 
 const line = (ingredientId: string, qty: number, extra: Partial<RecipeLine> = {}): RecipeLine => ({
   ingredientId,
@@ -19,7 +35,11 @@ const facts = (id: string, extra: Partial<IngredientFacts> = {}): IngredientFact
   packaging: false,
   ...extra,
 })
-const recipe = (lines: RecipeLine[], outputQty = 1_000, scaleBp = 10_000): Recipe => ({ lines, outputQty, scaleBp })
+const recipe = (lines: RecipeLine[], outputQty = 1_000, scaleBp = 10_000): Recipe => ({
+  lines,
+  outputQty,
+  scaleBp,
+})
 
 const ingredients = [
   facts('dough'),
@@ -48,11 +68,21 @@ const book: Book = {
   recipe: (kind, id) => recipes[`${kind}:${id}`],
 }
 const pizza = (options: string[] = [], qty = 1_000, channel?: 'takeaway') =>
-  usableQuantities(book, { menuItemId: 'pizza', qty, channel, options: options.map((optionId) => ({ optionId, qty: 1 })) })
+  usableQuantities(book, {
+    menuItemId: 'pizza',
+    qty,
+    channel,
+    options: options.map((optionId) => ({ optionId, qty: 1 })),
+  })
 
 describe('what a sold line uses', () => {
   it('scales for size, adds extras, leaves out what was removed, and packs only takeaway', () => {
-    expect(Object.fromEntries(pizza() ?? [])).toEqual({ dough: 250_000, cheese: 120_000, onion: 40_000, sauce: 80_000 })
+    expect(Object.fromEntries(pizza() ?? [])).toEqual({
+      dough: 250_000,
+      cheese: 120_000,
+      onion: 40_000,
+      sauce: 80_000,
+    })
     expect(Object.fromEntries(pizza(['large', 'cheese', 'no_onion'], 2_000, 'takeaway') ?? [])).toEqual({
       dough: 750_000,
       cheese: 460_000,
@@ -66,13 +96,22 @@ describe('what a sold line uses', () => {
   })
 
   it('takes prepared items apart, with trimming losses at both levels', () => {
-    const out = fromStock(book, new Map([['sauce', 80_000], ['onion', 40_000]]))
+    const out = fromStock(
+      book,
+      new Map([
+        ['sauce', 80_000],
+        ['onion', 40_000],
+      ]),
+    )
     // 80 g of sauce is 160 g of usable tomato, which needs 177.778 g as bought.
     expect(Object.fromEntries(out)).toEqual({ tomato: 177_778, onion: 50_000 })
   })
 
   it('costs each ingredient and says when one has no price', () => {
-    const unit = unitCosts(book, (id) => ({ tomato: 5_000, cheese: 30_000, dough: 4_000, onion: 3_000 })[id] ?? null)
+    const unit = unitCosts(
+      book,
+      (id) => ({ tomato: 5_000, cheese: 30_000, dough: 4_000, onion: 3_000 })[id] ?? null,
+    )
     expect(unit('sauce').cost).toBe(11_111)
     const result = price(book, pizza() ?? new Map(), unit)
     expect(result.incomplete).toBe(false)
@@ -81,7 +120,10 @@ describe('what a sold line uses', () => {
   })
 
   it('refuses a prepared item that contains itself', () => {
-    const loop: Book = { ingredient: () => facts('a', { kind: 'prepared' }), recipe: () => recipe([line('a', 1)]) }
+    const loop: Book = {
+      ingredient: () => facts('a', { kind: 'prepared' }),
+      recipe: () => recipe([line('a', 1)]),
+    }
     expect(() => unitCosts(loop, () => 1)('a')).toThrow(/loop/i)
     expect(() => fromStock(loop, new Map([['a', 1]]))).toThrow(/loop/i)
   })
@@ -161,8 +203,20 @@ describe('units and rounding hold for any numbers', () => {
 
 describe('levels and groups', () => {
   it('takes what expires first, from the usual place first', () => {
-    const b = (batchId: string, placeId: string, expiresOn: string) => ({ batchId, placeId, qty: 10, expiresOn, receivedOn: null })
-    expect(takeFefo([b('late', 'k', '2027-03-01'), b('soon', 'k', '2027-02-01'), b('freezer', 'f', '2027-01-02')], 15, 'k')).toEqual([
+    const b = (batchId: string, placeId: string, expiresOn: string) => ({
+      batchId,
+      placeId,
+      qty: 10,
+      expiresOn,
+      receivedOn: null,
+    })
+    expect(
+      takeFefo(
+        [b('late', 'k', '2027-03-01'), b('soon', 'k', '2027-02-01'), b('freezer', 'f', '2027-01-02')],
+        15,
+        'k',
+      ),
+    ).toEqual([
       { batchId: 'soon', placeId: 'k', qty: 10 },
       { batchId: 'late', placeId: 'k', qty: 5 },
     ])

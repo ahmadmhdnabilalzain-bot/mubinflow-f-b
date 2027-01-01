@@ -64,8 +64,14 @@ export function suggestedLevel(usedQty: QtyMilli, days: number, leadDays: number
  * The share of a sold line that is undone by this void, such that voiding a line in pieces gives back exactly
  * what it took, never a thousandth more or less.
  */
-export function returnShare(taken: number, lineQty: QtyMilli, voidedBefore: QtyMilli, voidedNow: QtyMilli): number {
-  const upTo = (qty: QtyMilli) => Number(roundDiv(BigInt(taken) * BigInt(Math.min(qty, lineQty)), BigInt(lineQty)))
+export function returnShare(
+  taken: number,
+  lineQty: QtyMilli,
+  voidedBefore: QtyMilli,
+  voidedNow: QtyMilli,
+): number {
+  const upTo = (qty: QtyMilli) =>
+    Number(roundDiv(BigInt(taken) * BigInt(Math.min(qty, lineQty)), BigInt(lineQty)))
   return upTo(voidedBefore + voidedNow) - upTo(voidedBefore)
 }
 
@@ -79,7 +85,9 @@ export interface DishSales {
  * The four groups of menu engineering. Popular means at least 70% of an equal share of all portions sold;
  * profitable means at least the average margin of a portion.
  */
-export function menuGroups(dishes: readonly DishSales[]): Map<string, 'star' | 'popular' | 'profitable' | 'weak'> {
+export function menuGroups(
+  dishes: readonly DishSales[],
+): Map<string, 'star' | 'popular' | 'profitable' | 'weak'> {
   const total = dishes.reduce((s, d) => s + d.sold, 0)
   const margin = total > 0 ? dishes.reduce((s, d) => s + d.sold * d.marginFils, 0) / total : 0
   const popular = dishes.length > 0 ? (total / dishes.length) * 0.7 : 0

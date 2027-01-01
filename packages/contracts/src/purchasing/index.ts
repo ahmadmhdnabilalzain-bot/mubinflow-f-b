@@ -76,7 +76,12 @@ export const BuyIngredient = z.object({
 export type BuyIngredient = z.infer<typeof BuyIngredient>
 
 /** Why something should not be bought. */
-export const PlasticWarning = z.object({ ingredientId: Id, since: IsoDate, scope: z.enum(['uae', 'emirate']), source: z.string() })
+export const PlasticWarning = z.object({
+  ingredientId: Id,
+  since: IsoDate,
+  scope: z.enum(['uae', 'emirate']),
+  source: z.string(),
+})
 
 export const OrderLineInput = z.object({
   ingredientId: Id,
@@ -94,7 +99,14 @@ export const OrderInput = z.object({
 })
 export type OrderInput = z.input<typeof OrderInput>
 
-export const OrderStatus = z.enum(['awaiting_approval', 'approved', 'sent', 'partly_received', 'received', 'cancelled'])
+export const OrderStatus = z.enum([
+  'awaiting_approval',
+  'approved',
+  'sent',
+  'partly_received',
+  'received',
+  'cancelled',
+])
 export const Order = z.object({
   id: Id,
   number: z.int(),
@@ -275,7 +287,9 @@ export const BillDetail = Bill.extend({
       priceDifferenceFils: z.int().nullable(),
     }),
   ),
-  credits: z.array(z.object({ id: Id, number: z.string(), date: IsoDate, totalFils: z.int(), reason: z.string() })),
+  credits: z.array(
+    z.object({ id: Id, number: z.string(), date: IsoDate, totalFils: z.int(), reason: z.string() }),
+  ),
 })
 export type BillDetail = z.infer<typeof BillDetail>
 

@@ -12,8 +12,16 @@ export const purchasingPermissions = {
     ar: 'إضافة وتعديل الموردين وأسعارهم',
     roles: ['manager', 'accountant'],
   },
-  'purchasing.order': { en: 'Make purchase orders', ar: 'إنشاء أوامر الشراء', roles: ['manager', 'store_keeper'] },
-  'purchasing.approve_order': { en: 'Approve large purchase orders', ar: 'اعتماد أوامر الشراء الكبيرة', roles: ['manager'] },
+  'purchasing.order': {
+    en: 'Make purchase orders',
+    ar: 'إنشاء أوامر الشراء',
+    roles: ['manager', 'store_keeper'],
+  },
+  'purchasing.approve_order': {
+    en: 'Approve large purchase orders',
+    ar: 'اعتماد أوامر الشراء الكبيرة',
+    roles: ['manager'],
+  },
   'purchasing.receive': {
     en: 'Receive deliveries',
     ar: 'استلام التوريدات',

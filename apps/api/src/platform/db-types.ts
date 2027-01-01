@@ -1034,6 +1034,7 @@ export interface StockSaleVoid {
   eventId: string
   qty: number
   made: boolean
+  applied: boolean
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>

@@ -17,7 +17,11 @@ export const stockPermissions = {
     ar: 'إعداد المكونات وأماكن التخزين وحدود إعادة الطلب',
     roles: ['manager', 'store_keeper'],
   },
-  'stock.recipes': { en: 'Change recipes and costing', ar: 'تعديل الوصفات وطريقة التكلفة', roles: ['manager'] },
+  'stock.recipes': {
+    en: 'Change recipes and costing',
+    ar: 'تعديل الوصفات وطريقة التكلفة',
+    roles: ['manager'],
+  },
   'stock.count': {
     en: 'Count stock',
     ar: 'جرد المخزون',

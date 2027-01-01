@@ -1,0 +1,212 @@
+import type { MovementKind } from '@mubinflow/contracts'
+import { businessDay, costOf, readableQty, type UnitCostMicro } from '@mubinflow/core'
+import type { Ctx } from '../../../platform/context.ts'
+import { getBranch } from '../../identity/index.ts'
+import { fromStock, usableQuantities } from '../domain/recipes.ts'
+import { crossings, takeFefo } from '../domain/stock.ts'
+import { type LoadedBook, loadBook } from './book.ts'
+
+export interface Move {
+  ingredientId: string
+  /** Signed, milli base units. */
+  qty: number
+  kind: MovementKind
+  sourceId: string
+  lineKey?: string
+  /** Leave out to use the place this ingredient is normally used from. */
+  placeId?: string | undefined
+  /** Leave out on the way out to take what expires first. */
+  batchId?: string | null | undefined
+  /** Signed value. Leave out to value at unitCost. */
+  valueMicro?: number | undefined
+  unitCost?: UnitCostMicro
+  note?: string | null
+}
+
+export const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx)).closingHour)
+
+/** The first storage place of the branch, made on first use so nobody has to set places up. */
+export async function defaultPlace(ctx: Ctx): Promise<string> {
+  const find = () =>
+    ctx.tx
+      .selectFrom('stock.place')
+      .select('id')
+      .where('branchId', '=', ctx.branch)
+      .orderBy('position')
+      .orderBy('createdAt')
+      .limit(1)
+      .executeTakeFirst()
+  const first = await find()
+  if (first) return first.id
+  await ctx.lock(`stock.places:${ctx.branch}`)
+  const again = await find()
+  if (again) return again.id
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('stock.place')
+    .values({ id, companyId: ctx.companyId, branchId: ctx.branch, name: 'Store room', nameAr: 'المخزن' })
+    .execute()
+  return id
+}
+
+/** Makes other work on the same stock wait. Always in the same order, so two sales cannot block each other. */
+export async function lockStock(ctx: Ctx, ingredientIds: Iterable<string>): Promise<void> {
+  for (const id of [...new Set(ingredientIds)].sort()) await ctx.lock(`stock:${ctx.branch}:${id}`)
+}
+
+export async function onHand(ctx: Ctx, ingredientId: string, placeId?: string): Promise<number> {
+  let query = ctx.tx
+    .selectFrom('stock.level')
+    .select((eb) => eb.fn.sum<string>('qty').as('qty'))
+    .where('branchId', '=', ctx.branch)
+    .where('ingredientId', '=', ingredientId)
+  if (placeId) query = query.where('placeId', '=', placeId)
+  return Number((await query.executeTakeFirst())?.qty ?? 0)
+}
+
+/** The one way stock changes: writes movements, then raises the alerts for levels that were crossed. */
+export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void> {
+  const real = moves.filter((m) => m.qty !== 0)
+  if (real.length === 0) return
+  const branchId = ctx.branch
+  await lockStock(
+    ctx,
+    real.map((m) => m.ingredientId),
+  )
+  const businessDate = day ?? (await today(ctx))
+  const ids = [...new Set(real.map((m) => m.ingredientId))]
+  const usual = new Map(
+    (
+      await ctx.tx
+        .selectFrom('stock.branchIngredient')
+        .select(['ingredientId', 'placeId'])
+        .where('branchId', '=', branchId)
+        .where('ingredientId', 'in', ids)
+        .execute()
+    ).map((r) => [r.ingredientId, r.placeId]),
+  )
+  const fallback = await defaultPlace(ctx)
+  const before = new Map<string, number>()
+  for (const id of ids) before.set(id, await onHand(ctx, id))
+
+  for (const move of real) {
+    const placeId = move.placeId ?? usual.get(move.ingredientId) ?? fallback
+    let takes: { batchId: string | null; placeId: string; qty: number }[]
+    if (move.qty > 0 || move.batchId !== undefined) {
+      takes = [{ batchId: move.batchId ?? null, placeId, qty: move.qty }]
+    } else {
+      let query = ctx.tx
+        .selectFrom('stock.level as l')
+        .leftJoin('stock.batch as b', 'b.id', 'l.batchId')
+        .select(['l.batchId', 'l.placeId', 'l.qty', 'b.expiresOn', 'b.receivedOn'])
+        .where('l.branchId', '=', branchId)
+        .where('l.ingredientId', '=', move.ingredientId)
+      if (move.placeId) query = query.where('l.placeId', '=', move.placeId)
+      takes = takeFefo(await query.execute(), -move.qty, placeId).map((t) => ({ ...t, qty: -t.qty }))
+    }
+    const total = move.valueMicro ?? Math.sign(move.qty) * costOf(Math.abs(move.qty), move.unitCost ?? 0)
+    let valued = 0
+    for (const [i, take] of takes.entries()) {
+      // The last part takes the rounding, so the parts add up to the whole.
+      const value = i === takes.length - 1 ? total - valued : Math.round((total * take.qty) / move.qty)
+      valued += value
+      await ctx.tx
+        .insertInto('stock.movement')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId,
+          placeId: take.placeId,
+          ingredientId: move.ingredientId,
+          batchId: take.batchId,
+          kind: move.kind,
+          qty: take.qty,
+          valueMicro: value,
+          sourceId: move.sourceId,
+          lineKey: move.lineKey ?? '',
+          businessDay: businessDate,
+          at: ctx.now.toISOString(),
+          note: move.note ?? null,
+        })
+        .execute()
+    }
+  }
+  await alertCrossings(ctx, before)
+  await ctx.live('stock')
+}
+
+/** Menu items whose recipe needs this ingredient, and those among them that have everything again. */
+async function dishesWith(ctx: Ctx, book: LoadedBook, ingredientId: string) {
+  const all: { id: string; needs: string[] }[] = []
+  for (const key of book.recipes.keys()) {
+    const [kind, id = ''] = key.split(':')
+    if (kind !== 'item') continue
+    const usable = usableQuantities(book, { menuItemId: id, qty: 1_000, options: [] })
+    const needs = [...fromStock(book, usable ?? new Map()).keys()]
+    if (needs.includes(ingredientId)) all.push({ id, needs })
+  }
+  const available: string[] = []
+  const stock = new Map<string, number>()
+  for (const dish of all) {
+    let ok = true
+    for (const need of dish.needs) {
+      if (!stock.has(need)) stock.set(need, await onHand(ctx, need))
+      // Never delivered or counted (exactly zero) says nothing about whether it can be made.
+      if ((stock.get(need) ?? 0) < 0) ok = false
+    }
+    if (ok) available.push(dish.id)
+  }
+  return { all: all.map((d) => d.id), available }
+}
+
+export async function alertCrossings(ctx: Ctx, before: ReadonlyMap<string, number>): Promise<void> {
+  let book: LoadedBook | undefined
+  for (const [ingredientId, was] of before) {
+    const now = await onHand(ctx, ingredientId)
+    const level = await ctx.tx
+      .selectFrom('stock.branchIngredient')
+      .select('reorderQty')
+      .where('branchId', '=', ctx.branch)
+      .where('ingredientId', '=', ingredientId)
+      .executeTakeFirst()
+    const reorderQty = level?.reorderQty ?? null
+    const crossed = crossings(was, now, reorderQty)
+    if (!crossed.low && !crossed.depleted && !crossed.replenished) continue
+    if (crossed.low) await announceLow(ctx, ingredientId, now, reorderQty ?? 0)
+    if (crossed.depleted || crossed.replenished) {
+      book ??= await loadBook(ctx)
+      const dishes = await dishesWith(ctx, book, ingredientId)
+      if (crossed.depleted) {
+        await ctx.emit('stock.depleted', { ingredientId, menuItemIds: dishes.all })
+      } else {
+        await ctx.emit('stock.replenished', { ingredientId, menuItemIds: dishes.available })
+      }
+    }
+  }
+}
+
+export async function announceLow(ctx: Ctx, ingredientId: string, now: number, reorderQty: number) {
+  const ingredient = await ctx.tx
+    .selectFrom('stock.ingredient')
+    .select(['name', 'nameAr', 'baseUnit'])
+    .where('id', '=', ingredientId)
+    .executeTakeFirstOrThrow()
+  await ctx.emit('stock.low', { ingredientId, name: ingredient.name, onHandQty: now, reorderQty })
+  const text = (qty: number) => {
+    const { value, unit } = readableQty(qty, ingredient.baseUnit as 'g' | 'ml' | 'pc')
+    return `${Math.round(value * 1_000) / 1_000} ${unit === 'pc' ? '×' : unit}`
+  }
+  await ctx.notify({
+    kind: 'stock.low',
+    severity: 'warning',
+    params: {
+      name: ingredient.name,
+      nameAr: ingredient.nameAr ?? ingredient.name,
+      onHand: text(now),
+      level: text(reorderQty),
+    },
+    link: `/stock?item=${ingredientId}`,
+    permission: 'stock.manage',
+    dedupeKey: `stock.low:${ctx.branch}:${ingredientId}:${ctx.now.toISOString()}`,
+  })
+}

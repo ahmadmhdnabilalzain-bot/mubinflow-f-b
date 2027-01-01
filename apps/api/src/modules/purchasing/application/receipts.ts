@@ -1,0 +1,189 @@
+import type { Receipt, ReceiptInput } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import { receivingLimit } from '@mubinflow/uae-rules'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { ingredientIndex } from '../../stock/index.ts'
+import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { listOrders } from './orders.ts'
+import { getSupplier } from './suppliers.ts'
+
+type Input = z.output<typeof ReceiptInput>
+
+/** Records what actually arrived and tells stock. Orders move to partly or fully received. */
+export async function receive(
+  ctx: Ctx,
+  input: Input,
+  options: { checkTemperature: boolean } = { checkTemperature: true },
+) {
+  await getSupplier(ctx, input.supplierId)
+  let orderLines = new Set<string>()
+  if (input.orderId) {
+    const order = await ctx.tx
+      .selectFrom('purchasing.order')
+      .select(['status', 'supplierId'])
+      .where('id', '=', input.orderId)
+      .where('branchId', '=', ctx.branch)
+      .forUpdate()
+      .executeTakeFirst()
+    if (!order || order.supplierId !== input.supplierId) throw notFound('Order')
+    if (!['approved', 'sent', 'partly_received'].includes(order.status)) {
+      throw conflict('order_state', 'This order is not waiting for a delivery')
+    }
+    const [found] = await listOrders(ctx, input.orderId)
+    orderLines = new Set(found?.lines.map((l) => l.id))
+  }
+  const ingredients = new Map(
+    (await ingredientIndex(ctx, [...new Set(input.lines.map((l) => l.ingredientId))])).map((i) => [i.id, i]),
+  )
+  const day = localDate(ctx.now)
+  const lines = input.lines.map((line) => {
+    const ingredient = ingredients.get(line.ingredientId)
+    if (!ingredient) throw notFound('Ingredient')
+    if (line.orderLineId && !orderLines.has(line.orderLineId)) throw notFound('Order line')
+    if (line.packs === 0 && line.refusedPacks === 0)
+      throw invalid('nothing_received', `${ingredient.name}: enter how much arrived`, {
+        name: ingredient.name,
+      })
+    if (line.refusedPacks > 0 && !line.refuseReason) throw invalid('refuse_reason', 'Say why it was refused')
+    if (options.checkTemperature && line.packs > 0 && ingredient.storage !== 'ambient') {
+      if (line.temperatureTenthC === null || line.temperatureTenthC === undefined) {
+        throw invalid('temperature_needed', `${ingredient.name}: measure the temperature`, {
+          name: ingredient.name,
+        })
+      }
+      const limit = receivingLimit(ingredient.storage, day)
+      if (limit !== undefined && line.temperatureTenthC > limit && !input.note) {
+        throw invalid('too_warm', `${ingredient.name} is too warm. Refuse it, or write why it was accepted`, {
+          name: ingredient.name,
+        })
+      }
+    }
+    return {
+      ...line,
+      ingredient,
+      qty: qtyOf(line.packQty, line.packs),
+      valueFils: priceOfPacks(line.priceFils, line.packs),
+    }
+  })
+  const id = ctx.newId()
+  const valueFils = lines.reduce((s, l) => s + l.valueFils, 0)
+  await ctx.tx
+    .insertInto('purchasing.receipt')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      number: await ctx.nextNumber('purchasing.receipt'),
+      supplierId: input.supplierId,
+      orderId: input.orderId ?? null,
+      reference: input.reference ?? null,
+      photoFileId: input.photoFileId ?? null,
+      note: input.note ?? null,
+      receivedOn: day,
+      valueFils,
+      receivedByName: ctx.actor.name,
+    })
+    .execute()
+  await ctx.tx
+    .insertInto('purchasing.receiptLine')
+    .values(
+      lines.map((l, position) => ({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        receiptId: id,
+        orderLineId: l.orderLineId ?? null,
+        ingredientId: l.ingredientId,
+        ingredientName: l.ingredient.name,
+        ingredientNameAr: l.ingredient.nameAr,
+        packName: l.packName,
+        packQty: l.packQty,
+        packs: l.packs,
+        priceFils: l.priceFils,
+        valueFils: l.valueFils,
+        batchCode: l.batchCode || null,
+        expiresOn: l.expiresOn ?? null,
+        temperatureTenthC: l.temperatureTenthC ?? null,
+        refusedPacks: l.refusedPacks,
+        refuseReason: l.refuseReason ?? null,
+        position,
+      })),
+    )
+    .execute()
+
+  if (input.orderId) {
+    const [order] = await listOrders(ctx, input.orderId)
+    const complete = order?.lines.every((l) => l.receivedQty >= qtyOf(l.packQty, l.packs))
+    await ctx.tx
+      .updateTable('purchasing.order')
+      .set({ status: complete ? 'received' : 'partly_received' })
+      .where('id', '=', input.orderId)
+      .execute()
+  }
+  const accepted = lines.filter((l) => l.qty > 0)
+  if (accepted.length > 0) {
+    await ctx.emit('purchasing.goods_received', {
+      receiptId: id,
+      supplierId: input.supplierId,
+      receivedOn: day,
+      valueFils,
+      lines: accepted.map((l) => ({
+        ingredientId: l.ingredientId,
+        qty: l.qty,
+        batchId: null,
+        batchCode: l.batchCode || null,
+        expiresOn: l.expiresOn ?? null,
+        temperatureTenthC: l.temperatureTenthC ?? null,
+        valueFils: l.valueFils,
+      })),
+    })
+  }
+  await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })
+  await ctx.live('purchasing')
+  return { id, valueFils }
+}
+
+export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {
+  const receipts = await ctx.tx
+    .selectFrom('purchasing.receipt as r')
+    .innerJoin('purchasing.supplier as s', 's.id', 'r.supplierId')
+    .select([
+      'r.id',
+      'r.number',
+      'r.supplierId',
+      's.name as supplierName',
+      'r.orderId',
+      'r.reference',
+      'r.photoFileId',
+      'r.receivedOn',
+      'r.valueFils',
+    ])
+    .where('r.branchId', '=', ctx.branch)
+    .orderBy('r.createdAt', 'desc')
+    .orderBy('r.number', 'desc')
+    .limit(100)
+    .execute()
+  if (receipts.length === 0) return []
+  const lines = await ctx.tx
+    .selectFrom('purchasing.receiptLine as l')
+    .leftJoin('purchasing.billLine as b', 'b.receiptLineId', 'l.id')
+    .selectAll('l')
+    .select('b.id as billLineId')
+    .where(
+      'l.receiptId',
+      'in',
+      receipts.map((r) => r.id),
+    )
+    .orderBy('l.position')
+    .execute()
+  const linesOf = Map.groupBy(lines, (l) => l.receiptId)
+  return receipts.map((r) => {
+    const own = linesOf.get(r.id) ?? []
+    return {
+      ...r,
+      billed: own.filter((l) => l.packs > 0).every((l) => l.billLineId !== null),
+      lines: own,
+    }
+  })
+}

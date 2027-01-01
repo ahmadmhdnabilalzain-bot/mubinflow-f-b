@@ -7,8 +7,20 @@ export interface ReceivingRule extends Dated {
 }
 
 export const RECEIVING_RULES: readonly ReceivingRule[] = [
-  { storage: 'chilled', maxTenthC: 50, validFrom: '2019-01-01', source: 'Dubai Municipality Food Code', confidence: 'official' },
-  { storage: 'frozen', maxTenthC: -180, validFrom: '2019-01-01', source: 'Dubai Municipality Food Code', confidence: 'official' },
+  {
+    storage: 'chilled',
+    maxTenthC: 50,
+    validFrom: '2019-01-01',
+    source: 'Dubai Municipality Food Code',
+    confidence: 'official',
+  },
+  {
+    storage: 'frozen',
+    maxTenthC: -180,
+    validFrom: '2019-01-01',
+    source: 'Dubai Municipality Food Code',
+    confidence: 'official',
+  },
 ]
 
 export function receivingLimit(storage: 'chilled' | 'frozen', day: string): number | undefined {

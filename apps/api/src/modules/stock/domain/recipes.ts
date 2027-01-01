@@ -32,7 +32,8 @@ export interface Sold {
   channel?: Channel | undefined
 }
 
-const ratio = (qty: number, times: number, over: number) => Number(roundDiv(BigInt(qty) * BigInt(times), BigInt(over)))
+const ratio = (qty: number, times: number, over: number) =>
+  Number(roundDiv(BigInt(qty) * BigInt(times), BigInt(over)))
 const applies = (line: RecipeLine, channel: Channel | undefined) =>
   line.channels.length === 0 || (channel !== undefined && line.channels.includes(channel))
 
@@ -93,7 +94,8 @@ export function fromStock(book: Book, usable: ReadonlyMap<string, QtyMilli>): Ma
       return
     }
     for (const line of recipe.lines) {
-      if (line.mode === 'add') take(line.ingredientId, ratio(line.qty, gross, recipe.outputQty), [...path, id])
+      if (line.mode === 'add')
+        take(line.ingredientId, ratio(line.qty, gross, recipe.outputQty), [...path, id])
     }
   }
   for (const [id, qty] of usable) take(id, qty, [])
@@ -165,11 +167,18 @@ export function price(
 }
 
 /** Every ingredient a recipe contains, going down through prepared items. */
-export function allIngredients(book: Book, lines: readonly RecipeLine[], seen = new Set<string>()): Set<string> {
+export function allIngredients(
+  book: Book,
+  lines: readonly RecipeLine[],
+  seen = new Set<string>(),
+): Set<string> {
   for (const line of lines) {
     if (line.mode !== 'add' || seen.has(line.ingredientId)) continue
     seen.add(line.ingredientId)
-    const recipe = book.ingredient(line.ingredientId)?.kind === 'prepared' ? book.recipe('prep', line.ingredientId) : undefined
+    const recipe =
+      book.ingredient(line.ingredientId)?.kind === 'prepared'
+        ? book.recipe('prep', line.ingredientId)
+        : undefined
     if (recipe) allIngredients(book, recipe.lines, seen)
   }
   return seen

@@ -1,6 +1,16 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Channel, Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, QtyMilli } from '../shared/fields.ts'
+import {
+  Channel,
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  Name,
+  Ok,
+  OptionalText,
+  QtyMilli,
+} from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
 
 /** Public contract of the stock module: endpoints, schemas and types. */
@@ -70,7 +80,10 @@ export const IngredientInput = z.object({
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
   status: z.enum(['active', 'archived']).default('active'),
-  packs: z.array(z.object({ id: Id.optional(), name: Name, qty: PositiveQty })).max(12).default([]),
+  packs: z
+    .array(z.object({ id: Id.optional(), name: Name, qty: PositiveQty }))
+    .max(12)
+    .default([]),
 })
 export type IngredientInput = z.input<typeof IngredientInput>
 
@@ -136,7 +149,14 @@ export const IngredientDetail = z.object({
     z.object({ id: Id, code: z.string().nullable(), expiresOn: IsoDate.nullable(), qty: z.int() }),
   ),
   movements: z.array(
-    z.object({ id: Id, at: IsoDateTime, kind: MovementKind, qty: z.int(), placeId: Id, note: z.string().nullable() }),
+    z.object({
+      id: Id,
+      at: IsoDateTime,
+      kind: MovementKind,
+      qty: z.int(),
+      placeId: Id,
+      note: z.string().nullable(),
+    }),
   ),
   prices: z.array(
     z.object({
@@ -236,7 +256,15 @@ export const DishCost = z.object({
   marginFils: z.int().nullable(),
   /** Menu price with VAT that would reach the target cost percent. */
   suggestedPriceFils: z.int().nullable(),
-  options: z.array(z.object({ id: Id, groupName: z.string(), name: z.string(), nameAr: z.string().nullable(), hasRecipe: z.boolean() })),
+  options: z.array(
+    z.object({
+      id: Id,
+      groupName: z.string(),
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      hasRecipe: z.boolean(),
+    }),
+  ),
 })
 export type DishCost = z.infer<typeof DishCost>
 
@@ -291,7 +319,14 @@ export const CountReview = z.object({
   totalFils: z.int().nullable(),
 })
 
-export const WASTE_REASONS = ['expired', 'spoiled', 'dropped', 'kitchen_mistake', 'returned_by_guest', 'other'] as const
+export const WASTE_REASONS = [
+  'expired',
+  'spoiled',
+  'dropped',
+  'kitchen_mistake',
+  'returned_by_guest',
+  'other',
+] as const
 export const WasteReason = z.enum(WASTE_REASONS)
 
 export const UsageInput = z
@@ -336,7 +371,10 @@ export const LogEntry = z.object({
 })
 export type LogEntry = z.infer<typeof LogEntry>
 
-const TransferLines = z.array(z.object({ ingredientId: Id, qty: Qty })).min(1).max(100)
+const TransferLines = z
+  .array(z.object({ ingredientId: Id, qty: Qty }))
+  .min(1)
+  .max(100)
 export const Transfer = z.object({
   id: Id,
   number: z.int(),
@@ -376,7 +414,14 @@ export const VarianceRow = z.object({
   wasteFils: z.int(),
 })
 export type VarianceRow = z.infer<typeof VarianceRow>
-export const Variance = z.object({ rows: z.array(VarianceRow), missingFils: z.int(), wasteFils: z.int(), counts: z.int() })
+export const Variance = z.object({
+  rows: z.array(VarianceRow),
+  missingFils: z.int(),
+  wasteFils: z.int(),
+  counts: z.int(),
+})
+
+export type Variance = z.infer<typeof Variance>
 
 export const MenuGroup = z.enum(['star', 'popular', 'profitable', 'weak'])
 export const MenuEngineering = z.object({
@@ -398,6 +443,8 @@ export const MenuEngineering = z.object({
   /** Dishes sold without a recipe, so they are not in the picture. */
   withoutRecipe: z.int(),
 })
+
+export type MenuEngineering = z.infer<typeof MenuEngineering>
 
 const view = 'stock.view' as const
 export const stockApi = {
