@@ -1,5 +1,6 @@
 import { BookingRules } from '@mubinflow/contracts'
-import { Ctx } from '../../../platform/context.ts'
+import type { Ctx } from '../../../platform/context.ts'
+import { dueReminders, LONGEST_REMINDER_HOURS } from '../domain/availability.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 
 const HOUR = 3_600_000
@@ -8,34 +9,37 @@ const HOUR = 3_600_000
 export async function sendDueReminders(ctx: Ctx): Promise<void> {
   const now = ctx.now.getTime()
   const rules = await ctx.tx.selectFrom('reservations.rules').select(['branchId', 'rules']).execute()
+  const hoursOf = new Map(rules.map((r) => [r.branchId, BookingRules.parse(r.rules).reminderHours]))
+  const standard = BookingRules.parse({}).reminderHours
   const coming = await ctx.tx
     .selectFrom('reservations.reservation')
     .selectAll()
     .where('status', '=', 'booked')
     .where('startsAt', '>', ctx.now.toISOString())
-    .where('startsAt', '<=', new Date(now + 168 * HOUR).toISOString())
-    .forUpdate()
-    .skipLocked()
+    .where('startsAt', '<=', new Date(now + LONGEST_REMINDER_HOURS * HOUR).toISOString())
     .execute()
   for (const row of coming) {
-    const own = BookingRules.parse(rules.find((r) => r.branchId === row.branchId)?.rules ?? {})
-    const due = own.reminderHours.filter(
-      (h) => Date.parse(row.startsAt) - h * HOUR <= now && !row.remindedHours.includes(h),
+    const due = dueReminders(
+      hoursOf.get(row.branchId) ?? standard,
+      Date.parse(row.startsAt),
+      Date.parse(row.timeGivenAt),
+      now,
     )
     if (due.length === 0) continue
-    await ctx.tx
-      .updateTable('reservations.reservation')
-      .set({ remindedHours: [...row.remindedHours, ...due] })
-      .where('id', '=', row.id)
+    const sent = await ctx.tx
+      .insertInto('reservations.reminder')
+      .values(
+        due.map((hoursBefore) => ({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          reservationId: row.id,
+          startsAt: row.startsAt,
+          hoursBefore,
+        })),
+      )
+      .onConflict((c) => c.columns(['companyId', 'reservationId', 'startsAt', 'hoursBefore']).doNothing())
+      .returning('id')
       .execute()
-    const inBranch = new Ctx({
-      tx: ctx.tx,
-      companyId: ctx.companyId,
-      branchId: row.branchId,
-      actor: ctx.actor,
-      now: ctx.now,
-      services: ctx.services,
-    })
-    await inBranch.emit('reservations.reminder_due', toEvent(row))
+    if (sent.length > 0) await ctx.inBranch(row.branchId).emit('reservations.reminder_due', toEvent(row))
   }
 }

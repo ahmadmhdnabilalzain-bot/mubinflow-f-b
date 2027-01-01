@@ -215,7 +215,9 @@ export class TestApp {
 }
 
 /** A full server on its own database. Call close() in afterAll. */
-export async function createTestApp(options: { nodeKind?: 'cloud' | 'venue' } = {}): Promise<TestApp> {
+export async function createTestApp(
+  options: { nodeKind?: 'cloud' | 'venue'; publicUrl?: string } = {},
+): Promise<TestApp> {
   const name = `mf_test_${randomBytes(6).toString('hex')}`
   const admin = new pg.Client({ connectionString: ADMIN_URL('postgres') })
   await admin.connect()
@@ -240,6 +242,7 @@ export async function createTestApp(options: { nodeKind?: 'cloud' | 'venue' } = 
       MF_NODE_KIND: options.nodeKind ?? 'cloud',
       MF_LOG_LEVEL: process.env.MF_TEST_LOG ?? 'silent',
       MF_SCRYPT_COST: '1024',
+      MF_PUBLIC_URL: options.publicUrl,
     }),
     { clock },
   )

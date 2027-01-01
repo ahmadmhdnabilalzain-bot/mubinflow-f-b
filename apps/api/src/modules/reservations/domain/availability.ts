@@ -202,7 +202,17 @@ export function amountsDue(
   }
 }
 
-/** Reminders whose moment has already passed when the booking is made are never sent. */
-export function passedReminders(hours: readonly number[], startsAt: number, now: number): number[] {
-  return hours.filter((h) => startsAt - h * 60 * MINUTE <= now)
+export const LONGEST_REMINDER_HOURS = 168
+
+/** Reminders whose moment has come. One whose moment had gone when the guest was given the time is never sent. */
+export function dueReminders(
+  hours: readonly number[],
+  startsAt: number,
+  givenAt: number,
+  now: number,
+): number[] {
+  return hours.filter((h) => {
+    const moment = startsAt - h * 60 * MINUTE
+    return moment <= now && moment > givenAt
+  })
 }

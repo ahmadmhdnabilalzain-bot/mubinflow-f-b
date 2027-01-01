@@ -44,4 +44,9 @@ export interface Services {
   handlersFor(event: EventName): string[]
   /** Set by the sync module. */
   gate: BranchGate | null
+  /**
+   * The address printed on table cards and sent to guests. On a venue server that is the cloud, because guests cannot
+   * open an address inside the venue from home. Set by the sync module.
+   */
+  guestUrl: () => string
 }

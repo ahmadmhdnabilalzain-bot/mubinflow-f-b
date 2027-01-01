@@ -1,10 +1,11 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import type { BodyOf, BookingVenue, GuestBooking, QueryOf, reservationsApi } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
+import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
-import { AppError, conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
@@ -16,48 +17,31 @@ import { loadRules } from './rules.ts'
 const MINUTE = 60_000
 /** Upcoming bookings one phone number can hold in a branch through the page. */
 const MAX_PER_PHONE = 3
-const LIMITS = { look: { max: 200, minutes: 5 }, write: { max: 12, minutes: 60 } }
 
-/** Counted outside the request's own transaction, so a refused request still counts. */
-export async function limit(ctx: PublicCtx, kind: keyof typeof LIMITS) {
-  const { max, minutes } = LIMITS[kind]
-  const { db } = ctx.services
-  const subject = `${kind}:${ctx.request.ip}`
-  const since = new Date(ctx.now.getTime() - minutes * MINUTE).toISOString()
-  await db
-    .deleteFrom('reservations.publicAttempt')
-    .where('subject', '=', subject)
-    .where('at', '<=', since)
-    .execute()
-  const { count } = await db
-    .selectFrom('reservations.publicAttempt')
-    .select((eb) => eb.fn.countAll<number>().as('count'))
-    .where('subject', '=', subject)
-    .executeTakeFirstOrThrow()
-  if (count >= max) throw new AppError(429, 'too_many_requests', 'Too many requests. Wait a while.')
-  await db.insertInto('reservations.publicAttempt').values({ subject, at: ctx.now.toISOString() }).execute()
-}
-
-const signature = (ctx: { services: PublicCtx['services'] }, id: string) =>
-  createHmac('sha256', ctx.services.config.secretKey)
-    .update(`reservation:${id}`)
-    .digest('base64url')
-    .slice(0, 32)
-
-/** The secret in a guest's link to their own booking. Only this server can make one. */
-export const manageToken = (ctx: { services: PublicCtx['services'] }, id: string) =>
-  `${id}.${signature(ctx, id)}`
+const token = (row: { id: string; linkKey: string }) => `${row.id}.${row.linkKey}`
 
 /** The address a confirmation message carries, for changing or cancelling. */
-export const manageLink = (ctx: Ctx, id: string) =>
-  `${ctx.services.config.publicUrl}/book/manage/${manageToken(ctx, id)}`
+export async function manageLink(ctx: Ctx, id: string): Promise<string> {
+  return `${ctx.services.guestUrl()}/book/manage/${token(await getRow(ctx, id))}`
+}
 
-function idFrom(ctx: PublicCtx, token: string): string {
-  const [id = '', given = ''] = token.split('.')
-  const expected = Buffer.from(signature(ctx, id))
-  const actual = Buffer.from(given)
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw notFound('Reservation')
-  return id
+/** The booking a guest's link stands for. A wrong link and a booking that is gone look the same. */
+async function byLink(ctx: PublicCtx, given: string) {
+  const [id = '', key = ''] = given.split('.')
+  const row = z.uuid().safeParse(id).success
+    ? await withSystem(ctx.services.db, (tx) =>
+        tx
+          .selectFrom('reservations.reservation')
+          .select(['id', 'companyId', 'branchId', 'linkKey'])
+          .where('id', '=', id)
+          .executeTakeFirst(),
+      )
+    : undefined
+  const [expected, actual] = [Buffer.from(row?.linkKey ?? ''), Buffer.from(key)]
+  if (!row || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    throw notFound('Reservation')
+  }
+  return row
 }
 
 const GUEST = { ...SYSTEM_ACTOR, kind: 'guest' as const, name: 'Online booking' }
@@ -80,7 +64,6 @@ async function companyOf(ctx: PublicCtx, branchId: string): Promise<string> {
 }
 
 export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVenue> {
-  await limit(ctx, 'look')
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     const rules = await loadRules(c)
@@ -132,9 +115,8 @@ export async function onlineTimes(
   branchId: string,
   query: QueryOf<typeof reservationsApi.onlineTimes>,
 ) {
-  await limit(ctx, 'look')
   const companyId = await companyOf(ctx, branchId)
-  const ignore = query.token ? idFrom(ctx, query.token) : undefined
+  const ignore = query.token ? (await byLink(ctx, query.token)).id : undefined
   return inBranch(ctx, companyId, branchId, (c) => freeTimes(c, query.date, query.partySize, ignore))
 }
 
@@ -166,7 +148,6 @@ export async function onlineBook(
   branchId: string,
   input: BodyOf<typeof reservationsApi.onlineBook>,
 ) {
-  await limit(ctx, 'write')
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
@@ -177,7 +158,7 @@ export async function onlineBook(
       .where('branchId', '=', branchId)
       .where('requestKey', '=', requestKey)
       .executeTakeFirst()
-    if (before) return { token: manageToken(c, before.id), booking: await guestView(c, before) }
+    if (before) return { token: token(before), booking: await guestView(c, before) }
 
     await mustBeOffered(c, input.date, input.time, input.partySize)
     const { count } = await c.tx
@@ -196,29 +177,21 @@ export async function onlineBook(
       { ...details, source: 'web', highChairs: 0, seating: 'any', smoking: false },
       { requestKey },
     )
-    return { token: manageToken(c, made.id), booking: await guestView(c, await getRow(c, made.id)) }
+    const row = await getRow(c, made.id)
+    return { token: token(row), booking: await guestView(c, row) }
   })
 }
 
 /** Runs work on the booking a private link stands for. */
-async function onMine<T>(ctx: PublicCtx, token: string, work: (c: Ctx, row: Row) => Promise<T>): Promise<T> {
-  const id = idFrom(ctx, token)
-  const found = await withSystem(ctx.services.db, (tx) =>
-    tx
-      .selectFrom('reservations.reservation')
-      .select(['companyId', 'branchId'])
-      .where('id', '=', id)
-      .executeTakeFirst(),
-  )
-  if (!found) throw notFound('Reservation')
-  return inBranch(ctx, found.companyId, found.branchId, async (c) => {
+async function onMine<T>(ctx: PublicCtx, link: string, work: (c: Ctx, row: Row) => Promise<T>): Promise<T> {
+  const { id, companyId, branchId } = await byLink(ctx, link)
+  return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
     return work(c, await getRow(c, id))
   })
 }
 
 export async function myBooking(ctx: PublicCtx, token: string) {
-  await limit(ctx, 'look')
   return onMine(ctx, token, guestView)
 }
 
@@ -233,7 +206,6 @@ export async function myChange(
   token: string,
   input: BodyOf<typeof reservationsApi.myChange>,
 ) {
-  await limit(ctx, 'write')
   return onMine(ctx, token, async (c, row) => {
     await mustBeChangeable(c, row)
     const rules = await loadRules(c)
@@ -250,7 +222,6 @@ export async function myChange(
 }
 
 export async function myCancel(ctx: PublicCtx, token: string) {
-  await limit(ctx, 'write')
   return onMine(ctx, token, async (c, row) => {
     if (row.status !== 'cancelled') {
       await mustBeChangeable(c, row)

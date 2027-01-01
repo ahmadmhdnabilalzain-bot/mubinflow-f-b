@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type {
   BookInput,
   BookingRules,
@@ -20,7 +21,6 @@ import {
   instant,
   NO_WISH,
   paceAllows,
-  passedReminders,
   periodsOn,
   slotsOn,
   stayMinutes,
@@ -36,6 +36,8 @@ import { loadRules } from './rules.ts'
 
 const MINUTE = 60_000
 type Changes = Updateable<ReservationsReservation>
+
+const newLinkKey = () => randomBytes(18).toString('base64url')
 
 /** One change to the bookings of a branch at a time, so two people cannot both take the last table. */
 export const lockBook = (ctx: Ctx) => ctx.lock(`reservations:${ctx.branch}`)
@@ -220,7 +222,8 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       smoking: input.smoking,
       marketingConsent: input.marketingConsent,
       overbooked: force,
-      remindedHours: passedReminders(rules.reminderHours, start, ctx.now.getTime()),
+      timeGivenAt: ctx.now.toISOString(),
+      linkKey: newLinkKey(),
       requestKey: options.requestKey ?? null,
       createdAt: ctx.now.toISOString(),
       ...amountsDue(rules.deposits, input.partySize),
@@ -313,9 +316,7 @@ export async function change(
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
     ...(partyChanged ? amountsDue(rules.deposits, party) : {}),
-    ...(timeChanged
-      ? { lateMinutes: null, remindedHours: passedReminders(rules.reminderHours, start, ctx.now.getTime()) }
-      : {}),
+    ...(timeChanged ? { lateMinutes: null, timeGivenAt: ctx.now.toISOString() } : {}),
     ...(force ? { overbooked: true } : {}),
   }
   const after = await update(ctx, id, values)
@@ -330,6 +331,36 @@ export async function change(
   })
   await changed(ctx, id)
   return toReservation(after)
+}
+
+/**
+ * A booking that came from the other server, where the table was still free, while it was given away here. It moves to
+ * another table, or stays without one and the host is told. The guest keeps the booking either way.
+ */
+export async function settleArrival(ctx: Ctx, id: string): Promise<void> {
+  await lockBook(ctx)
+  const row = await getRow(ctx, id)
+  const start = Date.parse(row.startsAt)
+  if (row.status !== 'booked' || row.tableIds.length === 0 || start < ctx.now.getTime()) return
+  const end = start + row.durationMinutes * MINUTE
+  const all = await tables(ctx)
+  const busy = await holdings(ctx, start, end, id)
+  const free = new Set(freeTables(all, busy, start, end).map((t) => t.id))
+  if (row.overbooked || row.tableIds.every((tableId) => free.has(tableId))) return
+  const wish = { seating: row.seating as Wish['seating'], smoking: row.smoking }
+  const other = chooseTables(all, busy, start, end, row.partySize, wish)
+  await update(ctx, id, other ? { tableIds: other } : { tableIds: [], overbooked: true })
+  if (!other) {
+    await ctx.notify({
+      kind: 'reservations.no_table_left',
+      severity: 'critical',
+      permission: 'reservations.manage',
+      params: { name: row.name, party: row.partySize, at: row.startsAt },
+      link: `/host?date=${row.businessDay}`,
+      dedupeKey: `reservations.no_table_left:${id}:${row.startsAt}`,
+    })
+  }
+  await changed(ctx, id)
 }
 
 // ---------------------------------------------------------------- the day: arrive, seat, leave
@@ -553,6 +584,8 @@ async function insertNow(
       smoking: input.smoking,
       marketingConsent: input.marketingConsent,
       quotedMinutes: values.quotedMinutes,
+      timeGivenAt: now,
+      linkKey: newLinkKey(),
       arrivedAt: now,
       seatedAt: seated ? now : null,
       createdAt: now,

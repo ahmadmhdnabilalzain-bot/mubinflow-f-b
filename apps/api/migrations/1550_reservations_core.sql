@@ -38,8 +38,10 @@ create table reservations.reservation (
   overbooked boolean not null default false,
   late_minutes integer,
   quoted_minutes integer,
-  -- Hours-before values whose reminder is already out, or was too late to send.
-  reminded_hours integer[] not null default '{}',
+  -- When the guest was last given this time. Reminders whose moment had passed by then are not sent.
+  time_given_at timestamptz not null,
+  -- The secret in the guest's own link. Kept here so the link opens on whichever server the guest reaches.
+  link_key text not null,
   -- Given by the booking page, so a double tap books once.
   request_key uuid,
   order_id uuid,
@@ -71,12 +73,14 @@ create table reservations.occupancy (
 select platform.register_table('reservations.occupancy', 'up');
 create index on reservations.occupancy (company_id, branch_id) where closed_at is null;
 
--- Requests to the public booking page, to slow down abuse. Not a company record.
-create table reservations.public_attempt (
-  id uuid primary key default gen_random_uuid(),
-  subject text not null,
-  at timestamptz not null
+-- Reminders that went out. Apart from the booking, because the cloud sends them while the venue may be offline and
+-- changing the same booking.
+create table reservations.reminder (
+  id uuid primary key,
+  company_id uuid not null,
+  reservation_id uuid not null references reservations.reservation (id),
+  starts_at timestamptz not null,
+  hours_before integer not null,
+  unique (company_id, reservation_id, starts_at, hours_before)
 );
-create index on reservations.public_attempt (subject, at);
-grant usage on schema reservations to mubinflow_app;
-grant select, insert, delete on reservations.public_attempt to mubinflow_app;
+select platform.register_table('reservations.reminder', 'none');

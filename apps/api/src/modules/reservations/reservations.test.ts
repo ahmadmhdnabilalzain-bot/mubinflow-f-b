@@ -337,8 +337,9 @@ describe('the booking page', () => {
     await expect(guest.call(api.myCancel, { params: token })).resolves.toMatchObject({ status: 'cancelled' })
     await expect(guest.call(api.myCancel, { params: token })).resolves.toMatchObject({ status: 'cancelled' })
     await expect(events(v, 'reservations.cancelled')).resolves.toHaveLength(1)
-    const link = await t.as(v, async (ctx) => manageLink(ctx, '0190c8a0-0000-7000-8000-000000000000'))
-    expect(link).toContain('/book/manage/')
+    const id = first.token.split('.')[0] ?? ''
+    const link = await t.as(v, (ctx) => manageLink(ctx, id))
+    expect(link).toBe(`${t.app.services.config.publicUrl}/book/manage/${first.token}`)
   })
 
   it('stops somebody who hammers it', async () => {
@@ -346,7 +347,8 @@ describe('the booking page', () => {
     await rules(v, { online: true })
     const params = { branchId: v.branchId }
     const tries = []
-    for (let i = 0; i < 14; i++) {
+    const most = api.onlineBook.limit?.max ?? 0
+    for (let i = 0; i <= most; i++) {
       tries.push(
         await visitor()
           .call(api.onlineBook, { params, body: online({ phone: `05000000${10 + i}` }) })
@@ -354,10 +356,14 @@ describe('the booking page', () => {
           .catch((e: { code: string }) => e.code),
       )
     }
-    expect(tries).toContain('too_many_requests')
-    expect(tries.filter((x) => x === 'booked').length).toBeLessThanOrEqual(12)
-    t.clock.advance({ hours: 2 })
+    expect(tries.indexOf('too_many_requests')).toBe(most)
+    // Looking still works, and so does another restaurant for the same address.
     await expect(visitor().call(api.venue, { params })).resolves.toBeTruthy()
+    const other = await venue()
+    await rules(other, { online: true })
+    await expect(
+      visitor().call(api.onlineBook, { params: { branchId: other.branchId }, body: online() }),
+    ).resolves.toBeTruthy()
   })
 })
 

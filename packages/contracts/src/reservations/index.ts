@@ -297,6 +297,8 @@ export const OnlineBookInput = z.object({
 })
 
 const BranchParams = z.object({ branchId: Id })
+const LOOK = { max: 300, minutes: 5 }
+const WRITE = { max: 40, minutes: 60 }
 const TokenParams = z.object({ token: z.string().min(20).max(200) })
 const Day = z.object({ date: IsoDate, partySize: z.coerce.number().int().min(1).max(500) })
 
@@ -427,6 +429,7 @@ export const reservationsApi = {
     path: '/reservations/public/:branchId',
     summary: 'The restaurant behind a booking page',
     access: 'public',
+    limit: LOOK,
     params: BranchParams,
     response: BookingVenue,
   }),
@@ -435,6 +438,7 @@ export const reservationsApi = {
     path: '/reservations/public/:branchId/times',
     summary: 'Free times a guest can book',
     access: 'public',
+    limit: LOOK,
     params: BranchParams,
     query: Day.extend({ token: z.string().max(200).optional() }),
     response: z.array(z.object({ time: z.string(), at: IsoDateTime })),
@@ -444,6 +448,7 @@ export const reservationsApi = {
     path: '/reservations/public/:branchId',
     summary: 'A guest books a table',
     access: 'public',
+    limit: WRITE,
     secret: true,
     params: BranchParams,
     body: OnlineBookInput,
@@ -454,6 +459,7 @@ export const reservationsApi = {
     path: '/reservations/manage/:token',
     summary: 'A guest looks at their booking',
     access: 'public',
+    limit: LOOK,
     params: TokenParams,
     response: GuestBooking,
   }),
@@ -462,6 +468,7 @@ export const reservationsApi = {
     path: '/reservations/manage/:token',
     summary: 'A guest moves their booking',
     access: 'public',
+    limit: WRITE,
     params: TokenParams,
     body: z.object({ date: IsoDate, time: Hhmm, partySize: Party }),
     response: GuestBooking,
@@ -471,6 +478,7 @@ export const reservationsApi = {
     path: '/reservations/manage/:token/cancel',
     summary: 'A guest cancels their booking',
     access: 'public',
+    limit: WRITE,
     params: TokenParams,
     response: GuestBooking,
   }),

@@ -69,6 +69,11 @@ export class Ctx {
     return this.branchId
   }
 
+  /** The same work and transaction, in one branch. For work that starts from the whole company. */
+  inBranch(branchId: string): Ctx {
+    return new Ctx({ ...this, branchId })
+  }
+
   newId(): string {
     return newId(this.now.getTime())
   }

@@ -5,8 +5,6 @@ import { notFound } from '../../../platform/errors.ts'
 import type { Services } from '../../../platform/services.ts'
 import { newTableCode } from './editing.ts'
 
-export const tableUrl = (publicUrl: string, code: string) => `${publicUrl}/t/${code}`
-
 async function cards(ctx: Ctx, id?: string): Promise<QrCard[]> {
   let query = ctx.tx
     .selectFrom('floor.diningTable as t')
@@ -24,7 +22,7 @@ async function cards(ctx: Ctx, id?: string): Promise<QrCard[]> {
     name: r.name,
     areaName: r.areaName,
     areaNameAr: r.areaNameAr,
-    url: tableUrl(ctx.services.config.publicUrl, r.qrToken),
+    url: `${ctx.services.guestUrl()}/t/${r.qrToken}`,
   }))
 }
 

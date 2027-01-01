@@ -682,10 +682,16 @@ export interface ReservationsOccupancy {
   rowNode: string | null
 }
 
-export interface ReservationsPublicAttempt {
-  id: Generated<string>
-  subject: string
-  at: string
+export interface ReservationsReminder {
+  id: string
+  companyId: string
+  reservationId: string
+  startsAt: string
+  hoursBefore: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface ReservationsReservation {
@@ -714,7 +720,8 @@ export interface ReservationsReservation {
   overbooked: Generated<boolean>
   lateMinutes: number | null
   quotedMinutes: number | null
-  remindedHours: Generated<number[]>
+  timeGivenAt: string
+  linkKey: string
   requestKey: string | null
   orderId: string | null
   cancelReason: string | null
@@ -918,7 +925,7 @@ export interface DB {
   'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
   'reservations.occupancy': ReservationsOccupancy
-  'reservations.publicAttempt': ReservationsPublicAttempt
+  'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
   'tax.creditNote': TaxCreditNote

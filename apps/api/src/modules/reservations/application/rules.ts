@@ -11,7 +11,7 @@ export async function loadRules(ctx: Ctx): Promise<BookingRules> {
   return BookingRules.parse(row?.rules ?? {})
 }
 
-const bookingUrl = (ctx: Ctx) => `${ctx.services.config.publicUrl}/book/${ctx.branch}`
+const bookingUrl = (ctx: Ctx) => `${ctx.services.guestUrl()}/book/${ctx.branch}`
 
 export async function getRules(ctx: Ctx) {
   return { rules: await loadRules(ctx), bookingUrl: bookingUrl(ctx) }

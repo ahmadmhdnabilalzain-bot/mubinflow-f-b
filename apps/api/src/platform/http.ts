@@ -112,6 +112,14 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   return branch
 }
 
+const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
+  max,
+  timeWindow: minutes * 60_000,
+  allowList: [],
+  keyGenerator: (request: FastifyRequest) =>
+    `${request.ip} ${(request.params as { branchId?: string }).branchId ?? ''}`,
+})
+
 export function createImplement(
   app: FastifyInstance,
   services: Services,
@@ -203,6 +211,7 @@ export function createImplement(
     app.route({
       method: endpoint.method,
       url: endpoint.path,
+      ...(endpoint.limit ? { config: { rateLimit: perAddress(endpoint.limit) } } : {}),
       handler: async (request, reply) => {
         const now = services.clock.now()
         let actor: Actor | null = null

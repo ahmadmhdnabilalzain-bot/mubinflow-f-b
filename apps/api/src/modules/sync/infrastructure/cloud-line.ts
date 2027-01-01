@@ -31,6 +31,7 @@ interface Link {
   branchId: string
   /** The cloud's node. */
   nodeId: string
+  cloudUrl: string
   state: LinkState
 }
 
@@ -77,6 +78,9 @@ export class CloudLine {
   }
   get companyId(): string | null {
     return this.#link?.companyId ?? null
+  }
+  get cloudUrl(): string | null {
+    return this.#link?.cloudUrl ?? null
   }
   get online(): boolean {
     return this.#socket?.readyState === WebSocket.OPEN
@@ -130,6 +134,7 @@ export class CloudLine {
       companyId: row.companyId,
       branchId: row.branchId,
       nodeId: row.nodeId,
+      cloudUrl: row.url,
       state: row.state,
     }
     this.#client = new CloudClient(

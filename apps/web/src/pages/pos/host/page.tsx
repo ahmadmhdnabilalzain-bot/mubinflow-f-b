@@ -17,7 +17,7 @@ import {
   StickyNote,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Can, useSession } from '@/entities/session'
 import { BookingDialog, CAN_OVERBOOK } from '@/features/reservations/booking-dialog'
 import { clock, isLate, LIVE, nextAction, StatusBadge, shownName } from '@/features/reservations/common'
@@ -40,7 +40,9 @@ export default function HostPage() {
   const format = useFormat()
   const { lang, setLang } = useI18n()
   const { can } = useSession()
-  const [date, setDate] = useState<string>()
+  // A notice opens the day it is about.
+  const [search] = useSearchParams()
+  const [date, setDate] = useState<string | undefined>(search.get('date') ?? undefined)
   const [view, setView] = useState<View>('list')
   const [opened, setOpened] = useState<string | null>(null)
   const [adding, setAdding] = useState<'booking' | 'walk_in' | null>(null)

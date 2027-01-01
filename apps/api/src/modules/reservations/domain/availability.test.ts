@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   amountsDue,
   chooseTables,
+  dueReminders,
   instant,
   paceAllows,
-  passedReminders,
   slotsOn,
   stayMinutes,
   type TableSpec,
@@ -101,7 +101,10 @@ describe('pace, money, reminders and waiting', () => {
 
   it('never sends a reminder whose time has gone', () => {
     const now = instant('2027-01-01', 12 * 60)
-    expect(passedReminders([24, 3], now + 5 * H, now)).toEqual([24])
+    const arrival = now + 5 * H
+    expect(dueReminders([24, 3], arrival, now, now)).toEqual([])
+    expect(dueReminders([24, 3], arrival, now, now + 2 * H)).toEqual([3])
+    expect(dueReminders([24, 3], arrival, now - 48 * H, now)).toEqual([24])
   })
 
   it('quotes a wait that counts the people already waiting', () => {

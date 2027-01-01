@@ -247,5 +247,6 @@
   "audit.cancel": "Cancelled a booking",
   "audit.no_show": "Marked a no-show",
   "audit.restore": "Brought a booking back",
-  "report.turn": "Average table time"
+  "report.turn": "Average table time",
+  "notice.no_table_left": "No table is left for {name}, {party} guests, {at}. The booking came from the booking page while this venue was offline."
 }

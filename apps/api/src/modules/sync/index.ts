@@ -51,6 +51,7 @@ export const syncModule: AppModule = {
       const line = new CloudLine(services, app)
       lineOf.set(services, line)
       services.gate = line.gate
+      services.guestUrl = () => line.cloudUrl ?? services.config.publicUrl
     }
   },
   schedules: [

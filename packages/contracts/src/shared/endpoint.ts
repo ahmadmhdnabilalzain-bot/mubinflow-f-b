@@ -11,6 +11,8 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  * scope:  'branch' operations act on the branch in the X-Branch-Id header. When a venue runs its own server,
  *         they are carried out there. 'company' operations work on shared data such as menus.
  * approval: a manager's PIN can stand in when the person lacks the permission.
+ * limit:  for 'public' operations, how often one internet address may ask, per branch in the path. Be generous: a mobile
+ *         network shares one address between many phones.
  */
 export interface Endpoint<
   Params extends z.ZodType = z.ZodType,
@@ -24,6 +26,7 @@ export interface Endpoint<
   access: 'public' | 'session' | 'guest' | 'device' | 'operator' | Permission
   scope?: 'company' | 'branch'
   approval?: boolean
+  limit?: { max: number; minutes: number }
   /** The answer holds a code or token. It is then never stored, so a repeated request runs again. */
   secret?: boolean
   params?: Params

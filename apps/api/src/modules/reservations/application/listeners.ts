@@ -1,9 +1,28 @@
 import { type EventHandler, on } from '../../../platform/module.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { settleArrival } from './booking.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
 const SEATED_AFTER_ORDER_MS = 60 * 60_000
 
 export const listeners: EventHandler[] = [
+  on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const arrived = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('status', '=', 'booked')
+      .where('startsAt', '>', ctx.now.toISOString())
+      .orderBy('id')
+      .execute()
+    for (const [branchId, rows] of Map.groupBy(arrived, (r) => r.branchId)) {
+      const branch = ctx.inBranch(branchId)
+      if (!(await runsThisBranch(branch))) continue
+      for (const { id } of rows) await settleArrival(branch, id)
+    }
+  }),
+
   on('ordering.order_opened', 'reservations.table_in_use', async (ctx, event, meta) => {
     if (event.tableIds.length === 0) return
     await ctx.tx
