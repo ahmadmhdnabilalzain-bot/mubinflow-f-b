@@ -12,4 +12,12 @@ export const guestsEvents = {
   /** Well past their own usual rhythm. */
   'guests.slipping': z.object({ guestId: Id, daysSince: z.int(), usualDays: z.int() }),
   'guests.points_changed': z.object({ guestId: Id, points: z.int(), valueFils: z.int() }),
+  /** Money owed on a gift card, store credit or pass changed. Positive: the business owes more. */
+  'guests.credit_changed': z.object({
+    accountId: Id,
+    guestId: Id.nullable(),
+    kind: z.enum(['gift_card', 'store_credit', 'pass']),
+    reason: z.enum(['issue', 'spend', 'refund', 'expire', 'adjust']),
+    valueFils: z.int(),
+  }),
 } satisfies EventDefs
