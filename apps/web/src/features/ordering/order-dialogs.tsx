@@ -305,7 +305,7 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
       <TextArea
         label={t('details.note')}
         value={note}
-        maxLength={500}
+        maxLength={4000}
         onChange={(e) => setNote(e.target.value)}
       />
       <Button

@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listTables } from '../../floor/index.ts'
+import { guestForOrder } from '../../guests/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
@@ -127,6 +128,7 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
       dueAt: input.dueAt ?? null,
       note: input.note || null,
       guestId: input.guestId ?? null,
+      allergies: await guestAllergens(ctx, input.guestId),
       reservationId: input.reservationId ?? null,
       waiterId: waiter?.id ?? null,
       waiterName: waiter?.name ?? null,
@@ -170,9 +172,20 @@ export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typ
   await touched(ctx, orderId)
 }
 
+/** Kept on the order too, so the warning stays when the profile is gone. */
+async function guestAllergens(ctx: Ctx, guestId: string | null | undefined): Promise<string[]> {
+  const guest = guestId ? await guestForOrder(ctx, guestId) : null
+  return guest?.allergies.map((a) => a.allergen) ?? []
+}
+
 export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): Promise<void> {
   if (order.guestId) return
-  await ctx.tx.updateTable('ordering.guestOrder').set({ guestId }).where('id', '=', order.id).execute()
+  const allergies = [...new Set([...order.allergies, ...(await guestAllergens(ctx, guestId))])]
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ guestId, allergies })
+    .where('id', '=', order.id)
+    .execute()
   await ctx.emit('ordering.guest_attached', about({ ...order, guestId }, await tableIdsOf(ctx, order.id)))
 }
 

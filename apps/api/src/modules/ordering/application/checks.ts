@@ -308,8 +308,10 @@ async function closeCheck(
 export interface PaymentResult {
   /** What is still to pay on this check. */
   openFils: number
-  /** Set once the check is paid in full. */
+  /** Set by the payment that finishes the check. */
   invoice: InvoiceDocument | null
+  /** The check's tax invoice once it is paid in full, also when the same payment is sent again. */
+  invoiceId: string | null
   orderClosed: boolean
 }
 
@@ -323,7 +325,8 @@ export interface PaymentOptions {
  * Takes money already received off a check. For the payments package, which records the money itself.
  *
  * Locks the order, refuses more than is open, and when the check is fully paid issues the tax invoice in the
- * same transaction. The same paymentId twice counts once, and answers the same way.
+ * same transaction. The same paymentId twice counts once. The second answer carries the invoice's id but not the
+ * document: a till that lost the first answer prints from that.
  */
 export async function applyPayment(
   ctx: Ctx,
@@ -344,6 +347,7 @@ export async function applyPayment(
     return {
       openFils: check.openFils,
       invoice: null,
+      invoiceId: check.row.invoiceId,
       orderClosed: order.status === 'closed',
     }
   }
@@ -388,14 +392,19 @@ export async function applyPayment(
   if (payment.amountFils < open) {
     if (options.buyer !== undefined) await setBuyer(ctx, checkId, options.buyer)
     await touched(ctx, order.id)
-    return { openFils: check.openFils - payment.amountFils, invoice: null, orderClosed: false }
+    return {
+      openFils: check.openFils - payment.amountFils,
+      invoice: null,
+      invoiceId: null,
+      orderClosed: false,
+    }
   }
   const closed = await closeCheck(ctx, order, state, check, {
     roundingFils: rounding,
     buyer: options.buyer,
   })
   await touched(ctx, order.id)
-  return { openFils: 0, ...closed }
+  return { openFils: 0, invoiceId: closed.invoice.id, ...closed }
 }
 
 /** A check with nothing to pay, such as a meal given free, still gets its invoice. */

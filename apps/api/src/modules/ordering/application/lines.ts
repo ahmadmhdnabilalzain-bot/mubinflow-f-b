@@ -203,8 +203,10 @@ export async function insertLines(
   ctx: Ctx,
   order: OrderRow,
   lines: readonly Priced[],
-  state: 'draft' | 'pending',
+  state: 'draft' | 'pending' | ((index: number) => 'draft' | 'pending'),
   addedBy = ctx.actor.name,
+  /** Who the log names. The log cannot be erased, so a guest is not named in it. */
+  loggedBy = addedBy,
 ): Promise<string[]> {
   const { count } = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -218,7 +220,7 @@ export async function insertLines(
     branchId: ctx.branch,
     orderId: order.id,
     position: Number(count) + i + 1,
-    state,
+    state: typeof state === 'function' ? state(i) : state,
     addedBy,
   }))
   await ctx.tx.insertInto('ordering.orderLine').values(rows).execute()
@@ -233,7 +235,7 @@ export async function insertLines(
     ).map(portionsOf),
   )
   await ensureRestCheck(ctx, order.id)
-  await logAllergyConfirmations(ctx, order, lines, addedBy)
+  await logAllergyConfirmations(ctx, order, lines, loggedBy)
   return rows.map((r) => r.id)
 }
 

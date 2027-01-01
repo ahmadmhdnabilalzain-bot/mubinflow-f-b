@@ -251,6 +251,9 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           {order.guest.note && ` · ${order.guest.note}`}
         </p>
       )}
+      {order.note && (
+        <p className="border-b border-line bg-warn-soft px-4 py-1 whitespace-pre-line">{order.note}</p>
+      )}
       {pending > 0 && (
         <div className="flex flex-wrap items-center gap-2 bg-warn-soft px-4 py-2">
           <p className="me-auto font-semibold">{t('guest.waiting', { count: pending })}</p>

@@ -548,6 +548,7 @@ export interface OrderingGuestOrder {
   channel: string
   status: Generated<'open' | 'closed' | 'cancelled'>
   covers: number | null
+  signedBy: Generated<string[]>
   customerName: string | null
   phone: string | null
   address: string | null

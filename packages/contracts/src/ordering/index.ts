@@ -77,7 +77,8 @@ export const OpenOrderInput = z.object({
 
 export const OrderChanges = z.object({
   covers: z.int().min(1).max(500).nullable().optional(),
-  note: OptionalText,
+  /** Long enough for the notes of a whole table's phones. */
+  note: z.string().trim().max(4000).nullish(),
   /** Allergies told to the waiter for this table, on top of what a guest profile says. */
   allergies: z.array(Allergen).max(14).optional(),
   customerName: OptionalText,

@@ -6,7 +6,7 @@ import { giveBack, insertLines, linesById, logAllergyConfirmations, priceLines }
 import { attachGuest, openOrder } from './orders.ts'
 import { readSettings } from './settings.ts'
 import { touched } from './shared.ts'
-import { lockOpenOrder } from './state.ts'
+import { lockOpenOrder, type OrderRow } from './state.ts'
 
 export interface GuestOrderInput {
   /** The table the code was scanned on. Without it, a new takeaway or web order. */
@@ -25,13 +25,32 @@ export interface GuestOrderResult {
   orderId: string
   orderNumber: number
   lineIds: string[]
-  /** Staff must accept it before the kitchen sees it. */
+  /** Lines the kitchen does not see until staff accept them. */
+  waitingLineIds: string[]
+  /** Some or all of it must be accepted by staff first. */
   awaitingStaff: boolean
 }
 
 /**
+ * Puts a guest's note under the notes already there, with the name of who wrote it, and remembers the name
+ * so that a request to be forgotten can take it out.
+ */
+async function signOrder(ctx: Ctx, orderId: string, by: string, note: string | undefined): Promise<OrderRow> {
+  const order = await lockOpenOrder(ctx, orderId)
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({
+      note: note ? [order.note, `${by}: ${note}`].filter(Boolean).join('\n') : order.note,
+      signedBy: by === 'Guest' ? order.signedBy : [...new Set([...order.signedBy, by])],
+    })
+    .where('id', '=', orderId)
+    .execute()
+  return lockOpenOrder(ctx, orderId)
+}
+
+/**
  * An order a guest places alone, from their phone. It joins the table's order and goes straight to the
- * kitchen, unless the branch accepts by hand or something needs an ID check.
+ * kitchen. Only what needs an ID check waits for staff, or everything when the branch accepts by hand.
  *
  * The guest confirms allergy warnings themselves (confirmAllergy on the line).
  */
@@ -47,38 +66,46 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
         tableIds: input.tableId ? [input.tableId] : [],
         customerName: input.customerName,
         phone: input.phone,
-        note: input.note,
         guestId: input.guestId,
       })
     ).order.id
   let order = await lockOpenOrder(ctx, orderId)
-  if (input.guestId && !order.guestId) {
-    await attachGuest(ctx, order, input.guestId)
-    order = await lockOpenOrder(ctx, orderId)
-  }
+  if (input.guestId && !order.guestId) await attachGuest(ctx, order, input.guestId)
+  order = await lockOpenOrder(ctx, orderId)
   const priced = await priceLines(ctx, order, lines, { channel, confirmedBy: 'Guest' })
+  const by = priced.guest?.name ?? input.customerName ?? 'Guest'
+  const note = input.note?.trim().slice(0, 300)
+  order = await signOrder(ctx, orderId, by, note)
   const { acceptGuestOrders } = await readSettings(ctx)
-  const awaitingStaff = acceptGuestOrders || priced.lines.some((l) => l.needsIdCheck)
+  const waits = priced.lines.map((l) => acceptGuestOrders || l.needsIdCheck)
   const lineIds = await insertLines(
     ctx,
     order,
     priced.lines,
-    awaitingStaff ? 'pending' : 'draft',
-    priced.guest?.name ?? input.customerName ?? 'Guest',
+    (i) => (waits[i] ? 'pending' : 'draft'),
+    by,
+    'Guest',
   )
-  if (awaitingStaff) {
+  const waitingLineIds = lineIds.filter((_, i) => waits[i])
+  const goNow = lineIds.filter((_, i) => !waits[i])
+  if (goNow.length > 0) await sendLines(ctx, order, await linesById(ctx, goNow))
+  if (waitingLineIds.length > 0) {
     await ctx.notify({
       kind: 'ordering.guest_order',
       permission: 'ordering.take_orders',
       params: { number: order.number },
       link: `/pos/order/${orderId}`,
-      dedupeKey: `ordering.guest_order:${lineIds[0]}`,
+      dedupeKey: `ordering.guest_order:${waitingLineIds[0]}`,
     })
-  } else {
-    await sendLines(ctx, order, await linesById(ctx, lineIds))
   }
   await touched(ctx, orderId)
-  return { orderId, orderNumber: order.number, lineIds, awaitingStaff }
+  return {
+    orderId,
+    orderNumber: order.number,
+    lineIds,
+    waitingLineIds,
+    awaitingStaff: waitingLineIds.length > 0,
+  }
 }
 
 /** Staff answer what a guest ordered from their phone. */

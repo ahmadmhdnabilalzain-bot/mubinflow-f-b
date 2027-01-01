@@ -86,7 +86,7 @@ export function TicketCard({
           {t('allergy.kitchen', { allergens: words.allergens(ticket.allergies) })}
         </p>
       )}
-      {ticket.note && <p className="px-3 pt-2 font-medium">{ticket.note}</p>}
+      {ticket.note && <p className="px-3 pt-2 font-medium whitespace-pre-line">{ticket.note}</p>}
       <ul className="flex-1 divide-y divide-line">
         {ticket.lines.map((line) => (
           <li key={line.id}>

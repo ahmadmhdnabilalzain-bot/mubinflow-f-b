@@ -12,6 +12,8 @@ create table ordering.guest_order (
   channel text not null,
   status text not null default 'open' check (status in ('open', 'closed', 'cancelled')),
   covers integer check (covers > 0),
+  -- The names guests signed their own lines and notes with, so that they can be taken out again.
+  signed_by text[] not null default '{}',
   customer_name text,
   phone text,
   address text,
@@ -180,7 +182,7 @@ create table ordering.station (
   position integer not null default 0,
   archived_at timestamptz
 );
-select platform.register_table('ordering.station', 'both');
+select platform.register_table('ordering.station', 'up');
 create index on ordering.station (company_id, branch_id);
 
 create table ordering.ticket (

@@ -536,7 +536,7 @@ describe('checks and payment', () => {
     })
     const paymentId = crypto.randomUUID()
     expect(await pay(check, 1_000, paymentId)).toMatchObject({ openFils: 1_400, invoice: null })
-    expect(await pay(check, 1_000, paymentId)).toMatchObject({ openFils: 1_400 })
+    expect(await pay(check, 1_000, paymentId)).toMatchObject({ openFils: 1_400, invoiceId: null })
     // A paid-for item can no longer be cancelled or discounted.
     await expect(
       manager.call(orderingApi.cancelLine, {
@@ -547,7 +547,10 @@ describe('checks and payment', () => {
     await expect(split(order.id, { body: { by: 'even', ways: 2 } })).rejects.toMatchObject({
       code: 'already_paid',
     })
-    const done = await pay(check, 1_375, crypto.randomUUID(), { roundingFils: -25 })
+    const lastId = crypto.randomUUID()
+    const done = await pay(check, 1_375, lastId, { roundingFils: -25 })
+    // A till that lost the answer asks again and can still print.
+    expect(await pay(check, 1_375, lastId)).toMatchObject({ openFils: 0, invoiceId: done.invoice?.id })
     expect(done.invoice).toMatchObject({
       kind: 'full',
       buyer: { name: 'Gulf Trading LLC' },
@@ -660,6 +663,7 @@ describe('orders from a guest’s phone', () => {
   it('waits for staff when an ID must be checked, or when the branch says so', async () => {
     const placed = await guestOrder([item(menu.items.mojito)])
     expect(placed.awaitingStaff).toBe(true)
+    expect(placed.waitingLineIds).toEqual(placed.lineIds)
     expect(await ticketsOf(placed.orderId)).toHaveLength(0)
     expect((await get(placed.orderId)).totals.totalFils).toBe(0)
     expect((await waiter.call(orderingApi.board)).orders.find((o) => o.id === placed.orderId)?.pending).toBe(
@@ -675,6 +679,30 @@ describe('orders from a guest’s phone', () => {
     await company.owner.call(orderingApi.saveSettings, { body: { ...settings, acceptGuestOrders: true } })
     expect((await guestOrder([item(menu.items.latte)], tables.T6)).awaitingStaff).toBe(true)
     await company.owner.call(orderingApi.saveSettings, { body: settings })
+  })
+})
+
+describe('a second round from a guest’s phone', () => {
+  const place = (lines: OrderLineRequest[], customerName: string, note?: string) =>
+    t.as(company, (ctx) =>
+      placeGuestOrder(ctx, { tableId: tables.T5, lines, customerName, ...(note ? { note } : {}) }),
+    )
+
+  it('sends the food at once and holds only what needs an ID check', async () => {
+    const placed = await place([item(menu.items.latte), item(menu.items.mojito)], 'Ali')
+    expect(placed.waitingLineIds).toEqual([placed.lineIds[1]])
+    const [ticket, ...others] = await ticketsOf(placed.orderId)
+    expect(others).toHaveLength(0)
+    expect(ticket?.lines.map((l) => l.name)).toEqual(['Latte'])
+    expect((await get(placed.orderId)).lines.map((l) => l.state)).toEqual(['sent', 'pending'])
+  })
+
+  it('keeps every note with its writer, also on a table that already has an order', async () => {
+    const first = await place([item(menu.items.latte)], 'Ali', 'Birthday')
+    const second = await place([item(menu.items.latte)], 'Sam', 'No ice')
+    expect(second.orderId).toBe(first.orderId)
+    expect((await get(first.orderId)).note).toBe('Ali: Birthday\nSam: No ice')
+    expect((await ticketsOf(first.orderId)).at(-1)?.note).toBe('Ali: Birthday\nSam: No ice')
   })
 })
 
@@ -752,17 +780,49 @@ describe('countdowns', () => {
 })
 
 describe('a guest who asks to be forgotten', () => {
-  it('leaves no name or number on their orders', async () => {
-    const guestId = crypto.randomUUID()
-    const order = await waiter.call(orderingApi.openOrder, {
-      body: { channel: 'phone', customerName: 'Noor', phone: '0501234567' },
-    })
-    await t.as(company, (ctx) =>
-      ctx.tx.updateTable('ordering.guestOrder').set({ guestId }).where('id', '=', order.id).execute(),
-    )
+  const forget = async (guestId: string) => {
+    guests.delete(guestId)
     await t.as(company, (ctx) => ctx.emit('guests.erased', { guestId }))
     await t.drainEvents()
-    expect(await get(order.id)).toMatchObject({ customerName: null, phone: null, guest: null })
+  }
+
+  it('is taken off a running order, and the kitchen keeps the warning', async () => {
+    const guestId = crypto.randomUUID()
+    guests.set(guestId, nutGuest(guestId))
+    const placed = await t.as(company, (ctx) =>
+      placeGuestOrder(ctx, {
+        tableId: tables.T2,
+        guestId,
+        note: 'Window please',
+        lines: [item(menu.items.margherita, 1, { options: [opt('Cashew pesto')], confirmAllergy: true })],
+      }),
+    )
+    await forget(guestId)
+    const view = await get(placed.orderId)
+    expect(view).toMatchObject({ guest: null, customerName: null, note: 'Window please' })
+    expect(view.allergies).toEqual(['tree_nuts'])
+    expect(view.lines[0]).toMatchObject({ allergyConflicts: ['tree_nuts'], addedBy: 'Guest' })
+    expect((await ticketsOf(placed.orderId))[0]?.allergies).toEqual(['tree_nuts'])
+  })
+
+  it('leaves no name, number or allergy on finished orders', async () => {
+    const guestId = crypto.randomUUID()
+    guests.set(guestId, nutGuest(guestId))
+    const order = await t.as(company, (ctx) =>
+      placeGuestOrder(ctx, {
+        channel: 'web',
+        guestId,
+        customerName: 'Noor',
+        phone: '0501234567',
+        lines: [item(menu.items.margherita, 1, { options: [opt('Cashew pesto')], confirmAllergy: true })],
+      }),
+    )
+    const check = (await get(order.orderId)).checks[0]
+    await pay(check?.id ?? '', check?.totals.totalFils ?? 0)
+    await forget(guestId)
+    const view = await get(order.orderId)
+    expect(view).toMatchObject({ customerName: null, phone: null, allergies: [], status: 'closed' })
+    expect(view.lines[0]?.allergyConflicts).toEqual([])
   })
 })
 
