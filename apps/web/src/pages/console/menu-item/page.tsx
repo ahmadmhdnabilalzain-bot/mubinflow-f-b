@@ -90,10 +90,12 @@ function Editor({
       else navigate(`/menu/items/${id}`, { replace: true })
     },
   })
-  const update = useAction(catalogApi.updateItem, {
-    refreshes,
-    onDone: () => toast('done', t('common:saved')),
-  })
+  const update = useAction(catalogApi.updateItem, { refreshes })
+  // Said once the saved item is back from the server, so the form that follows is the saved one.
+  const saved = () => {
+    toast('done', t('common:saved'))
+    onChanged()
+  }
   const copy = useAction(catalogApi.copyItem, {
     refreshes,
     onDone: ({ id }) => navigate(`/menu/items/${id}`),
@@ -131,9 +133,7 @@ function Editor({
     sectionId,
   })
   const submit = form.handleSubmit((body) =>
-    item
-      ? update.mutate({ params: { id: item.id }, body }, { onSuccess: onChanged })
-      : create.mutate({ body }),
+    item ? update.mutate({ params: { id: item.id }, body }, { onSuccess: saved }) : create.mutate({ body }),
   )
   const error = create.error ?? update.error ?? copy.error ?? archive.error ?? restore.error
   const errorCount = Object.keys(form.formState.errors).length
