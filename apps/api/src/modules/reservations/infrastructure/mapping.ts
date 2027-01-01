@@ -1,0 +1,49 @@
+import type { Reservation } from '@mubinflow/contracts'
+import type { Selectable } from 'kysely'
+import type { ReservationsReservation } from '../../../platform/db-types.ts'
+
+export type Row = Selectable<ReservationsReservation>
+
+export const toReservation = (r: Row): Reservation => ({
+  id: r.id,
+  businessDay: r.businessDay,
+  at: r.startsAt,
+  durationMinutes: r.durationMinutes,
+  partySize: r.partySize,
+  tableIds: r.tableIds,
+  status: r.status as Reservation['status'],
+  source: r.source as Reservation['source'],
+  name: r.name,
+  phone: r.phone,
+  language: r.language as Reservation['language'],
+  guestId: r.guestId,
+  notes: r.notes,
+  occasion: r.occasion as Reservation['occasion'],
+  highChairs: r.highChairs,
+  seating: r.seating as Reservation['seating'],
+  smoking: r.smoking,
+  marketingConsent: r.marketingConsent,
+  depositFils: r.depositFils,
+  noShowFeeFils: r.noShowFeeFils,
+  overbooked: r.overbooked,
+  lateMinutes: r.lateMinutes,
+  quotedMinutes: r.quotedMinutes,
+  cancelReason: r.cancelReason,
+  createdAt: new Date(r.createdAt).toISOString(),
+  arrivedAt: r.arrivedAt,
+  seatedAt: r.seatedAt,
+  leftAt: r.leftAt,
+})
+
+/** What the events of this module carry. The inbox writes its messages from this. */
+export const toEvent = (r: Row) => ({
+  reservationId: r.id,
+  guestId: r.guestId,
+  name: r.name,
+  phone: r.phone,
+  language: r.language as Reservation['language'],
+  at: r.startsAt,
+  partySize: r.partySize,
+  tableIds: r.tableIds,
+  source: r.source as Reservation['source'],
+})

@@ -5,6 +5,7 @@ import { Ctx } from './context.ts'
 import { withSystem } from './db.ts'
 import { runAs } from './http.ts'
 import type { EventHandler, Schedule } from './module.ts'
+import { followsCloud, isInCharge } from './responsibility.ts'
 import type { Services } from './services.ts'
 
 const MAX_ATTEMPTS = 12
@@ -153,19 +154,50 @@ export class Worker {
     }
   }
 
-  /** Runs every schedule whose period has not run yet, for each company. */
+  /** Which companies and branches this server works for. A connected venue server leaves company-wide work to the cloud. */
+  async #responsibilities(): Promise<{ companyId: string; branches: string[]; runsCompanyWork: boolean }[]> {
+    const { db } = this.#services
+    const linked = await followsCloud(this.#services)
+    return withSystem(db, async (tx) => {
+      const companies = await tx
+        .selectFrom('identity.company')
+        .select('id')
+        .where('status', 'in', ['trial', 'active'])
+        .execute()
+      const branches = await tx
+        .selectFrom('identity.branch')
+        .select(['id', 'companyId', 'runMode', 'nodeId'])
+        .where('deletedAt', 'is', null)
+        .where('status', '<>', 'closed')
+        .execute()
+      return companies.map(({ id }) => ({
+        companyId: id,
+        branches: branches
+          .filter((b) => b.companyId === id && isInCharge(b, this.#services, linked))
+          .map((b) => b.id),
+        runsCompanyWork: !linked,
+      }))
+    })
+  }
+
+  /** Runs every schedule whose period has not run yet. */
   async runDueSchedules(): Promise<void> {
     const now = this.#services.clock.now()
     const due = this.#schedules
       .map((schedule) => ({ schedule, period: duePeriod(schedule.every, now) }))
       .filter((d): d is { schedule: Schedule; period: string } => d.period !== null)
     if (due.length === 0) return
-    const companies = await withSystem(this.#services.db, (tx) =>
-      tx.selectFrom('identity.company').select('id').where('status', 'in', ['trial', 'active']).execute(),
-    )
-    for (const { id: companyId } of companies) {
-      const as = { companyId, actor: SYSTEM_ACTOR }
-      for (const { schedule, period } of due) {
+    for (const { companyId, branches, runsCompanyWork } of await this.#responsibilities()) {
+      const jobs = due.flatMap(
+        ({ schedule, period }): { schedule: Schedule; period: string; branchId: string | null }[] => {
+          if (schedule.each === 'branch') {
+            return branches.map((branchId) => ({ schedule, period: `${period}/${branchId}`, branchId }))
+          }
+          return schedule.each === 'server' || runsCompanyWork ? [{ schedule, period, branchId: null }] : []
+        },
+      )
+      for (const { schedule, period, branchId } of jobs) {
+        const as = { companyId, branchId, actor: SYSTEM_ACTOR }
         const claimed = await runAs(this.#services, as, (ctx) =>
           ctx.tx
             .insertInto('platform.jobRun')

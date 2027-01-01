@@ -1,0 +1,128 @@
+import type { AddressInfo } from 'node:net'
+import { type SaleInput, syncApi } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import { feeProfile, issueInvoice } from '../src/modules/tax/index.ts'
+import { withSystem } from '../src/platform/db.ts'
+import { createCable } from './cable.ts'
+import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
+import { seedMenu } from './menu-fixture.ts'
+
+/** Waits for what happens in the background. */
+export async function until(what: string, check: () => Promise<boolean>, ms = 15_000): Promise<void> {
+  const end = Date.now() + ms
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error(`Still waiting for: ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  }
+}
+
+export const linkOf = (t: TestApp) => t.anonymous().call(syncApi.link)
+
+/** A cloud with one company and its menu, and a fresh venue server with a cable between them. */
+export async function createTwoServers() {
+  const [cloud, venue] = await Promise.all([createTestApp(), createTestApp({ nodeKind: 'venue' })])
+  const company = await cloud.company()
+  const menu = await seedMenu(cloud, company)
+  await cloud.app.http.listen({ port: 0, host: '127.0.0.1' })
+  const cable = await createCable((cloud.app.http.server.address() as AddressInfo).port)
+  await cloud.app.startBackground()
+  await venue.app.startBackground()
+  return {
+    cloud,
+    venue,
+    company,
+    menu,
+    cable,
+    async connect(): Promise<void> {
+      const { code } = await company.owner.call(syncApi.connectVenue, {
+        params: { branchId: company.branchId },
+        body: { name: 'Back office PC' },
+      })
+      await venue.anonymous().call(syncApi.linkToCloud, { body: { cloudUrl: cable.url, code } })
+      await until('the venue to go live', async () => (await linkOf(venue)).state === 'live')
+    },
+    async unplug(): Promise<void> {
+      cable.unplug()
+      await until('the venue to notice', async () => !(await linkOf(venue)).online)
+      await until('the cloud to notice', async () =>
+        (await company.owner.call(syncApi.listServers)).every((server) => !server.online),
+      )
+    },
+    /** Both sides have sent and received everything. */
+    async settled(): Promise<void> {
+      await until('both servers to be in step', async () => {
+        const state = await linkOf(venue)
+        return state.online && state.unsent === 0
+      })
+    },
+    async close(): Promise<void> {
+      await venue.close()
+      await cable.close()
+      await cloud.close()
+    },
+  }
+}
+
+/** Everything a server knows about the company, without rows that are only meant for where they were made. */
+export async function everything(t: TestApp, company: TestCompany): Promise<Record<string, unknown[]>> {
+  const names = await withSystem(t.app.services.db, (tx) =>
+    tx
+      .selectFrom('platform.tableRegistry')
+      .select(['tableName', 'sync'])
+      .where('sync', '<>', 'none')
+      .orderBy('tableName')
+      .execute(),
+  )
+  const content: Record<string, unknown[]> = {}
+  for (const { tableName, sync } of names) {
+    const { rows } = await t.as(company, ({ tx }) =>
+      sql<{
+        row: Record<string, unknown>
+      }>`select to_jsonb(t) as row from ${sql.table(tableName)} t order by id`.execute(tx),
+    )
+    content[tableName] = rows.map((r) => r.row).filter((r) => sync === 'both' || r.branch_id !== null)
+  }
+  return content
+}
+
+/** Sells one dish for cash, the short way: straight to the invoice. */
+export function sell(t: TestApp, company: TestCompany, amountFils: number) {
+  const sale: Omit<SaleInput, 'feeProfile'> = {
+    checkId: crypto.randomUUID(),
+    orderId: null,
+    orderNumber: null,
+    channel: 'waiter',
+    guestId: null,
+    staffId: null,
+    tableName: null,
+    covers: null,
+    buyer: null,
+    lines: [
+      {
+        lineId: crypto.randomUUID(),
+        menuItemId: null,
+        name: 'Margherita',
+        nameAr: null,
+        type: 'food',
+        qty: 1_000,
+        soldBy: 'portion',
+        unitPriceFils: amountFils,
+        options: [],
+        grossFils: amountFils,
+        discountFils: 0,
+        amountFils,
+        vatCategory: 'S',
+        chargeable: true,
+      },
+    ],
+    payments: [{ paymentId: crypto.randomUUID(), method: 'cash', amountFils, tipFils: 0 }],
+  }
+  return t.as(company, async (ctx) =>
+    issueInvoice(ctx, { ...sale, feeProfile: await feeProfile(ctx, { channel: 'waiter' }) }),
+  )
+}
+
+export const invoiceNumbers = (t: TestApp, company: TestCompany) =>
+  t
+    .as(company, (ctx) => ctx.tx.selectFrom('tax.invoice').select('number').orderBy('number').execute())
+    .then((rows) => rows.map((r) => r.number))

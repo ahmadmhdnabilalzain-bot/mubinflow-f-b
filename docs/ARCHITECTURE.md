@@ -152,7 +152,9 @@ Both are the same program and the same database schema. The rules:
 4. **Events run only where they happened.** Their results arrive by sync, so nothing is counted twice.
 5. **Requests from outside reach the venue through the cloud.** A guest's phone on mobile data, a delivery app or the owner at home talks to the cloud, which passes the request down the connection the venue server keeps open. If that connection is down, reads show the last copy and say so, and writes are refused clearly instead of being lost.
 
-Numbers such as invoice numbers are given out by the server in charge, per Branch, so they never clash and never have gaps.
+Numbers such as invoice numbers are given out by the server in charge, per Branch, so they never clash and never have gaps. When a lost server is replaced, the Branch starts a new prefix.
+
+Details, and what other modules must watch for: `docs/modules/sync.md`.
 
 ## Security and privacy
 

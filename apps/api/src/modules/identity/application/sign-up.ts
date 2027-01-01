@@ -2,6 +2,7 @@ import type { BodyOf, identityApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { hashSecret } from '../../../platform/crypto.ts'
+import { withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
@@ -55,9 +56,17 @@ export async function createCompany(
 }
 
 export async function signUp(ctx: PublicCtx, input: SignUp) {
-  if (ctx.services.config.nodeKind === 'venue') {
+  // A server in a venue works for one company: the first one created on it, or the one it was connected to.
+  if (ctx.services.config.nodeKind === 'venue' && (await hasCompany(ctx.services))) {
     throw new AppError(403, 'sign_up_closed', 'New companies are created in the cloud')
   }
   const { companyId, userId } = await createCompany(ctx.services, input)
   return openUserSession(ctx, { id: userId, companyId })
+}
+
+async function hasCompany(services: Services): Promise<boolean> {
+  const first = await withSystem(services.db, (tx) =>
+    tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst(),
+  )
+  return first !== undefined
 }

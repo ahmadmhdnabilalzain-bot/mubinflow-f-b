@@ -1,0 +1,42 @@
+import { reservationsApi as api } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import {
+  addToWaitlist,
+  availability,
+  book,
+  change,
+  quoteWait,
+  setStatus,
+  walkIn,
+} from '../application/booking.ts'
+import { hostDay, report } from '../application/host.ts'
+import { myBooking, myCancel, myChange, onlineBook, onlineTimes, venue } from '../application/public.ts'
+import { getRules, saveRules } from '../application/rules.ts'
+
+export function reservationsRoutes(implement: Implement): void {
+  implement(api.day, (ctx, { query }) => hostDay(ctx, query.date))
+  implement(api.availability, (ctx, { query }) =>
+    availability(ctx, { ...query, smoking: query.smoking === 'true' }),
+  )
+  implement(api.waitQuote, (ctx, { query }) => quoteWait(ctx, query.partySize))
+  implement(api.book, (ctx, { body }) => book(ctx, body))
+  implement(api.overbook, (ctx, { body }) =>
+    'book' in body
+      ? book(ctx, body.book, { force: true })
+      : change(ctx, body.reservationId, body.change, { force: true }),
+  )
+  implement(api.change, (ctx, { params, body }) => change(ctx, params.id, body))
+  implement(api.setStatus, (ctx, { params, body }) => setStatus(ctx, params.id, body))
+  implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
+  implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
+  implement(api.getRules, getRules)
+  implement(api.saveRules, (ctx, { body }) => saveRules(ctx, body))
+  implement(api.report, (ctx, { query }) => report(ctx, query))
+
+  implement.public(api.venue, (ctx, { params }) => venue(ctx, params.branchId))
+  implement.public(api.onlineTimes, (ctx, { params, query }) => onlineTimes(ctx, params.branchId, query))
+  implement.public(api.onlineBook, (ctx, { params, body }) => onlineBook(ctx, params.branchId, body))
+  implement.public(api.myBooking, (ctx, { params }) => myBooking(ctx, params.token))
+  implement.public(api.myChange, (ctx, { params, body }) => myChange(ctx, params.token, body))
+  implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
+}

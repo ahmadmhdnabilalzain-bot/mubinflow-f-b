@@ -1,6 +1,7 @@
 import type { Endpoint, EventName } from '@mubinflow/contracts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
+import type { Actor } from './actor.ts'
 import type { Config } from './config.ts'
 import type { Database } from './db.ts'
 import type { FileStore } from './files.ts'
@@ -17,19 +18,23 @@ export interface Logger {
 }
 
 /**
- * On the cloud, work for a branch that runs its own server is passed to that server.
- * Returns true when it has answered the request.
+ * Decides where a request about one branch is carried out, before anything else happens.
+ * The cloud passes work for a branch with its own server to that server; a venue server refuses branches it is not in
+ * charge of. Returns true when it has answered the request.
  */
-export type BranchRelay = (
-  endpoint: Endpoint,
-  branch: { id: string; companyId: string; nodeId: string | null },
-  request: FastifyRequest,
-  reply: FastifyReply,
-) => Promise<boolean>
+export type BranchGate = (work: {
+  endpoint: Endpoint
+  branch: { id: string; companyId: string; runMode: 'cloud' | 'venue'; nodeId: string | null }
+  actor: Actor
+  request: FastifyRequest
+  reply: FastifyReply
+}) => Promise<boolean>
 
 /** Long-lived parts of the server, shared by every request. */
 export interface Services {
   config: Config
+  /** This installation, as other servers of the same company know it. */
+  nodeId: string
   db: Database
   pool: pg.Pool
   clock: Clock
@@ -37,5 +42,11 @@ export interface Services {
   files: FileStore
   live: LiveHub
   handlersFor(event: EventName): string[]
-  relay: BranchRelay | null
+  /** Set by the sync module. */
+  gate: BranchGate | null
+  /**
+   * The address printed on table cards and sent to guests. On a venue server that is the cloud, because guests cannot
+   * open an address inside the venue from home. Set by the sync module.
+   */
+  guestUrl: () => string
 }
