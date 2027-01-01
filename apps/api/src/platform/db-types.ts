@@ -81,6 +81,7 @@ export interface CatalogItem {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  notInBranches: Generated<string[]>
 }
 
 export interface CatalogItemOptionGroup {
@@ -145,6 +146,37 @@ export interface CatalogOptionGroup {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  status: Generated<'active' | 'archived'>
+}
+
+export interface CatalogPicture {
+  id: string
+  companyId: string
+  fileId: string
+  origin: 'own' | 'licensed' | 'ai'
+  credit: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogPriceChange {
+  id: string
+  companyId: string
+  itemId: string
+  optionId: string | null
+  itemName: string
+  optionName: string | null
+  oldFils: number | null
+  newFils: number
+  at: string
+  byName: string
+  source: 'edit' | 'bulk' | 'import'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface CatalogPriceRule {
@@ -187,6 +219,20 @@ export interface CatalogSectionItem {
   sectionId: string
   itemId: string
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockBlock {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  ingredientId: string
+  out: boolean
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1131,9 +1177,12 @@ export interface DB {
   'catalog.menu': CatalogMenu
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
+  'catalog.picture': CatalogPicture
+  'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
+  'catalog.stockBlock': CatalogStockBlock
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection

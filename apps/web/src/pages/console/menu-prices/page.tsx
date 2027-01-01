@@ -1,0 +1,162 @@
+import { catalogApi, type PriceChangeRow, type PriceRuleRow } from '@mubinflow/contracts'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { BulkPrices } from '@/features/catalog/bulk-prices'
+import { PriceRuleDialog } from '@/features/catalog/price-rule-dialog'
+import { useScheduleText } from '@/features/catalog/schedule-fields'
+import { useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ExportButton,
+  PageHeader,
+  PrintButton,
+  QueryView,
+  Table,
+  Tabs,
+} from '@/shared/ui'
+
+export default function MenuPricesPage() {
+  const t = useT('catalog')
+  const { can } = useSession()
+  const [tab, setTab] = useState('offers')
+  const [rule, setRule] = useState<PriceRuleRow | 'new' | null>(null)
+  const prices = can('catalog.manage_prices')
+  const add = (
+    <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setRule('new')}>
+      {t('offers.new')}
+    </Button>
+  )
+  return (
+    <>
+      <PageHeader
+        title={t('prices.title')}
+        intro={t('prices.intro')}
+        actions={tab === 'offers' && prices ? add : null}
+      />
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            key: 'offers',
+            label: t('prices.offers'),
+            content: <Offers onOpen={prices ? setRule : undefined} />,
+          },
+          ...(prices ? [{ key: 'bulk', label: t('prices.bulk'), content: <BulkPrices /> }] : []),
+          { key: 'history', label: t('prices.history'), content: <History /> },
+        ]}
+      />
+      {rule && <PriceRuleDialog rule={rule === 'new' ? null : rule} onClose={() => setRule(null)} />}
+    </>
+  )
+}
+
+function Offers({ onOpen }: { onOpen: ((r: PriceRuleRow) => void) | undefined }) {
+  const t = useT('catalog')
+  const localName = useLocalName()
+  const format = useFormat()
+  const scheduleText = useScheduleText()
+  const rules = useApi(catalogApi.listPriceRules, { live: ['catalog'] })
+  const what = (r: PriceRuleRow) =>
+    r.kind === 'fixed'
+      ? t('offers.is', { price: format.money(r.value) })
+      : t(`offers.says.${r.kind}`, {
+          value: r.kind === 'amount_off' ? format.money(r.value) : format.percent(r.value),
+        })
+  return (
+    <QueryView query={rules}>
+      {(all) =>
+        all.length === 0 ? (
+          <EmptyState title={t('offers.empty')} body={t('offers.empty_body')} />
+        ) : (
+          <Table<PriceRuleRow>
+            caption={t('prices.offers')}
+            rows={all}
+            rowKey={(r) => r.id}
+            {...(onOpen ? { onOpen } : {})}
+            columns={[
+              { key: 'name', header: t('field.name_plain'), cell: localName },
+              { key: 'what', header: t('offers.what'), cell: what },
+              {
+                key: 'when',
+                header: t('offers.when'),
+                optional: true,
+                cell: (r) => scheduleText(r.schedule),
+              },
+              {
+                key: 'state',
+                header: t('offers.state'),
+                cell: (r) => (
+                  <Badge tone={r.status === 'archived' ? 'neutral' : r.onNow ? 'good' : 'warn'}>
+                    {t(r.status === 'archived' ? 'offers.ended' : r.onNow ? 'offers.on' : 'offers.waiting')}
+                  </Badge>
+                ),
+              },
+            ]}
+          />
+        )
+      }
+    </QueryView>
+  )
+}
+
+function History() {
+  const t = useT('catalog')
+  const format = useFormat()
+  const history = useApi(catalogApi.priceHistory, { query: {}, live: ['catalog'] })
+  const name = (r: PriceChangeRow) => (r.optionName ? `${r.itemName}: ${r.optionName}` : r.itemName)
+  return (
+    <QueryView query={history}>
+      {(rows) =>
+        rows.length === 0 ? (
+          <EmptyState title={t('history.empty')} body={t('history.empty_body')} />
+        ) : (
+          <div className="grid gap-3">
+            <div className="flex justify-end gap-2">
+              <ExportButton
+                fileName="price-history"
+                rows={rows}
+                columns={[
+                  { header: t('history.when'), value: (r) => format.dateTime(r.at) },
+                  { header: t('field.item'), value: name },
+                  { header: t('bulk.old'), kind: 'money', value: (r) => r.oldFils },
+                  { header: t('bulk.new'), kind: 'money', value: (r) => r.newFils },
+                  { header: t('history.who'), value: (r) => r.byName },
+                  { header: t('history.how'), value: (r) => t(`history.source.${r.source}`) },
+                ]}
+              />
+              <PrintButton />
+            </div>
+            <Table<PriceChangeRow>
+              caption={t('prices.history')}
+              rows={rows}
+              rowKey={(r) => r.id}
+              columns={[
+                { key: 'item', header: t('field.item'), cell: name },
+                {
+                  key: 'old',
+                  header: t('bulk.old'),
+                  align: 'end',
+                  cell: (r) => (r.oldFils === null ? '' : format.money(r.oldFils)),
+                },
+                { key: 'new', header: t('bulk.new'), align: 'end', cell: (r) => format.money(r.newFils) },
+                {
+                  key: 'when',
+                  header: t('history.when'),
+                  optional: true,
+                  cell: (r) => format.dateTime(r.at),
+                },
+                { key: 'who', header: t('history.who'), optional: true, cell: (r) => r.byName },
+              ]}
+            />
+          </div>
+        )
+      }
+    </QueryView>
+  )
+}
