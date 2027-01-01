@@ -164,7 +164,7 @@ const share = (amount: Fils, part: number, whole: number): Fils =>
 
 /** The days of a month the person was on the payroll. */
 export function employedDays(month: string, staff: { startDate: string; endDate: string | null }): string[] {
-  const from = staff.startDate > monthStart(month) ? staff.startDate : monthStart(month)
+  const from = [staff.startDate, monthStart(month)].sort().at(-1) as string
   const to = staff.endDate && staff.endDate < monthEnd(month) ? staff.endDate : monthEnd(month)
   return from > to ? [] : datesBetween(from, to)
 }
