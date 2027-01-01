@@ -1,2 +1,671 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Channel, Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, QtyMilli } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
+
 /** Public contract of the stock module: endpoints, schemas and types. */
-export {}
+
+export const BaseUnitCode = z.enum(['g', 'ml', 'pc'])
+export const INGREDIENT_CATEGORIES = [
+  'meat',
+  'poultry',
+  'seafood',
+  'dairy',
+  'vegetables',
+  'fruit',
+  'dry',
+  'bakery',
+  'drinks',
+  'alcohol',
+  'shisha',
+  'packaging',
+  'cleaning',
+  'other',
+] as const
+export const IngredientCategory = z.enum(INGREDIENT_CATEGORIES)
+export const Storage = z.enum(['ambient', 'chilled', 'frozen'])
+/** Single-use things the plastics bans name. The rules themselves live in uae-rules. */
+export const PLASTIC_ITEMS = [
+  'bag',
+  'cup',
+  'lid',
+  'cutlery',
+  'plate',
+  'straw',
+  'stirrer',
+  'foam_box',
+  'container',
+  'table_cover',
+  'cotton_bud',
+] as const
+export const PlasticItem = z.enum(PLASTIC_ITEMS)
+
+const Qty = QtyMilli.min(0).max(1_000_000_000_000)
+const PositiveQty = Qty.min(1)
+/** Share in basis points. 10000 = nothing is lost. */
+const UsableBp = z.int().min(100).max(10_000)
+
+/** A way of buying it, such as "Carton of 12 x 1 L". qty is what one holds, in milli base units. */
+export const Pack = z.object({ id: Id, name: z.string(), qty: z.int() })
+export type Pack = z.infer<typeof Pack>
+
+export const IngredientInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  category: IngredientCategory,
+  baseUnit: BaseUnitCode,
+  /** prepared: made in the kitchen from its own recipe. */
+  kind: z.enum(['bought', 'prepared']).default('bought'),
+  /** For prepared items: true when batches are recorded and sales take from them. */
+  stocked: z.boolean().default(false),
+  usableBp: UsableBp.default(10_000),
+  allergens: z.array(Allergen).default([]),
+  /** Milligrams per millilitre, when it is bought by weight and used by volume or the other way round. */
+  densityMgPerMl: z.int().min(1).max(30_000).nullish(),
+  storage: Storage.default('ambient'),
+  shelfLifeDays: z.int().min(1).max(3650).nullish(),
+  /** For bars: what one bottle holds, so open bottles can be counted in tenths. */
+  bottleQty: PositiveQty.nullish(),
+  plasticItem: PlasticItem.nullish(),
+  /** Made in the UAE from recycled material, which the plastics rules allow. */
+  recycled: z.boolean().default(false),
+  status: z.enum(['active', 'archived']).default('active'),
+  packs: z.array(z.object({ id: Id.optional(), name: Name, qty: PositiveQty })).max(12).default([]),
+})
+export type IngredientInput = z.input<typeof IngredientInput>
+
+export const Ingredient = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  category: IngredientCategory,
+  baseUnit: BaseUnitCode,
+  kind: z.enum(['bought', 'prepared']),
+  stocked: z.boolean(),
+  usableBp: z.int(),
+  allergens: z.array(Allergen),
+  densityMgPerMl: z.int().nullable(),
+  storage: Storage,
+  shelfLifeDays: z.int().nullable(),
+  bottleQty: z.int().nullable(),
+  plasticItem: PlasticItem.nullable(),
+  recycled: z.boolean(),
+  status: z.enum(['active', 'archived']),
+  packs: z.array(Pack),
+})
+export type Ingredient = z.infer<typeof Ingredient>
+
+export const StockRow = Ingredient.extend({
+  onHandQty: z.int(),
+  reorderQty: z.int().nullable(),
+  /** Where it is normally kept and used from in this branch. */
+  placeId: Id.nullable(),
+  leadDays: z.int(),
+  /** Below zero although something was once delivered or counted: a count or a delivery is missing. */
+  toFix: z.boolean(),
+  low: z.boolean(),
+  nextExpiry: IsoDate.nullable(),
+  /** Micro-AED per base unit. Null when unknown or when the person may not see costs. */
+  unitCostMicro: z.int().nullable(),
+  valueFils: z.int().nullable(),
+})
+export type StockRow = z.infer<typeof StockRow>
+
+export const MovementKind = z.enum([
+  'opening',
+  'receipt',
+  'return',
+  'sale',
+  'sale_reversed',
+  'count',
+  'waste',
+  'staff_meal',
+  'production_in',
+  'production_out',
+  'transfer_in',
+  'transfer_out',
+])
+export type MovementKind = z.infer<typeof MovementKind>
+
+export const DishRef = z.object({ menuItemId: Id, name: z.string(), nameAr: z.string().nullable() })
+
+export const IngredientDetail = z.object({
+  ingredient: StockRow,
+  places: z.array(z.object({ placeId: Id, qty: z.int() })),
+  batches: z.array(
+    z.object({ id: Id, code: z.string().nullable(), expiresOn: IsoDate.nullable(), qty: z.int() }),
+  ),
+  movements: z.array(
+    z.object({ id: Id, at: IsoDateTime, kind: MovementKind, qty: z.int(), placeId: Id, note: z.string().nullable() }),
+  ),
+  prices: z.array(
+    z.object({
+      id: Id,
+      date: IsoDate,
+      unitCostMicro: z.int(),
+      supplierName: z.string().nullable(),
+      source: z.enum(['bill', 'opening']),
+    }),
+  ),
+  /** Dishes this goes into, through prepared items too. */
+  usedIn: z.array(DishRef),
+  /** Average use per day over the last four weeks, and the level that covers the delivery time. */
+  dailyUseQty: z.int(),
+  suggestedReorderQty: z.int(),
+})
+export type IngredientDetail = z.infer<typeof IngredientDetail>
+
+export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
+export type Place = z.infer<typeof Place>
+export const PlaceInput = z.object({ name: Name, nameAr: OptionalText })
+
+export const LevelInput = z.object({
+  reorderQty: Qty.nullable(),
+  placeId: Id.nullish(),
+  leadDays: z.int().min(0).max(60).default(2),
+})
+
+/** One row of the Excel import. Quantities are in the unit named. */
+export const ImportRow = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  category: IngredientCategory.default('other'),
+  unit: z.enum(['g', 'kg', 'ml', 'l', 'pc', 'dozen']),
+  usablePercent: z.number().min(1).max(100).nullish(),
+  reorderLevel: z.number().min(0).nullish(),
+  openingQty: z.number().min(0).nullish(),
+  /** AED for one unit, for example per kg. */
+  openingPrice: z.number().min(0).nullish(),
+})
+export type ImportRow = z.input<typeof ImportRow>
+
+export const RecipeKind = z.enum(['item', 'option', 'prep'])
+export type RecipeKind = z.infer<typeof RecipeKind>
+export const RecipeLine = z.object({
+  ingredientId: Id,
+  /** Usable quantity that ends up in the dish, in milli base units. With mode remove, 0 takes all of it out. */
+  qty: Qty,
+  mode: z.enum(['add', 'remove']).default('add'),
+  /** Empty means every channel. Packaging is usually takeaway and delivery only. */
+  channels: z.array(Channel).default([]),
+})
+export type RecipeLine = z.infer<typeof RecipeLine>
+export const RecipeInput = z.object({
+  /** What it makes: 1000 for one portion, 1000000 for one kg of a dish sold by weight, or the batch size. */
+  outputQty: PositiveQty,
+  /** For size options: how much of the dish's recipe is used. 15000 = one and a half. */
+  scaleBp: z.int().min(0).max(100_000).default(10_000),
+  method: z.string().trim().max(5000).nullish(),
+  lines: z.array(RecipeLine).max(80),
+})
+export type RecipeInput = z.input<typeof RecipeInput>
+
+const CostShare = z.object({
+  ingredientId: Id,
+  qty: z.int(),
+  /** What leaves the store room after trimming and cooking losses. */
+  grossQty: z.int(),
+  costMicro: z.int().nullable(),
+})
+export const RecipeDetail = z.object({
+  version: z.int(),
+  outputQty: z.int(),
+  scaleBp: z.int(),
+  method: z.string().nullable(),
+  lines: z.array(RecipeLine),
+  shares: z.array(CostShare),
+  costFils: z.int().nullable(),
+  incomplete: z.boolean(),
+  allergens: z.array(Allergen),
+})
+export type RecipeDetail = z.infer<typeof RecipeDetail>
+
+export const DishCost = z.object({
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  section: z.string(),
+  soldBy: z.enum(['portion', 'weight', 'open']),
+  /** Menu price with VAT, per portion or per kg. */
+  priceFils: z.int(),
+  netPriceFils: z.int(),
+  hasRecipe: z.boolean(),
+  costFils: z.int(),
+  incomplete: z.boolean(),
+  costBp: z.int().nullable(),
+  marginFils: z.int().nullable(),
+  /** Menu price with VAT that would reach the target cost percent. */
+  suggestedPriceFils: z.int().nullable(),
+  options: z.array(z.object({ id: Id, groupName: z.string(), name: z.string(), nameAr: z.string().nullable(), hasRecipe: z.boolean() })),
+})
+export type DishCost = z.infer<typeof DishCost>
+
+export const CostingMethodInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('last_bill') }),
+  z.object({
+    kind: z.literal('average_of_last'),
+    bills: z.int().min(2).max(12).default(3),
+    weighting: z.enum(['weighted', 'simple']).default('weighted'),
+  }),
+  z.object({ kind: z.literal('weighted_average') }),
+])
+export type CostingMethodInput = z.infer<typeof CostingMethodInput>
+export const CostingSettings = z.object({
+  method: CostingMethodInput,
+  /** The cost percent dishes should reach, used to suggest prices. */
+  targetCostBp: z.int().min(500).max(9_000),
+  /** Tell me when a supplier bill raises a dish's cost by more than this. */
+  alertRiseBp: z.int().min(100).max(10_000),
+})
+export type CostingSettings = z.infer<typeof CostingSettings>
+
+export const CountKind = z.enum(['full', 'daily', 'place'])
+export const Count = z.object({
+  id: Id,
+  kind: CountKind,
+  status: z.enum(['open', 'submitted', 'approved', 'cancelled']),
+  createdAt: IsoDateTime,
+  startedBy: z.string().nullable(),
+  lines: z.int(),
+  counted: z.int(),
+})
+export type Count = z.infer<typeof Count>
+export const CountLine = z.object({
+  ingredientId: Id,
+  placeId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: BaseUnitCode,
+  bottleQty: z.int().nullable(),
+  packs: z.array(Pack),
+  countedQty: z.int().nullable(),
+  countedBy: z.string().nullable(),
+})
+export type CountLine = z.infer<typeof CountLine>
+export const CountSheet = z.object({ count: Count, places: z.array(Place), lines: z.array(CountLine) })
+export const CountReview = z.object({
+  count: Count,
+  lines: z.array(
+    CountLine.extend({ expectedQty: z.int(), differenceQty: z.int(), differenceFils: z.int().nullable() }),
+  ),
+  totalFils: z.int().nullable(),
+})
+
+export const WASTE_REASONS = ['expired', 'spoiled', 'dropped', 'kitchen_mistake', 'returned_by_guest', 'other'] as const
+export const WasteReason = z.enum(WASTE_REASONS)
+
+export const UsageInput = z
+  .object({
+    kind: z.enum(['waste', 'staff_meal']),
+    ingredientId: Id.nullish(),
+    menuItemId: Id.nullish(),
+    /** Milli base units of the ingredient, or thousandths of a portion of the dish. */
+    qty: PositiveQty,
+    reason: WasteReason.nullish(),
+    note: OptionalText,
+    photoFileId: Id.nullish(),
+    placeId: Id.nullish(),
+  })
+  .refine((u) => !u.ingredientId !== !u.menuItemId, { path: ['ingredientId'], message: 'Choose one thing' })
+  .refine((u) => u.kind !== 'waste' || u.reason, { path: ['reason'], message: 'Say why it was wasted' })
+export type UsageInput = z.input<typeof UsageInput>
+
+export const ProductionInput = z.object({
+  ingredientId: Id,
+  /** What the ingredients were measured for. */
+  plannedQty: PositiveQty,
+  /** What came out. Left out: as planned. */
+  actualQty: PositiveQty.nullish(),
+  placeId: Id.nullish(),
+  expiresOn: IsoDate.nullish(),
+})
+
+export const LogEntry = z.object({
+  id: Id,
+  at: IsoDateTime,
+  kind: z.enum(['waste', 'staff_meal', 'production']),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  qty: z.int(),
+  /** Null for dishes, which are counted in portions. */
+  baseUnit: BaseUnitCode.nullable(),
+  reason: WasteReason.nullable(),
+  by: z.string().nullable(),
+  photoFileId: Id.nullable(),
+  valueFils: z.int().nullable(),
+})
+export type LogEntry = z.infer<typeof LogEntry>
+
+const TransferLines = z.array(z.object({ ingredientId: Id, qty: Qty })).min(1).max(100)
+export const Transfer = z.object({
+  id: Id,
+  number: z.int(),
+  fromBranchId: Id,
+  toBranchId: Id,
+  status: z.enum(['requested', 'sent', 'received', 'cancelled']),
+  createdAt: IsoDateTime,
+  note: z.string().nullable(),
+  lines: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: BaseUnitCode,
+      requestedQty: z.int().nullable(),
+      sentQty: z.int().nullable(),
+      receivedQty: z.int().nullable(),
+    }),
+  ),
+})
+export type Transfer = z.infer<typeof Transfer>
+
+export const Period = z.object({ from: IsoDate, to: IsoDate })
+export const VarianceRow = z.object({
+  ingredientId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: BaseUnitCode,
+  /** What recipes say sold dishes used. */
+  soldQty: z.int(),
+  preparedQty: z.int(),
+  wasteQty: z.int(),
+  staffQty: z.int(),
+  /** Counted minus expected. Negative means it is missing. */
+  differenceQty: z.int(),
+  differenceFils: z.int(),
+  wasteFils: z.int(),
+})
+export type VarianceRow = z.infer<typeof VarianceRow>
+export const Variance = z.object({ rows: z.array(VarianceRow), missingFils: z.int(), wasteFils: z.int(), counts: z.int() })
+
+export const MenuGroup = z.enum(['star', 'popular', 'profitable', 'weak'])
+export const MenuEngineering = z.object({
+  rows: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      sold: z.number(),
+      marginFils: z.int(),
+      totalMarginFils: z.int(),
+      costFils: z.int(),
+      netPriceFils: z.int(),
+      group: MenuGroup,
+      incomplete: z.boolean(),
+    }),
+  ),
+  totalMarginFils: z.int(),
+  /** Dishes sold without a recipe, so they are not in the picture. */
+  withoutRecipe: z.int(),
+})
+
+const view = 'stock.view' as const
+export const stockApi = {
+  list: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients',
+    summary: 'Every ingredient with what this branch has',
+    access: view,
+    scope: 'branch',
+    response: z.array(StockRow),
+  }),
+  detail: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients/:id',
+    summary: 'One ingredient: places, batches, history and price history',
+    access: view,
+    scope: 'branch',
+    params: IdParams,
+    response: IngredientDetail,
+  }),
+  saveIngredient: endpoint({
+    method: 'PUT',
+    path: '/stock/ingredients/:id',
+    summary: 'Add or change an ingredient',
+    access: 'stock.manage',
+    params: IdParams,
+    body: IngredientInput,
+    response: Ingredient,
+  }),
+  saveLevel: endpoint({
+    method: 'PUT',
+    path: '/stock/ingredients/:id/level',
+    summary: 'Set the reorder level of this branch',
+    access: 'stock.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: LevelInput,
+    response: Ok,
+  }),
+  places: endpoint({
+    method: 'GET',
+    path: '/stock/places',
+    summary: 'Storage places of this branch',
+    access: view,
+    scope: 'branch',
+    response: z.array(Place),
+  }),
+  savePlace: endpoint({
+    method: 'PUT',
+    path: '/stock/places/:id',
+    summary: 'Add or rename a storage place',
+    access: 'stock.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: PlaceInput,
+    response: Place,
+  }),
+  importRows: endpoint({
+    method: 'POST',
+    path: '/stock/import',
+    summary: 'Import ingredients, reorder levels and opening stock',
+    access: 'stock.manage',
+    scope: 'branch',
+    body: z.object({ rows: z.array(ImportRow).min(1).max(1000) }),
+    response: z.object({ created: z.int(), updated: z.int(), opened: z.int() }),
+  }),
+
+  dishes: endpoint({
+    method: 'GET',
+    path: '/stock/dishes',
+    summary: 'Every menu item with what it costs to make',
+    access: 'stock.view_cost',
+    response: z.array(DishCost),
+  }),
+  recipe: endpoint({
+    method: 'GET',
+    path: '/stock/recipes/:kind/:id',
+    summary: 'The current recipe of a dish, option or prepared item',
+    access: view,
+    params: z.object({ kind: RecipeKind, id: Id }),
+    response: RecipeDetail,
+  }),
+  saveRecipe: endpoint({
+    method: 'PUT',
+    path: '/stock/recipes/:kind/:id',
+    summary: 'Save a recipe as a new version',
+    access: 'stock.recipes',
+    params: z.object({ kind: RecipeKind, id: Id }),
+    body: RecipeInput,
+    response: RecipeDetail,
+  }),
+  costing: endpoint({
+    method: 'GET',
+    path: '/stock/costing',
+    summary: 'How ingredient cost is worked out',
+    access: 'stock.view_cost',
+    response: CostingSettings,
+  }),
+  previewCosting: endpoint({
+    method: 'POST',
+    path: '/stock/costing/preview',
+    summary: 'What each dish would cost with another method',
+    access: 'stock.recipes',
+    body: z.object({ method: CostingMethodInput }),
+    response: z.array(DishRef.extend({ beforeFils: z.int(), afterFils: z.int() })),
+  }),
+  saveCosting: endpoint({
+    method: 'PUT',
+    path: '/stock/costing',
+    summary: 'Change how ingredient cost is worked out',
+    access: 'stock.recipes',
+    body: CostingSettings,
+    response: CostingSettings,
+  }),
+
+  counts: endpoint({
+    method: 'GET',
+    path: '/stock/counts',
+    summary: 'Stock counts of this branch',
+    access: 'stock.count',
+    scope: 'branch',
+    response: z.array(Count),
+  }),
+  startCount: endpoint({
+    method: 'POST',
+    path: '/stock/counts',
+    summary: 'Start a count',
+    access: 'stock.count',
+    scope: 'branch',
+    body: z.object({ kind: CountKind, placeId: Id.nullish() }),
+    response: z.object({ id: Id }),
+  }),
+  countSheet: endpoint({
+    method: 'GET',
+    path: '/stock/counts/:id',
+    summary: 'What to count. Expected quantities are not shown',
+    access: 'stock.count',
+    scope: 'branch',
+    params: IdParams,
+    response: CountSheet,
+  }),
+  countLine: endpoint({
+    method: 'PUT',
+    path: '/stock/counts/:id/lines',
+    summary: 'Enter what is on one shelf',
+    access: 'stock.count',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ ingredientId: Id, placeId: Id, qty: Qty.nullable() }),
+    response: Ok,
+  }),
+  submitCount: endpoint({
+    method: 'POST',
+    path: '/stock/counts/:id/submit',
+    summary: 'Finish counting and send for approval',
+    access: 'stock.count',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  reviewCount: endpoint({
+    method: 'GET',
+    path: '/stock/counts/:id/review',
+    summary: 'Differences and their value',
+    access: 'stock.approve_count',
+    scope: 'branch',
+    params: IdParams,
+    response: CountReview,
+  }),
+  closeCount: endpoint({
+    method: 'POST',
+    path: '/stock/counts/:id/close',
+    summary: 'Approve the differences, send back for recounting, or cancel',
+    access: 'stock.approve_count',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ action: z.enum(['approve', 'reopen', 'cancel']) }),
+    response: Ok,
+  }),
+
+  log: endpoint({
+    method: 'GET',
+    path: '/stock/log',
+    summary: 'Recent waste, staff meals and preparation',
+    access: 'stock.waste',
+    scope: 'branch',
+    response: z.array(LogEntry),
+  }),
+  recordUsage: endpoint({
+    method: 'POST',
+    path: '/stock/usage',
+    summary: 'Record waste or a staff meal',
+    access: 'stock.waste',
+    scope: 'branch',
+    body: UsageInput,
+    response: Ok,
+  }),
+  produce: endpoint({
+    method: 'POST',
+    path: '/stock/production',
+    summary: 'Record a batch of a prepared item',
+    access: 'stock.waste',
+    scope: 'branch',
+    body: ProductionInput,
+    response: Ok,
+  }),
+  /** Things that can be chosen when recording, without any cost information. */
+  choices: endpoint({
+    method: 'GET',
+    path: '/stock/choices',
+    summary: 'Ingredients and dishes to pick from',
+    access: view,
+    scope: 'branch',
+    response: z.object({ ingredients: z.array(Ingredient), dishes: z.array(DishRef) }),
+  }),
+
+  transfers: endpoint({
+    method: 'GET',
+    path: '/stock/transfers',
+    summary: 'Stock sent to and from this branch',
+    access: 'stock.transfer',
+    scope: 'branch',
+    response: z.array(Transfer),
+  }),
+  createTransfer: endpoint({
+    method: 'POST',
+    path: '/stock/transfers',
+    summary: 'Send stock to another branch, or ask another branch for it',
+    access: 'stock.transfer',
+    scope: 'branch',
+    body: z.object({
+      direction: z.enum(['send', 'request']),
+      otherBranchId: Id,
+      note: OptionalText,
+      lines: TransferLines,
+    }),
+    response: z.object({ id: Id }),
+  }),
+  moveTransfer: endpoint({
+    method: 'POST',
+    path: '/stock/transfers/:id',
+    summary: 'Send what was asked for, receive it, or cancel',
+    access: 'stock.transfer',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      action: z.enum(['send', 'receive', 'cancel']),
+      lines: z.array(z.object({ ingredientId: Id, qty: Qty })).default([]),
+    }),
+    response: Ok,
+  }),
+
+  variance: endpoint({
+    method: 'GET',
+    path: '/stock/variance',
+    summary: 'Expected against actual use, biggest loss first',
+    access: 'stock.view_cost',
+    scope: 'branch',
+    query: Period,
+    response: Variance,
+  }),
+  menuEngineering: endpoint({
+    method: 'GET',
+    path: '/stock/menu-engineering',
+    summary: 'Popularity against margin',
+    access: 'stock.view_cost',
+    scope: 'branch',
+    query: Period,
+    response: MenuEngineering,
+  }),
+}

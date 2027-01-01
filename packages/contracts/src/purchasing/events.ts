@@ -18,6 +18,8 @@ export const purchasingEvents = {
         batchCode: z.string().nullable(),
         expiresOn: IsoDate.nullable(),
         temperatureTenthC: z.int().nullable(),
+        /** What this line is worth at the agreed price, without VAT. */
+        valueFils: z.int().optional(),
       }),
     ),
   }),
@@ -35,6 +37,10 @@ export const purchasingEvents = {
         description: z.string(),
         netFils: z.int(),
         vatFils: z.int(),
+        /** For stock lines: what was bought, how much (milli base units) and what it costs after claiming VAT. */
+        ingredientId: Id.optional(),
+        qty: z.int().optional(),
+        costFils: z.int().optional(),
       }),
     ),
     netFils: z.int(),
@@ -51,5 +57,7 @@ export const purchasingEvents = {
     netFils: z.int(),
     vatFils: z.int(),
     totalFils: z.int(),
+    /** Goods that went back to the supplier, in milli base units. Leave the store room. */
+    returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),
 } satisfies EventDefs
