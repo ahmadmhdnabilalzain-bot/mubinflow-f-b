@@ -232,7 +232,7 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
   }
   return (
     <section
-      className="overflow-x-auto rounded-card border border-line bg-surface"
+      className="relative overflow-x-auto rounded-card border border-line bg-surface"
       aria-label={t('rota.title')}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table has to scroll with the keyboard too
       tabIndex={0}

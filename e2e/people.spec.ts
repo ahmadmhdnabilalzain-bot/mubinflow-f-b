@@ -103,7 +103,7 @@ test('a shift is planned and published, clocked at the shared screen and seen on
   await expect(page.getByText('Over the normal day by 3h 0m')).toBeVisible()
   await expect(page.getByText('1 shift not published')).toBeVisible()
   await page.getByRole('button', { name: 'Publish to staff' }).click()
-  await expect(page.getByText('Published. Staff were told.')).toBeVisible()
+  await expect(page.getByText('Published. Staff were told.', { exact: true })).toBeVisible()
 
   const { pairingCode } = await api(page.request, identityApi.createDevice, {
     body: { name: 'Staff door', kind: 'till' },
