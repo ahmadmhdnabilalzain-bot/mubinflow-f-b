@@ -2,7 +2,7 @@ import { type Reservation, type ReservationReport, reservationsApi } from '@mubi
 import { addDays, businessDay } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
-import { clock } from '@/features/reservations/common'
+import { clock, shownName } from '@/features/reservations/common'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -31,7 +31,7 @@ export default function ReservationReportPage() {
   const columns = [
     { header: t('date'), value: (r: Reservation) => r.businessDay },
     { header: t('time'), value: (r: Reservation) => clock(r.at) },
-    { header: t('name'), value: (r: Reservation) => r.name },
+    { header: t('name'), value: (r: Reservation) => shownName(r, t('source.walk_in')) },
     { header: t('phone'), value: (r: Reservation) => r.phone },
     { header: t('party'), kind: 'number' as const, value: (r: Reservation) => r.partySize },
     { header: t('source'), value: (r: Reservation) => t(`source.${r.source}`) },
@@ -79,7 +79,7 @@ function Report({ data }: { data: ReservationReport }) {
     return <EmptyState title={t('report.empty')} body={t('report.empty_body')} />
   return (
     <div className="grid gap-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label={t('report.bookings')} value={format.number(data.total.bookings)} />
         <Stat label={t('report.covers')} value={format.number(data.total.covers)} />
         <Stat
@@ -88,6 +88,10 @@ function Report({ data }: { data: ReservationReport }) {
           note={t('report.no_show_note', { count: data.total.noShows })}
         />
         <Stat label={t('report.cancelled')} value={format.number(data.total.cancelled)} />
+        <Stat
+          label={t('report.turn')}
+          value={data.averageTurnMinutes === null ? '—' : t('minutes', { count: data.averageTurnMinutes })}
+        />
       </div>
       <Table
         caption={t('report.by_source')}
@@ -123,7 +127,7 @@ function Report({ data }: { data: ReservationReport }) {
         rowKey={(r) => r.id}
         columns={[
           { key: 'date', header: t('date'), cell: (r) => `${format.date(r.businessDay)} ${clock(r.at)}` },
-          { key: 'name', header: t('name'), cell: (r) => <span dir="auto">{r.name}</span> },
+          { key: 'name', header: t('name'), cell: (r) => <bdi>{shownName(r, t('source.walk_in'))}</bdi> },
           { key: 'party', header: t('party'), align: 'end', cell: (r) => format.number(r.partySize) },
           { key: 'source', header: t('source'), optional: true, cell: (r) => t(`source.${r.source}`) },
           { key: 'status', header: t('state'), cell: (r) => t(`status.${r.status}`) },

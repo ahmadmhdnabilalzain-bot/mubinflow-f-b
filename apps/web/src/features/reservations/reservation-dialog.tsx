@@ -11,7 +11,7 @@ import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, ChipGroup, Dialog, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
 import { CAN_OVERBOOK } from './booking-dialog.tsx'
-import { clock, nextAction, StatusBadge } from './common.tsx'
+import { clock, nextAction, StatusBadge, shownName } from './common.tsx'
 import { PartySize } from './party-size.tsx'
 import { TimePicker } from './times.tsx'
 
@@ -65,7 +65,7 @@ export function ReservationDialog({
   )
   if (editing) return <EditDialog reservation={r} onClose={() => setEditing(false)} />
   return (
-    <Dialog open onClose={onClose} title={r.name} kind="panel">
+    <Dialog open onClose={onClose} title={shownName(r, t('source.walk_in'))} kind="panel">
       <div className="grid gap-5">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge reservation={r} late={late} />
@@ -144,8 +144,8 @@ export function ReservationDialog({
 const Fact = ({ label, value }: { label: string; value: string }) => (
   <>
     <dt className="text-ink-soft">{label}</dt>
-    <dd dir="auto" className="font-medium">
-      {value}
+    <dd className="font-medium">
+      <bdi>{value}</bdi>
     </dd>
   </>
 )

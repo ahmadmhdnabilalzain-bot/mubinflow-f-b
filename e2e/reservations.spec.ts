@@ -75,7 +75,7 @@ test('a booking is moved by dragging it on the timeline, and a no-show shows in 
   await page.goto('/host')
   await page.getByRole('button', { name: 'Timeline' }).click()
   const block = page.getByRole('button', { name: /19:00 Sami/ })
-  await block.scrollIntoViewIfNeeded()
+  await block.evaluate((el) => el.scrollIntoView({ inline: 'center', block: 'nearest' }))
   const box = await block.boundingBox()
   if (!box) throw new Error('no block')
   // One hour later and one table down.

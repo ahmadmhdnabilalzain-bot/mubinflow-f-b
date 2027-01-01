@@ -360,7 +360,7 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
           {problem ?? errorText(save.error)}
         </p>
       )}
-      <div className="sticky bottom-3">
+      <div className="sticky bottom-0 z-10 border-t border-line bg-canvas py-3">
         <Button size="lg" busy={save.isPending} onClick={submit}>
           {t('rules.save')}
         </Button>

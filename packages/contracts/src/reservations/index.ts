@@ -246,6 +246,8 @@ export const ReportRow = z.object({
 export const ReservationReport = z.object({
   total: ReportRow,
   /** Share of parties that were expected and never came, in basis points. */
+  /** From seated to gone, over parties that have left. */
+  averageTurnMinutes: z.number().int().nullable(),
   noShowRateBp: z.int(),
   bySource: z.array(ReportRow.extend({ source: ReservationSource })),
   reservations: z.array(Reservation),

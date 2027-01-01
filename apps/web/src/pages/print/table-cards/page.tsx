@@ -94,7 +94,7 @@ function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
     cards.slice(i * perSheet, (i + 1) * perSheet),
   )
   return (
-    // On a narrow screen the sheets are scrolled sideways; on paper they are exactly A4.
+    // A preview on screen; on paper the sheets are exactly A4.
     <section
       aria-label={t('print.preview')}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable with the keyboard
@@ -104,7 +104,8 @@ function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
       {sheets.map((sheet) => (
         <div
           key={sheet[0]?.tableId}
-          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white print:m-0 print:break-after-page print:border-0"
+          // On a phone the whole sheet is shown small; paper is never scaled.
+          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white max-sm:[zoom:0.45] print:[zoom:1] print:m-0 print:break-after-page print:border-0"
           style={{
             width: '210mm',
             height: '296mm',

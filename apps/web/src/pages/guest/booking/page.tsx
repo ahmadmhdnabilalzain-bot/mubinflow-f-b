@@ -41,8 +41,8 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
   return (
     <div className="grid gap-4">
       {v && (
-        <p className="text-lg font-medium" dir="auto">
-          {lang === 'ar' ? (v.nameAr ?? v.name) : v.name}
+        <p className="text-lg font-medium">
+          <bdi>{lang === 'ar' ? (v.nameAr ?? v.name) : v.name}</bdi>
         </p>
       )}
       <p className="text-lg">
@@ -52,7 +52,9 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           count: booking.partySize,
         })}
       </p>
-      <p dir="auto">{booking.name}</p>
+      <p>
+        <bdi>{booking.name}</bdi>
+      </p>
       {booking.status !== 'booked' && (
         <p role="status" className="font-medium">
           {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}

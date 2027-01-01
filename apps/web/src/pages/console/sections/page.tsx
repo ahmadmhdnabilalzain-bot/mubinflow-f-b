@@ -4,7 +4,7 @@ import { Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import {
   Button,
   Card,
@@ -22,11 +22,18 @@ import { FloorPlan } from '@/widgets/floor-plan'
 
 type Section = Sections['sections'][number]
 
+/** The shift running now by the UAE clock. The small hours still belong to the evening. */
+function shiftNow(): FloorShift {
+  const hour = (new Date().getUTCHours() + 4) % 24
+  if (hour >= 5 && hour < 12) return 'morning'
+  return hour >= 12 && hour < 17 ? 'afternoon' : 'evening'
+}
+
 export default function SectionsPage() {
   const t = useT('floor')
   const { branch } = useSession()
   const [day, setDay] = useState(() => businessDay(new Date(), branch.closingHour))
-  const [shift, setShift] = useState<FloorShift>(() => (new Date().getHours() < 16 ? 'afternoon' : 'evening'))
+  const [shift, setShift] = useState<FloorShift>(shiftNow)
   const [editing, setEditing] = useState<Section | 'new' | null>(null)
   const toast = useToast()
   const sections = useApi(floorApi.getSections, {
@@ -97,6 +104,7 @@ function Assignments({
 }) {
   const t = useT('floor')
   const localName = useLocalName()
+  const { lang } = useI18n()
   const errorText = useErrorText('floor')
   const toast = useToast()
   const plan = useApi(floorApi.getPlan, { live: ['floor'] })
@@ -121,7 +129,9 @@ function Assignments({
           >
             <p className="mb-3 text-ink-soft">
               {section.tableIds.length
-                ? t('sections.tables', { names: section.tableIds.map(tableName).join('، ') })
+                ? t('sections.tables', {
+                    names: section.tableIds.map(tableName).join(lang === 'ar' ? '، ' : ', '),
+                  })
                 : t('sections.no_tables')}
             </p>
             <SelectField

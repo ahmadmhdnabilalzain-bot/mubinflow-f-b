@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Can, useSession } from '@/entities/session'
 import { BookingDialog, CAN_OVERBOOK } from '@/features/reservations/booking-dialog'
-import { clock, isLate, LIVE, nextAction, StatusBadge } from '@/features/reservations/common'
+import { clock, isLate, LIVE, nextAction, StatusBadge, shownName } from '@/features/reservations/common'
 import { ReservationDialog } from '@/features/reservations/reservation-dialog'
 import { type Move, Timeline } from '@/features/reservations/timeline'
 import { WalkInDialog } from '@/features/reservations/walk-in-dialog'
@@ -245,6 +245,7 @@ function Row({
   onOpen: (r: Reservation) => void
 }) {
   const t = useT('reservations')
+  const { lang } = useI18n()
   const errorText = useErrorText('reservations')
   const toast = useToast()
   const act = useAction(reservationsApi.setStatus, { refreshes })
@@ -266,14 +267,19 @@ function Row({
         onClick={() => onOpen(r)}
         className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-start"
       >
-        <span className="w-14 shrink-0 text-lg font-semibold num">{waiting ? waited : clock(r.at)}</span>
+        <span className="w-14 shrink-0 text-lg font-semibold num">{clock(waiting ? r.createdAt : r.at)}</span>
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-lg font-medium">
-            {r.name}
+          <span className="block truncate text-lg font-medium">
+            <bdi>{shownName(r, t('source.walk_in'))}</bdi>
           </span>
           <span className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
             <span>{t('guests', { count: r.partySize })}</span>
-            {names.length > 0 && <span>{t('table_names', { names: names.join(', ') })}</span>}
+            {names.length > 0 && (
+              <span>{t('table_names', { names: names.join(lang === 'ar' ? '، ' : ', ') })}</span>
+            )}
+            {names.length === 0 && r.status === 'booked' && (
+              <span className="text-warn">{t('no_table')}</span>
+            )}
             {waiting && <span>{t('waited', { count: waited })}</span>}
             {r.occasion && <Cake className="size-4" role="img" aria-label={t(`occasion.${r.occasion}`)} />}
             {r.notes && <StickyNote className="size-4" role="img" aria-label={r.notes} />}

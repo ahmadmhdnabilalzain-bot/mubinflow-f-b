@@ -273,5 +273,6 @@
   "audit.changed": "عدّل حجزًا",
   "audit.cancel": "ألغى حجزًا",
   "audit.no_show": "سجّل عدم حضور",
-  "audit.restore": "استعاد حجزًا"
+  "audit.restore": "استعاد حجزًا",
+  "report.turn": "متوسط مدة الطاولة"
 }

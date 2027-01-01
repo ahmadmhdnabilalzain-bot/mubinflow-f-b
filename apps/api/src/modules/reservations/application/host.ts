@@ -53,8 +53,9 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
     .limit(20_000)
     .execute()
   const reservations = rows.map(toReservation)
+  // People still waiting for a table have not booked anything yet.
   const sum = (list: typeof reservations) => ({
-    bookings: list.length,
+    bookings: list.filter((r) => r.status !== 'waiting' && r.status !== 'ready').length,
     covers: list
       .filter((r) => r.status === 'booked' || CAME.includes(r.status))
       .reduce((total, r) => total + r.partySize, 0),
@@ -65,8 +66,14 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
   const noShows = booked.filter((r) => r.status === 'no_show').length
   const expected = noShows + booked.filter((r) => CAME.includes(r.status)).length
   const sources = [...new Set(reservations.map((r) => r.source))].sort() as ReservationSource[]
+  const turns = reservations.flatMap((r) =>
+    r.status === 'left' && r.seatedAt && r.leftAt ? [Date.parse(r.leftAt) - Date.parse(r.seatedAt)] : [],
+  )
   return {
     total: sum(reservations),
+    averageTurnMinutes: turns.length
+      ? Math.round(turns.reduce((a, b) => a + b, 0) / turns.length / 60_000)
+      : null,
     noShowRateBp: expected ? Math.round((noShows * 10_000) / expected) : 0,
     bySource: sources.map((source) => ({ source, ...sum(reservations.filter((r) => r.source === source)) })),
     reservations,

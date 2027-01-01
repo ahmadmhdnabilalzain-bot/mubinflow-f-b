@@ -32,11 +32,13 @@ export default function BookPage() {
   const pick = (en: string | null, ar: string | null) => (lang === 'ar' ? (ar ?? en) : en)
   return (
     <GuestShell>
-      <h1 className="text-2xl font-semibold" dir="auto">
-        {pick(v.name, v.nameAr)}
+      <h1 className="text-2xl font-semibold">
+        <bdi>{pick(v.name, v.nameAr)}</bdi>
       </h1>
-      <p className="mb-6 text-ink-soft" dir="auto">
-        {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
+      <p className="mb-6 text-ink-soft">
+        <bdi>
+          {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
+        </bdi>
       </p>
       {v.online ? (
         <BookForm branchId={branchId} venue={v} />

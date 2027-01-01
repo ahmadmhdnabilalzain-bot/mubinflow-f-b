@@ -246,5 +246,6 @@
   "audit.changed": "Changed a booking",
   "audit.cancel": "Cancelled a booking",
   "audit.no_show": "Marked a no-show",
-  "audit.restore": "Brought a booking back"
+  "audit.restore": "Brought a booking back",
+  "report.turn": "Average table time"
 }

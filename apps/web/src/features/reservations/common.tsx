@@ -7,6 +7,10 @@ export const clock = (iso: string) => new Date(Date.parse(iso) + 4 * 3_600_000).
 
 export const LIVE = ['reservations', 'floor']
 
+/** The server keeps a stand-in name for a walk-in who gave none. Shown in the reader's language. */
+export const shownName = (r: Reservation, walkIn: string) =>
+  r.source === 'walk_in' && (r.name === 'Walk-in' || r.name === 'بدون حجز') ? walkIn : r.name
+
 const TONES: Record<ReservationStatus, 'neutral' | 'good' | 'warn' | 'info'> = {
   waiting: 'warn',
   ready: 'info',

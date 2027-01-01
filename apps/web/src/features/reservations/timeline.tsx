@@ -1,8 +1,8 @@
 import type { FloorTable, HostDay, Reservation } from '@mubinflow/contracts'
-import { type PointerEvent, useRef, useState } from 'react'
+import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
-import { clock, isLate } from './common.tsx'
+import { clock, isLate, shownName } from './common.tsx'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -46,6 +46,13 @@ export function Timeline({
   const to = Math.ceil(Math.max(noon + 12 * HOUR, ...shown.map(end)) / HOUR) * HOUR
   const hours = Array.from({ length: (to - from) / HOUR }, (_, i) => from + i * HOUR)
   const x = (ms: number) => ((ms - from) / HOUR) * HOUR_PX
+
+  // Open at the present time, once for each day shown. Live updates leave the scroll where it is.
+  const nowLine = useRef<HTMLSpanElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the day is what should scroll it again
+  useEffect(() => {
+    nowLine.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [day.date])
 
   const drag = useRef<{ r: Reservation; x: number; y: number; row: number; moved: boolean } | null>(null)
   const [offset, setOffset] = useState<{ id: string; dx: number; dy: number } | null>(null)
@@ -108,7 +115,11 @@ export function Timeline({
             </span>
             <div className="relative flex-1" data-row={table.name}>
               {now > from && now < to && (
-                <span className="absolute inset-y-0 w-0.5 bg-brand" style={{ insetInlineStart: x(now) }} />
+                <span
+                  ref={row === 0 ? nowLine : undefined}
+                  className="absolute inset-y-0 w-0.5 bg-brand"
+                  style={{ insetInlineStart: x(now) }}
+                />
               )}
               {shown
                 .filter((r) => r.tableIds.includes(table.id))
@@ -125,7 +136,7 @@ export function Timeline({
                         if (!justDragged.current) onOpen(r)
                         justDragged.current = false
                       }}
-                      aria-label={`${clock(r.at)} ${r.name}, ${t('guests', { count: r.partySize })}, ${t(`status.${r.status}`)}`}
+                      aria-label={`${clock(r.at)} ${shownName(r, t('source.walk_in'))}, ${t('guests', { count: r.partySize })}, ${t(`status.${r.status}`)}`}
                       className={cx(
                         'absolute top-1 bottom-1 touch-none overflow-hidden rounded-control border px-2 text-start text-sm select-none',
                         r.status === 'seated'
@@ -143,8 +154,8 @@ export function Timeline({
                         transform: dragged ? `translate(${dragged.dx}px, ${dragged.dy}px)` : undefined,
                       }}
                     >
-                      <span dir="auto" className="block truncate font-medium">
-                        {r.name} · {r.partySize}
+                      <span className="block truncate font-medium">
+                        <bdi>{shownName(r, t('source.walk_in'))}</bdi> · {r.partySize}
                       </span>
                       <span className="block truncate text-xs num">{clock(r.at)}</span>
                     </button>
@@ -163,7 +174,7 @@ export function Timeline({
                 onClick={() => onOpen(r)}
                 className="min-h-14 rounded-control border border-warn bg-warn-soft px-3 text-warn"
               >
-                {clock(r.at)} {r.name} · {r.partySize}
+                {clock(r.at)} <bdi>{shownName(r, t('source.walk_in'))}</bdi> · {r.partySize}
               </button>
             ))}
           </div>

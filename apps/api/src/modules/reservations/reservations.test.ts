@@ -252,10 +252,26 @@ describe('the day at the door', () => {
     await v.owner.call(api.setStatus, { params: { id: a.id }, body: { action: 'seat' } })
     await v.owner.call(api.setStatus, { params: { id: b.id }, body: { action: 'no_show' } })
     await v.owner.call(api.walkIn, { body: { partySize: 3 } })
+    // Somebody on the waiting list is not a booking.
+    await v.owner.call(api.addToWaitlist, { body: { partySize: 2, name: 'Layla', phone: '0501112222' } })
     const report = await v.owner.call(api.report, { query: { from: TODAY, to: TODAY } })
     expect(report.total).toEqual({ bookings: 3, covers: 5, noShows: 1, cancelled: 0 })
     expect(report.noShowRateBp).toBe(5000)
     expect(report.bySource.map((s) => s.source)).toEqual(['phone', 'staff', 'walk_in'])
+  })
+})
+
+describe('table time', () => {
+  it('averages how long parties sat', async () => {
+    const v = await venue(3)
+    const a = await v.owner.call(api.walkIn, { body: { partySize: 2 } })
+    const b = await v.owner.call(api.walkIn, { body: { partySize: 2 } })
+    t.clock.advance({ minutes: 60 })
+    await v.owner.call(api.setStatus, { params: { id: a.id }, body: { action: 'finish' } })
+    t.clock.advance({ minutes: 30 })
+    await v.owner.call(api.setStatus, { params: { id: b.id }, body: { action: 'finish' } })
+    const report = await v.owner.call(api.report, { query: { from: TODAY, to: TODAY } })
+    expect(report.averageTurnMinutes).toBe(75)
   })
 })
 

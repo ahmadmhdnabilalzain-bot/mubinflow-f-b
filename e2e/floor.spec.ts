@@ -67,7 +67,7 @@ test('a new venue sets up its tables, arranges them and prints a code for each',
   await expect(page.getByText('New code made').first()).toBeVisible()
   expect((await api(page.request, floorApi.qrCards, { branchId }))[0]?.url).not.toBe(old?.url)
 
-  await page.goto('/floor/sections')
+  await page.goto('/waiter-sections')
   await page.getByRole('button', { name: 'Add section' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Section name').fill('Front')
@@ -92,7 +92,7 @@ for (const lang of ['en', 'ar'] as const) {
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(size)
-      for (const path of ['/floor', '/floor/sections', '/print/table-cards']) {
+      for (const path of ['/floor', '/waiter-sections', '/print/table-cards']) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         await expect(page.getByText(lang === 'en' ? 'Loading' : 'جارٍ التحميل')).toHaveCount(0)
