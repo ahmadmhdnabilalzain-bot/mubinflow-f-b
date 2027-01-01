@@ -329,7 +329,7 @@ function SectionDialog({
           value={nameAr}
           onChange={(e) => setNameAr(e.target.value)}
         />
-        <button type="submit" className="sr-only">
+        <button type="submit" hidden>
           {t('sections.save')}
         </button>
         {error && (

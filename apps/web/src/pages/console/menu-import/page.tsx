@@ -62,8 +62,8 @@ export default function MenuImportPage() {
       <PageHeader title={t('import.title')} intro={t('import.intro')} />
       <div className="grid gap-5">
         <Card title={t('import.file_step')}>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="grid content-start gap-1.5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+            <div className="grid min-w-0 content-start gap-1.5">
               <label htmlFor={fileId} className="text-sm font-medium">
                 {t('import.file')}
               </label>
@@ -71,7 +71,7 @@ export default function MenuImportPage() {
                 id={fileId}
                 type="file"
                 accept=".xlsx,.csv"
-                className="rounded-control border border-line bg-surface p-2"
+                className="w-full min-w-0 rounded-control border border-line bg-surface p-2"
                 onChange={(e) => choose(e.target.files?.[0])}
               />
             </div>
