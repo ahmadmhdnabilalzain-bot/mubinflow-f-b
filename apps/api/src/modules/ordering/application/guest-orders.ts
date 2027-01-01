@@ -2,7 +2,7 @@ import { OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { sendLines } from './kitchen.ts'
-import { insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
+import { giveBack, insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
 import { attachGuest, openOrder } from './orders.ts'
 import { readSettings } from './settings.ts'
 import { touched } from './shared.ts'
@@ -102,6 +102,7 @@ export async function answerGuestLines(
     .where('id', 'in', ids)
     .execute()
   const lines = await linesById(ctx, ids)
+  if (!input.accept) await giveBack(ctx, lines)
   await ctx.audit(input.accept ? 'ordering.guest_accepted' : 'ordering.guest_refused', {
     entity: 'order',
     entityId: orderId,

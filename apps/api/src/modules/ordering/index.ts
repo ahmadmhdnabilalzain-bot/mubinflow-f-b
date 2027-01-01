@@ -23,5 +23,7 @@ export const orderingModule: AppModule = {
     on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
   ],
-  schedules: [{ name: 'ordering.release_tickets', every: { minutes: 1 }, run: releaseDueTickets }],
+  schedules: [
+    { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+  ],
 }

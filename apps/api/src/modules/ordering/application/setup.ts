@@ -93,9 +93,8 @@ export async function addStartingReasons(ctx: Ctx): Promise<void> {
     .insertInto('ordering.reason')
     .values(
       STARTING_REASONS.map(([kind, name, nameAr], position) => ({
-        // The same name gives the same id on every server, shaped as a version 8 UUID.
-        id: sql<string>`overlay(overlay(md5(${ctx.companyId}::text || '/' || ${name}::text)
-          placing '8' from 13) placing '8' from 17)::uuid`,
+        // The same name gives the same id on every server.
+        id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'ordering.reason', ${name}::text)`,
         companyId: ctx.companyId,
         kind,
         name,

@@ -17,6 +17,7 @@ import { sendLines } from './kitchen.ts'
 import { release } from './orders.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
+  assertInCharge,
   type CheckState,
   ensureRestCheck,
   loadState,
@@ -108,7 +109,8 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
 }
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
-async function lockCheck(ctx: Ctx, checkId: string) {
+async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
+  if (use === 'write') await assertInCharge(ctx)
   const found = await ctx.tx
     .selectFrom('ordering.guestCheck')
     .select('orderId')
@@ -177,7 +179,7 @@ export async function printBill(ctx: Ctx, checkId: string): Promise<void> {
 }
 
 export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
-  const { order, state, check } = await lockCheck(ctx, checkId)
+  const { order, state, check } = await lockCheck(ctx, checkId, 'read')
   if (!check.row.billPrintedAt) throw conflict('bill_not_asked', 'Ask for the bill first')
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
   const names = await tableNames(ctx)

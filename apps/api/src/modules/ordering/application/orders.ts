@@ -8,10 +8,11 @@ import { listTables } from '../../floor/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
-import { voidSent } from './lines.ts'
+import { giveBack, voidSent } from './lines.ts'
 import { readSettings } from './settings.ts'
 import { about, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
+  assertInCharge,
   assertUnpaid,
   billable,
   ensureRestCheck,
@@ -89,6 +90,7 @@ export interface NewOrder {
  * moment get one order.
  */
 export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: OrderRow; opened: boolean }> {
+  await assertInCharge(ctx)
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
@@ -353,12 +355,14 @@ export async function cancelOrder(
   if (sent.length > 0) await ctx.allow('ordering.void_sent')
   await voidSent(ctx, order, sent, input)
   await resetSplit(ctx, state)
+  const unsent = state.lines.filter((l) => l.state === 'draft' || l.state === 'pending')
   await ctx.tx
     .updateTable('ordering.orderLine')
     .set({ state: 'removed' })
     .where('orderId', '=', orderId)
     .where('state', 'in', ['draft', 'pending'])
     .execute()
+  await giveBack(ctx, unsent)
   await ctx.audit('ordering.cancelled', {
     entity: 'order',
     entityId: orderId,

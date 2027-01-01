@@ -16,7 +16,15 @@ import { getBranch } from '../../identity/index.ts'
 import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
 import { readSettings } from './settings.ts'
 import { about, guestOf, tableIdsOf, tableNames, touched } from './shared.ts'
-import { knownAllergies, type LineRow, lockOrder, type OrderRow, optionsOf, partsOf } from './state.ts'
+import {
+  assertInCharge,
+  knownAllergies,
+  type LineRow,
+  lockOrder,
+  type OrderRow,
+  optionsOf,
+  partsOf,
+} from './state.ts'
 
 export async function listStations(ctx: Ctx): Promise<Station[]> {
   const rows = await ctx.tx
@@ -189,16 +197,18 @@ export async function releaseDueTickets(ctx: Ctx): Promise<void> {
   const released = await ctx.tx
     .updateTable('ordering.ticket')
     .set({ state: 'new', firedAt: ctx.now.toISOString(), releaseAt: null })
+    .where('branchId', '=', ctx.branch)
     .where('state', '=', 'held')
     .where('releaseAt', '<=', ctx.now.toISOString())
-    .returning(['orderId', 'branchId'])
+    .returning('orderId')
     .execute()
   for (const ticket of released) {
-    await ctx.live('ordering', { id: ticket.orderId, branchId: ticket.branchId })
+    await ctx.live('ordering', { id: ticket.orderId })
   }
 }
 
 async function lockTicket(ctx: Ctx, ticketId: string) {
+  await assertInCharge(ctx)
   const found = await ctx.tx
     .selectFrom('ordering.ticket')
     .select('orderId')

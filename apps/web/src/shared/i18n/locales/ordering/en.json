@@ -403,5 +403,6 @@
   "errors.too_many": "That is more than is on the order.",
   "errors.too_many_options": "Too many options chosen.",
   "errors.unknown_table": "This table is not in this branch.",
-  "errors.whole_portions_only": "Only whole portions can be chosen."
+  "errors.whole_portions_only": "Only whole portions can be chosen.",
+  "errors.branch_elsewhere": "This branch takes its orders on its own server, in the venue."
 }

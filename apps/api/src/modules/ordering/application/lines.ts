@@ -12,7 +12,14 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { type LineRequest, type ResolvedLine, resolveLines } from '../../catalog/index.ts'
+import {
+  type LineRequest,
+  type PortionLine,
+  type ResolvedLine,
+  resolveLines,
+  returnPortions,
+  takePortions,
+} from '../../catalog/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
 import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
@@ -92,12 +99,6 @@ export async function priceLines(
     })
     resolved = await resolveLines(ctx, { channel, lines: requests })
   }
-  for (const line of resolved) {
-    const asked = resolved.filter((l) => l.item.id === line.item.id).reduce((s, l) => s + l.qty, 0)
-    if (line.item.remaining !== null && asked > line.item.remaining * 1_000) {
-      throw conflict('sold_out', `${line.item.name}: sold out`, { about: line.item.name })
-    }
-  }
   const known = knownAllergies(order, guest?.allergies.map((a) => a.allergen) ?? [])
   const conflicts = resolved.map((l) => l.allergens.filter((a) => known.includes(a)))
   const unconfirmed = resolved.flatMap((line, i) =>
@@ -157,11 +158,28 @@ export async function priceLines(
       allergyConflicts: found,
       allergyConfirmedBy: found.length ? (options.confirmedBy ?? ctx.actor.name) : null,
       conflicts: found,
-      needsIdCheck: ages.length > 0,
+      needsIdCheck: ages.length > 0 || dishes.some((d) => d.item.type === 'shisha'),
     }
   })
   return { lines, guest }
 }
+
+type Ordered = { menuItemId: string; qty: number; options: unknown; parts: unknown }
+
+/** What a stored line takes from countdowns. */
+function portionsOf(line: Ordered): PortionLine {
+  const chosen = (list: { optionId: string | null; qty: number }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
+  return {
+    menuItemId: line.menuItemId,
+    qty: line.qty,
+    options: chosen(optionsOf(line as LineRow)),
+    choices: partsOf(line as LineRow).map((p) => ({ menuItemId: p.menuItemId, options: chosen(p.options) })),
+  }
+}
+
+/** Items that were ordered and will not be made give their portions back. */
+export const giveBack = (ctx: Ctx, lines: readonly Ordered[]) => returnPortions(ctx, lines.map(portionsOf))
 
 const columns = ({ conflicts: _conflicts, needsIdCheck: _id, ...line }: Priced) => line
 
@@ -204,6 +222,16 @@ export async function insertLines(
     addedBy,
   }))
   await ctx.tx.insertInto('ordering.orderLine').values(rows).execute()
+  // Together, so that countdown rows are always locked in the same order.
+  await takePortions(
+    ctx,
+    (
+      await linesById(
+        ctx,
+        rows.map((r) => r.id),
+      )
+    ).map(portionsOf),
+  )
   await ensureRestCheck(ctx, order.id)
   await logAllergyConfirmations(ctx, order, lines, addedBy)
   return rows.map((r) => r.id)
@@ -247,11 +275,14 @@ export async function changeLine(ctx: Ctx, lineId: string, input: OrderLineReque
   const state = await loadState(ctx, order)
   assertUnpaid(state, [lineId])
   const parsed = OrderLineInput.parse(input)
+  // Given back first, so that changing the last portion does not find it sold out.
+  await giveBack(ctx, [line])
   const { lines } = await priceLines(ctx, order, [parsed])
   const [priced] = lines
   if (!priced) throw invalid('not_sold_here', 'This item is not sold here')
   await resetSplit(ctx, state)
   await ctx.tx.updateTable('ordering.orderLine').set(columns(priced)).where('id', '=', lineId).execute()
+  await takePortions(ctx, (await linesById(ctx, [lineId])).map(portionsOf))
   await logAllergyConfirmations(ctx, order, lines, ctx.actor.name)
   await markChanged(ctx, order)
   await touched(ctx, order.id)
@@ -265,6 +296,7 @@ export async function removeLine(ctx: Ctx, lineId: string): Promise<string> {
   assertUnpaid(state, [lineId])
   await resetSplit(ctx, state)
   await ctx.tx.updateTable('ordering.orderLine').set({ state: 'removed' }).where('id', '=', lineId).execute()
+  await giveBack(ctx, [line])
   await markChanged(ctx, order)
   await touched(ctx, order.id)
   return order.id
@@ -364,6 +396,7 @@ export async function voidSent(
       )
       .execute()
   }
+  if (!input.made) await giveBack(ctx, lines)
   const tables = await tableIdsOf(ctx, order.id)
   const changed = await markChanged(ctx, order)
   for (const line of lines) {

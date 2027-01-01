@@ -30,9 +30,11 @@ create table ordering.guest_order (
   bill_asked_at timestamptz,
   bill_printed_at timestamptz,
   changed_after_bill boolean not null default false,
-  unique (branch_id, business_day, number),
-  unique (company_id, reservation_id)
+  unique (branch_id, reservation_id)
 );
+-- Not unique: when the cloud takes a Branch over from a lost server, that server may still hand in orders with
+-- numbers the cloud has given out again. The number is only for calling out.
+create index on ordering.guest_order (branch_id, business_day, number);
 select platform.register_table('ordering.guest_order', 'up');
 create index on ordering.guest_order (company_id, branch_id, status);
 create index on ordering.guest_order (company_id, branch_id, business_day);
@@ -49,7 +51,7 @@ create table ordering.order_table (
 select platform.register_table('ordering.order_table', 'up');
 create index on ordering.order_table (order_id);
 -- One open order per table, whatever two phones do at the same moment.
-create unique index on ordering.order_table (company_id, table_id) where released_at is null;
+create unique index on ordering.order_table (branch_id, table_id) where released_at is null;
 
 create table ordering.order_line (
   id uuid primary key,
@@ -160,7 +162,7 @@ create table ordering.check_payment (
   amount_fils integer not null check (amount_fils >= 0),
   tip_fils integer not null default 0,
   paid_at timestamptz not null,
-  unique (company_id, payment_id)
+  unique (branch_id, payment_id)
 );
 select platform.register_table('ordering.check_payment', 'up', true);
 create index on ordering.check_payment (check_id);

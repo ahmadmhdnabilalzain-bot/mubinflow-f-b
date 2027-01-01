@@ -403,5 +403,6 @@
   "errors.too_many": "العدد أكبر مما في الطلب.",
   "errors.too_many_options": "الخيارات المحددة أكثر من المسموح.",
   "errors.unknown_table": "هذه الطاولة ليست في هذا الفرع.",
-  "errors.whole_portions_only": "يمكن اختيار حصص كاملة فقط."
+  "errors.whole_portions_only": "يمكن اختيار حصص كاملة فقط.",
+  "errors.branch_elsewhere": "هذا الفرع يأخذ طلباته من خادمه الخاص داخل المحل."
 }

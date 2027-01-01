@@ -4,6 +4,7 @@ import type { Selectable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { taxDocument } from '../../tax/index.ts'
 import { type DiscountRule, openShares, type Share } from '../domain/money.ts'
 
@@ -101,7 +102,15 @@ export async function lockOrder(ctx: Ctx, orderId: string): Promise<OrderRow> {
   return order
 }
 
+/** Only the server in charge of a branch writes its orders. Another one would never get its changes there. */
+export async function assertInCharge(ctx: Ctx): Promise<void> {
+  if (!(await runsThisBranch(ctx))) {
+    throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
+  }
+}
+
 export async function lockOpenOrder(ctx: Ctx, orderId: string): Promise<OrderRow> {
+  await assertInCharge(ctx)
   const order = await lockOrder(ctx, orderId)
   if (order.status !== 'open') throw conflict('order_closed', 'This order is already closed')
   return order

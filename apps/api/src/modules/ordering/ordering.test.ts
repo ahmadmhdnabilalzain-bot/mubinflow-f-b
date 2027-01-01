@@ -1,4 +1,10 @@
-import { identityApi, type OrderGuest, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  identityApi,
+  type OrderGuest,
+  type OrderLineRequest,
+  orderingApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -701,6 +707,62 @@ describe('events from other modules', () => {
     await t.as(company, (ctx) => ctx.emit('identity.company_created', { companyId: company.companyId }))
     await t.drainEvents()
     expect(await company.owner.call(orderingApi.reasons)).toHaveLength(reasons.length)
+  })
+})
+
+describe('countdowns', () => {
+  it('takes a portion when ordered and gives it back only if it was never made', async () => {
+    const left = async () =>
+      (
+        await t.as(company, (ctx) =>
+          ctx.tx
+            .selectFrom('catalog.availability')
+            .select('remaining')
+            .where('itemId', '=', menu.items.latte)
+            .executeTakeFirstOrThrow(),
+        )
+      ).remaining
+    await company.owner.call(catalogApi.setAvailability, {
+      body: { itemId: menu.items.latte, action: 'count', remaining: 5, for: 'today' },
+    })
+    const order = await open([tables.T1])
+    const draft = await add(order.id, [item(menu.items.latte, 2)], waiter, false)
+    expect(await left()).toBe(3)
+    const lineId = draft.lines[0]?.id ?? ''
+    await waiter.call(orderingApi.changeLine, { params: { id: lineId }, body: item(menu.items.latte, 5) })
+    expect(await left()).toBe(0)
+    await expect(add(order.id, [item(menu.items.latte)])).rejects.toMatchObject({ code: 'sold_out' })
+    await waiter.call(orderingApi.removeLine, { params: { id: lineId } })
+    expect(await left()).toBe(5)
+
+    const sent = await add(order.id, [item(menu.items.latte, 2)])
+    const cancel = (made: boolean) =>
+      manager.call(orderingApi.cancelLine, {
+        params: { id: sent.lines.find((l) => l.state === 'sent')?.id ?? '' },
+        body: { reason: 'x', made, qty: 1_000 },
+      })
+    await cancel(true)
+    expect(await left()).toBe(3)
+    await cancel(false)
+    expect(await left()).toBe(4)
+    await company.owner.call(catalogApi.setAvailability, {
+      body: { itemId: menu.items.latte, action: 'available' },
+    })
+  })
+})
+
+describe('a guest who asks to be forgotten', () => {
+  it('leaves no name or number on their orders', async () => {
+    const guestId = crypto.randomUUID()
+    const order = await waiter.call(orderingApi.openOrder, {
+      body: { channel: 'phone', customerName: 'Noor', phone: '0501234567' },
+    })
+    await t.as(company, (ctx) =>
+      ctx.tx.updateTable('ordering.guestOrder').set({ guestId }).where('id', '=', order.id).execute(),
+    )
+    await t.as(company, (ctx) => ctx.emit('guests.erased', { guestId }))
+    await t.drainEvents()
+    expect(await get(order.id)).toMatchObject({ customerName: null, phone: null, guest: null })
   })
 })
 
