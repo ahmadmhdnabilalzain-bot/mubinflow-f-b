@@ -470,8 +470,8 @@
   "my.today": "Today",
   "my.hours": "Hours",
   "my.leave": "Leave",
-  "my.pay": "Payslips",
-  "my.shifts": "My shifts",
+  "my.pay": "Pay",
+  "my.shifts": "Shifts",
   "my.noShifts": "No shifts published yet",
   "my.give": "Give this shift away",
   "my.giveTo": "To whom",
@@ -604,5 +604,7 @@
   "validation.thirteen_digits": "13 digits.",
   "validation.iban": "AE followed by 21 digits.",
   "validation.after_from": "Must be on or after the first day.",
-  "validation.time": "Enter a time."
+  "validation.time": "Enter a time.",
+  "staff.nothing": "Nothing right now.",
+  "leave.dates": "Dates"
 }

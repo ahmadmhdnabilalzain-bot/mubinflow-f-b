@@ -1,0 +1,255 @@
+import { identityApi, peopleApi } from '@mubinflow/contracts'
+import type { Page } from '@playwright/test'
+import { api, expect, expectGoodPage, type SignedUp, signUp, test, useArabic } from './support/fixtures.ts'
+
+const day = (offset = 0) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+    new Date(Date.now() + offset * 86_400_000),
+  )
+const month = () => day().slice(0, 7)
+
+/** A waiter with a PIN and their own sign-in, with a staff file and pay. */
+async function waiter(page: Page, company: SignedUp) {
+  const email = `sara-${crypto.randomUUID().slice(-12)}@example.com`
+  const user = await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Sara',
+      email,
+      password: 'correct horse battery',
+      pin: '2468',
+      roles: [{ branchId: null, builtinRole: 'waiter', roleId: null }],
+    },
+  })
+  const staffId = crypto.randomUUID()
+  await api(page.request, peopleApi.saveStaff, {
+    params: { id: staffId },
+    body: {
+      name: 'Sara',
+      nameAr: 'سارة',
+      job: 'waiter',
+      userId: user.id,
+      homeBranchId: company.branchId,
+      branchIds: [company.branchId],
+      startDate: '2025-01-05',
+    },
+  })
+  await api(page.request, peopleApi.addPay, {
+    params: { id: staffId },
+    body: { fromDate: '2025-01-05', basicFils: 300_000, housingFils: 100_000 },
+  })
+  return { staffId, email }
+}
+
+async function signIn(page: Page, email: string) {
+  await api(page.request, identityApi.login, { body: { email, password: 'correct horse battery' } })
+}
+
+test('a manager adds a staff member, their document and pay, and pay stays hidden until asked for', async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.goto('/team/staff')
+  await page.getByRole('button', { name: 'Add staff member' }).first().click()
+  const panel = page.getByRole('dialog')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByText('This is needed.').first()).toBeVisible()
+  await panel.getByLabel('Name', { exact: true }).fill('Ravi')
+  await panel.getByLabel('Job', { exact: true }).selectOption('cook')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByRole('tab', { name: 'Documents' })).toBeVisible()
+
+  await panel.getByRole('tab', { name: 'Documents' }).click()
+  await panel.getByRole('button', { name: 'Add document' }).click()
+  await panel.getByLabel('Document', { exact: true }).selectOption('health_card')
+  await panel.getByLabel('Number', { exact: true }).fill('HC-991')
+  await panel.getByLabel('Expires on').fill(day(20))
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByText('Health card')).toBeVisible()
+
+  await panel.getByRole('tab', { name: 'Pay and bank' }).click()
+  await expect(panel.getByLabel('Basic salary')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Show pay and numbers' }).click()
+  await panel.getByLabel('Basic salary').fill('2400')
+  await panel.getByRole('button', { name: 'Save new pay' }).click()
+  await expect(panel.getByRole('cell', { name: '2,400.00' }).first()).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('row', { name: /Ravi.*Cook.*Health card/ })).toBeVisible()
+  await expect(page.getByText('Documents expiring')).toBeVisible()
+})
+
+test('a shift is planned and published, clocked at the shared screen and seen on the waiter’s phone', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+
+  await page.goto('/team/rota')
+  await page
+    .getByRole('button', { name: /^Add shift for Sara/ })
+    .first()
+    .click()
+  // Monday may already be past: plan today so the clock screen shows it.
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  const weekday = (new Date(`${day()}T12:00:00Z`).getUTCDay() + 6) % 7
+  await page
+    .getByRole('button', { name: /^Add shift for Sara/ })
+    .nth(weekday)
+    .click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('From', { exact: true }).fill('10:00')
+  await dialog.getByLabel('To', { exact: true }).fill('22:00')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Over the normal day by 3h 0m')).toBeVisible()
+  await expect(page.getByText('1 shift not published')).toBeVisible()
+  await page.getByRole('button', { name: 'Publish to staff' }).click()
+  await expect(page.getByText('Published. Staff were told.')).toBeVisible()
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Staff door', kind: 'till' },
+    branchId: company.branchId,
+  })
+  const door = await (await browser.newContext()).newPage()
+  await door.goto('/device')
+  await door.getByLabel('Pairing code').fill(pairingCode)
+  await door.getByRole('button', { name: 'Connect' }).click()
+  await expect(door.getByRole('button', { name: 'Sara' })).toBeVisible()
+  await door.goto('/clock')
+  await door.getByRole('button', { name: 'Sara' }).click()
+  await door.keyboard.type('2468')
+  await door.keyboard.press('Enter')
+  await door.getByRole('button', { name: 'Clock in' }).click()
+  await expect(door.getByRole('status').filter({ hasText: 'Sara: Clock in' })).toBeVisible()
+
+  await page.goto('/team/attendance')
+  await expect(page.getByRole('row', { name: /Sara.*(Working now|Late)/ })).toBeVisible()
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByText(/^Clocked in since/)).toBeVisible()
+  await phone.getByRole('tab', { name: 'Shifts' }).click()
+  await expect(phone.getByText('10:00–22:00')).toBeVisible()
+})
+
+test('a waiter asks for leave on the phone and the manager approves it', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await phone.getByRole('tab', { name: 'Leave' }).click()
+  await phone.getByRole('button', { name: 'Ask for leave' }).click()
+  const dialog = phone.getByRole('dialog')
+  await dialog.getByLabel('From', { exact: true }).fill(day(30))
+  await dialog.getByLabel('To', { exact: true }).fill(day(32))
+  await dialog.getByRole('button', { name: 'Send request' }).click()
+  await expect(phone.getByText('Waiting', { exact: true })).toBeVisible()
+
+  await page.goto('/team/leave')
+  await page.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByRole('row', { name: /Sara.*Approved/ })).toBeVisible()
+  await phone.reload()
+  await phone.getByRole('tab', { name: 'Leave' }).click()
+  await expect(phone.getByText('Approved', { exact: true })).toBeVisible()
+})
+
+test('payroll is prepared, approved, the wage file made and the payslip read', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await page.goto('/team/payroll')
+  await page.getByRole('button', { name: 'Prepare' }).click()
+  await expect(page.getByRole('heading', { name: /^Payroll · / })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Sara.*4,000\.00/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Approve and lock' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve and lock' }).click()
+  await page.getByRole('button', { name: 'Make wage file' }).click()
+  await expect(page.getByText('Enter the establishment number in Rules.')).toBeVisible()
+
+  await api(page.request, peopleApi.savePayrollSettings, {
+    body: { employerId: '0000001234567', employerRoutingCode: '402620108' },
+  })
+  await api(page.request, peopleApi.saveBank, {
+    params: { id: sara.staffId },
+    body: { labourPersonId: '123456', routingCode: '302620122', iban: 'AE070331234567890123456' },
+  })
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Make wage file' }).click()
+  expect((await download).suggestedFilename()).toMatch(/\.SIF$/)
+  await page.getByRole('button', { name: 'Mark as paid' }).click()
+  await expect(page.getByText(/^Paid on /)).toBeVisible()
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await phone.getByRole('tab', { name: 'Pay' }).click()
+  await phone.getByRole('link', { name: /4,000\.00/ }).click()
+  await expect(phone.getByRole('heading', { name: /^Payslip / })).toBeVisible()
+  await expect(phone.getByText('Housing allowance')).toBeVisible()
+  await phone.goto('/team/payroll')
+  await expect(phone.getByText('You are not allowed to do this.')).toBeVisible()
+})
+
+test('a manager writes an opening checklist and it is ticked off', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/team/tasks')
+  await page.getByRole('button', { name: 'Add checklist' }).first().click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Name', { exact: true }).fill('Opening')
+  await panel.getByLabel('Task', { exact: true }).fill('Lights on')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Done: Lights on' }).click()
+  await expect(page.getByText('1 of 1 done today')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo: Lights on' })).toBeVisible()
+})
+
+const PAGES = [
+  '/team/staff',
+  '/team/rota',
+  '/team/attendance',
+  '/team/leave',
+  '/team/payroll',
+  '/team/performance',
+  '/team/tasks',
+  '/my',
+]
+for (const lang of ['en', 'ar'] as const) {
+  test(`every team screen is accessible and fits a phone (${lang})`, async ({ page }) => {
+    test.setTimeout(90_000)
+    const company = await signUp(page)
+    const sara = await waiter(page, company)
+    await api(page.request, peopleApi.saveShift, {
+      params: { id: crypto.randomUUID() },
+      body: { staffId: sara.staffId, day: day(), from: '10:00', to: '19:00', job: 'waiter' },
+      branchId: company.branchId,
+    })
+    await api(page.request, peopleApi.saveChecklist, {
+      params: { id: crypto.randomUUID() },
+      body: {
+        name: 'Opening',
+        nameAr: 'الفتح',
+        moment: 'opening',
+        items: [{ id: crypto.randomUUID(), title: 'Lights on', titleAr: 'تشغيل الإنارة' }],
+      },
+      branchId: company.branchId,
+    })
+    const draft = await api(page.request, peopleApi.preparePayroll, { body: { month: month() } })
+    if (lang === 'ar') await useArabic(page)
+    for (const size of [
+      { width: 1366, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size)
+      for (const path of [...PAGES, `/team/payroll?id=${draft.id}`]) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.getByText(lang === 'en' ? 'Loading' : 'جارٍ التحميل')).toHaveCount(0)
+        await expectGoodPage(page)
+      }
+    }
+    await page.goto('/team/staff')
+    await page.getByRole('button', { name: lang === 'en' ? 'Sara' : 'سارة' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expectGoodPage(page)
+  })
+}

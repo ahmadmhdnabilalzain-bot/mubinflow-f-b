@@ -221,14 +221,18 @@ function View({ data, onBack }: { data: Payroll; onBack: () => void }) {
             {
               key: 'name',
               header: t('payroll.who'),
-              cell: (l) => (
-                <Link
-                  className="font-medium text-brand underline underline-offset-4"
-                  to={`/print/payslip/${data.id}/${l.staffId}`}
-                >
-                  {localName(l)}
-                </Link>
-              ),
+              // A payslip exists once the month is approved.
+              cell: (l) =>
+                data.status === 'draft' ? (
+                  localName(l)
+                ) : (
+                  <Link
+                    className="font-medium text-brand underline underline-offset-4"
+                    to={`/print/payslip/${data.id}/${l.staffId}`}
+                  >
+                    {localName(l)}
+                  </Link>
+                ),
             },
             {
               key: 'gross',

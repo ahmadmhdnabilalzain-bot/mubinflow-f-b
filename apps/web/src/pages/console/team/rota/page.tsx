@@ -237,11 +237,11 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table has to scroll with the keyboard too
       tabIndex={0}
     >
-      <table className="w-full min-w-[56rem] table-fixed border-collapse">
+      <table className="w-full min-w-[60rem] table-fixed border-collapse">
         <caption className="sr-only">{t('rota.title')}</caption>
         <thead>
           <tr className="border-b border-line text-sm">
-            <th scope="col" className="w-40 px-3 py-2 text-start font-medium text-ink-soft">
+            <th scope="col" className="w-36 px-3 py-2 text-start font-medium text-ink-soft">
               {t('rota.who')}
             </th>
             {data.days.map((d) => (
@@ -270,7 +270,7 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
             return (
               <tr key={staffId ?? 'open'} className="border-b border-line align-top last:border-0">
                 <th scope="row" className="px-3 py-2 text-start font-medium">
-                  <span className="block truncate">{name}</span>
+                  <span className="block">{name}</span>
                   {person && (
                     <span className="block text-sm font-normal text-ink-soft">
                       {duration(
@@ -291,7 +291,7 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => drop(e.dataTransfer.getData('text/plain'), staffId, date)}
                     >
-                      <div className="grid gap-1">
+                      <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                         {away && <Badge>{t('rota.leave')}</Badge>}
                         {shifts.map((s) => (
                           <ShiftChip
@@ -337,16 +337,16 @@ function ShiftChip({ shift, data, onEdit }: { shift: Shift; data: RotaWeek; onEd
         warned && 'border-warn bg-warn-soft',
       )}
     >
-      <span className="flex items-center justify-between gap-1 font-medium">
+      <span className="block font-medium whitespace-nowrap">
         <span dir="ltr" className="num">
           {shift.from}–{shift.to}
         </span>
+      </span>
+      <span className="flex items-center justify-between gap-1 text-xs text-ink-soft">
+        <span className="truncate">{t(`job.${shift.job}`)}</span>
         {warned && <TriangleAlert className="size-3.5 shrink-0 text-warn" aria-label={t('rota.check')} />}
       </span>
-      <span className="block truncate text-xs text-ink-soft">
-        {t(`job.${shift.job}`)}
-        {!shift.published && ` · ${t('rota.draftMark')}`}
-      </span>
+      {!shift.published && <span className="sr-only">{t('rota.draftMark')}</span>}
     </button>
   )
 }

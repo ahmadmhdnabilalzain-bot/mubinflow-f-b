@@ -127,7 +127,7 @@ function Overview({ data }: { data: TeamOverview }) {
   const format = useFormat()
   const waiting = data.leaveWaiting + data.correctionsWaiting
   return (
-    <div className="mb-6 grid gap-4 md:grid-cols-3">
+    <div className="mb-6 grid items-start gap-4 md:grid-cols-3">
       <div className="grid content-start gap-4">
         <Stat label={t('staff.headcount')} value={format.number(data.headcount)} />
         {data.emiratisRule !== 'none' && (
@@ -147,7 +147,7 @@ function Overview({ data }: { data: TeamOverview }) {
       </div>
       <Card title={t('staff.waiting')}>
         {waiting === 0 ? (
-          <p className="text-ink-soft">—</p>
+          <p className="text-ink-soft">{t('staff.nothing')}</p>
         ) : (
           <ul className="grid gap-2">
             {data.leaveWaiting > 0 && (
@@ -169,7 +169,7 @@ function Overview({ data }: { data: TeamOverview }) {
       </Card>
       <Card title={t('staff.expiring')}>
         {data.expiring.length === 0 ? (
-          <p className="text-ink-soft">—</p>
+          <p className="text-ink-soft">{t('staff.nothing')}</p>
         ) : (
           <ul className="grid gap-2.5">
             {data.expiring.map((e) => (

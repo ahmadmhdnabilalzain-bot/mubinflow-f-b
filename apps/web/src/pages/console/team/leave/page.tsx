@@ -136,7 +136,7 @@ function Requests({ items }: { items: LeaveRequest[] }) {
         columns={[
           { key: 'name', header: t('staff.name'), cell: localName },
           { key: 'kind', header: t('leave.kind'), cell: (r) => t(`leave.kinds.${r.kind}`), optional: true },
-          { key: 'dates', header: t('leave.from'), cell: period },
+          { key: 'dates', header: t('leave.dates'), cell: period },
           {
             key: 'days',
             header: t('leave.days'),

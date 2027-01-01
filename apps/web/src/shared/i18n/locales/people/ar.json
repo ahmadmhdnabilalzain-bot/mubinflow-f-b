@@ -470,8 +470,8 @@
   "my.today": "اليوم",
   "my.hours": "الساعات",
   "my.leave": "الإجازات",
-  "my.pay": "قسائم الراتب",
-  "my.shifts": "مناوباتي",
+  "my.pay": "الراتب",
+  "my.shifts": "المناوبات",
   "my.noShifts": "لم تُنشر مناوبات بعد",
   "my.give": "التنازل عن المناوبة",
   "my.giveTo": "لمن",
@@ -604,5 +604,7 @@
   "validation.thirteen_digits": "13 رقماً.",
   "validation.iban": "AE يليها 21 رقماً.",
   "validation.after_from": "يجب ألا يسبق أول يوم.",
-  "validation.time": "أدخل الوقت."
+  "validation.time": "أدخل الوقت.",
+  "staff.nothing": "لا شيء حالياً.",
+  "leave.dates": "التواريخ"
 }
