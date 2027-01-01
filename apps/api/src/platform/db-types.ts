@@ -193,6 +193,346 @@ export interface CatalogSectionItem {
   rowNode: string | null
 }
 
+export interface ComplianceBatch {
+  id: string
+  companyId: string
+  branchId: string
+  receiptId: string
+  lineNo: number
+  supplierId: string
+  supplierName: string | null
+  ingredientId: string
+  ingredientName: string | null
+  stockBatchId: string | null
+  batchCode: string | null
+  qty: number
+  receivedOn: string
+  expiresOn: string | null
+  temperatureTenthC: number | null
+  storage: 'chilled' | 'frozen' | 'hot' | 'ambient' | null
+  tooWarm: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceCheckPlan {
+  id: string
+  companyId: string
+  branchId: string
+  kind: string
+  key: string
+  equipmentId: string | null
+  title: string | null
+  titleAr: string | null
+  times: Generated<string[]>
+  days: Generated<number[]>
+  everyDays: number | null
+  startsAt: string
+  endsAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceChemical {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  usedFor: string | null
+  dilution: string | null
+  supplier: string | null
+  hazard: string | null
+  sdsFileId: string | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceEquipment {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'fridge' | 'freezer' | 'hot_holding' | 'fryer' | 'thermometer' | 'grease_trap' | 'water_tank' | 'other'
+  name: string
+  location: string | null
+  serial: string | null
+  serviceEveryMonths: number | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceEquipmentEvent {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  kind: 'service' | 'repair' | 'note'
+  onDate: string
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceIdCheck {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'alcohol' | 'shisha'
+  outcome: 'passed' | 'refused'
+  document: 'emirates_id' | 'passport' | 'driving_licence' | 'gcc_id' | 'none'
+  reason: 'under_age' | 'no_id' | 'intoxicated' | 'outside_hours' | 'outside_area' | null
+  orderRef: string | null
+  userId: string | null
+  userName: string
+  deviceId: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceIncident {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  kind: 'food_poisoning' | 'allergic_reaction' | 'foreign_object' | 'injury' | 'complaint'
+  happenedAt: string
+  summary: string
+  guestName: string | null
+  guestPhone: string | null
+  orderRef: string | null
+  menuItemId: string | null
+  facts: DefaultedJson
+  stepsDone: Generated<number[]>
+  status: Generated<'open' | 'closed'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceIncidentNote {
+  id: string
+  companyId: string
+  branchId: string
+  incidentId: string
+  text: string
+  fileIds: Generated<string[]>
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceItem {
+  id: string
+  companyId: string
+  branchId: string
+  ruleKey: string | null
+  title: string | null
+  titleAr: string | null
+  holder: Generated<'branch' | 'staff' | 'vehicle' | 'event'>
+  holderName: Generated<string>
+  essential: Generated<boolean>
+  leadDays: Generated<number>
+  applies: Generated<boolean>
+  dismissedReason: string | null
+  responsibleUserId: string | null
+  note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceItemRecord {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  number: string | null
+  issuedOn: string | null
+  expiresOn: string | null
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedBy: string | null
+  recordedByName: string
+  recordedAt: string
+  deviceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceProfile {
+  id: string
+  companyId: string
+  branchId: string
+  answers: DefaultedJson
+  answered: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceRecall {
+  id: string
+  companyId: string
+  branchId: string
+  batchId: string
+  reason: string
+  blockedByName: string
+  blockedAt: string
+  releasedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceRecallAction {
+  id: string
+  companyId: string
+  branchId: string
+  recallId: string
+  action: 'counted' | 'returned' | 'disposed' | 'authority_told' | 'guests_told' | 'note' | 'released'
+  qty: number | null
+  note: string | null
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceRenewalStep {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  cycleId: string
+  step: string
+  done: boolean
+  doneByName: string
+  doneAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceSafetyLog {
+  id: string
+  companyId: string
+  branchId: string
+  kind: string
+  planId: string | null
+  equipmentId: string | null
+  subject: string | null
+  dueAt: string | null
+  businessDay: string
+  tempTenthC: number | null
+  data: DefaultedJson
+  result: 'ok' | 'fail'
+  problem: string | null
+  correctiveAction: string | null
+  note: string | null
+  fileIds: Generated<string[]>
+  followsId: string | null
+  correctsId: string | null
+  correctionReason: string | null
+  recheckOf: string | null
+  userId: string | null
+  userName: string
+  deviceId: string | null
+  deviceName: string | null
+  deviceAt: string | null
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceSentLine {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  lineId: string
+  menuItemId: string | null
+  qty: number
+  channel: string
+  businessDay: string
+  sentAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceViolation {
+  id: string
+  companyId: string
+  branchId: string
+  visitId: string
+  text: string
+  severity: 'minor' | 'major' | 'critical'
+  deadline: string | null
+  fineFils: Generated<number>
+  photoIds: Generated<string[]>
+  status: Generated<'open' | 'closed'>
+  closedNote: string | null
+  closedAt: string | null
+  closedByName: string | null
+  proofIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceVisit {
+  id: string
+  companyId: string
+  branchId: string
+  visitedOn: string
+  authority: string
+  inspector: string | null
+  result: 'passed' | 'conditions' | 'failed'
+  score: number | null
+  grade: string | null
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface FloorArea {
   id: string
   companyId: string
@@ -742,6 +1082,24 @@ export interface DB {
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
+  'compliance.batch': ComplianceBatch
+  'compliance.checkPlan': ComplianceCheckPlan
+  'compliance.chemical': ComplianceChemical
+  'compliance.equipment': ComplianceEquipment
+  'compliance.equipmentEvent': ComplianceEquipmentEvent
+  'compliance.idCheck': ComplianceIdCheck
+  'compliance.incident': ComplianceIncident
+  'compliance.incidentNote': ComplianceIncidentNote
+  'compliance.item': ComplianceItem
+  'compliance.itemRecord': ComplianceItemRecord
+  'compliance.profile': ComplianceProfile
+  'compliance.recall': ComplianceRecall
+  'compliance.recallAction': ComplianceRecallAction
+  'compliance.renewalStep': ComplianceRenewalStep
+  'compliance.safetyLog': ComplianceSafetyLog
+  'compliance.sentLine': ComplianceSentLine
+  'compliance.violation': ComplianceViolation
+  'compliance.visit': ComplianceVisit
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'identity.appUser': IdentityAppUser

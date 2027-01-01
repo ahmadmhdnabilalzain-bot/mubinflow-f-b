@@ -7,6 +7,8 @@ export const purchasingEvents = {
   'purchasing.goods_received': z.object({
     receiptId: Id,
     supplierId: Id,
+    /** Shown on traceability and recall reports. */
+    supplierName: z.string().optional(),
     receivedOn: IsoDate,
     /** Value at the agreed prices, without VAT. The bill may differ. */
     valueFils: z.int(),
@@ -18,6 +20,9 @@ export const purchasingEvents = {
         batchCode: z.string().nullable(),
         expiresOn: IsoDate.nullable(),
         temperatureTenthC: z.int().nullable(),
+        ingredientName: z.string().optional(),
+        /** How it has to be kept, so that the arrival temperature can be judged. */
+        storage: z.enum(['chilled', 'frozen', 'hot', 'ambient']).optional(),
       }),
     ),
   }),

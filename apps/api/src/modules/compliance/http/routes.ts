@@ -1,0 +1,90 @@
+import { complianceApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import {
+  addEquipmentEvent,
+  addPlan,
+  endPlan,
+  equipmentDetail,
+  listChemicals,
+  listEquipment,
+  listLimits,
+  listPlans,
+  recordCheck,
+  records,
+  saveChemical,
+  saveEquipment,
+  saveLimit,
+  savePlan,
+  todayView,
+} from '../application/checks.ts'
+import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
+import { inspection } from '../application/inspection.ts'
+import {
+  addable,
+  addItem,
+  addRecord,
+  itemDetail,
+  overview,
+  saveAnswers,
+  setStep,
+  updateItem,
+} from '../application/items.ts'
+import { addIdCheck, saveServing, serving } from '../application/serving.ts'
+import { batchDetail, blockBatch, listBatches, recallAction, traceDay } from '../application/trace.ts'
+import { addVisit, closeViolation, listVisits } from '../application/visits.ts'
+
+const ok = { ok: true as const }
+
+export function complianceRoutes(implement: Implement): void {
+  implement(complianceApi.overview, (ctx, { query }) => overview(ctx, query.scope))
+  implement(complianceApi.saveAnswers, (ctx, { body }) => saveAnswers(ctx, body))
+  implement(complianceApi.addable, (ctx) => addable(ctx))
+  implement(complianceApi.addItem, (ctx, { body }) => addItem(ctx, body))
+  implement(complianceApi.item, (ctx, { params }) => itemDetail(ctx, params.id))
+  implement(complianceApi.updateItem, (ctx, { params, body }) => updateItem(ctx, params.id, body))
+  implement(complianceApi.addRecord, (ctx, { params, body }) => addRecord(ctx, params.id, body))
+  implement(complianceApi.setStep, (ctx, { params, body }) => setStep(ctx, params.id, body))
+
+  implement(complianceApi.today, (ctx) => todayView(ctx))
+  implement(complianceApi.record, (ctx, { body }) => recordCheck(ctx, body))
+  implement(complianceApi.records, (ctx, { query }) => records(ctx, query))
+  implement(complianceApi.equipment, (ctx) => listEquipment(ctx))
+  implement(complianceApi.equipmentDetail, (ctx, { params, query }) =>
+    equipmentDetail(ctx, params.id, query.days),
+  )
+  implement(complianceApi.saveEquipment, (ctx, { params, body }) => saveEquipment(ctx, params.id, body))
+  implement(complianceApi.addEquipmentEvent, (ctx, { params, body }) =>
+    addEquipmentEvent(ctx, params.id, body),
+  )
+  implement(complianceApi.plans, (ctx) => listPlans(ctx))
+  implement(complianceApi.addPlan, (ctx, { body }) => addPlan(ctx, body))
+  implement(complianceApi.savePlan, (ctx, { params, body }) => savePlan(ctx, params.id, body))
+  implement(complianceApi.endPlan, (ctx, { params }) => endPlan(ctx, params.id))
+  implement(complianceApi.limits, (ctx) => listLimits(ctx))
+  implement(complianceApi.saveLimit, (ctx, { body }) => saveLimit(ctx, body))
+  implement(complianceApi.chemicals, (ctx) => listChemicals(ctx))
+  implement(complianceApi.saveChemical, (ctx, { params, body }) => saveChemical(ctx, params.id, body))
+
+  implement(complianceApi.batches, (ctx, { query }) => listBatches(ctx, query))
+  implement(complianceApi.batch, (ctx, { params }) => batchDetail(ctx, params.id))
+  implement(complianceApi.traceDay, (ctx, { query }) => traceDay(ctx, query.day))
+  implement(complianceApi.blockBatch, (ctx, { params, body }) => blockBatch(ctx, params.id, body.reason))
+  implement(complianceApi.recallAction, (ctx, { params, body }) => recallAction(ctx, params.id, body))
+
+  implement(complianceApi.incidents, async (ctx) => ({ ...guides(), incidents: await listIncidents(ctx) }))
+  implement(complianceApi.incidentGuides, async () => guides())
+  implement(complianceApi.reportIncident, (ctx, { body }) => reportIncident(ctx, body))
+  implement(complianceApi.updateIncident, async (ctx, { params, body }) => {
+    await updateIncident(ctx, params.id, body)
+    return ok
+  })
+
+  implement(complianceApi.visits, (ctx) => listVisits(ctx))
+  implement(complianceApi.addVisit, (ctx, { body }) => addVisit(ctx, body))
+  implement(complianceApi.closeViolation, (ctx, { params, body }) => closeViolation(ctx, params.id, body))
+  implement(complianceApi.inspection, (ctx, { query }) => inspection(ctx, query))
+
+  implement(complianceApi.serving, (ctx) => serving(ctx))
+  implement(complianceApi.saveServing, (ctx, { body }) => saveServing(ctx, body))
+  implement(complianceApi.addIdCheck, (ctx, { body }) => addIdCheck(ctx, body))
+}
