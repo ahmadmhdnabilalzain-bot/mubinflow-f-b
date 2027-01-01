@@ -391,6 +391,240 @@ export interface IdentityUserRole {
   rowNode: string | null
 }
 
+export interface OrderingCheckItem {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  lineId: string
+  qty: number
+  grossFils: number
+  discountFils: number
+  orderDiscountFils: number
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingCheckPayment {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  paymentId: string
+  method: string
+  amountFils: number
+  tipFils: Generated<number>
+  paidAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingDiscount {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  lineId: string | null
+  kind: 'percent' | 'amount' | 'free'
+  value: number
+  reason: string
+  givenBy: string
+  approvedBy: string | null
+  approvedByName: string | null
+  removedAt: string | null
+  removedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingGuestCheck {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  number: number
+  rest: Generated<boolean>
+  status: Generated<'open' | 'paid' | 'void'>
+  buyer: NullableJson
+  billPrints: Generated<number>
+  billPrintedAt: string | null
+  roundingFils: Generated<number>
+  totalFils: number | null
+  invoiceId: string | null
+  invoiceNumber: string | null
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingGuestOrder {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  businessDay: string
+  channel: string
+  status: Generated<'open' | 'closed' | 'cancelled'>
+  covers: number | null
+  customerName: string | null
+  phone: string | null
+  address: string | null
+  dueAt: string | null
+  note: string | null
+  allergies: Generated<string[]>
+  guestId: string | null
+  reservationId: string | null
+  waiterId: string | null
+  waiterName: string | null
+  feeProfile: Json
+  openedAt: string
+  closedAt: string | null
+  lastVisitAt: string
+  billAskedAt: string | null
+  billPrintedAt: string | null
+  changedAfterBill: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingOrderLine {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  position: number
+  menuItemId: string
+  name: string
+  nameAr: string | null
+  itemType: string
+  prepArea: string
+  soldBy: string
+  qty: number
+  unitPriceFils: number
+  options: DefaultedJson
+  parts: DefaultedJson
+  grossFils: number
+  vatCategory: string
+  allergens: Generated<string[]>
+  containsAlcohol: Generated<boolean>
+  minAge: number | null
+  prepMinutes: number | null
+  seat: number | null
+  course: Generated<number>
+  note: string | null
+  leaveOut: Generated<string[]>
+  state: 'draft' | 'pending' | 'sent' | 'removed' | 'cancelled'
+  allergyConflicts: Generated<string[]>
+  allergyConfirmedBy: string | null
+  addedBy: string
+  sentAt: string | null
+  cancelledAt: string | null
+  cancelledBy: string | null
+  cancelReason: string | null
+  made: boolean | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingOrderTable {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  tableId: string
+  releasedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingReason {
+  id: string
+  companyId: string
+  kind: 'cancel' | 'discount'
+  name: string
+  nameAr: string | null
+  position: Generated<number>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingStation {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  nameAr: string | null
+  areas: Generated<string[]>
+  printer: string | null
+  backupPrinter: string | null
+  position: Generated<number>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingTicket {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  stationId: string | null
+  course: Generated<number>
+  state: 'held' | 'new' | 'preparing' | 'ready' | 'served'
+  rush: Generated<boolean>
+  recalled: Generated<boolean>
+  prepMinutes: number | null
+  sentAt: string
+  releaseAt: string | null
+  firedAt: string | null
+  readyAt: string | null
+  servedAt: string | null
+  startedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingTicketLine {
+  id: string
+  companyId: string
+  branchId: string
+  ticketId: string
+  lineId: string
+  position: number
+  name: string
+  nameAr: string | null
+  setName: string | null
+  options: DefaultedJson
+  readyAt: string | null
+  cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAudit {
   id: string
   companyId: string
@@ -754,6 +988,17 @@ export interface DB {
   'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
+  'ordering.checkItem': OrderingCheckItem
+  'ordering.checkPayment': OrderingCheckPayment
+  'ordering.discount': OrderingDiscount
+  'ordering.guestCheck': OrderingGuestCheck
+  'ordering.guestOrder': OrderingGuestOrder
+  'ordering.orderLine': OrderingOrderLine
+  'ordering.orderTable': OrderingOrderTable
+  'ordering.reason': OrderingReason
+  'ordering.station': OrderingStation
+  'ordering.ticket': OrderingTicket
+  'ordering.ticketLine': OrderingTicketLine
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.counter': PlatformCounter

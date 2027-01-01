@@ -1,0 +1,471 @@
+import type { Channel, OpenOrderInput, OrderChanges, OrderSummary } from '@mubinflow/contracts'
+import { businessDay } from '@mubinflow/core'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { listTables } from '../../floor/index.ts'
+import { getBranch, listNames } from '../../identity/index.ts'
+import { feeProfile } from '../../tax/index.ts'
+import { dueBy } from '../domain/kitchen.ts'
+import { voidSent } from './lines.ts'
+import { readSettings } from './settings.ts'
+import { about, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
+import {
+  assertUnpaid,
+  billable,
+  ensureRestCheck,
+  hasPayments,
+  loadState,
+  loadStates,
+  lockOpenOrder,
+  type OrderRow,
+  resetSplit,
+  sumTotals,
+} from './state.ts'
+
+async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return
+  const known = new Set((await listTables(ctx)).map((t) => t.id))
+  if (ids.some((id) => !known.has(id))) throw invalid('unknown_table', 'This table is not in this branch')
+}
+
+/** Holds the tables until the transaction ends, always in the same order so two phones cannot block each other. */
+async function lockTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
+  for (const id of [...ids].sort()) await ctx.lock(`ordering.table:${id}`)
+}
+
+const openOn = (ctx: Ctx, tableIds: readonly string[]) =>
+  ctx.tx
+    .selectFrom('ordering.orderTable as t')
+    .innerJoin('ordering.guestOrder as o', 'o.id', 't.orderId')
+    .selectAll('o')
+    .select('t.tableId')
+    .where('t.tableId', 'in', [...tableIds])
+    .where('t.releasedAt', 'is', null)
+    .execute()
+
+async function seat(ctx: Ctx, orderId: string, tableIds: readonly string[]): Promise<void> {
+  if (tableIds.length === 0) return
+  await ctx.tx
+    .insertInto('ordering.orderTable')
+    .values(
+      tableIds.map((tableId) => ({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId,
+        tableId,
+      })),
+    )
+    .execute()
+}
+
+export async function release(ctx: Ctx, orderId: string, tableIds?: readonly string[]): Promise<void> {
+  let query = ctx.tx
+    .updateTable('ordering.orderTable')
+    .set({ releasedAt: ctx.now.toISOString() })
+    .where('orderId', '=', orderId)
+    .where('releasedAt', 'is', null)
+  if (tableIds) query = query.where('tableId', 'in', [...tableIds])
+  await query.execute()
+}
+
+export interface NewOrder {
+  channel: Channel
+  tableIds?: readonly string[]
+  covers?: number | null | undefined
+  customerName?: string | null | undefined
+  phone?: string | null | undefined
+  address?: string | null | undefined
+  dueAt?: string | null | undefined
+  note?: string | null | undefined
+  guestId?: string | null | undefined
+  reservationId?: string | null | undefined
+}
+
+/**
+ * Opens an order, or returns the one already open on the table: two waiters tapping the same table at the same
+ * moment get one order.
+ */
+export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: OrderRow; opened: boolean }> {
+  const tableIds = [...new Set(input.tableIds ?? [])]
+  await checkTables(ctx, tableIds)
+  await lockTables(ctx, tableIds)
+  if (tableIds.length > 0) {
+    const existing = await openOn(ctx, tableIds)
+    const [first] = existing
+    if (first) {
+      if (existing.some((e) => e.id !== first.id)) {
+        throw conflict('table_taken', 'These tables belong to different orders')
+      }
+      const { tableId: _table, ...order } = first
+      return { order, opened: false }
+    }
+  }
+  const branch = await getBranch(ctx, ctx.branch)
+  const day = businessDay(ctx.now, branch.closingHour)
+  const id = ctx.newId()
+  const now = ctx.now.toISOString()
+  const waiter = ctx.actor.kind === 'user' ? ctx.actor : null
+  const order = await ctx.tx
+    .insertInto('ordering.guestOrder')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      number: await ctx.nextNumber(`ordering.order.${day}`),
+      businessDay: day,
+      channel: input.channel,
+      status: 'open',
+      covers: input.covers ?? null,
+      customerName: input.customerName || null,
+      phone: input.phone || null,
+      address: input.address || null,
+      dueAt: input.dueAt ?? null,
+      note: input.note || null,
+      guestId: input.guestId ?? null,
+      reservationId: input.reservationId ?? null,
+      waiterId: waiter?.id ?? null,
+      waiterName: waiter?.name ?? null,
+      feeProfile: json(await feeProfile(ctx, { channel: input.channel })),
+      openedAt: now,
+      lastVisitAt: now,
+    })
+    .returningAll()
+    .executeTakeFirstOrThrow()
+  await seat(ctx, id, tableIds)
+  await ensureRestCheck(ctx, id)
+  await ctx.emit('ordering.order_opened', { ...about(order, tableIds), covers: order.covers })
+  await ctx.audit('ordering.opened', {
+    entity: 'order',
+    entityId: id,
+    details: { number: order.number, channel: input.channel },
+  })
+  await ctx.live('ordering', { id })
+  return { order, opened: true }
+}
+
+export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderInput>): Promise<string> {
+  const { order, opened } = await openOrder(ctx, input)
+  if (!opened) await touched(ctx, order.id)
+  return order.id
+}
+
+export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
+  const order = await lockOpenOrder(ctx, orderId)
+  const changes = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))
+  if (Object.keys(changes).length > 0) {
+    await ctx.tx.updateTable('ordering.guestOrder').set(changes).where('id', '=', orderId).execute()
+    if (input.allergies) {
+      await ctx.audit('ordering.allergies_set', {
+        entity: 'order',
+        entityId: orderId,
+        details: { number: order.number, allergens: input.allergies },
+      })
+    }
+  }
+  await touched(ctx, orderId)
+}
+
+export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): Promise<void> {
+  if (order.guestId) return
+  await ctx.tx.updateTable('ordering.guestOrder').set({ guestId }).where('id', '=', order.id).execute()
+  await ctx.emit('ordering.guest_attached', about({ ...order, guestId }, await tableIdsOf(ctx, order.id)))
+}
+
+/** Moves the order to other tables, joins tables to it, or lets one go. */
+export async function setTables(ctx: Ctx, orderId: string, wanted: readonly string[]): Promise<void> {
+  const tableIds = [...new Set(wanted)]
+  await checkTables(ctx, tableIds)
+  const before = await tableIdsOf(ctx, orderId)
+  await lockTables(ctx, [...new Set([...before, ...tableIds])])
+  const order = await lockOpenOrder(ctx, orderId)
+  const added = tableIds.filter((id) => !before.includes(id))
+  const removed = before.filter((id) => !tableIds.includes(id))
+  if (added.length > 0 && (await openOn(ctx, added)).length > 0) {
+    throw conflict('table_taken', 'Somebody is already sitting there')
+  }
+  if (removed.length > 0) await release(ctx, orderId, removed)
+  await seat(ctx, orderId, added)
+  const names = await tableNames(ctx)
+  await ctx.audit('ordering.tables_changed', {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: order.number, from: names(before), to: names(tableIds) },
+  })
+  await touched(ctx, orderId)
+}
+
+/** Closes an order that has nothing left on it. */
+async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<void> {
+  const tables = await tableIdsOf(ctx, order.id)
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ status: 'cancelled', closedAt: ctx.now.toISOString() })
+    .where('id', '=', order.id)
+    .execute()
+  await release(ctx, order.id)
+  await ctx.emit('ordering.order_cancelled', { ...about(order, tables), reason })
+}
+
+/** Moves items, with their place in the kitchen, to another order. Used to move seats and to merge tables. */
+export async function moveLines(
+  ctx: Ctx,
+  orderId: string,
+  input: { lineIds: string[]; toOrderId?: string | undefined; toTableId?: string | undefined },
+): Promise<{ fromId: string; toId: string }> {
+  let toId = input.toOrderId
+  if (!toId && input.toTableId) {
+    const source = await ctx.tx
+      .selectFrom('ordering.guestOrder')
+      .select('channel')
+      .where('id', '=', orderId)
+      .executeTakeFirst()
+    if (!source) throw notFound('Order')
+    const target = await openOrder(ctx, { channel: source.channel as Channel, tableIds: [input.toTableId] })
+    toId = target.order.id
+  }
+  if (!toId) throw invalid('target_needed', 'Say where the items go')
+  if (toId === orderId) throw invalid('same_order', 'These items are already there')
+  const locked = new Map<string, OrderRow>()
+  for (const id of [orderId, toId].sort()) locked.set(id, await lockOpenOrder(ctx, id))
+  const from = locked.get(orderId) as OrderRow
+  const to = locked.get(toId) as OrderRow
+
+  const fromState = await loadState(ctx, from)
+  const toState = await loadState(ctx, to)
+  const movable = fromState.lines.filter((l) => l.state !== 'removed' && l.state !== 'cancelled')
+  const lines = movable.filter((l) => input.lineIds.includes(l.id))
+  if (lines.length !== new Set(input.lineIds).size) throw notFound('Item')
+  assertUnpaid(fromState, input.lineIds)
+  await resetSplit(ctx, fromState)
+  await resetSplit(ctx, toState)
+
+  const ids = lines.map((l) => l.id)
+  const offset = toState.lines.length
+  for (const [i, line] of lines.entries()) {
+    await ctx.tx
+      .updateTable('ordering.orderLine')
+      .set({ orderId: to.id, position: offset + i + 1 })
+      .where('id', '=', line.id)
+      .execute()
+  }
+  await ctx.tx.updateTable('ordering.discount').set({ orderId: to.id }).where('lineId', 'in', ids).execute()
+
+  const onTickets = await ctx.tx
+    .selectFrom('ordering.ticketLine as l')
+    .innerJoin('ordering.ticket as t', 't.id', 'l.ticketId')
+    .select(['l.id', 'l.lineId', 'l.ticketId'])
+    .where('t.orderId', '=', from.id)
+    .execute()
+  for (const ticketId of new Set(onTickets.filter((l) => ids.includes(l.lineId)).map((l) => l.ticketId))) {
+    const all = onTickets.filter((l) => l.ticketId === ticketId)
+    const moving = all.filter((l) => ids.includes(l.lineId))
+    if (moving.length === all.length) {
+      await ctx.tx.updateTable('ordering.ticket').set({ orderId: to.id }).where('id', '=', ticketId).execute()
+      continue
+    }
+    const {
+      createdAt: _c,
+      updatedAt: _u,
+      rowVersion: _v,
+      rowNode: _n,
+      ...ticket
+    } = await ctx.tx
+      .selectFrom('ordering.ticket')
+      .selectAll()
+      .where('id', '=', ticketId)
+      .executeTakeFirstOrThrow()
+    const copy = ctx.newId()
+    await ctx.tx
+      .insertInto('ordering.ticket')
+      .values({ ...ticket, id: copy, orderId: to.id })
+      .execute()
+    await ctx.tx
+      .updateTable('ordering.ticketLine')
+      .set({ ticketId: copy })
+      .where(
+        'id',
+        'in',
+        moving.map((m) => m.id),
+      )
+      .execute()
+  }
+  await ensureRestCheck(ctx, to.id)
+  await markChanged(ctx, from)
+  await markChanged(ctx, to)
+
+  const details = {
+    items: lines.map((l) => ({ name: l.name, qty: l.qty })),
+    from: from.number,
+    to: to.number,
+  }
+  await ctx.audit('ordering.items_moved', { entity: 'order', entityId: from.id, details })
+  await ctx.audit('ordering.items_moved', { entity: 'order', entityId: to.id, details })
+
+  if (lines.length === movable.length && !hasPayments(fromState)) {
+    // Everything went: the parties are one now.
+    if (from.covers) {
+      await ctx.tx
+        .updateTable('ordering.guestOrder')
+        .set({ covers: (to.covers ?? 0) + from.covers })
+        .where('id', '=', to.id)
+        .execute()
+    }
+    await closeEmpty(ctx, from, 'merged')
+  }
+  await touched(ctx, from.id)
+  await touched(ctx, to.id)
+  return { fromId: from.id, toId: to.id }
+}
+
+export async function handOver(ctx: Ctx, orderId: string, userId: string): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  const person = (await listNames(ctx)).find((p) => p.id === userId && p.active)
+  if (!person) throw notFound('Person')
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ waiterId: person.id, waiterName: person.name })
+    .where('id', '=', orderId)
+    .execute()
+  await ctx.audit('ordering.handed_over', {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: order.number, from: order.waiterName, name: person.name },
+  })
+  await touched(ctx, orderId)
+}
+
+export async function activeStaff(ctx: Ctx) {
+  return (await listNames(ctx)).filter((p) => p.active).map(({ active: _active, ...p }) => p)
+}
+
+export async function cancelOrder(
+  ctx: Ctx,
+  orderId: string,
+  input: { reason: string; made: boolean },
+): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  const state = await loadState(ctx, order)
+  if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this')
+  const sent = state.lines.filter((l) => l.state === 'sent')
+  if (sent.length > 0) await ctx.allow('ordering.void_sent')
+  await voidSent(ctx, order, sent, input)
+  await resetSplit(ctx, state)
+  await ctx.tx
+    .updateTable('ordering.orderLine')
+    .set({ state: 'removed' })
+    .where('orderId', '=', orderId)
+    .where('state', 'in', ['draft', 'pending'])
+    .execute()
+  await ctx.audit('ordering.cancelled', {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: order.number, reason: input.reason },
+  })
+  await closeEmpty(ctx, order, input.reason)
+  await ctx.live('ordering', { id: orderId })
+}
+
+/** The table wants to pay. The table QR package calls this too. */
+export async function requestBill(ctx: Ctx, orderId: string): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ billAskedAt: order.billAskedAt ?? ctx.now.toISOString() })
+    .where('id', '=', orderId)
+    .execute()
+  await touched(ctx, orderId)
+}
+
+/** Open orders, and what has been paid but not yet handed over. */
+export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
+  const orders = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where((eb) =>
+      eb.or([
+        eb('status', '=', 'open'),
+        eb.and([
+          eb('status', '=', 'closed'),
+          eb(
+            'id',
+            'in',
+            eb
+              .selectFrom('ordering.ticket')
+              .select('orderId')
+              .where('branchId', '=', ctx.branch)
+              .where('state', '=', 'ready')
+              .where('readyAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
+          ),
+        ]),
+      ]),
+    )
+    .orderBy('openedAt')
+    .execute()
+  const states = await loadStates(ctx, orders)
+  const ids = orders.map((o) => o.id)
+  const tickets = ids.length
+    ? await ctx.tx
+        .selectFrom('ordering.ticket')
+        .select(['orderId', 'state', 'firedAt', 'prepMinutes'])
+        .where('orderId', 'in', ids)
+        .execute()
+    : []
+  const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
+  const now = ctx.now.toISOString()
+  return {
+    orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
+      const own = tickets.filter((t) => t.orderId === order.id)
+      const onBill = lines.filter(billable)
+      return {
+        id: order.id,
+        number: order.number,
+        channel: order.channel as Channel,
+        tableIds: order.status === 'open' ? tableIds : [],
+        covers: order.covers,
+        customerName: order.customerName,
+        waiterName: order.waiterName,
+        state: own.some((t) => t.state === 'ready')
+          ? 'food_ready'
+          : order.billAskedAt
+            ? 'bill_asked'
+            : onBill.some((l) => l.state === 'sent')
+              ? 'ordered'
+              : 'seated',
+        pending: lines.filter((l) => l.state === 'pending').length,
+        late: own.some(
+          (t) =>
+            (t.state === 'new' || t.state === 'preparing') &&
+            t.firedAt !== null &&
+            dueBy(t.firedAt, t.prepMinutes, lateAfterMinutes) < now,
+        ),
+        overTime:
+          tableMinutes > 0 &&
+          order.status === 'open' &&
+          Date.parse(order.openedAt) + tableMinutes * 60_000 < ctx.now.getTime(),
+        openedAt: order.openedAt,
+        lastVisitAt: order.lastVisitAt,
+        dueAt: order.dueAt,
+        totalFils: sumTotals(checks).totalFils,
+      }
+    }),
+  }
+}
+
+/** The items sold most in the last two weeks, best first. */
+export async function popularItems(ctx: Ctx): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select('menuItemId')
+    .where('branchId', '=', ctx.branch)
+    .where('sentAt', '>', new Date(ctx.now.getTime() - 14 * 86_400_000).toISOString())
+    .where('state', '=', 'sent')
+    .groupBy('menuItemId')
+    .orderBy((eb) => eb.fn.sum('qty'), 'desc')
+    .limit(12)
+    .execute()
+  return rows.map((r) => r.menuItemId)
+}
