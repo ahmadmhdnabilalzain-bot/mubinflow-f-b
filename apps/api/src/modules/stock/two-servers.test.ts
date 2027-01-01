@@ -322,7 +322,10 @@ describe('stock with a server in the venue', () => {
       params: { id: supplier },
       body: { name: 'Gulf Foods', licenceExpiresOn: '2027-01-20' },
     })
-    await servers.settled()
+    await until('the venue to know the licence date', async () => {
+      const known = (await venue.call(buy.suppliers)).find((s) => s.id === supplier)
+      return known?.licenceExpiresOn === '2027-01-20'
+    })
     await servers.unplug()
     await venue.call(buy.receive, {
       body: {

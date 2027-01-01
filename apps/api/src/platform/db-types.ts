@@ -1199,6 +1199,7 @@ export interface StockPrice {
   source: 'bill' | 'opening'
   sourceId: string
   lineKey: Generated<string>
+  receiptId: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>

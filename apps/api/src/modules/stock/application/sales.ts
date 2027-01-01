@@ -225,7 +225,15 @@ export async function onGoodsReceived(
 export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bill_posted'>): Promise<void> {
   const lines = event.lines.flatMap((l, i) =>
     l.ingredientId && l.qty && l.qty > 0
-      ? [{ i, ingredientId: l.ingredientId, qty: l.qty, costFils: l.costFils ?? l.netFils }]
+      ? [
+          {
+            i,
+            ingredientId: l.ingredientId,
+            qty: l.qty,
+            costFils: l.costFils ?? l.netFils,
+            receiptId: l.receiptId ?? null,
+          },
+        ]
       : [],
   )
   if (lines.length === 0) return
@@ -247,6 +255,7 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
       source: 'bill',
       sourceId: event.billId,
       lineKey: String(line.i),
+      receiptId: line.receiptId,
       supplierId: event.supplierId,
       supplierName: event.supplierName,
     })
@@ -268,6 +277,7 @@ export async function recordPrice(
     lineKey: string
     supplierId: string | null
     supplierName: string | null
+    receiptId?: string | null
   },
 ): Promise<void> {
   await ctx.tx
@@ -284,29 +294,32 @@ export async function recordPrice(
 async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise<void> {
   await ctx.lock('stock.prices')
   for (const ingredientId of [...new Set(ingredientIds)].sort()) {
-    const fresh = await ctx.tx
-      .selectFrom('stock.price as p')
-      .select(['p.id', 'p.netFils', 'p.qty'])
-      .where('p.ingredientId', '=', ingredientId)
-      .where((eb) =>
-        eb.not(
-          eb.exists(eb.selectFrom('stock.averaged as a').select('a.id').whereRef('a.priceId', '=', 'p.id')),
-        ),
-      )
-      .orderBy('p.date')
-      .orderBy('p.createdAt')
-      .orderBy('p.lineKey')
-      .execute()
+    // One statement, so that the stock held and what is still on its way into it are of the same moment.
+    const { rows: fresh } = await sql<{
+      id: string
+      netFils: number
+      qty: number
+      held: string
+      awaited: boolean
+    }>`
+      select p.id, p.net_fils, p.qty,
+             (select coalesce(sum(l.qty), 0) from stock.level l where l.ingredient_id = p.ingredient_id) as held,
+             p.receipt_id is not null and not exists (
+               select 1 from stock.movement m
+               where m.source_id = p.receipt_id and m.kind = 'receipt' and m.ingredient_id = p.ingredient_id
+             ) as awaited
+      from stock.price p
+      where p.ingredient_id = ${ingredientId}
+        and not exists (select 1 from stock.averaged a where a.price_id = p.id)
+      order by p.date, p.created_at, p.line_key`.execute(ctx.tx)
     if (fresh.length === 0) continue
     const old = await ctx.tx
       .selectFrom('stock.average')
       .select('unitCostMicro')
       .where('ingredientId', '=', ingredientId)
       .executeTakeFirst()
-    const held = await sql<{ qty: string | null }>`
-      select sum(qty) as qty from stock.level where ingredient_id = ${ingredientId}`.execute(ctx.tx)
     // What was there before these goods. Every branch counts, as far as its movements have arrived.
-    let qty = Number(held.rows[0]?.qty ?? 0) - fresh.reduce((s, p) => s + p.qty, 0)
+    let qty = Number(fresh[0]?.held ?? 0) - fresh.reduce((s, p) => s + (p.awaited ? 0 : p.qty), 0)
     let average = old?.unitCostMicro
     for (const price of fresh) {
       const unit = unitCostFrom(price.netFils, price.qty)

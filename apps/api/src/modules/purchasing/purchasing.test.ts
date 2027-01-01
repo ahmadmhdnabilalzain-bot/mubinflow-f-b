@@ -252,3 +252,29 @@ describe('supplier bills', () => {
     await expect(cook.call(api.bills)).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('suppliers from a sheet', () => {
+  it('adds new ones, updates known names and keeps what an empty cell says nothing about', async () => {
+    const result = await company.owner.call(api.importSuppliers, {
+      body: {
+        rows: [
+          { name: 'emirates poultry', phone: '042000000', trn: null },
+          { name: 'Al Ain Dairy', termsDays: 7 },
+        ],
+      },
+    })
+    expect(result).toEqual({ created: 1, updated: 1 })
+    const all = await company.owner.call(api.suppliers)
+    expect(all).toHaveLength(2)
+    expect(all.find((s) => s.id === supplier)).toMatchObject({
+      phone: '042000000',
+      trn: '100000000000003',
+      termsDays: 15,
+    })
+    expect(all.find((s) => s.name === 'Al Ain Dairy')).toMatchObject({ termsDays: 7 })
+    const keeper = await t.person(company, 'store_keeper')
+    await expect(
+      keeper.call(api.importSuppliers, { body: { rows: [{ name: 'Another' }] } }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+})

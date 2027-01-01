@@ -283,7 +283,7 @@ export async function onTransfersArrived(ctx: Ctx, event: EventPayload<'sync.row
       await ctx.tx.updateTable('stock.transfer').set({ status }).where('id', '=', transfer.id).execute()
     }
     if (sends && status === 'cancelled') await takeBack(from, transfer.id, lines)
-    // Alerts do not travel down, so the receiving side raises its own.
+    // A venue may not write alerts of another branch, so the receiving side raises its own.
     if (receives && status === 'sent') {
       await announceSent(ctx, transfer, (await getBranch(from)).name)
     }

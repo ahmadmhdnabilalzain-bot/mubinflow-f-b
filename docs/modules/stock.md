@@ -1,0 +1,28 @@
+# Stock and recipe costing
+
+**Stock** (`modules/stock`): ingredients and their packs, recipes, what every dish costs, stock per branch, counts, waste, preparation, transfers between branches, the variance and menu engineering reports.
+
+## How it works
+
+- Stock only changes by adding rows to `stock.movement`. `stock.level` is a total filled by a trigger. Mistakes are corrected with new movements.
+- Selling deducts when lines are sent to the kitchen (`ordering.lines_sent`). The cost of each line is frozen in `stock.sale_line`.
+- A recipe is saved as a new version. The current one is the highest (version, id).
+- The owner chooses how a dish is costed: last bill, average of the last bills, or a moving weighted average. A delivery without a bill is costed at the delivery price.
+- `allergensOf(ctx, menuItemIds)` gives the allergens from a dish's own recipe. A dish without a recipe is left out. Options are not included.
+- Also for other modules: `ingredientIndex`, `stockList`, `recentUse`, `costOf`, `expectedCost`.
+
+## With a server in the venue
+
+- Counting, waste, preparation, receiving and recipes work at the venue without a connection.
+- Bill prices (`stock.price`) reach every server. Movements, counts and logs stay with their branch.
+- The weighted average is worked out only in the cloud (or by a venue that has no cloud). A venue uses the last one it got. `stock.averaged` notes which prices are in it.
+- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent.
+- Changing how dishes are costed is done in the cloud.
+- Each branch warns about its own expiring batches.
+
+## Open
+
+- A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
+- Two servers can add an ingredient with the same name while apart. Both are kept, and somebody has to archive one.
+- The average can be slightly off when a venue's bill reaches the cloud before the delivery it covers.
+- The owner is not told when both sides changed the same recipe. Both versions are stored, no screen lists them.

@@ -324,7 +324,9 @@ export const SupplierImportRow = SupplierInput.pick({
   contactName: true,
   phone: true,
   email: true,
-  termsDays: true,
+}).extend({
+  // No default here: an empty cell must keep what is already known.
+  termsDays: SupplierInput.shape.termsDays.unwrap().optional(),
 })
 
 const view = 'purchasing.view' as const

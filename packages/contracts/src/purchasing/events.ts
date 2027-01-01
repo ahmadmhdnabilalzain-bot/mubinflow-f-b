@@ -41,6 +41,8 @@ export const purchasingEvents = {
         ingredientId: Id.optional(),
         qty: z.int().optional(),
         costFils: z.int().optional(),
+        /** The delivery these goods came with. */
+        receiptId: Id.optional(),
       }),
     ),
     netFils: z.int(),

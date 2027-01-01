@@ -131,6 +131,8 @@ create table stock.price (
   source text not null check (source in ('bill', 'opening')),
   source_id uuid not null,
   line_key text not null default '',
+  -- The delivery the bill covers, when it is known: its goods may not be counted into stock yet.
+  receipt_id uuid,
   unique (source_id, line_key)
 );
 select platform.register_table('stock.price', 'both', true);

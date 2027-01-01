@@ -40,7 +40,15 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
             .selectFrom('purchasing.receiptLine as l')
             .innerJoin('purchasing.receipt as r', 'r.id', 'l.receiptId')
             .leftJoin('purchasing.billLine as b', 'b.receiptLineId', 'l.id')
-            .select(['l.id', 'l.ingredientId', 'l.packName', 'l.packQty', 'l.packs', 'b.id as billed'])
+            .select([
+              'l.id',
+              'l.ingredientId',
+              'l.packName',
+              'l.packQty',
+              'l.packs',
+              'b.id as billed',
+              'r.id as receiptId',
+            ])
             .where('l.id', 'in', linked)
             .where('r.supplierId', '=', supplier.id)
             .where('r.branchId', '=', ctx.branch)
@@ -80,6 +88,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     : []
   // Goods taken in with the bill count as billed, so they cannot be billed a second time.
   const takenIn = new Map<(typeof toReceive)[number], string>()
+  let takenInReceipt: string | undefined
   if (toReceive.length > 0) {
     const receipt = await receive(
       ctx,
@@ -98,6 +107,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       // The goods were put away before the paper arrived, so there is no temperature to take.
       { checkTemperature: false },
     )
+    takenInReceipt = receipt.id
     for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')
   }
   await ctx.tx
@@ -142,6 +152,11 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     lines: input.lines.map((l) => {
       const stock = l.account === 'stock' && l.ingredientId && l.qty
       const claimable = Boolean(supplier.trn) && l.claimVat
+      const receiptId = l.receiptLineId
+        ? received.get(l.receiptLineId)?.receiptId
+        : takenIn.has(l)
+          ? takenInReceipt
+          : undefined
       return {
         account: l.account,
         description: l.description,
@@ -152,6 +167,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
               ingredientId: l.ingredientId ?? undefined,
               qty: l.qty ?? undefined,
               costFils: l.netFils + (claimable ? 0 : l.vatFils),
+              ...(receiptId ? { receiptId } : {}),
             }
           : {}),
       }

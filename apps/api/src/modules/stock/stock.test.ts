@@ -2,7 +2,7 @@ import { stockApi as api, purchasingApi as buy, type EventPayload, identityApi }
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { expectedCost } from './index.ts'
+import { allergensOf, expectedCost } from './index.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -415,6 +415,20 @@ describe('counting, waste, preparation and transfers', () => {
     expect(there.find((r) => r.id === w.beef)?.onHandQty).toBe(1_900_000)
     const values = (await events(w.company, 'stock.value_changed')).map((e) => Number(e.valueFils))
     expect(values.sort((a, b) => a - b)).toEqual([-8_000, 7_600])
+  })
+
+  it('tells the allergens of a dish from its recipe, also what is inside prepared items', async () => {
+    const flour = await ingredient(w.company, {
+      name: 'Flour',
+      category: 'dry',
+      baseUnit: 'g',
+      allergens: ['gluten'],
+    })
+    await recipe(w.company, 'prep', w.sauce, { outputQty: 1_000_000, lines: [line(flour, 100_000)] })
+    const { margherita, latte } = w.menu.items
+    const found = await t.as(w.company, (ctx) => allergensOf(ctx, [margherita ?? '', latte ?? '']))
+    // The latte has no recipe: nothing is known, so it is not listed.
+    expect([...found]).toEqual([[margherita, ['gluten', 'milk']]])
   })
 
   it('imports ingredients with opening stock only once', async () => {
