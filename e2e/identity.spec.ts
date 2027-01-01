@@ -1,0 +1,112 @@
+import { identityApi } from '@mubinflow/contracts'
+import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+
+test('an owner signs up, adds a waiter and the waiter signs in on a connected till', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByRole('link', { name: 'Create your company' }).click()
+  await page.getByRole('button', { name: 'Create company' }).click()
+  await expect(page.getByText('This is needed.').first()).toBeVisible()
+
+  await page.getByLabel('Business name').fill('Palm Kitchen')
+  await page.getByLabel('Branch name').fill('Marina')
+  await page.getByLabel('Emirate').selectOption('DXB')
+  await page.getByRole('button', { name: 'Café', exact: true }).click()
+  await page.getByLabel('Your name').fill('Huda')
+  await page.getByLabel('Email').fill(`owner-${Date.now()}@example.com`)
+  await page.getByLabel('Password').fill('correct horse battery')
+  await page.getByRole('button', { name: 'Create company' }).click()
+  await expect(page.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'People' }).click()
+  await page.getByRole('button', { name: 'Add person' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Sara')
+  await page.getByLabel('PIN for tills').fill('12')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('4 to 6 digits').last()).toBeVisible()
+  await page.getByLabel('PIN for tills').fill('2468')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /Sara.*Waiter/ })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Tills and screens' }).click()
+  await page.getByRole('button', { name: 'Add screen' }).click()
+  await page.getByLabel('Name').fill('Front till')
+  await page.getByRole('button', { name: 'Next' }).click()
+  const code = (await page.getByTestId('pairing-code').innerText()).trim()
+
+  const till = await (await browser.newContext()).newPage()
+  await till.goto('/device')
+  await till.getByLabel('Pairing code').fill(code)
+  await till.getByRole('button', { name: 'Connect' }).click()
+  await till.getByRole('button', { name: 'Sara' }).click()
+  for (const digit of '1111') await till.getByRole('button', { name: digit, exact: true }).click()
+  await till.getByRole('button', { name: 'Confirm' }).click()
+  await expect(till.getByText('Wrong PIN.')).toBeVisible()
+  await till.keyboard.type('2468')
+  await till.keyboard.press('Enter')
+  await expect(till.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  await expect(till.getByRole('link', { name: 'People' })).toHaveCount(0)
+  await till.goto('/settings/people')
+  await expect(till.getByText('You are not allowed to do this.')).toBeVisible()
+})
+
+test('company details are checked and saved', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/settings/company')
+  await page.getByLabel('Tax registration number').fill('123')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('15 digits, starting with 1')).toBeVisible()
+  await page.getByLabel('Tax registration number').fill('100000000000003')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  const me = await api(page.request, identityApi.me)
+  expect(me.company.trn).toBe('100000000000003')
+
+  await page.getByRole('button', { name: 'Add branch' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Name', { exact: true }).fill('Al Majaz')
+  await panel.getByLabel('Emirate').selectOption('SHJ')
+  await expect(panel.getByText('Alcohol licence')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Bakery' }).click()
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /Al Majaz.*Sharjah/ })).toBeVisible()
+  await page.getByLabel('Branch').selectOption({ label: 'Al Majaz' })
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByText('Palm Kitchen, Al Majaz')).toBeVisible()
+})
+
+const PAGES = [
+  '/',
+  '/settings/company',
+  '/settings/people',
+  '/settings/devices',
+  '/settings/activity',
+  '/account',
+]
+for (const lang of ['en', 'ar'] as const) {
+  test(`every screen is accessible and fits a phone (${lang})`, async ({ page }) => {
+    if (lang === 'ar') await useArabic(page)
+    for (const path of ['/login', '/sign-up', '/device']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expectGoodPage(page)
+    }
+    await signUp(page)
+    for (const size of [
+      { width: 1366, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size)
+      for (const path of PAGES) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.getByText(lang === 'en' ? 'Loading' : 'جارٍ التحميل')).toHaveCount(0)
+        await expectGoodPage(page)
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr')
+  })
+}

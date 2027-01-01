@@ -1,0 +1,188 @@
+import type { BuiltinRole, RoleInput, User, UserInput } from '@mubinflow/contracts'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { hashSecret } from '../../../platform/crypto.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+
+export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
+  let query = ctx.tx.selectFrom('identity.appUser').selectAll().where('deletedAt', 'is', null).orderBy('name')
+  if (onlyId) query = query.where('id', '=', onlyId)
+  const users = await query.execute()
+  if (users.length === 0) return []
+  const roles = await ctx.tx
+    .selectFrom('identity.userRole')
+    .select(['userId', 'branchId', 'builtinRole', 'roleId'])
+    .where(
+      'userId',
+      'in',
+      users.map((u) => u.id),
+    )
+    .execute()
+  return users.map((u) => ({
+    id: u.id,
+    name: u.name,
+    nameAr: u.nameAr,
+    email: u.email,
+    phone: u.phone,
+    language: u.language,
+    status: u.status,
+    hasPassword: u.passwordHash !== null,
+    hasPin: u.pinHash !== null,
+    roles: roles
+      .filter((r) => r.userId === u.id)
+      .map((r) => ({
+        branchId: r.branchId,
+        builtinRole: r.builtinRole as BuiltinRole | null,
+        roleId: r.roleId,
+      })),
+  }))
+}
+
+/** Names of everyone who ever worked here, also those who left, so old records keep their names. */
+export async function listNames(
+  ctx: Ctx,
+): Promise<{ id: string; name: string; nameAr: string | null; active: boolean }[]> {
+  const rows = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select(['id', 'name', 'nameAr', 'status', 'deletedAt'])
+    .orderBy('name')
+    .execute()
+  return rows.map(({ status, deletedAt, ...about }) => ({
+    ...about,
+    active: status === 'active' && !deletedAt,
+  }))
+}
+
+async function getUser(ctx: Ctx, id: string): Promise<User> {
+  const [user] = await listUsers(ctx, id)
+  if (!user) throw notFound('Person')
+  return user
+}
+
+async function check(ctx: Ctx, input: UserInput): Promise<void> {
+  for (const role of input.roles) {
+    if ((role.builtinRole === null) === (role.roleId === null)) {
+      throw invalid('role_choice', 'Choose either a standard role or one of your own')
+    }
+  }
+  // Only an owner may create another owner, or a manager could promote themselves.
+  if (input.roles.some((r) => r.builtinRole === 'owner') && !ctx.can('identity.manage_company')) {
+    throw invalid('owner_only', 'Only an owner can make someone an owner')
+  }
+  if (input.password && !input.email)
+    throw invalid('email_required', 'A password needs an email to sign in with')
+}
+
+async function saveRoles(ctx: Ctx, userId: string, input: UserInput): Promise<void> {
+  await ctx.tx.deleteFrom('identity.userRole').where('userId', '=', userId).execute()
+  await ctx.tx
+    .insertInto('identity.userRole')
+    .values(input.roles.map((r) => ({ id: ctx.newId(), companyId: ctx.companyId, userId, ...r })))
+    .execute()
+}
+
+async function secrets(ctx: Ctx, input: UserInput) {
+  const cost = ctx.services.config.scryptCost
+  return {
+    ...(input.password ? { passwordHash: await hashSecret(input.password, cost) } : {}),
+    ...(input.pin ? { pinHash: await hashSecret(input.pin, cost) } : {}),
+  }
+}
+
+const columns = (input: UserInput) => ({
+  name: input.name,
+  nameAr: input.nameAr ?? null,
+  email: input.email ?? null,
+  phone: input.phone ?? null,
+  language: input.language,
+  status: input.status,
+})
+
+export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
+  await check(ctx, input)
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('identity.appUser')
+    .values({ id, companyId: ctx.companyId, ...columns(input), ...(await secrets(ctx, input)) })
+    .execute()
+  await saveRoles(ctx, id, input)
+  await ctx.audit('identity.user_created', {
+    entity: 'user',
+    entityId: id,
+    details: { name: input.name, roles: input.roles },
+  })
+  await ctx.live('identity', { id, branchId: null })
+  return getUser(ctx, id)
+}
+
+export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promise<User> {
+  await check(ctx, input)
+  const before = await getUser(ctx, id)
+  const wasOwner = before.roles.some((r) => r.builtinRole === 'owner')
+  if (wasOwner && !ctx.can('identity.manage_company'))
+    throw invalid('owner_only', 'Only an owner can change an owner')
+  const staysOwner =
+    input.status === 'active' && input.roles.some((r) => r.builtinRole === 'owner' && !r.branchId)
+  if (wasOwner && !staysOwner) {
+    const others = await ctx.tx
+      .selectFrom('identity.userRole as r')
+      .innerJoin('identity.appUser as u', 'u.id', 'r.userId')
+      .select('u.id')
+      .where('r.builtinRole', '=', 'owner')
+      .where('r.branchId', 'is', null)
+      .where('u.status', '=', 'active')
+      .where('u.id', '<>', id)
+      .executeTakeFirst()
+    if (!others) throw conflict('last_owner', 'At least one active owner is needed')
+  }
+  await ctx.tx
+    .updateTable('identity.appUser')
+    .set({ ...columns(input), ...(await secrets(ctx, input)) })
+    .where('id', '=', id)
+    .execute()
+  await saveRoles(ctx, id, input)
+  if (input.status === 'disabled' || input.password || input.pin) {
+    await ctx.tx
+      .updateTable('platform.session')
+      .set({ revokedAt: ctx.now.toISOString() })
+      .where('subjectId', '=', id)
+      .where('id', 'is distinct from', ctx.actor.sessionId)
+      .execute()
+  }
+  await ctx.audit('identity.user_updated', {
+    entity: 'user',
+    entityId: id,
+    details: {
+      name: input.name,
+      roles: input.roles,
+      status: input.status,
+      newPassword: !!input.password,
+      newPin: !!input.pin,
+    },
+  })
+  await ctx.live('identity', { id, branchId: null })
+  return getUser(ctx, id)
+}
+
+export async function listRoles(ctx: Ctx) {
+  return ctx.tx
+    .selectFrom('identity.role')
+    .select(['id', 'name', 'permissions'])
+    .where('deletedAt', 'is', null)
+    .orderBy('name')
+    .execute()
+}
+
+export async function saveRole(ctx: Ctx, id: string, input: z.output<typeof RoleInput>) {
+  const missing = input.permissions.filter((p) => !ctx.can(p as never))
+  if (missing.length)
+    throw invalid('role_too_strong', 'You can only give permissions you hold yourself', { missing })
+  const row = await ctx.tx
+    .insertInto('identity.role')
+    .values({ id, companyId: ctx.companyId, ...input })
+    .onConflict((c) => c.column('id').doUpdateSet(input))
+    .returning(['id', 'name', 'permissions'])
+    .executeTakeFirstOrThrow()
+  await ctx.audit('identity.role_saved', { entity: 'role', entityId: id, details: { ...input } })
+  return row
+}

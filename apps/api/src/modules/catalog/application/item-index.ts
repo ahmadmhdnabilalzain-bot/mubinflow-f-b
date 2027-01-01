@@ -1,0 +1,36 @@
+import type { IndexedItem, ItemType } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+
+/** Every menu item with its sections and options, also those no longer sold, so old records keep their names. */
+export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
+  const { tx } = ctx
+  const items = await tx
+    .selectFrom('catalog.item')
+    .select(['id', 'brandId', 'name', 'nameAr', 'type', 'soldBy', 'priceFils', 'status'])
+    .orderBy('name')
+    .execute()
+  const sections = await tx
+    .selectFrom('catalog.sectionItem as i')
+    .innerJoin('catalog.section as s', 's.id', 'i.sectionId')
+    .select(['i.itemId', 's.name'])
+    .orderBy('s.position')
+    .execute()
+  const options = await tx
+    .selectFrom('catalog.itemOptionGroup as l')
+    .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')
+    .innerJoin('catalog.option as o', 'o.groupId', 'g.id')
+    .select(['l.itemId', 'o.id', 'g.name as groupName', 'o.name', 'o.nameAr', 'o.priceFils'])
+    .orderBy('l.position')
+    .orderBy('o.position')
+    .execute()
+  const namesOf = Map.groupBy(sections, (s) => s.itemId)
+  const optionsOf = Map.groupBy(options, (o) => o.itemId)
+  return items.map((item) => ({
+    ...item,
+    type: item.type as ItemType,
+    soldBy: item.soldBy as IndexedItem['soldBy'],
+    status: item.status as IndexedItem['status'],
+    sectionNames: [...new Set((namesOf.get(item.id) ?? []).map((s) => s.name))],
+    options: (optionsOf.get(item.id) ?? []).map(({ itemId: _, ...option }) => option),
+  }))
+}

@@ -141,6 +141,17 @@ Something the system applies or warns about for a Guest Profile, such as "no oni
 **Visit Rhythm**:
 The usual number of days between a Guest Profile's visits. A guest counts as Slipping when they are well past their own rhythm, not past a fixed number of days.
 
+**Reservation**:
+A Guest's agreed arrival at a Branch: time, party size, and optionally tables and a deposit.
+_Avoid_: Booking (in code and tables; fine on screens)
+
+**Conversation**:
+All messages with one Guest in one messaging channel, such as WhatsApp. It can lead to Reservations and Orders.
+_Avoid_: Chat, thread
+
+**Call**:
+One phone call to or from a Branch, matched to a Guest Profile by number.
+
 ### Money and compliance
 
 **Fee Profile**:

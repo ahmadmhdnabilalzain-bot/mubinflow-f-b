@@ -1,0 +1,156 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import cookie from '@fastify/cookie'
+import helmet from '@fastify/helmet'
+import multipart from '@fastify/multipart'
+import rateLimit from '@fastify/rate-limit'
+import fastifyStatic from '@fastify/static'
+import websocket from '@fastify/websocket'
+import type { Endpoint } from '@mubinflow/contracts'
+import Fastify, { type FastifyInstance } from 'fastify'
+import { ZodError } from 'zod'
+import { modules } from './modules.ts'
+import type { Config } from './platform/config.ts'
+import { createDatabase, withSystem } from './platform/db.ts'
+import { AppError } from './platform/errors.ts'
+import { FileStore } from './platform/files.ts'
+import { createImplement, openApi } from './platform/http.ts'
+import { LiveHub } from './platform/live.ts'
+import { platformRoutes } from './platform/routes.ts'
+import type { Clock, Services } from './platform/services.ts'
+import { Worker } from './platform/worker.ts'
+
+export interface App {
+  http: FastifyInstance
+  services: Services
+  worker: Worker
+  /** Starts live updates, the event worker and module services. Tests that only need requests skip this. */
+  startBackground(): Promise<void>
+  close(): Promise<void>
+}
+
+const systemClock: Clock = { now: () => new Date() }
+
+export async function buildApp(config: Config, options: { clock?: Clock } = {}): Promise<App> {
+  const http = Fastify({
+    logger:
+      config.logLevel === 'silent'
+        ? false
+        : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
+    trustProxy: true,
+    bodyLimit: 2 * 1024 * 1024,
+    genReqId: () => crypto.randomUUID(),
+  })
+  const { db, pool } = createDatabase(config.databaseUrl)
+  const handlers = modules.flatMap((m) => m.handlers ?? [])
+  const schedules = modules.flatMap((m) => m.schedules ?? [])
+  const services: Services = {
+    config,
+    db,
+    pool,
+    clock: options.clock ?? systemClock,
+    log: http.log,
+    files: new FileStore(config.dataDir),
+    live: new LiveHub(config.databaseUrl),
+    handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
+    relay: null,
+  }
+  await withSystem(db, (tx) => tx.updateTable('platform.node').set({ kind: config.nodeKind }).execute())
+
+  await http.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        connectSrc: ["'self'", 'ws:', 'wss:'],
+        // Venue servers are often opened by plain http on the local network.
+        upgradeInsecureRequests: null,
+      },
+    },
+    strictTransportSecurity: config.publicUrl.startsWith('https:'),
+  })
+  await http.register(cookie)
+  await http.register(rateLimit, { global: false, allowList: () => config.env === 'test' })
+  await http.register(multipart)
+  await http.register(websocket)
+
+  http.setErrorHandler((error, request, reply) => {
+    if (error instanceof AppError) {
+      return reply
+        .code(error.status)
+        .send({ error: { code: error.code, message: error.message, details: error.details } })
+    }
+    const db = error as { code?: string; constraint?: string; statusCode?: number; message: string }
+    if (db.code === '23505') {
+      return reply.code(409).send({
+        error: {
+          code: 'already_exists',
+          message: 'This already exists',
+          details: { constraint: db.constraint },
+        },
+      })
+    }
+    if (db.statusCode && db.statusCode < 500) {
+      return reply.code(db.statusCode).send({
+        error: { code: db.statusCode === 429 ? 'too_many_requests' : 'bad_request', message: db.message },
+      })
+    }
+    request.log.error(
+      { err: error },
+      error instanceof ZodError ? 'Response does not match its contract' : 'Request failed',
+    )
+    const message = config.env === 'production' ? 'Something went wrong' : db.message
+    return reply.code(500).send({ error: { code: 'unexpected', message } })
+  })
+
+  const registry: Endpoint[] = []
+  await http.register(
+    async (api) => {
+      platformRoutes(api, services)
+      const implement = createImplement(api, services, registry)
+      for (const module of modules) {
+        module.routes?.(implement)
+        if (module.rawRoutes) await api.register(async (scope) => module.rawRoutes?.(scope, services))
+      }
+      api.get('/openapi.json', async () => openApi(registry, '/api'))
+      api.setNotFoundHandler((_request, reply) =>
+        reply.code(404).send({ error: { code: 'not_found', message: 'No such address' } }),
+      )
+    },
+    { prefix: '/api' },
+  )
+
+  if (config.webDir && existsSync(config.webDir)) {
+    await http.register(fastifyStatic, {
+      root: path.resolve(config.webDir),
+      setHeaders: (reply, file) => {
+        const forever = file.includes(`${path.sep}assets${path.sep}`)
+        reply.header('cache-control', forever ? 'public, max-age=31536000, immutable' : 'no-cache')
+      },
+    })
+    http.setNotFoundHandler((request, reply) =>
+      request.method === 'GET' ? reply.sendFile('index.html') : reply.code(404).send(),
+    )
+  }
+
+  const worker = new Worker(services, handlers, schedules)
+  const stops: (() => Promise<void>)[] = []
+  return {
+    http,
+    services,
+    worker,
+    async startBackground() {
+      await services.live.start()
+      worker.start()
+      for (const module of modules) if (module.start) stops.push(await module.start(services))
+    },
+    async close() {
+      for (const stop of stops.reverse()) await stop()
+      await worker.stop()
+      await services.live.stop()
+      await http.close()
+      await db.destroy()
+    },
+  }
+}

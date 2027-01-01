@@ -1,0 +1,228 @@
+import { EVENTS, type EventName, type EventPayload, type Permission } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { sql } from 'kysely'
+import type { z } from 'zod'
+import { type Actor, can } from './actor.ts'
+import { json, type Tx } from './db.ts'
+import { forbidden, invalid } from './errors.ts'
+import type { Services } from './services.ts'
+
+export interface LiveMessage {
+  topic: string
+  branchId: string | null
+  /** The record that changed, when one did. */
+  id?: string | undefined
+  /** Guests only receive messages addressed to their own session subject. */
+  guestId?: string | undefined
+}
+
+export interface NotificationInput {
+  kind: string
+  severity?: 'info' | 'warning' | 'critical'
+  params?: Record<string, unknown>
+  link?: string
+  /** One of the two: a person, or everyone holding a permission. */
+  userId?: string
+  permission?: Permission
+  branchId?: string | null
+  /** The same key is only ever sent once. */
+  dedupeKey?: string
+}
+
+/**
+ * Everything a use case needs for one piece of work: a transaction limited to one company, who is asking,
+ * the time, and ways to announce what happened. Use cases take it as their first argument.
+ */
+export class Ctx {
+  readonly tx: Tx
+  readonly companyId: string
+  readonly branchId: string | null
+  readonly actor: Actor
+  readonly now: Date
+  readonly services: Services
+  /** The manager whose PIN allowed this, if one was needed. */
+  readonly approvedBy: string | null
+
+  constructor(init: {
+    tx: Tx
+    companyId: string
+    branchId: string | null
+    actor: Actor
+    now: Date
+    services: Services
+    approvedBy?: string | null
+  }) {
+    this.tx = init.tx
+    this.companyId = init.companyId
+    this.branchId = init.branchId
+    this.actor = init.actor
+    this.now = init.now
+    this.services = init.services
+    this.approvedBy = init.approvedBy ?? null
+  }
+
+  /** The branch being worked in. Only endpoints with scope 'branch' have one. */
+  get branch(): string {
+    if (!this.branchId) throw invalid('branch_required', 'Choose a branch first')
+    return this.branchId
+  }
+
+  newId(): string {
+    return newId(this.now.getTime())
+  }
+
+  can(permission: Permission): boolean {
+    return can(this.actor, permission, this.branchId)
+  }
+
+  require(permission: Permission): void {
+    if (!this.can(permission)) throw forbidden(permission)
+  }
+
+  /** Announces something that happened. Handlers in other modules run after this transaction commits. */
+  async emit<N extends EventName>(name: N, payload: EventPayload<N>): Promise<void> {
+    const schema: z.ZodType = EVENTS[name]
+    const id = this.newId()
+    await this.tx
+      .insertInto('platform.event')
+      .values({
+        id,
+        companyId: this.companyId,
+        branchId: this.branchId,
+        type: name,
+        payload: json(schema.parse(payload)),
+        occurredAt: this.now.toISOString(),
+      })
+      .execute()
+    const handlers = this.services.handlersFor(name)
+    if (handlers.length === 0) return
+    await this.tx
+      .insertInto('platform.eventDelivery')
+      .values(
+        handlers.map((handler) => ({
+          companyId: this.companyId,
+          eventId: id,
+          handler,
+          nextAttemptAt: this.now.toISOString(),
+        })),
+      )
+      .execute()
+    await sql`select pg_notify('mf_events', '')`.execute(this.tx)
+  }
+
+  /** Writes to the activity log. Do this for anything an owner may one day ask about. */
+  async audit(
+    action: string,
+    about: { entity?: string; entityId?: string; details?: Record<string, unknown> } = {},
+  ): Promise<void> {
+    await this.tx
+      .insertInto('platform.audit')
+      .values({
+        id: this.newId(),
+        companyId: this.companyId,
+        branchId: this.branchId,
+        at: this.now.toISOString(),
+        actorKind: this.actor.kind,
+        actorId: this.actor.id,
+        actorName: this.actor.name,
+        approvedBy: this.approvedBy,
+        deviceId: this.actor.deviceId,
+        action,
+        entity: about.entity ?? null,
+        entityId: about.entityId ?? null,
+        details: json(about.details ?? {}),
+      })
+      .execute()
+  }
+
+  /** Tells open screens that something changed, once this transaction commits. Send ids, never data. */
+  async live(
+    topic: string,
+    about: { id?: string; guestId?: string; branchId?: string | null } = {},
+  ): Promise<void> {
+    const message: LiveMessage & { companyId: string } = {
+      companyId: this.companyId,
+      topic,
+      branchId: about.branchId === undefined ? this.branchId : about.branchId,
+      id: about.id,
+      guestId: about.guestId,
+    }
+    await sql`select pg_notify('mf_live', ${JSON.stringify(message)})`.execute(this.tx)
+  }
+
+  /** Sends an alert to a person or to everyone who holds a permission. */
+  async notify(input: NotificationInput): Promise<void> {
+    const inserted = await this.tx
+      .insertInto('platform.notification')
+      .values({
+        id: this.newId(),
+        companyId: this.companyId,
+        branchId: input.branchId === undefined ? this.branchId : input.branchId,
+        userId: input.userId ?? null,
+        permission: input.permission ?? null,
+        kind: input.kind,
+        severity: input.severity ?? 'info',
+        params: json(input.params ?? {}),
+        link: input.link ?? null,
+        dedupeKey: input.dedupeKey ?? null,
+      })
+      .onConflict((c) => c.columns(['companyId', 'dedupeKey']).doNothing())
+      .returning('id')
+      .executeTakeFirst()
+    if (inserted) await this.live('notifications', { id: inserted.id })
+  }
+
+  /** Makes other transactions with the same key wait until this one ends. For rules that span several rows. */
+  async lock(name: string): Promise<void> {
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`${this.companyId}:${name}`}, 0))`.execute(
+      this.tx,
+    )
+  }
+
+  /** The next number in a sequence without gaps, for the current branch. */
+  async nextNumber(name: string): Promise<number> {
+    const row = await this.tx
+      .insertInto('platform.counter')
+      .values({
+        id: sql<string>`platform.stable_id(${this.companyId}::text, ${this.branchId}::text, ${name})`,
+        companyId: this.companyId,
+        branchId: this.branchId,
+        name,
+        value: 1,
+      })
+      .onConflict((c) =>
+        c.columns(['companyId', 'branchId', 'name']).doUpdateSet({ value: sql`counter.value + 1` }),
+      )
+      .returning('value')
+      .executeTakeFirstOrThrow()
+    return row.value
+  }
+
+  /** Reads a setting: the branch's own value, then the company's, then the default. */
+  async setting<S extends z.ZodType>(key: string, schema: S, fallback: z.output<S>): Promise<z.output<S>> {
+    const rows = await this.tx
+      .selectFrom('platform.setting')
+      .select(['branchId', 'value'])
+      .where('key', '=', key)
+      .where((eb) =>
+        eb.or([eb('branchId', 'is', null), ...(this.branchId ? [eb('branchId', '=', this.branchId)] : [])]),
+      )
+      .execute()
+    const row = rows.find((r) => r.branchId !== null) ?? rows[0]
+    return row ? schema.parse(row.value) : fallback
+  }
+
+  async saveSetting(key: string, value: unknown, forBranch: string | null = this.branchId): Promise<void> {
+    await this.tx
+      .insertInto('platform.setting')
+      .values({
+        id: sql<string>`platform.stable_id(${this.companyId}::text, ${forBranch}::text, ${key})`,
+        companyId: this.companyId,
+        branchId: forBranch,
+        key,
+        value: json(value),
+      })
+      .onConflict((c) => c.columns(['companyId', 'branchId', 'key']).doUpdateSet({ value: json(value) }))
+      .execute()
+  }
+}

@@ -1,0 +1,111 @@
+import { identityApi } from '@mubinflow/contracts'
+import { useQueryClient } from '@tanstack/react-query'
+import { type FormEvent, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { rememberDevice } from '@/entities/session'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { Button, EmptyState, ErrorState, Loading, PinPad, TextField, useErrorText } from '@/shared/ui'
+
+/** A till, kitchen screen or waiter tablet: connected once with a code, then people sign in with a PIN. */
+export default function DevicePage() {
+  const staff = useApi(identityApi.deviceStaff)
+  const t = useT('identity')
+  if (staff.isPending) return <Loading />
+  return (
+    <>
+      {staff.data ? (
+        <StaffSignIn staff={staff.data} />
+      ) : staff.error.status === 401 ? (
+        <PairForm />
+      ) : (
+        <ErrorState error={staff.error} onRetry={() => staff.refetch()} />
+      )}
+      <p className="mt-10 text-center">
+        <Link to="/login" className="font-medium text-brand underline underline-offset-4">
+          {t('device.office')}
+        </Link>
+      </p>
+    </>
+  )
+}
+
+function PairForm() {
+  const t = useT('identity')
+  const errorText = useErrorText('identity')
+  const [code, setCode] = useState('')
+  const pair = useAction(identityApi.pairDevice, {
+    refreshes: [identityApi.deviceStaff],
+    onDone: ({ device }) => rememberDevice(device.kind),
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    pair.mutate({ body: { code } })
+  }
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('device.title')}</h1>
+      <p className="mt-1 mb-6 text-ink-soft">{t('device.intro')}</p>
+      <form onSubmit={submit} className="grid gap-4">
+        <TextField
+          label={t('device.code')}
+          inputMode="numeric"
+          dir="ltr"
+          maxLength={8}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          error={pair.error ? errorText(pair.error) : undefined}
+        />
+        <Button type="submit" size="lg" busy={pair.isPending} disabled={code.length !== 8}>
+          {t('device.submit')}
+        </Button>
+      </form>
+    </>
+  )
+}
+
+function StaffSignIn({ staff }: { staff: { id: string; name: string; nameAr: string | null }[] }) {
+  const t = useT('identity')
+  const localName = useLocalName()
+  const errorText = useErrorText('identity')
+  const navigate = useNavigate()
+  const client = useQueryClient()
+  const [chosenId, setChosenId] = useState<string | null>(null)
+  const chosen = staff.find((s) => s.id === chosenId)
+  const login = useAction(identityApi.pinLogin, {
+    onDone: () => {
+      client.clear()
+      navigate('/')
+    },
+  })
+  if (staff.length === 0) return <EmptyState title={t('device.none')} />
+  if (chosen) {
+    return (
+      <div className="grid gap-6">
+        <PinPad
+          label={t('device.pin', { name: localName(chosen) })}
+          busy={login.isPending}
+          error={login.error ? errorText(login.error) : undefined}
+          onSubmit={(pin) => login.mutate({ body: { userId: chosen.id, pin } })}
+        />
+        <Button variant="quiet" onClick={() => setChosenId(null)}>
+          {t('device.other')}
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <>
+      <h1 className="mb-5 text-center text-2xl font-semibold tracking-tight">{t('device.who')}</h1>
+      <ul className="grid grid-cols-2 gap-3">
+        {staff.map((person) => (
+          <li key={person.id}>
+            <Button variant="secondary" size="lg" className="w-full" onClick={() => setChosenId(person.id)}>
+              {localName(person)}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}

@@ -1,0 +1,9 @@
+{
+  "name": "MubinFlow",
+  "short_name": "MubinFlow",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7f5",
+  "theme_color": "#0e6b56",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

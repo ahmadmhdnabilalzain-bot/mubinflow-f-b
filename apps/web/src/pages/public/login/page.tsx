@@ -1,0 +1,101 @@
+import { identityApi } from '@mubinflow/contracts'
+import { type FormEvent, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { rememberDevice } from '@/entities/session'
+import { useAction } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { Button, SelectField, TextField, useErrorText } from '@/shared/ui'
+
+export default function LoginPage() {
+  const t = useT('identity')
+  const errorText = useErrorText('identity')
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [companyId, setCompanyId] = useState('')
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
+  const [needsCode, setNeedsCode] = useState(false)
+  const login = useAction(identityApi.login, {
+    onDone: (result) => {
+      if (result.next === 'choose_company') {
+        setCompanies(result.companies)
+        setCompanyId(result.companies[0]?.id ?? '')
+      } else if (result.next === 'code') setNeedsCode(true)
+      else {
+        rememberDevice(null)
+        navigate('/')
+      }
+    },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    login.mutate({
+      body: { email, password, ...(code ? { code } : {}), ...(companyId ? { companyId } : {}) },
+    })
+  }
+  return (
+    <>
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight">{t('login.title')}</h1>
+      <form onSubmit={submit} className="grid gap-4">
+        <TextField
+          label={t('login.email')}
+          type="email"
+          autoComplete="username"
+          dir="ltr"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <TextField
+          label={t('login.password')}
+          type="password"
+          autoComplete="current-password"
+          dir="ltr"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {companies.length > 0 && (
+          <SelectField
+            label={t('login.company')}
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+            options={companies.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        )}
+        {needsCode && (
+          <TextField
+            label={t('login.code')}
+            hint={t('login.code_hint')}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            dir="ltr"
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        )}
+        {login.error && (
+          <p role="alert" className="text-danger">
+            {errorText(login.error)}
+          </p>
+        )}
+        <Button type="submit" busy={login.isPending}>
+          {t('login.submit')}
+        </Button>
+      </form>
+      <p className="mt-8 text-ink-soft">
+        {t('login.new')}{' '}
+        <Link to="/sign-up" className="font-medium text-brand underline underline-offset-4">
+          {t('login.create')}
+        </Link>
+      </p>
+      <p className="mt-3">
+        <Link to="/device" className="font-medium text-brand underline underline-offset-4">
+          {t('login.device')}
+        </Link>
+      </p>
+    </>
+  )
+}

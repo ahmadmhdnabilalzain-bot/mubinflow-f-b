@@ -1,0 +1,281 @@
+import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { type Actor, can, reachesBranch } from './actor.ts'
+import { Ctx } from './context.ts'
+import { hashToken } from './crypto.ts'
+import { json, type Tx, withCompany, withSystem } from './db.ts'
+import { AppError, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import type { Services } from './services.ts'
+import { readSession, type SessionKind } from './session.ts'
+
+export interface RequestInput<E> {
+  params: ParamsOf<E>
+  query: QueryOf<E>
+  body: BodyOf<E>
+}
+
+/** What handlers of public endpoints get: nobody is signed in and no company is known yet. */
+export interface PublicCtx {
+  services: Services
+  now: Date
+  request: FastifyRequest
+  reply: FastifyReply
+}
+
+type AnyEndpoint = Endpoint<z.ZodType, z.ZodType, z.ZodType, z.ZodType>
+
+export interface Implement {
+  <E extends AnyEndpoint>(
+    endpoint: E,
+    handler: (
+      ctx: Ctx,
+      input: RequestInput<E>,
+      http: { request: FastifyRequest; reply: FastifyReply },
+    ) => Promise<ResponseInput<E>>,
+  ): void
+  /** For endpoints with access 'public' or 'operator'. */
+  public: <E extends AnyEndpoint>(
+    endpoint: E,
+    handler: (ctx: PublicCtx, input: RequestInput<E>, actor: Actor | null) => Promise<ResponseInput<E>>,
+  ) => void
+}
+
+const KIND: Record<string, SessionKind> = { guest: 'guest', device: 'device', operator: 'operator' }
+
+function parse(schema: z.ZodType | undefined, value: unknown, where: string): unknown {
+  if (!schema) return undefined
+  const result = schema.safeParse(value ?? {})
+  if (result.success) return result.data
+  throw new AppError(422, 'invalid_input', 'Some fields need attention', {
+    where,
+    issues: result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+  })
+}
+
+function parseInput<E extends AnyEndpoint>(endpoint: E, request: FastifyRequest): RequestInput<E> {
+  return {
+    params: parse(endpoint.params, request.params, 'params'),
+    query: parse(endpoint.query, request.query, 'query'),
+    body: parse(endpoint.body, request.body, 'body'),
+  } as RequestInput<E>
+}
+
+/** Who is asking, for routes that do not go through a contract (uploads, live updates). */
+export async function identify(
+  services: Services,
+  request: FastifyRequest,
+  kinds: SessionKind[] = ['user'],
+): Promise<{ actor: Actor; companyId: string } | null> {
+  for (const kind of kinds) {
+    const session = await readSession(services.db, request, kind, services.clock.now())
+    if (session?.companyId) return { actor: session.actor, companyId: session.companyId }
+  }
+  return null
+}
+
+async function useApproval(
+  tx: Tx,
+  request: FastifyRequest,
+  permission: Permission,
+  branchId: string | null,
+  now: Date,
+) {
+  const token = request.headers['x-approval']
+  if (typeof token !== 'string') return null
+  const approval = await tx
+    .updateTable('identity.approval')
+    .set({ usedAt: now.toISOString() })
+    .where('tokenHash', '=', hashToken(token))
+    .where('permission', '=', permission)
+    .where('usedAt', 'is', null)
+    .where('expiresAt', '>', now.toISOString())
+    .where((eb) => eb.or([eb('branchId', 'is', null), eb('branchId', 'is not distinct from', branchId)]))
+    .returning('approverId')
+    .executeTakeFirst()
+  return approval?.approverId ?? null
+}
+
+async function branchFor(services: Services, companyId: string, actor: Actor, request: FastifyRequest) {
+  const header = request.headers['x-branch-id']
+  const id = actor.homeBranchId ?? (typeof header === 'string' ? header : null)
+  if (!id || !z.uuid().safeParse(id).success) throw invalid('branch_required', 'Choose a branch first')
+  const branch = await withCompany(services.db, companyId, (tx) =>
+    tx
+      .selectFrom('identity.branch')
+      .select(['id', 'companyId', 'runMode', 'nodeId'])
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst(),
+  )
+  if (!branch || !reachesBranch(actor, id)) throw notFound('Branch')
+  return branch
+}
+
+export function createImplement(
+  app: FastifyInstance,
+  services: Services,
+  registry: AnyEndpoint[],
+): Implement {
+  const send = (endpoint: AnyEndpoint, value: unknown) => endpoint.response.parse(value)
+
+  const implement = (<E extends AnyEndpoint>(
+    endpoint: E,
+    handler: (
+      ctx: Ctx,
+      input: RequestInput<E>,
+      http: { request: FastifyRequest; reply: FastifyReply },
+    ) => Promise<unknown>,
+  ) => {
+    registry.push(endpoint)
+    const kind = KIND[endpoint.access] ?? 'user'
+    const permission = ['session', 'guest', 'device', 'operator', 'public'].includes(endpoint.access)
+      ? null
+      : (endpoint.access as Permission)
+    app.route({
+      method: endpoint.method,
+      url: endpoint.path,
+      handler: async (request, reply) => {
+        const now = services.clock.now()
+        const session = await readSession(services.db, request, kind, now)
+        if (!session?.companyId) throw unauthenticated()
+        const { actor, companyId } = session
+        const branch =
+          endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
+        if (branch?.runMode === 'venue' && services.relay) {
+          if (await services.relay(endpoint, branch, request, reply)) return reply
+        }
+        const input = parseInput(endpoint, request)
+        const key = request.headers['idempotency-key']
+        const repeatable =
+          endpoint.method !== 'GET' && !endpoint.secret && typeof key === 'string' && key.length <= 100
+
+        return withCompany(services.db, companyId, async (tx) => {
+          let approvedBy: string | null = null
+          if (permission && !can(actor, permission, branch?.id)) {
+            if (endpoint.approval)
+              approvedBy = await useApproval(tx, request, permission, branch?.id ?? null, now)
+            if (!approvedBy) throw forbidden(permission)
+          }
+          if (repeatable) {
+            // Claiming the key first makes a second copy of the same request wait, then get the first answer.
+            const claimed = await tx
+              .insertInto('platform.idempotency')
+              .values({ companyId, key, route: `${endpoint.method} ${endpoint.path}`, status: 0 })
+              .onConflict((c) => c.columns(['companyId', 'key']).doNothing())
+              .returning('id')
+              .executeTakeFirst()
+            if (!claimed) {
+              const before = await tx
+                .selectFrom('platform.idempotency')
+                .select(['route', 'response'])
+                .where('key', '=', key)
+                .executeTakeFirstOrThrow()
+              if (before.route !== `${endpoint.method} ${endpoint.path}`) {
+                throw invalid('key_reused', 'This request key was already used for something else')
+              }
+              return before.response
+            }
+          }
+          const ctx = new Ctx({
+            tx,
+            companyId,
+            branchId: branch?.id ?? null,
+            actor,
+            now,
+            services,
+            approvedBy,
+          })
+          const response = send(endpoint, await handler(ctx, input, { request, reply }))
+          if (repeatable) {
+            await tx
+              .updateTable('platform.idempotency')
+              .set({ status: 200, response: json(response) })
+              .where('key', '=', key)
+              .execute()
+          }
+          return response
+        })
+      },
+    })
+  }) as Implement
+
+  implement.public = (endpoint, handler) => {
+    registry.push(endpoint)
+    app.route({
+      method: endpoint.method,
+      url: endpoint.path,
+      handler: async (request, reply) => {
+        const now = services.clock.now()
+        let actor: Actor | null = null
+        if (endpoint.access === 'operator') {
+          const session = await readSession(services.db, request, 'operator', now)
+          if (!session) throw unauthenticated()
+          actor = session.actor
+        }
+        const input = parseInput(endpoint, request)
+        return send(endpoint, await handler({ services, now, request, reply }, input, actor))
+      },
+    })
+  }
+  return implement
+}
+
+/** Runs a use case for a company outside a request, for example right after sign-up. */
+export function runAs<T>(
+  services: Services,
+  who: { companyId: string; branchId?: string | null; actor: Actor },
+  work: (ctx: Ctx) => Promise<T>,
+): Promise<T> {
+  return withCompany(services.db, who.companyId, (tx) =>
+    work(
+      new Ctx({
+        tx,
+        companyId: who.companyId,
+        branchId: who.branchId ?? null,
+        actor: who.actor,
+        now: services.clock.now(),
+        services,
+      }),
+    ),
+  )
+}
+
+export { withSystem }
+
+/** OpenAPI description built from the contracts. */
+export function openApi(registry: AnyEndpoint[], serverUrl: string) {
+  const schema = (s: z.ZodType) => z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' })
+  const paths: Record<string, Record<string, unknown>> = {}
+  for (const e of registry) {
+    const url = e.path.replace(/:(\w+)/g, '{$1}')
+    const shape = (s: z.ZodType | undefined, where: string) =>
+      Object.entries((s ? (schema(s).properties ?? {}) : {}) as Record<string, unknown>).map(
+        ([name, value]) => ({
+          name,
+          in: where,
+          required: where === 'path',
+          schema: value,
+        }),
+      )
+    paths[url] = {
+      ...paths[url],
+      [e.method.toLowerCase()]: {
+        summary: e.summary,
+        tags: [e.path.split('/')[1]],
+        'x-access': e.access,
+        parameters: [...shape(e.params, 'path'), ...shape(e.query, 'query')],
+        ...(e.body ? { requestBody: { content: { 'application/json': { schema: schema(e.body) } } } } : {}),
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: schema(e.response) } } },
+        },
+      },
+    }
+  }
+  return {
+    openapi: '3.1.0',
+    info: { title: 'MubinFlow F&B API', version: '0.1.0' },
+    servers: [{ url: serverUrl }],
+    paths,
+  }
+}

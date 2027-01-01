@@ -42,8 +42,8 @@ Technical companion to [PLAN.md](PLAN.md). Terms are defined in [GLOSSARY.md](..
 | Language | TypeScript everywhere, strict | The till and the server run the same tax and cost code, so they cannot disagree |
 | Server | Fastify, one deployable split into modules | A single process is installable on a venue's mini PC. Microservices would make that impossible |
 | Validation and API contract | Zod schemas in a shared package, OpenAPI generated from them | One definition for server, screens and future partner API |
-| Database | PostgreSQL with row-level security, Drizzle for queries and migrations | Strong transactions for money and stock; runs the same in both hosting modes |
-| Background jobs | pg-boss (queue inside PostgreSQL) | No extra server to install. Revisit past roughly 1,000 Branches |
+| Database | PostgreSQL with row-level security. Plain SQL migrations, Kysely for typed queries, types generated from the real database | Isolation, triggers and sync are database features, so the schema is written in SQL. Kysely adds types without hiding it |
+| Background jobs | Own event and schedule worker on PostgreSQL | Events must be saved in the same transaction as the change, and run only on the server where it happened. Queue libraries do neither. Revisit past roughly 1,000 Branches |
 | Live updates | WebSocket, fed by PostgreSQL LISTEN/NOTIFY | Same reason |
 | Screens | React, Vite, Tailwind; installable web apps | One build runs on iPad, Android, Windows and phones |
 | Tests | Vitest, real PostgreSQL for module tests, Playwright for full journeys | Money and stock rules are not tested against mocks |
@@ -54,25 +54,26 @@ Technical companion to [PLAN.md](PLAN.md). Terms are defined in [GLOSSARY.md](..
 mubinflow-f-b/
 ├── apps/
 │   ├── api/                       server
+│   │   ├── migrations/            SQL, numbered
 │   │   └── src/
 │   │       ├── modules/<module>/
 │   │       │   ├── domain/        rules; no database, no HTTP
-│   │       │   ├── application/   use cases, one per file
-│   │       │   ├── infrastructure/ tables, queries, external adapters
+│   │       │   ├── application/   use cases
+│   │       │   ├── infrastructure/ row mapping, external adapters
 │   │       │   ├── http/          routes
 │   │       │   └── index.ts       the only file other modules may import
-│   │       ├── platform/          database, auth, events, jobs, files, config
+│   │       ├── platform/          database, sessions, events, jobs, files, config
 │   │       └── main.ts
-│   ├── console/                   owner and manager screens
-│   ├── pos/                       till, waiter tablet, kitchen and customer displays
-│   ├── guest/                     table QR menu, ordering, payment, reservations
-│   ├── operator/                  your own screens: Companies, plans, support
-│   └── bridge/                    device bridge for printers, drawer, terminal, scale
+│   ├── web/                       every screen, one app
+│   │   └── src/pages/
+│   │       ├── console/           owner and manager
+│   │       ├── pos/               till, waiter, kitchen, door, customer display
+│   │       ├── guest/             table QR menu, ordering, payment, reservations
+│   │       └── operator/          your own screens: Companies, plans, support
+│   └── bridge/                    device bridge for printers, drawer, terminal, scale, phone
 ├── packages/
 │   ├── core/                      money, tax and fees, costing, units, loyalty, visit rhythm
-│   ├── contracts/                 Zod schemas and types shared by server and screens
-│   ├── ui/                        design system, Arabic right-to-left, charts
-│   ├── i18n/                      English and Arabic text
+│   ├── contracts/                 Zod schemas, endpoints, events and permissions per module
 │   ├── dish-library/              well-known dishes, pictures, allergens, starter recipes
 │   └── uae-rules/                 fees, compliance items, safety logs by emirate, as dated data
 ├── deploy/                        container image, cloud and on-site installs, backup
@@ -80,7 +81,7 @@ mubinflow-f-b/
 └── docs/
 ```
 
-Screen apps follow Feature-Sliced Design: `app / pages / widgets / features / entities / shared`.
+The web app follows Feature-Sliced Design: `app / pages / widgets / features / entities / shared`. Each page is loaded only when opened, so a guest's phone never downloads the till. Pages and texts are found by folder, so packages built in parallel do not touch the same files.
 
 ## Modules
 
@@ -88,7 +89,10 @@ Screen apps follow Feature-Sliced Design: `app / pages / widgets / features / en
 |---|---|---|
 | identity | Companies, Branches, users, roles, PINs, devices, audit trail | |
 | catalog | Brands, menus, Menu Items, Modifiers, combos, price rules, pictures, availability | stock.depleted |
-| floor | Floors, tables, QR codes, reservations, waitlist, guest list, Minimum Spend | order.* |
+| floor | Floors, tables, table status, QR codes | order.* |
+| reservations | Reservations, waitlist, deposits, reminders | order.* |
+| nightlife | Guest list, door check-in, VIP tables, Minimum Spend, entry, promoters | order.* |
+| inbox | Calls, WhatsApp and other Conversations, linked to guests and reservations | reservation.* |
 | ordering | Orders, Courses, Kitchen Tickets, Checks, discounts, voids | payment.captured |
 | payments | Payments, tips, deposits, Tabs, gift cards, Shifts, cash counts, settlement matching | check.closed |
 | tax | Fee Profiles, Tax Invoices, Credit Notes, e-invoice sending, VAT return | check.closed |
@@ -130,13 +134,25 @@ Screen apps follow Feature-Sliced Design: `app / pages / widgets / features / en
 
 **Every picture carries its origin**: own photo, enhanced own photo, licensed photo or AI image. The channels module refuses to send AI images to Aggregators that ban them.
 
-## Open until the owner answers
+## Cloud and venue servers
 
-| Question | What it changes |
-|---|---|
-| Does a venue's own server also sync with the cloud? | If yes, every record needs a globally unique ID, a change log and conflict rules from the first migration, and the operator console manages both kinds of install. If no, the two modes only share code |
-| What stands on the cashier's counter first? | Android needs a thin native shell for the built-in printer, drawer and terminal. Windows or iPad needs the separate device bridge first |
-| Who are the first customers? | Which stage 2 packages start first, and which emirate's rules are verified first |
+A Branch runs in one of two ways, and can be moved between them.
+
+| | Cloud | Venue server |
+|---|---|---|
+| Where the Branch's sales happen | Cloud | The PC in the venue, over the local network |
+| Internet down | Each till keeps selling for cash and sends its Orders later | Everything inside the venue works as usual |
+| Owner looking from home | Reads the cloud | Reads the cloud copy, minutes behind at most |
+
+Both are the same program and the same database schema. The rules:
+
+1. **One server is in charge of each kind of record.** The venue server is in charge of its Branch's daily work: Orders, payments, stock, Shifts, attendance. Shared records such as menus, guests and suppliers can change on either side.
+2. **Every registered table syncs by itself.** A trigger writes each change to a log once a second server is connected. Each side sends its log and applies the other's.
+3. **When both sides changed the same shared record**, the later version wins and the other is kept for review. Append-only records cannot conflict. Totals are never synced, only recalculated.
+4. **Events run only where they happened.** Their results arrive by sync, so nothing is counted twice.
+5. **Requests from outside reach the venue through the cloud.** A guest's phone on mobile data, a delivery app or the owner at home talks to the cloud, which passes the request down the connection the venue server keeps open. If that connection is down, reads show the last copy and say so, and writes are refused clearly instead of being lost.
+
+Numbers such as invoice numbers are given out by the server in charge, per Branch, so they never clash and never have gaps.
 
 ## Security and privacy
 
@@ -144,7 +160,7 @@ Screen apps follow Feature-Sliced Design: `app / pages / widgets / features / en
 - Permissions are checked per action (void after firing, discount above a limit, open drawer, see cost). Sensitive actions need a manager's PIN and are written to an audit trail nobody can edit.
 - Card numbers never touch the system; payment pages and terminals belong to the gateway.
 - Allergies are health data: stored with recorded consent, visible only to roles that need them, exported or erased on request.
-- Table QR codes are signed and can be reissued. An Order from a table QR can require staff to accept the first one, which stops prank orders from a photographed code.
+- Table QR codes are random and can be reissued. Orders from a table code go straight to the kitchen. Against prank orders from a photographed code, a code only works while the Branch is open, sends are limited per phone, staff can end a table's session, and a Branch can choose to accept first orders by hand.
 - Secrets are encrypted per Company.
 - Cloud data is hosted in a UAE region by default. No blanket residency rule was found, but allergy notes may count as health data, which the law restricts.
 - Food-safety records carry user, device and server time for creation and every change, because Dubai Municipality accepts digital records only on that basis.

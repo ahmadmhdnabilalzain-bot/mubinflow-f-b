@@ -1,0 +1,109 @@
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import sharp from 'sharp'
+import type { Ctx } from './context.ts'
+import { invalid } from './errors.ts'
+
+export type FileOrigin =
+  'own_photo' | 'enhanced_photo' | 'licensed_photo' | 'library_illustration' | 'ai_image' | 'document'
+
+const IMAGE = /^image\/(jpeg|png|webp|avif|gif|heic|heif)$/
+const DOCUMENT =
+  /^(application\/pdf|text\/(plain|csv)|application\/vnd\.openxmlformats-officedocument\.[\w.]+)$/
+export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+const WIDTHS = [160, 320, 640, 1280]
+
+/** Keeps file contents on disk. The database keeps who owns them and where they come from. */
+export class FileStore {
+  readonly #root: string
+
+  constructor(dataDir: string) {
+    this.#root = path.join(dataDir, 'files')
+  }
+
+  #pathOf(id: string, variant = ''): string {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new RangeError('Bad file id')
+    return path.join(this.#root, id.slice(-2), `${id}${variant}`)
+  }
+
+  async write(id: string, data: Buffer, variant = ''): Promise<void> {
+    const target = this.#pathOf(id, variant)
+    await mkdir(path.dirname(target), { recursive: true })
+    await writeFile(`${target}.tmp`, data)
+    await rename(`${target}.tmp`, target)
+  }
+
+  read(id: string, variant = ''): Promise<Buffer> {
+    return readFile(this.#pathOf(id, variant))
+  }
+
+  /** A smaller copy of a picture, made once and kept. */
+  async resized(id: string, wanted: number): Promise<Buffer> {
+    const width = WIDTHS.find((w) => w >= wanted) ?? 1280
+    const variant = `.${width}.webp`
+    try {
+      return await this.read(id, variant)
+    } catch {
+      const data = await sharp(await this.read(id))
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer()
+      await this.write(id, data, variant)
+      return data
+    }
+  }
+}
+
+export interface SaveFileInput {
+  data: Buffer
+  mime: string
+  name?: string | null
+  origin: FileOrigin
+  attribution?: string | null
+  isPublic: boolean
+}
+
+/** Checks, cleans and stores a file. Pictures are re-encoded, which also removes location data. */
+export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: string; mime: string }> {
+  if (input.data.length === 0 || input.data.length > MAX_UPLOAD_BYTES) {
+    throw invalid('file_size', 'The file is empty or larger than 15 MB')
+  }
+  const id = ctx.newId()
+  let { data, mime } = input
+  let width: number | null = null
+  let height: number | null = null
+  if (IMAGE.test(mime)) {
+    try {
+      const out = await sharp(data)
+        .rotate()
+        .resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 86 })
+        .toBuffer({ resolveWithObject: true })
+      data = out.data
+      width = out.info.width
+      height = out.info.height
+      mime = 'image/webp'
+    } catch {
+      throw invalid('file_broken', 'This picture could not be read')
+    }
+  } else if (!DOCUMENT.test(mime)) {
+    throw invalid('file_type', 'This kind of file is not accepted')
+  }
+  await ctx.services.files.write(id, data)
+  await ctx.tx
+    .insertInto('platform.file')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      mime,
+      size: data.length,
+      width,
+      height,
+      name: input.name ?? null,
+      origin: input.origin,
+      attribution: input.attribution ?? null,
+      isPublic: input.isPublic,
+    })
+    .execute()
+  return { id, mime }
+}

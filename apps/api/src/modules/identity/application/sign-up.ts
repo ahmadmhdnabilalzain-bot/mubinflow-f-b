@@ -1,0 +1,63 @@
+import type { BodyOf, identityApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { hashSecret } from '../../../platform/crypto.ts'
+import { AppError } from '../../../platform/errors.ts'
+import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import type { Services } from '../../../platform/services.ts'
+import { createBranch } from './branches.ts'
+import { openUserSession } from './sign-in.ts'
+
+type SignUp = BodyOf<typeof identityApi.signUp>
+
+/** Creates a company, its first brand and branch, and the owner. Also used by the operator console and demo data. */
+export async function createCompany(
+  services: Services,
+  input: SignUp,
+): Promise<{ companyId: string; branchId: string; userId: string }> {
+  const companyId = newId(services.clock.now().getTime())
+  const passwordHash = await hashSecret(input.password, services.config.scryptCost)
+  return runAs(services, { companyId, actor: SYSTEM_ACTOR }, async (ctx) => {
+    await ctx.tx
+      .insertInto('identity.company')
+      .values({
+        id: companyId,
+        name: input.companyName,
+        legalName: input.companyName,
+        language: input.language,
+      })
+      .execute()
+    await ctx.tx
+      .insertInto('identity.brand')
+      .values({ id: ctx.newId(), companyId, name: input.companyName })
+      .execute()
+    const userId = ctx.newId()
+    await ctx.tx
+      .insertInto('identity.appUser')
+      .values({
+        id: userId,
+        companyId,
+        name: input.ownerName,
+        email: input.email,
+        language: input.language,
+        passwordHash,
+      })
+      .execute()
+    await ctx.tx
+      .insertInto('identity.userRole')
+      .values({ id: ctx.newId(), companyId, userId, builtinRole: 'owner' })
+      .execute()
+    await ctx.emit('identity.company_created', { companyId })
+    const branch = await createBranch(ctx, input.branch)
+    await ctx.audit('identity.company_created', { entity: 'company', entityId: companyId })
+    return { companyId, branchId: branch.id, userId }
+  })
+}
+
+export async function signUp(ctx: PublicCtx, input: SignUp) {
+  if (ctx.services.config.nodeKind === 'venue') {
+    throw new AppError(403, 'sign_up_closed', 'New companies are created in the cloud')
+  }
+  const { companyId, userId } = await createCompany(ctx.services, input)
+  return openUserSession(ctx, { id: userId, companyId })
+}
