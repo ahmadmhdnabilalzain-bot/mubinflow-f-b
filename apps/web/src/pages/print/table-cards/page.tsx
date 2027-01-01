@@ -1,0 +1,204 @@
+import { floorApi, type QrCard } from '@mubinflow/contracts'
+import { ArrowLeft, Printer } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useSession } from '@/entities/session'
+import { useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import ar from '@/shared/i18n/locales/floor/ar.json'
+import en from '@/shared/i18n/locales/floor/en.json'
+import { cx } from '@/shared/lib/cx'
+import { Button, ChipGroup, EmptyState, QueryView, SelectField } from '@/shared/ui'
+import { qrDrawing } from './qr.ts'
+
+/** Card sizes on A4. Millimetres; the gap between cards holds the cut marks. */
+const SIZES = {
+  large: { width: 90, height: 132, columns: 2, rows: 2, code: 62 },
+  medium: { width: 90, height: 86, columns: 2, rows: 3, code: 46 },
+  small: { width: 90, height: 50, columns: 2, rows: 5, code: 40 },
+} as const
+type Size = keyof typeof SIZES
+
+export default function TableCardsPage() {
+  const t = useT('floor')
+  const cards = useApi(floorApi.qrCards)
+  const [params] = useSearchParams()
+  const [size, setSize] = useState<Size>('medium')
+  const [picked, setPicked] = useState<string[] | null>(() =>
+    params.get('table') ? [params.get('table') as string] : null,
+  )
+  return (
+    <main className="text-black">
+      <style>{'@page { size: A4; margin: 0 }'}</style>
+      <QueryView query={cards}>
+        {(all) => {
+          const chosen = all.filter((c) => !picked || picked.includes(c.tableId))
+          return (
+            <>
+              <div data-no-print className="mx-auto grid max-w-3xl gap-4 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="text-2xl font-semibold">{t('print.title')}</h1>
+                  <Link to="/floor" className="inline-flex min-h-11 items-center gap-2 underline">
+                    <ArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
+                    {t('title')}
+                  </Link>
+                </div>
+                <p className="text-ink-soft">{t('print.help')}</p>
+                <div className="flex flex-wrap items-end gap-3">
+                  <SelectField
+                    label={t('print.size')}
+                    value={size}
+                    onChange={(e) => setSize(e.target.value as Size)}
+                    options={Object.keys(SIZES).map((key) => ({ value: key, label: t(`print.size.${key}`) }))}
+                  />
+                  <Button variant="secondary" onClick={() => setPicked(null)}>
+                    {t('print.all')}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setPicked([])}>
+                    {t('print.nothing')}
+                  </Button>
+                  <Button
+                    size="lg"
+                    disabled={chosen.length === 0}
+                    icon={<Printer className="size-5" aria-hidden />}
+                    onClick={() => window.print()}
+                  >
+                    {t('print.button', { count: chosen.length })}
+                  </Button>
+                </div>
+                <ChipGroup
+                  label={t('print.tables')}
+                  value={chosen.map((c) => c.tableId)}
+                  onChange={setPicked}
+                  options={all.map((c) => ({ value: c.tableId, label: c.name }))}
+                />
+              </div>
+              {all.length === 0 ? (
+                <EmptyState title={t('print.empty')} body={t('setup.intro')} />
+              ) : (
+                <Sheets cards={chosen} size={size} />
+              )}
+            </>
+          )
+        }}
+      </QueryView>
+    </main>
+  )
+}
+
+function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
+  const t = useT('floor')
+  const layout = SIZES[size]
+  const perSheet = layout.columns * layout.rows
+  const sheets = Array.from({ length: Math.ceil(cards.length / perSheet) }, (_, i) =>
+    cards.slice(i * perSheet, (i + 1) * perSheet),
+  )
+  return (
+    // On a narrow screen the sheets are scrolled sideways; on paper they are exactly A4.
+    <section
+      aria-label={t('print.preview')}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable with the keyboard
+      tabIndex={0}
+      className="overflow-x-auto pb-6 print:overflow-visible print:pb-0"
+    >
+      {sheets.map((sheet) => (
+        <div
+          key={sheet[0]?.tableId}
+          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white print:m-0 print:break-after-page print:border-0"
+          style={{
+            width: '210mm',
+            height: '296mm',
+            gridTemplateColumns: `repeat(${layout.columns}, ${layout.width}mm)`,
+            gridAutoRows: `${layout.height}mm`,
+            gap: '6mm',
+          }}
+        >
+          {sheet.map((card) => (
+            <TableCard key={card.tableId} card={card} size={size} />
+          ))}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+const fill = (text: string, name: string) => text.replace('{name}', name)
+
+function CutMarks() {
+  const corner = 'absolute size-[2.5mm] border-black'
+  return (
+    <span aria-hidden data-cut-marks>
+      <span className={cx(corner, '-start-[2.75mm] -top-[2.75mm] border-e border-b')} />
+      <span className={cx(corner, '-end-[2.75mm] -top-[2.75mm] border-s border-b')} />
+      <span className={cx(corner, '-start-[2.75mm] -bottom-[2.75mm] border-e border-t')} />
+      <span className={cx(corner, '-end-[2.75mm] -bottom-[2.75mm] border-s border-t')} />
+    </span>
+  )
+}
+
+/** One card, always in both languages: the guest decides which one to read. */
+function TableCard({ card, size }: { card: QrCard; size: Size }) {
+  const { me, branch } = useSession()
+  const brand = me.brands[0]
+  const name = brand?.name ?? branch.name
+  const nameAr = brand?.nameAr ?? null
+  const { size: modules, path } = qrDrawing(card.url)
+  const code = SIZES[size].code
+  const small = size === 'small'
+  return (
+    <article
+      data-card={card.name}
+      className={cx(
+        'relative flex items-center justify-center gap-[2mm] p-[3mm] text-center leading-tight',
+        small ? 'flex-row' : 'flex-col',
+      )}
+    >
+      <CutMarks />
+      <div className={cx('grid justify-items-center gap-[1mm]', small && 'order-2 flex-1')}>
+        <p className={cx('font-bold', small ? 'text-[11pt]' : 'text-[16pt]')} dir="auto">
+          {name}
+        </p>
+        {nameAr && (
+          <p className="font-semibold text-[11pt]" dir="rtl" lang="ar">
+            {nameAr}
+          </p>
+        )}
+        <p className={cx('font-semibold', small ? 'text-[10pt]' : 'text-[13pt]')}>
+          <span lang="en" dir="ltr">
+            {fill(en['card.table'], card.name)}
+          </span>
+          {' · '}
+          <span lang="ar" dir="rtl">
+            {fill(ar['card.table'], card.name)}
+          </span>
+        </p>
+        {small && <Say />}
+      </div>
+      <svg
+        viewBox={`0 0 ${modules} ${modules}`}
+        role="img"
+        aria-label={card.url}
+        shapeRendering="crispEdges"
+        style={{ width: `${code}mm`, height: `${code}mm` }}
+        className={cx('shrink-0', small && 'order-1')}
+      >
+        <rect width={modules} height={modules} fill="#fff" />
+        <path d={path} fill="#000" />
+      </svg>
+      {!small && <Say large={size === 'large'} />}
+    </article>
+  )
+}
+
+function Say({ large = false }: { large?: boolean }) {
+  return (
+    <div className={large ? 'text-[12pt]' : 'text-[8.5pt]'}>
+      <p lang="en" dir="ltr">
+        {en['card.say']}
+      </p>
+      <p lang="ar" dir="rtl">
+        {ar['card.say']}
+      </p>
+    </div>
+  )
+}
