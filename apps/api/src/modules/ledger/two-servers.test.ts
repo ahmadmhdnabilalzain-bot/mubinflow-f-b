@@ -121,6 +121,43 @@ describe('the books with a server in the venue', () => {
     await clean()
   }, 60_000)
 
+  it('sends a venue only what belongs to its branch, whole entries or nothing', async () => {
+    // A payroll of the whole company with wages of the venue's branch, and bookkeeping of the head office.
+    await servers.company.owner.call(ledgerApi.postJournal, {
+      body: {
+        date: '2027-01-01',
+        branchId: null,
+        note: 'Head office',
+        lines: [
+          { accountId: await account(servers.company.owner, '6000'), debitFils: 500, creditFils: 0 },
+          { accountId: await account(servers.company.owner, '2100'), debitFils: 0, creditFils: 500 },
+        ],
+      },
+    })
+    await servers.cloud.as({ companyId: servers.company.companyId }, (ctx) =>
+      ctx.emit('people.payroll_approved', {
+        payrollId: crypto.randomUUID(),
+        month: '2027-01',
+        grossFils: 700,
+        deductionsFils: 0,
+        netFils: 700,
+        gratuityFils: 0,
+        employerPensionFils: 0,
+        byBranch: [{ branchId: servers.company.branchId, grossFils: 700 }],
+        dueOn: '2027-02-01',
+      }),
+    )
+    await until(
+      'the cloud to book the wages',
+      async () => (await entries(servers.cloud, 'payroll')).length === 1,
+    )
+    await sell(servers.cloud, { ...servers.company, branchId: mall }, 1_050)
+    await servers.settled()
+    await clean()
+    expect(await entries(servers.venue, 'payroll')).toEqual([])
+    expect(await entries(servers.venue, 'manual')).toEqual([])
+  }, 60_000)
+
   it('numbers without gaps and without doubles, with both sides selling', async () => {
     const other = { ...servers.company, branchId: mall }
     await servers.unplug()
@@ -149,6 +186,7 @@ describe('the books with a server in the venue', () => {
       'B1-000003',
       'B2-000001',
       'B2-000002',
+      'B2-000003',
     ])
     expect(await numbers('tax.creditNote')).toEqual(['B1-CN-000001', 'B1-CN-000002'])
     await clean()

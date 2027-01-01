@@ -596,7 +596,7 @@ export interface LedgerLine {
   position: number
   accountId: string
   date: string
-  branchId: string | null
+  forBranchId: string | null
   brandId: string | null
   partyId: string | null
   debitFils: Generated<number>

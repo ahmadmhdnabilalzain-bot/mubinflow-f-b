@@ -55,7 +55,7 @@ async function periodLines(ctx: Ctx, f: Filter) {
         eb.and([eb('e.spreadFrom', '<=', f.to), eb('e.spreadTo', '>=', f.from)]),
       ]),
     )
-  if (f.branchId) select = select.where('l.branchId', '=', f.branchId)
+  if (f.branchId) select = select.where('l.forBranchId', '=', f.branchId)
   if (f.brandId) select = select.where('l.brandId', '=', f.brandId)
   if (f.group) select = select.where('a.grp', '=', f.group)
   if (f.accountId) select = select.where('a.id', '=', f.accountId)
@@ -85,7 +85,7 @@ async function staffEstimate(ctx: Ctx, f: Filter): Promise<number> {
     .where('a.grp', '=', 'staff')
     .groupBy('e.spreadFrom')
     .orderBy('e.spreadFrom', 'desc')
-  if (f.branchId) select = select.where('l.branchId', '=', f.branchId)
+  if (f.branchId) select = select.where('l.forBranchId', '=', f.branchId)
   const payrolls = await select.execute()
   let estimate = 0
   for (let month = monthOf(f.from); month <= monthOf(f.to); month = addMonths(month, 1)) {
@@ -183,7 +183,7 @@ export async function balances(
       join ledger.line l on l.account_id = a.id
      where (${range.from ?? null}::date is null or l.date >= ${range.from ?? null}::date)
        and (${range.to ?? null}::date is null or l.date <= ${range.to ?? null}::date)
-       and (${range.branchId ?? null}::uuid is null or l.branch_id = ${range.branchId ?? null}::uuid)
+       and (${range.branchId ?? null}::uuid is null or l.for_branch_id = ${range.branchId ?? null}::uuid)
      group by a.id
      order by a.code`.execute(ctx.tx)
   return rows
@@ -220,7 +220,7 @@ export async function statements(
       join ledger.entry e on e.id = l.entry_id
       join ledger.account a on a.id = l.account_id
      where a.money and l.date between ${query.from}::date and ${query.to}::date
-       and (${query.branchId ?? null}::uuid is null or l.branch_id = ${query.branchId ?? null}::uuid)
+       and (${query.branchId ?? null}::uuid is null or l.for_branch_id = ${query.branchId ?? null}::uuid)
      group by e.source_type
     having sum(l.debit_fils - l.credit_fils) <> 0
      order by 1`.execute(ctx.tx)

@@ -34,7 +34,7 @@ create table ledger.recurring (
   asset boolean not null default false,
   stopped_on date
 );
-select platform.register_table('ledger.recurring', 'both');
+select platform.register_table('ledger.recurring', 'up');
 
 -- What suppliers are owed, as purchasing announces it.
 create table ledger.bill (
@@ -109,7 +109,8 @@ create table ledger.bank_line (
   amount_fils bigint not null,
   -- Recognises a line imported before. Two equal lines of one day get different numbers.
   fingerprint text not null,
-  matched_line_id uuid references ledger.line (id),
+  -- No foreign key: it would send unmatched lines to venue servers, and journal lines are never removed.
+  matched_line_id uuid,
   unique (company_id, fingerprint),
   unique (matched_line_id)
 );
@@ -125,4 +126,4 @@ create table ledger.budget (
   amount_fils bigint not null,
   unique nulls not distinct (company_id, branch_id, month, grp)
 );
-select platform.register_table('ledger.budget', 'both');
+select platform.register_table('ledger.budget', 'up');

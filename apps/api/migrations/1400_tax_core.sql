@@ -18,7 +18,7 @@ create table tax.fee_profile (
   note text,
   unique (branch_id, valid_from)
 );
-select platform.register_table('tax.fee_profile', 'both');
+select platform.register_table('tax.fee_profile', 'up');
 
 -- The front part of document numbers, so two branches or servers never give out the same one.
 create table tax.number_series (
@@ -28,7 +28,7 @@ create table tax.number_series (
   prefix text not null,
   unique (company_id, prefix)
 );
-select platform.register_table('tax.number_series', 'both');
+select platform.register_table('tax.number_series', 'up');
 
 create table tax.invoice (
   id uuid primary key,

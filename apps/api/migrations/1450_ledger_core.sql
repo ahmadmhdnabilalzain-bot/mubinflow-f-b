@@ -48,7 +48,9 @@ create table ledger.line (
   position integer not null,
   account_id uuid not null references ledger.account (id),
   date date not null,
-  branch_id uuid,
+  -- Which branch the amount counts for. Not called branch_id on purpose: a line goes where its entry goes, and one
+  -- company-wide entry, such as a payroll, has lines for several branches.
+  for_branch_id uuid,
   brand_id uuid,
   party_id uuid,
   debit_fils bigint not null default 0 check (debit_fils >= 0),

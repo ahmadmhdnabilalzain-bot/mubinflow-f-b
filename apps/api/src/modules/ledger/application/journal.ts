@@ -106,7 +106,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
         position,
         accountId: line.accountId,
         date,
-        branchId: line.branchId ?? branchId,
+        forBranchId: line.branchId ?? branchId,
         brandId: line.brandId ?? null,
         partyId: line.partyId ?? null,
         // biome-ignore lint/complexity/useMathMinMax: reads as the debit column, beside the credit one
@@ -168,7 +168,7 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
       lines: lines.map((l) => ({
         accountId: l.accountId,
         fils: l.creditFils - l.debitFils,
-        branchId: l.branchId,
+        branchId: l.forBranchId,
         brandId: l.brandId,
         partyId: l.partyId,
       })),
