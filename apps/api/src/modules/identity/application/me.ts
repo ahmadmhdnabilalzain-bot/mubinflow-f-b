@@ -1,7 +1,7 @@
 import type { BodyOf, identityApi, Me } from '@mubinflow/contracts'
 import { reachesBranch } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
-import { newTotpSecret, seal, verifyTotp } from '../../../platform/crypto.ts'
+import { newTotpSecret, verifyTotp } from '../../../platform/crypto.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { getCompany, listBranches, listBrands } from './branches.ts'
 
@@ -61,7 +61,7 @@ export async function confirmTwoStep(ctx: Ctx, input: BodyOf<typeof identityApi.
   }
   await ctx.tx
     .updateTable('identity.appUser')
-    .set({ totpSecret: seal(input.secret, ctx.services.config.secretKey, ctx.companyId) })
+    .set({ totpSecret: await ctx.seal(input.secret) })
     .where('id', '=', ctx.actor.id)
     .execute()
   await ctx.audit('identity.two_step_on', {

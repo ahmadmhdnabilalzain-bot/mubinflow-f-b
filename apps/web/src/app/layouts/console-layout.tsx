@@ -9,6 +9,7 @@ import { cx } from '@/shared/lib/cx'
 import { NAV_GROUPS } from '@/shared/lib/route'
 import { IconButton } from '@/shared/ui'
 import { NotificationBell } from '@/widgets/notifications'
+import { ServerStatus } from '@/widgets/server-status'
 import { pageRoutes } from '../routes.tsx'
 import { ConnectionBanner } from './connection-banner.tsx'
 
@@ -50,6 +51,7 @@ function Shell() {
       </div>
       <div className="min-w-0">
         <ConnectionBanner />
+        <ServerStatus />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           <Outlet />
         </main>

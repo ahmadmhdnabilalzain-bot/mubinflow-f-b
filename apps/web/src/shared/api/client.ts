@@ -23,6 +23,22 @@ export function rememberBranch(id: string): void {
   localStorage.setItem(BRANCH_KEY, id)
 }
 
+/** True while the venue is away and the cloud answers with its own, possibly older, copy. */
+let showingCopy = false
+const copyListeners = new Set<() => void>()
+export const copyState = {
+  get: () => showingCopy,
+  subscribe(listener: () => void) {
+    copyListeners.add(listener)
+    return () => copyListeners.delete(listener)
+  },
+}
+function noteCopy(next: boolean): void {
+  if (showingCopy === next) return
+  showingCopy = next
+  for (const listener of copyListeners) listener()
+}
+
 export interface CallOptions<E> {
   params?: Record<string, string> | undefined
   query?: QueryInput<E> | undefined
@@ -65,6 +81,7 @@ export async function call<E extends Endpoint>(
     if ((error as Error).name === 'AbortError') throw error
     throw new ApiError(0, 'network', 'No connection to the server')
   }
+  if (endpoint.scope === 'branch' && response.ok) noteCopy(response.headers.get('x-mf-copy') === 'true')
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const e = data?.error ?? {}

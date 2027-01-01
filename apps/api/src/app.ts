@@ -37,13 +37,16 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       config.logLevel === 'silent'
         ? false
         : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
-    trustProxy: true,
+    trustProxy: (_address, hop) => hop < config.proxies,
     bodyLimit: 2 * 1024 * 1024,
     genReqId: () => crypto.randomUUID(),
   })
   const { db, pool } = createDatabase(config.databaseUrl)
   const handlers = modules.flatMap((m) => m.handlers ?? [])
   const schedules = modules.flatMap((m) => m.schedules ?? [])
+  const { id: nodeId } = await withSystem(db, (tx) =>
+    tx.updateTable('platform.node').set({ kind: config.nodeKind }).returning('id').executeTakeFirstOrThrow(),
+  )
   const services: Services = {
     config,
     db,
@@ -53,9 +56,10 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
-    relay: null,
+    gate: null,
+    guestUrl: () => config.publicUrl,
+    nodeId,
   }
-  await withSystem(db, (tx) => tx.updateTable('platform.node').set({ kind: config.nodeKind }).execute())
 
   await http.register(helmet, {
     contentSecurityPolicy: {

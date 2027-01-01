@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Actor } from './actor.ts'
 import { hashToken, newToken } from './crypto.ts'
 import { type Database, json, type Tx, withSystem } from './db.ts'
+import { relayedSession } from './relay.ts'
 
 export const SESSION_COOKIE = 'mf_session'
 export const DEVICE_COOKIE = 'mf_device'
@@ -76,6 +77,11 @@ export async function readSession(
   kind: SessionKind,
   now: Date,
 ): Promise<SessionInfo | null> {
+  const relayed = relayedSession(request, kind)
+  if (relayed) {
+    const actor = await withSystem(db, (tx) => loadActor(tx, relayed))
+    return actor && { companyId: relayed.companyId, actor, expiresAt: now.toISOString() }
+  }
   const token = tokenFrom(request, kind)
   if (!token) return null
   return withSystem(db, async (tx) => {
