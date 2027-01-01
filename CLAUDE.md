@@ -22,7 +22,7 @@ Anything less is reported as "not done", with what is missing. Never skip, weake
 | `pnpm shots /path ...`               | Pictures of pages in both languages, desktop and phone, in `.data/shots` |
 | `pnpm db:types`                      | After adding a migration: applies it and regenerates `db-types.ts`       |
 
-Working next to other people on one machine: set your own `MF_DATABASE_URL`, `MF_ADMIN_DATABASE_URL`, `MF_PORT`, `MF_WEB_PORT`, `MF_E2E_PORT`, `MF_E2E_DB`, `MF_SHOTS_PORT`.
+Several working copies on one machine: run `bash scripts/workspace.sh <number>` once in each. It writes `.env` with an own database and ports.
 
 ## Where things go
 
@@ -38,6 +38,7 @@ Working next to other people on one machine: set your own `MF_DATABASE_URL`, `MF
 | Screens                            | `apps/web/src/pages/<area>/<page>/{route.ts,page.tsx}`, found automatically. Reusable parts in `features`, `widgets`, `entities`                               |
 | Texts                              | `apps/web/src/shared/i18n/locales/<module>/{en,ar}.json`, found automatically                                                                                  |
 | Browser tests                      | `e2e/<module>.spec.ts`                                                                                                                                         |
+| Notes for the next person | `docs/modules/<module>.md`, one page: what it does, decisions, what is open |
 
 Modules use each other only through `modules/<other>/index.ts` or events. Never query another module's tables, and add no foreign keys between modules.
 
@@ -47,6 +48,8 @@ Modules use each other only through `modules/<other>/index.ts` or events. Never 
 - Every table of a company starts with `id uuid`, `company_id uuid` and is registered: `select platform.register_table('stock.ingredient', 'both', false)`. That adds tenant isolation, change tracking and sync. Totals kept for speed are filled by a trigger from append-only rows and registered with sync `'none'`.
 - Applied migrations are never edited. Number yours inside your package's range.
 - Money is whole fils, quantities are milli base units (g, ml, pc), ingredient unit cost is micro-AED, rates are basis points. Use the helpers in `packages/core`.
+- One sale starts from one event: `tax.invoice_issued` carries the whole invoice. Ledger, guests, loyalty and reports build on it. Event shapes in `contracts` are agreements between modules: add optional fields if you must, never change or remove one.
+- When two people could change the same thing, lock the row (`forUpdate()`) or the rule (`ctx.lock('name')`) before reading it.
 - Invoices, payments, stock movements, journal entries and logs are only added. Mistakes are corrected with new records.
 - Event handlers can run twice. Make the second run harmless: a unique key on the source event or document.
 - Numbers that come from the law carry a start date and a source, and live in `packages/uae-rules`. When the research says a rule is uncertain, make it a setting that asks.
@@ -59,6 +62,8 @@ Modules use each other only through `modules/<other>/index.ts` or events. Never 
 - No text in code. Every text exists in English and natural Gulf-business Arabic. Logical directions only (`ms-`, `pe-`, `start-`), never left or right.
 - Till, waiter and kitchen screens: targets at least 56 px (`size="lg"`), no hover-only actions, readable at arm's length.
 - Notification "stock.low" shows text `stock:notice.low`. Activity "stock.counted" shows `stock:audit.counted`.
+- Lists an owner would want on paper or in Excel get `ExportButton` and `PrintButton`. Imports read the file with `readSheetFile`, let the person match columns, and send rows through the contract.
+- Pages in area `print` are bare sheets for paper, such as table cards.
 - Plain, short sentences. Name the action on the button. Empty pages say what belongs there and offer the first step.
 
 ## Git

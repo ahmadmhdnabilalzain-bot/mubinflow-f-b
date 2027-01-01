@@ -1,4 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
+import { loadEnv } from './scripts/load-env.ts'
+
+loadEnv()
 
 /**
  * Runs the production build on a fresh database, the way a customer meets it.

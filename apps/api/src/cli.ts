@@ -1,9 +1,12 @@
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
+import { loadEnv } from '../../../scripts/load-env.ts'
 import { loadConfig } from './platform/config.ts'
 import { generateTypes } from './platform/generate-types.ts'
 import { createDatabaseIfMissing, migrate } from './platform/migrate.ts'
+
+loadEnv()
 
 const config = loadConfig()
 const say = (text: string) => process.stdout.write(`${text}\n`)

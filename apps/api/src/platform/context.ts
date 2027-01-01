@@ -172,6 +172,13 @@ export class Ctx {
     if (inserted) await this.live('notifications', { id: inserted.id })
   }
 
+  /** Makes other transactions with the same key wait until this one ends. For rules that span several rows. */
+  async lock(name: string): Promise<void> {
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`${this.companyId}:${name}`}, 0))`.execute(
+      this.tx,
+    )
+  }
+
   /** The next number in a sequence without gaps, for the current branch. */
   async nextNumber(name: string): Promise<number> {
     const row = await this.tx

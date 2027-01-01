@@ -19,6 +19,7 @@
     "@fastify/websocket": "^11.3.8",
     "@mubinflow/contracts": "workspace:*",
     "@mubinflow/core": "workspace:*",
+    "@mubinflow/uae-rules": "workspace:*",
     "fastify": "5.12.10",
     "kysely": "0.29.10",
     "pg": "^8.23.1",

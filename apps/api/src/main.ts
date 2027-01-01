@@ -1,5 +1,8 @@
+import { loadEnv } from '../../../scripts/load-env.ts'
 import { buildApp } from './app.ts'
 import { loadConfig } from './platform/config.ts'
+
+loadEnv()
 
 const config = loadConfig()
 const app = await buildApp(config)

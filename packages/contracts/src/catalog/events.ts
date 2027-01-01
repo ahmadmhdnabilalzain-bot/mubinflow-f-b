@@ -1,4 +1,14 @@
+import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
+import { Id } from '../shared/fields.ts'
 
 /** Events this module announces. Names start with "catalog.". */
-export const catalogEvents = {} satisfies EventDefs
+export const catalogEvents = {
+  /** Something became sold out or available again in the event's branch. */
+  'catalog.availability_changed': z.object({
+    menuItemId: Id.nullable(),
+    optionId: Id.nullable(),
+    soldOut: z.boolean(),
+  }),
+  'catalog.menu_published': z.object({ menuIds: z.array(Id) }),
+} satisfies EventDefs

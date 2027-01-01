@@ -114,3 +114,14 @@
 @utility num {
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  nav,
+  button,
+  [data-no-print] {
+    display: none;
+  }
+  html {
+    background: #fff;
+  }
+}

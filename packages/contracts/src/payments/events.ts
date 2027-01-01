@@ -1,4 +1,54 @@
+import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
+import { Id, IsoDate } from '../shared/fields.ts'
+import { PaymentMethod } from '../tax/index.ts'
+
+const Payment = z.object({
+  paymentId: Id,
+  /** check: towards a bill. The others are money received before a sale, owed to the guest until used. */
+  purpose: z.enum(['check', 'deposit', 'gift_card', 'store_credit', 'house_account']),
+  /** The check, reservation, gift card or account it belongs to. */
+  referenceId: Id,
+  method: PaymentMethod,
+  amountFils: z.int(),
+  tipFils: z.int(),
+  guestId: Id.nullable(),
+  staffId: Id.nullable(),
+  shiftId: Id.nullable(),
+  businessDay: IsoDate,
+})
 
 /** Events this module announces. Names start with "payments.". */
-export const paymentsEvents = {} satisfies EventDefs
+export const paymentsEvents = {
+  'payments.captured': Payment,
+  'payments.refunded': Payment.extend({ refundId: Id, reason: z.string() }),
+  /** Cash put into or taken out of the drawer for something other than a sale. */
+  'payments.cash_moved': z.object({
+    movementId: Id,
+    shiftId: Id,
+    kind: z.enum(['float', 'pay_in', 'pay_out', 'safe_drop', 'bank_deposit']),
+    /** Positive adds to the drawer. */
+    amountFils: z.int(),
+    reason: z.string(),
+    businessDay: IsoDate,
+  }),
+  'payments.shift_closed': z.object({
+    shiftId: Id,
+    staffId: Id,
+    deviceId: Id.nullable(),
+    businessDay: IsoDate,
+    expectedCashFils: z.int(),
+    countedCashFils: z.int(),
+  }),
+  /** The gateway or acquirer paid out to the restaurant's bank. */
+  'payments.settled': z.object({
+    settlementId: Id,
+    provider: z.string(),
+    date: IsoDate,
+    grossFils: z.int(),
+    feeFils: z.int(),
+    feeVatFils: z.int(),
+    netFils: z.int(),
+    paymentIds: z.array(Id),
+  }),
+} satisfies EventDefs

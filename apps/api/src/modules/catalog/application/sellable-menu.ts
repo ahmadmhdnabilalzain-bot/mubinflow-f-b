@@ -1,0 +1,235 @@
+import type {
+  Allergen,
+  Channel,
+  Diet,
+  ItemType,
+  PrepArea,
+  SellableItem,
+  SellableMenu,
+  WeeklySchedule,
+} from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+import { appliesHere, type PriceRule, priceNow } from '../domain/pricing.ts'
+
+const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
+function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
+  const map = new Map<T[K], T[]>()
+  for (const row of rows) map.set(row[key], [...(map.get(row[key]) ?? []), row])
+  return map
+}
+
+/** What the branch sells right now on one channel: live menus, current prices and what is sold out. */
+export async function sellableMenu(
+  ctx: Ctx,
+  input: { channel: Channel; brandId?: string | undefined },
+): Promise<SellableMenu> {
+  const { tx } = ctx
+  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now }
+  const menus = (await tx.selectFrom('catalog.menu').selectAll().where('status', '=', 'live').execute())
+    .filter((m) => !input.brandId || m.brandId === input.brandId)
+    .filter((m) => appliesHere({ ...m, schedule: m.schedule as WeeklySchedule | null }, where))
+    .sort(byPosition)
+  if (menus.length === 0) return { menus: [], items: [] }
+
+  const sections = await tx
+    .selectFrom('catalog.section')
+    .selectAll()
+    .where(
+      'menuId',
+      'in',
+      menus.map((m) => m.id),
+    )
+    .orderBy('position')
+    .execute()
+  const placed =
+    sections.length === 0
+      ? []
+      : await tx
+          .selectFrom('catalog.sectionItem')
+          .select(['sectionId', 'itemId', 'position'])
+          .where(
+            'sectionId',
+            'in',
+            sections.map((s) => s.id),
+          )
+          .orderBy('position')
+          .execute()
+  const items = await loadItems(ctx, [...new Set(placed.map((p) => p.itemId))], where, placed)
+  const active = new Set(items.map((i) => i.id))
+  const sectionsOf = groupBy(sections, 'menuId')
+  const itemsOf = groupBy(placed, 'sectionId')
+  return {
+    menus: menus.map((m) => ({
+      id: m.id,
+      brandId: m.brandId,
+      name: m.name,
+      nameAr: m.nameAr,
+      sections: (sectionsOf.get(m.id) ?? [])
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          nameAr: s.nameAr,
+          itemIds: (itemsOf.get(s.id) ?? []).map((p) => p.itemId).filter((id) => active.has(id)),
+        }))
+        .filter((s) => s.itemIds.length > 0),
+    })),
+    items,
+  }
+}
+
+/** Items with everything needed to sell them, including the items inside set menus. */
+async function loadItems(
+  ctx: Ctx,
+  ids: string[],
+  where: { branchId: string; channel: Channel; at: Date },
+  placed: readonly { sectionId: string; itemId: string }[],
+): Promise<SellableItem[]> {
+  const { tx } = ctx
+  if (ids.length === 0) return []
+  const steps = await tx
+    .selectFrom('catalog.comboStep')
+    .selectAll()
+    .where('itemId', 'in', ids)
+    .orderBy('position')
+    .execute()
+  const choices =
+    steps.length === 0
+      ? []
+      : await tx
+          .selectFrom('catalog.comboChoice')
+          .selectAll()
+          .where(
+            'stepId',
+            'in',
+            steps.map((s) => s.id),
+          )
+          .orderBy('position')
+          .execute()
+  const all = [...new Set([...ids, ...choices.map((c) => c.itemId)])]
+  const rows = await tx
+    .selectFrom('catalog.item')
+    .selectAll()
+    .where('id', 'in', all)
+    .where('status', '=', 'active')
+    .orderBy('name')
+    .execute()
+  const links = await tx
+    .selectFrom('catalog.itemOptionGroup as l')
+    .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')
+    .select([
+      'l.itemId',
+      'l.position',
+      'g.id',
+      'g.kind',
+      'g.name',
+      'g.nameAr',
+      'g.minChoices',
+      'g.maxChoices',
+    ])
+    .where('l.itemId', 'in', all)
+    .orderBy('l.position')
+    .execute()
+  const options =
+    links.length === 0
+      ? []
+      : await tx
+          .selectFrom('catalog.option')
+          .selectAll()
+          .where('groupId', 'in', [...new Set(links.map((l) => l.id))])
+          .where('status', '=', 'active')
+          .orderBy('position')
+          .execute()
+  const rules = (
+    await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
+  ).map(
+    (r): PriceRule => ({
+      ...r,
+      kind: r.kind as PriceRule['kind'],
+      schedule: r.schedule as WeeklySchedule | null,
+    }),
+  )
+  const availability = (
+    await tx.selectFrom('catalog.availability').selectAll().where('branchId', '=', where.branchId).execute()
+  ).filter((a) => !a.until || a.until > ctx.now.toISOString())
+  const stateOf = new Map(availability.map((a) => [a.itemId ?? a.optionId, a]))
+  const isOut = (id: string) => {
+    const state = stateOf.get(id)
+    return Boolean(state && (state.soldOut || state.remaining === 0))
+  }
+  const sectionIdsOf = groupBy(placed, 'itemId')
+  const linksOf = groupBy(links, 'itemId')
+  const optionsOf = groupBy(options, 'groupId')
+  const stepsOf = groupBy(steps, 'itemId')
+  const choicesOf = groupBy(choices, 'stepId')
+
+  return rows.map((row) => {
+    const type = row.type as ItemType
+    const now = priceNow(
+      {
+        id: row.id,
+        type,
+        priceFils: row.priceFils,
+        sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+      },
+      rules,
+      where,
+    )
+    return {
+      id: row.id,
+      brandId: row.brandId,
+      name: row.name,
+      nameAr: row.nameAr,
+      description: row.description,
+      descriptionAr: row.descriptionAr,
+      type,
+      soldBy: row.soldBy as SellableItem['soldBy'],
+      priceFils: now.priceFils,
+      usualPriceFils: now.priceFils < row.priceFils ? row.priceFils : null,
+      vatCategory: row.vatCategory as SellableItem['vatCategory'],
+      prepArea: row.prepArea as PrepArea,
+      imageFileId: row.imageFileId,
+      allergens: row.allergens as Allergen[],
+      diets: row.diets as Diet[],
+      tags: row.tags,
+      containsAlcohol: row.containsAlcohol || type === 'alcohol',
+      containsPork: row.containsPork,
+      minAge: row.minAge,
+      calories: row.calories,
+      prepMinutes: row.prepMinutes,
+      barcode: row.barcode,
+      soldOut: isOut(row.id),
+      remaining: stateOf.get(row.id)?.remaining ?? null,
+      groups: (linksOf.get(row.id) ?? []).map((g) => ({
+        id: g.id,
+        kind: g.kind as SellableItem['groups'][number]['kind'],
+        name: g.name,
+        nameAr: g.nameAr,
+        min: g.minChoices,
+        max: g.maxChoices,
+        options: (optionsOf.get(g.id) ?? []).map((o) => ({
+          id: o.id,
+          name: o.name,
+          nameAr: o.nameAr,
+          priceFils: o.priceFils,
+          isDefault: o.isDefault,
+          maxQty: o.maxQty,
+          soldOut: isOut(o.id),
+          addsAllergens: o.addsAllergens as Allergen[],
+          removesAllergens: o.removesAllergens as Allergen[],
+          removesTag: o.removesTag,
+        })),
+      })),
+      comboSteps: (stepsOf.get(row.id) ?? []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        nameAr: s.nameAr,
+        min: s.minChoices,
+        max: s.maxChoices,
+        choices: (choicesOf.get(s.id) ?? []).map((c) => ({
+          itemId: c.itemId,
+          surchargeFils: c.surchargeFils,
+        })),
+      })),
+    }
+  })
+}

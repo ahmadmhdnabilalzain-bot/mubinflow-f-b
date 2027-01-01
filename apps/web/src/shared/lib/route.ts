@@ -17,9 +17,10 @@ export const NAV_GROUPS = [
 export interface PageRoute {
   /**
    * console: owner and manager screens with the side menu. pos: full-screen till, waiter, kitchen and door screens.
+   * print: a bare sheet for paper, such as table cards. Signed in, no menus.
    * guest: opened by guests without signing in. operator: the product's own staff. public: sign-in and similar.
    */
-  area: 'console' | 'pos' | 'guest' | 'operator' | 'public'
+  area: 'console' | 'pos' | 'print' | 'guest' | 'operator' | 'public'
   /** Without the leading slash. May contain :params. */
   path: string
   /** Hides the page and its menu entry from people without it. */

@@ -90,5 +90,7 @@
   "notifications.empty": "Nothing needs your attention.",
   "notifications.unread_one": "{count} unread notification",
   "notifications.unread_other": "{count} unread notifications",
-  "notifications.read_all": "Mark all as read"
+  "notifications.read_all": "Mark all as read",
+  "export": "Excel",
+  "print": "Print"
 }

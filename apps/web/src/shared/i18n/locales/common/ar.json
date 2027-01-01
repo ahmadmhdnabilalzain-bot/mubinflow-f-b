@@ -92,5 +92,7 @@
   "notifications.unread_few": "{count} إشعارات غير مقروءة",
   "notifications.unread_many": "{count} إشعاراً غير مقروء",
   "notifications.unread_other": "{count} إشعار غير مقروء",
-  "notifications.read_all": "تحديد الكل كمقروء"
+  "notifications.read_all": "تحديد الكل كمقروء",
+  "export": "إكسل",
+  "print": "طباعة"
 }

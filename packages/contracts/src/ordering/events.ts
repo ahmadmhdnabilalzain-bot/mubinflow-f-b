@@ -1,4 +1,45 @@
+import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
+import { Channel, Id, IsoDate } from '../shared/fields.ts'
+
+/** What was sold, in the form stock needs to work out ingredients. qty is in thousandths of a portion, or grams x 1000. */
+export const SoldItem = z.object({
+  lineId: Id,
+  menuItemId: Id.nullable(),
+  qty: z.int(),
+  options: z.array(z.object({ optionId: Id, qty: z.int() })),
+})
+export type SoldItem = z.infer<typeof SoldItem>
+
+const About = z.object({
+  orderId: Id,
+  channel: Channel,
+  guestId: Id.nullable(),
+  tableIds: z.array(Id),
+  businessDay: IsoDate,
+})
 
 /** Events this module announces. Names start with "ordering.". */
-export const orderingEvents = {} satisfies EventDefs
+export const orderingEvents = {
+  'ordering.order_opened': About.extend({ covers: z.int().nullable() }),
+  /** Lines went to the kitchen or bar. From here they use up stock. */
+  'ordering.lines_sent': About.extend({ lines: z.array(SoldItem).min(1) }),
+  'ordering.lines_ready': About.extend({ lineIds: z.array(Id) }),
+  /** A sent line was cancelled. made: it was already prepared, so the ingredients are lost. */
+  'ordering.line_voided': About.extend({
+    line: SoldItem,
+    made: z.boolean(),
+    reason: z.string(),
+    valueFils: z.int(),
+  }),
+  'ordering.guest_attached': About,
+  /** A check was paid in full. The invoice itself travels in tax.invoice_issued. */
+  'ordering.check_closed': About.extend({ checkId: Id, invoiceId: Id, totalFils: z.int() }),
+  /** Every check is settled and the party has gone. */
+  'ordering.order_closed': About.extend({
+    totalFils: z.int(),
+    openedAt: z.string(),
+    covers: z.int().nullable(),
+  }),
+  'ordering.order_cancelled': About.extend({ reason: z.string() }),
+} satisfies EventDefs

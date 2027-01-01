@@ -1,6 +1,9 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { loadEnv } from '../../scripts/load-env.ts'
+
+loadEnv()
 
 const port = Number(process.env.MF_WEB_PORT ?? 5173)
 const api = `http://localhost:${process.env.MF_PORT ?? 4000}`

@@ -7,6 +7,9 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
+import { loadEnv } from './load-env.ts'
+
+loadEnv()
 
 const paths = process.argv.slice(2)
 if (paths.length === 0) throw new Error('Name at least one page, for example: pnpm shots /settings/company')

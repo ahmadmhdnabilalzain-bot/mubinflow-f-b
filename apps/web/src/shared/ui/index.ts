@@ -1,5 +1,6 @@
 export { Button, type ButtonProps, IconButton } from './button.tsx'
 export { ConfirmDialog, Dialog } from './dialog.tsx'
+export { ExportButton, PrintButton } from './export-button.tsx'
 export {
   EmptyState,
   ErrorState,

@@ -6,6 +6,7 @@ import type { PageRoute } from '@/shared/lib/route'
 import { EmptyState, Loading } from '@/shared/ui'
 import { ConsoleLayout } from './layouts/console-layout.tsx'
 import { PosLayout } from './layouts/pos-layout.tsx'
+import { PrintLayout } from './layouts/print-layout.tsx'
 import { PublicLayout } from './layouts/public-layout.tsx'
 
 const files = import.meta.glob<PageRoute>('../pages/**/route.ts', { eager: true, import: 'default' })
@@ -49,6 +50,7 @@ function NotFound() {
 export const router = createBrowserRouter([
   { element: <ConsoleLayout />, children: inArea('console') },
   { element: <PosLayout />, children: inArea('pos') },
+  { element: <PrintLayout />, children: inArea('print') },
   { element: <PublicLayout />, children: inArea('public') },
   ...inArea('guest'),
   ...inArea('operator'),

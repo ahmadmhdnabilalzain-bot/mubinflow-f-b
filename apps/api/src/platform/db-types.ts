@@ -6,6 +6,233 @@ type Json = ColumnType<unknown, string, string>
 type DefaultedJson = ColumnType<unknown, string | undefined, string>
 type NullableJson = ColumnType<unknown, string | null | undefined, string | null>
 
+export interface CatalogAvailability {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string | null
+  optionId: string | null
+  soldOut: Generated<boolean>
+  remaining: number | null
+  until: string | null
+  reason: Generated<'kitchen' | 'stock'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogComboChoice {
+  id: string
+  companyId: string
+  stepId: string
+  itemId: string
+  surchargeFils: Generated<number>
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogComboStep {
+  id: string
+  companyId: string
+  itemId: string
+  name: string
+  nameAr: string | null
+  minChoices: Generated<number>
+  maxChoices: Generated<number>
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogItem {
+  id: string
+  companyId: string
+  brandId: string
+  name: string
+  nameAr: string | null
+  description: string | null
+  descriptionAr: string | null
+  type: Generated<'food' | 'drink' | 'alcohol' | 'shisha' | 'retail' | 'service'>
+  soldBy: Generated<'portion' | 'weight' | 'open'>
+  priceFils: number
+  vatCategory: Generated<'S' | 'Z' | 'E' | 'O'>
+  prepArea: Generated<string>
+  imageFileId: string | null
+  allergens: Generated<string[]>
+  allergensConfirmed: Generated<boolean>
+  diets: Generated<string[]>
+  tags: Generated<string[]>
+  containsAlcohol: Generated<boolean>
+  containsPork: Generated<boolean>
+  minAge: number | null
+  calories: number | null
+  prepMinutes: number | null
+  barcode: string | null
+  sku: string | null
+  libraryKey: string | null
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogItemOptionGroup {
+  id: string
+  companyId: string
+  itemId: string
+  groupId: string
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogMenu {
+  id: string
+  companyId: string
+  brandId: string
+  name: string
+  nameAr: string | null
+  channels: Generated<string[]>
+  branchIds: string[] | null
+  schedule: NullableJson
+  position: Generated<number>
+  status: Generated<'draft' | 'live' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogOption {
+  id: string
+  companyId: string
+  groupId: string
+  name: string
+  nameAr: string | null
+  priceFils: Generated<number>
+  isDefault: Generated<boolean>
+  maxQty: Generated<number>
+  addsAllergens: Generated<string[]>
+  removesAllergens: Generated<string[]>
+  removesTag: string | null
+  calories: number | null
+  position: Generated<number>
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogOptionGroup {
+  id: string
+  companyId: string
+  kind: 'size' | 'choice' | 'extra' | 'remove'
+  name: string
+  nameAr: string | null
+  minChoices: Generated<number>
+  maxChoices: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogPriceRule {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  itemIds: Generated<string[]>
+  sectionIds: Generated<string[]>
+  itemTypes: Generated<string[]>
+  branchIds: string[] | null
+  channels: Generated<string[]>
+  schedule: NullableJson
+  kind: 'fixed' | 'percent_off' | 'amount_off' | 'percent_up'
+  value: number
+  priority: Generated<number>
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogSection {
+  id: string
+  companyId: string
+  menuId: string
+  name: string
+  nameAr: string | null
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogSectionItem {
+  id: string
+  companyId: string
+  sectionId: string
+  itemId: string
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface FloorArea {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  nameAr: string | null
+  smoking: Generated<boolean>
+  outdoor: Generated<boolean>
+  position: Generated<number>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface FloorDiningTable {
+  id: string
+  companyId: string
+  branchId: string
+  areaId: string
+  name: string
+  seats: Generated<number>
+  minSeats: Generated<number>
+  kind: Generated<'table' | 'bar_seat' | 'vip' | 'sunbed' | 'room'>
+  combinesWith: Generated<string[]>
+  qrToken: string
+  shape: Generated<'square' | 'round' | 'rectangle'>
+  x: Generated<number>
+  y: Generated<number>
+  width: Generated<number>
+  height: Generated<number>
+  rotation: Generated<number>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityAppUser {
   id: string
   companyId: string
@@ -371,7 +598,152 @@ export interface PlatformTableRegistry {
   appendOnly: boolean
 }
 
+export interface TaxCreditNote {
+  id: string
+  companyId: string
+  branchId: string
+  number: string
+  invoiceId: string
+  businessDay: string
+  issuedAt: string
+  reason: string
+  staffId: string | null
+  vatBreakdown: Json
+  netFils: number
+  discountFils: number
+  serviceChargeFils: number
+  municipalityFeeFils: number
+  vatFils: number
+  roundingFils: number
+  totalFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxCreditNoteLine {
+  id: string
+  companyId: string
+  creditNoteId: string
+  invoiceLineId: string
+  position: number
+  qty: number
+  grossFils: number
+  discountFils: number
+  amountFils: number
+  netFils: number
+  vatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxFeeProfile {
+  id: string
+  companyId: string
+  branchId: string
+  validFrom: string
+  serviceChargeBp: Generated<number>
+  serviceChargeChannels: Generated<string[]>
+  municipalityFeeBp: Generated<number>
+  feeOnServiceCharge: Generated<boolean>
+  vatOnFee: Generated<boolean>
+  priceBasis: Generated<'all_inclusive' | 'vat_inclusive' | 'exclusive'>
+  note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  number: string
+  kind: 'simplified' | 'full' | 'receipt'
+  businessDay: string
+  issuedAt: string
+  checkId: string | null
+  orderId: string | null
+  orderNumber: string | null
+  channel: string
+  guestId: string | null
+  staffId: string | null
+  tableName: string | null
+  covers: number | null
+  buyer: NullableJson
+  seller: Json
+  feeProfile: Json
+  vatBreakdown: Json
+  payments: Json
+  netFils: number
+  discountFils: number
+  serviceChargeFils: number
+  municipalityFeeFils: number
+  vatFils: number
+  roundingFils: number
+  totalFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxInvoiceLine {
+  id: string
+  companyId: string
+  invoiceId: string
+  position: number
+  lineId: string
+  menuItemId: string | null
+  name: string
+  nameAr: string | null
+  type: string
+  qty: number
+  soldBy: string
+  unitPriceFils: number
+  options: Json
+  grossFils: number
+  discountFils: number
+  amountFils: number
+  netFils: number
+  vatFils: number
+  vatCategory: string
+  chargeable: boolean
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface TaxNumberSeries {
+  id: string
+  companyId: string
+  branchId: string
+  prefix: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DB {
+  'catalog.availability': CatalogAvailability
+  'catalog.comboChoice': CatalogComboChoice
+  'catalog.comboStep': CatalogComboStep
+  'catalog.item': CatalogItem
+  'catalog.itemOptionGroup': CatalogItemOptionGroup
+  'catalog.menu': CatalogMenu
+  'catalog.option': CatalogOption
+  'catalog.optionGroup': CatalogOptionGroup
+  'catalog.priceRule': CatalogPriceRule
+  'catalog.section': CatalogSection
+  'catalog.sectionItem': CatalogSectionItem
+  'floor.area': FloorArea
+  'floor.diningTable': FloorDiningTable
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
@@ -398,4 +770,10 @@ export interface DB {
   'platform.syncConflict': PlatformSyncConflict
   'platform.syncPeer': PlatformSyncPeer
   'platform.tableRegistry': PlatformTableRegistry
+  'tax.creditNote': TaxCreditNote
+  'tax.creditNoteLine': TaxCreditNoteLine
+  'tax.feeProfile': TaxFeeProfile
+  'tax.invoice': TaxInvoice
+  'tax.invoiceLine': TaxInvoiceLine
+  'tax.numberSeries': TaxNumberSeries
 }
