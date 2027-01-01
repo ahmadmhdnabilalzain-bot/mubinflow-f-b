@@ -1,5 +1,6 @@
 import type { WeeklySchedule } from '@mubinflow/contracts'
 import { useI18n, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { ChipGroup, TextField, Toggle } from '@/shared/ui'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
@@ -81,13 +82,14 @@ function useDayName() {
 export function useScheduleText() {
   const t = useT('catalog')
   const dayName = useDayName()
+  const format = useFormat()
   return (s: WeeklySchedule | null) => {
     if (!s) return t('schedule.always')
     return [
       s.days.length ? s.days.map(dayName).join(' ') : t('schedule.everyDay'),
       s.from || s.to ? t('schedule.hours', { from: s.from ?? '00:00', to: s.to ?? '24:00' }) : '',
-      s.startsOn ? t('schedule.since', { date: s.startsOn }) : '',
-      s.endsOn ? t('schedule.until', { date: s.endsOn }) : '',
+      s.startsOn ? t('schedule.since', { date: format.date(s.startsOn) }) : '',
+      s.endsOn ? t('schedule.until', { date: format.date(s.endsOn) }) : '',
     ]
       .filter(Boolean)
       .join(' · ')

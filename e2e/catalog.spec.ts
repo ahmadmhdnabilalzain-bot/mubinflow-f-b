@@ -199,14 +199,14 @@ for (const lang of ['en', 'ar'] as const) {
     const made = await makeMenu(page)
     if (lang === 'ar') await useArabic(page)
     const paths = [
-      '/menu',
-      `/menu/${made.menuId}`,
+      '/menu/menus',
+      `/menu/menus/${made.menuId}`,
       '/menu/items',
       `/menu/items/${made.itemId}`,
       '/menu/items/new',
       '/menu/options',
       '/menu/prices',
-      '/menu/import',
+      '/menu/items/import',
       '/sold-out',
       `/print/menu/${made.menuId}`,
     ]

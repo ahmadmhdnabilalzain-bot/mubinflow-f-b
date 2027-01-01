@@ -56,13 +56,15 @@ function Sheet({ menu }: { menu: PrintableMenu }) {
             </span>
           )}
         </h1>
-        <p className="text-lg">
-          {menu.name}
+        <p className="flex flex-wrap justify-center gap-x-3 text-lg">
+          <span dir="ltr">{menu.name}</span>
           {menu.nameAr && (
-            <span lang="ar" dir="rtl">
-              {' '}
-              · {menu.nameAr}
-            </span>
+            <>
+              <span aria-hidden>·</span>
+              <span lang="ar" dir="rtl">
+                {menu.nameAr}
+              </span>
+            </>
           )}
         </p>
       </header>
@@ -110,7 +112,7 @@ function DishLine({ dish }: { dish: Dish }) {
         <span dir="ltr" className="num">
           {dish.sizes.length === 0 && dish.soldBy !== 'open' ? price(dish.priceFils) : ''}
         </span>
-        <span lang="ar" dir="rtl" className="flex-1 text-end">
+        <span lang="ar" dir="rtl" className="flex-1">
           {dish.nameAr}
         </span>
       </div>

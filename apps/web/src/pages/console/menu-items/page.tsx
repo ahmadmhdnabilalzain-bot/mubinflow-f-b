@@ -45,7 +45,7 @@ export default function MenuItemsPage() {
     <Button
       variant="secondary"
       icon={<FileUp className="size-4" aria-hidden />}
-      onClick={() => navigate('/menu/import')}
+      onClick={() => navigate('/menu/items/import')}
     >
       {t('items.import')}
     </Button>

@@ -7,7 +7,7 @@ import { MenuDialog } from '@/features/catalog/menu-dialog'
 import { useScheduleText } from '@/features/catalog/schedule-fields'
 import { Sortable } from '@/features/catalog/sortable'
 import { useAction, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { Badge, Button, ConfirmDialog, EmptyState, PageHeader, QueryView } from '@/shared/ui'
 
 const TONE = { live: 'good', draft: 'warn', archived: 'neutral' } as const
@@ -54,7 +54,7 @@ export default function MenusPage() {
         <MenuDialog
           menu={null}
           onClose={() => setCreating(false)}
-          onCreated={(id) => navigate(`/menu/${id}`)}
+          onCreated={(id) => navigate(`/menu/menus/${id}`)}
         />
       )}
     </>
@@ -65,11 +65,15 @@ function MenuList({ menus }: { menus: MenuSummary[] }) {
   const t = useT('catalog')
   const localName = useLocalName()
   const scheduleText = useScheduleText()
+  const comma = useI18n().lang === 'ar' ? '، ' : ', '
   const { me, can } = useSession()
   const [archiving, setArchiving] = useState<MenuSummary | null>(null)
   const navigate = useNavigate()
   const refreshes = [catalogApi.listMenus]
-  const copy = useAction(catalogApi.copyMenu, { refreshes, onDone: ({ id }) => navigate(`/menu/${id}`) })
+  const copy = useAction(catalogApi.copyMenu, {
+    refreshes,
+    onDone: ({ id }) => navigate(`/menu/menus/${id}`),
+  })
   const archive = useAction(catalogApi.archiveMenu, { refreshes, onDone: () => setArchiving(null) })
   const restore = useAction(catalogApi.unpublishMenu, { refreshes })
   const reorder = useAction(catalogApi.reorderMenus, { refreshes })
@@ -84,9 +88,9 @@ function MenuList({ menus }: { menus: MenuSummary[] }) {
         ? me.branches
             .filter((b) => m.branchIds?.includes(b.id))
             .map(localName)
-            .join(', ')
+            .join(comma)
         : t('menus.all_branches'),
-      m.channels.length ? m.channels.map((c) => t(`channel.${c}`)).join(', ') : t('menus.all_channels'),
+      m.channels.length ? m.channels.map((c) => t(`channel.${c}`)).join(comma) : t('menus.all_channels'),
       scheduleText(m.schedule),
     ]
       .filter(Boolean)
@@ -107,7 +111,7 @@ function MenuList({ menus }: { menus: MenuSummary[] }) {
             {controls}
             <div className="min-w-48 flex-1">
               <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                <Link to={`/menu/${menu.id}`} className="hover:underline">
+                <Link to={`/menu/menus/${menu.id}`} className="hover:underline">
                   {localName(menu)}
                 </Link>
                 <Badge tone={TONE[menu.status]}>{t(`status.${menu.status}`)}</Badge>
@@ -140,7 +144,7 @@ function MenuList({ menus }: { menus: MenuSummary[] }) {
                 variant="secondary"
                 size="sm"
                 icon={<ArrowRight className="size-4 rtl:-scale-x-100" aria-hidden />}
-                onClick={() => navigate(`/menu/${menu.id}`)}
+                onClick={() => navigate(`/menu/menus/${menu.id}`)}
               >
                 {t('menus.open')}
               </Button>

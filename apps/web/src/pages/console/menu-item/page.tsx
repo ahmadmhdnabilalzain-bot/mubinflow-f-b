@@ -178,7 +178,7 @@ function Editor({ item, groups }: { item: ItemDetail | null; groups: OptionGroup
           {item.placements.map((p, i) => (
             <span key={p.sectionId}>
               {i > 0 && ' · '}
-              <Link className="underline underline-offset-4" to={`/menu/${p.menuId}`}>
+              <Link className="underline underline-offset-4" to={`/menu/menus/${p.menuId}`}>
                 {localName({ name: p.menuName, nameAr: p.menuNameAr })}
               </Link>{' '}
               ({localName({ name: p.sectionName, nameAr: p.sectionNameAr })})

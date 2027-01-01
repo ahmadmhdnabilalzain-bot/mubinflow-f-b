@@ -53,7 +53,10 @@ function Builder({ menu }: { menu: MenuDetail }) {
 
   return (
     <>
-      <Link to="/menu" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-soft hover:underline">
+      <Link
+        to="/menu/menus"
+        className="mb-3 inline-flex items-center gap-1 text-sm text-ink-soft hover:underline"
+      >
         <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
         {t('menus.title')}
       </Link>
