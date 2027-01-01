@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router'
 import { SessionProvider } from '@/entities/session'
+import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
 
 /** Full-screen working screens: till, waiter, kitchen, door. Each page brings its own header. */
@@ -8,6 +9,7 @@ export function PosLayout() {
     <SessionProvider>
       <div className="flex h-dvh flex-col overflow-hidden">
         <ConnectionBanner />
+        <ServerStatus />
         <div className="min-h-0 flex-1">
           <Outlet />
         </div>

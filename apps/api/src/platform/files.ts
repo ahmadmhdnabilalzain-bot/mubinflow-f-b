@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
 import type { Ctx } from './context.ts'
@@ -33,8 +33,25 @@ export class FileStore {
     await rename(`${target}.tmp`, target)
   }
 
-  read(id: string, variant = ''): Promise<Buffer> {
-    return readFile(this.#pathOf(id, variant))
+  /** Asked for files that are not here. Set by the sync module on a venue server. */
+  fetchMissing: ((id: string) => Promise<Buffer | null>) | null = null
+
+  async has(id: string): Promise<boolean> {
+    return access(this.#pathOf(id)).then(
+      () => true,
+      () => false,
+    )
+  }
+
+  async read(id: string, variant = ''): Promise<Buffer> {
+    try {
+      return await readFile(this.#pathOf(id, variant))
+    } catch (error) {
+      const data = variant ? null : await this.fetchMissing?.(id)
+      if (!data) throw error
+      await this.write(id, data)
+      return data
+    }
   }
 
   /** A smaller copy of a picture, made once and kept. */
