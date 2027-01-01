@@ -173,6 +173,22 @@ describe('supplier bills', () => {
     expect((await stockRow(chicken)).onHandQty).toBe(20_000_000)
   })
 
+  it('takes goods into stock with a bill once, and counts them as billed', async () => {
+    const line = { account: 'stock' as const, description: 'Chicken', ingredientId: chicken, qty: 5_000_000 }
+    await company.owner.call(api.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'INV-7',
+        date: '2027-01-01',
+        receiveNow: true,
+        lines: [{ ...line, netFils: 9_000, vatFils: 450 }],
+      },
+    })
+    await t.drainEvents()
+    expect((await stockRow(chicken)).onHandQty).toBe(5_000_000)
+    expect((await company.owner.call(api.receipts))[0]).toMatchObject({ billed: true })
+  })
+
   it('refuses VAT from an unregistered supplier', async () => {
     await company.owner.call(api.saveSupplier, {
       params: { id: supplier },

@@ -86,11 +86,12 @@ export async function receive(
       receivedByName: ctx.actor.name,
     })
     .execute()
+  const lineIds = lines.map(() => ctx.newId())
   await ctx.tx
     .insertInto('purchasing.receiptLine')
     .values(
       lines.map((l, position) => ({
-        id: ctx.newId(),
+        id: lineIds[position] ?? ctx.newId(),
         companyId: ctx.companyId,
         receiptId: id,
         orderLineId: l.orderLineId ?? null,
@@ -141,7 +142,7 @@ export async function receive(
   }
   await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })
   await ctx.live('purchasing')
-  return { id, valueFils }
+  return { id, valueFils, lineIds }
 }
 
 export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {

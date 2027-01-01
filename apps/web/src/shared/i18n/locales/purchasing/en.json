@@ -166,7 +166,7 @@
   "errors.credit_duplicate": "This credit note has already been entered.",
   "errors.order_state": "The order has already moved on.",
   "errors.supplier_exists": "A supplier with this name already exists.",
-  "errors.bill_date": "The due date is before the bill date.",
+  "errors.bill_date": "The bill date is in the future.",
   "errors.credit_empty": "Enter the amount credited.",
   "errors.credit_too_much": "This is more than the bill line has left.",
   "errors.nothing_received": "Nothing was received or refused.",

@@ -166,7 +166,7 @@
   "errors.credit_duplicate": "سبق إدخال هذا الإشعار الدائن.",
   "errors.order_state": "تغيرت حالة الطلب.",
   "errors.supplier_exists": "يوجد مورد بهذا الاسم.",
-  "errors.bill_date": "تاريخ الاستحقاق قبل تاريخ الفاتورة.",
+  "errors.bill_date": "تاريخ الفاتورة في المستقبل.",
   "errors.credit_empty": "أدخل المبلغ المقيد.",
   "errors.credit_too_much": "هذا أكثر مما تبقى في سطر الفاتورة.",
   "errors.nothing_received": "لم يُستلم أو يُرفض شيء.",

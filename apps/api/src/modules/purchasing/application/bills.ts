@@ -75,31 +75,13 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       ...totals,
     })
     .execute()
-  await ctx.tx
-    .insertInto('purchasing.billLine')
-    .values(
-      input.lines.map((l, position) => ({
-        id: ctx.newId(),
-        companyId: ctx.companyId,
-        billId: id,
-        account: l.account,
-        description: l.description,
-        ingredientId: l.account === 'stock' ? (l.ingredientId ?? null) : null,
-        qty: l.account === 'stock' ? (l.qty ?? null) : null,
-        netFils: l.netFils,
-        vatFils: l.vatFils,
-        claimVat: l.claimVat,
-        receiptLineId: l.receiptLineId ?? null,
-        position,
-      })),
-    )
-    .execute()
-
   const toReceive = input.receiveNow
     ? input.lines.filter((l) => l.account === 'stock' && !l.receiptLineId)
     : []
+  // Goods taken in with the bill count as billed, so they cannot be billed a second time.
+  const takenIn = new Map<(typeof toReceive)[number], string>()
   if (toReceive.length > 0) {
-    await receive(
+    const receipt = await receive(
       ctx,
       {
         supplierId: supplier.id,
@@ -116,7 +98,28 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       // The goods were put away before the paper arrived, so there is no temperature to take.
       { checkTemperature: false },
     )
+    for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')
   }
+  await ctx.tx
+    .insertInto('purchasing.billLine')
+    .values(
+      input.lines.map((l, position) => ({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        billId: id,
+        account: l.account,
+        description: l.description,
+        ingredientId: l.account === 'stock' ? (l.ingredientId ?? null) : null,
+        qty: l.account === 'stock' ? (l.qty ?? null) : null,
+        netFils: l.netFils,
+        vatFils: l.vatFils,
+        claimVat: l.claimVat,
+        receiptLineId: l.receiptLineId ?? takenIn.get(l) ?? null,
+        position,
+      })),
+    )
+    .execute()
+
   for (const line of input.lines) {
     const from = line.receiptLineId ? received.get(line.receiptLineId) : undefined
     if (!from || !line.qty) continue
