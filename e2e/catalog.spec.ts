@@ -196,6 +196,56 @@ test('a list from Excel is checked row by row before it is saved', async ({ page
   expect((await api(page.request, catalogApi.listItems)).map((i) => i.name)).toEqual(['Karak tea'])
 })
 
+// A one pixel PNG.
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test('a manager adds a picture, extras and a set menu, and changes the order of a section', async ({
+  page,
+}) => {
+  await signUp(page)
+  const made = await makeMenu(page)
+  await page.goto(`/menu/items/${made.other}`)
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'hammour.png', mimeType: 'image/png', buffer: PIXEL })
+  await expect(page.getByLabel('Where is it from?')).toBeVisible()
+
+  await page.getByText('Sizes, choices and extras').click()
+  await page.getByRole('button', { name: 'New group' }).click()
+  const group = page.getByRole('dialog')
+  await group.getByLabel('Name (English)').fill('Side dish')
+  await group.getByLabel('Name (Arabic)').fill('الطبق الجانبي')
+  await group.getByLabel('Option 1 (English)').fill('White rice')
+  await group.getByLabel('Option 1 (Arabic)').fill('أرز أبيض')
+  await group.getByRole('button', { name: 'Save group' }).click()
+  await expect(group).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+  await expect(page.getByTestId('phone-preview')).toContainText('White rice')
+
+  await page.goto('/menu/items/new')
+  await page.getByLabel('Name (English)').fill('Family meal')
+  await page.getByLabel('Price (AED)').fill('150')
+  await page.getByText('Set menu', { exact: true }).click()
+  await page.getByRole('button', { name: 'Add a step' }).click()
+  await page.getByLabel('Step 1 name (English)').fill('Main dish')
+  await page.getByLabel('Add a dish to step 1').selectOption({ label: 'Grilled hammour' })
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByRole('heading', { name: 'Family meal' })).toBeVisible()
+
+  await page.goto(`/menu/menus/${made.menuId}`)
+  await page.getByRole('button', { name: 'Move Grilled hammour up' }).click()
+  await expect
+    .poll(async () => {
+      const menu = await api(page.request, catalogApi.getMenu, { params: { id: made.menuId } })
+      return menu.sections[0]?.items[0]?.name
+    })
+    .toBe('Grilled hammour')
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`every menu screen is accessible and fits a phone (${lang})`, async ({ page }) => {
     test.slow()
