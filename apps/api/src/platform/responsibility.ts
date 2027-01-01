@@ -1,18 +1,23 @@
 import type { Ctx } from './context.ts'
-import type { Tx } from './db.ts'
+import { withSystem } from './db.ts'
 import type { Services } from './services.ts'
 
 /** True on a venue server that works together with a cloud. It is in charge of its own branch only. */
-export async function followsCloud(tx: Tx, services: Services): Promise<boolean> {
+export async function followsCloud(services: Services): Promise<boolean> {
   if (services.config.nodeKind !== 'venue') return false
-  const cloud = await tx
-    .selectFrom('platform.syncPeer')
-    .select('id')
-    .where('kind', '=', 'cloud')
-    .where('revokedAt', 'is', null)
-    .executeTakeFirst()
+  const cloud = await withSystem(services.db, (tx) =>
+    tx
+      .selectFrom('platform.syncPeer')
+      .select('id')
+      .where('kind', '=', 'cloud')
+      .where('revokedAt', 'is', null)
+      .executeTakeFirst(),
+  )
   return cloud !== undefined
 }
+
+/** For figures of the whole company that must be worked out in one place: the cloud, or a venue on its own. */
+export const runsCompanyWork = async (ctx: Ctx): Promise<boolean> => !(await followsCloud(ctx.services))
 
 /** Whether this server, and not another one, does the work of a branch. */
 export const isInCharge = (
@@ -28,5 +33,5 @@ export async function runsThisBranch(ctx: Ctx): Promise<boolean> {
     .select(['runMode', 'nodeId'])
     .where('id', '=', ctx.branch)
     .executeTakeFirst()
-  return branch !== undefined && isInCharge(branch, ctx.services, await followsCloud(ctx.tx, ctx.services))
+  return branch !== undefined && isInCharge(branch, ctx.services, await followsCloud(ctx.services))
 }

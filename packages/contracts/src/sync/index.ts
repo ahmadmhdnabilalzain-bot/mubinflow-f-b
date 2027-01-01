@@ -41,7 +41,8 @@ export const SyncConflict = z.object({
   /** Null when the record was not accepted at all. */
   kept: z.record(z.string(), z.unknown()).nullable(),
   dropped: z.record(z.string(), z.unknown()).nullable(),
-  reason: z.enum(['both_changed', 'other_branch']),
+  /** duplicate: the same thing exists here already, for example a person with this email. Stored once that is solved. */
+  reason: z.enum(['both_changed', 'other_branch', 'duplicate']),
   createdAt: IsoDateTime,
 })
 export type SyncConflict = z.infer<typeof SyncConflict>
@@ -56,16 +57,26 @@ export const CloudLink = z.object({
   lastSeenAt: IsoDateTime.nullable(),
   copied: z.object({ tables: z.int(), of: z.int() }).nullable(),
   lastError: z.string().nullable(),
+  isVenueServer: z.boolean(),
+  /** A venue server that holds no company yet, so it may be connected. */
+  canLink: z.boolean(),
+  /** The cloud it is connected to, or the one to suggest. */
+  cloudUrl: z.string().nullable(),
 })
 export type CloudLink = z.infer<typeof CloudLink>
 
 export const ConnectVenueInput = z.object({ name: z.string().trim().min(1).max(80) })
 export const LinkInput = z.object({
-  cloudUrl: z.url({ protocol: /^https?$/ }),
+  /** People leave out the https. */
+  cloudUrl: z
+    .string()
+    .trim()
+    .transform((v) => (v.includes('://') ? v : `https://${v}`))
+    .pipe(z.url({ protocol: /^https?$/, hostname: /^[a-z0-9.-]+$/i, error: 'not_an_address' })),
   code: z
     .string()
     .transform((v) => v.replace(/[\s-]/g, '').toUpperCase())
-    .pipe(z.string().length(10)),
+    .pipe(z.string().length(10, 'ten_letters')),
 })
 export const TakeBackInput = z.object({
   /** The venue computer is lost or broken. Sales it has not sent are gone, and a new invoice series starts. */
@@ -78,6 +89,7 @@ export const syncApi = {
     path: '/sync/servers',
     summary: 'Venue servers of this company and how they are doing',
     access: 'sync.manage',
+    only: 'cloud',
     response: z.array(VenueServer),
   }),
   connectVenue: endpoint({
@@ -85,6 +97,7 @@ export const syncApi = {
     path: '/sync/branches/:branchId/server',
     summary: 'Prepares a server for a branch and gives the code to type on it',
     access: 'sync.manage',
+    only: 'cloud',
     secret: true,
     params: z.object({ branchId: Id }),
     body: ConnectVenueInput,
@@ -95,6 +108,7 @@ export const syncApi = {
     path: '/sync/branches/:branchId/cloud',
     summary: 'Moves a branch back to the cloud',
     access: 'sync.manage',
+    only: 'cloud',
     params: z.object({ branchId: Id }),
     body: TakeBackInput,
     response: z.object({ ok: z.literal(true) }),
@@ -104,6 +118,7 @@ export const syncApi = {
     path: '/sync/conflicts',
     summary: 'Records changed in two places at once, with the version that was not kept',
     access: 'sync.manage',
+    only: 'cloud',
     response: z.array(SyncConflict),
   }),
   resolveConflict: endpoint({
@@ -111,6 +126,7 @@ export const syncApi = {
     path: '/sync/conflicts/:id/resolve',
     summary: 'Marks a conflict as looked at',
     access: 'sync.manage',
+    only: 'cloud',
     params: z.object({ id: Id }),
     response: z.object({ ok: z.literal(true) }),
   }),
@@ -145,6 +161,8 @@ export const ServerHello = z.object({
 export const PairRequest = ServerHello.extend({ code: z.string().length(10) })
 export const PairResponse = z.object({
   token: z.string(),
+  /** Opens what the company keeps encrypted. Only ever sent here, over the same protected line as the token. */
+  companyKey: z.string(),
   peerId: Id,
   cloudNodeId: Id,
   companyId: Id,

@@ -456,6 +456,16 @@ export interface PlatformCloudColumn {
   columnName: string
 }
 
+export interface PlatformCompanyKey {
+  id: string
+  companyId: string
+  sealed: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformCounter {
   id: string
   companyId: string
@@ -907,6 +917,7 @@ export interface DB {
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.cloudColumn': PlatformCloudColumn
+  'platform.companyKey': PlatformCompanyKey
   'platform.counter': PlatformCounter
   'platform.event': PlatformEvent
   'platform.eventDelivery': PlatformEventDelivery

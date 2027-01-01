@@ -25,6 +25,9 @@ const NOT_LINKED: CloudLink = {
   lastSeenAt: null,
   copied: null,
   lastError: null,
+  isVenueServer: false,
+  canLink: false,
+  cloudUrl: null,
 }
 
 export const syncModule: AppModule = {

@@ -6,6 +6,7 @@ import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
 import { AppError, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
 import { readSession, type SessionKind } from './session.ts'
 
@@ -148,6 +149,9 @@ export function createImplement(
         const session = await readSession(services.db, request, kind, now)
         if (!session?.companyId) throw unauthenticated()
         const { actor, companyId } = session
+        if (endpoint.only === 'cloud' && (await followsCloud(services))) {
+          throw new AppError(409, 'cloud_only', 'This is done in the cloud.')
+        }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply

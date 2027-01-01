@@ -3,6 +3,8 @@ import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import { type Actor, can } from './actor.ts'
+import { companyKey, keyedHash } from './company-key.ts'
+import { seal, unseal } from './crypto.ts'
 import { json, type Tx } from './db.ts'
 import { forbidden, invalid } from './errors.ts'
 import type { Services } from './services.ts'
@@ -84,6 +86,23 @@ export class Ctx {
 
   require(permission: Permission): void {
     if (!this.can(permission)) throw forbidden(permission)
+  }
+
+  /** Encrypts what nobody should read in the database, such as allergies or bank details. */
+  async seal(plain: string): Promise<string> {
+    return seal(plain, await companyKey(this.tx, this.services, this.companyId), this.companyId)
+  }
+
+  /** Reads what was encrypted with seal(), on any server of the company. */
+  async unseal(sealed: readonly string[]): Promise<string[]> {
+    if (sealed.length === 0) return []
+    const key = await companyKey(this.tx, this.services, this.companyId)
+    return sealed.map((text) => unseal(text, key, this.companyId))
+  }
+
+  /** For secrets that are only ever compared, such as gift card codes. The same on every server of the company. */
+  async keyedHash(text: string): Promise<string> {
+    return keyedHash(text, await companyKey(this.tx, this.services, this.companyId))
   }
 
   /** Announces something that happened. Handlers in other modules run after this transaction commits. */
@@ -186,14 +205,17 @@ export class Ctx {
     )
   }
 
-  /** The next number in a sequence without gaps, for the current branch. */
+  /**
+   * The next number in a sequence without gaps, for the current branch. Never for the whole company: the cloud and a
+   * venue server that cannot see each other would give out the same one.
+   */
   async nextNumber(name: string): Promise<number> {
     const row = await this.tx
       .insertInto('platform.counter')
       .values({
-        id: sql<string>`platform.stable_id(${this.companyId}::text, ${this.branchId}::text, ${name})`,
+        id: sql<string>`platform.stable_id(${this.companyId}::text, ${this.branch}::text, ${name})`,
         companyId: this.companyId,
-        branchId: this.branchId,
+        branchId: this.branch,
         name,
         value: 1,
       })

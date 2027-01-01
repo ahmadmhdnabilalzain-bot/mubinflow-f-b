@@ -157,6 +157,7 @@ export class Worker {
   /** Which companies and branches this server works for. A connected venue server leaves company-wide work to the cloud. */
   async #responsibilities(): Promise<{ companyId: string; branches: string[]; runsCompanyWork: boolean }[]> {
     const { db } = this.#services
+    const linked = await followsCloud(this.#services)
     return withSystem(db, async (tx) => {
       const companies = await tx
         .selectFrom('identity.company')
@@ -169,7 +170,6 @@ export class Worker {
         .where('deletedAt', 'is', null)
         .where('status', '<>', 'closed')
         .execute()
-      const linked = await followsCloud(tx, this.#services)
       return companies.map(({ id }) => ({
         companyId: id,
         branches: branches

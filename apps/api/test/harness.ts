@@ -243,6 +243,8 @@ export async function createTestApp(
       MF_LOG_LEVEL: process.env.MF_TEST_LOG ?? 'silent',
       MF_SCRYPT_COST: '1024',
       MF_PUBLIC_URL: options.publicUrl,
+      // Every server has its own secret.
+      MF_SECRET_KEY: randomBytes(32).toString('hex'),
     }),
     { clock },
   )

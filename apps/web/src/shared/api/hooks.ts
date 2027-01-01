@@ -29,15 +29,18 @@ export function useApi<E extends Endpoint>(
     enabled?: boolean
     live?: string[]
     keepPrevious?: boolean
+    /** Asks again after this many milliseconds. Only where live updates cannot reach, such as before sign-in. */
+    every?: number | undefined
   } = {},
 ): UseQueryResult<ResponseOf<E>, ApiError> {
-  const { params, query, enabled = true, live, keepPrevious } = options
+  const { params, query, enabled = true, live, keepPrevious, every } = options
   useLive(live ?? [], [endpoint])
   const result: UseQueryResult<unknown, ApiError> = useQuery<unknown, ApiError>({
     queryKey: keyOf(endpoint, { params, query }),
     queryFn: ({ signal }) => call(endpoint, { params, query, signal }),
     enabled,
     ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
+    ...(every ? { refetchInterval: every } : {}),
   })
   // call() returns ResponseOf<E>. TanStack cannot infer through a generic contract type.
   return result as UseQueryResult<ResponseOf<E>, ApiError>

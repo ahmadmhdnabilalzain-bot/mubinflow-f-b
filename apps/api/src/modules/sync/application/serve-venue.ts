@@ -10,6 +10,7 @@ import type {
 } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { companyKey } from '../../../platform/company-key.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashToken, newToken } from '../../../platform/crypto.ts'
 import { json, withSystem } from '../../../platform/db.ts'
@@ -17,6 +18,7 @@ import { AppError } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import { readMigrations } from '../../../platform/migrate.ts'
 import type { Services } from '../../../platform/services.ts'
+import { reserveSeries } from '../../tax/index.ts'
 import { applyChanges } from '../infrastructure/applier.ts'
 import { copyRows, readChanges, settledThrough } from '../infrastructure/change-log.ts'
 import { loadSyncTables, type SyncTables, splitOtherBranches } from '../infrastructure/tables.ts'
@@ -53,6 +55,12 @@ export async function venuePeer(services: Services, authorization: string | unde
   if (peer.revokedAt && peer.revokedAt <= services.clock.now().toISOString()) throw released()
   return { ...peer, branchId: peer.branchId, nodeId: peer.nodeId, state: peer.state }
 }
+
+/**
+ * What a replaced server has no say in any more: people and their rights, settings, and above all the numbers, which the
+ * cloud has gone on counting. Its late sales are welcome.
+ */
+const DECIDED_HERE = /^(identity\..*|platform\.(counter|setting)|tax\.number_series)$/
 
 /** A server that was replaced may be lost or stolen. It gets nothing any more. */
 export function mustServe(peer: VenuePeer): void {
@@ -100,13 +108,14 @@ export async function pair(
       .returning(['id', 'companyId', 'branchId'])
       .executeTakeFirst()
     if (!peer?.branchId) return null
+    const key = await companyKey(tx, services, peer.companyId)
     return tx
       .selectFrom('identity.branch as b')
       .innerJoin('identity.company as c', 'c.id', 'b.companyId')
       .select(['b.id as branchId', 'b.name as branchName', 'c.id as companyId', 'c.name as companyName'])
       .where('b.id', '=', peer.branchId)
       .executeTakeFirstOrThrow()
-      .then((about) => ({ ...about, peerId: peer.id }))
+      .then((about) => ({ ...about, peerId: peer.id, companyKey: key.toString('base64url') }))
   })
   if (!found) throw refused('wrong_code', 'This code is not right or has expired')
   return { ...found, token, cloudNodeId: services.nodeId }
@@ -155,7 +164,8 @@ export async function pull(
   after: number,
 ): Promise<z.input<typeof PullPage>> {
   const through = await settledThrough(services.db, peer.companyId)
-  return asPeer(services, peer, async ({ tx, now }) => {
+  return asPeer(services, peer, async (ctx) => {
+    const { tx, now } = ctx
     await tx
       .updateTable('platform.syncPeer')
       .set({ ackedPosition: after, lastSeenAt: now.toISOString() })
@@ -164,6 +174,8 @@ export async function pull(
     if (peer.state === 'replaced' || through === null) {
       return { changes: [], position: after, more: false, state: peer.state }
     }
+    // Something may have been solved here since, such as an email address that existed twice.
+    await applyChanges(ctx, peer, [])
     const to = { kind: 'venue', node: peer.nodeId, branchId: peer.branchId } as const
     return { ...(await readChanges(tx, tables, { after, through }, to)), state: peer.state }
   })
@@ -187,11 +199,8 @@ export async function push(
       return { position: row.receivedPosition, files: [] }
     }
     const acked = request.received ?? row.ackedPosition
-    // Late sales are welcome, changes to people and their rights are not.
     const allowed =
-      peer.state === 'replaced'
-        ? request.changes.filter((c) => !c.table.startsWith('identity.'))
-        : request.changes
+      peer.state === 'replaced' ? request.changes.filter((c) => !DECIDED_HERE.test(c.table)) : request.changes
     const { own, foreign } = await splitOtherBranches(ctx.tx, tables, allowed, peer.branchId)
     if (foreign.length > 0) await setAside(ctx, peer, foreign)
     const { applied } = await applyChanges(ctx, peer, own, { unsentAfter: acked })
@@ -259,6 +268,7 @@ export async function goLive(services: Services, peer: VenuePeer): Promise<{ rea
       .executeTakeFirstOrThrow()
     if (now.state === 'live' && !now.revokedAt) return // The answer to an earlier call got lost.
     if (now.state !== 'copying' || now.revokedAt) throw released()
+    await reserveSeries(ctx, peer.branchId)
     await ctx.tx
       .updateTable('identity.branch')
       .set({ runMode: 'venue', nodeId: peer.nodeId })
