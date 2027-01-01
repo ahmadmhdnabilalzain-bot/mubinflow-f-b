@@ -35,3 +35,17 @@ export async function runsThisBranch(ctx: Ctx): Promise<boolean> {
     .executeTakeFirst()
   return branch !== undefined && isInCharge(branch, ctx.services, await followsCloud(ctx.services))
 }
+
+/**
+ * The branches whose work this server does. For handlers that change records of every branch, such as forgetting a guest:
+ * only the server in charge of a branch may change that branch's records.
+ */
+export async function branchesRunHere(ctx: Ctx): Promise<string[]> {
+  const linked = await followsCloud(ctx.services)
+  const branches = await ctx.tx
+    .selectFrom('identity.branch')
+    .select(['id', 'runMode', 'nodeId'])
+    .where('deletedAt', 'is', null)
+    .execute()
+  return branches.filter((b) => isInCharge(b, ctx.services, linked)).map((b) => b.id)
+}
