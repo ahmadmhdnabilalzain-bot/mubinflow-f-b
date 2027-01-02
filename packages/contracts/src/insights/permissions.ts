@@ -37,6 +37,4 @@ export const insightsPermissions = {
     ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد الفاتورة وفتح الدرج والخصومات المتكررة',
     roles: ['manager'],
   },
-    roles: ['manager'],
-  },
 } satisfies PermissionDefs
