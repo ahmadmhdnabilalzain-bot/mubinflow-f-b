@@ -783,3 +783,27 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`cash taken to the bank waits for its slip until it is confirmed (${lang})`, async ({ page }) => {
+    const { branchId } = (await venue(page)).company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.drawer, {
+      body: { kind: 'bank_deposit', amountFils: 5_000, reason: 'Night safe' },
+      branchId,
+    })
+    const ar = lang === 'ar'
+    if (ar) await useArabic(page)
+    await page.goto('/money/shifts')
+    await expect(page.getByText(ar ? 'بانتظار القسيمة' : 'Waiting for the slip')).toBeVisible()
+    await button(page, ar ? 'تأكيد بالقسيمة' : 'Confirm with the slip').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(ar ? 'رقم قسيمة البنك' : 'Number on the bank slip').fill('SL-204')
+    await dialog.getByRole('button', { name: ar ? 'تأكيد بالقسيمة' : 'Confirm with the slip' }).click()
+    await expect(page.getByText(ar ? 'وصل إلى البنك' : 'At the bank')).toBeVisible()
+    await expectGoodPage(page)
+  })
+}

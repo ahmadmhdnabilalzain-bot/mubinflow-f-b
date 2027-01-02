@@ -148,7 +148,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5.6 | M | X and Z reports; business day past midnight | done | pos/shift, console/money-shifts; till.test 203, 274; o.test 101 | Cashier needs manager approval for the X report |
 | 7.5.7 | M | No-sale drawer log | done | pos/shift; test/cash-to-drawer.test "follows a cash sale to the opened drawer and the printed receipt"; e2e payments (no sale) | Drawer opens and is logged. Never on real hardware |
 | 7.5.8 | M | Immutable audit log | done | platform.refuse_change trigger; console/activity; identity.test.ts 206 | |
-| 7.5.9 | S | Bank deposit tracking, petty cash | partly | drawer "Take to bank"; petty cash expenses (ledger/two-servers.test.ts ~70) | No test of the till bank deposit; no slip or confirmation follow-up |
+| 7.5.9 | S | Bank deposit tracking, petty cash | done | drawer "Take to bank" books the bank (till.test); each deposit waits for its slip on /money/shifts, with number and picture (till.test "waits for the bank slip"; e2e/payments "waits for its slip"); petty cash as expenses (ledger/two-servers.test.ts) | Not matched against the bank statement by itself |
 | 7.5.10 | S | Report access by date range and branch | partly | roles per branch; identity.test.ts 103 | No date-range limit |
 | 7.5.11 | D | Fraud signals | done | console/home "attention"; alert rules for void after bill, high voids, reprints and many discounts by one person in a day; insights/alerts.test.ts "fraud signals on bills", and the void rules there; e2e/insights.spec.ts | Rules with fixed figures, not learned patterns |
 
