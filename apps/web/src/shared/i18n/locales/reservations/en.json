@@ -563,7 +563,10 @@
   "errors.code_too_often": "Several codes were sent already. Try again later.",
   "errors.codes_unavailable": "We cannot send messages yet. Please call us.",
   "errors.phone_invalid": "This is not a phone number.",
-<<<<<<< HEAD
+  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
+  "refund.sending": "{amount} is on its way back to you.",
+  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
+  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
   "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
   "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm.",
   "request.sent": "Your request is sent",
@@ -594,12 +597,4 @@
   "errors.not_today": "This booking is for another day.",
   "errors.has_order": "Something was ordered at this table already.",
   "audit.unseat": "Took back a seating"
-=======
-  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
-  "refund.sending": "{amount} is on its way back to you.",
-  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
-  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
-  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
-  "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm."
->>>>>>> origin/claude/stage-5
 }
