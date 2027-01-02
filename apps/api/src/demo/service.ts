@@ -94,7 +94,9 @@ async function takeOrder(
     if (!(error instanceof ApiError) || error.code !== 'allergy') throw error
     const unsafe = new Set((error.details as { lines: { index: number }[] }).lines.map((l) => l.index))
     const safe = lines.filter((_, i) => !unsafe.has(i))
-    await send(safe.length > 0 ? safe : lines.map((l) => ({ ...l, confirmAllergy: true })))
+    await withId(client, orderId, () =>
+      send(safe.length > 0 ? safe : lines.map((l) => ({ ...l, confirmAllergy: true }))),
+    )
   }
 }
 

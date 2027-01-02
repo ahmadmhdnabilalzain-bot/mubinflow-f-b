@@ -641,6 +641,7 @@ export async function repeatLastVisit(ctx: Ctx, order: OrderRow, confirmAllergy:
         .selectFrom('ordering.guestOrder as o')
         .innerJoin('ordering.orderLine as l', 'l.orderId', 'o.id')
         .select('o.id')
+        .where('o.branchId', '=', ctx.branch)
         .where('o.guestId', '=', order.guestId)
         .where('o.id', '!=', order.id)
         .where('l.state', '=', 'sent')

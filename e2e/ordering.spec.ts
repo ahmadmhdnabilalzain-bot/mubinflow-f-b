@@ -284,6 +284,13 @@ test('a beer at the counter waits for an ID', async ({ page }) => {
   const idCheck = page.getByRole('dialog', { name: 'Check the ID' })
   await idCheck.getByRole('button', { name: 'GCC ID card' }).click()
   await expect(page).toHaveURL(/\/pos\/pay\//)
+
+  // One held for later is asked for before it is put aside: it may be paid without being sent again.
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Mojito').click()
+  await page.getByRole('button', { name: 'Hold for later' }).click()
+  await idCheck.getByRole('button', { name: 'Passport' }).click()
+  await expect(page.getByText(/Held as order \d+/).first()).toBeVisible()
 })
 
 test('portions left show, and held courses are fired and rushed from the order', async ({ page }) => {

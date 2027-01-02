@@ -22,7 +22,7 @@ import {
   toRequest,
   useBasket,
 } from '@/features/ordering/basket.ts'
-import { useIdQuestion } from '@/features/ordering/id-question.tsx'
+import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -124,10 +124,14 @@ function Counter({ menu }: { menu: SellableMenu }) {
         ...path,
         body: { lines: basket.lines.map(toRequest), send: false },
       })
-      basket.clear()
-      remember(null)
-      setGuest(null)
-      toast('done', t('counter.held', { number: order.number }))
+      const done = () => {
+        basket.clear()
+        remember(null)
+        setGuest(null)
+        toast('done', t('counter.held', { number: order.number }))
+      }
+      // A held sale may be paid without being sent again, so the ID is asked for now.
+      id.ensure(ageAsked(basket.lines, items), done, order.id)
     } catch (error) {
       toast('error', errorText(error))
     } finally {

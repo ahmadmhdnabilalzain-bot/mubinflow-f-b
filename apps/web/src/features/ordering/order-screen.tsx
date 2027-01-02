@@ -87,7 +87,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
 
   const id = useIdQuestion(order)
-  const put = (next: BasketLine) => id.ensure(ageAsked(next, items), () => setLast(basket.add(next)))
+  const put = (next: BasketLine) => id.ensure(ageAsked([next], items), () => setLast(basket.add(next)))
   /** Adds at once, unless the guest is allergic to something in it. */
   const addChecked = (item: SellableItem, next: BasketLine) => {
     const found = conflictsOf(next, items, allergies)
@@ -481,7 +481,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           onClose={() => setSheet(null)}
           onSave={(next) => {
             if (sheet.isNew) put(next)
-            else id.ensure(ageAsked(next, items), () => basket.replace(sheet.key, next))
+            else id.ensure(ageAsked([next], items), () => basket.replace(sheet.key, next))
             setSheet(null)
           }}
           onRemove={

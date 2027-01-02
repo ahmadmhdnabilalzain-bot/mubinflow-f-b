@@ -12,9 +12,12 @@ export interface AgeAsked {
 
 const DOCUMENTS = ['emirates_id', 'passport', 'driving_licence', 'gcc_id'] as const
 
-/** The highest age anything in a tapped line asks for, a set menu's dishes included. */
-export function ageAsked(line: BasketLine, items: ReadonlyMap<string, SellableItem>): AgeAsked | null {
-  const dishes = [line.menuItemId, ...(line.choices ?? []).map((c) => c.menuItemId)]
+/** The highest age anything tapped asks for, a set menu's dishes included. */
+export function ageAsked(
+  lines: readonly BasketLine[],
+  items: ReadonlyMap<string, SellableItem>,
+): AgeAsked | null {
+  const dishes = lines.flatMap((line) => [line.menuItemId, ...(line.choices ?? []).map((c) => c.menuItemId)])
   const asked = dishes.flatMap((id) => {
     const item = items.get(id)
     return item?.minAge ? [{ kind: item.type === 'shisha' ? 'shisha' : 'alcohol', minAge: item.minAge }] : []
@@ -37,15 +40,19 @@ export function useIdQuestion(order: Pick<Order, 'id' | 'idCheckedAge'> | null) 
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const [question, setQuestion] = useState<(AgeAsked & { orderId: string; after: () => void }) | null>(null)
-  // The order on screen lags behind the answer by a moment.
-  const checked = useRef(0)
+  // The order on screen lags behind the answer by a moment. Kept per order: the counter serves many.
+  const checked = useRef(new Map<string, number>())
   const answer = useAction(orderingApi.idCheck, { refreshes: [orderingApi.order] })
 
-  const ensure = (asked: AgeAsked | null, then: () => void) => {
-    if (!order || !asked || Math.max(order.idCheckedAge ?? 0, checked.current) >= asked.minAge) then()
-    else setQuestion({ ...asked, orderId: order.id, after: then })
+  /** The counter makes its order only when it needs one, and names it here. */
+  const ensure = (asked: AgeAsked | null, then: () => void, orderId = order?.id) => {
+    const known = Math.max(
+      orderId === order?.id ? (order?.idCheckedAge ?? 0) : 0,
+      orderId ? (checked.current.get(orderId) ?? 0) : 0,
+    )
+    if (!orderId || !asked || known >= asked.minAge) then()
+    else setQuestion({ ...asked, orderId, after: then })
   }
-  /** The counter makes its order only when money is asked for, and names it here. */
   const ask = (error: unknown, retry: () => void, orderId = order?.id): boolean => {
     const asked = idAsked(error)
     if (asked && orderId) setQuestion({ ...asked, orderId, after: retry })
@@ -64,7 +71,7 @@ export function useIdQuestion(order: Pick<Order, 'id' | 'idCheckedAge'> | null) 
         onSuccess: () => {
           setQuestion(null)
           if (!passed) return
-          checked.current = Math.max(checked.current, minAge)
+          checked.current.set(orderId, Math.max(checked.current.get(orderId) ?? 0, minAge))
           after()
         },
         onError: (e) => toast('error', errorText(e)),
