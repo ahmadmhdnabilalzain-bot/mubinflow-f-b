@@ -1,4 +1,4 @@
-import type { BodyOf, GuestBill, phoneOrderApi } from '@mubinflow/contracts'
+import type { BodyOf, FairSplit, fairSplitApi, GuestBill, phoneOrderApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { AppError, conflict, notFound } from '../../../../platform/errors.ts'
 import type { PublicCtx } from '../../../../platform/http.ts'
@@ -12,6 +12,7 @@ import {
   startOnlinePayment,
 } from '../../../payments/index.ts'
 import { VISIT_HOURS } from '../../domain/guest.ts'
+import { dueOf, fairSplit, saveFairSplit, whoseShare } from '../fair-split.ts'
 import { assertInCharge, loadState, lockOpenOrder, sumTotals, visibleChecksOf } from '../state.ts'
 import { guestBrand, lookOf } from './brand.ts'
 import { isCheckPayToken, linkToken, withCheckPayLink, withLink } from './links.ts'
@@ -169,9 +170,14 @@ export async function payOpenedBill(
   )
   if (!check) throw conflict('nothing_to_pay', 'There is nothing to pay')
   // Only the code of one bill lets a share be paid: an order waiting for its money starts when all of it is paid.
-  const share = checkId && !found.payBy ? input.amountFils : undefined
+  const person = checkId && !found.payBy ? input.personId : undefined
+  const share = person
+    ? await dueOf(ctx, check.row.id, person)
+    : checkId && !found.payBy
+      ? input.amountFils
+      : undefined
   const amountFils = Math.min(share ?? check.openFils, check.openFils)
-  return startOnlinePayment(ctx, {
+  const started = await startOnlinePayment(ctx, {
     purpose: 'check',
     checkId: check.row.id,
     // Two phones at one table are two payers: one must not close the other's payment page.
@@ -183,6 +189,23 @@ export async function payOpenedBill(
     ...(input.provider ? { provider: input.provider } : {}),
     ...(input.phone ? { phone: input.phone } : {}),
   })
+  if (person) await whoseShare(ctx, check.row.id, { personId: person, paymentId: started.paymentId })
+  return started
+}
+
+/** The fair split of the opened bill: only of a bill's own code, which is where a share can be paid. */
+export function openedSplit(ctx: Ctx): Promise<FairSplit> {
+  return fairSplit(ctx, openedCheck(ctx))
+}
+
+export function saveOpenedSplit(ctx: Ctx, plan: BodyOf<typeof fairSplitApi.guestSave>): Promise<FairSplit> {
+  return saveFairSplit(ctx, openedCheck(ctx), plan)
+}
+
+function openedCheck(ctx: Ctx): string {
+  const { checkId } = billSession(ctx)
+  if (!checkId) throw notFound('Bill')
+  return checkId
 }
 
 /** Coming back from the payment page proves nothing, so the payment company is asked. */

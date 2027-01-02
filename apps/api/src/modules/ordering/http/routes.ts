@@ -1,4 +1,4 @@
-import { orderingApi, returnsApi } from '@mubinflow/contracts'
+import { fairSplitApi, orderingApi, returnsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
@@ -6,6 +6,7 @@ import { bill, closeFree, printBill, setBuyer, split } from '../application/chec
 import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { spendPerGuest } from '../application/export.ts'
+import { fairSplit, saveFairSplit, whoseShare } from '../application/fair-split.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
 import { answerIdCheck } from '../application/id-check.ts'
@@ -198,6 +199,12 @@ export function orderingRoutes(implement: Implement): void {
     payUrl: (await payQr(ctx, params.id)).url,
   }))
   implement(api.payQr, (ctx, { params }) => payQr(ctx, params.id))
+  implement(fairSplitApi.read, (ctx, { params }) => fairSplit(ctx, params.id))
+  implement(fairSplitApi.save, (ctx, { params, body }) => saveFairSplit(ctx, params.id, body))
+  implement(fairSplitApi.whose, async (ctx, { params, body }) => {
+    await whoseShare(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.setBuyer, async (ctx, { params, body }) =>
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
