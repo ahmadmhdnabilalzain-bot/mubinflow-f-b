@@ -17,6 +17,7 @@ export default function DevicePage() {
   if (staff.isPending) return <Loading />
   // The screen that faces the guest has nobody signing in on it.
   if (staff.data && rememberedDevice() === 'customer_display') return <Navigate to="/display" replace />
+  if (staff.data && rememberedDevice() === 'menu_board') return <Navigate to="/menu-board" replace />
   return (
     <>
       {staff.data ? (
