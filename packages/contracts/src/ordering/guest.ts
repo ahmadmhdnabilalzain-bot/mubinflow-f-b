@@ -1,8 +1,9 @@
+import { GUIDE_CURRENCIES } from '@mubinflow/core'
 import { z } from 'zod'
 import { MenuStyle } from '../catalog/manage.ts'
 import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
+import { GuestBrand, Id, IdParams, IsoDate, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
 import { InvoiceTotals, ReceiptDocument } from '../tax/index.ts'
 
@@ -27,7 +28,24 @@ export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
+export const GuideCurrencyCode = z.enum(GUIDE_CURRENCIES)
+
+/** Prices shown beside the dirhams for tourists, as a guide. The owner types the rates and says where from. */
+export const GuidePrices = z.object({
+  on: z.boolean(),
+  /** Where the typed rates come from, such as a bank's published list, and the day they are of. */
+  source: z.string().trim().max(120).nullable(),
+  asOf: IsoDate.nullable(),
+  /** rateMicros: what one unit is worth in dirhams, in millionths. */
+  rates: z
+    .array(z.object({ code: GuideCurrencyCode, rateMicros: z.int().min(1_000).max(100_000_000) }))
+    .max(GUIDE_CURRENCIES.length)
+    .refine((list) => new Set(list.map((c) => c.code)).size === list.length, 'Each currency once'),
+})
+export type GuidePrices = z.infer<typeof GuidePrices>
+
 export const GuestSettings = z.object({
+  guidePrices: GuidePrices.default({ on: false, source: null, asOf: null, rates: [] }),
   tableCheck: GuestTableCheck.default('none'),
   defaultMode: GuestMode.default('order'),
   /** Areas that differ from the default. */
@@ -276,6 +294,10 @@ export const GuestMenu = z.object({
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),
+  /** Currencies a price may also be shown in, each with where its rate is from. */
+  guide: z
+    .array(z.object({ code: GuideCurrencyCode, rateMicros: z.int(), source: z.string(), asOf: IsoDate }))
+    .optional(),
   /** The daily energy figures to quote when dishes show calories. */
   dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullish(),
 })

@@ -34,6 +34,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { AreaShape } from './area-shape.tsx'
+import { GuidePriceFields } from './guide-prices.tsx'
 
 const MODES: GuestMode[] = ['look', 'order', 'pay', 'pay_only']
 const CHECKS: GuestTableCheck[] = ['none', 'first_order', 'staff_opens', 'daily_code']
@@ -195,6 +196,10 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           label={t('guests.kiosk_pay_first')}
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
+        />
+        <GuidePriceFields
+          value={form.guidePrices}
+          onChange={(guidePrices) => setForm({ ...form, guidePrices })}
         />
         <TextField
           label={t('guests.venue_url')}

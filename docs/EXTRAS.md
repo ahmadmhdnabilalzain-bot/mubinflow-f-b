@@ -112,7 +112,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | done (claude/x-guest): from the table, seen only by managers |
 | E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
-| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |
+| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | done (claude/x-guest): dollars at the peg, other rates typed with source and date |
 | E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | idea |
 | E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
 

@@ -308,3 +308,37 @@ test('large letters stay on the phone, and the menu and a dish are read aloud', 
   await expectGoodPage(guest.page)
   expect(guest.errors).toEqual([])
 })
+
+test('a tourist sees a guide price in their own currency, with where the rate is from', async ({
+  page,
+  browser,
+}) => {
+  const { tables, address } = await venue(page)
+  await page.goto('/settings/guest-ordering')
+  await page.getByLabel('Show tourists a guide price in their own currency').check()
+  await page.getByLabel('Where the rates are from').fill('Central Bank list')
+  await page.getByLabel('Date of the rates').fill(new Date().toISOString().slice(0, 10))
+  await page.getByLabel('Dirhams for 1 EUR').fill('4.00')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save' }).first().click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+
+  const guest = await phone(browser)
+  await guest.page.goto(address(tables.T1))
+  await guest.page.getByLabel('Show prices also in').selectOption('EUR')
+  await expect(guest.page.getByTestId('guide-note')).toContainText(/Central Bank list/)
+  await expect(dish(guest.page, 'Margherita')).toContainText(/≈\s€11\.25/)
+  await expectGoodPage(guest.page)
+  await dish(guest.page, 'Margherita').click()
+  await expect(dialog(guest.page).getByTestId('guide-amount')).toContainText(/€11\.25/)
+  // The button, and so the bill, stays in dirhams.
+  await expect(dialog(guest.page).getByRole('button', { name: /^Add/ })).toHaveText(/AED\s45\.00/)
+  await expectGoodPage(guest.page)
+
+  const arabic = await phone(browser, true)
+  await arabic.page.goto(address(tables.T2))
+  await arabic.page.getByLabel('اعرض الأسعار أيضاً بعملة').selectOption('USD')
+  await expect(arabic.page.getByTestId('guide-note')).toContainText('للاسترشاد فقط')
+  await expectGoodPage(arabic.page)
+  expect([...guest.errors, ...arabic.errors]).toEqual([])
+})

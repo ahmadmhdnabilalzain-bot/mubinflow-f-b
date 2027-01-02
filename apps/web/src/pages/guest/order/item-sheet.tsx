@@ -3,6 +3,7 @@ import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
 import { built, contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
+import { useGuide } from './guide.tsx'
 import { picture } from './menu.tsx'
 import { ReadAloud } from './read-aloud.tsx'
 import { hasUsualSpice, rememberSpice, withSpice } from './spice.ts'
@@ -171,6 +172,7 @@ export function ItemSheet({
   onClose: () => void
 }) {
   const x = useText()
+  const approx = useGuide()
   const items = new Map(menu.items.map((i) => [i.id, i]))
   const [picked, setPicked] = useState<Picked>(() => withSpice(item, defaults(item)))
   const least = item.soldBy === 'portion' ? (item.minQty ?? 1) : 1
@@ -241,6 +243,11 @@ export function ItemSheet({
       footer={
         orderable ? (
           <div className="grid gap-2">
+            {approx(unitPrice(menu, input) * qty) && (
+              <p className="text-center text-sm text-ink-soft" data-testid="guide-amount">
+                <bdi className="num">{approx(unitPrice(menu, input) * qty)}</bdi> · {x.t('guide.short')}
+              </p>
+            )}
             {conflicts.length > 0 && (
               <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
                 <input

@@ -1,10 +1,11 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
-import { DAILY_KCAL } from '@mubinflow/uae-rules'
+import { guideRateFresh, localDate } from '@mubinflow/core'
+import { DAILY_KCAL, USD_PEG } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
 import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
 import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
-import { visitData } from './visit.ts'
+import { guestSettings, visitData } from './visit.ts'
 
 export const CHANNEL_OF = { table: 'table_qr', shop: 'web', kiosk: 'kiosk' } as const satisfies Record<
   GuestPlace,
@@ -96,7 +97,9 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
     ...sections.map((s) => s.id),
     ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
   ])
+  const guide = await guideRates(ctx)
   return {
+    ...(guide.length > 0 ? { guide } : {}),
     style: await menuStyle(ctx),
     sections,
     items,
@@ -114,4 +117,15 @@ function known(item: SellableItem): boolean {
     item.allergensConfirmed &&
     groups.every((g) => g.kind === 'size' || g.kind === 'remove' || g.allergensChecked)
   )
+}
+
+/** Dollars at the official peg; other currencies as the venue typed them, while they are recent and say where from. */
+async function guideRates(ctx: Ctx): Promise<NonNullable<GuestMenu['guide']>> {
+  const { on, source, asOf, rates } = (await guestSettings(ctx)).guidePrices
+  if (!on) return []
+  const typed = source && asOf && guideRateFresh(asOf, localDate(ctx.now)) ? rates : []
+  return [
+    { code: 'USD', rateMicros: USD_PEG.aedMicrosPerUsd, source: USD_PEG.source, asOf: USD_PEG.validFrom },
+    ...typed.flatMap((r) => (r.code === 'USD' ? [] : [{ ...r, source: source ?? '', asOf: asOf ?? '' }])),
+  ]
 }
