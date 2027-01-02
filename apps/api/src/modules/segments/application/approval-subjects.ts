@@ -1,7 +1,8 @@
 /** What a manager is asked about, read from this module's own records. */
-import { canteenApi, hotelApi } from '@mubinflow/contracts'
+import { canteenApi, containersApi, hotelApi } from '@mubinflow/contracts'
 import { describeApproval } from '../../identity/index.ts'
 import { checkStake } from '../../ordering/index.ts'
+import { heldFor } from './containers.ts'
 
 export function describeSegmentsApprovals(): void {
   describeApproval(hotelApi.chargeRoom, async (_ctx, { body }) => ({
@@ -20,4 +21,6 @@ export function describeSegmentsApprovals(): void {
       .executeTakeFirst()
     return account ? { name: account.name, amountFils: body.amountFils } : null
   })
+  // The deposit that would be handed back, and from whom the containers come.
+  describeApproval(containersApi.takeBack, async (ctx, { params }) => heldFor(ctx, params.id))
 }

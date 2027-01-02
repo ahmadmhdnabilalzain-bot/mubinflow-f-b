@@ -1,5 +1,5 @@
 import type { Ticket } from '@mubinflow/contracts'
-import { BookOpen, Check, TriangleAlert, Zap } from 'lucide-react'
+import { BookOpen, Check, Repeat, TriangleAlert, Zap } from 'lucide-react'
 import {
   minutesSince,
   useDueText,
@@ -9,6 +9,7 @@ import {
   useQtyText,
 } from '@/entities/order'
 import { useLocalName, useOtherName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 
 /** One ticket on the kitchen screen, readable at arm's length. The whole bottom button moves it on. */
@@ -34,6 +35,7 @@ export function TicketCard({
   const localName = useLocalName()
   const words = useFoodWords()
   const dueText = useDueText()
+  const format = useFormat()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
   const otherName = useOtherName()
@@ -90,7 +92,13 @@ export function TicketCard({
               {ticket.car && ` · ${ticket.car}`}
             </p>
           )}
-          {ticket.dueAt && <p className="font-semibold">{dueText(ticket.dueAt)}</p>}
+          {ticket.dueAt && (
+            <p className="font-semibold">
+              {ticket.atMaghrib
+                ? t('iftar.ticket', { time: format.time(ticket.dueAt) })
+                : dueText(ticket.dueAt)}
+            </p>
+          )}
         </div>
         <div className="text-end">
           {ticket.firedAt ? (
@@ -109,7 +117,14 @@ export function TicketCard({
           {t('practice.ticket')}
         </p>
       )}
-      {ticket.rush && (
+      {ticket.again && (
+        <p className="flex items-center gap-2 border-s-8 border-warn bg-warn-soft px-3 py-2 text-xl font-bold">
+          <Repeat className="size-6" aria-hidden />
+          {t('kds.again')}
+        </p>
+      )}
+      {ticket.forChildren && <p className="bg-warn-soft px-3 py-1 text-xl font-bold">{t('kds.children')}</p>}
+      {ticket.rush && !ticket.again && !ticket.forChildren && (
         <p className="flex items-center gap-2 bg-warn-soft px-3 py-1 font-semibold">
           <Zap className="size-5" aria-hidden />
           {t('kds.rush')}

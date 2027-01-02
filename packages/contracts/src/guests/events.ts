@@ -11,6 +11,13 @@ export const guestsEvents = {
   'guests.erased': z.object({ guestId: Id }),
   /** Well past their own usual rhythm. */
   'guests.slipping': z.object({ guestId: Id, daysSince: z.int(), usualDays: z.int() }),
+  /** One question to a guest, for the inbox to send. `link` opens the page where they answer it. */
+  'guests.question_for_guest': z.object({
+    guestId: Id,
+    kind: z.enum(['complaint_followup', 'why_left']),
+    link: z.string(),
+    key: z.string(),
+  }),
   /** A person approved the answer to a public review. */
   'guests.review_reply_approved': z.object({ feedbackId: Id }),
   'guests.points_changed': z.object({ guestId: Id, points: z.int(), valueFils: z.int() }),

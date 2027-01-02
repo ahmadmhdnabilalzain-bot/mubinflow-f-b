@@ -14,6 +14,7 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { useArmed } from '@/shared/lib/use-armed.ts'
 import {
   Button,
   CheckboxField,
@@ -53,6 +54,8 @@ export default function ShiftPage() {
               ) : (
                 <Start
                   till={data}
+                  // It appears where "Close shift" was just pressed.
+                  justClosed={closed !== null}
                   onStarted={() => {
                     setClosed(null)
                     // Somebody who came to take cash for a bill goes back to it.
@@ -90,7 +93,8 @@ function Closed({ shift }: { shift: ShiftSummary }) {
   )
 }
 
-function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
+function Start({ till, justClosed, onStarted }: { till: Till; justClosed: boolean; onStarted: () => void }) {
+  const armed = useArmed(justClosed)
   const t = useT('payments')
   const format = useFormat()
   const toast = useToast()
@@ -139,7 +143,7 @@ function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
       {known && (
         <p className="text-sm text-ink-soft">{t('shift.left', { amount: format.money(known.leftFils) })}</p>
       )}
-      <Button type="submit" size="lg" busy={open.isPending} disabled={!drawer.trim()}>
+      <Button type="submit" size="lg" busy={open.isPending} disabled={!armed || !drawer.trim()}>
         {t('till.open_shift')}
       </Button>
     </form>

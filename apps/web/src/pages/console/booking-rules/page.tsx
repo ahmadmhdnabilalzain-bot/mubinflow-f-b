@@ -224,6 +224,26 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
               value={rules.graceMinutes}
               onChange={(n) => set({ graceMinutes: n ?? 0 })}
             />
+            <SelectField
+              label={t('rules.cut_off')}
+              hint={t('rules.cut_off_hint')}
+              value={rules.whenCutOff}
+              onChange={(e) => set({ whenCutOff: e.target.value as 'request' | 'confirm' })}
+              options={(['request', 'confirm'] as const).map((value) => ({
+                value,
+                label: t(`rules.cut_off.${value}`),
+              }))}
+            />
+            <NumberField
+              label={t('rules.cut_off_after')}
+              value={rules.cutOffMinutes}
+              onChange={(n) => set({ cutOffMinutes: Math.max(2, n ?? 10) })}
+            />
+            <NumberField
+              label={t('rules.answer_minutes')}
+              value={rules.answerMinutes}
+              onChange={(n) => set({ answerMinutes: Math.max(5, n ?? 15) })}
+            />
           </div>
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">{t('rules.stays')}</legend>

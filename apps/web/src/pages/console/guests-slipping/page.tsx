@@ -1,4 +1,11 @@
-import { guestsApi, type RhythmSettings, type SlippingGuest } from '@mubinflow/contracts'
+import {
+  complaintsApi,
+  guestsApi,
+  type RhythmSettings,
+  type SlippingGuest,
+  WHY_REASONS,
+  type WhyReason,
+} from '@mubinflow/contracts'
 import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -87,6 +94,7 @@ export default function SlippingPage() {
           <Stat label={t('slipping.came_back')} value={list.data.returned} />
         </div>
       )}
+      <WhyLeft />
       <Tabs
         value={show}
         onChange={(key) => setShow(key as 'open' | 'returned')}
@@ -136,6 +144,15 @@ function Missing({ guest }: { guest: SlippingGuest }) {
             {t(`slipping.suggestion.${guest.suggestion}`)}
           </p>
         )}
+        {guest.why && (
+          <p className="text-sm font-medium">
+            {t('why.said', { reason: t(`why.${guest.why}`) })}
+            {guest.whyComment && <bdi> “{guest.whyComment}”</bdi>}
+          </p>
+        )}
+        {!guest.why && guest.askedAt && (
+          <p className="text-sm text-ink-soft">{t('why.asked', { day: format.date(guest.askedAt) })}</p>
+        )}
         {guest.action && (
           <p className="text-sm">
             {t('slipping.done_by', {
@@ -147,10 +164,11 @@ function Missing({ guest }: { guest: SlippingGuest }) {
         )}
       </div>
       {!guest.returnedOn && (
-        <div className="self-center print:hidden">
+        <div className="flex flex-wrap items-center gap-2 self-center print:hidden">
           <Button variant={guest.action ? 'secondary' : 'primary'} onClick={() => setRecording(true)}>
             {t('slipping.follow_up')}
           </Button>
+          <Why guest={guest} />
         </div>
       )}
       {recording && <FollowUp guest={guest} onClose={() => setRecording(false)} />}
@@ -279,5 +297,95 @@ function RhythmForm({ current, onClose }: { current: RhythmSettings; onClose: ()
         )}
       </div>
     </Dialog>
+  )
+}
+
+/** The reasons given in the last twelve months, the most common first. */
+function WhyLeft() {
+  const t = useT('guests')
+  const figures = useApi(complaintsApi.whyFigures, { live: ['guests'] })
+  if (!figures.data || figures.data.asked === 0) return null
+  const { asked, answered, reasons } = figures.data
+  const most = reasons[0]?.count ?? 1
+  return (
+    <section className="mb-5 grid max-w-xl gap-2 rounded-card border border-line bg-surface p-4">
+      <h2 className="font-semibold">{t('why.title')}</h2>
+      <p className="text-sm text-ink-soft">{t('why.answered', { answered, asked })}</p>
+      <ul className="grid gap-1">
+        {reasons.map((r) => (
+          <li key={r.reason} className="grid grid-cols-[10rem_1fr_2rem] items-center gap-2 text-sm">
+            <span>{t(`why.${r.reason}`)}</span>
+            <span className="h-3 rounded bg-sunken">
+              <span
+                className="block h-full rounded bg-brand"
+                style={{ width: `${(r.count / most) * 100}%` }}
+              />
+            </span>
+            <span className="num text-end font-medium">{r.count}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Send the one question, or write down what they said on the phone. */
+function Why({ guest }: { guest: SlippingGuest }) {
+  const t = useT('guests')
+  const errorText = useErrorText('guests')
+  const [writing, setWriting] = useState(false)
+  const [why, setWhy] = useState<WhyReason>(guest.why ?? 'busy')
+  const [comment, setComment] = useState(guest.whyComment ?? '')
+  const refreshes = [guestsApi.slipping, complaintsApi.whyFigures]
+  const ask = useAction(complaintsApi.askWhy, { refreshes })
+  const save = useAction(complaintsApi.writeWhy, { refreshes, onDone: () => setWriting(false) })
+  return (
+    <>
+      {guest.canAsk && (
+        <Button
+          variant="secondary"
+          busy={ask.isPending}
+          onClick={() => ask.mutate({ params: { id: guest.id } })}
+        >
+          {t('why.ask')}
+        </Button>
+      )}
+      <Button variant="quiet" onClick={() => setWriting(true)}>
+        {t('why.write')}
+      </Button>
+      {ask.error && (
+        <p className="text-danger" role="alert">
+          {errorText(ask.error)}
+        </p>
+      )}
+      <Dialog
+        open={writing}
+        onClose={() => setWriting(false)}
+        title={`${t('why.write')}: ${guest.name}`}
+        footer={
+          <Button
+            busy={save.isPending}
+            onClick={() => save.mutate({ params: { id: guest.id }, body: { why, comment: comment || null } })}
+          >
+            {t('common:save')}
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <SelectField
+            label={t('why.reason')}
+            value={why}
+            onChange={(e) => setWhy(e.target.value as WhyReason)}
+            options={WHY_REASONS.map((r) => ({ value: r, label: t(`why.${r}`) }))}
+          />
+          <TextField label={t('why.comment')} value={comment} onChange={(e) => setComment(e.target.value)} />
+          {save.error && (
+            <p className="text-danger" role="alert">
+              {errorText(save.error)}
+            </p>
+          )}
+        </div>
+      </Dialog>
+    </>
   )
 }

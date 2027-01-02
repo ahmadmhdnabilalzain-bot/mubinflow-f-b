@@ -12,6 +12,7 @@ import {
   onEventMoneyReceived,
   onEventRefund,
 } from './application/catering.ts'
+import { remindContainers } from './application/containers.ts'
 import { eventDishes } from './application/demand.ts'
 import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
@@ -66,6 +67,7 @@ export const segmentsModule: AppModule = {
     // Only the server that holds the company's email account sends.
     // Prices are the whole company's: changed where the company's work is done.
     { name: 'segments.rollouts', every: { minutes: 15 }, each: 'company', run: applyDueRollouts },
+    { name: 'segments.containers_due', every: { day: '09:00' }, each: 'branch', run: remindContainers },
     { name: 'segments.send_quotes', every: { minutes: 1 }, each: 'company', run: sendQueuedQuotes },
   ],
 }

@@ -89,6 +89,7 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  '/public/treats',
   // The venue's own front door for guests. What a plan leaves out is not offered on it.
   '/public-page',
   '/public-page-settings',
@@ -106,6 +107,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/segments/quote',
   '/insights/home',
   '/insights/heartbeat',
+  // Home and the books say which branch is not in the figures.
+  '/insights/reach',
   // The law on personal data applies whatever the company pays for.
   '/privacy',
   // How a person is told about things is their own, whatever the company pays for.
@@ -122,6 +125,8 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/people', 'staff'],
   ['/public/jobs', 'staff'],
   ['/stock', 'stock'],
+  ['/segments/containers', 'stock'],
+  ['/segments/container-loans', 'stock'],
   ['/purchasing', 'stock'],
   ['/compliance', 'compliance'],
   ['/reservations', 'reservations'],
@@ -152,11 +157,17 @@ const API_PATHS: [string, PlanFeature][] = [
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
   'v/:slug',
+  // Food that came back: every venue writes its mistakes down.
+  'came-back',
+  'returns',
+  // The one question a guest was asked: it stays answerable.
+  'ask/:token',
   // Leftovers sell through the ordering every plan has.
   'leftovers',
   'leftovers/:branchId',
   'me/:slug',
   'settings/public-page',
+  'settings/rules',
   // Learning the system is not something a plan withholds.
   'guide',
   '',
@@ -250,6 +261,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/subscription-invoice/:id',
   'print/table-cards',
   'reset-password',
+  'pos/iftar',
   'settings/activity',
   'settings/ai',
   'settings/charges',
@@ -264,6 +276,9 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'settings/printers',
   'settings/public-page',
   'v/:slug',
+  // Food that came back: every venue writes its mistakes down.
+  'came-back',
+  'returns',
   'settings/servers',
   'settings/subscription',
   'setup',
@@ -285,7 +300,9 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['team', 'staff'],
   ['my', 'staff'],
   ['pos/recipes', 'stock'],
+  ['pos/prep-plan', 'stock'],
   ['stock', 'stock'],
+  ['containers', 'stock'],
   ['purchasing', 'stock'],
   ['kitchen-orders', 'stock'],
   ['supplier', 'stock'],
@@ -304,6 +321,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
   ['contests', 'reports'],
+  ['worth-a-look', 'reports'],
   ['settings/alerts', 'reports'],
   ['guests', 'guests'],
   ['find-guest', 'guests'],
@@ -317,6 +335,8 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/accounts', 'accounting'],
   ['money/customer-accounts', 'accounting'],
   ['money/month-end', 'accounting'],
+  ['money/partners', 'accounting'],
+  ['money/my-share', 'accounting'],
   ['pos/accounts', 'accounting'],
   ['print/asset-sale', 'accounting'],
   ['print/bank-report', 'accounting'],

@@ -14,12 +14,14 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
-import { itemIndex, marksOfItems } from '../../catalog/index.ts'
+import { childrenDishes, itemIndex, marksOfItems } from '../../catalog/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
+import { readyBy } from '../domain/iftar.ts'
+import { dueBy, isDrink, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { ofThisDish } from '../domain/set-allergens.ts'
 import { bringAllergensUpToDate, setDishAllergens } from './allergens.ts'
 import { ageAsked, assertIdChecked } from './id-check.ts'
+import { readIftar, retimeIftar } from './iftar.ts'
 import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
@@ -71,6 +73,7 @@ function dishesOf(line: LineRow) {
         nameAr: line.nameAr,
         setName: null as string | null,
         area: line.prepArea as PrepArea,
+        menuItemId: line.menuItemId,
         prepMinutes: line.prepMinutes,
         options: plainOptions(optionsOf(line)),
       },
@@ -82,6 +85,7 @@ function dishesOf(line: LineRow) {
     nameAr: p.nameAr,
     setName: line.name,
     area: p.prepArea as PrepArea,
+    menuItemId: p.menuItemId,
     prepMinutes: p.prepMinutes,
     options: plainOptions([...optionsOf(line), ...p.options]),
   }))
@@ -177,27 +181,57 @@ export async function sendLines(
   // After the law's own "no": nobody is asked for an ID for what may not be sold anyway.
   if (options.askId) assertIdChecked(ctx, order, lines)
   const stations = await listStations(ctx)
-  const { releaseLeadMinutes } = await readSettings(ctx)
-  const releaseAt = order.dueAt
-    ? new Date(Date.parse(order.dueAt) - releaseLeadMinutes * 60_000).toISOString()
-    : null
+  const { releaseLeadMinutes, childrenFirst, childrenHeadStartMinutes } = await readSettings(ctx)
+  // At Maghrib the food has to be ready a little sooner, so that it is on the table when the fast is broken.
+  const readyAt =
+    order.dueAt && order.atMaghrib
+      ? readyBy(new Date(order.dueAt), (await readIftar(ctx)).runMinutes).getTime()
+      : order.dueAt && Date.parse(order.dueAt)
+  const releaseAt = readyAt ? new Date(readyAt - releaseLeadMinutes * 60_000).toISOString() : null
   const later = releaseAt && releaseAt > ctx.now.toISOString() ? releaseAt : null
   // Also for what was paid before it is cooked, which nobody is asked about: the ticket still says it.
   const current = await bringAllergensUpToDate(ctx, lines)
   const dishes = current.flatMap(dishesOf).filter((d) => d.area !== 'none')
   // Alcohol and shisha ordered ahead and paid wait on tickets of their own until the ID has been seen.
   const waitsForId = (line: LineRow) => aheadPaid(order) && !order.idCheckedAge && ageAsked(line) !== null
-  const groups = Map.groupBy(
-    dishes,
-    (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}:${waitsForId(d.line)}`,
+  const tables = await tableIdsOf(ctx, order.id)
+  const children = childrenFirst
+    ? await childrenDishes(
+        ctx,
+        dishes.flatMap((d) => [d.menuItemId, d.line.menuItemId].flatMap((id) => id ?? [])),
+      )
+    : new Set<string>()
+  // A child's own dish, or a dish of a set menu made for children.
+  const forChild = (d: (typeof dishes)[number]) =>
+    children.has(d.menuItemId ?? '') || children.has(d.line.menuItemId ?? '')
+  // Only at a table do the grown-ups wait: a takeaway leaves in one bag.
+  const childrenGoNow =
+    tables.length > 0 &&
+    childrenHeadStartMinutes > 0 &&
+    !later &&
+    dishes.some((d) => forChild(d) && !(options.holdCourses ?? []).includes(d.line.course))
+  const groups = Map.groupBy(dishes, (d) =>
+    [
+      stationFor(d.area, stations) ?? '',
+      d.line.course,
+      waitsForId(d.line),
+      forChild(d),
+      // While food waits for the children, drinks go on a ticket of their own.
+      childrenGoNow && isDrink(d.area),
+    ].join(':'),
   )
+  const afterChildren = new Date(ctx.now.getTime() + childrenHeadStartMinutes * 60_000).toISOString()
   const now = ctx.now.toISOString()
   const fired: string[] = []
   for (const group of groups.values()) {
     const first = group[0]
     if (!first) continue
     const forId = waitsForId(first.line)
-    const held = forId || later !== null || (options.holdCourses ?? []).includes(first.line.course)
+    const onHold = (options.holdCourses ?? []).includes(first.line.course)
+    const childs = forChild(first)
+    // Their food follows the children's by a few minutes. Drinks never wait.
+    const follows = childrenGoNow && !childs && !onHold && !group.every((d) => isDrink(d.area))
+    const held = forId || later !== null || onHold || follows
     const ticketId = ctx.newId()
     const prep = group.flatMap((d) => d.prepMinutes ?? [])
     await ctx.tx
@@ -210,13 +244,19 @@ export async function sendLines(
         stationId: stationFor(first.area, stations),
         course: first.line.course,
         state: held ? 'held' : 'new',
-        rush: options.rush ?? false,
+        rush: (options.rush ?? false) || childs,
+        forChildren: childs,
         prepMinutes: prep.length ? Math.max(...prep) : null,
         sentAt: now,
         // A dish that takes longer than the usual notice is started that much earlier.
         // No time releases what waits for an ID: a person does.
-        releaseAt:
-          forId || !later ? null : earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0),
+        releaseAt: forId
+          ? null
+          : later
+            ? earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0)
+            : follows
+              ? afterChildren
+              : null,
         firedAt: held ? null : now,
       })
       .execute()
@@ -245,7 +285,6 @@ export async function sendLines(
     .set({ state: 'sent', sentAt: now })
     .where('id', 'in', ids)
     .execute()
-  const tables = await tableIdsOf(ctx, order.id)
   const sent = { ...about(order, tables), lines: lines.flatMap(soldItems) }
   await announce(ctx, order, 'ordering.lines_sent', sent)
   if (fired.length) {
@@ -340,6 +379,7 @@ const earlier = (at: string, minutes: number) =>
 
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
 export async function releaseDueTickets(ctx: Ctx): Promise<void> {
+  await retimeIftar(ctx)
   const released = await ctx.tx
     .updateTable('ordering.ticket')
     .set({ state: 'new', firedAt: ctx.now.toISOString(), releaseAt: null })
@@ -668,6 +708,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   const names = await tableNames(ctx)
   const settings = await readSettings(ctx)
   const { lateAfterMinutes, cookTogether } = settings
+  // Food for Maghrib is late once it is not ready in time to be carried out.
+  const runMinutes = orders.some((o) => o.atMaghrib) ? (await readIftar(ctx)).runMinutes : 0
   const unpacked = new Set<string>()
   for (const order of settings.packCheck ? orders : []) {
     if (await stillToPack(ctx, order, settings)) unpacked.add(order.id)
@@ -751,6 +793,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       course: ticket.course,
       state: ticket.state,
       dueAt: order.dueAt,
+      atMaghrib: order.atMaghrib,
+      forChildren: ticket.forChildren,
       rush: ticket.rush,
       again: ticket.again,
       recalled: ticket.recalled,
@@ -763,10 +807,15 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       readyAt: ticket.readyAt,
       startedAt: ticket.startedAt,
       toPack: unpacked.has(order.id),
-      dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
+      dueBy: !ticket.firedAt
+        ? null
+        : order.atMaghrib && order.dueAt
+          ? readyBy(new Date(order.dueAt), runMinutes).toISOString()
+          : dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes),
       lines: own.map(
         (l, index): TicketLine => ({
           id: l.id,
+          lineId: l.lineId,
           name: l.name,
           nameAr: l.nameAr,
           qty: l.againQty ?? l.qty,

@@ -58,7 +58,10 @@ export async function enterTableCode(
   return { ok }
 }
 
-/** "Call the waiter" and "the bill, please". Asking twice is one call until somebody went. */
+/**
+ * "Call the waiter", "the bill, please" and, quietly, "I am not happy", which only those who answer such guests see.
+ * Asking twice is one call until somebody went.
+ */
 export async function callStaff(
   ctx: Ctx,
   { kind }: BodyOf<typeof guestOrderingApi.call>,
@@ -70,12 +73,13 @@ export async function callStaff(
   await ctx.lock(`ordering.table:${data.tableId}`)
   const at = await standing(ctx, visit)
   assertNotOver(at)
-  const wantsBill = kind !== 'waiter'
-  if (!wantsBill && !(await guestSettings(ctx)).callWaiter) {
+  const wantsBill = kind !== 'waiter' && kind !== 'manager'
+  const settings = await guestSettings(ctx)
+  if ((kind === 'waiter' && !settings.callWaiter) || (kind === 'manager' && !settings.callManager)) {
     throw conflict('no_calls', 'Please catch the eye of our staff')
   }
-  // Somebody at home with a photograph must not ask for another table's bill.
-  if (wantsBill && (await blockedBy(ctx, visit, at))) {
+  // Somebody at home with a photograph must not ask for another table's bill, or send the manager to it.
+  if (kind !== 'waiter' && (await blockedBy(ctx, visit, at))) {
     throw conflict('table_code_needed', 'Please ask our staff')
   }
   const open = await ctx.tx
@@ -102,10 +106,23 @@ export async function callStaff(
       at: ctx.now.toISOString(),
     })
     .execute()
+  const table = data.tableName ?? ''
   await ctx.notify({
-    kind: kind === 'waiter' ? 'ordering.guest_call' : 'ordering.guest_bill',
-    permission: 'ordering.take_orders',
-    params: { table: data.tableName ?? '' },
+    ...(kind === 'manager'
+      ? {
+          kind: 'ordering.guest_unhappy',
+          permission: 'ordering.answer_unhappy',
+          severity: 'warning' as const,
+          away: {
+            en: `A guest at table ${table} is not happy and asks for the manager.`,
+            ar: `ضيف على الطاولة ${table} غير راضٍ ويطلب المدير.`,
+          },
+        }
+      : {
+          kind: kind === 'waiter' ? 'ordering.guest_call' : 'ordering.guest_bill',
+          permission: 'ordering.take_orders',
+        }),
+    params: { table },
     link: at.orderId ? `/pos/order/${at.orderId}` : '/pos',
     dedupeKey: `ordering.guest_call:${id}`,
   })
@@ -136,6 +153,8 @@ export async function desk(ctx: Ctx) {
     .where('doneAt', 'is', null)
     // Yesterday's calls are nobody's business any more.
     .where('at', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString())
+    // An unhappy guest is for the manager alone: the waiter may be what they are unhappy about.
+    .$if(!ctx.can('ordering.answer_unhappy'), (q) => q.where('kind', '!=', 'manager'))
     .orderBy('at')
     .execute()
   const names = new Map(rows.length ? (await listTables(ctx)).map((t) => [t.id, t.name]) : [])
@@ -181,6 +200,7 @@ export async function answerCall(ctx: Ctx, id: string): Promise<{ ok: true }> {
     .set({ doneAt: ctx.now.toISOString(), doneBy: ctx.actor.name })
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
+    .$if(!ctx.can('ordering.answer_unhappy'), (q) => q.where('kind', '!=', 'manager'))
     .returning('id')
     .executeTakeFirst()
   if (!done) throw notFound('Call')

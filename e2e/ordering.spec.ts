@@ -1102,3 +1102,95 @@ test('a price change asked from the till shows the manager both prices', async (
   await expect(asked).toContainText('Margherita')
   await expect(asked).toContainText('from AED 45.00 to AED 1.00')
 })
+
+test('a dish that came back is cooked again first, and the owner sees it in the book', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const phone = await staffScreen(page, browser, company.branchId)
+  await phone.goto('/pos')
+  await table(phone, 'T1').click()
+  await menuItem(phone, 'Latte').click()
+  await send(phone).click()
+  await expect(table(phone, 'T1')).toContainText('Ordered')
+
+  await table(phone, 'T1').click()
+  await phone.getByRole('button', { name: /^Order \(/ }).click()
+  await sentLine(phone, /Latte/).click()
+  await phone.getByRole('dialog').getByRole('button', { name: 'This came back' }).click()
+  const back = phone.getByTestId('came-back')
+  await back.getByRole('button', { name: 'Cold', exact: true }).click()
+  await back.getByRole('button', { name: 'Kitchen', exact: true }).click()
+  await back.getByRole('button', { name: 'Made again' }).click()
+  await back.getByRole('button', { name: 'Record it' }).click()
+  await expect(back).toHaveCount(0)
+
+  await page.goto('/pos/kitchen')
+  await expect(page.getByText('Made again. First in line')).toBeVisible()
+  // A plate that comes back after it was handed out is found among what is done.
+  const first = page.getByRole('article').filter({ hasNotText: 'Made again' }).first()
+  await first.getByRole('button', { name: /^Start/ }).click()
+  await first.getByRole('button', { name: /^Ready/ }).click()
+  await page.getByRole('region', { name: 'Ready to hand out' }).getByRole('button').click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'This came back: Latte' }).click()
+  await expect(page.getByRole('dialog', { name: /This came back/ }).getByTestId('came-back')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/returns')
+  await expect(page.getByTestId('returns-count')).toHaveText('1')
+  await expect(page.getByRole('table', { name: 'What was wrong' })).toContainText('Cold')
+  await expect(page.getByText(/Latte × 1/)).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'الأطباق المرتجعة' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await phone.goto('/came-back')
+  await phone.getByLabel('Your side').fill('The pass was full')
+  await phone.getByRole('button', { name: 'Add my side' }).click()
+  await expect(phone.getByText('The pass was full').first()).toBeVisible()
+  await expectGoodPage(phone)
+})
+
+test('a split by percent reads a decimal as typed and says why it cannot be made', async ({ page }) => {
+  const company = await signUp(page)
+  const { menu, tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'By percent', exact: true }).click()
+  const first = dialog.getByLabel('Person 1 pays, %')
+  const split = dialog.getByRole('button', { name: 'Split', exact: true })
+
+  await first.fill('125')
+  await expect(split).toBeDisabled()
+  await expect(dialog.getByText('Together the shares must stay under 100%.')).toBeVisible()
+  await first.fill('12.555')
+  await expect(split).toBeDisabled()
+  await expect(dialog.getByText('Type a share such as 25 or 12.5.')).toBeVisible()
+  await first.fill('12.5')
+  await expect(first).toHaveValue('12.5')
+  await expect(dialog.getByText('Person 2 pays the rest: 87.5%')).toBeVisible()
+  await split.click()
+  const totals = async () =>
+    (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).checks
+      .map((c) => c.totals.totalFils)
+      .filter((fils) => fils > 0)
+      .sort((a, b) => a - b)
+  await expect.poll(async () => (await totals()).length).toBe(2)
+  const [small = 0, large = 0] = await totals()
+  expect(Math.abs(small - (small + large) * 0.125)).toBeLessThanOrEqual(1)
+})

@@ -16,7 +16,11 @@ const HISTORY_DAYS = 70
 const NO_SUPPLIER = { leadDays: 1, deliveryDays: [] as number[], minOrderFils: 0 }
 
 /** What the catering events agreed for each day take out of the store room. */
-async function eventNeeds(ctx: Ctx, from: string, to: string): Promise<Map<string, Map<string, number>>> {
+export async function eventNeeds(
+  ctx: Ctx,
+  from: string,
+  to: string,
+): Promise<Map<string, Map<string, number>>> {
   const byDay = Map.groupBy(await bookedDishes(ctx, from, to), (d) => d.day)
   const out = new Map<string, Map<string, number>>()
   for (const [day, dishes] of byDay) {
@@ -26,7 +30,7 @@ async function eventNeeds(ctx: Ctx, from: string, to: string): Promise<Map<strin
   return out
 }
 
-async function calendarOf(ctx: Ctx, from: string, to: string) {
+export async function calendarOf(ctx: Ctx, from: string, to: string) {
   const years = [await holidaysOf(ctx, Number(from.slice(0, 4)))]
   if (to.slice(0, 4) !== from.slice(0, 4)) years.push(await holidaysOf(ctx, Number(to.slice(0, 4))))
   return {

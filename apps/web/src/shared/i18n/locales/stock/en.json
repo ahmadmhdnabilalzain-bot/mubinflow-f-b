@@ -268,6 +268,7 @@
   "reason.kitchen_mistake": "Kitchen mistake",
   "reason.returned_by_guest": "Returned by guest",
   "reason.recalled": "Recalled",
+  "reason.order_cancelled": "Order cancelled after cooking",
   "reason.other": "Other",
   "transfers.title": "Transfers",
   "transfers.intro": "Move stock between branches or order from your central kitchen.",
@@ -620,5 +621,11 @@
   "missing.cheaper": "{percent} cheaper",
   "missing.unmarked": "No allergens are marked on it. Check its label before using it.",
   "missing.cost": "{dish}: costs {after} to make instead of {before}",
-  "missing.use": "Use this instead"
+  "missing.use": "Use this instead",
+  "book.languages": "Steps in your cooks’ languages",
+  "book.languages_hint": "One step a line. Each cook sees the steps in the language their screen is set to, and the recipe’s own where none are written.",
+  "book.language": "Language",
+  "book.steps_in": "Steps in {language}",
+  "book.save_steps": "Keep these steps",
+  "book.stale": "{language}: the recipe changed, write it again"
 }

@@ -4,6 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { saveFile } from '../../platform/files.ts'
+
+// One transparent pixel.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+)
 
 let t: TestApp
 let company: TestCompany
@@ -113,6 +120,68 @@ describe('the recipe card', () => {
     expect((await card(line)).ingredients).toEqual([])
     await expect(card(line, waiter)).rejects.toMatchObject({ status: 403 })
     await expect(card(newId())).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('the right plate', () => {
+  const page = () => company.owner.call(stockApi.recipeBookPage, { params: { id: menu.items.latte } })
+  const write = (language: 'hi' | 'ur', text: string, client = company.owner) =>
+    client.call(stockApi.saveRecipeSteps, { params: { id: menu.items.latte, language }, body: { text } })
+  const latteCard = async (language?: 'hi' | 'ur') => {
+    const { tickets } = await send(tables.T4, [{ menuItemId: menu.items.latte, qty: 1 }])
+    return kitchen.call(orderingApi.recipeCard, {
+      params: { id: tickets.at(-1)?.lines[0]?.id ?? '' },
+      query: language ? { language } : {},
+    })
+  }
+
+  it('shows each cook the steps written in their language, and the recipe’s own otherwise', async () => {
+    await write('hi', 'डबल शॉट निकालें\n\nदूध गरम करें')
+    expect((await latteCard('hi')).steps).toEqual(['डबल शॉट निकालें', 'दूध गरम करें'])
+    expect(await latteCard('hi')).toMatchObject({ stepsLanguage: 'hi' })
+    expect(await latteCard('ur')).toMatchObject({
+      stepsLanguage: null,
+      steps: ['Pull a double shot', 'Steam the milk', 'Pour'],
+    })
+    expect((await latteCard()).stepsLanguage).toBeNull()
+    await expect(write('ur', 'x', kitchen)).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('never shows steps written for a recipe that has since changed', async () => {
+    const saved = await company.owner.call(stockApi.recipe, {
+      params: { kind: 'item', id: menu.items.latte },
+    })
+    await company.owner.call(stockApi.saveRecipe, {
+      params: { kind: 'item', id: menu.items.latte },
+      body: {
+        outputQty: 1_000,
+        method: 'Pull a single shot\nSteam the milk',
+        lines: saved.lines.map((l) => ({ ingredientId: l.ingredientId, qty: l.qty })),
+      },
+    })
+    expect(await latteCard('hi')).toMatchObject({
+      stepsLanguage: null,
+      steps: ['Pull a single shot', 'Steam the milk'],
+    })
+    expect((await page()).translations).toMatchObject([{ language: 'hi', stale: true }])
+    await write('hi', '')
+    expect((await page()).translations).toEqual([])
+  })
+
+  it('brings the photos of the finished plate, and locks the steps with the recipe', async () => {
+    const { id } = await t.as(company, (ctx) =>
+      saveFile(ctx, { data: PNG, mime: 'image/png', origin: 'document', isPublic: false }),
+    )
+    await company.owner.call(stockApi.addRecipePhoto, {
+      params: { id: menu.items.latte },
+      body: { fileId: id },
+    })
+    expect((await latteCard()).platePhotoIds).toEqual([id])
+    await company.owner.call(stockApi.approveRecipe, {
+      params: { id: menu.items.latte },
+      body: { approved: true },
+    })
+    await expect(write('hi', 'नया')).rejects.toMatchObject({ code: 'recipe_locked' })
   })
 })
 

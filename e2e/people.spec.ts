@@ -10,14 +10,14 @@ const day = (offset = 0) =>
 const month = () => day().slice(0, 7)
 
 /** A waiter with a PIN and their own sign-in, with a staff file and pay. */
-async function waiter(page: Page, company: SignedUp) {
-  const email = `sara-${crypto.randomUUID().slice(-12)}@example.com`
+async function waiter(page: Page, company: SignedUp, name = 'Sara', nameAr = 'سارة', pin = '2468') {
+  const email = `${name.toLowerCase()}-${crypto.randomUUID().slice(-12)}@example.com`
   const user = await api(page.request, identityApi.createUser, {
     body: {
-      name: 'Sara',
+      name,
       email,
       password: 'correct horse battery',
-      pin: '2468',
+      pin,
       roles: [{ branchId: null, builtinRole: 'waiter', roleId: null }],
     },
   })
@@ -25,8 +25,8 @@ async function waiter(page: Page, company: SignedUp) {
   await api(page.request, peopleApi.saveStaff, {
     params: { id: staffId },
     body: {
-      name: 'Sara',
-      nameAr: 'سارة',
+      name,
+      nameAr,
       job: 'waiter',
       userId: user.id,
       homeBranchId: company.branchId,
@@ -812,5 +812,151 @@ test('the team reads who is coming today, in English and Arabic', async ({ page 
   await page.goto('/host/tonight')
   await expect(page.getByRole('heading', { name: 'من يأتي اليوم' })).toBeVisible()
   await expect(page.getByTestId('briefing-party')).toContainText('حساسية')
+  await expectGoodPage(page)
+})
+
+test('a shift is handed over on a phone, signed by the next person and seen by the manager', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const ravi = await waiter(page, company, 'Ravi', 'رافي', '1357')
+  const phoneOf = async (email: string) => {
+    const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+    await signIn(phone, email)
+    await phone.goto('/my')
+    return phone
+  }
+
+  const closing = await phoneOf(sara.email)
+  await closing.getByRole('button', { name: 'Hand over my shift' }).click()
+  const sheet = closing.getByRole('dialog')
+  await sheet.getByLabel('What broke').fill('Ice machine stopped')
+  await sheet.getByLabel('Who is unhappy').fill('Table 12 waited long')
+  await sheet.getByRole('button', { name: 'Hand over', exact: true }).click()
+  await expect(closing.getByTestId('handover').getByText('Not read yet')).toBeVisible()
+  await expect(closing.getByRole('button', { name: 'I have read it' })).toHaveCount(0)
+
+  const opening = await phoneOf(ravi.email)
+  await expect(opening.getByText('Ice machine stopped')).toBeVisible()
+  await opening.getByRole('button', { name: 'I have read it' }).click()
+  await expect(opening.getByText(/^Read by Ravi,/)).toBeVisible()
+  await expectGoodPage(opening)
+
+  await page.goto('/team/handover')
+  await expect(page.getByTestId('handover').getByText('Table 12 waited long')).toBeVisible()
+  await expect(page.getByText(/^Read by Ravi,/)).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'تسليم الوردية' })).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(opening)
+  await opening.reload()
+  await expect(opening.getByRole('button', { name: 'سلّم ورديتي' })).toBeVisible()
+  await expectGoodPage(opening)
+})
+
+test('a new waiter’s first shift: tasks ticked on the phone, and signed once everything is done', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  // Joined today, so that the first shift is offered.
+  await api(page.request, peopleApi.saveStaff, {
+    params: { id: sara.staffId },
+    body: {
+      name: 'Sara',
+      nameAr: 'سارة',
+      job: 'waiter',
+      userId: (await api(page.request, peopleApi.getStaff, { params: { id: sara.staffId } })).userId,
+      homeBranchId: company.branchId,
+      branchIds: [company.branchId],
+      startDate: day(),
+    },
+  })
+  await page.goto('/team/first-day')
+  await page.getByRole('button', { name: 'Start first shift' }).click()
+  await expect(page.getByTestId('first-day').getByText('0 of 8 done')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign off' })).toBeDisabled()
+  await expectGoodPage(page)
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByRole('heading', { name: 'My first shift' })).toBeVisible()
+  await expect(phone.getByRole('link', { name: 'Open the practice till' })).toBeVisible()
+  await phone.getByRole('button', { name: 'I know this' }).first().click()
+  await expect(phone.getByText('1 of 8 done')).toBeVisible()
+  await expect(page.getByTestId('first-day').getByText('1 of 8 done')).toBeVisible()
+  await expectGoodPage(phone)
+
+  await useArabic(phone)
+  await phone.reload()
+  await expect(phone.getByRole('heading', { name: 'ورديتي الأولى' })).toBeVisible()
+  await expectGoodPage(phone)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'الوردية الأولى للموظفين الجدد' })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('the year’s staff costs are listed with the owner’s own prices', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveDocument, {
+    params: { id: crypto.randomUUID() },
+    body: { staffId: sara.staffId, kind: 'visa', expiresOn: day(60) },
+  })
+  await page.goto('/team/costs')
+  await expect(page.getByText(/Not in the totals until you enter a price:.*Visa/)).toBeVisible()
+  await page.getByLabel('Visa', { exact: true }).fill('5500')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('costs-to-pay')).toContainText('5,500.00')
+  await expect(page.getByTestId('cost-person').getByText(/Visa · .*5,500\.00/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'ما سيكلّفه كل موظف' })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('somebody who closes late and opens early is shown to the manager', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  for (const [back, from, to] of [
+    [4, '17:00', '02:00'],
+    [3, '10:00', '18:00'],
+    [2, '17:00', '02:00'],
+    [1, '10:00', '18:00'],
+  ] as const) {
+    await api(page.request, peopleApi.correctAttendance, {
+      body: {
+        staffId: sara.staffId,
+        day: day(-back - 1),
+        from,
+        to,
+        breakMinutes: 60,
+        reason: 'Clock was down',
+      },
+      branchId: company.branchId,
+    })
+  }
+  await page.goto('/team/attendance')
+  await expect(page.getByTestId('too-much').getByText(/2 times less than 11 hours off/)).toBeVisible()
+  await page.getByRole('button', { name: 'Limits' }).click()
+  await page.getByRole('dialog').getByLabel('Shortest rest between shifts, hours').fill('8')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Nobody is over your limits.')).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'ضغط زائد مؤخراً' })).toBeVisible()
   await expectGoodPage(page)
 })

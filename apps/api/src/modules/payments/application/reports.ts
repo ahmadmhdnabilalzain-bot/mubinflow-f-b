@@ -49,6 +49,33 @@ const differenceOf = (shift: ShiftRow) => {
   return (countedCashFils ?? 0) - (expectedCashFils ?? 0)
 }
 
+/**
+ * Several shifts on one drawer pass its money on: what one leaves, the next starts with. Counted once, the drawer
+ * started with the first float, and with whatever was put in or taken out between two shifts.
+ */
+function passedOn(shifts: ShiftRow[]) {
+  const before = new Map<string, ShiftRow>()
+  let floatFils = 0
+  /** Left the drawer when a shift that was followed by another was closed. */
+  let droppedFils = 0
+  /** What those shifts were over or short, in dirhams. */
+  let offFils = 0
+  for (const shift of shifts) {
+    const last = before.get(shift.drawer)
+    // More than was left was put in; less than was left went to the safe without being written down.
+    const between = shift.openingFloatFils - (last?.leftFils ?? 0)
+    floatFils += Math.max(0, between)
+    droppedFils += Math.max(0, -between)
+    if (last) {
+      droppedFils += (last.countedFils ?? 0) - (last.leftFils ?? 0)
+      offFils += (last.countedFils ?? 0) - (last.expectedFils ?? 0)
+    }
+    before.set(shift.drawer, shift)
+  }
+  const lasts = new Set([...before.values()].map((s) => s.id))
+  return { floatFils, droppedFils, offFils, lasts }
+}
+
 async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<MoneyReport> {
   const columns = ['method', 'purpose', 'amountFils', 'tipFils', 'staffId'] as const
   let payments = ctx.tx.selectFrom('payments.payment').select(columns).where('branchId', '=', ctx.branch)
@@ -119,9 +146,11 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       moved.filter((m) => kinds.includes(m.kind)),
       (m) => Math.abs(m.amountFils),
     )
-  let expectedFils = 0
+  const chain = passedOn(shifts)
+  // What the drawers should hold now: by the last shift of each, less what the ones before were over or short.
+  let expectedFils = -chain.offFils
   let stillOpenFils = 0
-  for (const shift of shifts) {
+  for (const shift of shifts.filter((s) => chain.lasts.has(s.id))) {
     if (shift.status === 'closed') expectedFils += shift.expectedFils ?? 0
     else {
       const held = await expectedCash(ctx, shift)
@@ -148,7 +177,7 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       (p) => p.amountFils,
     ),
     cash: {
-      floatFils: sum(shifts, (s) => s.openingFloatFils),
+      floatFils: chain.floatFils,
       salesFils: sum(
         inDrawers.filter((p) => p.purpose === 'check'),
         (p) => p.amountFils,
@@ -161,15 +190,24 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       refundsFils: sum(outOfDrawers, (p) => p.amountFils + p.tipFils),
       payInFils: moveOf('pay_in'),
       payOutFils: moveOf('pay_out', 'bank_deposit'),
-      droppedFils: moveOf('safe_drop'),
+      // The drop at the close of a shift is no movement until another shift follows it.
+      droppedFils: moveOf('safe_drop') + chain.droppedFils,
       // Apart from that: it left after the count, so it is no part of what the drawer should have held.
-      closingDropFils: sum(closed, (s) => (s.countedFils ?? 0) - (s.leftFils ?? 0)),
+      closingDropFils: sum(
+        closed.filter((s) => chain.lasts.has(s.id)),
+        (s) => (s.countedFils ?? 0) - (s.leftFils ?? 0),
+      ),
       foreignFils: sum(foreign, (f) => f.fils),
       foreign,
       expectedFils,
       stillOpenFils,
       // Only once every drawer is counted: some of them against all would look like money missing.
-      countedFils: allCounted ? sum(closed, (s) => s.countedFils ?? 0) : null,
+      countedFils: allCounted
+        ? sum(
+            closed.filter((s) => chain.lasts.has(s.id)),
+            (s) => s.countedFils ?? 0,
+          )
+        : null,
       differenceFils: allCounted ? sum(closed, (s) => differenceOf(s)) : null,
     },
     differences: closed.flatMap((s) => {

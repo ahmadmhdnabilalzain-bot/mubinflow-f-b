@@ -94,6 +94,8 @@ const itemShape = {
   tags: z.array(FoodTag).max(40),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  /** On the children's picture menu, and cooked first. Left out keeps what was there. */
+  forChildren: z.boolean().optional(),
   minAge: z.int().min(1).max(99).nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
   /** How the figure was worked out. */
@@ -249,7 +251,8 @@ const optionShape = {
   addsAllergens: z.array(Allergen),
   removesAllergens: z.array(Allergen),
   removesTag: FoodTag.nullable(),
-  calories: z.int().min(0).max(20_000).nullable(),
+  /** What taking it adds to the dish's figure. A minus figure takes away. */
+  calories: z.int().min(-20_000).max(20_000).nullable(),
   /** One more question asked of whoever takes this option, such as the dressing of a salad. */
   followGroupId: Id.nullable().optional(),
 }
@@ -641,10 +644,27 @@ export const ImportResult = z.object({
       /** What the row says the dish costs, as it was read. */
       priceFils: z.int().optional(),
       problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
+      /** Kept, but not on the selling menu until somebody has checked it. The problem says why. */
+      waiting: z.boolean().optional(),
     }),
   ),
 })
 export type ImportResult = z.infer<typeof ImportResult>
+
+export const WaitingDish = z.object({
+  id: Id,
+  menuId: Id,
+  menuName: z.string(),
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  section: z.string(),
+  sectionAr: z.string().nullable(),
+  allergens: z.array(Allergen),
+  containsPork: z.boolean(),
+  containsAlcohol: z.boolean(),
+})
+export type WaitingDish = z.infer<typeof WaitingDish>
 
 /** How this branch writes its menu. The signs the law wants show whether they are listed here or not. */
 export const MenuStyle = z.object({

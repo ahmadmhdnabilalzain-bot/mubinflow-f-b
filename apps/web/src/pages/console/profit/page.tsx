@@ -1,12 +1,14 @@
 import { type Figures, ledgerApi, PROFIT_PERIODS, type ProfitNow } from '@mubinflow/contracts'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { MissingBranches } from '@/entities/reach'
 import { useSession } from '@/entities/session'
-import { BranchFilter, useMemoText, useStartBranch } from '@/features/ledger/common'
+import { Behind } from '@/features/ledger/behind'
+import { BranchFilter, useStartBranch } from '@/features/ledger/common'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { ChipGroup, Dialog, ExportButton, PageHeader, PrintButton, QueryView, SelectField } from '@/shared/ui'
+import { ChipGroup, PageHeader, PrintButton, QueryView, SelectField } from '@/shared/ui'
 
 type Period = ProfitNow['periods'][number]
 type Group = 'sales' | 'food' | 'staff' | 'other'
@@ -26,6 +28,7 @@ export default function ProfitPage() {
   return (
     <>
       <PageHeader title={t('profit.title')} intro={t('profit.intro')} actions={<PrintButton />} />
+      <MissingBranches {...(branchId ? { branchId } : {})} />
       <div className="mb-4 flex flex-wrap items-end gap-3" data-no-print>
         <ChipGroup
           label={t('profit.period')}
@@ -152,84 +155,18 @@ function Answer({ period, branchId, brandId }: { period: Period; branchId: strin
       {brandId && <p className="text-sm text-ink-soft">{t('profit.brand_note')}</p>}
       {open && (
         <Behind
-          group={open}
-          period={period}
-          branchId={branchId}
-          brandId={brandId}
+          title={t(`profit.group_${open}`)}
+          query={{
+            from: period.from,
+            to: period.to,
+            group: open,
+            ...(branchId ? { branchId } : {}),
+            ...(brandId ? { brandId } : {}),
+          }}
+          figureFils={current[`${open}Fils`] ?? 0}
           onClose={() => setOpen(null)}
         />
       )}
     </div>
-  )
-}
-
-function Behind({
-  group,
-  period,
-  branchId,
-  brandId,
-  onClose,
-}: {
-  group: Group
-  period: Period
-  branchId: string
-  brandId: string
-  onClose: () => void
-}) {
-  const t = useT('ledger')
-  const format = useFormat()
-  const name = useLocalName()
-  const memo = useMemoText()
-  const query = useApi(ledgerApi.lines, {
-    query: {
-      from: period.from,
-      to: period.to,
-      group,
-      ...(branchId ? { branchId } : {}),
-      ...(brandId ? { brandId } : {}),
-    },
-  })
-  return (
-    <Dialog open onClose={onClose} kind="panel" title={t(`profit.group_${group}`)}>
-      <QueryView query={query}>
-        {(lines) =>
-          lines.length === 0 ? (
-            <p className="text-ink-soft">{t('profit.no_lines')}</p>
-          ) : (
-            <div className="grid gap-3">
-              <div>
-                <ExportButton
-                  fileName={t(`profit.group_${group}`)}
-                  rows={lines}
-                  columns={[
-                    { header: t('date'), value: (l) => l.date, kind: 'date' },
-                    {
-                      header: t('account'),
-                      value: (l) => name({ name: l.accountName, nameAr: l.accountNameAr }),
-                    },
-                    { header: t('what'), value: memo },
-                    { header: t('amount'), value: (l) => l.amountFils, kind: 'money' },
-                  ]}
-                />
-              </div>
-              <ul className="divide-y divide-line">
-                {lines.map((l, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: an entry can have equal lines
-                  <li key={i} className="flex justify-between gap-3 py-2.5">
-                    <span>
-                      <span className="block">{memo(l)}</span>
-                      <span className="block text-sm text-ink-soft">
-                        {format.date(l.date)} · {name({ name: l.accountName, nameAr: l.accountNameAr })}
-                      </span>
-                    </span>
-                    <span className="num">{format.money(l.amountFils)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )
-        }
-      </QueryView>
-    </Dialog>
   )
 }

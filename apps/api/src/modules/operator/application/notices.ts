@@ -2,6 +2,7 @@ import type { Notice, NoticeInput } from '@mubinflow/contracts'
 import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { type Tx, withSystem } from '../../../platform/db.ts'
+import { drills } from '../../../platform/drills.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import type { Services } from '../../../platform/services.ts'
 import { QUIET_HOURS, quietWork } from '../domain/notice.ts'
@@ -39,6 +40,23 @@ export async function current(tx: Tx, now: Date): Promise<Notice[]> {
     .where('resolvedAt', 'is', null)
     .where((eb) => eb.or([eb('endsAt', 'is', null), eb('endsAt', '>', now.toISOString())]))
     .orderBy('startsAt')
+    .execute()
+  return rows.map(toNotice)
+}
+
+const PAST_DAYS = 30
+
+/** What went wrong lately and is over: customers ask about it after the fact. */
+async function past(tx: Tx, now: Date): Promise<Notice[]> {
+  const since = new Date(now.getTime() - PAST_DAYS * 86_400_000).toISOString()
+  const rows = await tx
+    .selectFrom('operator.notice')
+    .selectAll()
+    .where('kind', '=', 'incident')
+    .where((eb) => eb.or([eb('resolvedAt', '>', since), eb('endsAt', '>', since)]))
+    .where((eb) => eb.or([eb('resolvedAt', 'is not', null), eb('endsAt', '<=', now.toISOString())]))
+    .orderBy('startsAt', 'desc')
+    .limit(20)
     .execute()
   return rows.map(toNotice)
 }
@@ -102,6 +120,9 @@ const LATE_MS = 5 * 60_000
 
 /** For the public status page. Only what the server can tell about itself. */
 export async function status(services: Services, now: Date) {
+  // Read from the tools' own files, so it is known even when the database is not.
+  const inOrder = (await drills()?.backupsInOrder(services)) ?? null
+  const backups = inOrder === null ? [] : [{ name: 'backups' as const, ok: inOrder }]
   try {
     return await withSystem(services.db, async (tx) => {
       const late = await tx
@@ -116,8 +137,10 @@ export async function status(services: Services, now: Date) {
           { name: 'service' as const, ok: true },
           { name: 'database' as const, ok: true },
           { name: 'background' as const, ok: !late },
+          ...backups,
         ],
         notices: await current(tx, now),
+        past: await past(tx, now),
       }
     })
   } catch (error) {
@@ -127,8 +150,10 @@ export async function status(services: Services, now: Date) {
         { name: 'service' as const, ok: true },
         { name: 'database' as const, ok: false },
         { name: 'background' as const, ok: false },
+        ...backups,
       ],
       notices: [],
+      past: [],
     }
   }
 }
