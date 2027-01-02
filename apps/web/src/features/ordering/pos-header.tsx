@@ -15,7 +15,7 @@ import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
-import { IconButton } from '@/shared/ui'
+import { HelpButton, IconButton } from '@/shared/ui'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -90,6 +90,7 @@ export function PosHeader({
         {title}
       </h1>
       {children}
+      <HelpButton size="lg" />
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
         {can('ordering.take_orders') && (

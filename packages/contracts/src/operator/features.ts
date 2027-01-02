@@ -82,6 +82,8 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/profit', 'accounting'],
   ['delivery', 'delivery'],
   ['nightlife', 'nightlife'],
+  ['nights', 'nightlife'],
+  ['settings/nightlife', 'nightlife'],
 ]
 
 const startsWithPath = (path: string, start: string) => path === start || path.startsWith(`${start}/`)
