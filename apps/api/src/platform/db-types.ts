@@ -758,6 +758,10 @@ export interface ChannelsDriver {
   payPerTripFils: Generated<number>
   payPerHourFils: Generated<number>
   middayConsentOn: string | null
+  birthDate: string | null
+  vehicle: Generated<'motorcycle' | 'car' | 'bicycle'>
+  vehicleYear: number | null
+  kitCheckedOn: string | null
 }
 
 export interface ChannelsDriverDuty {
