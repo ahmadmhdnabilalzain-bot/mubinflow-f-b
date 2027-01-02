@@ -5185,6 +5185,19 @@ export interface ReservationsChannel {
   rowNode: string | null
 }
 
+export interface ReservationsChannelCall {
+  id: string
+  companyId: string
+  branchId: string
+  channelId: string
+  signatureHash: string
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsOccupancy {
   id: string
   companyId: string
@@ -6770,6 +6783,7 @@ export interface DB {
   'purchasing.supplierLink': PurchasingSupplierLink
   'purchasing.supplierSubmission': PurchasingSupplierSubmission
   'reservations.channel': ReservationsChannel
+  'reservations.channelCall': ReservationsChannelCall
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
