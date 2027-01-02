@@ -31,7 +31,7 @@ import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../ap
 
 export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
-  implement.public(api.shopInfo, (ctx, { params }) => shopInfo(ctx, params.branchId))
+  implement.public(api.shopInfo, (ctx, { params, query }) => shopInfo(ctx, params.branchId, query.brand))
   implement.public(api.shopStart, (ctx, { params, query }) => shopStart(ctx, params.branchId, query.key))
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
   implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
@@ -44,7 +44,7 @@ export function guestOrderingRoutes(implement: Implement): void {
 
   implement(api.appOffers, (ctx, { body }) => askForOffers(ctx, body))
   implement(api.stopAppOffers, (ctx, { body }) => stopOffers(ctx, body))
-  implement(api.menu, guestMenu)
+  implement(api.menu, (ctx, { query }) => guestMenu(ctx, query.brand))
   implement(api.state, guestState)
   implement(api.send, (ctx, { body }) => sendGuestOrder(ctx, body))
   implement(api.allergies, (ctx, { body }) => sayAllergies(ctx, body))

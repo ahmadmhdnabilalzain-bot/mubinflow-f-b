@@ -57,7 +57,10 @@ const post = async <T>(path: string, body?: unknown, key?: string) =>
 
 export const api = {
   scan: (code: string) => post<Out<'scan'>>('/guest/scan', { code }),
-  shopInfo: (branch: string) => get<Out<'shopInfo'>>(`/guest/shop/${encodeURIComponent(branch)}`),
+  shopInfo: (branch: string, brand: string | null) =>
+    get<Out<'shopInfo'>>(
+      `/guest/shop/${encodeURIComponent(branch)}${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`,
+    ),
   shopStart: (branch: string, key: string | null) =>
     post<Out<'shopStart'>>(
       `/guest/shop/${encodeURIComponent(branch)}/start${key ? `?key=${encodeURIComponent(key)}` : ''}`,
@@ -65,7 +68,8 @@ export const api = {
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
   kioskBill: () => get<Out<'kioskBill'>>('/guest/kiosk/bill'),
   kioskCard: () => post<Out<'kioskCard'>>('/guest/kiosk/card'),
-  menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
+  menu: (brand: string | null) =>
+    request<Out<'menu'>>('GET', `/guest/menu${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
   send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),
   allergies: (body: In<'allergies'>) => post<Out<'allergies'>>('/guest/allergies', body),

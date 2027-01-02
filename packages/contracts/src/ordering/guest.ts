@@ -532,6 +532,8 @@ export const guestOrderingApi = {
     access: 'public',
     limit: { max: 240, minutes: 10 },
     params: CodeParams,
+    /** brand: the page of one brand of a kitchen that runs several. */
+    query: z.object({ brand: Id.optional() }),
     response: GuestShopInfo,
   }),
   shopStart: endpoint({
@@ -580,6 +582,7 @@ export const guestOrderingApi = {
     path: '/guest/menu',
     summary: 'The menu as a guest may order it now',
     ...guest,
+    query: z.object({ brand: Id.optional() }),
     limit: { max: 120, minutes: 10 },
     response: GuestMenu,
   }),
