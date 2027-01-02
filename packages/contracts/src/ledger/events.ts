@@ -9,7 +9,20 @@ export const ledgerEvents = {
     paymentId: Id,
     supplierId: Id,
     date: IsoDate,
+    /** Negative when a payment is taken back, for example a bounced cheque. */
     bills: z.array(z.object({ billId: Id, amountFils: z.int() })),
+    method: z.enum(['bank', 'cash', 'cheque']).optional(),
+  }),
+  /** An expense entered by hand, or cancelled (negative amounts). The VAT return counts it as a purchase. */
+  'ledger.expense_recorded': z.object({
+    sourceId: Id,
+    date: IsoDate,
+    description: z.string(),
+    supplierName: z.string().nullable(),
+    netFils: z.int(),
+    /** VAT that may be claimed back. */
+    vatFils: z.int(),
+    paidInCashFils: z.int(),
   }),
   'ledger.period_locked': z.object({ through: IsoDate }),
 } satisfies EventDefs

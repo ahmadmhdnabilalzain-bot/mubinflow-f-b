@@ -1,0 +1,207 @@
+import { orderingApi, type Ticket } from '@mubinflow/contracts'
+import { Undo2, Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNow, useQtyText } from '@/entities/order'
+import { chime } from '@/features/ordering/chime.ts'
+import { Chip } from '@/features/ordering/choice-chip.tsx'
+import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { TicketCard } from '@/features/ordering/ticket-card.tsx'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { Button, Dialog, EmptyState, QueryView, useErrorText, useToast } from '@/shared/ui'
+
+const STATION_KEY = 'mf.kitchen.station'
+const SOUND_KEY = 'mf.kitchen.sound'
+
+export default function KitchenPage() {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const now = useNow()
+  const [station, setStation] = useState(() => localStorage.getItem(STATION_KEY) ?? '')
+  const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === 'on')
+  const [view, setView] = useState<'done' | 'all_day' | null>(null)
+  const board = useApi(orderingApi.kitchen, {
+    query: station ? { stationId: station } : {},
+    live: ['ordering'],
+    keepPrevious: true,
+  })
+  const refreshes = [orderingApi.kitchen]
+  const onError = (e: unknown) => toast('error', errorText(e))
+  const bump = useAction(orderingApi.bumpTicket, { refreshes })
+  const line = useAction(orderingApi.bumpLine, { refreshes })
+  const recall = useAction(orderingApi.recallTicket, { refreshes, onDone: () => setView(null) })
+  const bumpTicket = (ticket: Ticket) =>
+    bump.mutate({ params: { id: ticket.id }, body: { from: ticket.state } }, { onError })
+  const recallTicket = (id: string) => recall.mutate({ params: { id } }, { onError })
+
+  const tickets = board.data?.tickets ?? []
+  const done = board.data?.done ?? []
+
+  // A sound for every ticket that was not there before.
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!board.data || board.isPlaceholderData) return
+    const fresh = board.data.tickets.filter((ticket) => ticket.state === 'new').map((ticket) => ticket.id)
+    if (sound && seen.current && fresh.some((id) => !seen.current?.has(id))) chime()
+    seen.current = new Set(fresh)
+  }, [board.data, board.isPlaceholderData, sound])
+
+  // Number keys, for kitchens with a bump bar: 1 to 9 move a ticket on, 0 brings back the last one.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || view) return
+      if (e.key === '0') {
+        const last = done[0]
+        if (last) recallTicket(last.id)
+        return
+      }
+      const ticket = tickets[Number(e.key) - 1]
+      if (ticket && ticket.state !== 'held') bumpTicket(ticket)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const choose = (id: string) => {
+    setStation(id)
+    seen.current = null
+    if (id) localStorage.setItem(STATION_KEY, id)
+    else localStorage.removeItem(STATION_KEY)
+  }
+  const toggleSound = () => {
+    if (!sound) chime()
+    setSound(!sound)
+    localStorage.setItem(SOUND_KEY, sound ? 'off' : 'on')
+  }
+  const stations = board.data?.stations ?? []
+
+  return (
+    <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
+      <PosHeader title={t('kds.title')}>
+        <Button
+          size="lg"
+          variant="secondary"
+          aria-pressed={sound}
+          onClick={toggleSound}
+          icon={
+            sound ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5" aria-hidden />
+          }
+        >
+          <span className="hidden sm:inline">{sound ? t('kds.sound_on') : t('kds.sound_off')}</span>
+          <span className="sr-only sm:hidden">{sound ? t('kds.sound_on') : t('kds.sound_off')}</span>
+        </Button>
+        <Button size="lg" variant="secondary" onClick={() => setView('all_day')}>
+          {t('kds.all_day')}
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          onClick={() => setView('done')}
+          icon={<Undo2 className="size-5 rtl:-scale-x-100" aria-hidden />}
+        >
+          {t('kds.done')}
+        </Button>
+      </PosHeader>
+      {stations.length > 1 && (
+        <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">
+          <legend className="sr-only">{t('kds.station')}</legend>
+          <Chip on={!station} onClick={() => choose('')}>
+            {t('kds.expeditor')}
+          </Chip>
+          {stations.map((s) => (
+            <Chip key={s.id} on={station === s.id} onClick={() => choose(s.id)}>
+              {localName(s)}
+            </Chip>
+          ))}
+        </fieldset>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <QueryView query={board}>
+          {() =>
+            tickets.length === 0 ? (
+              <EmptyState title={t('kds.empty')} body={t('kds.empty_hint')} />
+            ) : (
+              <div className="grid items-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
+                {tickets.map((ticket, i) => (
+                  <TicketCard
+                    key={ticket.id}
+                    ticket={ticket}
+                    now={now}
+                    keyNumber={i < 9 ? i + 1 : null}
+                    showStation={!station}
+                    onBump={() => bumpTicket(ticket)}
+                    onLine={(id, ready) => line.mutate({ params: { id }, body: { ready } }, { onError })}
+                  />
+                ))}
+              </div>
+            )
+          }
+        </QueryView>
+      </div>
+      {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
+      {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
+    </div>
+  )
+}
+
+function DoneDialog({
+  done,
+  onRecall,
+  onClose,
+}: {
+  done: readonly Ticket[]
+  onRecall: (id: string) => void
+  onClose: () => void
+}) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const qtyText = useQtyText()
+  return (
+    <Dialog open onClose={onClose} title={t('kds.done')}>
+      {done.length === 0 && <p className="text-ink-soft">{t('kds.nothing_done')}</p>}
+      <ul className="divide-y divide-line">
+        {done.map((ticket) => (
+          <li key={ticket.id} className="flex items-center gap-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                #{ticket.orderNumber} {ticket.tableNames.join(' + ')}
+              </p>
+              <p className="truncate text-sm text-ink-soft">
+                {ticket.lines.map((l) => `${qtyText(l)} ${localName(l)}`).join(t('list_comma'))}
+              </p>
+            </div>
+            <Button size="lg" variant="secondary" onClick={() => onRecall(ticket.id)}>
+              {t('kds.recall')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  )
+}
+
+function AllDayDialog({
+  rows,
+  onClose,
+}: {
+  rows: readonly { name: string; nameAr: string | null; qty: number }[]
+  onClose: () => void
+}) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  return (
+    <Dialog open onClose={onClose} title={t('kds.all_day')}>
+      {rows.length === 0 && <p className="text-ink-soft">{t('kds.empty')}</p>}
+      <ul className="divide-y divide-line text-xl">
+        {rows.map((row) => (
+          <li key={row.name} className="flex justify-between gap-3 py-2">
+            <span>{localName(row)}</span>
+            <span className="font-semibold num">{row.qty / 1000}</span>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  )
+}

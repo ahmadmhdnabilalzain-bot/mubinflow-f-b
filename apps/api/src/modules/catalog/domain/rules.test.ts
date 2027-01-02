@@ -15,6 +15,7 @@ const item: ItemFacts = {
   description: null,
   descriptionAr: null,
   imageFileId: 'p',
+  allergens: [],
   allergensConfirmed: true,
   containsAlcohol: false,
   containsPork: false,
@@ -50,6 +51,18 @@ describe('publishing checks', () => {
       'error:allergens_not_checked',
       'error:missing_arabic_option',
     ])
+  })
+
+  it.each([
+    ['gluten_free', 'gluten'],
+    ['dairy_free', 'milk'],
+    ['vegan', 'eggs'],
+    ['vegetarian', 'crustaceans'],
+  ])('refuses to call a dish %s when it contains %s', (diet, allergen) => {
+    expect(codes(menu([{ ...item, diets: [diet], allergens: [allergen] }]))).toEqual([
+      'error:diet_contradicts_allergens',
+    ])
+    expect(codes(menu([{ ...item, diets: [diet], allergens: ['sesame'] }]))).toEqual([])
   })
 
   it('warns Abu Dhabi about calories before June 2027 and refuses after', () => {

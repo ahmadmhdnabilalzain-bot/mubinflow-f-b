@@ -1,2 +1,1044 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
+
 /** Public contract of the compliance module: endpoints, schemas and types. */
-export {}
+
+const Text = z.object({ en: z.string(), ar: z.string() })
+const Files = z.array(Id).max(20).default([])
+const Tenth = z.int().min(-1000).max(4000)
+
+export const ItemState = z.enum(['valid', 'due_soon', 'expired', 'missing'])
+export type ItemState = z.infer<typeof ItemState>
+export const Holder = z.enum(['branch', 'staff', 'vehicle', 'event'])
+
+const RenewalStepKey = z.enum(['documents', 'apply', 'pay', 'upload'])
+
+export const ComplianceItem = z.object({
+  id: Id,
+  branchId: Id,
+  ruleKey: z.string().nullable(),
+  title: Text,
+  category: z.string(),
+  authority: Text.nullable(),
+  kind: z.enum(['paper', 'duty']),
+  holder: Holder,
+  holderName: z.string(),
+  essential: z.boolean(),
+  needsCheck: z.boolean(),
+  state: ItemState,
+  dismissedReason: z.string().nullable(),
+  number: z.string().nullable(),
+  issuedOn: IsoDate.nullable(),
+  expiresOn: IsoDate.nullable(),
+  daysLeft: z.number().nullable(),
+  responsibleUserId: Id.nullable(),
+  responsibleName: z.string().nullable(),
+  fileIds: z.array(Id),
+})
+export type ComplianceItem = z.infer<typeof ComplianceItem>
+
+export const ComplianceItemDetail = ComplianceItem.extend({
+  who: Text.nullable(),
+  documents: z.array(Text),
+  consequence: Text.nullable(),
+  ruleNote: Text.nullable(),
+  source: z.string().nullable(),
+  confidence: z.enum(['official', 'reported', 'unclear']).nullable(),
+  renewMonths: z.number().nullable(),
+  leadDays: z.number(),
+  note: z.string().nullable(),
+  records: z.array(
+    z.object({
+      id: Id,
+      number: z.string().nullable(),
+      issuedOn: IsoDate.nullable(),
+      expiresOn: IsoDate.nullable(),
+      note: z.string().nullable(),
+      fileIds: z.array(Id),
+      recordedByName: z.string(),
+      recordedAt: IsoDateTime,
+    }),
+  ),
+  steps: z.array(
+    z.object({
+      key: RenewalStepKey,
+      name: Text,
+      done: z.boolean(),
+      doneByName: z.string().nullable(),
+      doneAt: IsoDateTime.nullable(),
+    }),
+  ),
+})
+export type ComplianceItemDetail = z.infer<typeof ComplianceItemDetail>
+
+export const BranchReadiness = z.object({
+  ready: z.boolean(),
+  missing: z.number(),
+  expired: z.number(),
+  dueSoon: z.number(),
+  missedToday: z.number(),
+  failedOpen: z.number(),
+  overdueViolations: z.number(),
+})
+export type BranchReadiness = z.infer<typeof BranchReadiness>
+
+export const Overview = z.object({
+  setUp: z.boolean(),
+  questions: z.array(z.object({ key: z.string(), answer: z.boolean() })),
+  /** Things this emirate does not allow at all. */
+  bans: z.array(Text),
+  readiness: BranchReadiness,
+  items: z.array(ComplianceItem),
+  people: z.array(z.object({ id: Id, name: z.string() })),
+})
+export type Overview = z.infer<typeof Overview>
+
+export const AnswersInput = z.object({ answers: z.record(z.string(), z.boolean()) })
+
+export const NewItemInput = z
+  .object({
+    /** An entry from the rule book for a person, vehicle or event, or leave out for your own. */
+    ruleKey: z.string().max(60).nullish(),
+    title: OptionalText,
+    holderName: z.string().trim().max(120).default(''),
+    leadDays: z.int().min(0).max(365).default(30),
+  })
+  .refine((v) => v.ruleKey || v.title, { path: ['title'], message: 'Give it a name' })
+
+export const ComplianceItemInput = z.object({
+  responsibleUserId: Id.nullable(),
+  note: OptionalText,
+  /** Why the branch does not need it. Empty means it does. */
+  dismissedReason: OptionalText,
+})
+
+export const RecordInput = z
+  .object({
+    number: OptionalText,
+    issuedOn: IsoDate.nullish(),
+    expiresOn: IsoDate.nullish(),
+    note: OptionalText,
+    fileIds: Files,
+  })
+  .refine((v) => !v.issuedOn || !v.expiresOn || v.expiresOn >= v.issuedOn, {
+    path: ['expiresOn'],
+    message: 'The expiry date is before the issue date',
+  })
+export type RecordInput = z.infer<typeof RecordInput>
+
+export const Addable = z.object({
+  ruleKey: z.string(),
+  title: Text,
+  holder: Holder,
+  authority: Text,
+})
+export type Addable = z.infer<typeof Addable>
+
+// ----- Food safety checks -----
+
+export const CheckKindKey = z.enum([
+  'fridge',
+  'freezer',
+  'hot_holding',
+  'cooking',
+  'cooling',
+  'reheating',
+  'delivery',
+  'frying_oil',
+  'cleaning',
+  'staff_health',
+  'pest',
+  'water_tank',
+  'grease_trap',
+  'calibration',
+  'allergen',
+])
+export type CheckKindKey = z.infer<typeof CheckKindKey>
+export const EquipmentKindKey = z.enum([
+  'fridge',
+  'freezer',
+  'hot_holding',
+  'fryer',
+  'thermometer',
+  'grease_trap',
+  'water_tank',
+  'other',
+])
+export type EquipmentKindKey = z.infer<typeof EquipmentKindKey>
+const Storage = z.enum(['chilled', 'frozen', 'hot', 'ambient'])
+
+export const Limits = z.object({ maxTenthC: z.int().optional(), minTenthC: z.int().optional() })
+export type Limits = z.infer<typeof Limits>
+
+export const LogInput = z.object({
+  kind: CheckKindKey,
+  planId: Id.nullish(),
+  dueAt: IsoDateTime.nullish(),
+  equipmentId: Id.nullish(),
+  subject: OptionalText,
+  tempTenthC: Tenth.nullish(),
+  /** For checks answered with yes or no. */
+  passed: z.boolean().nullish(),
+  /** Cooling: the start, the reading after 2 hours, or the end. */
+  stage: z.enum(['start', 'mid', 'end']).nullish(),
+  roomTemperature: z.boolean().optional(),
+  /** Reheating: how long it took. */
+  minutes: z.int().min(0).max(1440).nullish(),
+  storage: Storage.nullish(),
+  correctiveAction: OptionalText,
+  note: OptionalText,
+  fileIds: Files,
+  /** An uploaded drawing of the person's signature. Only those who may see records can open it. */
+  signatureId: Id.nullish(),
+  followsId: Id.nullish(),
+  recheckOf: Id.nullish(),
+  correctsId: Id.nullish(),
+  correctionReason: OptionalText,
+  /** What the device is, such as "Kitchen tablet". A paired device is also known by its id. */
+  deviceName: OptionalText,
+  /** The device's own clock. Kept beside the server's time, never instead of it. */
+  deviceAt: IsoDateTime.nullish(),
+})
+export type LogInput = z.input<typeof LogInput>
+
+export const CheckEntry = z.object({
+  id: Id,
+  kind: CheckKindKey,
+  title: Text,
+  equipmentId: Id.nullable(),
+  equipmentName: z.string().nullable(),
+  planId: Id.nullable(),
+  subject: z.string().nullable(),
+  dueAt: IsoDateTime.nullable(),
+  businessDay: IsoDate,
+  tempTenthC: z.number().nullable(),
+  stage: z.string().nullable(),
+  result: z.enum(['ok', 'fail']),
+  problem: z.string().nullable(),
+  correctiveAction: z.string().nullable(),
+  note: z.string().nullable(),
+  fileIds: z.array(Id),
+  userName: z.string(),
+  deviceName: z.string().nullable(),
+  deviceAt: IsoDateTime.nullable(),
+  recordedAt: IsoDateTime,
+  correctsId: Id.nullable(),
+  correctedById: Id.nullable(),
+  correctionReason: z.string().nullable(),
+  recheckOf: Id.nullable(),
+  followsId: Id.nullable(),
+})
+export type CheckEntry = z.infer<typeof CheckEntry>
+
+export const MissedCheck = z.object({
+  planId: Id,
+  kind: CheckKindKey,
+  title: Text,
+  equipmentName: z.string().nullable(),
+  dueAt: IsoDateTime,
+})
+export type MissedCheck = z.infer<typeof MissedCheck>
+
+export const Task = z.object({
+  planId: Id,
+  kind: CheckKindKey,
+  title: Text,
+  equipmentId: Id.nullable(),
+  equipmentName: z.string().nullable(),
+  /** Null for checks that come every so many days. */
+  dueAt: IsoDateTime.nullable(),
+  dueOn: IsoDate,
+  status: z.enum(['due', 'later', 'missed', 'done', 'failed']),
+})
+export type Task = z.infer<typeof Task>
+
+export const Today = z.object({
+  businessDay: IsoDate,
+  tasks: z.array(Task),
+  rechecks: z.array(
+    z.object({
+      logId: Id,
+      kind: CheckKindKey,
+      title: Text,
+      equipmentId: Id.nullable(),
+      subject: z.string().nullable(),
+      tempTenthC: z.number().nullable(),
+      dueAt: IsoDateTime,
+    }),
+  ),
+  coolings: z.array(
+    z.object({
+      logId: Id,
+      food: z.string(),
+      startedAt: IsoDateTime,
+      next: z.enum(['mid', 'end']),
+      nextBy: IsoDateTime,
+      roomTemperature: z.boolean(),
+    }),
+  ),
+  equipment: z.array(z.object({ id: Id, kind: EquipmentKindKey, name: z.string() })),
+  limits: z.record(z.string(), Limits),
+  /** Name of every check, and whether it reads a temperature or a yes or no. */
+  kinds: z.record(z.string(), z.object({ name: Text, reads: z.enum(['temperature', 'pass', 'cooling']) })),
+  actions: z.record(z.string(), z.array(Text)),
+})
+export type Today = z.infer<typeof Today>
+
+const Period = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  kind: CheckKindKey.optional(),
+  equipmentId: Id.optional(),
+})
+
+export const Records = z.object({ entries: z.array(CheckEntry), missed: z.array(MissedCheck) })
+export type Records = z.infer<typeof Records>
+
+export const Equipment = z.object({
+  id: Id,
+  kind: EquipmentKindKey,
+  name: z.string(),
+  location: z.string().nullable(),
+  serial: z.string().nullable(),
+  serviceEveryMonths: z.number().nullable(),
+  active: z.boolean(),
+  lastServiceOn: IsoDate.nullable(),
+  serviceDueOn: IsoDate.nullable(),
+  lastTempTenthC: z.number().nullable(),
+  lastCheckedAt: IsoDateTime.nullable(),
+})
+export type Equipment = z.infer<typeof Equipment>
+
+export const EquipmentInput = z.object({
+  kind: EquipmentKindKey,
+  name: Name,
+  location: OptionalText,
+  serial: OptionalText,
+  serviceEveryMonths: z.int().min(1).max(120).nullish(),
+  active: z.boolean().default(true),
+})
+export type EquipmentInput = z.input<typeof EquipmentInput>
+
+export const EquipmentDetail = Equipment.extend({
+  limits: Limits,
+  readings: z.array(z.object({ at: IsoDateTime, tempTenthC: z.number(), result: z.enum(['ok', 'fail']) })),
+  events: z.array(
+    z.object({
+      id: Id,
+      kind: z.enum(['service', 'repair', 'note']),
+      onDate: IsoDate,
+      note: z.string().nullable(),
+      fileIds: z.array(Id),
+      recordedByName: z.string(),
+    }),
+  ),
+})
+
+export const EquipmentEventInput = z.object({
+  kind: z.enum(['service', 'repair', 'note']),
+  onDate: IsoDate,
+  note: OptionalText,
+  fileIds: Files,
+})
+
+const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+export const Plan = z.object({
+  id: Id,
+  kind: CheckKindKey,
+  title: Text,
+  equipmentName: z.string().nullable(),
+  times: z.array(z.string()),
+  days: z.array(z.number()),
+  everyDays: z.number().nullable(),
+})
+export type Plan = z.infer<typeof Plan>
+export const PlanInput = z.object({
+  times: z.array(Hhmm).max(24).default([]),
+  days: z.array(z.int().min(0).max(6)).max(7).default([]),
+  everyDays: z.int().min(1).max(366).nullish(),
+})
+export const NewPlanInput = z.object({ kind: z.enum(['cleaning']), title: Name, weekly: z.boolean() })
+
+export const LimitsView = z.array(
+  z.object({
+    kind: CheckKindKey,
+    name: Text,
+    legal: Limits,
+    own: Limits,
+    source: z.string(),
+    confidence: z.enum(['official', 'reported', 'unclear']),
+  }),
+)
+
+export const Chemical = z.object({
+  id: Id,
+  name: z.string(),
+  usedFor: z.string().nullable(),
+  dilution: z.string().nullable(),
+  supplier: z.string().nullable(),
+  hazard: z.string().nullable(),
+  sdsFileId: Id.nullable(),
+  active: z.boolean(),
+})
+export type Chemical = z.infer<typeof Chemical>
+export const ChemicalInput = z.object({
+  name: Name,
+  usedFor: OptionalText,
+  dilution: OptionalText,
+  supplier: OptionalText,
+  hazard: OptionalText,
+  sdsFileId: Id.nullish(),
+  active: z.boolean().default(true),
+})
+export type ChemicalInput = z.input<typeof ChemicalInput>
+
+// ----- Traceability and recall -----
+
+export const Batch = z.object({
+  id: Id,
+  branchId: Id,
+  supplierName: z.string().nullable(),
+  supplierNameAr: z.string().nullable(),
+  ingredientName: z.string().nullable(),
+  ingredientNameAr: z.string().nullable(),
+  batchCode: z.string().nullable(),
+  /** In thousandths of the base unit. */
+  qty: z.number(),
+  baseUnit: z.enum(['g', 'ml', 'pc']).nullable(),
+  receivedOn: IsoDate,
+  expiresOn: IsoDate.nullable(),
+  temperatureTenthC: z.number().nullable(),
+  tooWarm: z.boolean(),
+  blocked: z.boolean(),
+  expired: z.boolean(),
+})
+export type Batch = z.infer<typeof Batch>
+
+export const RecallActionInput = z.object({
+  action: z.enum(['counted', 'returned', 'disposed', 'authority_told', 'guests_told', 'note', 'released']),
+  qty: z.int().min(0).nullish(),
+  note: OptionalText,
+})
+
+export const BatchDetail = Batch.extend({
+  /** The days it was probably used on, and what was sent to the kitchen then. */
+  usedFrom: IsoDate,
+  usedTo: IsoDate,
+  days: z.array(
+    z.object({
+      businessDay: IsoDate,
+      orders: z.number(),
+      items: z.array(z.object({ menuItemId: Id.nullable(), name: Text.nullable(), qty: z.number() })),
+    }),
+  ),
+  orderIds: z.array(Id),
+  /** The same supplier batch in other branches. */
+  elsewhere: z.array(Batch),
+  recall: z
+    .object({
+      reason: z.string(),
+      blockedByName: z.string(),
+      blockedAt: IsoDateTime,
+      releasedAt: IsoDateTime.nullable(),
+      actions: z.array(
+        z.object({
+          action: z.string(),
+          qty: z.number().nullable(),
+          note: z.string().nullable(),
+          byName: z.string(),
+          at: IsoDateTime,
+        }),
+      ),
+    })
+    .nullable(),
+})
+export type BatchDetail = z.infer<typeof BatchDetail>
+
+export const DayTrace = z.object({
+  items: z.array(z.object({ menuItemId: Id, name: Text, qty: z.number() })),
+  batches: z.array(Batch),
+})
+
+// ----- Incidents -----
+
+export const IncidentKindKey = z.enum([
+  'food_poisoning',
+  'allergic_reaction',
+  'foreign_object',
+  'injury',
+  'complaint',
+])
+export type IncidentKindKey = z.infer<typeof IncidentKindKey>
+
+export const IncidentGuide = z.object({
+  kind: IncidentKindKey,
+  name: Text,
+  steps: z.array(Text),
+  facts: z.array(z.object({ key: z.string(), label: Text })),
+  followUp: z.array(Text),
+})
+export type IncidentGuide = z.infer<typeof IncidentGuide>
+
+export const IncidentInput = z.object({
+  kind: IncidentKindKey,
+  happenedAt: IsoDateTime,
+  summary: z.string().trim().min(1).max(2000),
+  guestName: OptionalText,
+  guestPhone: OptionalText,
+  orderRef: OptionalText,
+  facts: z.record(z.string(), z.string().max(2000)).default({}),
+})
+export type IncidentInput = z.input<typeof IncidentInput>
+
+export const Incident = z.object({
+  id: Id,
+  number: z.number(),
+  kind: IncidentKindKey,
+  happenedAt: IsoDateTime,
+  summary: z.string(),
+  guestName: z.string().nullable(),
+  guestPhone: z.string().nullable(),
+  orderRef: z.string().nullable(),
+  facts: z.record(z.string(), z.string()),
+  stepsDone: z.array(z.number()),
+  status: z.enum(['open', 'closed']),
+  notes: z.array(
+    z.object({ id: Id, text: z.string(), fileIds: z.array(Id), byName: z.string(), at: IsoDateTime }),
+  ),
+})
+export type Incident = z.infer<typeof Incident>
+
+export const IncidentUpdate = z.object({
+  stepsDone: z.array(z.int().min(0).max(30)).optional(),
+  facts: z.record(z.string(), z.string().max(2000)).optional(),
+  note: OptionalText,
+  fileIds: Files,
+  status: z.enum(['open', 'closed']).optional(),
+})
+
+export const IncidentList = z.object({
+  guides: z.array(IncidentGuide),
+  contacts: z.array(z.object({ number: z.string(), name: Text })),
+  incidents: z.array(Incident),
+})
+
+// ----- Inspections -----
+
+export const ViolationInput = z.object({
+  text: z.string().trim().min(1).max(1000),
+  severity: z.enum(['minor', 'major', 'critical']),
+  deadline: IsoDate.nullish(),
+  fineFils: PositiveFils.default(0),
+  photoIds: Files,
+})
+export const VisitInput = z.object({
+  visitedOn: IsoDate,
+  authority: Name,
+  inspector: OptionalText,
+  result: z.enum(['passed', 'conditions', 'failed']),
+  score: z.int().min(0).max(100).nullish(),
+  grade: OptionalText,
+  note: OptionalText,
+  fileIds: Files,
+  violations: z.array(ViolationInput).max(50).default([]),
+})
+export type VisitInput = z.input<typeof VisitInput>
+
+export const Violation = z.object({
+  id: Id,
+  text: z.string(),
+  severity: z.enum(['minor', 'major', 'critical']),
+  deadline: IsoDate.nullable(),
+  fineFils: z.number(),
+  photoIds: z.array(Id),
+  status: z.enum(['open', 'closed']),
+  overdue: z.boolean(),
+  closedNote: z.string().nullable(),
+  closedByName: z.string().nullable(),
+  closedAt: IsoDateTime.nullable(),
+  proofIds: z.array(Id),
+})
+export type Violation = z.infer<typeof Violation>
+
+export const Visit = z.object({
+  id: Id,
+  visitedOn: IsoDate,
+  authority: z.string(),
+  inspector: z.string().nullable(),
+  result: z.enum(['passed', 'conditions', 'failed']),
+  score: z.number().nullable(),
+  grade: z.string().nullable(),
+  note: z.string().nullable(),
+  fileIds: z.array(Id),
+  recordedByName: z.string(),
+  violations: z.array(Violation),
+})
+export type Visit = z.infer<typeof Visit>
+
+export const CloseViolationInput = z.object({
+  note: z.string().trim().min(1).max(1000),
+  proofIds: Files,
+})
+
+// ----- Alcohol and shisha -----
+
+export const ServeKind = z.enum(['alcohol', 'shisha'])
+export type ServeKind = z.infer<typeof ServeKind>
+export const ServeReason = z.enum([
+  'emirate_ban',
+  'not_licensed',
+  'licence_expired',
+  'outside_hours',
+  'dry_day',
+  'not_in_delivery',
+])
+export type ServeReason = z.infer<typeof ServeReason>
+
+export const MayServe = z.object({
+  allowed: z.boolean(),
+  reason: ServeReason.nullable(),
+  minAge: z.number(),
+})
+export type MayServe = z.infer<typeof MayServe>
+
+export const ServingSettings = z.object({
+  /** As written in the licence. Empty: no limit set. */
+  alcoholFrom: Hhmm.nullable().default(null),
+  alcoholTo: Hhmm.nullable().default(null),
+  /** Days the authority has announced without alcohol. */
+  dryDays: z.array(IsoDate).max(100).default([]),
+  /** Where it may be served, as the licence says. */
+  alcoholAreas: z.string().max(500).default(''),
+  /** A special licence allows shisha outside 10:00 to midnight. */
+  shishaSpecialHours: z.boolean().default(false),
+  shishaFrom: Hhmm.nullable().default(null),
+  shishaTo: Hhmm.nullable().default(null),
+  shishaAreas: z.string().max(500).default(''),
+})
+export type ServingSettings = z.infer<typeof ServingSettings>
+
+const RefusalReason = z.enum(['under_age', 'no_id', 'intoxicated', 'outside_hours', 'outside_area'])
+export const IdCheckInput = z
+  .object({
+    kind: ServeKind,
+    outcome: z.enum(['passed', 'refused']),
+    document: z.enum(['emirates_id', 'passport', 'driving_licence', 'gcc_id', 'none']),
+    reason: RefusalReason.nullish(),
+    orderRef: OptionalText,
+  })
+  .refine((v) => v.outcome === 'passed' || v.reason, { path: ['reason'], message: 'Choose a reason' })
+  .refine((v) => v.outcome !== 'passed' || v.document !== 'none', {
+    path: ['document'],
+    message: 'Choose the document you saw',
+  })
+
+export const IdCheck = z.object({
+  id: Id,
+  kind: ServeKind,
+  outcome: z.enum(['passed', 'refused']),
+  document: z.string(),
+  reason: z.string().nullable(),
+  orderRef: z.string().nullable(),
+  userName: z.string(),
+  at: IsoDateTime,
+})
+export type IdCheck = z.infer<typeof IdCheck>
+
+export const Serving = z.object({
+  alcohol: MayServe,
+  shisha: MayServe,
+  settings: ServingSettings,
+  checks: z.array(IdCheck),
+})
+
+// ----- Inspection mode -----
+
+export const Inspection = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  generatedAt: IsoDateTime,
+  readiness: BranchReadiness,
+  items: z.array(ComplianceItem),
+  records: Records,
+  equipment: z.array(Equipment),
+  incidents: z.array(Incident),
+  visits: z.array(Visit),
+  batches: z.array(Batch),
+  chemicals: z.array(Chemical),
+  idChecks: z.array(IdCheck),
+})
+export type Inspection = z.infer<typeof Inspection>
+
+const View = 'compliance.view' as const
+const Manage = 'compliance.manage' as const
+const Record_ = 'compliance.record' as const
+const branch = { scope: 'branch' as const }
+
+export const complianceApi = {
+  overview: endpoint({
+    method: 'GET',
+    path: '/compliance/overview',
+    summary: 'Licences and permits with their state, and whether the branch could be inspected today',
+    access: View,
+    ...branch,
+    response: Overview,
+  }),
+  // Not tied to a branch, so it is answered by the cloud, which has every branch's records.
+  groupCalendar: endpoint({
+    method: 'GET',
+    path: '/compliance/calendar',
+    summary: 'Licences and permits of every branch the person may see, in one list',
+    access: View,
+    response: z.object({ readiness: BranchReadiness, items: z.array(ComplianceItem) }),
+  }),
+  saveAnswers: endpoint({
+    method: 'PUT',
+    path: '/compliance/answers',
+    summary: 'Answer what the branch does, and make its list',
+    access: Manage,
+    ...branch,
+    body: AnswersInput,
+    response: Ok,
+  }),
+  addable: endpoint({
+    method: 'GET',
+    path: '/compliance/addable',
+    summary: 'Permits held per person, vehicle or event',
+    access: Manage,
+    ...branch,
+    response: z.array(Addable),
+  }),
+  addItem: endpoint({
+    method: 'POST',
+    path: '/compliance/items',
+    summary: 'Add a permit for a person, vehicle or event, or one of your own',
+    access: Manage,
+    ...branch,
+    body: NewItemInput,
+    response: z.object({ id: Id }),
+  }),
+  item: endpoint({
+    method: 'GET',
+    path: '/compliance/items/:id',
+    summary: 'One licence with its history',
+    access: View,
+    ...branch,
+    params: IdParams,
+    response: ComplianceItemDetail,
+  }),
+  updateItem: endpoint({
+    method: 'PUT',
+    path: '/compliance/items/:id',
+    summary: 'Who is responsible, notes, or not needed',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: ComplianceItemInput,
+    response: Ok,
+  }),
+  addRecord: endpoint({
+    method: 'POST',
+    path: '/compliance/items/:id/records',
+    summary: 'Add or renew the certificate. The old one is kept.',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: RecordInput,
+    response: Ok,
+  }),
+  setStep: endpoint({
+    method: 'PUT',
+    path: '/compliance/items/:id/steps',
+    summary: 'Tick off a renewal step',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: z.object({ step: RenewalStepKey, done: z.boolean() }),
+    response: Ok,
+  }),
+
+  today: endpoint({
+    method: 'GET',
+    path: '/compliance/today',
+    summary: 'What has to be checked now',
+    access: Record_,
+    ...branch,
+    response: Today,
+  }),
+  record: endpoint({
+    method: 'POST',
+    path: '/compliance/logs',
+    summary: 'Record a food safety check',
+    access: Record_,
+    ...branch,
+    body: LogInput,
+    response: z.object({ id: Id, result: z.enum(['ok', 'fail']), problem: z.string().nullable() }),
+  }),
+  records: endpoint({
+    method: 'GET',
+    path: '/compliance/logs',
+    summary: 'Food safety records and missed checks of a period',
+    access: View,
+    ...branch,
+    query: Period,
+    response: Records,
+  }),
+  equipment: endpoint({
+    method: 'GET',
+    path: '/compliance/equipment',
+    summary: 'Fridges, freezers and other equipment',
+    access: View,
+    ...branch,
+    response: z.array(Equipment),
+  }),
+  equipmentDetail: endpoint({
+    method: 'GET',
+    path: '/compliance/equipment/:id',
+    summary: 'Readings and service history of one piece of equipment',
+    access: View,
+    ...branch,
+    params: IdParams,
+    query: z.object({ days: z.coerce.number().int().min(1).max(92).default(14) }),
+    response: EquipmentDetail,
+  }),
+  saveEquipment: endpoint({
+    method: 'PUT',
+    path: '/compliance/equipment/:id',
+    summary: 'Add or change equipment. Its checks are planned with it.',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: EquipmentInput,
+    response: Ok,
+  }),
+  addEquipmentEvent: endpoint({
+    method: 'POST',
+    path: '/compliance/equipment/:id/events',
+    summary: 'Record a service, repair or note',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: EquipmentEventInput,
+    response: Ok,
+  }),
+  plans: endpoint({
+    method: 'GET',
+    path: '/compliance/plans',
+    summary: 'Check schedules',
+    access: View,
+    ...branch,
+    response: z.array(Plan),
+  }),
+  addPlan: endpoint({
+    method: 'POST',
+    path: '/compliance/plans',
+    summary: 'Add a cleaning task',
+    access: Manage,
+    ...branch,
+    body: NewPlanInput,
+    response: Ok,
+  }),
+  savePlan: endpoint({
+    method: 'PUT',
+    path: '/compliance/plans/:id',
+    summary: 'Change when a check is done',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: PlanInput,
+    response: Ok,
+  }),
+  endPlan: endpoint({
+    method: 'DELETE',
+    path: '/compliance/plans/:id',
+    summary: 'Stop a cleaning task',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    response: Ok,
+  }),
+  limits: endpoint({
+    method: 'GET',
+    path: '/compliance/limits',
+    summary: 'Temperature limits',
+    access: View,
+    ...branch,
+    response: LimitsView,
+  }),
+  saveLimit: endpoint({
+    method: 'PUT',
+    path: '/compliance/limits',
+    summary: 'Make a limit stricter than the law',
+    access: Manage,
+    ...branch,
+    body: Limits.extend({ kind: CheckKindKey }),
+    response: Ok,
+  }),
+  chemicals: endpoint({
+    method: 'GET',
+    path: '/compliance/chemicals',
+    summary: 'Cleaning chemicals and their safety sheets',
+    access: Record_,
+    ...branch,
+    response: z.array(Chemical),
+  }),
+  saveChemical: endpoint({
+    method: 'PUT',
+    path: '/compliance/chemicals/:id',
+    summary: 'Add or change a chemical',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: ChemicalInput,
+    response: Ok,
+  }),
+
+  batches: endpoint({
+    method: 'GET',
+    path: '/compliance/batches',
+    summary: 'What was received',
+    access: View,
+    ...branch,
+    query: z.object({ search: z.string().max(80).optional() }),
+    response: z.array(Batch),
+  }),
+  batch: endpoint({
+    method: 'GET',
+    path: '/compliance/batches/:id',
+    summary: 'Where a batch went',
+    access: View,
+    ...branch,
+    params: IdParams,
+    response: BatchDetail,
+  }),
+  traceDay: endpoint({
+    method: 'GET',
+    path: '/compliance/trace',
+    summary: 'From a complaint back to the batches in use that day',
+    access: View,
+    ...branch,
+    query: z.object({ day: IsoDate }),
+    response: DayTrace,
+  }),
+  blockBatch: endpoint({
+    method: 'POST',
+    path: '/compliance/batches/:id/recall',
+    summary: 'Block a batch',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(3).max(500) }),
+    response: Ok,
+  }),
+  recallAction: endpoint({
+    method: 'POST',
+    path: '/compliance/batches/:id/actions',
+    summary: 'Record what was done with a recalled batch',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: RecallActionInput,
+    response: Ok,
+  }),
+
+  incidents: endpoint({
+    method: 'GET',
+    path: '/compliance/incidents',
+    summary: 'Incidents and complaints, with what to do',
+    access: View,
+    ...branch,
+    response: IncidentList,
+  }),
+  incidentGuides: endpoint({
+    method: 'GET',
+    path: '/compliance/incident-guides',
+    summary: 'What to do when something happens',
+    access: Record_,
+    ...branch,
+    response: IncidentList.pick({ guides: true, contacts: true }),
+  }),
+  reportIncident: endpoint({
+    method: 'POST',
+    path: '/compliance/incidents',
+    summary: 'Record an incident or complaint',
+    access: Record_,
+    ...branch,
+    body: IncidentInput,
+    response: z.object({ id: Id, number: z.number() }),
+  }),
+  updateIncident: endpoint({
+    method: 'PUT',
+    path: '/compliance/incidents/:id',
+    summary: 'Follow up an incident',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: IncidentUpdate,
+    response: Ok,
+  }),
+
+  visits: endpoint({
+    method: 'GET',
+    path: '/compliance/visits',
+    summary: 'Inspection visits and violations',
+    access: View,
+    ...branch,
+    response: z.array(Visit),
+  }),
+  addVisit: endpoint({
+    method: 'POST',
+    path: '/compliance/visits',
+    summary: 'Record an inspection visit',
+    access: Manage,
+    ...branch,
+    body: VisitInput,
+    response: z.object({ id: Id }),
+  }),
+  closeViolation: endpoint({
+    method: 'PUT',
+    path: '/compliance/violations/:id',
+    summary: 'Close a violation',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: CloseViolationInput,
+    response: Ok,
+  }),
+  inspection: endpoint({
+    method: 'GET',
+    path: '/compliance/inspection',
+    summary: 'Everything an inspector asks for',
+    access: View,
+    ...branch,
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: Inspection,
+  }),
+
+  serving: endpoint({
+    method: 'GET',
+    path: '/compliance/serving',
+    summary: 'Whether alcohol and shisha may be served now',
+    access: Record_,
+    ...branch,
+    response: Serving,
+  }),
+  saveServing: endpoint({
+    method: 'PUT',
+    path: '/compliance/serving',
+    summary: 'Licence hours, dry days and areas',
+    access: Manage,
+    ...branch,
+    body: ServingSettings,
+    response: Ok,
+  }),
+  addIdCheck: endpoint({
+    method: 'POST',
+    path: '/compliance/id-checks',
+    summary: 'Log an ID check or a refused sale',
+    access: Record_,
+    ...branch,
+    body: IdCheckInput,
+    response: Ok,
+  }),
+}

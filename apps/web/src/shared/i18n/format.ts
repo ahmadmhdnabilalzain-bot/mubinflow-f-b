@@ -21,20 +21,24 @@ export function useFormat() {
       timeStyle: 'short',
       timeZone: ZONE,
     })
+    // In Arabic a number that follows an English name would be drawn into it. This mark keeps them apart.
+    const apart = (text: string) => (lang === 'ar' ? '\u200f' : '') + text
+    // An amount and its unit stay on one line, and a minus does not turn the unit to the other side.
+    const together = (text: string) => apart(text.replaceAll(' ', '\u00a0'))
     const asDate = (v: string) => new Date(v.length === 10 ? `${v}T12:00:00+04:00` : v)
     return {
       /** "AED 12.50" */
-      money: (fils: Fils) => t('money', { amount: amount.format(fils / 100) }),
+      money: (fils: Fils) => together(t('money', { amount: amount.format(fils / 100) })),
       /** "12.50", for columns that already say AED. */
       amount: (fils: Fils) => amount.format(fils / 100),
       number: (n: number) => number.format(n),
       percent: (bp: number) => percent.format(bp / 10_000),
-      date: (iso: string) => date.format(asDate(iso)),
-      time: (iso: string) => time.format(asDate(iso)),
-      dateTime: (iso: string) => dateTime.format(asDate(iso)),
+      date: (iso: string) => apart(date.format(asDate(iso))),
+      time: (iso: string) => apart(time.format(asDate(iso))),
+      dateTime: (iso: string) => apart(dateTime.format(asDate(iso))),
       qty: (qty: QtyMilli, base: BaseUnit) => {
         const { value, unit } = readableQty(qty, base)
-        return t('qty', { value: number.format(value), unit: t(`unit.${unit}`) })
+        return together(t('qty', { value: number.format(value), unit: t(`unit.${unit}`) }))
       },
     }
   }, [lang, t])

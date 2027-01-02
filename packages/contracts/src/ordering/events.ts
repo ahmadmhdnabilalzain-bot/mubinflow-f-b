@@ -5,6 +5,8 @@ import { Channel, Id, IsoDate } from '../shared/fields.ts'
 /** What was sold, in the form stock needs to work out ingredients. qty is in thousandths of a portion, or grams x 1000. */
 export const SoldItem = z.object({
   lineId: Id,
+  /** A set is announced as itself and then each dish in it, counted from 1. Together with lineId this is unique. */
+  part: z.int().min(1).optional(),
   menuItemId: Id.nullable(),
   qty: z.int(),
   options: z.array(z.object({ optionId: Id, qty: z.int() })),

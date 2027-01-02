@@ -2,14 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type {
-  BodyInput,
-  BranchInput,
-  Endpoint,
-  QueryInput,
-  ResponseOf,
-  UserInput,
-} from '@mubinflow/contracts'
+import type { BranchInput, UserInput } from '@mubinflow/contracts'
 import { identityApi } from '@mubinflow/contracts'
 import pg from 'pg'
 import { inject as provided } from 'vitest'
@@ -20,6 +13,7 @@ import { loadConfig } from '../src/platform/config.ts'
 import type { Ctx } from '../src/platform/context.ts'
 import { withSystem } from '../src/platform/db.ts'
 import { runAs } from '../src/platform/http.ts'
+import { ApiError, Client } from '../src/platform/local-client.ts'
 import { ADMIN_URL, APP_URL } from './connection.ts'
 
 declare module 'vitest' {
@@ -28,72 +22,7 @@ declare module 'vitest' {
   }
 }
 
-type AnyEndpoint = Endpoint
-
-interface CallOptions<E> {
-  params?: Record<string, string>
-  query?: QueryInput<E>
-  body?: BodyInput<E>
-  branchId?: string
-  approval?: string
-  idempotencyKey?: string
-}
-
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly details: unknown
-  constructor(status: number, code: string, message: string, details: unknown) {
-    super(`${status} ${code}: ${message}`)
-    this.status = status
-    this.code = code
-    this.details = details
-  }
-}
-
-/** Someone talking to the API, with their own session. */
-export class Client {
-  readonly #app: App
-  token: string | undefined
-  deviceToken: string | undefined
-  branchId: string | undefined
-  readonly companyId: string | undefined
-
-  constructor(
-    app: App,
-    init: { token?: string; deviceToken?: string; branchId?: string; companyId?: string } = {},
-  ) {
-    this.#app = app
-    this.token = init.token
-    this.deviceToken = init.deviceToken
-    this.branchId = init.branchId
-    this.companyId = init.companyId
-  }
-
-  async call<E extends AnyEndpoint>(endpoint: E, options: CallOptions<E> = {}): Promise<ResponseOf<E>> {
-    let url = `/api${endpoint.path}`
-    for (const [key, value] of Object.entries(options.params ?? {})) url = url.replace(`:${key}`, value)
-    const branchId = options.branchId ?? this.branchId
-    const response = await this.#app.http.inject({
-      method: endpoint.method,
-      url,
-      ...(options.query ? { query: options.query as Record<string, string> } : {}),
-      ...(options.body === undefined ? {} : { payload: options.body as object }),
-      headers: {
-        ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
-        ...(this.deviceToken ? { 'x-device-token': this.deviceToken } : {}),
-        ...(branchId ? { 'x-branch-id': branchId } : {}),
-        ...(options.approval ? { 'x-approval': options.approval } : {}),
-        ...(options.idempotencyKey ? { 'idempotency-key': options.idempotencyKey } : {}),
-      },
-    })
-    const body = response.body ? response.json() : undefined
-    if (response.statusCode >= 400) {
-      throw new ApiError(response.statusCode, body?.error?.code, body?.error?.message, body?.error?.details)
-    }
-    return body
-  }
-}
+export { ApiError, Client }
 
 /** A clock tests can move. Starts on Friday 1 January 2027, 12:00 in Dubai. */
 export class TestClock {

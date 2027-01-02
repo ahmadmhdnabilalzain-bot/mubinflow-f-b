@@ -1,0 +1,231 @@
+import { identityApi, orderingApi } from '@mubinflow/contracts'
+import type { Browser, Page } from '@playwright/test'
+import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
+
+const PHONE = { width: 390, height: 844 }
+
+async function venue(page: Page) {
+  const company = await signUp(page, { alcoholLicensed: true })
+  return { company, ...(await stockVenue(company)) }
+}
+
+/** A person with a PIN, signed in on a newly connected screen. */
+async function staffScreen(owner: Page, browser: Browser, branchId: string) {
+  for (const [name, builtinRole, pin] of [
+    ['Sara', 'waiter', '2468'],
+    ['Omar', 'manager', '9753'],
+  ] as const) {
+    await api(owner.request, identityApi.createUser, {
+      body: { name, pin, language: 'en', roles: [{ branchId, builtinRole, roleId: null }] },
+    })
+  }
+  const { pairingCode } = await api(owner.request, identityApi.createDevice, {
+    body: { name: 'Floor tablet', kind: 'waiter' },
+    branchId,
+  })
+  const page = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await page.goto('/device')
+  await page.getByLabel('Pairing code').fill(pairingCode)
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await page.getByRole('button', { name: 'Sara' }).click()
+  await page.keyboard.type('2468')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  return page
+}
+
+const menuItem = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
+const table = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
+const send = (page: Page) => page.getByRole('button', { name: 'Send', exact: true })
+
+test('a waiter takes an order on a phone, the kitchen makes it, and a manager approves a cancel', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const phone = await staffScreen(page, browser, company.branchId)
+  await phone.goto('/pos')
+
+  // Two lattes, one with oat milk: five taps from the tables to the kitchen.
+  await table(phone, 'T1').click()
+  await menuItem(phone, 'Latte').click()
+  await menuItem(phone, 'Latte').click()
+  await phone.getByRole('button', { name: 'Oat', exact: true }).click()
+  await send(phone).click()
+  await expect(table(phone, 'T1')).toContainText('Ordered')
+
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const first = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  expect(first.lines.map((l) => [l.name, l.qty, l.options.map((o) => o.name)])).toEqual([
+    ['Latte', 1_000, ['Full fat']],
+    ['Latte', 1_000, ['Oat']],
+  ])
+
+  // A table of four: pizza sizes are asked for, drinks are one tap each.
+  await table(phone, 'T2').click()
+  await phone.getByRole('button', { name: 'More', exact: true }).click()
+  await phone.getByRole('button', { name: 'Guests, allergies and notes' }).click()
+  await phone.getByRole('dialog').getByRole('button', { name: 'nuts', exact: true }).click()
+  await phone.getByRole('button', { name: 'Save' }).click()
+  await expect(phone.getByText('Allergy at this table: nuts')).toBeVisible()
+  await menuItem(phone, 'Margherita').click()
+  await phone.getByRole('button', { name: 'Cashew pesto', exact: true }).click()
+  const warning = phone.getByRole('dialog', { name: 'Allergy check' })
+  await expect(warning).toContainText('nuts')
+  await warning.getByRole('button', { name: 'Add anyway, guest agrees' }).click()
+  await menuItem(phone, 'Mojito').click()
+  await menuItem(phone, 'Latte').click()
+  await menuItem(phone, 'Latte').click()
+  await phone.getByLabel('Search the menu').fill('steak')
+  await menuItem(phone, 'Steak').click()
+  await phone.getByLabel('Weight in grams').fill('350')
+  await phone.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+  await send(phone).click()
+  await expect(table(phone, 'T2')).toContainText('Ordered')
+
+  // The kitchen sees the allergy first and loudest.
+  await page.goto('/pos/kitchen')
+  const ticket = page.getByRole('article', { name: /T2/ })
+  await expect(ticket.getByText('ALLERGY: nuts')).toBeVisible()
+  await expect(ticket.getByText('350 g')).toBeVisible()
+  await ticket.getByRole('button', { name: 'I saw the allergy, start' }).click()
+  await ticket.getByRole('button', { name: 'Ready', exact: true }).click()
+  await expect(ticket).toHaveCount(0)
+  await expect(table(phone, 'T2')).toContainText('Food ready')
+
+  // A number key moves the other ticket on, as a bump bar would.
+  const other = page.getByRole('article', { name: /T1/ })
+  await page.keyboard.press('1')
+  await expect(other.getByRole('button', { name: 'Ready', exact: true })).toBeVisible()
+
+  // Cancelling something sent asks whether it was made, and needs a manager.
+  await table(phone, 'T1').click()
+  await phone.getByRole('button', { name: /^Order \(/ }).click()
+  await phone
+    .getByRole('complementary')
+    .getByRole('button', { name: /Latte.*Oat/s })
+    .click()
+  const dialog = phone.getByRole('dialog', { name: /Latte/ })
+  await dialog.getByRole('button', { name: 'Guest changed their mind' }).click()
+  await dialog.getByRole('button', { name: 'No, not started' }).click()
+  await dialog.getByRole('button', { name: 'Cancel item' }).last().click()
+  const approval = phone.getByRole('dialog', { name: /approv/i })
+  await expect(approval).toBeVisible()
+  await phone.keyboard.type('9753')
+  await phone.keyboard.press('Enter')
+  await expect(phone.getByRole('complementary')).toContainText('Cancelled: Guest changed their mind')
+  await expect(other.getByText('Cancelled')).toBeVisible()
+})
+
+test('the bill is split, shown and traced in the order history', async ({ page }) => {
+  await venue(page)
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T3').click()
+  await menuItem(page, 'Margherita').click()
+  await menuItem(page, 'Mojito').click()
+  await send(page).click()
+  await table(page, 'T3').click()
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const bill = page.getByRole('dialog', { name: 'Bill' })
+  await bill.getByRole('button', { name: 'Evenly' }).click()
+  await bill.getByRole('button', { name: 'Split', exact: true }).click()
+  await expect(bill.getByRole('heading', { name: 'Bill 3' })).toBeVisible()
+  await bill.getByRole('button', { name: 'Show the bill' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Bill, not a tax invoice' })).toBeVisible()
+  await expect(page.getByText('Total AED')).toBeVisible()
+
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/orders')
+  await page.getByRole('row', { name: /T3/ }).click()
+  await expect(page.getByRole('heading', { name: /Order #/ })).toBeVisible()
+  await expect(page.getByText('split the bill')).toBeVisible()
+  await expect(page.getByText('showed the bill')).toBeVisible()
+})
+
+test('stations and reasons are set up, and takeaway numbers reach the pickup screen', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  await page.goto('/settings/kitchen-stations')
+  await page.getByRole('button', { name: 'Add station' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Coffee bar')
+  await page.getByRole('dialog').getByRole('button', { name: 'Coffee' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /Coffee bar.*Coffee/ })).toBeVisible()
+
+  await page.goto('/settings/order-rules')
+  await expect(page.getByRole('button', { name: 'Staff meal' })).toBeVisible()
+  await page.getByLabel('Staff discount limit, percent').fill('15')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Takeaway', exact: true }).click()
+  await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible()
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Pickup', kind: 'customer_display' },
+    branchId: company.branchId,
+  })
+  const screen = await (await browser.newContext()).newPage()
+  await screen.goto('/device')
+  await screen.getByLabel('Pairing code').fill(pairingCode)
+  await screen.getByRole('button', { name: 'Connect' }).click()
+  await screen.goto('/pickup')
+  await expect(screen.getByRole('region', { name: 'Preparing' }).getByRole('listitem')).toHaveText(['1'])
+  await page.goto('/pos/kitchen')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('button', { name: 'Ready', exact: true }).click()
+  await expect(screen.getByRole('region', { name: 'Ready' }).getByRole('listitem')).toHaveText(['1'])
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`ordering screens are accessible and fit a phone (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const branchId = company.branchId
+    const order = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+      branchId,
+    })
+    const full = await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: {
+        lines: [
+          { menuItemId: menu.items.latte, qty: 2_000, seat: 1 },
+          { menuItemId: menu.items.mojito, qty: 1_000, note: 'Less ice' },
+        ],
+        send: true,
+      },
+      branchId,
+    })
+    const checkId = full.checks[0]?.id ?? ''
+    await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId })
+    if (lang === 'ar') await useArabic(page)
+    for (const size of [{ width: 1366, height: 768 }, PHONE]) {
+      await page.setViewportSize(size)
+      for (const path of [
+        '/pos',
+        `/pos/order/${order.id}`,
+        '/pos/kitchen',
+        `/print/bill/${checkId}`,
+        '/orders',
+        `/orders/${order.id}`,
+        '/settings/kitchen-stations',
+        '/settings/order-rules',
+      ]) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.getByText(lang === 'en' ? 'Loading' : 'جارٍ التحميل')).toHaveCount(0)
+        await expectGoodPage(page)
+      }
+    }
+  })
+}

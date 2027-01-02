@@ -1,0 +1,124 @@
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, notFound } from '../../../platform/errors.ts'
+import { listNames } from '../../identity/index.ts'
+import { type DiscountRule, openShares } from '../domain/money.ts'
+import { readSettings } from './settings.ts'
+import { markChanged, touched } from './shared.ts'
+import {
+  assertUnpaid,
+  billable,
+  discountRules,
+  hasPayments,
+  loadState,
+  lockOpenOrder,
+  priced,
+  resetSplit,
+} from './state.ts'
+
+interface DiscountInput {
+  lineId?: string | null | undefined
+  kind: 'percent' | 'amount' | 'free'
+  value: number
+  reason: string
+}
+
+/**
+ * Gives a discount on a line or the whole order. What a person may give is limited by the total share taken
+ * off, so two small discounts cannot add up past the limit. Above it, a manager approves with their PIN.
+ */
+export async function addDiscount(ctx: Ctx, orderId: string, input: DiscountInput): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  const state = await loadState(ctx, order)
+  const lineId = input.lineId ?? null
+  const line = lineId ? state.lines.find((l) => l.id === lineId && billable(l)) : null
+  if (lineId && !line) throw notFound('Item')
+  if (line) assertUnpaid(state, [line.id])
+  else if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
+
+  const rule: DiscountRule = { lineId, kind: input.kind, value: input.value }
+  const rules = [...discountRules(state.discounts).filter((d) => d.lineId !== lineId), rule]
+  const lines = priced(state.lines).filter((l) => !lineId || l.id === lineId)
+  const gross = lines.reduce((s, l) => s + l.grossFils, 0)
+  if (gross === 0) throw conflict('nothing_to_discount', 'There is nothing to discount yet')
+  const after = openShares(priced(state.lines), rules)
+    .filter((s) => !lineId || s.lineId === lineId)
+    .reduce((s, x) => s + x.amountFils, 0)
+  const shareBp = Math.ceil(((gross - after) * 10_000) / gross)
+
+  const limits = await readSettings(ctx)
+  if (shareBp > limits.managerDiscountBp) await ctx.allow('ordering.discount_any')
+  else if (shareBp > limits.staffDiscountBp && !ctx.can('ordering.discount_any')) {
+    await ctx.allow('ordering.discount_large')
+  }
+
+  await resetSplit(ctx, state)
+  const now = ctx.now.toISOString()
+  await ctx.tx
+    .updateTable('ordering.discount')
+    .set({ removedAt: now, removedBy: ctx.actor.name })
+    .where('orderId', '=', orderId)
+    .where('lineId', lineId ? '=' : 'is', lineId)
+    .where('removedAt', 'is', null)
+    .execute()
+  const approver = ctx.approvedBy
+    ? ((await listNames(ctx)).find((p) => p.id === ctx.approvedBy)?.name ?? null)
+    : null
+  await ctx.tx
+    .insertInto('ordering.discount')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      orderId,
+      lineId,
+      kind: input.kind,
+      value: input.value,
+      reason: input.reason,
+      givenBy: ctx.actor.name,
+      approvedBy: ctx.approvedBy,
+      approvedByName: approver,
+    })
+    .execute()
+  await ctx.audit('ordering.discount_given', {
+    entity: 'order',
+    entityId: orderId,
+    details: {
+      number: order.number,
+      name: line?.name ?? null,
+      kind: input.kind,
+      value: input.value,
+      valueFils: gross - after,
+      reason: input.reason,
+      ...(await markChanged(ctx, order)),
+    },
+  })
+  await touched(ctx, orderId)
+}
+
+export async function removeDiscount(ctx: Ctx, discountId: string): Promise<string> {
+  const found = await ctx.tx
+    .selectFrom('ordering.discount')
+    .select(['orderId'])
+    .where('id', '=', discountId)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!found) throw notFound('Discount')
+  const order = await lockOpenOrder(ctx, found.orderId)
+  const state = await loadState(ctx, order)
+  if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
+  const discount = state.discounts.find((d) => d.id === discountId)
+  if (!discount) throw notFound('Discount')
+  await resetSplit(ctx, state)
+  await ctx.tx
+    .updateTable('ordering.discount')
+    .set({ removedAt: ctx.now.toISOString(), removedBy: ctx.actor.name })
+    .where('id', '=', discountId)
+    .execute()
+  await ctx.audit('ordering.discount_removed', {
+    entity: 'order',
+    entityId: order.id,
+    details: { number: order.number, reason: discount.reason, ...(await markChanged(ctx, order)) },
+  })
+  await touched(ctx, order.id)
+  return order.id
+}

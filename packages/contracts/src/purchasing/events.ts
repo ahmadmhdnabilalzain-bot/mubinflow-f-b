@@ -7,6 +7,9 @@ export const purchasingEvents = {
   'purchasing.goods_received': z.object({
     receiptId: Id,
     supplierId: Id,
+    /** Shown on traceability and recall reports. */
+    supplierName: z.string().optional(),
+    supplierNameAr: z.string().nullish(),
     receivedOn: IsoDate,
     /** Value at the agreed prices, without VAT. The bill may differ. */
     valueFils: z.int(),
@@ -18,6 +21,13 @@ export const purchasingEvents = {
         batchCode: z.string().nullable(),
         expiresOn: IsoDate.nullable(),
         temperatureTenthC: z.int().nullable(),
+        /** What this line is worth at the agreed price, without VAT. */
+        valueFils: z.int().optional(),
+        ingredientName: z.string().optional(),
+        ingredientNameAr: z.string().nullish(),
+        baseUnit: z.enum(['g', 'ml', 'pc']).optional(),
+        /** How it has to be kept, so that the arrival temperature can be judged. */
+        storage: z.enum(['chilled', 'frozen', 'hot', 'ambient']).optional(),
       }),
     ),
   }),
@@ -25,6 +35,7 @@ export const purchasingEvents = {
     billId: Id,
     supplierId: Id,
     supplierName: z.string(),
+    supplierNameAr: z.string().nullish(),
     number: z.string(),
     date: IsoDate,
     dueDate: IsoDate,
@@ -35,6 +46,15 @@ export const purchasingEvents = {
         description: z.string(),
         netFils: z.int(),
         vatFils: z.int(),
+        /** What the line costs after claiming VAT: the net amount, and the VAT that cannot be claimed. */
+        costFils: z.int().optional(),
+        /** For stock lines: what was bought and how much, in milli base units. */
+        ingredientId: Id.optional(),
+        qty: z.int().optional(),
+        /** The delivery these goods came with. */
+        receiptId: Id.optional(),
+        /** What the delivery was worth when it arrived. The bill can ask for more or less. */
+        receivedFils: z.int().optional(),
       }),
     ),
     netFils: z.int(),
@@ -51,5 +71,11 @@ export const purchasingEvents = {
     netFils: z.int(),
     vatFils: z.int(),
     totalFils: z.int(),
+    /** The part of the VAT that was claimed with the bill and is now given back. */
+    recoverableVatFils: z.int().optional(),
+    /** What the credit is for. The cost includes VAT that was never claimed. */
+    lines: z.array(z.object({ account: z.string(), costFils: z.int() })).optional(),
+    /** Goods that went back to the supplier, in milli base units. Leave the store room. */
+    returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),
 } satisfies EventDefs

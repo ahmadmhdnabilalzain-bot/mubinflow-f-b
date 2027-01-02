@@ -3,6 +3,8 @@ import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 export const NAV_GROUPS = [
+  /** Above all groups, without a heading. */
+  'top',
   'sell',
   'menu',
   'guests',
@@ -13,6 +15,7 @@ export const NAV_GROUPS = [
   'reports',
   'settings',
 ] as const
+export type NavGroup = (typeof NAV_GROUPS)[number]
 
 export interface PageRoute {
   /**
@@ -23,10 +26,12 @@ export interface PageRoute {
   area: 'console' | 'pos' | 'print' | 'guest' | 'operator' | 'public'
   /** Without the leading slash. May contain :params. */
   path: string
+  /** About the whole company, so it is worked on in the cloud. A venue's own server says so and hides the menu entry. */
+  only?: 'cloud'
   /** Hides the page and its menu entry from people without it. */
   permission?: Permission
   /** Adds an entry to the side menu. The label is a text key such as "identity:people.title". */
-  nav?: { group: (typeof NAV_GROUPS)[number]; label: string; icon: LucideIcon; order: number }
+  nav?: { group: NavGroup; label: string; icon: LucideIcon; order: number }
   page: () => Promise<{ default: ComponentType }>
 }
 

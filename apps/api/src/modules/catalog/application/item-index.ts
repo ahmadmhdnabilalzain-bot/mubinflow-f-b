@@ -6,7 +6,7 @@ export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
   const { tx } = ctx
   const items = await tx
     .selectFrom('catalog.item')
-    .select(['id', 'brandId', 'name', 'nameAr', 'type', 'soldBy', 'priceFils', 'status'])
+    .select(['id', 'brandId', 'name', 'nameAr', 'type', 'soldBy', 'priceFils', 'status', 'allergens'])
     .orderBy('name')
     .execute()
   const sections = await tx
@@ -30,6 +30,7 @@ export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
     type: item.type as ItemType,
     soldBy: item.soldBy as IndexedItem['soldBy'],
     status: item.status as IndexedItem['status'],
+    allergens: item.allergens as IndexedItem['allergens'],
     sectionNames: [...new Set((namesOf.get(item.id) ?? []).map((s) => s.name))],
     options: (optionsOf.get(item.id) ?? []).map(({ itemId: _, ...option }) => option),
   }))

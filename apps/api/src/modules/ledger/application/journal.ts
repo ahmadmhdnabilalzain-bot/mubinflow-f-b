@@ -1,0 +1,300 @@
+import type { JournalEntry } from '@mubinflow/contracts'
+import { addDays } from '@mubinflow/core'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import type { Draft, DraftLine } from '../domain/posting.ts'
+import { accountIds, within } from './accounts.ts'
+
+export interface EntryLine {
+  accountId: string
+  /** Positive is a debit. */
+  fils: number
+  branchId?: string | null | undefined
+  brandId?: string | null | undefined
+  partyId?: string | null | undefined
+}
+
+export interface NewEntry {
+  sourceType: string
+  sourceKey: string
+  date: string
+  memoKey: string
+  memo?: Record<string, string | number>
+  note?: string | null
+  branchId?: string | null
+  reversesId?: string | null
+  /** Ids worked out from this text, for an entry that two servers may each write, such as a reversal. */
+  stableAs?: string
+  spread?: { from: string; to: string } | undefined
+  lines: EntryLine[]
+}
+
+/** The lock between writing entries and closing the books. */
+const BOOKS = 'ledger.books'
+
+export async function lockedThrough(ctx: Ctx): Promise<string | null> {
+  const row = await ctx.tx
+    .selectFrom('ledger.periodLock')
+    .select((eb) => eb.fn.max('through').as('through'))
+    .executeTakeFirst()
+  return row?.through ?? null
+}
+
+async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
+  const { rows } = await sql<{ id: string }>`
+    select platform.stable_id(${ctx.companyId}::text, ${table}::text, ${key}::text) as id`.execute(ctx.tx)
+  return rows[0]?.id as string
+}
+
+/**
+ * Writes one balanced entry. Returns null when this source was booked before, or there is nothing to book.
+ * A date in a closed period is refused when a person chose it (strict), and moved to the first open day when
+ * it comes from an event, such as a sale that a till sends late.
+ */
+export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Promise<string | null> {
+  const merged = new Map<string, EntryLine>()
+  for (const line of entry.lines) {
+    const key = [line.accountId, line.branchId, line.brandId, line.partyId].join('|')
+    const found = merged.get(key)
+    if (found) found.fils += line.fils
+    else merged.set(key, { ...line })
+  }
+  const lines = [...merged.values()].filter((l) => l.fils !== 0)
+  if (lines.length < 2) return null
+  if (lines.reduce((s, l) => s + l.fils, 0) !== 0) throw invalid('unbalanced', 'Debits and credits differ')
+
+  // Held with other writers, but not while the books are being closed: else an entry still being written when a
+  // period closes would land in the closed days.
+  await sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${ctx.companyId}:${BOOKS}`}, 0))`.execute(
+    ctx.tx,
+  )
+  const closed = await lockedThrough(ctx)
+  let { date } = entry
+  if (closed && date <= closed) {
+    if (strict) throw conflict('period_closed', 'The books are closed for this date')
+    date = addDays(closed, 1)
+  }
+  const id = entry.stableAs ? await stableId(ctx, 'ledger.entry', entry.stableAs) : ctx.newId()
+  const lineIds = await Promise.all(
+    lines.map((_, i) => (entry.stableAs ? stableId(ctx, 'ledger.line', `${id}:${i}`) : ctx.newId())),
+  )
+  const branchId = entry.branchId === undefined ? ctx.branchId : entry.branchId
+  const inserted = await ctx.tx
+    .insertInto('ledger.entry')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId,
+      date,
+      memoKey: entry.memoKey,
+      memo: json(entry.memo ?? {}),
+      note: entry.note ?? null,
+      sourceType: entry.sourceType,
+      sourceKey: entry.sourceKey,
+      reversesId: entry.reversesId ?? null,
+      lineCount: lines.length,
+      spreadFrom: entry.spread?.from ?? null,
+      spreadTo: entry.spread?.to ?? null,
+      postedBy: ctx.actor.kind === 'user' ? ctx.actor.id : null,
+      postedAt: ctx.now.toISOString(),
+    })
+    // No columns named: a fixed id clashes too when two people book the same thing in the same instant.
+    .onConflict((c) => c.doNothing())
+    .returning('id')
+    .executeTakeFirst()
+  if (!inserted) return null
+  await ctx.tx
+    .insertInto('ledger.line')
+    .values(
+      lines.map((line, position) => ({
+        id: lineIds[position] as string,
+        companyId: ctx.companyId,
+        entryId: id,
+        position,
+        accountId: line.accountId,
+        date,
+        forBranchId: line.branchId ?? branchId,
+        brandId: line.brandId ?? null,
+        partyId: line.partyId ?? null,
+        // biome-ignore lint/complexity/useMathMinMax: reads as the debit column, beside the credit one
+        debitFils: line.fils > 0 ? line.fils : 0,
+        creditFils: line.fils < 0 ? -line.fils : 0,
+      })),
+    )
+    .execute()
+  await ctx.live('ledger', { branchId: null })
+  return id
+}
+
+/** Books what a posting rule decided. */
+export async function postDraft(
+  ctx: Ctx,
+  draft: Draft,
+  extra: { branchId?: string | null; note?: string | null } = {},
+  strict = false,
+): Promise<string | null> {
+  const ids = await accountIds(ctx)
+  return writeEntry(
+    ctx,
+    {
+      ...draft,
+      ...extra,
+      lines: draft.lines.map(({ account, ...line }: DraftLine) => ({ ...line, accountId: ids[account] })),
+    },
+    strict,
+  )
+}
+
+/** Posts the opposite of an entry. An entry can be reversed once. */
+export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<string> {
+  const entry = await ctx.tx
+    .selectFrom('ledger.entry')
+    .selectAll()
+    .where('id', '=', entryId)
+    .executeTakeFirst()
+  if (!entry) throw notFound('Entry')
+  const lines = await ctx.tx
+    .selectFrom('ledger.line')
+    .selectAll()
+    .where('entryId', '=', entryId)
+    .orderBy('position')
+    .execute()
+  const id = await writeEntry(
+    ctx,
+    {
+      sourceType: 'reversal',
+      sourceKey: entryId,
+      stableAs: `reversal:${entryId}`,
+      date,
+      memoKey: 'reversal',
+      memo: {},
+      note: entry.note,
+      branchId: entry.branchId,
+      reversesId: entryId,
+      spread: entry.spreadFrom && entry.spreadTo ? { from: entry.spreadFrom, to: entry.spreadTo } : undefined,
+      lines: lines.map((l) => ({
+        accountId: l.accountId,
+        fils: l.creditFils - l.debitFils,
+        branchId: l.forBranchId,
+        brandId: l.brandId,
+        partyId: l.partyId,
+      })),
+    },
+    true,
+  )
+  if (!id) throw conflict('already_reversed', 'This entry was already reversed')
+  await ctx.audit('ledger.entry_reversed', { entity: 'entry', entityId: entryId })
+  return id
+}
+
+export async function postManual(
+  ctx: Ctx,
+  input: {
+    date: string
+    branchId: string | null
+    note: string
+    lines: { accountId: string; debitFils: number; creditFils: number }[]
+  },
+): Promise<void> {
+  within(ctx, 'ledger.manage', input.branchId)
+  const known = await ctx.tx
+    .selectFrom('ledger.account')
+    .select('id')
+    .where(
+      'id',
+      'in',
+      input.lines.map((l) => l.accountId),
+    )
+    .execute()
+  if (input.lines.some((l) => !known.some((k) => k.id === l.accountId))) throw notFound('Account')
+  const id = await writeEntry(
+    ctx,
+    {
+      sourceType: 'manual',
+      sourceKey: ctx.newId(),
+      date: input.date,
+      memoKey: 'manual',
+      note: input.note,
+      branchId: input.branchId,
+      lines: input.lines.map((l) => ({ accountId: l.accountId, fils: l.debitFils - l.creditFils })),
+    },
+    true,
+  )
+  if (!id) throw invalid('unbalanced', 'Debits and credits differ')
+  await ctx.audit('ledger.entry_posted', { entity: 'entry', entityId: id, details: { note: input.note } })
+}
+
+export async function journal(
+  ctx: Ctx,
+  query: { limit: number; cursor?: string | undefined; from?: string | undefined; to?: string | undefined },
+): Promise<{ items: JournalEntry[]; nextCursor: string | null }> {
+  let select = ctx.tx
+    .selectFrom('ledger.entry')
+    .selectAll()
+    .orderBy('id', 'desc')
+    .limit(query.limit + 1)
+  if (query.from) select = select.where('date', '>=', query.from)
+  if (query.to) select = select.where('date', '<=', query.to)
+  if (query.cursor) select = select.where('id', '<', query.cursor)
+  const rows = await select.execute()
+  const page = rows.slice(0, query.limit)
+  const ids = page.map((r) => r.id)
+  const lines = ids.length
+    ? await ctx.tx
+        .selectFrom('ledger.line as l')
+        .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
+        .select(['l.entryId', 'l.accountId', 'l.debitFils', 'l.creditFils', 'a.code', 'a.name', 'a.nameAr'])
+        .where('l.entryId', 'in', ids)
+        .orderBy('l.position')
+        .execute()
+    : []
+  const reversed = ids.length
+    ? await ctx.tx.selectFrom('ledger.entry').select('reversesId').where('reversesId', 'in', ids).execute()
+    : []
+  return {
+    items: page.map((e) => ({
+      id: e.id,
+      date: e.date,
+      branchId: e.branchId,
+      memoKey: e.memoKey,
+      memo: e.memo as JournalEntry['memo'],
+      note: e.note,
+      sourceType: e.sourceType,
+      reversesId: e.reversesId,
+      reversed: reversed.some((r) => r.reversesId === e.id),
+      lines: lines.filter((l) => l.entryId === e.id).map(({ entryId: _, ...l }) => l),
+    })),
+    nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+  }
+}
+
+export async function getLock(ctx: Ctx) {
+  const row = await ctx.tx
+    .selectFrom('ledger.periodLock')
+    .select(['through', 'lockedAt'])
+    .orderBy('through', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  return { through: row?.through ?? null, lockedAt: row?.lockedAt ?? null }
+}
+
+export async function closePeriod(ctx: Ctx, through: string, today: string): Promise<void> {
+  await ctx.lock(BOOKS)
+  if (through >= today) throw invalid('period_open', 'Only days that are over can be closed')
+  const closed = await lockedThrough(ctx)
+  if (closed && through <= closed) throw conflict('already_closed', 'These days are already closed')
+  await ctx.tx
+    .insertInto('ledger.periodLock')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      through,
+      lockedAt: ctx.now.toISOString(),
+      lockedBy: ctx.actor.id,
+    })
+    .execute()
+  await ctx.emit('ledger.period_locked', { through })
+  await ctx.audit('ledger.period_closed', { details: { through } })
+}

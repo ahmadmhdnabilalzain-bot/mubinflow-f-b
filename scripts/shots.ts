@@ -69,6 +69,13 @@ try {
         for (const path of paths) {
           await page.goto(path)
           await page.waitForTimeout(700)
+          // A busy machine can need longer. A page that never finishes is pictured as it is.
+          await page
+            .locator('.animate-spin')
+            .first()
+            .waitFor({ state: 'detached', timeout: 15_000 })
+            .catch(() => undefined)
+          await page.waitForTimeout(150)
           const file = `${out}/${lang}-${name}-${path.replace(/^\//, '').replace(/\W+/g, '-') || 'home'}.png`
           await page.screenshot({ path: file })
           process.stdout.write(`${file}\n`)

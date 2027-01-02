@@ -3,6 +3,7 @@ import { defineRoute } from '@/shared/lib/route'
 
 export default defineRoute({
   area: 'console',
+  only: 'cloud',
   path: 'guests/marketing',
   permission: 'guests.marketing',
   nav: { group: 'guests', label: 'guests:nav.marketing', icon: Megaphone, order: 6 },

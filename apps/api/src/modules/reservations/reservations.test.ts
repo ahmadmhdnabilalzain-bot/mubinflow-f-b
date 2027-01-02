@@ -187,8 +187,11 @@ describe('the day at the door', () => {
   it('frees the table when ordering closes the order, even when told twice', async () => {
     const v = await venue(1)
     const seated = await v.owner.call(api.walkIn, { body: { partySize: 2 } })
+    // Ordering opens an order by itself for a party that sat down. It is that order which gets paid.
+    await t.drainEvents()
+    const [own] = await events(v, 'ordering.order_opened')
     const about = {
-      orderId: crypto.randomUUID(),
+      orderId: (own?.payload as { orderId: string } | undefined)?.orderId ?? crypto.randomUUID(),
       channel: 'waiter' as const,
       guestId: null,
       tableIds: seated.tableIds,

@@ -286,6 +286,8 @@
   "loyalty.intro": "Points for money spent and stamp cards such as every tenth coffee free.",
   "loyalty.owed": "Still owed to guests",
   "loyalty.owed_points": "Points",
+  "loyalty.point_count_one": "1 point",
+  "loyalty.point_count_other": "{count} points",
   "loyalty.owed_stamps": "Stamp cards",
   "loyalty.owed_cards": "Gift cards, credit and passes",
   "loyalty.points": "Points",

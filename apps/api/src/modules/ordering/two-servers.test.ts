@@ -1,0 +1,128 @@
+import { catalogApi, floorApi, identityApi, orderingApi } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client, type TestApp } from '../../../test/harness.ts'
+import { createTwoServers, until } from '../../../test/two-servers.ts'
+import { applyPayment, placeGuestOrder } from './index.ts'
+
+let servers: Awaited<ReturnType<typeof createTwoServers>>
+/** The owner at a screen that talks to the server in the venue. */
+let till: Client
+let tables: string[]
+
+beforeAll(async () => {
+  servers = await createTwoServers({ alcoholLicensed: true })
+  const { company } = servers
+  await company.owner.call(floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 4, seats: 4 }] },
+  })
+  tables = (await company.owner.call(floorApi.listTables)).map((t) => t.id)
+  await servers.connect()
+  const login = await servers.venue.anonymous().call(identityApi.login, {
+    body: { email: 'owner1@example.com', password: 'correct horse battery' },
+  })
+  if (login.next !== 'done') throw new Error('Sign-in did not finish')
+  till = new Client(servers.venue.app, { token: login.token, branchId: company.branchId })
+}, 30_000)
+afterAll(() => servers.close())
+
+const TABLES = [
+  'guest_order',
+  'order_table',
+  'order_line',
+  'discount',
+  'guest_check',
+  'check_item',
+  'check_payment',
+  'ticket',
+  'ticket_line',
+] as const
+
+/** Every ordering row of the company on one server, without the marks sync keeps for itself. */
+async function ordering(t: TestApp): Promise<Record<string, unknown[]>> {
+  const content: Record<string, unknown[]> = {}
+  for (const table of TABLES) {
+    const { rows } = await t.as(servers.company, ({ tx }) =>
+      sql<{
+        row: Record<string, unknown>
+      }>`select to_jsonb(t) as row from ${sql.table(`ordering.${table}`)} t order by id`.execute(tx),
+    )
+    content[table] = rows.map((r) => r.row)
+  }
+  return content
+}
+
+const line = (menuItemId: string, qty = 1) => ({ menuItemId, qty: qty * 1_000 })
+
+describe('an evening at a venue without internet', () => {
+  it('takes orders, voids, splits and closes, and the cloud gets it all once', async () => {
+    const { menu, company } = servers
+    await till.call(catalogApi.setAvailability, {
+      body: { itemId: menu.items.mojito, action: 'count', remaining: 3, for: 'today' },
+    })
+    await servers.settled()
+    await servers.unplug()
+
+    const order = await till.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables[0] ?? ''], covers: 2 },
+    })
+    const sent = await till.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [line(menu.items.latte, 2), line(menu.items.mojito, 2)], send: true },
+    })
+    // One mojito was never made: it goes back on the countdown.
+    await till.call(orderingApi.cancelLine, {
+      params: { id: sent.lines[1]?.id ?? '' },
+      body: { reason: 'Guest changed their mind', made: false, qty: 1_000 },
+    })
+    await expect(
+      till.call(orderingApi.addLines, {
+        params: { id: order.id },
+        body: { lines: [line(menu.items.mojito, 3)] },
+      }),
+    ).rejects.toMatchObject({ code: 'sold_out' })
+
+    const split = await till.call(orderingApi.split, {
+      params: { id: order.id },
+      body: { by: 'even', ways: 2 },
+    })
+    for (const check of split.checks.filter((c) => c.lines.length > 0)) {
+      await servers.venue.as(company, (ctx) =>
+        applyPayment(ctx, check.id, {
+          paymentId: crypto.randomUUID(),
+          method: 'cash',
+          amountFils: check.totals.totalFils,
+          tipFils: 0,
+        }),
+      )
+    }
+    const closed = await till.call(orderingApi.order, { params: { id: order.id } })
+    expect(closed.status).toBe('closed')
+
+    // The cloud cannot be asked to change an order of this branch behind the venue's back.
+    await expect(
+      servers.cloud.as(company, (ctx) =>
+        placeGuestOrder(ctx, { tableId: tables[1] ?? null, lines: [line(menu.items.latte)] }),
+      ),
+    ).rejects.toMatchObject({ code: 'branch_elsewhere' })
+
+    servers.cable.plugIn()
+    await servers.settled()
+    const atVenue = await ordering(servers.venue)
+    await until('the cloud to have the evening', async () => {
+      const inCloud = await ordering(servers.cloud)
+      return JSON.stringify(inCloud) === JSON.stringify(atVenue)
+    })
+    expect(atVenue.guest_order).toHaveLength(1)
+    expect(atVenue.check_payment).toHaveLength(2)
+    const invoices = await servers.cloud.as(company, (ctx) =>
+      ctx.tx.selectFrom('tax.invoice').select('totalFils').where('orderId', '=', order.id).execute(),
+    )
+    expect(invoices).toHaveLength(2)
+    expect(invoices.reduce((s, i) => s + i.totalFils, 0)).toBe(closed.totals.totalFils)
+    const waiting = await servers.cloud.as(company, ({ tx }) =>
+      sql<{ n: number }>`select count(*)::int as n from platform.sync_waiting`.execute(tx),
+    )
+    expect(waiting.rows[0]?.n).toBe(0)
+  }, 60_000)
+})

@@ -1,0 +1,454 @@
+import { type OrderSuggestion, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useSession } from '@/entities/session'
+import { useSupplierName } from '@/entities/supplier'
+import { packsText, parsePacks } from '@/features/purchasing/lines'
+import { useOrderMessage } from '@/features/purchasing/message'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  ExportButton,
+  IconButton,
+  MoneyField,
+  PageHeader,
+  QueryView,
+  SelectField,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+interface Draft {
+  supplierId: string
+  lines: {
+    key: string
+    ingredientId: string
+    packName: string
+    packQty: number
+    packs: string
+    priceFils: number | null
+  }[]
+}
+
+const refreshes = [purchasingApi.orders, purchasingApi.suggestions]
+
+export default function OrdersPage() {
+  const t = useT('purchasing')
+  const supplierName = useSupplierName()
+  const name = useLocalName()
+  const format = useFormat()
+  const { can, branch } = useSession()
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const orders = useApi(purchasingApi.orders, { live: ['purchasing'] })
+  const suggestions = useApi(purchasingApi.suggestions, { live: ['purchasing', 'stock'] })
+  const fromSuggestion = (s: OrderSuggestion): Draft => ({
+    supplierId: s.supplier?.id ?? '',
+    lines: s.lines.map((l) => ({
+      key: newId(),
+      ingredientId: l.ingredientId,
+      packName: l.packName,
+      packQty: l.packQty,
+      packs: packsText(l.packs),
+      priceFils: l.priceFils,
+    })),
+  })
+  return (
+    <>
+      <PageHeader
+        title={t('orders.title')}
+        intro={t('orders.intro')}
+        actions={
+          <>
+            <ExportButton
+              fileName="purchase-orders"
+              rows={orders.data ?? []}
+              columns={[
+                { header: t('orders.number'), kind: 'number', value: (o) => o.number },
+                { header: t('suppliers.one'), value: supplierName },
+                { header: t('orders.date'), kind: 'date', value: (o) => o.createdAt },
+                { header: t('orders.status'), value: (o) => t(`order_status.${o.status}`) },
+                { header: t('orders.total'), kind: 'money', value: (o) => o.totalFils },
+              ]}
+            />
+            {can('purchasing.order') && (
+              <Button
+                icon={<Plus className="size-4" aria-hidden />}
+                onClick={() => setDraft({ supplierId: '', lines: [] })}
+              >
+                {t('orders.add')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="grid gap-6">
+        <Approval />
+        <QueryView query={suggestions}>
+          {(groups) =>
+            groups.length === 0 ? null : (
+              <section className="grid gap-3" aria-labelledby="suggested">
+                <h2 id="suggested" className="text-lg font-semibold">
+                  {t('orders.suggested')}
+                </h2>
+                {groups.map((g) => (
+                  <Card
+                    key={g.supplier?.id ?? 'none'}
+                    title={g.supplier ? name(g.supplier) : t('orders.no_supplier')}
+                    actions={
+                      can('purchasing.order') && (
+                        <Button size="sm" onClick={() => setDraft(fromSuggestion(g))}>
+                          {t('orders.prepare')}
+                        </Button>
+                      )
+                    }
+                  >
+                    <ul className="grid gap-1">
+                      {g.lines.map((l) => (
+                        <li key={l.ingredientId} className="flex flex-wrap justify-between gap-x-3">
+                          <span>
+                            {name(l)}
+                            <span className="text-sm text-ink-soft">
+                              {' '}
+                              {t('orders.have', {
+                                have: format.qty(l.onHandQty, l.baseUnit),
+                                level: format.qty(l.reorderQty, l.baseUnit),
+                              })}
+                            </span>
+                          </span>
+                          <bdi className="num">
+                            {t('orders.packs', { count: format.number(l.packs / 1_000), pack: l.packName })}
+                          </bdi>
+                        </li>
+                      ))}
+                    </ul>
+                    {g.supplier && g.totalFils < g.supplier.minOrderFils && (
+                      <p className="mt-2 text-sm text-warn">
+                        {t('orders.under_minimum', { amount: format.money(g.supplier.minOrderFils) })}
+                      </p>
+                    )}
+                  </Card>
+                ))}
+              </section>
+            )
+          }
+        </QueryView>
+        <QueryView query={orders}>
+          {(list) =>
+            list.length === 0 ? (
+              <EmptyState title={t('orders.empty')} body={t('orders.empty_body')} />
+            ) : (
+              <div className="grid gap-3">
+                {list.map((order) => (
+                  <One key={order.id} order={order} from={name(branch)} />
+                ))}
+              </div>
+            )
+          }
+        </QueryView>
+      </div>
+      {draft && <NewOrder draft={draft} onClose={() => setDraft(null)} />}
+    </>
+  )
+}
+
+function Approval() {
+  const t = useT('purchasing')
+  const toast = useToast()
+  const { can } = useSession()
+  const settings = useApi(purchasingApi.settings)
+  const [value, setValue] = useState<number | null | undefined>(undefined)
+  const save = useAction(purchasingApi.saveSettings, {
+    refreshes: [purchasingApi.settings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  if (!can('purchasing.approve_order') || !settings.data) return null
+  const shown = value === undefined ? settings.data.approvalAboveFils : value
+  return (
+    <details className="rounded-card border border-line bg-surface p-4">
+      <summary className="cursor-pointer font-medium">{t('approval.title')}</summary>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <MoneyField label={t('approval.above')} value={shown} onChange={setValue} />
+        <Button busy={save.isPending} onClick={() => save.mutate({ body: { approvalAboveFils: shown } })}>
+          {t('common:save')}
+        </Button>
+        <p className="w-full text-sm text-ink-soft">{t('approval.hint')}</p>
+      </div>
+    </details>
+  )
+}
+
+function One({ order, from }: { order: PurchaseOrder; from: string }) {
+  const t = useT('purchasing')
+  const supplierName = useSupplierName()
+  const name = useLocalName()
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('purchasing')
+  const { can } = useSession()
+  const message = useOrderMessage()
+  const move = useAction(purchasingApi.moveOrder, { refreshes })
+  const act = (action: 'approve' | 'sent' | 'cancel') =>
+    move.mutate({ params: { id: order.id }, body: { action } })
+  const open = ['awaiting_approval', 'approved', 'sent'].includes(order.status)
+  const copy = async () => {
+    await navigator.clipboard.writeText(message(order, from))
+    toast('done', t('orders.copied'))
+  }
+  return (
+    <Card
+      title={t('orders.heading', { number: order.number, supplier: supplierName(order) })}
+      actions={
+        <Badge
+          tone={
+            order.status === 'awaiting_approval' ? 'warn' : order.status === 'received' ? 'good' : 'neutral'
+          }
+        >
+          {t(`order_status.${order.status}`)}
+        </Badge>
+      }
+    >
+      <p className="text-sm text-ink-soft">
+        {format.date(order.createdAt)} <span className="num">{format.money(order.totalFils)}</span>
+      </p>
+      <ul className="my-2 grid gap-1">
+        {order.lines.map((l) => (
+          <li key={l.id} className="flex flex-wrap justify-between gap-x-3">
+            <span>{name({ name: l.ingredientName, nameAr: l.ingredientNameAr })}</span>
+            <bdi className="num">
+              {t('orders.packs', { count: format.number(l.packs / 1_000), pack: l.packName })}
+            </bdi>
+          </li>
+        ))}
+      </ul>
+      {move.error && (
+        <p role="alert" className="text-danger">
+          {errorText(move.error)}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {order.status === 'awaiting_approval' && can('purchasing.approve_order') && (
+          <Button onClick={() => act('approve')}>{t('orders.approve')}</Button>
+        )}
+        {(order.status === 'approved' || order.status === 'sent') && (
+          <>
+            <Button variant="secondary" onClick={copy}>
+              {t('orders.copy')}
+            </Button>
+            <Link
+              className="inline-flex min-h-11 items-center px-2 font-medium text-brand underline"
+              to={`/print/purchase-order/${order.id}`}
+            >
+              {t('orders.print')}
+            </Link>
+            {order.status === 'approved' && can('purchasing.order') && (
+              <Button variant="secondary" onClick={() => act('sent')}>
+                {t('orders.mark_sent')}
+              </Button>
+            )}
+          </>
+        )}
+        {open && can('purchasing.order') && (
+          <Button variant="quiet" onClick={() => act('cancel')}>
+            {t('orders.cancel')}
+          </Button>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+  const t = useT('purchasing')
+  const name = useLocalName()
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('purchasing')
+  const suppliers = useApi(purchasingApi.suppliers)
+  const buy = useApi(purchasingApi.ingredients)
+  const [supplierId, setSupplier] = useState(draft.supplierId)
+  const [lines, setLines] = useState(draft.lines)
+  const [expectedOn, setExpected] = useState('')
+  const [note, setNote] = useState('')
+  const save = useAction(purchasingApi.createOrder, {
+    refreshes,
+    onDone: (order) => {
+      toast('done', order.status === 'awaiting_approval' ? t('orders.waiting') : t('common:saved'))
+      onClose()
+    },
+  })
+  const ready = lines.flatMap((l) => {
+    const packs = parsePacks(l.packs)
+    return l.ingredientId && packs && l.priceFils !== null
+      ? [
+          {
+            ingredientId: l.ingredientId,
+            packName: l.packName,
+            packQty: l.packQty,
+            packs,
+            priceFils: l.priceFils,
+          },
+        ]
+      : []
+  })
+  const banned = new Map(buy.data?.banned.map((b) => [b.ingredientId, b]))
+  const add = () =>
+    setLines([
+      ...lines,
+      { key: newId(), ingredientId: '', packName: '', packQty: 0, packs: '1', priceFils: null },
+    ])
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      kind="panel"
+      title={t('orders.add')}
+      footer={
+        <Button
+          busy={save.isPending}
+          disabled={!supplierId || ready.length === 0 || ready.length !== lines.length}
+          onClick={() =>
+            save.mutate({
+              body: { supplierId, expectedOn: expectedOn || null, note: note || null, lines: ready },
+            })
+          }
+        >
+          {t('orders.save', {
+            amount: format.money(ready.reduce((s, l) => s + Math.round((l.priceFils * l.packs) / 1_000), 0)),
+          })}
+        </Button>
+      }
+    >
+      <div className="grid gap-4">
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        <SelectField
+          label={t('suppliers.one')}
+          value={supplierId}
+          onChange={(e) => setSupplier(e.target.value)}
+          placeholder={t('choose')}
+          options={(suppliers.data ?? [])
+            .filter((s) => s.status === 'active')
+            .map((s) => ({ value: s.id, label: name(s) }))}
+        />
+        {suppliers.data?.length === 0 && (
+          <p className="text-ink-soft">
+            <Link className="underline" to="/purchasing/suppliers">
+              {t('orders.add_supplier_first')}
+            </Link>
+          </p>
+        )}
+        {lines.map((line, i) => {
+          const item = buy.data?.ingredients.find((x) => x.id === line.ingredientId)
+          const set = (change: Partial<typeof line>) =>
+            setLines(lines.map((l, j) => (j === i ? { ...l, ...change } : l)))
+          const ban = banned.get(line.ingredientId)
+          const standard = item
+            ? [
+                ...(item.baseUnit === 'g'
+                  ? [{ name: t('common:unit.kg'), qty: 1_000_000 }]
+                  : item.baseUnit === 'ml'
+                    ? [{ name: t('common:unit.l'), qty: 1_000_000 }]
+                    : [{ name: t('common:unit.pc'), qty: 1_000 }]),
+                ...item.packs,
+                ...(line.packName && !item.packs.some((p) => p.name === line.packName)
+                  ? [{ name: line.packName, qty: line.packQty }]
+                  : []),
+              ]
+            : []
+          const packs = [...new Map(standard.map((p) => [p.name, p])).values()]
+          return (
+            <div key={line.key} className="grid gap-2 rounded-card border border-line p-3">
+              <div className="flex items-end gap-2">
+                <SelectField
+                  className="flex-1"
+                  label={t('ingredient')}
+                  value={line.ingredientId}
+                  onChange={(e) => {
+                    const next = buy.data?.ingredients.find((x) => x.id === e.target.value)
+                    const first = next?.packs[0]
+                    set({
+                      ingredientId: e.target.value,
+                      packName:
+                        first?.name ??
+                        t(
+                          `common:unit.${next?.baseUnit === 'g' ? 'kg' : next?.baseUnit === 'ml' ? 'l' : 'pc'}`,
+                        ),
+                      packQty: first?.qty ?? (next?.baseUnit === 'pc' ? 1_000 : 1_000_000),
+                    })
+                  }}
+                  placeholder={t('choose')}
+                  options={(buy.data?.ingredients ?? []).map((x) => ({ value: x.id, label: name(x) }))}
+                />
+                <IconButton
+                  label={t('common:delete')}
+                  onClick={() => setLines(lines.filter((_, j) => j !== i))}
+                >
+                  <Trash2 className="size-4.5" aria-hidden />
+                </IconButton>
+              </div>
+              {ban && (
+                <p className="text-sm text-danger">
+                  {t('orders.banned', { date: format.date(ban.since), source: ban.source })}
+                </p>
+              )}
+              {item && (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <SelectField
+                    label={t('pack')}
+                    value={line.packName}
+                    onChange={(e) =>
+                      set({
+                        packName: e.target.value,
+                        packQty: packs.find((p) => p.name === e.target.value)?.qty ?? line.packQty,
+                      })
+                    }
+                    options={packs.map((p) => ({ value: p.name, label: p.name }))}
+                  />
+                  <TextField
+                    label={t('pack_count')}
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={line.packs}
+                    onChange={(e) => set({ packs: e.target.value })}
+                  />
+                  <MoneyField
+                    label={t('pack_price')}
+                    value={line.priceFils}
+                    onChange={(priceFils) => set({ priceFils })}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <Button
+          variant="quiet"
+          className="justify-self-start"
+          icon={<Plus className="size-4" aria-hidden />}
+          onClick={add}
+        >
+          {t('add_line')}
+        </Button>
+        <TextField
+          type="date"
+          label={t('orders.expected')}
+          value={expectedOn}
+          onChange={(e) => setExpected(e.target.value)}
+        />
+        <TextField label={t('note')} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+    </Dialog>
+  )
+}

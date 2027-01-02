@@ -1,4 +1,30 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import { releaseDueTickets } from './application/kitchen.ts'
+import { addStartingReasons } from './application/setup.ts'
+import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
-export const orderingModule: AppModule = { name: 'ordering' }
+export {
+  applyPayment,
+  type PaymentOptions,
+  type PaymentResult,
+} from './application/checks.ts'
+export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { requestBill } from './application/orders.ts'
+export { orderView } from './application/view.ts'
+
+export const orderingModule: AppModule = {
+  name: 'ordering',
+  routes: orderingRoutes,
+  handlers: [
+    on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
+    on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
+    on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),
+    on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),
+    on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
+  ],
+  schedules: [
+    { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+  ],
+}

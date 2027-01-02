@@ -1,0 +1,247 @@
+import { complianceApi, type MayServe, type ServingSettings } from '@mubinflow/contracts'
+import { CircleCheck, CircleSlash, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { dubaiToday } from '@/features/compliance/common'
+import { IdCheckDialog } from '@/features/compliance/id-check-dialog'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Button,
+  Card,
+  EmptyState,
+  ExportButton,
+  IconButton,
+  PageHeader,
+  PrintButton,
+  QueryView,
+  Table,
+  TextArea,
+  TextField,
+  Toggle,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+export default function ServingPage() {
+  const t = useT('compliance')
+  const format = useFormat()
+  const { branch, can } = useSession()
+  const [checking, setChecking] = useState(false)
+  const serving = useApi(complianceApi.serving, { live: ['compliance'], enabled: can('compliance.record') })
+  const licensed = branch.alcoholLicensed || branch.shishaLicensed
+  return (
+    <>
+      <PageHeader
+        title={t('serving.title')}
+        intro={t('serving.intro')}
+        actions={
+          <>
+            {licensed && can('compliance.record') && (
+              <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setChecking(true)}>
+                {t('id.title')}
+              </Button>
+            )}
+            <ExportButton
+              fileName={t('serving.log')}
+              rows={serving.data?.checks ?? []}
+              columns={[
+                { header: t('records.when'), value: (c) => format.dateTime(c.at) },
+                { header: t('id.for'), value: (c) => t(`serve.${c.kind}`) },
+                { header: t('records.result'), value: (c) => t(`id.outcome.${c.outcome}`) },
+                { header: t('id.document'), value: (c) => t(`id.doc.${c.document}`) },
+                { header: t('id.reason'), value: (c) => (c.reason ? t(`id.refusal.${c.reason}`) : '') },
+                { header: t('records.person'), value: (c) => c.userName },
+              ]}
+            />
+            <PrintButton />
+          </>
+        }
+      />
+      {!can('compliance.record') ? (
+        <EmptyState title={t('common:errors.forbidden')} />
+      ) : (
+        <QueryView query={serving}>
+          {(data) => (
+            <div className="grid gap-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Verdict name={t('serve.alcohol')} verdict={data.alcohol} />
+                <Verdict name={t('serve.shisha')} verdict={data.shisha} />
+              </div>
+              {licensed && can('compliance.manage') && <Settings settings={data.settings} />}
+              <h2 className="font-semibold">{t('serving.log')}</h2>
+              {data.checks.length === 0 ? (
+                <EmptyState title={t('serving.log_empty')} body={t('serving.log_empty_body')} />
+              ) : (
+                <Table
+                  caption={t('serving.log')}
+                  rows={data.checks}
+                  rowKey={(c) => c.id}
+                  columns={[
+                    { key: 'when', header: t('records.when'), cell: (c) => format.dateTime(c.at) },
+                    {
+                      key: 'result',
+                      header: t('records.result'),
+                      cell: (c) =>
+                        [
+                          t(`serve.${c.kind}`),
+                          t(`id.outcome.${c.outcome}`),
+                          c.reason && t(`id.refusal.${c.reason}`),
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                    },
+                    {
+                      key: 'doc',
+                      header: t('id.document'),
+                      optional: true,
+                      cell: (c) => t(`id.doc.${c.document}`),
+                    },
+                    { key: 'who', header: t('records.person'), cell: (c) => c.userName },
+                  ]}
+                />
+              )}
+            </div>
+          )}
+        </QueryView>
+      )}
+      {checking && <IdCheckDialog onClose={() => setChecking(false)} />}
+    </>
+  )
+}
+
+function Verdict({ name, verdict }: { name: string; verdict: MayServe }) {
+  const t = useT('compliance')
+  const Icon = verdict.allowed ? CircleCheck : CircleSlash
+  return (
+    <div className="flex items-start gap-3 rounded-card border border-line bg-surface p-5">
+      <Icon className={verdict.allowed ? 'size-7 text-brand' : 'size-7 text-ink-soft'} aria-hidden />
+      <div>
+        <p className="font-semibold">{name}</p>
+        <p>
+          {verdict.allowed
+            ? t('serving.allowed', { age: verdict.minAge })
+            : t(`serving.reason.${verdict.reason}`)}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function Settings({ settings }: { settings: ServingSettings }) {
+  const t = useT('compliance')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('compliance')
+  const { branch } = useSession()
+  const [values, setValues] = useState(settings)
+  const [dryDay, setDryDay] = useState('')
+  const save = useAction(complianceApi.saveServing, {
+    refreshes: [complianceApi.serving],
+    onDone: () => toast('done', t('saved')),
+  })
+  const time = (key: 'alcoholFrom' | 'alcoholTo' | 'shishaFrom' | 'shishaTo', label: string) => (
+    <TextField
+      type="time"
+      label={label}
+      value={values[key] ?? ''}
+      onChange={(e) => setValues({ ...values, [key]: e.target.value || null })}
+    />
+  )
+  return (
+    <Card title={t('serving.licence')}>
+      <form
+        className="grid gap-4 print:hidden"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ body: values })
+        }}
+      >
+        {branch.alcoholLicensed && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {time('alcoholFrom', t('serving.alcohol_from'))}
+              {time('alcoholTo', t('serving.alcohol_to'))}
+            </div>
+            <TextArea
+              label={t('serving.alcohol_areas')}
+              value={values.alcoholAreas}
+              onChange={(e) => setValues({ ...values, alcoholAreas: e.target.value })}
+            />
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 text-sm font-medium">{t('serving.dry_days')}</legend>
+              <ul className="flex flex-wrap gap-2">
+                {values.dryDays.map((d) => (
+                  <li key={d} className="flex items-center rounded-control border border-line ps-3">
+                    {format.date(d)}
+                    <IconButton
+                      size="sm"
+                      label={t('serving.remove_day', { date: format.date(d) })}
+                      onClick={() => setValues({ ...values, dryDays: values.dryDays.filter((x) => x !== d) })}
+                    >
+                      ×
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-end gap-2">
+                <TextField
+                  type="date"
+                  label={t('serving.add_day')}
+                  min={dubaiToday()}
+                  value={dryDay}
+                  onChange={(e) => setDryDay(e.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  disabled={!dryDay || values.dryDays.includes(dryDay)}
+                  onClick={() => {
+                    setValues({ ...values, dryDays: [...values.dryDays, dryDay].sort() })
+                    setDryDay('')
+                  }}
+                >
+                  {t('serving.add_day_button')}
+                </Button>
+              </div>
+            </fieldset>
+          </>
+        )}
+        {branch.shishaLicensed && (
+          <>
+            <Toggle
+              label={t('serving.shisha_special')}
+              hint={t('serving.shisha_special_hint')}
+              checked={values.shishaSpecialHours}
+              onChange={(on) => setValues({ ...values, shishaSpecialHours: on })}
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {time('shishaFrom', t('serving.shisha_from'))}
+              {time('shishaTo', t('serving.shisha_to'))}
+            </div>
+            <TextArea
+              label={t('serving.shisha_areas')}
+              value={values.shishaAreas}
+              onChange={(e) => setValues({ ...values, shishaAreas: e.target.value })}
+            />
+          </>
+        )}
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div>
+          <Button type="submit" busy={save.isPending}>
+            {t('serving.save')}
+          </Button>
+        </div>
+      </form>
+      <dl className="hidden gap-1 print:grid">
+        <dd>{[values.alcoholFrom, values.alcoholTo].filter(Boolean).join(' – ')}</dd>
+        <dd>{values.alcoholAreas}</dd>
+        <dd>{values.shishaAreas}</dd>
+      </dl>
+    </Card>
+  )
+}

@@ -1,9 +1,10 @@
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import type { PageRoute } from '@/shared/lib/route'
-import { EmptyState, Loading } from '@/shared/ui'
+import { EmptyState, LinkButton, Loading } from '@/shared/ui'
 import { ConsoleLayout } from './layouts/console-layout.tsx'
 import { PosLayout } from './layouts/pos-layout.tsx'
 import { PrintLayout } from './layouts/print-layout.tsx'
@@ -23,13 +24,28 @@ function Allowed({
   return useSession().can(permission) ? children : <EmptyState title={t('errors.forbidden')} />
 }
 
+/** On a venue's own server, a page about the whole company sends people to the cloud. */
+function InTheCloud({ path, children }: { path: string; children: ReactNode }) {
+  const t = useT('common')
+  const venue = useVenueLink()
+  if (!venue) return children
+  return (
+    <EmptyState
+      title={t('cloud.title')}
+      body={t('cloud.body')}
+      action={venue.cloudUrl && <LinkButton to={`${venue.cloudUrl}/${path}`}>{t('cloud.open')}</LinkButton>}
+    />
+  )
+}
+
 function toRoute(route: PageRoute): RouteObject {
   const Page: ComponentType = lazy(route.page)
-  const page = (
+  const loaded = (
     <Suspense fallback={<Loading />}>
       <Page />
     </Suspense>
   )
+  const page = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed permission={route.permission}>{page}</Allowed> : page,

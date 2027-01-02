@@ -11,6 +11,9 @@ export interface Column<T> {
   optional?: boolean
 }
 
+// On a phone the columns stand closer together, so that the last one still fits.
+const CELL = 'px-2 py-3 first:ps-4 last:pe-4 sm:px-4'
+
 /** A list of records. Rows open with a click or with Enter on the first cell. */
 export function Table<T>({
   caption,
@@ -39,7 +42,8 @@ export function Table<T>({
                 key={c.key}
                 scope="col"
                 className={cx(
-                  'px-4 py-3 font-medium',
+                  CELL,
+                  'font-medium',
                   c.align === 'end' ? 'text-end' : 'text-start',
                   c.optional && 'hidden md:table-cell',
                 )}
@@ -63,7 +67,8 @@ export function Table<T>({
                 <td
                   key={c.key}
                   className={cx(
-                    'px-4 py-3 align-middle',
+                    CELL,
+                    'align-middle',
                     c.align === 'end' && 'text-end num',
                     c.optional && 'hidden md:table-cell',
                   )}

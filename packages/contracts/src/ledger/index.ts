@@ -1,2 +1,749 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import {
+  Fils,
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  Name,
+  Ok,
+  Page,
+  PositiveFils,
+  paged,
+} from '../shared/fields.ts'
+
 /** Public contract of the ledger module: endpoints, schemas and types. */
-export {}
+
+export const ACCOUNT_TYPES = ['asset', 'liability', 'equity', 'income', 'expense'] as const
+export const AccountType = z.enum(ACCOUNT_TYPES)
+export type AccountType = z.infer<typeof AccountType>
+
+/** How an owner reads the numbers. Balance sheet accounts have the group "balance". */
+export const ACCOUNT_GROUPS = ['sales', 'food', 'staff', 'other', 'balance'] as const
+export const AccountGroup = z.enum(ACCOUNT_GROUPS)
+export type AccountGroup = z.infer<typeof AccountGroup>
+
+export const Account = z.object({
+  id: Id,
+  code: z.string(),
+  name: z.string(),
+  nameAr: z.string(),
+  type: AccountType,
+  group: AccountGroup,
+  /** Set for the accounts the system posts to by itself. */
+  key: z.string().nullable(),
+  /** Money you have: drawers, safe, petty cash and bank. */
+  money: z.boolean(),
+})
+export type Account = z.infer<typeof Account>
+
+export const JournalLine = z.object({
+  accountId: Id,
+  debitFils: PositiveFils,
+  creditFils: PositiveFils,
+})
+
+export const JournalEntry = z.object({
+  id: Id,
+  date: IsoDate,
+  branchId: Id.nullable(),
+  /** Text key under ledger "memo.". */
+  memoKey: z.string(),
+  memo: z.record(z.string(), z.union([z.string(), z.number()])),
+  note: z.string().nullable(),
+  sourceType: z.string(),
+  reversesId: Id.nullable(),
+  reversed: z.boolean(),
+  lines: z.array(JournalLine.extend({ code: z.string(), name: z.string(), nameAr: z.string() })),
+})
+export type JournalEntry = z.infer<typeof JournalEntry>
+
+export const Figures = z.object({
+  salesFils: z.int(),
+  foodFils: z.int(),
+  /** Null when a brand is chosen: staff and other costs are not split by brand. */
+  staffFils: z.int().nullable(),
+  otherFils: z.int().nullable(),
+  leftFils: z.int(),
+  /** Wages of this period are not approved yet and were estimated from the last payroll. */
+  staffEstimated: z.boolean(),
+})
+export type Figures = z.infer<typeof Figures>
+
+export const PROFIT_PERIODS = ['today', 'week', 'month'] as const
+export const ProfitNow = z.object({
+  periods: z.array(
+    z.object({
+      period: z.enum(PROFIT_PERIODS),
+      from: IsoDate,
+      to: IsoDate,
+      previousFrom: IsoDate,
+      previousTo: IsoDate,
+      current: Figures,
+      previous: Figures,
+    }),
+  ),
+})
+export type ProfitNow = z.infer<typeof ProfitNow>
+
+export const LedgerLine = z.object({
+  entryId: Id,
+  date: IsoDate,
+  memoKey: z.string(),
+  memo: z.record(z.string(), z.union([z.string(), z.number()])),
+  note: z.string().nullable(),
+  accountName: z.string(),
+  accountNameAr: z.string(),
+  /** Positive adds to the figure that was opened. */
+  amountFils: z.int(),
+})
+export type LedgerLine = z.infer<typeof LedgerLine>
+
+const StatementRow = z.object({
+  accountId: Id,
+  code: z.string(),
+  name: z.string(),
+  nameAr: z.string(),
+  type: AccountType,
+  group: AccountGroup,
+  amountFils: z.int(),
+})
+export type StatementRow = z.infer<typeof StatementRow>
+
+export const Statements = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  /** Income and expenses of the period, each as a positive number when normal. */
+  profitAndLoss: z.array(StatementRow),
+  profitFils: z.int(),
+  /** Balances on the last day. */
+  balanceSheet: z.array(StatementRow),
+  /** Profit of all time up to the last day, which belongs to the owners. */
+  earningsFils: z.int(),
+  trialBalance: z.array(
+    StatementRow.omit({ amountFils: true }).extend({ debitFils: z.int(), creditFils: z.int() }),
+  ),
+  cashFlow: z.object({
+    openingFils: z.int(),
+    closingFils: z.int(),
+    rows: z.array(z.object({ sourceType: z.string(), amountFils: z.int() })),
+  }),
+})
+export type Statements = z.infer<typeof Statements>
+
+export const PAID_FROM = ['bank', 'petty_cash', 'cash_safe', 'cash_other', 'owner_capital'] as const
+export const PaidFrom = z.enum(PAID_FROM)
+export type PaidFrom = z.infer<typeof PaidFrom>
+
+export const ExpenseInput = z
+  .object({
+    date: IsoDate,
+    /** The expense account. */
+    accountId: Id,
+    /** What was paid, VAT included. */
+    grossFils: z.int().positive(),
+    /** VAT shown on a tax invoice from the supplier. Zero without one. */
+    vatFils: PositiveFils.default(0),
+    paidFrom: PaidFrom,
+    supplierName: z.string().trim().max(200).nullish(),
+    note: z.string().trim().max(500).nullish(),
+    fileId: Id.nullish(),
+    branchId: Id.nullable(),
+  })
+  .refine((e) => e.vatFils < e.grossFils, { path: ['vatFils'], message: 'VAT is more than the amount' })
+export type ExpenseInput = z.infer<typeof ExpenseInput>
+
+export const Expense = z.object({
+  id: Id,
+  date: IsoDate,
+  accountId: Id,
+  accountName: z.string(),
+  accountNameAr: z.string(),
+  grossFils: z.int(),
+  vatFils: z.int(),
+  paidFrom: PaidFrom,
+  supplierName: z.string().nullable(),
+  note: z.string().nullable(),
+  fileId: Id.nullable(),
+  branchId: Id.nullable(),
+  cancelled: z.boolean(),
+})
+export type Expense = z.infer<typeof Expense>
+
+export const ScheduledPayment = z.object({
+  date: IsoDate,
+  amountFils: z.int().positive(),
+  /** Cheque number, when it is a cheque. */
+  number: z.string().trim().max(40).nullish(),
+})
+
+export const RecurringInput = z.object({
+  name: Name,
+  accountId: Id,
+  branchId: Id.nullable(),
+  /** For the whole term, VAT included. */
+  totalFils: z.int().positive(),
+  vatFils: PositiveFils.default(0),
+  startsOn: IsoDate,
+  /** The cost is spread evenly over these months. */
+  months: z.int().min(1).max(120),
+  /** Equipment or fit-out: paid now from the bank and written off over the months (depreciation). */
+  asset: z.boolean().default(false),
+  /** Cheques handed over or dates agreed. Empty: paid each month from the bank. */
+  payments: z.array(ScheduledPayment).max(60).default([]),
+  bankName: z.string().trim().max(80).nullish(),
+})
+export type RecurringInput = z.infer<typeof RecurringInput>
+
+export const Recurring = z.object({
+  id: Id,
+  name: z.string(),
+  accountName: z.string(),
+  accountNameAr: z.string(),
+  branchId: Id.nullable(),
+  totalFils: z.int(),
+  monthlyFils: z.int(),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+  stopped: z.boolean(),
+  nextPayment: z.object({ date: IsoDate, amountFils: z.int() }).nullable(),
+})
+export type Recurring = z.infer<typeof Recurring>
+
+export const CHEQUE_STATES = ['pending', 'cleared', 'bounced', 'cancelled'] as const
+export const Cheque = z.object({
+  id: Id,
+  direction: z.enum(['given', 'received']),
+  number: z.string().nullable(),
+  bankName: z.string().nullable(),
+  date: IsoDate,
+  amountFils: z.int(),
+  party: z.string(),
+  status: z.enum(CHEQUE_STATES),
+  clearedOn: IsoDate.nullable(),
+})
+export type Cheque = z.infer<typeof Cheque>
+
+export const ReceivedChequeInput = z.object({
+  number: z.string().trim().min(1).max(40),
+  bankName: z.string().trim().max(80).nullish(),
+  date: IsoDate,
+  amountFils: z.int().positive(),
+  party: Name,
+  branchId: Id.nullable(),
+})
+
+export const OpenBill = z.object({
+  id: Id,
+  supplierId: Id,
+  supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
+  number: z.string(),
+  date: IsoDate,
+  dueDate: IsoDate,
+  totalFils: z.int(),
+  openFils: z.int(),
+})
+export type OpenBill = z.infer<typeof OpenBill>
+
+export const SupplierPayInput = z.object({
+  date: IsoDate,
+  method: z.enum(['bank', 'cash', 'cheque']),
+  /** Cheque number or transfer reference. */
+  reference: z.string().trim().max(60).nullish(),
+  /** Cheques only: the date written on it, when it can be cashed. */
+  chequeDate: IsoDate.nullish(),
+  bankName: z.string().trim().max(80).nullish(),
+  bills: z
+    .array(z.object({ billId: Id, amountFils: z.int().positive() }))
+    .min(1)
+    .max(100),
+})
+export type SupplierPayInput = z.infer<typeof SupplierPayInput>
+
+export const SupplierPayment = z.object({
+  id: Id,
+  supplierName: z.string(),
+  date: IsoDate,
+  method: z.enum(['bank', 'cash', 'cheque']),
+  reference: z.string().nullable(),
+  chequeDate: IsoDate.nullable(),
+  totalFils: z.int(),
+  bills: z.array(z.object({ number: z.string(), date: IsoDate, amountFils: z.int() })),
+})
+export type SupplierPayment = z.infer<typeof SupplierPayment>
+
+export const MoneyBalance = z.object({
+  accountId: Id,
+  key: z.string().nullable(),
+  name: z.string(),
+  nameAr: z.string(),
+  balanceFils: z.int(),
+})
+
+export const BankRow = z.object({
+  date: IsoDate,
+  description: z.string().max(500),
+  reference: z.string().max(100).nullish(),
+  /** Money in is positive, money out negative. */
+  amountFils: Fils,
+})
+export type BankRow = z.infer<typeof BankRow>
+
+export const Suggestion = z.object({
+  kind: z.enum(['entry', 'cheque']),
+  id: Id,
+  date: IsoDate,
+  memoKey: z.string(),
+  memo: z.record(z.string(), z.union([z.string(), z.number()])),
+  amountFils: z.int(),
+})
+export type Suggestion = z.infer<typeof Suggestion>
+
+export const BankLine = BankRow.extend({
+  id: Id,
+  reference: z.string().nullable(),
+  matched: z.boolean(),
+  suggestions: z.array(Suggestion),
+})
+export type BankLine = z.infer<typeof BankLine>
+
+export const Bank = z.object({
+  lines: z.array(BankLine),
+  /** What the books say is in the bank today. */
+  booksFils: z.int(),
+  /** In the books but not on any imported statement. */
+  notOnStatementFils: z.int(),
+  /** On the statement but not in the books. */
+  notInBooksFils: z.int(),
+})
+export type Bank = z.infer<typeof Bank>
+
+export const FORECAST_KINDS = [
+  'sales',
+  'settlements',
+  'cheques_in',
+  'bills',
+  'cheques_out',
+  'rent',
+  'wages',
+  'vat',
+  'suppliers_usual',
+  'running_usual',
+  'what_if',
+] as const
+export const ForecastKind = z.enum(FORECAST_KINDS)
+export type ForecastKind = z.infer<typeof ForecastKind>
+
+export const CashForecast = z.object({
+  today: IsoDate,
+  nowFils: z.int(),
+  accounts: z.array(MoneyBalance),
+  limitFils: z.int(),
+  weeks: z.array(
+    z.object({
+      from: IsoDate,
+      to: IsoDate,
+      items: z.array(z.object({ kind: ForecastKind, amountFils: z.int() })),
+      closingFils: z.int(),
+    }),
+  ),
+  /** The first week that ends below the limit. */
+  warningWeek: IsoDate.nullable(),
+})
+export type CashForecast = z.infer<typeof CashForecast>
+
+export const WhatIfQuery = z.object({
+  /** One change to try: positive is extra money in, negative extra cost. */
+  amountFils: z.coerce.number().int().optional(),
+  date: IsoDate.optional(),
+  monthly: z.enum(['true', 'false']).optional(),
+  /** Change of usual sales in basis points, -2000 is a fifth less. */
+  salesBp: z.coerce.number().int().min(-10_000).max(10_000).optional(),
+})
+
+export const LedgerSettings = z.object({
+  /** Warn before the money goes below this. */
+  minimumCashFils: PositiveFils,
+  /** VAT is filed every one or three months. */
+  vatPeriodMonths: z.union([z.literal(1), z.literal(3)]),
+  /** A month in which a quarterly VAT period starts. */
+  vatFirstMonth: z.int().min(1).max(3),
+})
+export type LedgerSettings = z.infer<typeof LedgerSettings>
+
+export const CorporateTax = z.object({
+  year: z.int(),
+  revenueFils: z.int(),
+  profitFils: z.int(),
+  addBackFils: z.int(),
+  taxableFils: z.int(),
+  smallBusinessRelief: z.boolean(),
+  thresholdFils: z.int(),
+  rateBp: z.int(),
+  taxFils: z.int(),
+  needsAudit: z.boolean(),
+})
+export type CorporateTax = z.infer<typeof CorporateTax>
+
+export const BudgetRow = z.object({
+  group: z.enum(['sales', 'food', 'staff', 'other']),
+  budgetFils: z.int().nullable(),
+  actualFils: z.int(),
+})
+
+export const EXPORT_FORMATS = ['general', 'xero', 'quickbooks', 'zoho', 'tally', 'odoo'] as const
+export const ExportFormat = z.enum(EXPORT_FORMATS)
+export type ExportFormat = z.infer<typeof ExportFormat>
+
+const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+const Range = z.object({ from: IsoDate, to: IsoDate, branchId: Id.optional() })
+
+export const ledgerApi = {
+  profitNow: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/profit-now',
+    summary: 'Am I making money: today, this week and this month',
+    access: 'ledger.view',
+    query: z.object({ branchId: Id.optional(), brandId: Id.optional() }),
+    response: ProfitNow,
+  }),
+  lines: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/lines',
+    summary: 'What is behind a figure',
+    access: 'ledger.view',
+    query: Range.extend({
+      group: z.enum(['sales', 'food', 'staff', 'other']).optional(),
+      accountId: Id.optional(),
+      brandId: Id.optional(),
+    }),
+    response: z.array(LedgerLine),
+  }),
+  statements: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/statements',
+    summary: 'Profit and loss, balance sheet, trial balance and cash flow',
+    access: 'ledger.view',
+    query: Range,
+    response: Statements,
+  }),
+  accounts: endpoint({
+    method: 'GET',
+    path: '/ledger/accounts',
+    summary: 'Chart of accounts',
+    access: 'session',
+    response: z.array(Account),
+  }),
+  addAccount: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/accounts',
+    summary: 'Add an account',
+    access: 'ledger.manage',
+    body: z.object({
+      code: z.string().regex(/^\d{4,6}$/),
+      name: Name,
+      nameAr: Name,
+      type: AccountType,
+      group: AccountGroup,
+    }),
+    response: Account,
+  }),
+  journal: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/journal',
+    summary: 'Journal entries, newest first',
+    access: 'ledger.view',
+    query: Page.extend({ from: IsoDate.optional(), to: IsoDate.optional() }),
+    response: paged(JournalEntry),
+  }),
+  postJournal: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/journal',
+    summary: 'Post a manual entry',
+    access: 'ledger.manage',
+    body: z.object({
+      date: IsoDate,
+      branchId: Id.nullable(),
+      note: z.string().trim().min(2).max(300),
+      lines: z.array(JournalLine).min(2).max(100),
+    }),
+    response: Ok,
+  }),
+  reverseEntry: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/journal/:id/reverse',
+    summary: 'Correct an entry by posting its opposite',
+    access: 'ledger.manage',
+    params: IdParams,
+    body: z.object({ date: IsoDate }),
+    response: Ok,
+  }),
+  lock: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/lock',
+    summary: 'Up to which day the books are closed',
+    access: 'ledger.view',
+    response: z.object({ through: IsoDate.nullable(), lockedAt: IsoDateTime.nullable() }),
+  }),
+  closePeriod: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/lock',
+    summary: 'Close the books up to a day',
+    access: 'ledger.manage',
+    body: z.object({ through: IsoDate }),
+    response: Ok,
+  }),
+
+  listExpenses: endpoint({
+    method: 'GET',
+    path: '/ledger/expenses',
+    summary: 'Expenses entered by hand',
+    access: 'ledger.record_expenses',
+    query: Range.partial(),
+    response: z.array(Expense),
+  }),
+  addExpense: endpoint({
+    method: 'POST',
+    path: '/ledger/expenses',
+    summary: 'Record an expense',
+    access: 'ledger.record_expenses',
+    body: ExpenseInput,
+    response: Expense,
+  }),
+  cancelExpense: endpoint({
+    method: 'POST',
+    path: '/ledger/expenses/:id/cancel',
+    summary: 'Cancel a wrong expense',
+    access: 'ledger.record_expenses',
+    params: IdParams,
+    response: Ok,
+  }),
+  listRecurring: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/recurring',
+    summary: 'Repeating costs',
+    access: 'ledger.view',
+    response: z.array(Recurring),
+  }),
+  addRecurring: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/recurring',
+    summary: 'Add rent, a licence or another repeating cost',
+    access: 'ledger.pay_suppliers',
+    body: RecurringInput,
+    response: Ok,
+  }),
+  stopRecurring: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/recurring/:id/stop',
+    summary: 'Stop a repeating cost and cancel its waiting cheques',
+    access: 'ledger.pay_suppliers',
+    params: IdParams,
+    response: Ok,
+  }),
+  money: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/money',
+    summary: 'What is in the bank, safe, drawers and petty cash',
+    access: 'ledger.record_expenses',
+    response: z.array(MoneyBalance),
+  }),
+  transfer: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/transfers',
+    summary: 'Move money between drawer, safe, petty cash and bank',
+    access: 'ledger.record_expenses',
+    body: z.object({
+      date: IsoDate,
+      fromAccountId: Id,
+      toAccountId: Id,
+      amountFils: z.int().positive(),
+      branchId: Id.nullable(),
+      note: z.string().trim().max(300).nullish(),
+    }),
+    response: Ok,
+  }),
+
+  openBills: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/bills',
+    summary: 'Supplier bills still to pay',
+    access: 'ledger.pay_suppliers',
+    response: z.array(OpenBill),
+  }),
+  pay: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/payments',
+    summary: 'Pay one supplier for one or more bills',
+    access: 'ledger.pay_suppliers',
+    body: SupplierPayInput,
+    response: SupplierPayment,
+  }),
+  getPayment: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/payments/:id',
+    summary: 'A payment voucher',
+    access: 'ledger.pay_suppliers',
+    params: IdParams,
+    response: SupplierPayment,
+  }),
+  listCheques: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/cheques',
+    summary: 'Cheques and planned payments',
+    access: 'ledger.pay_suppliers',
+    response: z.array(Cheque),
+  }),
+  receiveCheque: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/cheques',
+    summary: 'Record a post-dated cheque you were given',
+    access: 'ledger.pay_suppliers',
+    body: ReceivedChequeInput,
+    response: Ok,
+  }),
+  settleCheque: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/cheques/:id/:action',
+    summary: 'A cheque cleared, bounced or was cancelled',
+    access: 'ledger.pay_suppliers',
+    params: IdParams.extend({ action: z.enum(['clear', 'bounce', 'cancel']) }),
+    body: z.object({ date: IsoDate }),
+    response: Ok,
+  }),
+
+  bank: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/bank',
+    summary: 'Bank statement lines and what they match',
+    access: 'ledger.manage',
+    response: Bank,
+  }),
+  importBank: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/bank/import',
+    summary: 'Add lines of a bank statement',
+    access: 'ledger.manage',
+    body: z.object({ rows: z.array(BankRow).min(1).max(5_000) }),
+    response: z.object({ added: z.int(), known: z.int() }),
+  }),
+  matchBankLine: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/bank/:id/match',
+    summary: 'Say what a statement line is',
+    access: 'ledger.manage',
+    params: IdParams,
+    body: z.union([
+      z.object({ kind: z.enum(['entry', 'cheque']), targetId: Id }),
+      /** Not in the books yet: post it against this account. */
+      z.object({ kind: z.literal('new'), accountId: Id, branchId: Id.nullable() }),
+    ]),
+    response: Ok,
+  }),
+  unmatchBankLine: endpoint({
+    only: 'cloud',
+    method: 'DELETE',
+    path: '/ledger/bank/:id/match',
+    summary: 'Undo a match',
+    access: 'ledger.manage',
+    params: IdParams,
+    response: Ok,
+  }),
+
+  cashForecast: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/cash-forecast',
+    summary: 'Money now and in the coming 13 weeks',
+    access: 'ledger.view',
+    query: WhatIfQuery,
+    response: CashForecast,
+  }),
+  settings: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/settings',
+    summary: 'Cash limit and VAT period',
+    access: 'ledger.view',
+    response: LedgerSettings,
+  }),
+  saveSettings: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/settings',
+    summary: 'Change cash limit and VAT period',
+    access: 'ledger.manage',
+    body: LedgerSettings,
+    response: LedgerSettings,
+  }),
+  corporateTax: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/corporate-tax',
+    summary: 'Corporate tax working paper for a calendar year',
+    access: 'ledger.view',
+    query: z.object({
+      year: z.coerce.number().int().min(2023).max(2100),
+      addBackFils: z.coerce.number().int().min(0).optional(),
+    }),
+    response: CorporateTax,
+  }),
+  budget: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/budget',
+    summary: 'Budget against actual for a month',
+    access: 'ledger.view',
+    query: z.object({ month: Month, branchId: Id.optional() }),
+    response: z.array(BudgetRow),
+  }),
+  saveBudget: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/budget',
+    summary: 'Set the budget of a month',
+    access: 'ledger.manage',
+    body: z.object({
+      month: Month,
+      branchId: Id.nullable(),
+      rows: z.array(
+        z.object({ group: z.enum(['sales', 'food', 'staff', 'other']), amountFils: PositiveFils.nullable() }),
+      ),
+    }),
+    response: Ok,
+  }),
+  exportJournal: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/export',
+    summary: 'Journal for an outside accountant or their software',
+    access: 'ledger.manage',
+    query: z.object({ from: IsoDate, to: IsoDate, format: ExportFormat }),
+    response: z.object({ fileName: z.string(), content: z.string(), entries: z.int() }),
+  }),
+}

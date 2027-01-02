@@ -1,4 +1,4 @@
-import { catalogApi, type ItemInput, identityApi, type Permission } from '@mubinflow/contracts'
+import { type Allergen, catalogApi, type ItemInput, identityApi, type Permission } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { z } from 'zod'
@@ -138,6 +138,15 @@ describe('menus and publishing', () => {
         body: { itemIds: [id] },
       }),
     ).rejects.toMatchObject({ code: 'publish_missing_arabic_name' })
+  })
+
+  it('never calls a dish on a live menu gluten free when it contains gluten', async () => {
+    const claim = (allergens: Allergen[]) =>
+      company.owner.call(catalogApi.createItem, {
+        body: dish({ sectionId: seeded.sectionId, diets: ['gluten_free'], allergens }),
+      })
+    await expect(claim(['gluten'])).rejects.toMatchObject({ code: 'publish_diet_contradicts_allergens' })
+    await expect(claim(['sesame'])).resolves.toBeDefined()
   })
 
   it('copies and reorders, and archiving takes a menu off sale', async () => {

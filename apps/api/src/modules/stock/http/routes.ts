@@ -1,0 +1,48 @@
+import { stockApi as api } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { costingSettings } from '../application/book.ts'
+import * as counts from '../application/counts.ts'
+import * as ingredients from '../application/ingredients.ts'
+import * as recipes from '../application/recipes.ts'
+import { menuEngineering, variance } from '../application/reports.ts'
+import * as transfers from '../application/transfers.ts'
+import * as usage from '../application/usage.ts'
+
+export function stockRoutes(implement: Implement): void {
+  implement(api.list, (ctx) => ingredients.stockList(ctx))
+  implement(api.detail, (ctx, { params }) => ingredients.ingredientDetail(ctx, params.id))
+  implement(api.saveIngredient, (ctx, { params, body }) => ingredients.saveIngredient(ctx, params.id, body))
+  implement(api.saveLevel, (ctx, { params, body }) => ingredients.saveLevel(ctx, params.id, body))
+  implement(api.places, (ctx) => ingredients.listPlaces(ctx))
+  implement(api.savePlace, (ctx, { params, body }) => ingredients.savePlace(ctx, params.id, body))
+  implement(api.importRows, (ctx, { body }) => ingredients.importRows(ctx, body.rows))
+
+  implement(api.dishes, (ctx) => recipes.dishCosts(ctx))
+  implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
+  implement(api.saveRecipe, (ctx, { params, body }) => recipes.saveRecipe(ctx, params.kind, params.id, body))
+  implement(api.costing, (ctx) => costingSettings(ctx))
+  implement(api.previewCosting, (ctx, { body }) => recipes.previewCosting(ctx, body.method))
+  implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
+
+  implement(api.counts, (ctx) => counts.listCounts(ctx))
+  implement(api.startCount, (ctx, { body }) => counts.startCount(ctx, body))
+  implement(api.countSheet, (ctx, { params }) => counts.countSheet(ctx, params.id))
+  implement(api.countLine, (ctx, { params, body }) => counts.enterLine(ctx, params.id, body))
+  implement(api.submitCount, (ctx, { params }) => counts.submitCount(ctx, params.id))
+  implement(api.reviewCount, (ctx, { params }) => counts.reviewCount(ctx, params.id))
+  implement(api.closeCount, (ctx, { params, body }) => counts.closeCount(ctx, params.id, body.action))
+
+  implement(api.log, (ctx) => usage.recentLog(ctx))
+  implement(api.recordUsage, (ctx, { body }) => usage.recordUsage(ctx, body))
+  implement(api.produce, (ctx, { body }) => usage.produce(ctx, body))
+  implement(api.choices, (ctx) => usage.choices(ctx))
+
+  implement(api.transfers, (ctx) => transfers.listTransfers(ctx))
+  implement(api.createTransfer, (ctx, { body }) => transfers.createTransfer(ctx, body))
+  implement(api.moveTransfer, (ctx, { params, body }) =>
+    transfers.moveTransfer(ctx, params.id, body.action, body.lines),
+  )
+
+  implement(api.variance, (ctx, { query }) => variance(ctx, query))
+  implement(api.menuEngineering, (ctx, { query }) => menuEngineering(ctx, query))
+}

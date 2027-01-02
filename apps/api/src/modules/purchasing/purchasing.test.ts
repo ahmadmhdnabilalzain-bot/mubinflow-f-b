@@ -1,0 +1,316 @@
+import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { saveFile } from '../../platform/files.ts'
+
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+let company: TestCompany
+let supplier: string
+let chicken: string
+let cups: string
+
+async function newIngredient(body: object) {
+  const id = crypto.randomUUID()
+  await company.owner.call(stockApi.saveIngredient, { params: { id }, body: body as never })
+  return id
+}
+const stockRow = async (id: string) =>
+  (await company.owner.call(stockApi.list)).find((r) => r.id === id) ?? expect.fail('no ingredient')
+
+beforeEach(async () => {
+  company = await t.company()
+  // Only a company that is registered for VAT claims it back.
+  await company.owner.call(identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100123456700003', language: 'en' },
+  })
+  supplier = crypto.randomUUID()
+  await company.owner.call(api.saveSupplier, {
+    params: { id: supplier },
+    body: { name: 'Emirates Poultry', trn: '100000000000003', termsDays: 15 },
+  })
+  chicken = await newIngredient({ name: 'Chicken', category: 'poultry', baseUnit: 'g', storage: 'chilled' })
+  cups = await newIngredient({
+    name: 'Plastic cup',
+    category: 'packaging',
+    baseUnit: 'pc',
+    plasticItem: 'cup',
+  })
+})
+
+const box = { packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 }
+const line = (extra: object = {}) => ({ ingredientId: chicken, ...box, packs: 2_000, ...extra })
+const received = (extra: object = {}) =>
+  line({ temperatureTenthC: 30, expiresOn: '2027-01-05', batchCode: 'L1', ...extra })
+
+describe('ordering', () => {
+  it('suggests what is under its level, once, and holds large orders for approval', async () => {
+    await company.owner.call(stockApi.saveLevel, { params: { id: chicken }, body: { reorderQty: 5_000_000 } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    const [group] = await company.owner.call(api.suggestions)
+    expect(group).toMatchObject({
+      supplier: { name: 'Emirates Poultry' },
+      lines: [{ packs: 1_000, priceFils: 18_000 }],
+    })
+
+    await company.owner.call(api.saveSettings, { body: { approvalAboveFils: 10_000 } })
+    const keeper = await t.person(company, 'store_keeper')
+    const order = await keeper.call(api.createOrder, { body: { supplierId: supplier, lines: [line()] } })
+    expect(order).toMatchObject({ status: 'awaiting_approval', totalFils: 36_000 })
+    await expect(
+      keeper.call(api.moveOrder, { params: { id: order.id }, body: { action: 'approve' } }),
+    ).rejects.toMatchObject({
+      status: 403,
+    })
+    await expect(
+      keeper.call(api.moveOrder, { params: { id: order.id }, body: { action: 'sent' } }),
+    ).rejects.toMatchObject({
+      code: 'order_state',
+    })
+    await company.owner.call(api.moveOrder, { params: { id: order.id }, body: { action: 'approve' } })
+    expect(await company.owner.call(api.suggestions)).toEqual([])
+  })
+
+  it('warns about banned plastic things', async () => {
+    const { banned } = await company.owner.call(api.ingredients)
+    expect(banned).toMatchObject([{ ingredientId: cups, since: '2026-01-01' }])
+  })
+})
+
+describe('receiving', () => {
+  it('insists on a temperature, and on a reason for warm or refused goods', async () => {
+    const receive = (lines: object[], extra: object = {}) =>
+      company.owner.call(api.receive, { body: { supplierId: supplier, lines, ...extra } as never })
+    await expect(receive([line()])).rejects.toMatchObject({ code: 'temperature_needed' })
+    await expect(receive([received({ temperatureTenthC: 80 })])).rejects.toMatchObject({ code: 'too_warm' })
+    await expect(receive([received({ packs: 0, refusedPacks: 2_000 })])).rejects.toMatchObject({
+      code: 'refuse_reason',
+    })
+    await receive([
+      received({ packs: 0, refusedPacks: 2_000, temperatureTenthC: 80, refuseReason: 'Too warm' }),
+    ])
+    await t.drainEvents()
+    expect((await stockRow(chicken)).onHandQty).toBe(0)
+  })
+
+  it('puts goods into stock with their batch and moves the order along', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    const orderLineId = order.lines[0]?.id
+    const part = { supplierId: supplier, orderId: order.id, lines: [received({ orderLineId, packs: 1_000 })] }
+    await company.owner.call(api.receive, { body: part, idempotencyKey: 'delivery-1' })
+    await company.owner.call(api.receive, { body: part, idempotencyKey: 'delivery-1' })
+    await t.drainEvents()
+    expect((await stockRow(chicken)).onHandQty).toBe(10_000_000)
+    expect((await stockRow(chicken)).nextExpiry).toBe('2027-01-05')
+    expect((await company.owner.call(api.orders))[0]).toMatchObject({ status: 'partly_received' })
+    await company.owner.call(api.receive, { body: part })
+    expect((await company.owner.call(api.orders))[0]).toMatchObject({ status: 'received' })
+    await expect(company.owner.call(api.receive, { body: part })).rejects.toMatchObject({
+      code: 'order_state',
+    })
+  })
+})
+
+describe('supplier bills', () => {
+  const deliver = async () => {
+    await company.owner.call(api.receive, { body: { supplierId: supplier, lines: [received()] } })
+    await t.drainEvents()
+    const [receipt] = await company.owner.call(api.receipts)
+    return receipt?.lines[0]?.id ?? ''
+  }
+  const billBody = (receiptLineId: string, extra: object = {}) => ({
+    supplierId: supplier,
+    number: 'INV-100',
+    date: '2027-01-01',
+    lines: [
+      // Billed a bit more than arrived, at a higher price.
+      {
+        account: 'stock' as const,
+        description: 'Chicken',
+        ingredientId: chicken,
+        qty: 21_000_000,
+        netFils: 39_900,
+        vatFils: 1_995,
+        receiptLineId,
+      },
+      {
+        account: 'cleaning' as const,
+        description: 'Detergent',
+        netFils: 5_000,
+        vatFils: 250,
+        claimVat: false,
+      },
+    ],
+    ...extra,
+  })
+
+  it('matches the delivery, sets the cost, and refuses the same bill twice', async () => {
+    const receiptLine = await deliver()
+    const { id } = await company.owner.call(api.postBill, { body: billBody(receiptLine) })
+    await t.drainEvents()
+    const bill = await company.owner.call(api.bill, { params: { id } })
+    expect(bill).toMatchObject({
+      dueDate: '2027-01-16',
+      netFils: 44_900,
+      vatFils: 2_245,
+      totalFils: 47_145,
+      recoverableVatFils: 1_995,
+      status: 'open',
+    })
+    expect(bill.lines[0]).toMatchObject({ qtyDifference: 1_000_000, priceDifferenceFils: 2_100 })
+    expect((await stockRow(chicken)).unitCostMicro).toBe(19_000)
+    await expect(
+      company.owner.call(api.postBill, { body: billBody(receiptLine, { number: ' inv 100 ' }) }),
+    ).rejects.toMatchObject({ code: 'bill_duplicate' })
+    await expect(
+      company.owner.call(api.postBill, { body: billBody(receiptLine, { number: 'INV-101' }) }),
+    ).rejects.toMatchObject({ code: 'already_billed' })
+    // The bill did not add the goods a second time.
+    expect((await stockRow(chicken)).onHandQty).toBe(20_000_000)
+  })
+
+  it('takes goods into stock with a bill once, and counts them as billed', async () => {
+    const line = { account: 'stock' as const, description: 'Chicken', ingredientId: chicken, qty: 5_000_000 }
+    await company.owner.call(api.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'INV-7',
+        date: '2027-01-01',
+        receiveNow: true,
+        lines: [{ ...line, netFils: 9_000, vatFils: 450 }],
+      },
+    })
+    await t.drainEvents()
+    expect((await stockRow(chicken)).onHandQty).toBe(5_000_000)
+    expect((await company.owner.call(api.receipts))[0]).toMatchObject({ billed: true })
+  })
+
+  it('refuses VAT from an unregistered supplier', async () => {
+    await company.owner.call(api.saveSupplier, {
+      params: { id: supplier },
+      body: { name: 'Emirates Poultry' },
+    })
+    await expect(company.owner.call(api.postBill, { body: billBody(await deliver()) })).rejects.toMatchObject(
+      { code: 'vat_without_trn' },
+    )
+  })
+
+  it('shows paid from the ledger and takes returned goods out with a credit', async () => {
+    const { id } = await company.owner.call(api.postBill, { body: billBody(await deliver()) })
+    const pay = () =>
+      t.as(company, (ctx) =>
+        ctx.emit('ledger.supplier_paid', {
+          paymentId: '01900000-0000-7000-8000-000000000001',
+          supplierId: supplier,
+          date: '2027-01-02',
+          bills: [{ billId: id, amountFils: 10_000 }],
+        }),
+      )
+    await pay()
+    await pay()
+    await t.drainEvents()
+    expect(await company.owner.call(api.bill, { params: { id } })).toMatchObject({
+      paidFils: 10_000,
+      status: 'part_paid',
+    })
+
+    const billLineId = (await company.owner.call(api.bill, { params: { id } })).lines[0]?.id ?? ''
+    const credit = (number: string, returnedQty: number) =>
+      company.owner.call(api.creditBill, {
+        params: { id },
+        body: {
+          number,
+          date: '2027-01-02',
+          reason: 'Spoiled',
+          lines: [{ billLineId, netFils: 9_500, vatFils: 475, returnedQty }],
+        },
+      })
+    await credit('CR-1', 5_000_000)
+    await t.drainEvents()
+    expect((await stockRow(chicken)).onHandQty).toBe(15_000_000)
+    await expect(credit('CR-1', 1)).rejects.toMatchObject({ code: 'credit_duplicate' })
+    await expect(credit('CR-2', 20_000_000)).rejects.toMatchObject({ code: 'credit_too_much' })
+  })
+
+  it('keeps each branch and company to its own papers', async () => {
+    const { id } = await company.owner.call(api.postBill, { body: billBody(await deliver()) })
+    const branch = await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Second', emirate: 'SHJ', venueTypes: ['cafe'] },
+    })
+    expect(await company.owner.call(api.bills, { branchId: branch.id })).toEqual([])
+    await expect(company.owner.call(api.bill, { branchId: branch.id, params: { id } })).rejects.toMatchObject(
+      { status: 404 },
+    )
+    const other = await t.company()
+    await expect(other.owner.call(api.bill, { params: { id } })).rejects.toMatchObject({ status: 404 })
+    expect(await other.owner.call(api.suppliers)).toEqual([])
+    const cook = await t.person(company, 'kitchen')
+    await expect(cook.call(api.bills)).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('suppliers from a sheet', () => {
+  it('adds new ones, updates known names and keeps what an empty cell says nothing about', async () => {
+    const result = await company.owner.call(api.importSuppliers, {
+      body: {
+        rows: [
+          { name: 'emirates poultry', phone: '042000000', trn: null },
+          { name: 'Al Ain Dairy', termsDays: 7 },
+        ],
+      },
+    })
+    expect(result).toEqual({ created: 1, updated: 1 })
+    const all = await company.owner.call(api.suppliers)
+    expect(all).toHaveLength(2)
+    expect(all.find((s) => s.id === supplier)).toMatchObject({
+      phone: '042000000',
+      trn: '100000000000003',
+      termsDays: 15,
+    })
+    expect(all.find((s) => s.name === 'Al Ain Dairy')).toMatchObject({ termsDays: 7 })
+    const keeper = await t.person(company, 'store_keeper')
+    await expect(
+      keeper.call(api.importSuppliers, { body: { rows: [{ name: 'Another' }] } }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('the scan of a bill', () => {
+  it('opens only for people who may see bills', async () => {
+    const { id: fileId } = await t.as(company, (ctx) =>
+      saveFile(ctx, {
+        data: Buffer.from('scan'),
+        mime: 'application/pdf',
+        origin: 'document',
+        isPublic: false,
+      }),
+    )
+    await company.owner.call(api.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'SCAN-1',
+        date: '2027-01-01',
+        fileId,
+        lines: [{ account: 'cleaning', description: 'Soap', netFils: 1_000, vatFils: 50 }],
+      },
+    })
+    const open = async (client: { token: string | undefined }) =>
+      (
+        await t.app.http.inject({
+          url: `/api/files/${fileId}`,
+          headers: { authorization: `Bearer ${client.token}` },
+        })
+      ).statusCode
+    expect(await open(await t.person(company, 'accountant'))).toBe(200)
+    expect(await open(await t.person(company, 'waiter'))).toBe(404)
+  })
+})

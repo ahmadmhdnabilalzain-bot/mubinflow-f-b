@@ -195,6 +195,9 @@ export function createImplement(
             now,
             services,
             approvedBy,
+            redeem: endpoint.approval
+              ? (wanted) => useApproval(tx, request, wanted, branch?.id ?? null, now)
+              : null,
           })
           const response = send(endpoint, await handler(ctx, input, { request, reply }))
           if (repeatable) {

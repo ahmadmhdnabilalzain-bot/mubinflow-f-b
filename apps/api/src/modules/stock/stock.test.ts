@@ -1,0 +1,478 @@
+import { stockApi as api, purchasingApi as buy, type EventPayload, identityApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { allergensOf, expectedCost } from './index.ts'
+
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+interface World {
+  company: TestCompany
+  menu: SeededMenu
+  beef: string
+  cheese: string
+  onion: string
+  box: string
+  sauce: string
+  tomato: string
+  supplier: string
+}
+let w: World
+
+const ingredient = async (company: TestCompany, body: object) => {
+  const id = crypto.randomUUID()
+  await company.owner.call(api.saveIngredient, { params: { id }, body: body as never })
+  return id
+}
+const line = (
+  ingredientId: string,
+  qty: number,
+  extra: { mode?: 'add' | 'remove'; channels?: 'takeaway'[] } = {},
+) => ({
+  ingredientId,
+  qty,
+  ...extra,
+})
+const recipe = (company: TestCompany, kind: 'item' | 'option' | 'prep', id: string, body: object) =>
+  company.owner.call(api.saveRecipe, { params: { kind, id }, body: { outputQty: 1_000, ...body } as never })
+
+/** Enters a bill for goods that have just arrived, in base units. */
+async function bill(
+  world: Pick<World, 'company' | 'supplier'>,
+  number: string,
+  lines: [string, number, number][],
+) {
+  await world.company.owner.call(buy.postBill, {
+    body: {
+      supplierId: world.supplier,
+      number,
+      date: '2027-01-01',
+      receiveNow: true,
+      lines: lines.map(([ingredientId, qty, netFils]) => ({
+        account: 'stock' as const,
+        description: 'goods',
+        ingredientId,
+        qty,
+        netFils,
+        vatFils: 0,
+      })),
+    },
+  })
+  await t.drainEvents()
+}
+
+const emit = <N extends 'ordering.lines_sent' | 'ordering.line_voided'>(
+  company: TestCompany,
+  name: N,
+  payload: EventPayload<N>,
+) => t.as(company, (ctx) => ctx.emit(name, payload))
+
+const about = (orderId: string) => ({
+  orderId,
+  channel: 'waiter' as const,
+  guestId: null,
+  tableIds: [],
+  businessDay: '2027-01-01',
+})
+const sold = (menuItemId: string, qty = 1_000, options: string[] = []) => ({
+  lineId: crypto.randomUUID(),
+  menuItemId,
+  qty,
+  options: options.map((name) => ({ optionId: w.menu.options[name] ?? '', qty: 1 })),
+})
+async function send(company: TestCompany, ...lines: ReturnType<typeof sold>[]) {
+  await emit(company, 'ordering.lines_sent', { ...about(crypto.randomUUID()), lines })
+  await t.drainEvents()
+}
+const row = async (company: TestCompany, id: string) =>
+  (await company.owner.call(api.list)).find((r) => r.id === id) ?? expect.fail('no such ingredient')
+const events = (company: TestCompany, type: string) =>
+  t.as(company, async (ctx) =>
+    (
+      await ctx.tx
+        .selectFrom('platform.event')
+        .select('payload')
+        .where('type', '=', type)
+        .orderBy('id')
+        .execute()
+    ).map((e) => e.payload as Record<string, never>),
+  )
+
+beforeEach(async () => {
+  const company = await t.company()
+  const menu = await seedMenu(t, company)
+  const supplier = crypto.randomUUID()
+  await company.owner.call(buy.saveSupplier, { params: { id: supplier }, body: { name: 'Gulf Foods' } })
+  const g = { baseUnit: 'g' as const }
+  const beef = await ingredient(company, { name: 'Beef mince', category: 'meat', ...g, allergens: [] })
+  const cheese = await ingredient(company, {
+    name: 'Mozzarella',
+    category: 'dairy',
+    ...g,
+    allergens: ['milk'],
+  })
+  const onion = await ingredient(company, { name: 'Onion', ...g, category: 'vegetables', usableBp: 8_000 })
+  const box = await ingredient(company, { name: 'Pizza box', category: 'packaging', baseUnit: 'pc' })
+  const tomato = await ingredient(company, { name: 'Tomato', category: 'vegetables', ...g })
+  const sauce = await ingredient(company, { name: 'Pizza sauce', category: 'other', ...g, kind: 'prepared' })
+  w = { company, menu, supplier, beef, cheese, onion, box, tomato, sauce }
+  await recipe(company, 'prep', sauce, { outputQty: 1_000_000, lines: [line(tomato, 2_000_000)] })
+  await recipe(company, 'item', menu.items.margherita, {
+    lines: [
+      line(beef, 100_000),
+      line(cheese, 120_000),
+      line(onion, 40_000),
+      line(sauce, 80_000),
+      line(box, 1_000, { channels: ['takeaway'] }),
+    ],
+  })
+  await recipe(company, 'option', menu.options.Large ?? '', { scaleBp: 15_000, lines: [] })
+  await recipe(company, 'option', menu.options['Extra cheese'] ?? '', { lines: [line(cheese, 50_000)] })
+  await recipe(company, 'option', menu.options['No onion'] ?? '', {
+    lines: [line(onion, 0, { mode: 'remove' })],
+  })
+  // AED 40 per kg beef, 30 cheese, 4 onion, 5 tomato.
+  await bill(w, 'B1', [
+    [beef, 10_000_000, 40_000],
+    [cheese, 10_000_000, 30_000],
+    [onion, 10_000_000, 4_000],
+    [tomato, 20_000_000, 10_000],
+  ])
+})
+
+describe('selling takes ingredients out of stock', () => {
+  it('deducts through sizes, extras, removals and prepared items, once, and freezes the cost', async () => {
+    const plain = sold(w.menu.items.margherita)
+    const big = sold(w.menu.items.margherita, 2_000, ['Large', 'Extra cheese', 'No onion'])
+    const payload = { ...about(crypto.randomUUID()), lines: [plain, big] }
+    await emit(w.company, 'ordering.lines_sent', payload)
+    await emit(w.company, 'ordering.lines_sent', payload)
+    await t.drainEvents()
+
+    expect((await row(w.company, w.beef)).onHandQty).toBe(10_000_000 - 100_000 - 300_000)
+    expect((await row(w.company, w.cheese)).onHandQty).toBe(10_000_000 - 120_000 - 460_000)
+    expect((await row(w.company, w.onion)).onHandQty).toBe(10_000_000 - 50_000)
+    // 80 g of sauce is 160 g of tomato; the large ones use 240 g of sauce.
+    expect((await row(w.company, w.tomato)).onHandQty).toBe(20_000_000 - 160_000 - 480_000)
+    const [costed, ...again] = await events(w.company, 'stock.sale_costed')
+    expect(again).toEqual([])
+    // Beef 4.00, cheese 3.60, onion 50 g as bought 0.20, sauce 0.80.
+    expect(costed).toMatchObject({ lines: [{ costFils: 860, incomplete: false }, expect.anything()] })
+  })
+
+  it('keeps the old cost when the recipe or the price changes', async () => {
+    await send(w.company, sold(w.menu.items.margherita))
+    await recipe(w.company, 'item', w.menu.items.margherita, { lines: [line(w.beef, 200_000)] })
+    await send(w.company, sold(w.menu.items.margherita))
+    const costs = (await events(w.company, 'stock.sale_costed')).map((e) => e.costFils)
+    expect(costs.sort()).toEqual([800, 860])
+    const engineering = await w.company.owner.call(api.menuEngineering, {
+      query: { from: '2027-01-01', to: '2027-01-01' },
+    })
+    expect(engineering.rows[0]).toMatchObject({ sold: 2, costFils: 830 })
+  })
+
+  it('never loses a movement when sales arrive at the same moment', async () => {
+    for (let i = 0; i < 6; i++) {
+      await emit(w.company, 'ordering.lines_sent', {
+        ...about(crypto.randomUUID()),
+        lines: [sold(w.menu.items.margherita)],
+      })
+    }
+    await Promise.all(Array.from({ length: 6 }, () => t.app.worker.deliverNext()))
+    await t.drainEvents()
+    expect((await row(w.company, w.beef)).onHandQty).toBe(10_000_000 - 6 * 100_000)
+  })
+
+  it('puts back what was not made, and keeps what was', async () => {
+    const a = sold(w.menu.items.margherita, 3_000)
+    const b = sold(w.menu.items.margherita)
+    await send(w.company, a, b)
+    const voided = (l: typeof a, qty: number, made: boolean) =>
+      emit(w.company, 'ordering.line_voided', {
+        ...about(crypto.randomUUID()),
+        line: { ...l, qty },
+        made,
+        reason: 'changed mind',
+        valueFils: 0,
+      })
+    await voided(a, 1_000, false)
+    await voided(a, 2_000, false)
+    await voided(b, 1_000, true)
+    await t.drainEvents()
+    expect((await row(w.company, w.beef)).onHandQty).toBe(10_000_000 - 100_000)
+    const back = await events(w.company, 'stock.value_changed')
+    expect(
+      back.filter((e) => String(e.kind) === 'sale_reversed').reduce((s, e) => s + Number(e.valueFils), 0),
+    ).toBe(2_580)
+  })
+
+  it('sends low, empty and back again exactly when the level is crossed', async () => {
+    await w.company.owner.call(api.saveLevel, { params: { id: w.beef }, body: { reorderQty: 5_000_000 } })
+    const sell = (qty: number) => send(w.company, sold(w.menu.items.margherita, qty))
+    await sell(49_000)
+    expect(await events(w.company, 'stock.low')).toEqual([])
+    await sell(2_000)
+    await sell(1_000)
+    expect(await events(w.company, 'stock.low')).toEqual([
+      { ingredientId: w.beef, name: 'Beef mince', onHandQty: 4_900_000, reorderQty: 5_000_000 },
+    ])
+    await sell(60_000)
+    expect(
+      (await events(w.company, 'stock.depleted')).filter((e) => String(e.ingredientId) === w.beef),
+    ).toEqual([{ ingredientId: w.beef, menuItemIds: [w.menu.items.margherita] }])
+    expect((await row(w.company, w.beef)).toFix).toBe(true)
+    await bill(w, 'B2', [[w.beef, 8_000_000, 32_000]])
+    expect(
+      (await events(w.company, 'stock.replenished')).some((e) => String(e.ingredientId) === w.beef),
+    ).toBe(true)
+    const alerts = await w.company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(alerts.items.filter((n) => n.kind === 'stock.low')).toHaveLength(1)
+  })
+
+  it('leaves a café without recipes completely alone', async () => {
+    await send(w.company, sold(w.menu.items.latte))
+    expect(await events(w.company, 'stock.sale_costed')).toEqual([])
+    await t.as(w.company, async (ctx) => {
+      const moved = await ctx.tx
+        .selectFrom('stock.movement')
+        .select('id')
+        .where('kind', '=', 'sale')
+        .execute()
+      expect(moved).toEqual([])
+    })
+  })
+})
+
+describe('what a dish costs', () => {
+  it('follows the chosen costing method and shows the effect before saving', async () => {
+    const owner = w.company.owner
+    await bill(w, 'B2', [[w.beef, 1_000_000, 5_000]])
+    await bill(w, 'B3', [[w.beef, 1_000_000, 6_000]])
+    const dish = async () =>
+      (await owner.call(api.dishes)).find((d) => d.menuItemId === w.menu.items.margherita) ??
+      expect.fail('no dish')
+    const settings = await owner.call(api.costing)
+    // Average of three, weighted: 51,000 fils for 12 kg.
+    expect((await dish()).costFils).toBe(885)
+    const preview = await owner.call(api.previewCosting, { body: { method: { kind: 'last_bill' } } })
+    expect(preview[0]).toMatchObject({ beforeFils: 885, afterFils: 1_060 })
+    await owner.call(api.saveCosting, { body: { ...settings, method: { kind: 'last_bill' } } })
+    expect(await dish()).toMatchObject({
+      costFils: 1_060,
+      netPriceFils: 4_286,
+      marginFils: 3_226,
+      suggestedPriceFils: 3_725,
+    })
+    const detail = await owner.call(api.detail, { params: { id: w.beef } })
+    expect(detail.prices.map((p) => p.unitCostMicro).sort()).toEqual([40_000, 50_000, 60_000])
+    expect(detail.usedIn.map((d) => d.menuItemId)).toEqual([w.menu.items.margherita])
+    const rises = async () =>
+      (await owner.call(identityApi.listNotifications, { query: {} })).items.filter(
+        (n) => n.kind === 'stock.dish_cost_up',
+      )
+    expect(await rises()).toEqual([])
+    await bill(w, 'B4', [[w.beef, 1_000_000, 9_000]])
+    expect(await rises()).toMatchObject([{ params: { name: 'Margherita', before: '10.60', after: '13.60' } }])
+    await t.as(w.company, async (ctx) => {
+      expect((await expectedCost(ctx, [sold(w.menu.items.margherita, 2_000)])).costFils).toBe(2_720)
+    })
+  })
+
+  it('refuses a prepared item that contains itself and hides money from people who may not see it', async () => {
+    await expect(
+      recipe(w.company, 'prep', w.sauce, { outputQty: 1_000, lines: [line(w.sauce, 1_000)] }),
+    ).rejects.toMatchObject({ code: 'recipe_loop' })
+    const cook = await t.person(w.company, 'kitchen')
+    await expect(cook.call(api.dishes)).rejects.toMatchObject({ status: 403 })
+    expect((await cook.call(api.list)).every((r) => r.unitCostMicro === null && r.valueFils === null)).toBe(
+      true,
+    )
+    const waiter = await t.person(w.company, 'waiter')
+    await expect(waiter.call(api.list)).rejects.toThrow(/^40[34] /)
+    const other = await t.company()
+    expect(await other.owner.call(api.list)).toEqual([])
+    await expect(other.owner.call(api.detail, { params: { id: w.beef } })).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+})
+
+describe('counting, waste, preparation and transfers', () => {
+  it('counts blind, values the difference once it is approved, and only once', async () => {
+    const cook = await t.person(w.company, 'kitchen')
+    const { id } = await cook.call(api.startCount, { body: { kind: 'full' } })
+    await expect(cook.call(api.startCount, { body: { kind: 'full' } })).rejects.toMatchObject({
+      code: 'count_open',
+    })
+    const sheet = await cook.call(api.countSheet, { params: { id } })
+    expect(sheet.lines[0]).not.toHaveProperty('expectedQty')
+    const beef = sheet.lines.find((l) => l.ingredientId === w.beef) ?? expect.fail('beef missing')
+    await cook.call(api.countLine, {
+      params: { id },
+      body: { ingredientId: w.beef, placeId: beef.placeId, qty: 9_000_000 },
+    })
+    // A sale after the shelf was counted must not be read as a loss.
+    await send(w.company, sold(w.menu.items.margherita))
+    await cook.call(api.submitCount, { params: { id } })
+    await expect(
+      cook.call(api.countLine, {
+        params: { id },
+        body: { ingredientId: w.beef, placeId: beef.placeId, qty: 1 },
+      }),
+    ).rejects.toMatchObject({ code: 'count_closed' })
+    await expect(
+      cook.call(api.closeCount, { params: { id }, body: { action: 'approve' } }),
+    ).rejects.toMatchObject({ status: 403 })
+    const review = await w.company.owner.call(api.reviewCount, { params: { id } })
+    expect(review.lines).toMatchObject([{ differenceQty: -1_000_000, differenceFils: -4_000 }])
+    await w.company.owner.call(api.closeCount, { params: { id }, body: { action: 'approve' } })
+    await expect(
+      w.company.owner.call(api.closeCount, { params: { id }, body: { action: 'approve' } }),
+    ).rejects.toMatchObject({
+      code: 'count_closed',
+    })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(9_000_000 - 100_000)
+    const variance = await w.company.owner.call(api.variance, {
+      query: { from: '2027-01-01', to: '2027-01-01' },
+    })
+    expect(variance.rows[0]).toMatchObject({ ingredientId: w.beef, differenceFils: -4_000, soldQty: 100_000 })
+    expect(variance.missingFils).toBe(4_000)
+  })
+
+  it('records waste of a dish and a batch of sauce', async () => {
+    const owner = w.company.owner
+    await owner.call(api.recordUsage, {
+      body: { kind: 'waste', menuItemId: w.menu.items.margherita, qty: 1_000, reason: 'dropped' },
+    })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(9_900_000)
+    await expect(
+      owner.call(api.produce, { body: { ingredientId: w.sauce, plannedQty: 2_000_000 } }),
+    ).rejects.toMatchObject({ code: 'not_stocked' })
+    await owner.call(api.saveIngredient, {
+      params: { id: w.sauce },
+      body: {
+        name: 'Pizza sauce',
+        category: 'other',
+        baseUnit: 'g',
+        kind: 'prepared',
+        stocked: true,
+        shelfLifeDays: 3,
+      },
+    })
+    await owner.call(api.produce, {
+      body: { ingredientId: w.sauce, plannedQty: 2_000_000, actualQty: 1_800_000 },
+    })
+    expect((await row(w.company, w.sauce)).onHandQty).toBe(1_800_000)
+    expect((await row(w.company, w.sauce)).nextExpiry).toBe('2027-01-04')
+    const tomatoBefore = (await row(w.company, w.tomato)).onHandQty
+    await send(w.company, sold(w.menu.items.margherita))
+    expect((await row(w.company, w.sauce)).onHandQty).toBe(1_720_000)
+    expect((await row(w.company, w.tomato)).onHandQty).toBe(tomatoBefore)
+    const changes = await events(w.company, 'stock.value_changed')
+    expect(changes.map((c) => `${c.kind} ${c.valueFils}`).sort()).toEqual(['production -200', 'waste -860'])
+    expect((await owner.call(api.log))[0]).toMatchObject({ kind: 'production', qty: 1_800_000 })
+  })
+
+  it('sends stock to another branch and books what arrived', async () => {
+    const owner = w.company.owner
+    const other = await owner.call(identityApi.createBranch, {
+      body: { name: 'Central kitchen', emirate: 'DXB', venueTypes: ['cloud_kitchen'] },
+    })
+    const { id } = await owner.call(api.createTransfer, {
+      branchId: other.id,
+      body: {
+        direction: 'request',
+        otherBranchId: w.company.branchId,
+        lines: [{ ingredientId: w.beef, qty: 2_000_000 }],
+      },
+    })
+    await expect(
+      owner.call(api.moveTransfer, {
+        branchId: other.id,
+        params: { id },
+        body: { action: 'send', lines: [{ ingredientId: w.beef, qty: 2_000_000 }] },
+      }),
+    ).rejects.toMatchObject({ code: 'transfer_state' })
+    await owner.call(api.moveTransfer, {
+      params: { id },
+      body: { action: 'send', lines: [{ ingredientId: w.beef, qty: 2_000_000 }] },
+    })
+    await owner.call(api.moveTransfer, {
+      branchId: other.id,
+      params: { id },
+      body: { action: 'receive', lines: [{ ingredientId: w.beef, qty: 1_900_000 }] },
+    })
+    await expect(
+      owner.call(api.moveTransfer, { branchId: other.id, params: { id }, body: { action: 'receive' } }),
+    ).rejects.toMatchObject({ code: 'transfer_state' })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(8_000_000)
+    const there = await owner.call(api.list, { branchId: other.id })
+    expect(there.find((r) => r.id === w.beef)?.onHandQty).toBe(1_900_000)
+    const values = (await events(w.company, 'stock.value_changed')).map((e) => Number(e.valueFils))
+    expect(values.sort((a, b) => a - b)).toEqual([-8_000, 7_600])
+  })
+
+  it('tells the allergens of a dish from its recipe, also what is inside prepared items', async () => {
+    const flour = await ingredient(w.company, {
+      name: 'Flour',
+      category: 'dry',
+      baseUnit: 'g',
+      allergens: ['gluten'],
+    })
+    await recipe(w.company, 'prep', w.sauce, { outputQty: 1_000_000, lines: [line(flour, 100_000)] })
+    const { margherita, latte } = w.menu.items
+    const found = await t.as(w.company, (ctx) => allergensOf(ctx, [margherita ?? '', latte ?? '']))
+    // The latte has no recipe: nothing is known, so it is not listed.
+    expect([...found]).toEqual([[margherita, ['gluten', 'milk']]])
+    // The menu marks gluten and milk. Once somebody puts nuts in the sauce, the owner is shown what guests are not told.
+    const unmarked = async () =>
+      (await w.company.owner.call(api.dishes)).find((d) => d.menuItemId === margherita)?.unmarkedAllergens
+    expect(await unmarked()).toEqual([])
+    const nuts = await ingredient(w.company, {
+      name: 'Cashew cream',
+      category: 'dry',
+      baseUnit: 'g',
+      allergens: ['tree_nuts'],
+    })
+    await recipe(w.company, 'prep', w.sauce, {
+      outputQty: 1_000_000,
+      lines: [line(flour, 100_000), line(nuts, 50_000)],
+    })
+    expect(await unmarked()).toEqual(['tree_nuts'])
+  })
+
+  it('imports ingredients with opening stock only once', async () => {
+    const rows = [
+      {
+        name: 'Flour',
+        category: 'dry' as const,
+        unit: 'kg' as const,
+        openingQty: 25,
+        openingPrice: 3.5,
+        reorderLevel: 5,
+      },
+    ]
+    expect(await w.company.owner.call(api.importRows, { body: { rows } })).toEqual({
+      created: 1,
+      updated: 0,
+      opened: 1,
+    })
+    expect(await w.company.owner.call(api.importRows, { body: { rows } })).toEqual({
+      created: 0,
+      updated: 1,
+      opened: 0,
+    })
+    const flour = (await w.company.owner.call(api.list)).find((r) => r.name === 'Flour')
+    expect(flour).toMatchObject({
+      onHandQty: 25_000_000,
+      reorderQty: 5_000_000,
+      valueFils: 8_750,
+      unitCostMicro: 3_500,
+    })
+  })
+})
