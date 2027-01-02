@@ -30,7 +30,7 @@ const FORMS: Record<VenueConnection['key'], string> = {
   email: '/purchasing/orders',
   einvoice: '/money/e-invoicing',
   ai: '/settings/ai',
-  pictures: '/menu/items',
+  pictures: '/menu/made-pictures',
 }
 const TONE = {
   connected: 'good',

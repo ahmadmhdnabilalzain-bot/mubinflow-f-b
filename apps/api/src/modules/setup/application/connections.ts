@@ -15,6 +15,7 @@ import {
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { mailAccount, mailMissing, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
+import { pictureService } from '../../catalog/index.ts'
 import { courierAccounts, listApps, saveCourier } from '../../channels/index.ts'
 import { hardware, removePeripheral, testPeripheral } from '../../devices/index.ts'
 import { checkWhatsApp, listAccounts, listLines, removeAccount, removeLine } from '../../inbox/index.ts'
@@ -199,7 +200,14 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     }
   },
   einvoice: async () => none(['no_provider_yet']),
-  pictures: async () => none(['not_possible_yet']),
+  async pictures(ctx) {
+    const service = await pictureService(ctx)
+    if (!service.enabled) return none()
+    const name = service.provider === 'fal' ? 'fal.ai' : 'Google'
+    return service.problem
+      ? { state: 'needs_attention', notes: ['missing_keys'], name }
+      : { state: 'untried', notes: [], name }
+  },
 }
 
 export async function connections(ctx: Ctx): Promise<VenueConnection[]> {

@@ -1,6 +1,6 @@
 import type { Allergen, Diet, PrepArea } from '@mubinflow/contracts'
 
-/** Where a dish comes on a table. One drawing and one menu section belong to each. */
+/** Where a dish comes on a table. One menu section belongs to each. */
 export const COURSES = [
   'breakfast',
   'starter',

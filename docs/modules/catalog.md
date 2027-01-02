@@ -45,7 +45,7 @@ Allergens, diets and warnings never come from a service: they are a fixed list o
 
 ## Pictures made by a computer
 
-Menu, Pictures by computer; off until switched on. Only for a dish with no picture or a library drawing: a photo a person chose, or a fetched one, keeps it out. A made picture is a private file until a person approves the one they see; approving makes a public copy with origin `ai`. The guest page says it was made by a computer, and channels never send it to a delivery app. The service is `ImageMaker` (`setImageMaker`).
+Menu, Pictures by computer; off until switched on. An image model (fal.ai or Google, chosen per company; keys, limit and cost from `platform/ai`) offers 2 to 4 proposals for a dish, or for the whole menu at once, in one house style (`domain/house-style.ts`, versioned). It is queued (`platform.ai_job`, cloud only) and each call is made outside any transaction; a batch is refused whole if it would pass the month's limit. A venue's own photo can be improved (background and light); taking the result off brings the original back. Proposals are private files until a person approves the one they see; approving makes a public copy with origin `ai` and records provider, model, style and source. The guest page says it was made by a computer, and channels never send it to a delivery app. An improved photo is treated the same, because a model redraws it. Nothing is drawn by code.
 
 ### What needs an account
 

@@ -185,6 +185,11 @@ export interface CatalogPicture {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  provider: string | null
+  model: string | null
+  style: string | null
+  styleVersion: number | null
+  sourceFileId: string | null
 }
 
 export interface CatalogPictureDraft {
@@ -196,6 +201,11 @@ export interface CatalogPictureDraft {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  provider: string | null
+  model: string | null
+  style: string | null
+  styleVersion: number | null
+  sourceFileId: string | null
 }
 
 export interface CatalogPlannedChange {

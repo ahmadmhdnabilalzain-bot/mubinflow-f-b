@@ -1,30 +1,25 @@
 import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { type DishPicture, drawingOf, libraryDish, pictureOf } from '@mubinflow/dish-library'
+import { type DishPicture, libraryDish } from '@mubinflow/dish-library'
 import { sql } from 'kysely'
-import sharp from 'sharp'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { saveFile } from '../../../platform/files.ts'
-import { drawnItems, setItemPicture } from '../../catalog/index.ts'
+import { bareLibraryItems, setItemPicture } from '../../catalog/index.ts'
+import { libraryPhoto } from './shared.ts'
 
-/** Where fetched photos lie. A test points it elsewhere. */
-export const fetched = {
-  dir: path.join(import.meta.dirname, '../../../../../../packages/dish-library/pictures'),
-}
-
-/** The picture of a library key as it is served: a drawing as SVG, a fetched one as it was saved. */
-export async function libraryImage(key: string): Promise<{ data: Buffer; mime: string } | null> {
-  const drawing = drawingOf(key)
-  if (drawing) return { data: Buffer.from(drawing), mime: 'image/svg+xml' }
+/** The photo of a library key as it is served. */
+export async function libraryImage(
+  dataDir: string,
+  key: string,
+): Promise<{ data: Buffer; mime: string } | null> {
   const dish = libraryDish(key)
-  const file = dish && pictureOf(dish).file
-  if (!file) return null
-  const mime = file.endsWith('.png') ? 'image/png' : 'image/jpeg'
-  return { data: await readFile(path.join(fetched.dir, path.basename(file))), mime }
+  const photo = dish && libraryPhoto(dataDir, dish)
+  if (!photo) return null
+  const mime = photo.path.endsWith('.png') ? 'image/png' : 'image/jpeg'
+  return { data: await readFile(photo.path), mime }
 }
 
-/** The company's copy of a library picture, stored the first time a dish that uses it is taken. */
+/** The company's copy of a library photo, stored the first time a dish that uses it is taken. */
 export async function pictureFile(ctx: Ctx, picture: DishPicture): Promise<string> {
   await ctx.lock('library.pictures')
   const held = await ctx.tx
@@ -35,16 +30,13 @@ export async function pictureFile(ctx: Ctx, picture: DishPicture): Promise<strin
     .executeTakeFirst()
   if (held) return held.fileId
 
-  const image = await libraryImage(picture.key)
+  const image = await libraryImage(ctx.services.config.dataDir, picture.key)
   if (!image) throw notFound('Picture')
-  const drawn = picture.file === null
-  // A drawing becomes an ordinary picture, so that every screen and printout can show it.
-  const data = drawn ? await sharp(image.data).png().toBuffer() : image.data
   const { id } = await saveFile(ctx, {
-    data,
-    mime: drawn ? 'image/png' : image.mime,
-    name: `${picture.key}.${drawn ? 'png' : 'jpg'}`,
-    origin: drawn ? 'library_illustration' : 'licensed_photo',
+    data: image.data,
+    mime: image.mime,
+    name: `${picture.key}.${image.mime === 'image/png' ? 'png' : 'jpg'}`,
+    origin: picture.kind === 'ai' ? 'ai_image' : 'licensed_photo',
     attribution: picture.credit ?? picture.licence,
     isPublic: true,
   })
@@ -62,30 +54,26 @@ export async function pictureFile(ctx: Ctx, picture: DishPicture): Promise<strin
 }
 
 /**
- * Puts the library's newest picture on items that still show an older drawing of it: a photo that has since been
- * fetched, or a better drawing. A picture a person chose is never touched.
+ * Gives a photo that has been found since to items taken from the library that have none. A photo the company was
+ * given once and took off again is not put back.
  */
 export async function freshenPictures(ctx: Ctx): Promise<number> {
-  const drawn = await drawnItems(ctx)
-  if (drawn.length === 0) return 0
-  const held = new Map(
-    (await ctx.tx.selectFrom('library.pictureFile').select(['fileId', 'pictureKey']).execute()).map((p) => [
-      p.fileId,
-      p.pictureKey,
-    ]),
+  const bare = await bareLibraryItems(ctx)
+  if (bare.length === 0) return 0
+  const given = new Set(
+    (await ctx.tx.selectFrom('library.pictureFile').select('pictureKey').execute()).map((p) => p.pictureKey),
   )
   let changed = 0
-  for (const item of drawn) {
+  for (const item of bare) {
     const dish = libraryDish(item.libraryKey)
-    if (!dish) continue
-    const picture = pictureOf(dish)
-    if (held.get(item.fileId) === picture.key) continue
+    const picture = dish && libraryPhoto(ctx.services.config.dataDir, dish)
+    if (!picture || given.has(picture.key)) continue
     const fileId = await pictureFile(ctx, picture)
     const done = await setItemPicture(
       ctx,
       item.id,
       { fileId, origin: picture.kind, credit: picture.credit },
-      item.fileId,
+      null,
     )
     if (done) changed += 1
   }

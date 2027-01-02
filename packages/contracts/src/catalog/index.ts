@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
-import { MadePictures } from './made-pictures.ts'
+import { MadePictureSettings, MadePictures } from './made-pictures.ts'
 import {
   AvailabilityBoard,
   BulkPriceChange,
@@ -208,32 +208,44 @@ export const catalogApi = {
   madePictures: endpoint({
     method: 'GET',
     path: '/catalog/made-pictures',
-    summary: 'Dishes without a photo, and pictures waiting to be approved',
+    summary: 'Dishes, what they show, proposals waiting, and what making pictures would cost',
     access: 'catalog.manage_menu',
     response: MadePictures,
   }),
   saveMadePictures: endpoint({
     method: 'PUT',
     path: '/catalog/made-pictures',
-    summary: 'Switch pictures made by a computer on or off',
+    summary: 'Switch made pictures on or off and choose the service, the style and the number of proposals',
     access: 'catalog.manage_menu',
     wholeCompany: true,
-    body: z.object({ enabled: z.boolean() }),
+    only: 'cloud',
+    body: MadePictureSettings,
     response: Ok,
   }),
-  makePicture: endpoint({
+  makePictures: endpoint({
     method: 'POST',
-    path: '/catalog/made-pictures/:id/make',
-    summary: 'Have a picture made for one dish, to be looked at',
+    path: '/catalog/made-pictures/make',
+    summary: 'Queue proposals for these dishes, if the month’s limit allows all of them',
     access: 'catalog.manage_menu',
     wholeCompany: true,
+    only: 'cloud',
+    body: z.object({ itemIds: z.array(Id).min(1).max(500) }),
+    response: z.object({ queued: z.int() }),
+  }),
+  improvePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/improve',
+    summary: 'Queue proposals that change only the background and light of the venue’s own photo',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    only: 'cloud',
     params: IdParams,
-    response: z.object({ fileId: Id }),
+    response: z.object({ queued: z.int() }),
   }),
   approvePicture: endpoint({
     method: 'POST',
     path: '/catalog/made-pictures/:id/approve',
-    summary: 'A person approves the picture they see',
+    summary: 'A person approves one proposal they see',
     access: 'catalog.manage_menu',
     wholeCompany: true,
     params: IdParams,
@@ -243,7 +255,7 @@ export const catalogApi = {
   refusePicture: endpoint({
     method: 'POST',
     path: '/catalog/made-pictures/:id/refuse',
-    summary: 'Throw a waiting picture away, or take an approved one off',
+    summary: 'Throw waiting proposals away, or take a made picture off',
     access: 'catalog.manage_menu',
     wholeCompany: true,
     params: IdParams,

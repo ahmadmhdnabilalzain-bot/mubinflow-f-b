@@ -155,28 +155,27 @@ export async function getItem(ctx: Ctx, id: string): Promise<ItemDetail> {
   }
 }
 
-/** Items copied from the dish library that still show one of its drawings. A venue's own picture is not among them. */
-export async function drawnItems(ctx: Ctx): Promise<{ id: string; libraryKey: string; fileId: string }[]> {
+/** Items copied from the dish library that have no picture. */
+export async function bareLibraryItems(ctx: Ctx): Promise<{ id: string; libraryKey: string }[]> {
   const rows = await ctx.tx
-    .selectFrom('catalog.item as i')
-    .innerJoin('platform.file as f', 'f.id', 'i.imageFileId')
-    .select(['i.id', 'i.libraryKey', 'i.imageFileId'])
-    .where('i.status', '=', 'active')
-    .where('i.libraryKey', 'is not', null)
-    .where('f.origin', '=', 'library_illustration')
+    .selectFrom('catalog.item')
+    .select(['id', 'libraryKey'])
+    .where('status', '=', 'active')
+    .where('libraryKey', 'is not', null)
+    .where('imageFileId', 'is', null)
     .execute()
-  return rows.map((r) => ({ id: r.id, libraryKey: r.libraryKey as string, fileId: r.imageFileId as string }))
+  return rows.map((r) => ({ id: r.id, libraryKey: r.libraryKey as string }))
 }
 
 /**
- * Gives an item another picture. With replacing, only while it still shows that file, so that a picture a person put
- * there meanwhile stays.
+ * Gives an item another picture. With replacing, only while it still shows that file (or, for null, still none), so that a
+ * picture a person put there meanwhile stays.
  */
 export async function setItemPicture(
   ctx: Ctx,
   id: string,
   picture: NonNullable<ItemValues['picture']>,
-  replacing?: string,
+  replacing?: string | null,
 ): Promise<boolean> {
   await lockMenus(ctx)
   const item = await ctx.tx
@@ -186,7 +185,7 @@ export async function setItemPicture(
     .forUpdate()
     .executeTakeFirst()
   if (!item) throw notFound('Item')
-  if (replacing && item.imageFileId !== replacing) return false
+  if (replacing !== undefined && item.imageFileId !== replacing) return false
   await savePicture(ctx, picture)
   await ctx.tx.updateTable('catalog.item').set({ imageFileId: picture.fileId }).where('id', '=', id).execute()
   await menuChanged(ctx, id)
