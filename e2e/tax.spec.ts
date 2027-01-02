@@ -168,10 +168,15 @@ test('an owner files a return and records the money that came back', async ({ pa
   await expect(page.getByText('Given back on')).toBeVisible()
   // On paper the return says whose it is and for which days.
   await page.emulateMedia({ media: 'print' })
-  await expect(page.getByText('Palm Kitchen LLC')).toBeVisible()
-  await expect(page.getByText('TRN: 100000000000003').first()).toBeVisible()
+  // Once: the heading every screen prints makes way for the return's own.
+  await expect(page.getByText('Palm Kitchen LLC').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByText('TRN: 100000000000003').filter({ visible: true })).toHaveCount(1)
   await expect(page.getByText(/^Period: \d.* to /)).toBeVisible()
   await page.emulateMedia({ media: 'screen' })
   await expect(page.getByText(/^Period: /)).toBeHidden()
+  // Every other screen prints the heading too.
+  await page.goto('/money/invoices')
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText('Palm Kitchen LLC').filter({ visible: true })).toHaveCount(1)
   await expectGoodPage(page)
 })
