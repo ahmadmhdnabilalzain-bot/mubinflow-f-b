@@ -5,6 +5,7 @@ import { listTables } from '../../../floor/index.ts'
 import { LIMITS } from '../../domain/guest.ts'
 import { requestBill } from '../orders.ts'
 import { assertInCharge } from '../state.ts'
+import { type Answer, recordRating, visitOver } from './rating.ts'
 import { shopSettings } from './shop.ts'
 import {
   assertNotOver,
@@ -33,7 +34,18 @@ export async function enterTableCode(
     .where('tableId', '=', data.tableId)
     .where('startedAt', '>', new Date(ctx.now.getTime() - 24 * 3_600_000).toISOString())
     .executeTakeFirstOrThrow()
-  if (visit.codeTries >= LIMITS.codeTries || Number(tries) >= LIMITS.codeTriesPerTable) {
+  await ctx.lock(`ordering.table_codes:${ctx.branch}`)
+  const everywhere = await ctx.tx
+    .selectFrom('ordering.guestVisit')
+    .select((eb) => eb.fn.sum<number>('codeTries').as('tries'))
+    .where('branchId', '=', ctx.branch)
+    .where('startedAt', '>', new Date(ctx.now.getTime() - LIMITS.codeBranchHours * 3_600_000).toISOString())
+    .executeTakeFirstOrThrow()
+  if (
+    visit.codeTries >= LIMITS.codeTries ||
+    Number(tries) >= LIMITS.codeTriesPerTable ||
+    Number(everywhere.tries) >= LIMITS.codeTriesPerBranch
+  ) {
     throw conflict('code_locked', 'Too many wrong codes. Please ask our staff')
   }
   const ok = input.code === (await todayCode(ctx))
@@ -100,6 +112,20 @@ export async function callStaff(
   return { ok: true }
 }
 
+/** How was it? Asked of a phone whose bill was paid. */
+export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true }> {
+  await assertInCharge(ctx)
+  const visit = await lockVisit(ctx)
+  if (!visit.orderId || !(await visitOver(ctx, visit.orderId))) {
+    throw conflict('not_rated_yet', 'Tell us once you have had your food')
+  }
+  return recordRating(ctx, visit.id, answer, {
+    guestId: visit.guestId,
+    invoiceId: null,
+    source: 'table_order',
+  })
+}
+
 export async function desk(ctx: Ctx) {
   const rows = await ctx.tx
     .selectFrom('ordering.guestCall')
@@ -124,7 +150,13 @@ export async function desk(ctx: Ctx) {
       }),
     ),
     todayCode: settings.tableCheck === 'daily_code' ? await todayCode(ctx) : null,
-    shop: !shop.enabled ? ('off' as const) : shop.paused ? ('paused' as const) : ('open' as const),
+    shop: !shop.enabled
+      ? ('off' as const)
+      : shop.paused
+        ? ('paused' as const)
+        : shop.busy
+          ? ('busy' as const)
+          : ('open' as const),
   }
 }
 

@@ -25,7 +25,7 @@ export default function JoinPage() {
     })
   }
   return (
-    <GuestPage>
+    <GuestPage brand={info.data?.brand}>
       <QueryView query={info}>
         {(place) => (
           <>

@@ -563,6 +563,10 @@ export async function voidSent(
         made: input.made,
         reason: input.reason,
         valueFils: i === 0 ? value : 0,
+        byName: ctx.actor.name,
+        name: line.name,
+        nameAr: line.nameAr,
+        afterBill: order.billPrintedAt !== null,
       })
     }
     await ctx.audit('ordering.line_cancelled', {

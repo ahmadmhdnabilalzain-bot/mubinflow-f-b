@@ -2,7 +2,7 @@ import type { BodyOf, orderingApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { sendLines } from './kitchen.ts'
-import { confirmAllergies, insertLines, linesById, notYetTaken, priceLines } from './lines.ts'
+import { confirmAllergies, insertLines, linesById, notYetTaken, priceLines, repeatRound } from './lines.ts'
 import { allergiesOf, takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
 
@@ -32,6 +32,18 @@ export async function send(ctx: Ctx, orderId: string, input: BodyOf<typeof order
   if (ids.length === 0) throw conflict('nothing_to_send', 'Everything is already sent')
   await checkAgain(ctx, order, ids, input.confirmAllergy)
   await sendLines(ctx, order, await linesById(ctx, ids), { ...input, askId: true })
+  await touched(ctx, orderId)
+}
+
+/** The same again at today's prices, sent to the kitchen or bar at once. For a bar that repeats a round with one tap. */
+export async function repeatAndSend(ctx: Ctx, orderId: string): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  await repeatRound(ctx, order, false)
+  await takeOn(ctx, order)
+  const ids = (await unsentLines(ctx, order)).map((d) => d.id)
+  // Dishes that were waiting may have been entered before an allergy was told.
+  await checkAgain(ctx, order, ids, false)
+  await sendLines(ctx, order, await linesById(ctx, ids), { askId: true })
   await touched(ctx, orderId)
 }
 

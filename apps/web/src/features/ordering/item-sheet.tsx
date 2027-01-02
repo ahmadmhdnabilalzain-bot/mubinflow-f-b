@@ -2,6 +2,7 @@ import type { Allergen, SellableGroup, SellableItem } from '@mubinflow/contracts
 import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useFoodWords } from '@/entities/order'
+import { ScaleButton } from '@/features/devices/scale-button'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, Dialog, MoneyField, TextField } from '@/shared/ui'
@@ -211,6 +212,7 @@ export function ItemSheet({
             hint={t('sheet.per_kilo', { price: format.money(item.priceFils) })}
           />
         )}
+        {item.soldBy === 'weight' && <ScaleButton onWeight={(read) => setGrams(String(read))} />}
         {item.soldBy === 'open' && (
           <MoneyField label={t('sheet.price')} value={price} onChange={setPrice} autoFocus />
         )}

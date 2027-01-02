@@ -88,7 +88,7 @@ export function TicketCard({
         </p>
       )}
       {ticket.allergies.length > 0 && (
-        <p className="flex items-center gap-2 bg-danger px-3 py-2 text-xl font-bold text-on-danger">
+        <p className="flex items-center gap-2 bg-danger px-3 py-2 text-xl font-bold text-surface">
           <TriangleAlert className="size-7 shrink-0" aria-hidden />
           {t('allergy.kitchen', { allergens: words.allergens(ticket.allergies) })}
         </p>
@@ -147,7 +147,7 @@ export function TicketCard({
           className={cx(
             'min-h-16 w-full text-xl font-semibold',
             unseen
-              ? 'bg-danger text-on-danger'
+              ? 'bg-danger text-surface'
               : ticket.state === 'new'
                 ? 'bg-sunken'
                 : 'bg-brand text-on-brand',

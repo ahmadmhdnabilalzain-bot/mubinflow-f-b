@@ -1,4 +1,20 @@
 import type { PermissionDefs } from '../shared/permission.ts'
 
 /** What people can be allowed to do in this module. Names start with "insights.". */
-export const insightsPermissions = {} satisfies PermissionDefs
+export const insightsPermissions = {
+  'insights.view': {
+    en: 'See the dashboard and reports',
+    ar: 'عرض لوحة المتابعة والتقارير',
+    roles: ['manager', 'accountant'],
+  },
+  'insights.receive_alerts': {
+    en: 'Receive alerts about the business',
+    ar: 'استلام تنبيهات النشاط',
+    roles: ['manager'],
+  },
+  'insights.manage_alerts': {
+    en: 'Decide which alerts are sent and to whom',
+    ar: 'تحديد التنبيهات ومن يستلمها',
+    roles: ['manager'],
+  },
+} satisfies PermissionDefs

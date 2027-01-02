@@ -21,7 +21,7 @@ import type { Services } from '../../../platform/services.ts'
 import { reserveSeries } from '../../tax/index.ts'
 import { applyChanges } from '../infrastructure/applier.ts'
 import { copyRows, readChanges, settledThrough } from '../infrastructure/change-log.ts'
-import { loadSyncTables, type SyncTables, splitOtherBranches } from '../infrastructure/tables.ts'
+import { loadSyncTables, type SyncTables, splitWrites } from '../infrastructure/tables.ts'
 
 /** What the cloud does when a venue server calls. */
 
@@ -202,8 +202,10 @@ export async function push(
     const acked = request.received ?? row.ackedPosition
     const allowed =
       peer.state === 'replaced' ? request.changes.filter((c) => !DECIDED_HERE.test(c.table)) : request.changes
-    const { own, foreign } = await splitOtherBranches(ctx.tx, tables, allowed, peer.branchId)
-    if (foreign.length > 0) await setAside(ctx, peer, foreign)
+    const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: peer.state === 'replaced' }
+    const { own, foreign, refused } = await splitWrites(ctx.tx, tables, allowed, writer)
+    await setAside(ctx, peer, foreign, 'other_branch')
+    await setAside(ctx, peer, refused, 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own, { unsentAfter: acked })
     await ctx.tx
       .updateTable('platform.syncPeer')
@@ -234,8 +236,17 @@ export async function push(
 }
 
 /** Keeps records that were not accepted where the owner can see them, without holding up the rest. */
-async function setAside(ctx: Ctx, peer: VenuePeer, changes: readonly SyncChange[]): Promise<void> {
-  ctx.services.log.warn({ peer: peer.id, rows: changes.length }, 'A venue sent records of another branch')
+async function setAside(
+  ctx: Ctx,
+  peer: VenuePeer,
+  changes: readonly SyncChange[],
+  reason: 'other_branch' | 'not_allowed',
+): Promise<void> {
+  if (changes.length === 0) return
+  ctx.services.log.warn(
+    { peer: peer.id, rows: changes.length, reason },
+    'A venue sent records it may not write',
+  )
   await ctx.tx
     .insertInto('platform.syncConflict')
     .values(
@@ -245,7 +256,7 @@ async function setAside(ctx: Ctx, peer: VenuePeer, changes: readonly SyncChange[
         rowId: c.id,
         kept: null,
         dropped: json(c.data ?? {}),
-        reason: 'other_branch',
+        reason,
       })),
     )
     .execute()

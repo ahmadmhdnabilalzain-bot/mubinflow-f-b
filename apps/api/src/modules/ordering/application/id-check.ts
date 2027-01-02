@@ -2,7 +2,7 @@ import type { BodyOf, orderingApi, ServeKind } from '@mubinflow/contracts'
 import { SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
-import { recordIdCheck } from '../../compliance/index.ts'
+import { addIdCheck } from '../../compliance/index.ts'
 import { touched } from './shared.ts'
 import { type LineRow, lockOpenOrder, type OrderRow, partsOf } from './state.ts'
 
@@ -35,7 +35,7 @@ export async function answerIdCheck(
   input: BodyOf<typeof orderingApi.idCheck>,
 ): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
-  await recordIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
+  await addIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
   if (input.outcome === 'passed') {
     await ctx.tx
       .updateTable('ordering.guestOrder')

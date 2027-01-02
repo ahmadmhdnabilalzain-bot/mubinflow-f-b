@@ -31,6 +31,11 @@ export const giveTrn = (company: TestCompany) =>
 /** A counter order that went to the kitchen, ready to be paid. */
 export async function counterOrder(who: Client, lines: OrderLineRequest[]) {
   const order = await who.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+  // The cashier saw an ID: a drink for grown-ups may be among them.
+  await who.call(orderingApi.idCheck, {
+    params: { id: order.id },
+    body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+  })
   const full = await who.call(orderingApi.addLines, { params: { id: order.id }, body: { lines, send: true } })
   const check = full.checks[0]
   if (!check) throw new Error('The order has no check')
