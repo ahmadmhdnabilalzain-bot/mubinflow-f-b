@@ -75,3 +75,7 @@ A test calls `servers.settled()` before it reads figures that earlier work chang
 - One cloud process is assumed: a request is passed on by the process that holds the line. Several processes need the lines to be found across them.
 - One Branch per venue server.
 - No alert yet when a venue has been away for long.
+
+## Who hears of rows that arrive
+
+Handlers register with `onArrival(['schema.table', ...], name, run)` and are woken only for those tables. Before, every table that arrived woke every module: two days of one small venue made 6,700 jobs in the cloud, and each new module added more. `apps/api/test/arrivals.test.ts` fails on a table that does not exist or does not travel.

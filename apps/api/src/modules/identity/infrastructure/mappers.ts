@@ -19,6 +19,7 @@ export const toCompany = (r: Selectable<IdentityCompany>, twoStepRequired: boole
   largeTaxpayer: r.largeTaxpayer,
   status: r.status,
   setupCompletedAt: r.setupCompletedAt,
+  demo: r.demo,
 })
 
 export const toBranch = (r: Selectable<IdentityBranch>): Branch => ({
@@ -35,6 +36,7 @@ export const toBranch = (r: Selectable<IdentityBranch>): Branch => ({
   tradeLicenceNo: r.tradeLicenceNo,
   venueTypes: r.venueTypes as Branch['venueTypes'],
   insideHotel: r.insideHotel,
+  openedOn: r.openedOn,
   alcoholLicensed: r.alcoholLicensed,
   shishaLicensed: r.shishaLicensed,
   seats: r.seats,

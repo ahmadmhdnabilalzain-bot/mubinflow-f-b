@@ -1,14 +1,17 @@
 import {
   type Allergen,
   type BookingVenue,
+  CONSENT_WORDING,
   type GuestBooking,
+  type Occasion,
   OnlineBookInput,
+  privateRequestApi,
   reservationsApi,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { MessageCircle } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { rememberBooking, useGuestDetails } from '@/entities/guest-visit'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { BookingCalendar } from '@/features/reservations/calendar'
@@ -19,11 +22,21 @@ import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PriceTerms } from '@/features/reservations/price-terms'
 import { HeldNote, useTableHold } from '@/features/reservations/table-hold'
 import { TablePicker } from '@/features/reservations/table-picker'
+import { TellMe } from '@/features/reservations/tell-me'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
-import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
+import {
+  BrandArea,
+  Button,
+  CheckboxField,
+  EmptyState,
+  Loading,
+  SelectField,
+  TextField,
+  useErrorText,
+} from '@/shared/ui'
 
 export default function BookPage() {
   const t = useT('reservations')
@@ -61,6 +74,7 @@ export default function BookPage() {
             {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
           </bdi>
         </p>
+        <PrivateLink branchId={branchId} />
         {v.waitlist && (
           <Link
             to={`/book/${branchId}/wait`}
@@ -96,15 +110,23 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const format = useFormat()
   const errorText = useErrorText('reservations')
   const { lang } = useI18n()
-  const [party, setParty] = useState(Math.max(venue.minParty, Math.min(2, venue.maxParty)))
-  const [date, setDate] = useState(venue.firstDate)
-  const [time, setTime] = useState('')
+  const [asked] = useSearchParams()
+  const [party, setParty] = useState(() => {
+    const wanted = Number(asked.get('party')) || Math.min(2, venue.maxParty)
+    return Math.max(venue.minParty, Math.min(wanted, venue.maxParty))
+  })
+  const [date, setDate] = useState(() => {
+    const day = asked.get('date') ?? ''
+    return day >= venue.firstDate && day <= venue.lastDate ? day : venue.firstDate
+  })
+  const [time, setTime] = useState(() => asked.get('time') ?? '')
   // A guest this browser knows does not type their name and mobile again.
   const known = useGuestDetails()
   const [form, setForm] = useState({ name: known?.name ?? '', phone: known?.phone ?? '' })
   const [consent, setConsent] = useState(false)
   const [oldEnough, setOldEnough] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
+  const [allergyConsent, setAllergyConsent] = useState(false)
   const [requestKey] = useState(() => unansweredKey(branchId))
   const [problem, setProblem] = useState<string>()
   const held = useTableHold(branchId)
@@ -115,6 +137,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
     keepPrevious: true,
   })
   const [picks, setPicks] = useState<Picks>({})
+  const [occasion, setOccasion] = useState<Occasion | ''>('')
   const book = useAction(reservationsApi.onlineBook, {
     refreshes: [reservationsApi.onlineTimes, reservationsApi.onlinePlan, reservationsApi.onlineDays],
     // So that the guest's own page lists it, and the next booking is filled in.
@@ -144,8 +167,10 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       phone: form.phone,
       language: lang,
       allergies,
+      ...(allergies.length > 0 && allergyConsent ? { allergyConsent: true as const } : {}),
       marketingConsent: consent,
       requestKey,
+      ...(occasion ? { occasion } : {}),
       ...(held.table ? { tableId: held.table.id } : {}),
       ...(held.key ? { holdKey: held.key } : {}),
       ...(age && oldEnough ? { confirmedAge: age } : {}),
@@ -155,7 +180,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       ? t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name')
       : age && !oldEnough
         ? t('errors.age_needed', { age })
-        : undefined
+        : allergies.length > 0 && !allergyConsent
+          ? t('errors.allergy_consent_needed')
+          : undefined
     setProblem(unready)
     if (body.success && !unready) {
       book.mutate(
@@ -196,6 +223,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
           setTime(next)
         }}
       />
+      {venue.tellWhenFree && (
+        <TellMe key={`${date} ${party}`} branchId={branchId} date={date} party={party} known={form} />
+      )}
       {venue.pickTable && time && (
         <section aria-labelledby="choose-table" className="grid gap-3">
           <h2 id="choose-table" className="text-lg font-semibold">
@@ -233,7 +263,30 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       <div className="grid gap-2">
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+        {allergies.length > 0 && (
+          <CheckboxField
+            label={CONSENT_WORDING.allergy[lang]}
+            checked={allergyConsent}
+            onChange={setAllergyConsent}
+          />
+        )}
       </div>
+      {venue.minimumChargeFils !== null && venue.minimumChargeFils > 0 && (
+        <p className="rounded-card border border-line bg-surface p-3">
+          {t('guest.minimum', { amount: format.money(venue.minimumChargeFils) })}
+        </p>
+      )}
+      {venue.occasions.length > 0 && (
+        <SelectField
+          label={t('guest.occasion')}
+          value={occasion}
+          onChange={(e) => setOccasion(e.target.value as Occasion | '')}
+          options={[
+            { value: '', label: t('occasion.none') },
+            ...venue.occasions.map((o) => ({ value: o, label: t(`occasion.${o}`) })),
+          ]}
+        />
+      )}
       {venue.extras.length > 0 && <BookingExtras extras={venue.extras} picks={picks} onChange={setPicks} />}
       {venue.pricedByTable
         ? price && <PriceTerms price={price} />
@@ -310,5 +363,20 @@ function Booked({ booking, token }: { booking: GuestBooking; token: string }) {
         {t(Object.values(keptPicks(token)).some((qty) => qty > 0) ? 'guest.add_extras' : 'guest.manage')}
       </Link>
     </div>
+  )
+}
+
+/** Shown only where the venue takes requests for a room or the whole place. */
+function PrivateLink({ branchId }: { branchId: string }) {
+  const t = useT('reservations')
+  const page = useApi(privateRequestApi.page, { params: { branchId } })
+  if (!page.data?.open) return null
+  return (
+    <Link
+      to={`/events/${branchId}`}
+      className="mb-4 inline-flex min-h-12 w-full items-center justify-center rounded-control border border-line font-medium"
+    >
+      {t('guest.private')}
+    </Link>
   )
 }

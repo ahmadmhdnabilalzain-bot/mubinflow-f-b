@@ -44,6 +44,16 @@ function Pair({ k, value, strong }: { k: Key; value?: string | undefined; strong
   )
 }
 
+/** One figure of a line under its name, for paper too narrow for columns. */
+function Figure({ k, value }: { k: Key; value: string }) {
+  const text = both(k)
+  return (
+    <span className="me-2 inline-block">
+      {text.en} <bdi lang="ar">{text.ar}</bdi> <bdi className="num">{value}</bdi>
+    </span>
+  )
+}
+
 function titleKey(doc: ReceiptDocument): Key {
   if (doc.type === 'credit_note') return doc.kind === 'receipt' ? 'doc.refund_receipt' : 'doc.credit_note'
   return doc.kind === 'receipt' ? 'doc.receipt' : 'doc.tax_invoice'
@@ -88,6 +98,10 @@ export function Receipt({
   const { seller, buyer, totals, credit } = doc
   const code = `emirate.${seller.emirate}` as keyof typeof commonEn
   const emirate = { en: commonEn[code], ar: (commonAr as Record<string, string>)[code] ?? commonEn[code] }
+  // A full tax invoice carries quantity, unit price, rate and VAT of each line, on narrow paper too.
+  const detailed = doc.kind === 'full'
+  const vatOf = (line: ReceiptDocument['lines'][number]) =>
+    `${line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · ${aed(line.vatFils)}`
   return (
     <main
       // Bilingual paper, English first: it reads left to right in an Arabic screen too. The Arabic has its own.
@@ -189,7 +203,9 @@ export function Receipt({
           {doc.lines.map((line) => (
             <tr key={line.lineId} className="border-b border-black/20 align-top">
               <td className="py-1">
-                {narrow && (line.soldBy === 'weight' ? `${line.qty / 1000} g · ` : `${line.qty / 1000} × `)}
+                {narrow &&
+                  !detailed &&
+                  (line.soldBy === 'weight' ? `${line.qty / 1000} g · ` : `${line.qty / 1000} × `)}
                 {line.name}
                 {line.nameAr && (
                   <span className="block">
@@ -213,6 +229,13 @@ export function Receipt({
                     <bdi>-{aed(line.discountFils)}</bdi>
                   </span>
                 )}
+                {narrow && detailed && (
+                  <span className="block" data-testid="line-detail">
+                    <Figure k="doc.qty" value={String(line.qty / 1000)} />
+                    <Figure k="doc.price" value={aed(unitPriceSold(line))} />
+                    <Figure k="doc.vat_column" value={vatOf(line)} />
+                  </span>
+                )}
               </td>
               {!narrow && (
                 <>
@@ -224,9 +247,7 @@ export function Receipt({
                     {line.soldBy === 'weight' && ' / kg'}
                   </td>
                   <td className="py-1 text-end num">
-                    <bdi>
-                      {line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · {aed(line.vatFils)}
-                    </bdi>
+                    <bdi>{vatOf(line)}</bdi>
                   </td>
                 </>
               )}

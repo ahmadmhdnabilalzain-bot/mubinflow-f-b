@@ -5,7 +5,12 @@ export const ledgerPermissions = {
   'ledger.view': {
     en: 'See profit, cash flow and accounts',
     ar: 'عرض الأرباح والتدفق النقدي والحسابات',
-    roles: ['manager', 'accountant'],
+    roles: ['manager', 'accountant', 'outside_accountant'],
+  },
+  'ledger.ask': {
+    en: 'Ask a question about an entry of the books',
+    ar: 'طرح سؤال عن قيد في الدفاتر',
+    roles: ['accountant', 'outside_accountant'],
   },
   'ledger.record_expenses': {
     en: 'Record expenses and petty cash',

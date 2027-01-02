@@ -93,12 +93,19 @@ export const BuyIngredient = z.object({
 export type BuyIngredient = z.infer<typeof BuyIngredient>
 
 /** Why something should not be bought. */
+export const LapsedSupplier = z.object({ supplierId: Id, expiredOn: IsoDate, blocks: z.boolean() })
+export type LapsedSupplier = z.infer<typeof LapsedSupplier>
+
 export const PlasticWarning = z.object({
   ingredientId: Id,
+  /** A bag banned only when thinner than this, and whether its thickness is written down. */
+  underMicrons: z.int().optional(),
+  thicknessUnknown: z.boolean().optional(),
   since: IsoDate,
   scope: z.enum(['uae', 'emirate']),
   source: z.string(),
 })
+export type PlasticWarning = z.infer<typeof PlasticWarning>
 
 export const PurchaseOrderLineInput = z.object({
   ingredientId: Id,
@@ -112,6 +119,8 @@ export const OrderInput = z.object({
   /** Made by the screen once per form and kept until an answer comes. */
   sendingKey: Id.nullish(),
   supplierId: Id,
+  /** Why something is bought from a supplier whose licence has run out, where that is not allowed otherwise. */
+  licenceOverride: OptionalText,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
   lines: z.array(PurchaseOrderLineInput).min(1).max(100),
@@ -627,6 +636,8 @@ export const ReceiptInput = z.object({
   /** Made by the screen once per form and kept until an answer comes. */
   sendingKey: Id.nullish(),
   supplierId: Id,
+  /** Why goods are taken from a supplier whose licence has run out. */
+  licenceOverride: OptionalText,
   orderId: Id.nullish(),
   /** The delivery note number. */
   reference: OptionalText,
@@ -693,6 +704,9 @@ export type ReceivingOrder = z.infer<typeof ReceivingOrder>
 export const ReceivingBoard = z.object({
   /** Whether this person sees what things cost. */
   prices: z.boolean(),
+  /** What the plastics rules ban here, and suppliers whose licence has run out. */
+  banned: z.array(PlasticWarning),
+  lapsedSuppliers: z.array(LapsedSupplier),
   suppliers: z.array(Supplier.pick({ id: true, name: true, nameAr: true })),
   ingredients: z.array(BuyIngredient),
   /** Those waiting for a delivery. */
@@ -1013,7 +1027,12 @@ export const purchasingApi = {
     summary: 'What can be bought',
     access: view,
     scope: 'branch',
-    response: z.object({ ingredients: z.array(BuyIngredient), banned: z.array(PlasticWarning) }),
+    response: z.object({
+      ingredients: z.array(BuyIngredient),
+      banned: z.array(PlasticWarning),
+      /** Suppliers whose licence has run out, and whether that stops buying from them in this emirate. */
+      lapsedSuppliers: z.array(LapsedSupplier),
+    }),
   }),
 
   suggestions: endpoint({

@@ -95,6 +95,11 @@ export const Room = z.object({
 })
 export type Room = z.infer<typeof Room>
 
+export const Noise = z.enum(['quiet', 'lively', 'loud'])
+export type Noise = z.infer<typeof Noise>
+
+const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+
 export const FloorArea = z.object({
   id: Id,
   name: z.string(),
@@ -103,6 +108,10 @@ export const FloorArea = z.object({
   outdoor: z.boolean(),
   position: z.int(),
   licensed: z.boolean(),
+  /** The hours of the day the sun is on an outdoor area, and how loud it is. Null: not said. */
+  sunFrom: z.string().nullable(),
+  sunTo: z.string().nullable(),
+  noise: Noise.nullable(),
   room: Room,
   /** Goes up with each change of the room, so that two people do not overwrite each other. */
   roomVersion: z.int(),
@@ -119,6 +128,9 @@ export const AreaInput = z.object({
   outdoor: z.boolean().default(false),
   /** Covered by the liquor licence. */
   licensed: z.boolean().default(false),
+  sunFrom: ClockTime.nullable().default(null),
+  sunTo: ClockTime.nullable().default(null),
+  noise: Noise.nullable().default(null),
 })
 export type AreaInput = z.infer<typeof AreaInput>
 

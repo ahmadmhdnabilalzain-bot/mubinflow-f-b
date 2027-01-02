@@ -2,7 +2,7 @@ import type { EventPayload } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
-import { type EventHandler, on } from '../../../platform/module.ts'
+import { type EventHandler, on, onArrival } from '../../../platform/module.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { guestContact } from '../../guests/index.ts'
 import { manageLink } from '../../reservations/index.ts'
@@ -133,6 +133,20 @@ export const listeners: EventHandler[] = [
     const soon = new Date(Date.parse(event.occurredAt) + 30 * MINUTE)
     await tell(ctx, r, 'table_ready', `table_ready:${r.reservationId}:${event.id}`, soon)
   }),
+  on('reservations.table_free', 'inbox.table_free', async (ctx, e) => {
+    const expiresAt = new Date(e.at)
+    if (expiresAt.getTime() <= ctx.now.getTime()) return
+    await announce(ctx, {
+      kind: 'table_free',
+      phone: e.phone,
+      name: e.name,
+      guestId: null,
+      language: e.language,
+      values: { ...whenFor(e.at, e.language), people: String(e.partySize), link: e.link },
+      dedupeKey: `table_free:${e.wantedId}`,
+      expiresAt,
+    })
+  }),
   on('reservations.arrived', 'inbox.note_arrival', async (ctx, r) => {
     await note(ctx, r, 'arrived')
   }),
@@ -216,8 +230,7 @@ export const listeners: EventHandler[] = [
   }),
 
   // Records from the other server: tell the screens.
-  on('sync.rows_arrived', 'inbox.show_arrivals', async (ctx, { table, ids }) => {
-    if (table !== 'inbox.message' && table !== 'inbox.thread') return
+  onArrival(['inbox.message', 'inbox.thread'], 'inbox.show_arrivals', async (ctx, { table, ids }) => {
     if (table === 'inbox.message') {
       const calls = await ctx.tx
         .selectFrom('inbox.message')

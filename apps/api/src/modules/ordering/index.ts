@@ -2,7 +2,7 @@
 import { describeOrderingApprovals } from './application/approval-subjects.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import {
   dropEmptyOrder,
   forgetGuest,
@@ -76,10 +76,11 @@ export {
   shopLink,
 } from './application/guest/chat-order.ts'
 export { linkToken, withLink } from './application/guest/links.ts'
+export { menuFor } from './application/guest/menu.ts'
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 /** The only file other modules may import from ordering. */
-export { shopWays } from './application/guest/shop.ts'
+export { shopLocation, shopWays } from './application/guest/shop.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'
@@ -106,7 +107,7 @@ export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
-export { branchOfHost, ownAddressPage } from './application/web-address.ts'
+export { branchOfHost, guestBase, ownAddressPage } from './application/web-address.ts'
 export { canReceiveCode } from './domain/guest.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
@@ -135,8 +136,8 @@ export const orderingModule: AppModule = {
     on('catalog.allergens_changed', 'ordering.menu_allergens', (ctx, e) =>
       onAllergensChanged(ctx, e.itemIds),
     ),
-    on('sync.rows_arrived', 'ordering.menu_allergens_arrived', (ctx, { table, ids }) =>
-      table === 'catalog.item' ? onAllergensChanged(ctx, ids) : Promise.resolve(),
+    onArrival(['catalog.item'], 'ordering.menu_allergens_arrived', (ctx, { ids }) =>
+      onAllergensChanged(ctx, ids),
     ),
     on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
       onSubstitutesChanged(ctx, e),

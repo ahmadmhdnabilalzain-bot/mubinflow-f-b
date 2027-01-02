@@ -80,6 +80,21 @@ async function tellByHand(
   hold: Hold,
 ): Promise<TerminalTask> {
   const kind = `nightlife.${action}_by_hand` as const
+  // Written down in the same transaction: an answer that is lost on the way to the screen loses nothing.
+  await ctx.tx
+    .insertInto('nightlife.terminalTask')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      tabId,
+      action,
+      name,
+      amountFils: hold.amountFils,
+      code: hold.ref,
+      createdAt: ctx.now.toISOString(),
+    })
+    .execute()
   await ctx.notify({
     kind,
     severity: 'warning',
@@ -198,25 +213,6 @@ export async function releaseTabHold(ctx: Ctx, id: string): Promise<TerminalTask
   await ctx.audit('nightlife.card_released', { entity: 'tab', entityId: id, details: { name: tab.name } })
   await ctx.live('nightlife')
   return byHand
-}
-
-/** The same for a bill at the till, once it is paid: the holds of its tab, to be released on the terminal. */
-export async function terminalTasks(ctx: Ctx, orderId: string): Promise<TerminalTask[]> {
-  const tab = await ctx.tx
-    .selectFrom('nightlife.tab')
-    .selectAll()
-    .where('branchId', '=', ctx.branch)
-    .where('orderId', '=', orderId)
-    .where('holdProvider', '=', 'manual')
-    .where('holdState', 'in', ['held', 'released'])
-    .executeTakeFirst()
-  if (!tab) return []
-  return holdsOf(tab).map((h) => ({
-    action: 'release' as const,
-    name: tab.name,
-    amountFils: h.amountFils,
-    code: h.ref,
-  }))
 }
 
 export async function moveTab(ctx: Ctx, id: string, tableId: string): Promise<void> {

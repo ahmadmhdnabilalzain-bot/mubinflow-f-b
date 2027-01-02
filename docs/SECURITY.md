@@ -171,6 +171,10 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 76 | A bill changed after printing did not say on the new paper that the old one no longer counts | Low | `test/offer-to-bill` |
 | 77 | A hotel package was billed for dishes ordered outside its hours | Medium | `segments/package-limits` |
 | 78 | Nightly pause and resume stretched a month of a plan; a pause now has a shortest length and a limit a year | Medium | `payments/subscriptions` |
+| 79 | A till could put the tip of the guest before on the next bill without asking | High | `e2e/devices` |
+| 80 | Whoever asked for a remote approval could choose the sum the manager saw | High | `test/security/approvals` |
+| 81 | Food paid ahead could be refunded against the venue's refund rule | High | `reservations/order-ahead` |
+| 82 | With extra server processes, guest codes, links and gift cards failed on all but one, and restore or update left them selling | Medium | |
 
 ## Open
 
@@ -220,6 +224,13 @@ Decisions for the owner, and work for other packages.
 - Made-up phone numbers can book out a night online, and a deposit asked by a deposit rule has no deadline to pay.
 - A table marked "by phone" can still be given to an online booking that did not choose a table.
 - A web booking counts against whoever owns the number given, which is not proven.
+
+- Extra server processes are off unless switched on. Rate limits count per process, so they are looser with several.
+- A venue's public page name is free for others the moment it is changed, and printed codes still point at it.
+- Unpaid online ticket orders under made-up numbers can hold all places for about half an hour. Cancelling a night does
+  not refund its online tickets by itself.
+- A guest who orders food ahead again before the first payment is confirmed can pay twice; staff see the second as a
+  doubt.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

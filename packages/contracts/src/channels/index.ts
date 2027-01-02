@@ -418,12 +418,18 @@ export const DriverInput = z.object({
   /** What a driver earns on top of pay from payroll: for each time out, and for each hour on duty. */
   payPerTripFils: z.int().min(0).max(100_000).default(0),
   payPerHourFils: z.int().min(0).max(100_000).default(0),
+  /** The day the rider agreed, this summer, to ride between 12:30 and 15:00. Empty: they did not. */
+  middayConsentOn: IsoDate.nullish(),
 })
 export type DriverInput = z.input<typeof DriverInput>
 
 export const DriverRules = z.object({
   /** Riders on motorcycles need a permit. A fleet of cars switches this off. */
   permitNeeded: z.boolean(),
+  /** Bags or boxes that actively keep food hot or cold, which lifts the 30 minute rule. */
+  temperatureControlled: z.boolean().optional(),
+  /** Riders on motorcycles or bicycles may not be made to ride at midday in summer. A fleet of cars switches this off. */
+  middayBan: z.boolean().default(true),
 })
 export type DriverRules = z.infer<typeof DriverRules>
 
@@ -448,6 +454,7 @@ export const Driver = z.object({
   payPerTripFils: z.int(),
   payPerHourFils: z.int(),
   onDutySince: IsoDateTime.nullable(),
+  middayConsentOn: IsoDate.nullable(),
 })
 export type Driver = z.infer<typeof Driver>
 
@@ -581,6 +588,8 @@ export const DriverPay = z.object({
   tripFils: z.int(),
   hourFils: z.int(),
   totalFils: z.int(),
+  /** Card tips guests added to this driver's deliveries. They are theirs, in full. */
+  tipsFils: z.int(),
 })
 export type DriverPay = z.infer<typeof DriverPay>
 
@@ -601,6 +610,8 @@ export const Delivery = z.object({
   dueAt: IsoDateTime.nullable(),
   assignedAt: IsoDateTime.nullable(),
   outAt: IsoDateTime.nullable(),
+  /** Out longer than food safety allows without temperature control. */
+  overTime: z.boolean().optional(),
   deliveredAt: IsoDateTime.nullable(),
   /** Where the guest follows it: a whole address that opens outside the venue. */
   trackingUrl: z.string().nullable(),

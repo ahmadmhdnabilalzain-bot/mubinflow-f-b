@@ -30,3 +30,15 @@ export const MARKETING_HOURS: Record<'outer' | 'standard', MarketingHoursRule> =
     confidence: 'unclear',
   },
 }
+
+/** Telephone marketing: when, and how often one person may be called. */
+export const TELEPHONE_MARKETING = {
+  from: '09:00',
+  to: '18:00',
+  perDay: 1,
+  /** Unanswered calls in any seven days. */
+  unansweredPerWeek: 2,
+  validFrom: '2024-08-27',
+  source: 'Cabinet Resolution 56 of 2024 on telemarketing (docs/research/02, P9)',
+  confidence: 'official',
+} as const

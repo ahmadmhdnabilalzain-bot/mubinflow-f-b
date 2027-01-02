@@ -1,5 +1,5 @@
 import type { AttentionItem, OwnerHome } from '@mubinflow/contracts'
-import { addDays, UAE_OFFSET_MINUTES } from '@mubinflow/core'
+import { addDays } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
@@ -13,12 +13,12 @@ import { bookedParties } from '../../reservations/index.ts'
 import { stockList } from '../../stock/index.ts'
 import { ALERT_DEFAULTS, dirhams } from '../domain/alerts.ts'
 import { hoursOfDay } from '../domain/hours.ts'
-import { shareOfDay } from '../domain/so-far.ts'
 import { branchesFor } from './access.ts'
 import { alertRules } from './alerts.ts'
 import { forecast } from './forecast.ts'
 import { tradingDay } from './signals.ts'
 import { suggestedActions } from './suggestions.ts'
+import { tonightsProfit } from './tonight.ts'
 import { salesBetween, sellers, within } from './totals.ts'
 
 const SELLERS = 3
@@ -44,18 +44,12 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
   if (may('ledger.view') && (await runsCompanyWork(ctx))) {
     // The whole company, with what belongs to no branch, only for somebody who sees every branch.
     const whole = !branchId && allowed.length === (await listBranches(ctx)).length
-    const figures = []
-    for (const id of whole ? [undefined] : branchIds) {
-      figures.push(await profitNowFigures(ctx, { from: day, to: day, ...(id ? { branchId: id } : {}) }))
-    }
-    // Wages and rent are booked for the whole day: only the part of the day that has passed counts against it yet.
-    const share = await passed(ctx, branchIds, day, allowed[0]?.closingHour ?? 0)
-    const fixed = figures.reduce((sum, f) => sum + (f.staffFils ?? 0) + (f.otherFils ?? 0), 0)
-    profit = {
-      netFils: figures.reduce((sum, f) => sum + f.leftFils, 0) + Math.round(fixed * (1 - share)),
-      staffEstimated: figures.some((f) => f.staffEstimated),
-      dayShareBp: Math.round(share * 10_000),
-    }
+    profit = await tonightsProfit(ctx, {
+      branchIds,
+      day,
+      closingHour: allowed[0]?.closingHour ?? 0,
+      ledgerBranches: whole ? [undefined] : branchIds,
+    })
   }
 
   const hours = await sql<{ hour: number; today: string; before: string }>`
@@ -165,19 +159,6 @@ async function attention(ctx: Ctx, branchIds: string[], day: string): Promise<At
 }
 
 /** How much of a usual trading day has passed, from the hours that sold in the last four weeks. */
-async function passed(ctx: Ctx, branchIds: string[], day: string, closingHour: number): Promise<number> {
-  const { rows } = await sql<{ hour: number }>`
-    select distinct s.hour from insights.sale s where s.business_day >= ${addDays(day, -28)}
-      and s.business_day < ${day} and s.branch_id = any(${branchIds}::uuid[]) and s.order_id is not null`.execute(
-    ctx.tx,
-  )
-  const clock = new Date(ctx.now.getTime() + UAE_OFFSET_MINUTES * 60_000)
-  return shareOfDay(
-    rows.map((r) => r.hour),
-    { hour: clock.getUTCHours(), minute: clock.getUTCMinutes() },
-    closingHour,
-  )
-}
 
 async function dayResult(
   ctx: Ctx,

@@ -11,12 +11,12 @@ import type {
   QuoteLine,
   SaleLine,
 } from '@mubinflow/contracts'
-import type { Selectable } from 'kysely'
+import { type Selectable, sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
-import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { AppError, conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getFloorPlan } from '../../floor/index.ts'
 import { receivePayment } from '../../payments/index.ts'
 import { feeProfile, issueInvoice } from '../../tax/index.ts'
@@ -376,6 +376,71 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
   // A transfer is recorded by whoever reads the bank; cash and cards by whoever handles a till.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
   else ctx.require('payments.take')
+  return invoiceMoney(ctx, eventId, input)
+}
+
+/**
+ * The client paid from their quotation: what is held is invoiced at once, like money taken at the till. Money for an
+ * event that no longer wants it stays held, and the team is told.
+ */
+export async function onEventMoneyReceived(
+  ctx: Ctx,
+  payment: { purpose: string; paymentId: string; referenceId: string | null; amountFils: number },
+): Promise<void> {
+  if (payment.purpose !== 'deposit' || !payment.referenceId || !ctx.branchId) return
+  const event = await ctx.tx
+    .selectFrom('segments.event')
+    .select(['id', 'status', 'number'])
+    .where('id', '=', payment.referenceId)
+    .where('branchId', '=', ctx.branch)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!event) return
+  // Worked out from the money itself, so that hearing of it twice books it once.
+  const { rows } = await sql<{
+    id: string
+  }>`select platform.stable_id(${payment.paymentId}::text, 'event') as id`.execute(ctx.tx)
+  const paymentId = (rows[0] as { id: string }).id
+  const booked = await ctx.tx
+    .selectFrom('segments.eventInvoice')
+    .select('id')
+    .where('id', '=', paymentId)
+    .executeTakeFirst()
+  if (booked) return
+  await sql`savepoint event_money`.execute(ctx.tx)
+  try {
+    await invoiceMoney(ctx, event.id, {
+      paymentId,
+      method: 'deposit',
+      amountFils: payment.amountFils,
+      depositId: payment.paymentId,
+    })
+    await sql`release savepoint event_money`.execute(ctx.tx)
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error
+    await sql`rollback to savepoint event_money`.execute(ctx.tx)
+  }
+  await ctx.notify({
+    kind: 'segments.event_paid_online',
+    permission: 'segments.catering',
+    params: { number: event.number },
+    link: `/private-events/${event.id}`,
+    dedupeKey: `segments.event_paid:${payment.paymentId}`,
+  })
+}
+
+/** Issues the tax invoice for money received on an event, and writes the money against it. */
+async function invoiceMoney(
+  ctx: Ctx,
+  eventId: string,
+  input: {
+    paymentId: string
+    method: z.output<typeof PartPaymentInput>['method'] | 'deposit'
+    amountFils: number
+    /** Money already held, when it was paid online. */
+    depositId?: string
+  },
+) {
   const event = await lockEvent(ctx, eventId)
   const before = await ctx.tx
     .selectFrom('segments.eventInvoice')
@@ -475,6 +540,7 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
     referenceId: input.paymentId,
     guestId: null,
     invoiceId: invoice.id,
+    ...(input.depositId ? { depositId: input.depositId } : {}),
   })
   await ctx.tx
     .insertInto('segments.eventInvoice')

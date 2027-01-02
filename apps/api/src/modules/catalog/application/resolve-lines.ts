@@ -97,7 +97,12 @@ export async function resolveLines(
       if (item.remaining !== null && request.qty > item.remaining * 1_000) {
         throw new SelectionError('sold_out', item.name, { aboutAr: item.nameAr, left: item.remaining })
       }
-      if (item.soldBy === 'open' && request.openPriceFils === undefined) {
+      if (item.soldBy === 'portion' && request.qty < (item.minQty ?? 1) * 1_000) {
+        throw new SelectionError('minimum_portions', item.name)
+      }
+      // A price typed by a person: an open amount, or a market price nobody has set today.
+      const typed = item.soldBy === 'open' || item.priced === false
+      if (typed && request.openPriceFils === undefined) {
         throw new SelectionError('price_needed', item.name)
       }
       const parts = item.comboSteps.flatMap((step) => {
@@ -111,7 +116,7 @@ export async function resolveLines(
           return { ...part(c.menuItemId, c.options), stepId: step.id, surchargeFils: allowed.surchargeFils }
         })
       })
-      const unitPriceFils = item.soldBy === 'open' ? (request.openPriceFils ?? 0) : item.priceFils
+      const unitPriceFils = typed ? (request.openPriceFils ?? 0) : item.priceFils
       const optionsFils =
         sumOptions(main.options) + parts.reduce((s, p) => s + p.surchargeFils + sumOptions(p.options), 0)
       return {
