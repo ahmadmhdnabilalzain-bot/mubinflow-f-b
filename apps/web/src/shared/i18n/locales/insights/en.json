@@ -667,5 +667,9 @@
   "clock.expected_many": "It should pay for itself about then, going by the last {count} such weekdays.",
   "clock.expected_other": "It should pay for itself about then, going by the last {count} such weekdays.",
   "clock.unknown": "Not enough earlier days like this one to say when.",
-  "clock.unlikely": "A usual day like this would not pay for itself."
+  "clock.unlikely": "A usual day like this would not pay for itself.",
+  "attention.open_remarks": "Inspection remarks still open: {count}, overdue: {overdue}",
+  "alerts.open_remarks": "Open inspection remarks",
+  "alerts.open_remarks_hint": "Shown on the home page while an inspector’s remark is not put right.",
+  "notice.open_remarks": "Inspection remarks still open: {count}."
 }

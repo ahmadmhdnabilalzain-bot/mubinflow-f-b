@@ -924,5 +924,21 @@
   "walk.not_needed": "Not needed here",
   "walk.needed_again": "Needed after all",
   "walk.why": "Why not?",
-  "walk.not_needed_because": "Not needed: {reason}"
+  "walk.not_needed_because": "Not needed: {reason}",
+  "visit.find_text": "Find words in a report",
+  "visit.every_branch": "All branches",
+  "visit.none_found": "No report matches.",
+  "visit.history": "Grades over time",
+  "visit.show_paper": "Show the paper",
+  "visit.hide_paper": "Hide the paper",
+  "visit.report_words": "Words of the report",
+  "visit.who": "Who will fix it",
+  "visit.who_is": "{name} will fix it",
+  "visit.plan": "Who and by when",
+  "visit.repair_photo": "Photo of the repair",
+  "visit.read": "Read the paper",
+  "visit.read_hint": "Copies the photo or PDF into the form with your AI account. Typing it works as well.",
+  "visit.read_check": "Read. Check every line before you save.",
+  "errors.report_file_type": "Choose a photo or a PDF of the report",
+  "errors.nothing_read": "Nothing could be read. Try a sharper photo, or type it in"
 }

@@ -23,6 +23,7 @@ export const ALERT_DEFAULTS: Record<AlertKind, RuleDefault> = {
   low_stock: { enabled: false, threshold: null, severity: 'warning', link: '/stock' },
   device_offline: { enabled: true, threshold: 30, severity: 'warning', link: '/settings/devices' },
   server_offline: { enabled: true, threshold: 15, severity: 'critical', link: '/settings/servers' },
+  open_remarks: { enabled: true, threshold: null, severity: 'warning', link: '/compliance/inspection' },
 }
 
 /** "1,234.50", for the sentence of an alert. Western digits in both languages, as on receipts. */

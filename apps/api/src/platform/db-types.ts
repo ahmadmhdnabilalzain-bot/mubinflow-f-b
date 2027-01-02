@@ -1468,6 +1468,7 @@ export interface ComplianceViolation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  assigneeName: string | null
 }
 
 export interface ComplianceVisit {
@@ -1488,6 +1489,7 @@ export interface ComplianceVisit {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reportText: string | null
 }
 
 export interface ComplianceWallCheck {

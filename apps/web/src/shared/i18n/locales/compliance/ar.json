@@ -976,5 +976,21 @@
   "walk.not_needed": "غير مطلوبة هنا",
   "walk.needed_again": "مطلوبة في الواقع",
   "walk.why": "ما السبب؟",
-  "walk.not_needed_because": "غير مطلوبة: {reason}"
+  "walk.not_needed_because": "غير مطلوبة: {reason}",
+  "visit.find_text": "ابحث عن كلمات في التقارير",
+  "visit.every_branch": "كل الفروع",
+  "visit.none_found": "لا يوجد تقرير مطابق.",
+  "visit.history": "الدرجات على مرّ الوقت",
+  "visit.show_paper": "عرض الورقة",
+  "visit.hide_paper": "إخفاء الورقة",
+  "visit.report_words": "نص التقرير",
+  "visit.who": "من سيعالجها",
+  "visit.who_is": "يعالجها {name}",
+  "visit.plan": "من ومتى",
+  "visit.repair_photo": "صورة الإصلاح",
+  "visit.read": "قراءة الورقة",
+  "visit.read_hint": "ينقل الصورة أو ملف PDF إلى النموذج عبر حساب الذكاء الاصطناعي الخاص بك. ويمكنك الكتابة يدويًا أيضًا.",
+  "visit.read_check": "تمت القراءة. راجع كل سطر قبل الحفظ.",
+  "errors.report_file_type": "اختر صورة أو ملف PDF للتقرير",
+  "errors.nothing_read": "تعذّرت قراءة أي شيء. جرّب صورة أوضح أو اكتب النص"
 }

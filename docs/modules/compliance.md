@@ -89,3 +89,11 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.
 - Nothing is deleted when a retention period ends. Records are append-only by design, and removing books is an owner's act, not a job. A legal hold (`/settings/subscription`) also stops guests being erased when an account closes.
+
+## Inspection reports (E89)
+
+A visit keeps the authority's paper (photo or PDF, shown in the page), its words, and each remark with who fixes it, by when and a photo of the repair. Reports are found by words, authority, dates and branch; grades are listed over time for each branch. Open remarks show on the owner's home page.
+
+`Read the paper` sends the file to the company's AI account from the queue. The answer only fills empty fields of the form, and a person saves it. Without an account, typing works the same. In tests and demos a practice model answers (`MF_AI_PRACTICE`). The result of the visit (passed or not) is never taken from the paper.
+
+Open: a photo of the repair is asked for on screen but not demanded, and who fixes a remark is a name, not a staff account, so that person is not notified.
