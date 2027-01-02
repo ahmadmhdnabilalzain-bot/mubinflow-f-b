@@ -158,6 +158,25 @@ export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<Stoc
   })
 }
 
+/**
+ * What the shelves of the branch are worth at the prices dishes are costed with. Something sold before its delivery was
+ * entered counts against the rest, so that the cost of that sale stays a cost.
+ */
+export async function stockWorth(ctx: Ctx): Promise<number> {
+  const levels = await ctx.tx
+    .selectFrom('stock.level')
+    .select((eb) => ['ingredientId', eb.fn.sum<string>('qty').as('qty')])
+    .where('branchId', '=', ctx.branch)
+    .groupBy('ingredientId')
+    .execute()
+  if (levels.length === 0) return 0
+  const book = await loadBook(ctx)
+  return levels.reduce((sum, { ingredientId, qty }) => {
+    const unit = book.unit(ingredientId)
+    return sum + (unit.missing.length === 0 ? microToFils(costOf(Number(qty), unit.cost)) : 0)
+  }, 0)
+}
+
 /** Menu items whose own recipe leads to this ingredient. */
 function dishesUsing(book: LoadedBook, ingredientId: string): string[] {
   const out: string[] = []

@@ -17,6 +17,7 @@ import {
   settlementDraft,
   shiftDraft,
   stockValueDraft,
+  stockWorthDraft,
   supplierCreditDraft,
   tidy,
 } from './posting.ts'
@@ -223,6 +224,11 @@ const EXAMPLES: [string, Draft, string[]][] = [
     'food thrown away',
     stockValueDraft({ sourceId: id(5), kind: 'waste', valueFils: -900, businessDay: '2027-01-01' }),
     ['-inventory 900', 'waste 900'],
+  ],
+  [
+    'the shelves are worth less than the books say',
+    stockWorthDraft({ branchId: id(1), day: '2027-01-01', fils: -700 }),
+    ['-inventory 700', 'stock_revaluation 700'],
   ],
   [
     'goods arrive before the bill',

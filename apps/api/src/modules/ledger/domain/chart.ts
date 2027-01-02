@@ -123,6 +123,13 @@ export const CHART = {
   waste: a('5100', 'expense', 'food', 'Waste', 'الهدر'),
   staff_meals: a('5110', 'expense', 'food', 'Staff meals', 'وجبات الموظفين'),
   stock_differences: a('5120', 'expense', 'food', 'Stock count differences', 'فروقات جرد المخزون'),
+  stock_revaluation: a(
+    '5130',
+    'expense',
+    'food',
+    'Changes in what stock is worth',
+    'تغيّر قيمة المخزون بتغيّر الأسعار',
+  ),
 
   salaries: a('6000', 'expense', 'staff', 'Salaries and wages', 'الرواتب والأجور'),
   gratuity_cost: a('6010', 'expense', 'staff', 'End-of-service cost', 'تكلفة نهاية الخدمة'),
