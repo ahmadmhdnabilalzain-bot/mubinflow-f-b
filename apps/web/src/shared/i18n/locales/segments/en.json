@@ -673,7 +673,7 @@
   "request.send": "Send the request",
   "request.sent": "Thank you. We will send you a quotation or call you.",
   "request.take": "Guests can ask for a private event online",
-  "request.take_hint": "From your booking page. Each request arrives here as an enquiry; you answer with a quotation.",
+  "request.take_hint": "From your booking page. Each request arrives here as an inquiry; you answer with a quotation.",
   "client.pay": "Pay the deposit, {amount}",
   "client.paid": "Paid {amount}",
   "errors.date_passed": "That day has passed.",
