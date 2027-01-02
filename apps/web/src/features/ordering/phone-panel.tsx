@@ -2,7 +2,7 @@ import { type Order, orderingApi, type PhoneOrderFacts, phoneOrderApi } from '@m
 import { Bike, Link2, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
-import { useI18n, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, Dialog, SelectField, TextField, Toggle, useErrorText, useToast } from '@/shared/ui'
 import { type BasketLine, newLine } from './basket.ts'
@@ -95,6 +95,8 @@ const localTime = (iso: string) => {
 
 function Details({ order, facts, onClose }: { order: Order; facts: PhoneOrderFacts; onClose: () => void }) {
   const t = useT('ordering')
+  const localName = useLocalName()
+  const { lang } = useI18n()
   const format = useFormat()
   const toast = useToast()
   const errorText = useErrorText('ordering')
@@ -199,6 +201,14 @@ function Details({ order, facts, onClose }: { order: Order; facts: PhoneOrderFac
                 {t('phone.smallest', { amount: format.money(zone.minOrderFils) })}
               </p>
             )}
+            {facts.elsewhere.map((b) => (
+              <p key={b.branchName} className="text-sm text-ink-soft">
+                {t('phone.elsewhere', {
+                  branch: localName({ name: b.branchName, nameAr: b.branchNameAr }),
+                  areas: b.zones.join(lang === 'ar' ? '، ' : ', '),
+                })}
+              </p>
+            ))}
             <TextField
               label={t('customer.address')}
               value={form.address}

@@ -3,6 +3,7 @@ import { formatAed, normalisePhone } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { findOrCreateGuest } from '../../guests/index.ts'
+import { listBranches } from '../../identity/index.ts'
 import { onlinePaymentsOn } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { LIMITS, pace } from '../domain/guest.ts'
@@ -74,7 +75,24 @@ export async function phoneFacts(ctx: Ctx, orderId: string): Promise<PhoneOrderF
     addresses: await pastAddresses(ctx, order, shop.zones),
     usual: order.guestId ? (await guestTaste(ctx, order.guestId)).usual : null,
     canSendLink: (await onlinePaymentsOn(ctx)) && (await guestLinkSender(ctx, 'payment_link')) !== null,
+    elsewhere: await deliveredElsewhere(ctx),
   }
+}
+
+/** What the company's other branches deliver to, from each one's own shop settings. */
+async function deliveredElsewhere(ctx: Ctx): Promise<PhoneOrderFacts['elsewhere']> {
+  const branches = (await listBranches(ctx)).filter((b) => b.id !== ctx.branch && b.status === 'active')
+  const found = await Promise.all(
+    branches.map(async (b) => {
+      const shop = await shopSettings(ctx.inBranch(b.id))
+      return {
+        branchName: b.name,
+        branchNameAr: b.nameAr,
+        zones: shop.delivery ? shop.zones.map((z) => z.name) : [],
+      }
+    }),
+  )
+  return found.filter((b) => b.zones.length > 0)
 }
 
 /**

@@ -824,5 +824,6 @@
   "guests.zone_extra": "Extra minutes",
   "desk.switches": "Ordering by guests",
   "guest.add": "Guest",
-  "guest.card_unknown": "No guest has this card"
+  "guest.card_unknown": "No guest has this card",
+  "phone.elsewhere": "{branch} delivers to: {areas}. Switch to that branch to take the order there."
 }

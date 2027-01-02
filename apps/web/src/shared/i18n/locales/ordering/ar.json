@@ -832,5 +832,6 @@
   "guests.zone_extra": "دقائق إضافية",
   "desk.switches": "طلب الضيوف",
   "guest.add": "ضيف",
-  "guest.card_unknown": "لا يوجد ضيف بهذه البطاقة"
+  "guest.card_unknown": "لا يوجد ضيف بهذه البطاقة",
+  "phone.elsewhere": "فرع {branch} يوصل إلى: {areas}. انتقلوا إلى ذلك الفرع لأخذ الطلب فيه."
 }
