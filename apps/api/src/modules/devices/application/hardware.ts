@@ -150,7 +150,13 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
     (input.connection === 'system' && !PRINTER_NAME.test(input.address))
   if (unfit) throw invalid('device_address', 'Choose a port or a printer of the venue computer')
   // A practice terminal approves payments that nobody made, and a practice printer's pages exist only on screen.
-  const practice = input.connection === 'test' || (input.kind === 'terminal' && input.provider === 'test')
+  // So does a maker's own test side, reached by the box for it or by a test key.
+  const practice =
+    input.connection === 'test' ||
+    (input.kind === 'terminal' &&
+      (input.provider === 'test' ||
+        input.testMode ||
+        Object.values(input.fields).some((value) => /^(sk|rk)_test_/.test(value.trim()))))
   if (practice && ctx.services.config.env === 'production') {
     throw invalid('test_device', 'Practice devices only work on a practice server')
   }

@@ -92,6 +92,9 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
           />
         ))}
         <Row label={t('report.expected')} value={format.money(cash.expectedFils)} strong />
+        {cash.stillOpenFils !== 0 && (
+          <Row label={t('report.still_open_fils')} value={format.money(cash.stillOpenFils)} />
+        )}
         {cash.countedFils !== null && (
           <Row label={t('report.counted')} value={format.money(cash.countedFils)} strong />
         )}

@@ -62,6 +62,8 @@ export const moneyOf = (attempt: AttemptRow): Money => ({
   provider: attempt.provider,
   providerRef: attempt.providerRef,
   ...(attempt.linkId ? { linkId: attempt.linkId } : {}),
+  // Shown beside the payment for ever: the card machine did not confirm it.
+  ...(attempt.handReason ? { detail: `unconfirmed: ${attempt.handReason}` } : {}),
 })
 
 /** Books what the gateway or the terminal confirmed. The money is real, even when the bill no longer wants it. */

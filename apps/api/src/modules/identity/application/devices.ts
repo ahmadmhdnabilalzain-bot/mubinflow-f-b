@@ -131,7 +131,7 @@ export async function staffAt(ctx: Ctx, only: { withPin?: boolean } = {}) {
     .select('kind')
     .where('id', '=', ctx.actor.deviceId)
     .executeTakeFirst()
-  if (device?.kind === 'bridge' || device?.kind === 'customer_display') return []
+  if (['bridge', 'customer_display', 'menu_board'].includes(device?.kind ?? '')) return []
   return ctx.tx
     .selectFrom('identity.appUser as u')
     .select(['u.id', 'u.name', 'u.nameAr'])
@@ -184,11 +184,17 @@ export async function pinLogin(
   return { token, expiresAt: expiresAt.toISOString() }
 }
 
-/** Checks a manager's PIN and returns a token that allows one action once. */
-export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve>) {
+/**
+ * Whose PIN this is, among the people who hold the right in the branch. Guesses are counted, per person asking and
+ * per device, and a right one is not held against them.
+ */
+export async function pinHolder(
+  ctx: Ctx,
+  pin: string,
+  permission: Parameters<typeof can>[1],
+  branchId: string | null,
+): Promise<{ id: string; name: string } | null> {
   const { side } = ctx.services
-  const permission = input.permission as Parameters<typeof can>[1]
-  const branchId = input.branchId ?? ctx.actor.homeBranchId
   // Not by session: signing in again must not give a fresh set of guesses at a manager's PIN.
   const tries = await attempt(
     side,
@@ -214,23 +220,32 @@ export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve
       )
     )
       continue
-    if (!(await verifySecret(input.pin, person.pinHash))) continue
+    if (!(await verifySecret(pin, person.pinHash))) continue
     await forgive(side, tries)
-    const approvalToken = newToken()
-    await ctx.tx
-      .insertInto('identity.approval')
-      .values({
-        id: ctx.newId(),
-        companyId: ctx.companyId,
-        branchId: branchId ?? null,
-        permission,
-        approverId: person.id,
-        requestedBy: ctx.actor.id,
-        tokenHash: hashToken(approvalToken),
-        expiresAt: new Date(ctx.now.getTime() + APPROVAL_SECONDS * 1_000).toISOString(),
-      })
-      .execute()
-    return { approvalToken, approverName: person.name }
+    return { id: person.id, name: person.name }
   }
-  throw new AppError(403, 'not_approved', 'This PIN cannot approve this action')
+  return null
+}
+
+/** Checks a manager's PIN and returns a token that allows one action once. */
+export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve>) {
+  const permission = input.permission as Parameters<typeof can>[1]
+  const branchId = input.branchId ?? ctx.actor.homeBranchId
+  const person = await pinHolder(ctx, input.pin, permission, branchId)
+  if (!person) throw new AppError(403, 'not_approved', 'This PIN cannot approve this action')
+  const approvalToken = newToken()
+  await ctx.tx
+    .insertInto('identity.approval')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: branchId ?? null,
+      permission,
+      approverId: person.id,
+      requestedBy: ctx.actor.id,
+      tokenHash: hashToken(approvalToken),
+      expiresAt: new Date(ctx.now.getTime() + APPROVAL_SECONDS * 1_000).toISOString(),
+    })
+    .execute()
+  return { approvalToken, approverName: person.name }
 }

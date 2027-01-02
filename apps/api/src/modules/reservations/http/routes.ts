@@ -14,10 +14,14 @@ import { listChannels, practiceBooking, replaceChannelSecret, saveChannel } from
 import { hostDay, report } from '../application/host.ts'
 import {
   manageLink,
+  myAllergies,
   myBooking,
   myCancel,
   myChange,
   myDeposit,
+  myOrderAhead,
+  myOrderSend,
+  myOrderTime,
   onlineBook,
   onlineCalendar,
   onlineHold,
@@ -64,6 +68,10 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.onlineBook, (ctx, { params, body }) => onlineBook(ctx, params.branchId, body))
   implement.public(api.myBooking, (ctx, { params }) => myBooking(ctx, params.token))
   implement.public(api.myChange, (ctx, { params, body }) => myChange(ctx, params.token, body))
+  implement.public(api.myAllergies, (ctx, { params, body }) => myAllergies(ctx, params.token, body))
+  implement.public(api.myOrderAhead, (ctx, { params }) => myOrderAhead(ctx, params.token))
+  implement.public(api.myOrderSend, (ctx, { params, body }) => myOrderSend(ctx, params.token, body))
+  implement.public(api.myOrderTime, (ctx, { params, body }) => myOrderTime(ctx, params.token, body))
   implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
 }

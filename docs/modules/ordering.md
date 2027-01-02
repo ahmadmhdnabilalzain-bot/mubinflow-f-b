@@ -157,3 +157,9 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
   `ordering.calls` only, announced with a call, an answer to it, the guest settings and the shop: announce both when
   you add something the box shows.
 - The kitchen screen reads the 20 tickets finished last, not everything finished lately.
+
+**A price that changes during a sale.** A basket line remembers the price it was added at (`told`, on the device
+only) and keeps showing it. When the menu says another, the till names the item with what it was and is, and takes
+no money and sends nothing until the cashier accepts. The menu is live; before paying, holding or sending the till
+also reads it again, for a till that missed the news. Offers and discounts are worked out by the server and are not
+part of this.

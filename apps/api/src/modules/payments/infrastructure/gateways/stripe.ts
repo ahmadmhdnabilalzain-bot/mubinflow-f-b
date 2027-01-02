@@ -14,6 +14,7 @@ const BASE = 'https://api.stripe.com/v1'
 const TOLERANCE_SECONDS = 300
 
 interface Session {
+  client_reference_id?: string
   id?: string
   url?: string
   status?: 'open' | 'complete' | 'expired'
@@ -27,6 +28,7 @@ const statusOf = (session: Session): GatewayStatus => ({
   state: session.payment_status === 'paid' ? 'paid' : session.status === 'expired' ? 'failed' : 'pending',
   amountFils: typeof session.amount_total === 'number' ? session.amount_total : null,
   ...(session.currency ? { currency: session.currency.toUpperCase() } : {}),
+  ...(session.client_reference_id ? { reference: session.client_reference_id } : {}),
 })
 
 /**
@@ -137,6 +139,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: '(sk|rk)_(test|live)_\\w+',
       label: { en: 'Secret key', ar: 'المفتاح السري' },
       hint: { en: 'Stripe dashboard: Developers, API keys', ar: 'لوحة سترايب: Developers ثم API keys' },
       secret: true,
@@ -144,6 +147,7 @@ const company: GatewayCompany = {
     },
     {
       key: 'webhookSecret',
+      shape: 'whsec_\\w+',
       label: { en: 'Webhook signing secret', ar: 'مفتاح توقيع الإشعارات' },
       hint: {
         en: 'Shown when you add our address under Developers, Webhooks',

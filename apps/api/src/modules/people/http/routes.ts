@@ -4,6 +4,7 @@ import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
 import * as leave from '../application/leave.ts'
+import * as lessons from '../application/lessons.ts'
 import * as payroll from '../application/payroll.ts'
 import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
@@ -11,6 +12,7 @@ import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
 import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
+import { myTips } from '../application/tips.ts'
 import * as training from '../application/training.ts'
 
 export function peopleRoutes(implement: Implement): void {
@@ -37,7 +39,9 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.saveTemplate, (ctx, { params, body }) => rota.saveTemplate(ctx, params.id, body))
   implement(peopleApi.removeTemplate, (ctx, { params }) => rota.removeTemplate(ctx, params.id))
   implement(peopleApi.saveNeeds, (ctx, { body }) => rota.saveNeeds(ctx, body))
-  implement(peopleApi.decideSwap, (ctx, { params, body }) => rota.decideSwap(ctx, params.id, body.approve))
+  implement(peopleApi.decideSwap, (ctx, { params, body }) =>
+    rota.decideSwap(ctx, params.id, body.approve, body.acceptWarnings),
+  )
   implement(peopleApi.myRota, (ctx) => rota.myRota(ctx))
   implement(peopleApi.requestSwap, (ctx, { body }) => rota.requestSwap(ctx, body))
   implement(peopleApi.answerSwap, (ctx, { params, body }) => rota.answerSwap(ctx, params.id, body.answer))
@@ -79,6 +83,11 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.giveAdvance, (ctx, { body }) => payroll.giveAdvance(ctx, body))
   implement(peopleApi.payrollSettings, (ctx) => settings.payrollSettings(ctx))
   implement(peopleApi.savePayrollSettings, (ctx, { body }) => settings.savePayrollSettings(ctx, body))
+  implement(peopleApi.myLessons, (ctx) => lessons.myLessons(ctx))
+  implement(peopleApi.readLesson, (ctx, { params }) => lessons.readLesson(ctx, params.id))
+  implement(peopleApi.lessons, (ctx) => lessons.branchLessons(ctx))
+  implement(peopleApi.giveLesson, (ctx, { body }) => lessons.giveLesson(ctx, body))
+  implement(peopleApi.myTips, (ctx) => myTips(ctx))
   implement(peopleApi.myPayslips, (ctx) => payroll.myPayslips(ctx))
   implement(peopleApi.payslip, (ctx, { params }) => payroll.payslip(ctx, params.payrollId, params.staffId))
 

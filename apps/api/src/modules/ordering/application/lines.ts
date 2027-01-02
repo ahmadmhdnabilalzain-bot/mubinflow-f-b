@@ -29,6 +29,7 @@ import { soldItems } from './kitchen.ts'
 import { givenAway } from './money-rules.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
+import { isMistake } from './setup.ts'
 import { about, areaOf, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
@@ -520,6 +521,7 @@ export async function voidSent(
   if (lines.length === 0) return
   const state = await loadState(ctx, order)
   const rules = discountRules(state.discounts)
+  const mistake = await isMistake(ctx, input.reason)
   const now = ctx.now.toISOString()
   const ids = lines.map((l) => l.id)
   await ctx.tx
@@ -578,6 +580,8 @@ export async function voidSent(
         reason: input.reason,
         valueFils: i === 0 ? value : 0,
         byName: ctx.actor.name,
+        ...(ctx.actor.kind === 'user' && ctx.actor.id ? { byId: ctx.actor.id } : {}),
+        mistake,
         name: line.name,
         nameAr: line.nameAr,
         afterBill: order.billPrintedAt !== null,

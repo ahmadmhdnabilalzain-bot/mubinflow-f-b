@@ -87,6 +87,20 @@ const STARTING_REASONS = [
   ['discount', 'Offer', 'عرض'],
 ] as const
 
+/** Whether a cancel reason is "Entered by mistake", under whatever name the company gave it since. */
+export async function isMistake(ctx: Ctx, reason: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('ordering.reason')
+    .select(['name', 'nameAr'])
+    .where(
+      'id',
+      '=',
+      sql<string>`platform.stable_id(${ctx.companyId}::text, 'ordering.reason', 'Entered by mistake'::text)`,
+    )
+    .executeTakeFirst()
+  return reason === (row?.name ?? 'Entered by mistake') || reason === row?.nameAr
+}
+
 /** Every new company starts with the usual reasons, which it can change. Safe to run twice. */
 export async function addStartingReasons(ctx: Ctx): Promise<void> {
   await ctx.tx

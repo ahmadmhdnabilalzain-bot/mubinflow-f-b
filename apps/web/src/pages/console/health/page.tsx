@@ -15,6 +15,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { CheckList } from './check-list.tsx'
+import { SupportAsks } from './support-asks.tsx'
 
 export default function HealthPage() {
   const t = useT('upkeep')
@@ -60,6 +61,7 @@ export default function HealthPage() {
           </>
         }
       />
+      <SupportAsks />
       <QueryView query={health}>{(data) => <HealthView health={data} />}</QueryView>
     </>
   )

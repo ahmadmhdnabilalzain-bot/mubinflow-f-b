@@ -201,7 +201,15 @@ export const CardCode = z.string().trim().min(4).max(64)
 export const SignInCard = z.object({ id: Id, label: z.string(), addedAt: IsoDateTime })
 export type SignInCard = z.infer<typeof SignInCard>
 
-export const DeviceKind = z.enum(['till', 'waiter', 'kitchen', 'customer_display', 'door', 'bridge'])
+export const DeviceKind = z.enum([
+  'till',
+  'waiter',
+  'kitchen',
+  'customer_display',
+  'door',
+  'bridge',
+  'menu_board',
+])
 export const Device = z.object({
   id: Id,
   branchId: Id,

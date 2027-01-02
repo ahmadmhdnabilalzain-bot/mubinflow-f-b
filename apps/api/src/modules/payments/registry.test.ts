@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+import { linkKey } from './application/address-key.ts'
 import { onlinePayment, startOnlinePayment } from './index.ts'
 import { hmacHex } from './infrastructure/signature.ts'
 import standin from './standins/stripe.ts'
@@ -26,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const connect = (fields: Record<string, string> = standin.values, provider = 'stripe') =>
   company.owner.call(paymentsApi.saveGateway, { body: { provider, testMode: true, fields } })
-const check = () => company.owner.call(paymentsApi.checkGateway)
+const check = () => company.owner.call(paymentsApi.checkGateway, { body: {} })
 
 describe('the account of a payment company', () => {
   it('offers every company with its own fields, and never sends a secret back', async () => {
@@ -61,14 +62,29 @@ describe('the account of a payment company', () => {
     await expect(connect({}, 'nobody')).rejects.toMatchObject({ code: 'unknown_company' })
   })
 
+  it('turns away what cannot be the key, and names the field', async () => {
+    for (const secretKey of ['pk_live_1234567890', 'junk', 'copy this key', 'sk_test_with space']) {
+      await expect(connect({ secretKey })).rejects.toMatchObject({
+        code: 'key_shape',
+        details: { field: 'secretKey' },
+      })
+    }
+    await expect(connect({ secretKey: 'sk_test_fine', webhookSecret: 'sk_test_fine' })).rejects.toMatchObject(
+      {
+        details: { field: 'webhookSecret' },
+      },
+    )
+    expect((await company.owner.call(paymentsApi.gateway)).provider).toBeNull()
+  })
+
   it('tells in one word whether the keys work', async () => {
     await connect()
     vi.stubGlobal('fetch', standin.open().send)
-    await expect(check()).resolves.toEqual({ ok: true, problem: null })
+    await expect(check()).resolves.toEqual({ ok: true, problem: null, fields: [] })
     await connect({ secretKey: 'sk_test_wrong' })
-    await expect(check()).resolves.toEqual({ ok: false, problem: 'keys' })
+    await expect(check()).resolves.toEqual({ ok: false, problem: 'keys', fields: ['secretKey'] })
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }))
-    await expect(check()).resolves.toEqual({ ok: false, problem: 'unreachable' })
+    await expect(check()).resolves.toEqual({ ok: false, problem: 'unreachable', fields: [] })
   })
 })
 
@@ -90,6 +106,23 @@ async function paying() {
 }
 
 describe('what every company goes through', () => {
+  it('books nothing when the company answers about another payment', async () => {
+    const world = standin.open()
+    vi.stubGlobal('fetch', world.send)
+    await connect()
+    const { paymentId } = await paying()
+    world.pay('cs_1')
+    // The same session, now carrying somebody else's number.
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const answer = await world.send(url, init)
+      const body = (await answer.json()) as Record<string, unknown>
+      return Response.json({ ...body, client_reference_id: crypto.randomUUID() })
+    })
+    await expect(t.as(company, (ctx) => onlinePayment(ctx, paymentId))).resolves.toMatchObject({
+      state: 'in_doubt',
+    })
+  })
+
   it('books nothing when the money came in another currency, and asks a person', async () => {
     const world = standin.open()
     vi.stubGlobal('fetch', world.send)
@@ -132,32 +165,35 @@ describe('what every company goes through', () => {
     await connect()
     const { paymentId } = await paying()
     // A company reached by a posted form stores this; the page is drawn from it.
+    // Only an address of the company, and a way back of our own, are drawn from it.
+    const home = `${t.app.services.guestUrl()}/t/back?payment=1`
+    const key = await t.as(company, (ctx) => linkKey(ctx, paymentId))
     await t.as(company, (ctx) =>
       ctx.tx
         .updateTable('payments.attempt')
         .set({
           payPage: JSON.stringify({
-            back: 'https://venue.example/t/back?payment=1',
-            page: { kind: 'post', action: 'https://company.example/pay', fields: { order: '<1>' } },
+            back: home,
+            page: { kind: 'post', action: 'https://api.stripe.com/pay', fields: { order: '<1>' } },
           }),
         })
         .where('id', '=', paymentId)
         .execute(),
     )
-    const page = await t.app.http.inject({ method: 'GET', url: `/api/payments/pay-page/${paymentId}` })
+    const page = await t.app.http.inject({ method: 'GET', url: `/api/payments/pay-page/${paymentId}/${key}` })
     expect(page.statusCode).toBe(200)
     expect(page.headers['content-security-policy']).toContain("default-src 'none'")
-    expect(page.body).toContain('action="https://company.example/pay"')
+    expect(page.body).toContain('action="https://api.stripe.com/pay"')
     expect(page.body).toContain('value="&#60;1&#62;"')
 
     const back = await t.app.http.inject({
       method: 'POST',
-      url: `/api/payments/return/${paymentId}?cancelled=1`,
+      url: `/api/payments/return/${paymentId}/${key}?cancelled=1`,
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       payload: 'anything=1',
     })
     expect(back.statusCode).toBe(303)
-    expect(back.headers.location).toBe('https://venue.example/t/back?payment=1&cancelled=1')
+    expect(back.headers.location).toBe(`${home}&cancelled=1`)
     // Coming back proves nothing.
     await expect(t.as(company, (ctx) => onlinePayment(ctx, paymentId))).resolves.toMatchObject({
       state: 'waiting',

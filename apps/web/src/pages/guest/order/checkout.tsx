@@ -95,8 +95,8 @@ export function Cart({
   allergies,
   onChange,
   onSent,
-  onStale,
   onPartly,
+  onStale,
   onClose,
 }: {
   menu: GuestMenu
@@ -108,10 +108,10 @@ export function Cart({
   allergies: readonly Allergen[]
   onChange: (cart: Chosen[]) => void
   onSent: (sent: { orderNumber: number; waiting: boolean; payBy: string | null }) => void
-  /** A price was refused: the menu on this page is to be asked for again. */
-  onStale: () => void
   /** Part of the basket had arrived already: ask what is left. */
   onPartly: () => void
+  /** A price was refused: the menu on this page is to be asked for again. */
+  onStale: () => void
   onClose: () => void
 }) {
   const x = useText()
@@ -173,8 +173,8 @@ export function Cart({
     } catch (e) {
       setError(e)
       setBusy(false)
-      if ((e as { code?: string }).code === 'price_changed') onStale()
       if ((e as { code?: string }).code === 'already_sent') onPartly()
+      if ((e as { code?: string }).code === 'price_changed') onStale()
       // The next time with room is put in the box, so that one more tap takes it.
       const full = e as { code?: string; details?: { at?: string } }
       if (full.code === 'slot_full' && full.details?.at)

@@ -304,6 +304,25 @@ export const SupplierSubmission = z.object({
 })
 export type SupplierSubmission = z.infer<typeof SupplierSubmission>
 
+export const SupplierWatch = z.object({
+  supplierId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  phone: z.string().nullable(),
+  deliveries: z.int(),
+  /** Of the value due, how much arrived. */
+  fillBp: z.int().nullable(),
+  late: z.int(),
+  dated: z.int(),
+  refused: z.int(),
+  priceRiseBp: z.int().nullable(),
+  /** Numbers of orders past their day with nothing delivered. */
+  overdueOrders: z.array(z.int()),
+  /** 0 to 100. Null until there is something to judge. */
+  score: z.int().nullable(),
+})
+export type SupplierWatch = z.infer<typeof SupplierWatch>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -1288,6 +1307,8 @@ export const purchasingApi = {
     wholeCompany: true,
     only: 'cloud',
     body: SendingSettings,
+    /** The list of companies names which fields are secret: kept from the replay store to be safe. */
+    secret: true,
     response: SendingState,
   }),
   reader: endpoint({
@@ -1308,6 +1329,13 @@ export const purchasingApi = {
     only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
+  }),
+  supplierWatch: endpoint({
+    method: 'GET',
+    path: '/purchasing/supplier-watch',
+    summary: 'How each supplier has served in the last three months',
+    access: 'purchasing.view',
+    response: z.array(SupplierWatch),
   }),
   savePreference: endpoint({
     method: 'PUT',

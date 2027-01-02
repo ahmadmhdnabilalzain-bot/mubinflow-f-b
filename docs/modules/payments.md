@@ -30,7 +30,7 @@
 - `confirmed: false` is shown to the owner as "not yet tried with a real account". It becomes true only after a real test.
 - Secret fields are sealed one by one and never sent to a screen. `secretKey` and `webhookSecret` keep their old columns, so accounts saved before work unchanged.
 - A callback is believed only when its proof is right, or when `readCallback` answers `askAgain` and the company confirms it. Every open payment is also asked about each minute.
-- A payment in another currency or of another amount is never booked: a person looks.
+- A payment in another currency or of another amount is never booked: a person looks. So is an answer that carries another payment's number.
 - A company reached by a posted form or its own script gives `page` instead of `payUrl`; the guest sees `/api/payments/pay-page/<id>`. Companies send the browser back to `/api/payments/return/<id>`.
 - A company that might pay twice when a refund is sent twice (`repeatableRefunds: false`) is never sent it again: a person looks in the company's dashboard and records it.
 - One account of each `kind` can be on: one `card` and one `pay_later`. `startOnlinePayment` takes `provider` to use the other one.
@@ -58,6 +58,16 @@ Drivers in `infrastructure/gateways/`, beside one card company (kinds `pay_later
 - Tabby: a checkout session, captured in full once authorised. Tamara: its in-store session, authorised then captured. Neither company's notices are signed as a whole, so none is read: every payment is asked about.
 - Aani: Al Etihad Payments gives merchants no interface, so it goes through Network International (request to pay to the guest's number). There is no Aani code to scan yet: the server call for one was not found.
 - None was tried with a real account. Each file says what is not confirmed.
+
+## A card machine the till sends to
+
+- While the machine has the sale, nobody types how it went. "Stop on the card machine" asks it to stop; its answer counts.
+- Only when its answer is lost does a person decide (payments in doubt, `payments.resolve`), saying why. The payment is marked "not confirmed by the card machine" and the machine is asked again.
+- If it then says declined, the bill opens again, the money is taken back out of the books and the manager is told. A bill that may not be opened (a guard, a delivery app bill, already credited) keeps it, and the manager is told to put it right.
+
+## A table that pays in several bills
+
+The pay screen shows all the bills of the table in a row, each with what is left or "paid", and the total still to pay. After one is paid, "Next: bill 2" goes straight on. "Ask the guest" shows a tip question in English and Arabic, with "No, thank you" as easy as the rest.
 
 ## Tap to Pay on a waiter's phone
 
@@ -127,3 +137,6 @@ withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no si
 money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
 links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
 that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.
+
+**A payment's number survives a reload.** The till keeps it on the device from the moment a payment is sent until
+the server answers or the bill shows the money, so a reload and a second press take nothing twice.

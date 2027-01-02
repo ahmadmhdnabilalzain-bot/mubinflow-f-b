@@ -30,6 +30,7 @@ import {
  */
 
 interface Charge {
+  reference?: { order?: string }
   id?: string
   status?: string
   amount?: number
@@ -46,6 +47,7 @@ const statusOf = (charge: Charge): GatewayStatus => ({
   state: charge.status === 'CAPTURED' ? 'paid' : FAILED.includes(charge.status ?? '') ? 'failed' : 'pending',
   amountFils: typeof charge.amount === 'number' ? Math.round(charge.amount * 100) : null,
   ...(charge.currency ? { currency: charge.currency.toUpperCase() } : {}),
+  ...(charge.reference?.order ? { reference: charge.reference.order } : {}),
 })
 
 export function tapGateway(account: GatewayAccount, send: Fetch, now: Date): PaymentGateway {
@@ -121,6 +123,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: 'sk_(test|live)_\\w+',
       label: { en: 'Secret API key', ar: 'المفتاح السري (Secret key)' },
       hint: {
         en: 'Tap dashboard: API credentials. sk_test_ for testing, sk_live_ for real payments',

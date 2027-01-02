@@ -46,6 +46,7 @@ export const toReservation = (
   noShowFeeFils: r.noShowFeeFils,
   overbooked: r.overbooked,
   minSpendFils: Number(r.minSpendFils),
+  aheadFils: Number(r.aheadFils),
   chosenByGuest: r.chosenByGuest,
   payBy: r.payBy,
   lateMinutes: r.lateMinutes,
