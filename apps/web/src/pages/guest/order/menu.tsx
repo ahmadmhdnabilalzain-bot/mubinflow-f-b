@@ -1,6 +1,17 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
-import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
+import {
+  dishNotes,
+  drinkLine,
+  feeSentence,
+  legendOf,
+  menuPrice,
+  menuWord,
+  priceGrid,
+  type SignChoice,
+  signsOf,
+} from '@mubinflow/core'
 import type { ReactNode } from 'react'
+import { fileUrl } from '@/shared/api'
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
@@ -30,6 +41,12 @@ export function Menu({
   const price = (fils: number) => (menu.style ? menuPrice(fils, menu.style.price, x.lang) : x.money(fils))
   const legend = legendOf(menu.items, chosen)
   const note = (x.lang === 'ar' ? menu.style?.noteAr : menu.style?.noteEn) || menu.style?.noteEn
+  const today = menu.today ?? ''
+  const both = menu.style?.bothLanguages ?? false
+  const highlight =
+    (x.lang === 'ar' ? menu.style?.highlightAr : menu.style?.highlightEn) || menu.style?.highlightEn
+  // The service charge and the municipality fee have sentences of their own, above the menu.
+  const fees = menu.fees && feeSentence({ ...menu.fees, serviceChargeBp: 0, municipalityFeeBp: 0 }, x.lang)
   if (menu.sections.length === 0) return <p className="py-8 text-center">{x.t('menu.empty')}</p>
   // The small pictures in the list are credited together at the foot of the page.
   const credited = menu.items.filter((i) => i.imageFileId && i.pictureCredit)
@@ -56,33 +73,131 @@ export function Menu({
         </ul>
       </nav>
       {leftOut > 0 && <p className="pb-2 text-ink-soft">{x.t('filter.left_out', { n: leftOut })}</p>}
-      {sections.map((section) => (
-        <section key={section.id} id={`s-${section.id}`} className="scroll-mt-16 pb-4">
-          <h2 className="py-2 text-xl font-bold">{x.name(section)}</h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {section.itemIds.map((id) => {
-              const item = items.get(id)
-              return item ? (
-                <li
-                  key={id}
-                  className={cx('rounded-card border border-line bg-surface', item.soldOut && 'bg-sunken')}
-                >
-                  <Dish
-                    items={items}
-                    item={item}
-                    ask={said.get(id) === 'ask'}
-                    price={price}
-                    signs={signsOf(item, chosen)}
-                    onPick={() => onPick(item)}
-                    add={basket && orderable(item) ? <Add item={item} basket={basket} /> : null}
-                    edit={basket && orderable(item) ? <Edit item={item} basket={basket} /> : null}
-                  />
-                </li>
-              ) : null
-            })}
-          </ul>
-        </section>
-      ))}
+      {highlight && (
+        <p className="mb-3 rounded-card border-2 border-brand p-3 text-center font-semibold">{highlight}</p>
+      )}
+      {sections.map((section) => {
+        const own = section.itemIds.flatMap((id) => items.get(id) ?? [])
+        const note = (x.lang === 'ar' ? section.noteAr : section.note) || section.note
+        const grid =
+          section.layout === 'grid' ? priceGrid(own.map((i) => ({ id: i.id, sizes: sizesOf(i) }))) : null
+        const inGrid = own.filter((i) => grid?.rows.has(i.id))
+        const dish = (item: GuestItem, big = false) => (
+          <Dish
+            items={items}
+            item={item}
+            big={big}
+            both={both}
+            today={today}
+            ask={said.get(item.id) === 'ask'}
+            price={price}
+            signs={signsOf(item, chosen)}
+            logo={menu.style?.healthyLogoFileId ?? null}
+            onPick={() => onPick(item)}
+            add={basket && orderable(item) ? <Add item={item} basket={basket} /> : null}
+            edit={basket && orderable(item) ? <Edit item={item} basket={basket} /> : null}
+          />
+        )
+        return (
+          <section
+            key={section.id}
+            id={`s-${section.id}`}
+            className={cx(
+              'scroll-mt-16 pb-4',
+              section.layout === 'framed' && 'mb-3 rounded-card border-2 border-ink px-2',
+            )}
+          >
+            <h2 className="pt-2 text-xl font-bold">
+              {x.name(section)}
+              {both && <Other item={section} />}
+            </h2>
+            {note && <p className="text-sm text-ink-soft">{note}</p>}
+            {section.adds && (
+              <p className="text-sm font-medium">
+                {menuWord('add', x.lang)}{' '}
+                {section.adds.map((a) => `${x.name(a)} ${price(a.priceFils)}`).join(' · ')}
+              </p>
+            )}
+            {section.pictureFileId && (
+              <figure className="relative mt-2">
+                <img
+                  src={picture(section.pictureFileId, 640)}
+                  alt=""
+                  loading="lazy"
+                  className="w-full rounded-card"
+                />
+                <figcaption className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-x-3 rounded-b-card bg-ink/70 p-2 text-sm font-semibold text-canvas">
+                  {own.map((i) => (
+                    <span key={i.id}>{x.name(i)}</span>
+                  ))}
+                </figcaption>
+              </figure>
+            )}
+            {grid && (
+              <table className="mt-2 w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-ink">
+                    <td />
+                    {grid.columns.map((c) => (
+                      <th key={c.name} scope="col" className="px-1 py-1 text-end font-semibold">
+                        {x.name(c)}
+                      </th>
+                    ))}
+                    {basket && <td />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {inGrid.map((item) => (
+                    <tr key={item.id} className="border-b border-line">
+                      <th scope="row" className="text-start font-medium">
+                        <button
+                          type="button"
+                          className="min-h-11 w-full text-start"
+                          onClick={() => onPick(item)}
+                        >
+                          {item.dishNumber && <bdi className="me-1 num">{item.dishNumber}.</bdi>}
+                          {x.name(item)}
+                          {both && <Other item={item} />}
+                        </button>
+                      </th>
+                      {grid.rows.get(item.id)?.map((fils, at) => (
+                        <td key={grid.columns[at]?.name} className="px-1 text-end num">
+                          {fils === null ? '' : price(fils)}
+                        </td>
+                      ))}
+                      {basket && <td>{orderable(item) && <Add item={item} basket={basket} />}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {own
+                .filter((i) => !grid?.rows.has(i.id))
+                .sort(
+                  (a, b) => Number(b.id === section.featuredItemId) - Number(a.id === section.featuredItemId),
+                )
+                .map((item) => {
+                  const big = item.id === section.featuredItemId
+                  return (
+                    <li
+                      key={item.id}
+                      className={cx(
+                        'rounded-card border border-line bg-surface',
+                        big && 'border-2 sm:col-span-2',
+                        item.soldOut && 'bg-sunken',
+                      )}
+                    >
+                      {dish(item, big)}
+                    </li>
+                  )
+                })}
+            </ul>
+          </section>
+        )
+      })}
+      {menu.items.some((i) => i.raw) && <p className="pb-3 text-sm">{menuWord('rawWarning', x.lang)}</p>}
+      {fees && <p className="pb-3 text-sm text-ink-soft">{fees}</p>}
       {menu.dailyKcal && <p className="pb-4 text-sm text-ink-soft">{x.t('daily_kcal', menu.dailyKcal)}</p>}
       {(legend.length > 0 || note) && (
         <footer className="grid gap-1 border-t border-line py-3 text-sm text-ink-soft">
@@ -120,39 +235,62 @@ function Dish({
   ask,
   price,
   signs,
+  big,
+  both,
+  logo,
+  today,
   onPick,
   add,
   edit,
 }: {
   add: ReactNode
   edit: ReactNode
+  /** The one dish of its section shown large. */
+  big: boolean
+  both: boolean
+  today: string
   item: GuestItem
   items: ReadonlyMap<string, GuestItem>
   price: (fils: number) => string
   signs: readonly SignChoice[]
   /** Not known to be as they asked. */
   ask: boolean
+  logo: string | null
   onPick: () => void
 }) {
   const x = useText()
   const description = (x.lang === 'ar' && item.descriptionAr) || item.description
   const contains = containsText(x, contained(item, items))
+  const extras = item.groups.filter((g) => g.onMenu).flatMap((g) => g.options)
   return (
     <div className="flex h-full flex-wrap content-between items-start">
       <button
         type="button"
         onClick={onPick}
-        className="flex min-w-0 flex-1 gap-3 self-stretch rounded-card p-3 text-start"
+        className={cx(
+          'flex min-w-0 flex-1 gap-3 self-stretch rounded-card p-3 text-start',
+          big && 'flex-col-reverse',
+        )}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-semibold">
+          <span className={cx('font-semibold', big && 'text-xl')}>
+            {item.dishNumber && <bdi className="me-1 num">{item.dishNumber}.</bdi>}
             {x.name(item)}
+            {item.isNew && (
+              <span className="ms-2 rounded-full bg-brand-soft px-2 text-xs font-bold">
+                {menuWord('new', x.lang)}
+              </span>
+            )}
             {signs.length > 0 && (
               <bdi className="ms-2 text-sm font-semibold text-ink-soft">
                 {signs.map((s) => `(${s.letter})`).join(' ')}
               </bdi>
             )}
+            {both && <Other item={item} />}
           </span>
+          {drinkLine(item, x.lang) && (
+            <span className="text-sm text-ink-soft">{drinkLine(item, x.lang)}</span>
+          )}
           {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
           {(item.containsPork || item.containsAlcohol) && (
             <span className="text-sm font-bold uppercase">
@@ -166,8 +304,24 @@ function Dish({
             </span>
           )}
           {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
+          {both && item.description && item.descriptionAr && (
+            <bdi className="line-clamp-2 text-sm text-ink-soft">
+              {x.lang === 'ar' ? item.description : item.descriptionAr}
+            </bdi>
+          )}
           {contains && <span className="text-sm text-ink-soft">{contains}</span>}
           <Sizes item={item} price={price} />
+          {item.raw && <span className="text-sm font-semibold">{menuWord('raw', x.lang)}</span>}
+          {extras.length > 0 && (
+            <span className="text-sm font-medium">
+              {extras.map((o) => `${x.name(o)} +${price(o.priceFils)}`).join(' · ')}
+            </span>
+          )}
+          {dishNotes(item, today, x.lang).map((note) => (
+            <span key={note} className="text-sm">
+              {note}
+            </span>
+          ))}
           {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
           <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
             <span className="font-semibold num">{priceWords(x, item, price)}</span>
@@ -179,23 +333,32 @@ function Dish({
                 {x.t('calories', { calories: item.calories })}
               </span>
             )}
+            {item.healthyApproved && logo && (
+              <img src={fileUrl(logo, 96)} alt="" className="h-6 self-center" />
+            )}
+            {item.nutriMark && (
+              <span className="text-sm text-ink-soft" dir="ltr">
+                Nutri-Mark {item.nutriMark.toUpperCase()}
+              </span>
+            )}
             {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}
             {(item.minQty ?? 1) > 1 && (
               <span className="text-sm">{x.t('at_least', { min: item.minQty ?? 1 })}</span>
             )}
-            {item.soldOut && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
+            {/* One not served yet says from when, above: it did not run out. */}
+            {item.soldOut && !item.notYet && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
             {item.askStaff && <span className="text-sm font-semibold">{x.t(`ask.${item.askStaff}`)}</span>}
           </span>
         </span>
         {item.imageFileId && (
-          <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
+          <span className={cx('grid shrink-0 justify-items-center gap-0.5', big ? 'w-full' : 'w-20')}>
             <img
-              src={picture(item.imageFileId, 160)}
+              src={picture(item.imageFileId, big ? 640 : 160)}
               alt=""
               loading="lazy"
               width={80}
               height={80}
-              className="size-20 rounded-control object-cover"
+              className={cx('rounded-control object-cover', big ? 'h-auto w-full' : 'size-20')}
             />
             {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
           </span>
@@ -293,4 +456,21 @@ function Sizes({ item, price }: { item: GuestItem; price: (fils: number) => stri
       ))}
     </span>
   )
+}
+
+const sizesOf = (item: GuestItem) => {
+  const size = item.groups.find((g) => g.kind === 'size')
+  if (!size || item.priced === false || item.soldBy === 'weight') return []
+  return size.options.map((o) => ({
+    name: o.name,
+    nameAr: o.nameAr,
+    priceFils: item.priceFils + o.priceFils,
+  }))
+}
+
+/** The name in the language the page is not in, on a menu that shows both. */
+function Other({ item }: { item: { name: string; nameAr: string | null } }) {
+  const x = useText()
+  const other = x.lang === 'ar' ? item.name : item.nameAr
+  return other ? <bdi className="block font-medium text-ink-soft">{other}</bdi> : null
 }

@@ -1,6 +1,7 @@
 import {
   type Account,
   complianceApi,
+  dealroomApi,
   energyApi,
   finesApi,
   ledgerApi,
@@ -301,6 +302,10 @@ export class Office {
       params: { id: first.id },
       body: { date: addDays(day, -2), kind: 'paid_out', amountFils: 1_500_000, money: 'bank' },
     })
+    const folder = await this.#owner.call(dealroomApi.createFolder, {
+      body: { name: 'For a franchise partner' },
+    })
+    await this.#owner.call(dealroomApi.seal, { params: { id: folder.id } })
   }
 
   /** One fine paid, one that was objected to, one that has to be paid this week. */
@@ -349,6 +354,17 @@ export class Office {
         body: { kind, name, location: 'Kitchen' },
       })
     }
+    // The plan as somebody started it, not yet judged and signed, and one contractor who came.
+    await this.#owner.call(complianceApi.startHaccp, { body: { language: 'en' } })
+    await this.#owner.call(complianceApi.addContractorVisit, {
+      body: {
+        kind: 'pest',
+        contractor: 'Gulf Pest Services',
+        visitedOn: this.#first,
+        findings: 'No signs of pests. Bait stations renewed.',
+        fileIds: [],
+      },
+    })
   }
 
   plan(day: string): Moment[] {

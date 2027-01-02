@@ -9,7 +9,7 @@ import { catchUpHabits, recordCreditNote, recordInvoice } from './application/ha
 import { followNewGuests } from './application/journey.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
-import { forgetStaleGuests } from './application/records.ts'
+import { forgetStaleGuests, remindBreachNotice } from './application/records.ts'
 import { fetchAllReviews, sendReplies } from './application/reviews.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
 import { expireValue } from './application/value.ts'
@@ -120,6 +120,7 @@ export const guestsModule: AppModule = {
   ],
   // All decide for the whole company from every branch's records, so they run in the cloud only.
   schedules: [
+    { name: 'guests.breach_notice', every: { day: '08:15' }, each: 'company', run: remindBreachNotice },
     {
       name: 'guests.retention',
       every: { day: '03:00' },

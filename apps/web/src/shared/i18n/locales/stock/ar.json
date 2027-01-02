@@ -589,6 +589,8 @@
   "notice.cold_risk": "حرارة {unit} مرتفعة. مخزون بقيمة {amount} درهم معرّض للتلف: اطّلع على ما يُنقل أولاً.",
   "audit.unit_place_saved": "حُدد مكان التخزين لثلاجة أو فريزر",
   "log.already": "سبق تسجيل هذا كما أرسلته أول مرة:",
+  "recipes.example": "أسعار مثال",
+  "recipes.example_note": "التكاليف المعلَّمة «أسعار مثال» محسوبة بأسعار شراء معتادة لا بأسعارك. أول فاتورة مورّد لأي مكوّن تحل محل سعره المثال.",
   "errors.saved_lately": "يبدو أنه محفوظ من قبل.",
   "shock.title": "صدمة الأسعار",
   "shock.intro": "الأطباق التي تجاوزت التكلفة المستهدفة بسبب فاتورة مورّد أغلى خلال آخر 30 يومًا، والسعر الذي يصلح كلًّا منها.",
@@ -621,10 +623,10 @@
   "missing.dishes_few": "تستخدمه {count} أطباق",
   "missing.dishes_many": "يستخدمه {count} طبقًا",
   "missing.dishes_other": "يستخدمه {count} طبق",
-  "missing.same": "الصنف نفسه من مورّد آخر",
+  "missing.same": "المكوّن نفسه من مورّد آخر",
   "missing.order": "اطلبه",
-  "missing.instead": "صنف آخر بدلًا منه",
-  "missing.none": "لا يوجد صنف آخر بوحدة القياس نفسها ومن النوع نفسه.",
+  "missing.instead": "مكوّن آخر بدلًا منه",
+  "missing.none": "لا يوجد مكوّن آخر بوحدة القياس نفسها ومن النوع نفسه.",
   "missing.agreed": "بديل متفق عليه",
   "missing.have": "المتوفر هنا {qty}",
   "missing.have_none": "غير متوفر هنا",
@@ -638,5 +640,6 @@
   "book.language": "اللغة",
   "book.steps_in": "الخطوات بلغة {language}",
   "book.save_steps": "احفظ هذه الخطوات",
-  "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد"
+  "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد",
+  "errors.alcohol_handler_age": "يجب أن يتعامل مع {name} شخص عمره {age} سنة أو أكثر."
 }

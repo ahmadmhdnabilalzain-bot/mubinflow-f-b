@@ -1,27 +1,43 @@
-import type { BottleInput, CloakInput, CloakTicket, LostClose, LostInput } from '@mubinflow/contracts'
+import type {
+  BottleInput,
+  CloakInput,
+  CloakTicket,
+  CoatStatus,
+  LostClose,
+  LostInput,
+} from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
+import type { PublicCtx } from '../../../platform/http.ts'
+import { listBrands } from '../../identity/index.ts'
+import { forGuest, linkToken } from './guest-link.ts'
 import { guestPhone } from './privacy.ts'
 import { readSettings, tradingDay } from './shared.ts'
 
-const ticket = (r: {
-  id: string
-  number: number
-  businessDate: string
-  items: number
-  note: string | null
-  wristband: string | null
-  outAt: string
-  returnedAt: string | null
-}): CloakTicket => ({
+const ticket = async (
+  ctx: Ctx,
+  r: {
+    id: string
+    number: number
+    businessDate: string
+    items: number
+    note: string | null
+    wristband: string | null
+    place: string | null
+    outAt: string
+    returnedAt: string | null
+  },
+): Promise<CloakTicket> => ({
   id: r.id,
   number: r.number,
   businessDay: r.businessDate,
   items: r.items,
   note: r.note,
   wristband: r.wristband,
+  place: r.place,
+  url: `${ctx.services.guestUrl()}/coat/${ctx.branch}/${await linkToken(ctx, 'nightlife.cloak', r.id)}`,
   outAt: r.outAt,
   returnedAt: r.returnedAt,
 })
@@ -37,7 +53,7 @@ export async function cloakList(ctx: Ctx): Promise<CloakTicket[]> {
     .orderBy('number', 'desc')
     .limit(500)
     .execute()
-  return rows.map(ticket)
+  return Promise.all(rows.map((r) => ticket(ctx, r)))
 }
 
 export async function takeCoat(ctx: Ctx, input: z.output<typeof CloakInput>): Promise<CloakTicket> {
@@ -53,12 +69,27 @@ export async function takeCoat(ctx: Ctx, input: z.output<typeof CloakInput>): Pr
       items: input.items,
       note: input.note || null,
       wristband: input.wristband || null,
+      place: input.place || null,
       outAt: ctx.now.toISOString(),
     })
     .returningAll()
     .executeTakeFirstOrThrow()
   await ctx.live('nightlife')
-  return ticket(row)
+  return ticket(ctx, row)
+}
+
+export function coatStatus(ctx: PublicCtx, branchId: string, token: string): Promise<CoatStatus> {
+  return forGuest(ctx, 'nightlife.cloak', branchId, token, async (c, id) => {
+    const coat = await cloakRows(c).where('id', '=', id).executeTakeFirstOrThrow()
+    const [brand] = await listBrands(c)
+    return {
+      venueName: brand?.name ?? '',
+      venueNameAr: brand?.nameAr ?? null,
+      number: coat.number,
+      items: coat.items,
+      handedBack: coat.returnedAt !== null,
+    }
+  })
 }
 
 export async function returnCoat(ctx: Ctx, id: string): Promise<void> {

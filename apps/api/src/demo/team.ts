@@ -1,5 +1,14 @@
-import { type DocumentKind, floorApi, identityApi, type Job, peopleApi } from '@mubinflow/contracts'
+import {
+  complianceApi,
+  type DocumentKind,
+  floorApi,
+  identityApi,
+  type Job,
+  ledgerApi,
+  peopleApi,
+} from '@mubinflow/contracts'
 import { addDays, newId } from '@mubinflow/core'
+import type { Client } from '../platform/local-client.ts'
 import type { DemoVenue } from './venue.ts'
 
 type Role = 'manager' | 'cashier' | 'waiter' | 'kitchen' | 'host'
@@ -316,6 +325,89 @@ export async function setUpFloor({ owner }: DemoVenue): Promise<void> {
     await owner.call(floorApi.saveSection, {
       params: { id: newId() },
       body: { name, tableIds: part.map((t) => t.id) },
+    })
+  }
+}
+
+/**
+ * The team's own days: last night handed over, a newcomer on the first shift, and what their papers and licences cost.
+ */
+export async function teamLife(
+  venue: DemoVenue,
+  team: DemoTeam,
+  today: string,
+  signedIn: (person: DemoPerson) => Promise<Client>,
+): Promise<void> {
+  const { owner, branchId } = venue
+  const [manager, cashier, waiter] = team.people as [DemoPerson, DemoPerson, DemoPerson]
+  const earlier = newId()
+  await (await signedIn(waiter)).call(peopleApi.writeHandover, {
+    body: {
+      id: earlier,
+      broke: 'The ice machine by the bar stops after an hour. The technician comes on Sunday.',
+      ranOut: 'Oat milk and the lamb chops.',
+      unhappy: 'Table 12 waited a long time for mains. The dessert was on us.',
+    },
+  })
+  await (await signedIn(cashier)).call(peopleApi.signHandover, { params: { id: earlier } })
+  await (await signedIn(cashier)).call(peopleApi.writeHandover, {
+    body: {
+      id: newId(),
+      broke: 'Card machine 2 has a loose cable.',
+      other: 'Float counted twice, it is right.',
+    },
+  })
+
+  const pin = '5151'
+  const user = await owner.call(identityApi.createUser, {
+    body: {
+      name: 'Nima Rai',
+      nameAr: 'نيما راي',
+      pin,
+      roles: [{ branchId, builtinRole: 'waiter', roleId: null }],
+    },
+  })
+  const staffId = newId()
+  await owner.call(peopleApi.saveStaff, {
+    params: { id: staffId },
+    body: {
+      name: 'Nima Rai',
+      nameAr: 'نيما راي',
+      userId: user.id,
+      job: 'waiter',
+      homeBranchId: branchId,
+      branchIds: [branchId],
+      startDate: addDays(today, -1),
+      nationality: 'other',
+    },
+  })
+  await owner.call(peopleApi.addPay, {
+    params: { id: staffId },
+    body: { fromDate: addDays(today, -1), basicFils: 200_000, housingFils: 60_000 },
+  })
+  const firstDay = newId()
+  await (await signedIn(manager)).call(peopleApi.startFirstDay, { body: { id: firstDay, staffId } })
+  const newcomer = await signedIn({ userId: user.id, name: 'Nima Rai', role: 'waiter', pin })
+  for (const task of ['safety', 'hygiene'] as const) {
+    await newcomer.call(peopleApi.tickFirstDay, { params: { id: firstDay }, body: { task } })
+  }
+
+  await owner.call(peopleApi.saveStaffCostPrices, {
+    body: {
+      visa: 550_000,
+      labour_card: 150_000,
+      emirates_id: 37_000,
+      health_card: 16_000,
+      health_insurance: 90_000,
+      food_training: null,
+      ticket: 180_000,
+    },
+  })
+  const renewals = await owner.call(ledgerApi.renewals)
+  for (const row of renewals.filter((r) => r.source === 'licence').slice(0, 3)) {
+    await owner.call(complianceApi.saveRenewalCost, {
+      params: { id: row.itemId as string },
+      body: { costFils: 250_000 },
     })
   }
 }

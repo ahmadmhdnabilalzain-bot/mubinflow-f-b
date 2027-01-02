@@ -17,9 +17,12 @@ import {
   seasonFactorBp,
 } from '../domain/demand.ts'
 import { inRamadan } from '../domain/periods.ts'
+import { eventDays, liftOn } from '../domain/town.ts'
 import { branchesFor } from './access.ts'
+import { holidaysAround, salesHistory } from './forecast.ts'
 import { tradingDay } from './signals.ts'
 import { GROUP_TYPES, within } from './totals.ts'
+import { townFor } from './town-events.ts'
 
 /** A bill without a number of guests counts as this many, as the rota does. */
 const USUAL_COVERS = 2
@@ -92,14 +95,26 @@ export async function expectedDays(
   const last = dates.at(-1) as string
   const bookings = await bookedParties(here, first, last)
   const events = await eventDishes(here, first, last)
+  const town = await townFor(ctx, [branch.id])
+  const taken = eventDays(town)
+  const ordinary = new Map([...history].filter(([d]) => !taken.has(d)))
+  const traded = await salesHistory(ctx, today, [branch.id])
   const days = dates.map((date) => {
+    const on = liftOn(date, town, traded, holidaysAround(today))
     const bookedGuests = bookings
       .filter((b) => b.businessDay === date)
       .reduce((sum, b) => sum + b.partySize, 0)
     const seasonBp =
       kindOf(date, calendar) === 'normal' ? seasonFactorBp(date, today, history, calendar) : null
-    const expected = expectDay(date, history, calendar, bookedGuests, seasonBp)
-    return { date, bookedGuests, seasonBp, ...expected, events: events.filter((e) => e.day === date) }
+    const expected = expectDay(date, ordinary, calendar, bookedGuests, seasonBp, on.liftBp ?? 0)
+    return {
+      date,
+      bookedGuests,
+      seasonBp,
+      town: on,
+      ...expected,
+      events: events.filter((e) => e.day === date),
+    }
   })
   return { ...context, days }
 }
@@ -148,6 +163,7 @@ export async function demand(ctx: Ctx, query: { branchId?: string; date?: string
     usualGuests: day.usualGuests,
     bookedGuests: day.bookedGuests,
     bookingBp: day.bookingBp,
+    town: day.town,
     seasonBp: day.seasonBp,
     dishes,
     miss: { days: miss.days, bp: miss.allBp },

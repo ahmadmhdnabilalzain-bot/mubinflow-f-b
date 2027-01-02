@@ -11,10 +11,13 @@ import { MyFirstDay } from '@/features/people/first-day'
 import { MyHandovers } from '@/features/people/handover'
 import { StaffHelp } from '@/features/people/help'
 import { LeaveForm } from '@/features/people/leave-form'
+import { useLeaveKindName } from '@/features/people/leave-kind'
 import { MyLessons } from '@/features/people/lessons'
+import { MyDataCard } from '@/features/people/my-data'
 import { MyPapers } from '@/features/people/my-papers'
 import { MyTips } from '@/features/people/my-tips'
 import { StaffNotes } from '@/features/people/notes'
+import { PulseTap } from '@/features/people/pulse'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
 import { TakeShiftNote } from '@/features/people/swap-check'
 import { TaskLists } from '@/features/people/task-lists'
@@ -96,6 +99,7 @@ export default function MyPage() {
                 <div className="grid gap-4">
                   <MyTips />
                   <Payslips />
+                  <MyDataCard />
                 </div>
               ),
             },
@@ -114,6 +118,7 @@ function Today() {
         <ClockPanel />
       </Card>
       <MyFirstDay />
+      <PulseTap />
       <MyContests />
       <MyLessons />
       <MyAnnouncements />
@@ -414,6 +419,7 @@ function MyLeave() {
   const localName = useLocalName()
   const fail = useFail()
   const toast = useToast()
+  const kindName = useLeaveKindName()
   const leave = useApi(peopleApi.myLeave, { live: ['people.leave'] })
   const [asking, setAsking] = useState(false)
   const refreshes = [peopleApi.myLeave]
@@ -450,7 +456,7 @@ function MyLeave() {
                 className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3"
               >
                 <div className="flex-1">
-                  <span className="block font-medium">{t(`leave.kinds.${r.kind}`)}</span>
+                  <span className="block font-medium">{kindName(r)}</span>
                   <span className="block text-sm text-ink-soft">
                     {period(r)} · {t('my.daysValue', { count: r.days })}
                   </span>
@@ -481,6 +487,7 @@ function MyLeave() {
           </Card>
           <Dialog open={asking} onClose={() => setAsking(false)} title={t('my.askLeave')}>
             <LeaveForm
+              types={data.types}
               action={t('my.send')}
               busy={request.isPending}
               error={request.error}

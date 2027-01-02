@@ -250,4 +250,23 @@ describe('compliance with a server in the venue', () => {
       return lists.every((l) => l.items.some((i) => i.ruleKey === 'alcohol_licence_dxb'))
     })
   })
+
+  it('carries the plan, the visits and a sealed illness report from the venue to the cloud', async () => {
+    await servers.unplug()
+    await kitchen.call(api.addContractorVisit, {
+      body: { kind: 'pest', contractor: 'Gulf Pest', visitedOn: '2027-01-01', fileIds: [] },
+    })
+    await kitchen.call(api.startHaccp, { body: { language: 'en' } })
+    await kitchen.call(api.addIllness, {
+      body: { person: 'Ravi', symptoms: 'Fever', reportedOn: '2027-01-01', action: 'excluded' },
+    })
+    servers.cable.plugIn()
+    await servers.settled()
+    const owner = servers.company.owner
+    await until('the cloud to have them', async () => (await owner.call(api.illnesses)).length === 1)
+    expect(await owner.call(api.illnesses)).toMatchObject([{ person: 'Ravi', symptoms: 'Fever' }])
+    await until('the visit to arrive', async () => (await owner.call(api.contractorVisits)).length === 1)
+    await until('the plan to arrive', async () => (await owner.call(api.haccp)).steps.length > 0)
+    expect((await owner.call(api.haccp)).steps).toEqual((await kitchen.call(api.haccp)).steps)
+  }, 60_000)
 })

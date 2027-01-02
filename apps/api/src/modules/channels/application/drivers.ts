@@ -13,7 +13,7 @@ import {
   type Tracking,
 } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
-import { deliveryOverTime } from '@mubinflow/uae-rules'
+import { deliveryOverTime, RIDER_KIT, riderWarnings, roadNotices } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -23,6 +23,7 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { vehiclePermitCheck } from '../../compliance/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { sendTrackingLink } from '../../inbox/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
@@ -56,7 +57,9 @@ const expiresOf = (row: DriverRow) => row.expires as Partial<Record<DriverDocume
 
 async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[]): Promise<Driver[]> {
   const day = localDate(ctx.now)
+  const { emirate } = await getBranch(ctx, ctx.branch)
   const { permitNeeded } = await driverRules(ctx)
+  const unpermitted = await vehiclePermitCheck(ctx)
   const floats = await ctx.tx
     .selectFrom('channels.driverFloat')
     .select(['driverId', (eb) => eb.fn.sum<string>('amountFils').as('fils')])
@@ -78,7 +81,8 @@ async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[
     expires: expiresOf(row),
     active: row.active,
     ...documentState(expiresOf(row), day),
-    blocked: dispatchBlock(expiresOf(row), day, permitNeeded),
+    blocked:
+      dispatchBlock(expiresOf(row), day, permitNeeded) ?? (unpermitted(row.plate) ? 'vehicle_permit' : null),
     openDeliveries: deliveries.filter(
       (d) => d.driverId === row.id && (d.state === 'assigned' || d.state === 'out'),
     ).length,
@@ -90,6 +94,21 @@ async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[
     payPerHourFils: row.payPerHourFils,
     onDutySince: duty.find((d) => d.driverId === row.id)?.startedAt ?? null,
     middayConsentOn: row.middayConsentOn,
+    birthDate: row.birthDate,
+    vehicle: row.vehicle as Driver['vehicle'],
+    vehicleYear: row.vehicleYear,
+    warnings: riderWarnings(
+      {
+        vehicle: row.vehicle,
+        birthDate: row.birthDate,
+        vehicleYear: row.vehicleYear,
+        certified: (expiresOf(row).rider_certificate ?? '') >= day,
+      },
+      emirate,
+      day,
+    ),
+    kitCheckDue:
+      row.active && row.vehicle !== 'car' && day >= RIDER_KIT.validFrom && row.kitCheckedOn !== day,
   }))
 }
 
@@ -188,14 +207,16 @@ export async function board(ctx: Ctx) {
     })
     .filter((d) => all || (me !== null && d.driverId === me.id))
   const lateness = await transitRule(ctx)
+  const courierLateness = await transitRule(ctx, false)
   for (const d of deliveries) {
-    if (!d.outAt || d.courier) continue
+    if (!d.outAt) continue
     const until = d.deliveredAt ? Date.parse(d.deliveredAt) : d.state === 'out' ? ctx.now.getTime() : null
-    if (until !== null) d.overTime = lateness(minutesBetween(d.outAt, until))
+    if (until !== null) d.overTime = (d.courier ? courierLateness : lateness)(minutesBetween(d.outAt, until))
   }
   const views = await driverViews(ctx, drivers, rows)
   return {
     proofRequired: await proofRequired(ctx),
+    roadNotices: roadNotices((await getBranch(ctx, ctx.branch)).emirate, localDate(ctx.now)),
     deliveries,
     drivers: all || ctx.can('channels.manage') ? views : views.filter((d) => d.id === me?.id),
     me: me?.id ?? null,
@@ -217,13 +238,14 @@ async function orderOf(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
   return order
 }
 
-const minutesBetween = (from: string, until: number) => Math.floor((until - Date.parse(from)) / 60_000)
+export const minutesBetween = (from: string, until: number) => Math.floor((until - Date.parse(from)) / 60_000)
 
 /** Whether a delivery out for this many minutes breaks the rule in this branch. */
-async function transitRule(ctx: Ctx): Promise<(minutes: number) => boolean> {
+export async function transitRule(ctx: Ctx, ownBags = true): Promise<(minutes: number) => boolean> {
   const { emirate } = await getBranch(ctx, ctx.branch)
-  const { temperatureControlled } = await driverRules(ctx)
-  return (minutes) => deliveryOverTime(emirate, minutes, temperatureControlled ?? false)
+  // The venue's answer about bags that keep the temperature is about its own, not another company's.
+  const controlled = ownBags ? ((await driverRules(ctx)).temperatureControlled ?? false) : false
+  return (minutes) => deliveryOverTime(emirate, minutes, controlled)
 }
 
 /** Nobody is made to ride in the summer midday hours without having agreed to it. */
@@ -273,6 +295,11 @@ export async function assign(ctx: Ctx, orderId: string, driverId: string | null)
     }
     if (blocked) {
       throw invalid(`driver_${blocked}`, `${driver.name} has no rider permit that is in date`, {
+        name: driver.name,
+      })
+    }
+    if ((await vehiclePermitCheck(ctx))(driver.plate)) {
+      throw invalid('driver_vehicle_permit', `The vehicle of ${driver.name} has no food transport permit`, {
         name: driver.name,
       })
     }
@@ -549,6 +576,9 @@ export async function saveDriver(ctx: Ctx, id: string, input: z.output<typeof Dr
     name: input.name,
     phone: input.phone || null,
     userId: input.userId ?? null,
+    birthDate: input.birthDate ?? null,
+    vehicle: input.vehicle,
+    vehicleYear: input.vehicleYear ?? null,
     plate: input.plate || null,
     expires: json(input.expires),
     active: input.active,
@@ -576,6 +606,23 @@ export const driverRules = (ctx: Ctx): Promise<DriverRules> =>
 export async function saveDriverRules(ctx: Ctx, rules: DriverRules): Promise<void> {
   await ctx.saveSetting(RULES, rules)
   await ctx.audit('channels.driver_rules_saved', { details: rules })
+  await ctx.live('channels')
+}
+
+export async function kitCheck(ctx: Ctx, id: string): Promise<void> {
+  const row = await ctx.tx
+    .updateTable('channels.driver')
+    .set({ kitCheckedOn: localDate(ctx.now) })
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .returning('name')
+    .executeTakeFirst()
+  if (!row) throw notFound('Driver')
+  await ctx.audit('channels.rider_kit_checked', {
+    entity: 'driver',
+    entityId: id,
+    details: { name: row.name },
+  })
   await ctx.live('channels')
 }
 

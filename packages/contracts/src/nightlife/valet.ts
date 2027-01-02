@@ -4,7 +4,7 @@ import { Id, IsoDateTime, Ok } from '../shared/fields.ts'
 
 /* Cars left with the valet. The guest asks for theirs from their own phone. */
 
-export const ValetStatus = z.enum(['parked', 'asked', 'ready', 'returned'])
+export const ValetStatus = z.enum(['parked', 'asked', 'ready', 'returned', 'overnight'])
 export type ValetStatus = z.infer<typeof ValetStatus>
 
 export const ValetTicket = z.object({
@@ -37,6 +37,8 @@ export const CarStatus = z.object({
   number: z.int(),
   plate: z.string(),
   status: ValetStatus,
+  /** The venue's number for a ride home, where it gave one. */
+  taxiPhone: z.string().nullable(),
 })
 export type CarStatus = z.infer<typeof CarStatus>
 
@@ -86,7 +88,20 @@ export const valetApi = {
     access: 'payments.take',
     scope: 'branch',
     params: IdOnly,
-    response: z.object({ car: ValetTicket.nullable() }),
+    response: z.object({
+      car: ValetTicket.nullable(),
+      /** The venue's number for a ride home, given only where this bill has drinks. */
+      taxiPhone: z.string().nullable(),
+    }),
+  }),
+  stayForOrder: endpoint({
+    method: 'POST',
+    path: '/payments/orders/:id/car/stays',
+    summary: 'The guest leaves their car here tonight',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdOnly,
+    response: Ok,
   }),
   askForOrder: endpoint({
     method: 'POST',
@@ -114,6 +129,16 @@ export const valetPublicApi = {
     method: 'POST',
     path: '/public/nightlife/:branchId/car/:token',
     summary: 'Bring my car',
+    access: 'public',
+    limit: { max: 20, minutes: 10 },
+    secret: true,
+    params: Car,
+    response: Ok,
+  }),
+  stay: endpoint({
+    method: 'POST',
+    path: '/public/nightlife/:branchId/car/:token/stay',
+    summary: 'I leave my car here tonight',
     access: 'public',
     limit: { max: 20, minutes: 10 },
     secret: true,

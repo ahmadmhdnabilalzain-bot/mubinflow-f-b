@@ -1,4 +1,4 @@
-import { identityApi, insightsApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { floorApi, identityApi, insightsApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -42,7 +42,7 @@ test('an owner sees what is worth doing first, opens it, or leaves it until tomo
 })
 
 /** A venue that has sold and been paid for one bill today. */
-async function tradedVenue(page: Page) {
+async function tradedVenue(page: Page): Promise<string> {
   const company = await signUp(page)
   const { menu } = await stockVenue(company)
   const branchId = company.branchId
@@ -67,6 +67,7 @@ async function tradedVenue(page: Page) {
   await expect
     .poll(async () => (await api(page.request, insightsApi.home, { query: {} })).salesFils)
     .toBeGreaterThan(0)
+  return branchId
 }
 
 test('a total on a report opens into the bills behind it, and a bill into what was on it', async ({
@@ -108,5 +109,108 @@ test('the break-even clock says where the day stands, in both languages', async 
   await useArabic(page)
   await page.goto('/')
   await expect(clock).toContainText('ساعة تغطية التكاليف')
+  await expectGoodPage(page)
+})
+
+test('an owner writes down a change that will be judged a month later', async ({ page }) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/changes')
+  await page.getByRole('button', { name: 'Write down a change' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What changed').fill('Open from 8')
+  await dialog.getByRole('button', { name: 'Save the change' }).click()
+  await expect(page.getByRole('region', { name: 'Open from 8' })).toContainText('Judged on')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/reports/changes')
+  await expect(page.getByRole('region', { name: 'Open from 8' })).toContainText('يُقيَّم')
+  await expectGoodPage(page)
+})
+
+test('an owner tries another price for a dish from tomorrow, and can stop it', async ({ page }) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/trials')
+  await page.getByRole('button', { name: 'Try a price' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Dish').selectOption({ label: 'Margherita' })
+  await dialog.getByLabel('Price to try').fill('60')
+  await dialog.getByRole('button', { name: 'Start from tomorrow' }).click()
+  const trial = page.getByRole('region', { name: /Margherita/ })
+  await expect(trial).toContainText('Starts tomorrow')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/reports/trials')
+  const arabic = page.getByRole('region', { name: /مارغريتا/ })
+  await expect(arabic).toContainText('تبدأ غداً')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'أوقف التجربة وارجع إلى السعر القديم' }).click()
+  await expect(arabic).toContainText('أُوقفت')
+})
+
+test('an owner sees what each seat earns, table by table', async ({ page }) => {
+  const branchId = await tradedVenue(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 3, seats: 4 }] },
+    branchId,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/seats')
+  await expect(page.getByRole('table', { name: 'By table' })).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/reports/seats')
+  await expect(page.getByRole('table', { name: 'حسب الطاولة' })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('an owner writes down a match and brings in a sheet of events', async ({ page }) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/town')
+  await page.getByRole('button', { name: 'Write down an event' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('City derby')
+  await dialog.getByRole('button', { name: 'Save the event' }).click()
+  await expect(page.getByRole('heading', { name: 'City derby' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('button', { name: 'Bring in a sheet' }).click()
+  await page
+    .getByRole('dialog')
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'events.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Event,Date,Type\nSpring break,22/03/2027,School holiday\n'),
+    })
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Import/ })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Spring break' })).toBeVisible()
+
+  await useArabic(page)
+  await page.goto('/reports/town')
+  await expect(page.getByRole('heading', { name: 'City derby' })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('an owner notes a neighbour’s price and sees ours beside it', async ({ page }) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/neighbours')
+  await page.getByRole('button', { name: 'Note a price' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Our dish').selectOption({ label: 'Margherita' })
+  await dialog.getByLabel('Place').fill('Napoli')
+  await dialog.getByLabel('Their price').fill('30')
+  await dialog.getByRole('button', { name: 'Save the price' }).click()
+  await expect(page.getByRole('region', { name: 'Margherita' })).toContainText('dearer')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/reports/neighbours')
+  await expect(page.getByRole('region', { name: 'مارغريتا' })).toContainText('أعلى')
   await expectGoodPage(page)
 })

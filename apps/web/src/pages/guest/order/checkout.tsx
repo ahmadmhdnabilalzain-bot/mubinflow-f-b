@@ -2,8 +2,9 @@ import type { Allergen, GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } 
 import { allGroups, areaAt, hasShape, mentionsAllergy, newId, type Point } from '@mubinflow/core'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
-import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
-import { notices, payable } from './charges.ts'
+import { type Chosen, cartLines, cartTotal, lineTotal, withBag } from './cart.ts'
+import { ChargeRows } from './charge-rows.tsx'
+import { notices, priced } from './charges.ts'
 import { useOnline } from './offline.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
@@ -157,7 +158,14 @@ export function Cart({
   const key = useRef({ body: '', key: '' })
   // What the server compares with, so that a changed price is shown before it is sent.
   const goods = cartTotal(menu, cart) + fulfilment.fee
-  const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
+  const figures = priced(cartLines(menu, cart), state.charges, fulfilment.fee)
+  const total = figures.totalFils
+  // A time asked for can have its own price: the server says it, and the next tap agrees to it.
+  const asked = JSON.stringify([cart.map((l) => l.input), fulfilment.value()])
+  const [told, setTold] = useState<{ asked: string; fils: number } | null>(null)
+  const agreed = told?.asked === asked ? told.fils : null
+  const bagItemId = shop?.notice.bagItemId
+  const bag = menu.items.find((i) => i.id === bagItemId && !i.soldOut)
   const payFirst = shop?.payFirst[fulfilment.kind] ?? false
   const charges = notices(state.charges).map(([key, values]) => x.t(key, values))
 
@@ -175,7 +183,7 @@ export function Cart({
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
       ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
-      expectedFils: goods,
+      expectedFils: agreed ?? goods,
       // One yes covers allergies picked from the list and an allergy written in a note.
       ...(allergies.length || (aboutHealth && healthConsent) ? { allergyConsent: true as const } : {}),
       ...(allergies.length ? { allergies: [...allergies] } : {}),
@@ -188,7 +196,11 @@ export function Cart({
       setError(e)
       setBusy(false)
       if ((e as { code?: string }).code === 'already_sent') onPartly()
-      if ((e as { code?: string }).code === 'price_changed') onStale()
+      if ((e as { code?: string }).code === 'price_changed') {
+        const fils = (e as { details?: { fils?: number } }).details?.fils
+        if (fils !== undefined) setTold({ asked, fils })
+        onStale()
+      }
       // The next time with room is put in the box, so that one more tap takes it.
       const full = e as { code?: string; details?: { at?: string } }
       if (full.code === 'slot_full' && full.details?.at)
@@ -204,6 +216,7 @@ export function Cart({
       footer={
         <div className="grid gap-2">
           <Problem>{error ? problemText(x, error) : null}</Problem>
+          {agreed !== null && <p role="status">{x.t('price_for_time', { amount: x.money(agreed) })}</p>}
           {allergy && (
             <Button look="secondary" wide onClick={() => send(true)}>
               {x.t('allergy_send')}
@@ -406,7 +419,44 @@ export function Cart({
         {kiosk && (
           <p className="font-medium">{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</p>
         )}
+        {bag && (
+          <label className="flex min-h-14 items-center gap-3">
+            <input
+              type="checkbox"
+              className="size-6"
+              checked={cart.some((l) => l.input.menuItemId === bag.id)}
+              onChange={(e) => onChange(withBag(cart, bag.id, e.target.checked))}
+            />
+            <span>{x.t('bag.add', { amount: x.money(bag.priceFils) })}</span>
+          </label>
+        )}
         {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
+        {cart.length > 0 && (
+          // Each part as a sum before the order is confirmed (Cabinet Resolution 66/2023).
+          <dl className="grid gap-1 border-t border-line pt-2">
+            <div className="flex justify-between gap-3">
+              <dt>{x.t('checkout.food')}</dt>
+              <dd className="num">{x.money(cartTotal(menu, cart))}</dd>
+            </div>
+            {fulfilment.fee > 0 && (
+              <div className="flex justify-between gap-3">
+                <dt>{x.t('checkout.delivery_fee')}</dt>
+                <dd className="num">{x.money(fulfilment.fee)}</dd>
+              </div>
+            )}
+            <ChargeRows linesFils={goods} totals={figures} />
+            <div className="flex justify-between gap-3 font-bold">
+              <dt>{x.t('bill.total')}</dt>
+              <dd className="num">{x.money(total)}</dd>
+            </div>
+            {figures.vatFils > 0 && (
+              <div className="flex justify-between gap-3 text-sm text-ink-soft">
+                <dt>{x.t('bill.vat_of_it')}</dt>
+                <dd className="num">{x.money(figures.vatFils)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
       </div>
     </Sheet>
   )

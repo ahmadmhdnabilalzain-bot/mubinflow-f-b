@@ -9,7 +9,7 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { creditToShow } from '@mubinflow/contracts'
-import { businessDay, endsAt, localDate } from '@mubinflow/core'
+import { businessDay, endsAt, localDate, localTime, notServedYet } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
@@ -17,8 +17,10 @@ import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 import { branchChanges } from './branch-menu.ts'
+import { shownFacts } from './dish-facts.ts'
 import { loadRules } from './price-history.ts'
 import { marked } from './recipe-marks.ts'
+import { shownStyles } from './section-style.ts'
 import { stockAllergens } from './stock-allergens.ts'
 import { followsStock, stockFacts } from './stock-follow.ts'
 
@@ -43,11 +45,19 @@ export async function sellableMenu(
     brandId?: string | undefined
     areaId?: string | undefined
     guestTags?: readonly string[] | string | undefined
+    /** When the order is wanted, if that is later: menus and offers of that hour apply. */
+    at?: Date | undefined
   },
 ): Promise<SellableMenu> {
   const { tx } = ctx
   const guestTags = typeof input.guestTags === 'string' ? input.guestTags.split(',') : input.guestTags
-  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now, areaId: input.areaId, guestTags }
+  const where = {
+    branchId: ctx.branch,
+    channel: input.channel,
+    at: input.at ?? ctx.now,
+    areaId: input.areaId,
+    guestTags,
+  }
   const menus = (await tx.selectFrom('catalog.menu').selectAll().where('status', '=', 'live').execute())
     .filter((m) => !input.brandId || m.brandId === input.brandId)
     .filter((m) => appliesHere({ ...m, schedule: m.schedule as WeeklySchedule | null }, where))
@@ -80,6 +90,7 @@ export async function sellableMenu(
   const items = await loadItems(ctx, [...new Set(placed.map((p) => p.itemId))], where, placed)
   const hidden = await hiddenByStock(ctx, items)
   const active = new Set(items.filter((i) => !hidden.has(i.id)).map((i) => i.id))
+  const styles = await shownStyles(ctx, sections)
   const sectionsOf = groupBy(sections, 'menuId')
   const itemsOf = groupBy(placed, 'sectionId')
   return {
@@ -90,6 +101,7 @@ export async function sellableMenu(
       nameAr: m.nameAr,
       sections: (sectionsOf.get(m.id) ?? [])
         .map((s) => ({
+          ...styles.get(s.id),
           id: s.id,
           name: s.name,
           nameAr: s.nameAr,
@@ -176,6 +188,7 @@ async function loadItems(
       'g.minChoices',
       'g.maxChoices',
       'g.allergensChecked',
+      'g.onMenu',
     ])
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
@@ -198,7 +211,7 @@ async function loadItems(
       ? []
       : await tx
           .selectFrom('catalog.optionGroup')
-          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked'])
+          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked', 'onMenu'])
           .where('id', 'in', followIds)
           .where('status', '=', 'active')
           .execute()
@@ -255,6 +268,7 @@ async function loadItems(
     min: g.minChoices,
     max: g.maxChoices,
     allergensChecked: g.allergensChecked,
+    ...(g.onMenu ? { onMenu: true } : {}),
   })
   const followUpOf = new Map(
     followGroups.map((g) => [
@@ -280,6 +294,11 @@ async function loadItems(
             .execute()
         ).map((p) => [p.itemId, p.priceFils]),
   )
+  const clock = {
+    day: businessDay(ctx.now, branch.closingHour),
+    time: localTime(ctx.now),
+    closingHour: branch.closingHour,
+  }
   const built = rows.map((row) => {
     const type = row.type as ItemType
     // A market price is the price of the day: a happy hour or a percentage comes off it like off any other. A rule
@@ -294,11 +313,15 @@ async function loadItems(
               type,
               priceFils: usual,
               sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+              noDiscounts: row.noDiscounts,
             },
             row.marketPrice ? rules.filter((r) => r.kind !== 'fixed') : rules,
             where,
           )
+    const notYet = notServedYet(row, clock)
     return {
+      ...shownFacts(row, clock.day),
+      ...(notYet ? { notYet: true } : {}),
       id: row.id,
       brandId: row.brandId,
       name: row.name,
@@ -336,9 +359,11 @@ async function loadItems(
             ? (row.minAge ?? SERVING.shisha.minAge)
             : row.minAge,
       calories: row.calories,
+      ...(row.healthyApprovedOn && row.diets.includes('healthy') ? { healthyApproved: true } : {}),
+      ...(row.nutriMark ? { nutriMark: row.nutriMark as NonNullable<SellableItem['nutriMark']> } : {}),
       prepMinutes: row.prepMinutes,
       barcode: row.barcode,
-      soldOut: isOut(row.id),
+      soldOut: notYet || isOut(row.id),
       remaining: stateOf(row.id).remaining,
       upsellIds: upsellsOf(
         row.id,

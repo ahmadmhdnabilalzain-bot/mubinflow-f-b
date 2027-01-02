@@ -466,6 +466,8 @@ export const DishCost = z.object({
   unmarkedAllergens: z.array(Allergen),
   costFils: z.int(),
   incomplete: z.boolean(),
+  /** Partly from example prices: nothing of it has been bought yet. */
+  example: z.boolean().optional(),
   costBp: z.int().nullable(),
   marginFils: z.int().nullable(),
   /** Menu price with VAT that would reach the target cost percent. */
@@ -852,6 +854,7 @@ export const stockApi = {
     path: '/stock/recipe-book/:id/steps/:language',
     summary: 'Write the steps of a dish in a cook’s language, one step a line. Empty takes them away',
     access: 'stock.recipes',
+    wholeCompany: true,
     params: z.object({ id: Id, language: CookLanguage }),
     body: z.object({ text: z.string().trim().max(4000) }),
     response: BookPage,

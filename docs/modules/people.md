@@ -19,6 +19,7 @@ Staff files, training, rota, attendance, leave, payroll, the bank's wage file, a
 | First shift of a new person: short tasks, signed off | `/my`, Team, First shift |
 | What each person will cost in the next twelve months | Team, Cost ahead |
 | Who worked too much: late nights, short rests, long weeks | Team, Attendance |
+| "How was your shift?", one tap with no name | `/my`; results on Team, Attendance |
 | A person's own shifts, swaps, hours, leave, payslips and papers running out, as a phone app in nine languages | `/my`, `/clock`, payslip |
 
 Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `holidays.ts`.
@@ -61,6 +62,10 @@ Papers fall in the month they run out (the newest of each kind; an expired one f
 ## Too much
 
 From the clock of the last four weeks, wherever the person worked: days that ended after a late hour, rests shorter than a figure, and the most hours in any seven days. All limits are the venue's own (the research holds no legal shortest rest); the law's three-week limit stays in the rota and attendance warnings. A day with a missing clock-out counts for nothing. Managers are alerted once a fortnight per person. A venue server sees only its own branch's punches.
+
+## How was your shift
+
+A row holds its branch, its week and the answer. No name, sign-in or device; a random id; the platform's time stamps are replaced by the start of the week (trigger `zzz_blur`); no audit line, alert or live message. Only finished weeks are shown, and only from five answers. Limits of this: one answer a day is held by the device only, so a person who clears it can answer again; someone with direct access to the database and server logs could still guess from the order of writing.
 
 ## Law on working time and wages
 

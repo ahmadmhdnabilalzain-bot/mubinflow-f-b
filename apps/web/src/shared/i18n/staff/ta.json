@@ -2409,5 +2409,11 @@
   "purchasing:prep.none": "இந்த நாளுக்கு எதுவும் இல்லை",
   "ordering:kds.plate": "சரியான தட்டு",
   "ordering:kds.plate_photo": "தயாரான தட்டின் படம் {number}",
-  "ordering:kds.children": "முதலில் குழந்தைகள்"
+  "ordering:kds.children": "முதலில் குழந்தைகள்",
+  "people:pulse.title": "உங்கள் ஷிப்ட் எப்படி இருந்தது?",
+  "people:pulse.noName": "பெயர் எதுவும் சேமிக்கப்படாது. ஐந்து அல்லது அதற்கு மேல் பதிலளித்தால் மட்டுமே வாரத்தின் மொத்தத்தை மேலாளர் காண்பார்.",
+  "people:pulse.good": "நன்று",
+  "people:pulse.okay": "சுமார்",
+  "people:pulse.hard": "கடினம்",
+  "people:pulse.thanks": "நன்றி. பெயர் இல்லாமல் உங்கள் பதில் பதிவானது."
 }

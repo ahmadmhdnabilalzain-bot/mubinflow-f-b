@@ -34,6 +34,8 @@ import {
   PromotionRow,
   ReplacedPrice,
   SetAvailability,
+  ShownDishFacts,
+  ShownSectionStyle,
   SoldBy,
   StockFollowRow,
   WaitingDish,
@@ -80,6 +82,7 @@ const group = <T extends z.ZodType>(option: T) =>
     max: z.int(),
     /** Somebody has checked the allergens of these choices. */
     allergensChecked: z.boolean().default(false),
+    onMenu: z.boolean().optional(),
     options: z.array(option),
   })
 
@@ -101,6 +104,9 @@ export const DayPrice = z.object({
 export type DayPrice = z.infer<typeof DayPrice>
 
 export const SellableItem = z.object({
+  ...ShownDishFacts.shape,
+  /** Served later today or from a later day: shown with when, and not orderable yet. */
+  notYet: z.boolean().optional(),
   id: Id,
   brandId: Id,
   name: z.string(),
@@ -143,6 +149,9 @@ export const SellableItem = z.object({
   forChildren: z.boolean().optional(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
+  /** Approved by the health authority as a healthy option. */
+  healthyApproved: z.boolean().optional(),
+  nutriMark: z.enum(['a', 'b', 'c', 'd', 'e']).optional(),
   prepMinutes: z.int().nullable(),
   barcode: z.string().nullable(),
   soldOut: z.boolean(),
@@ -192,6 +201,7 @@ export const SellableMenu = z.object({
       nameAr: z.string().nullable(),
       sections: z.array(
         z.object({
+          ...ShownSectionStyle.shape,
           id: Id,
           name: z.string(),
           nameAr: z.string().nullable(),
@@ -983,6 +993,13 @@ export const catalogApi = {
       confirmed: z.int(),
       refused: z.array(z.object({ name: z.string(), code: z.string() })),
     }),
+  }),
+  allergenRules: endpoint({
+    method: 'GET',
+    path: '/catalog/allergen-rules',
+    summary: 'Which allergens have to be declared, and which are only reported to',
+    access: 'catalog.view_menu',
+    response: z.object({ mandatory: z.array(Allergen), other: z.array(Allergen) }),
   }),
   menuStyle: endpoint({
     method: 'GET',

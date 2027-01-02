@@ -334,6 +334,11 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
         <section className="grid gap-1 rounded-card border border-line p-4">
           <h3 className="font-semibold">{t('trace.recall')}</h3>
           <p>{batch.recall.reason}</p>
+          {recall && !recall.actions.some((a) => a.action === 'authority_told') && (
+            <p role="alert" className="font-medium text-danger">
+              {t('trace.tell_authority', { authority: batch.authority ? text(batch.authority) : '' })}
+            </p>
+          )}
           <p className="text-sm text-ink-soft">
             {t('item.by_on', {
               name: batch.recall.blockedByName,

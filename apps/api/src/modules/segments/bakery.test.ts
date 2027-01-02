@@ -1,4 +1,4 @@
-import { bakeryApi, paymentsApi } from '@mubinflow/contracts'
+import { bakeryApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -127,5 +127,122 @@ describe('the counter', () => {
     await expect(other.owner.call(bakeryApi.orders, { query: {} })).rejects.toMatchObject({
       code: 'pack_off',
     })
+  })
+})
+
+describe('a day played in the bakery (#303 to #363)', () => {
+  let shop: TestCompany
+  let dishes: SeededMenu
+  beforeAll(async () => {
+    t.clock.set('2027-01-01T08:00:00Z')
+    shop = await t.company({ venueTypes: ['bakery'] })
+    dishes = await seedMenu(t, shop)
+    await giveTrn(shop)
+    await shop.owner.call(paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 0 } })
+  })
+
+  const dueDay = '2027-01-03'
+  const book = (body: Record<string, unknown>, cakeId = id()) =>
+    shop.owner.call(bakeryApi.takeOrder, {
+      params: { id: cakeId },
+      body: {
+        dueDay,
+        name: 'Hessa',
+        lines: [{ menuItemId: dishes.items.latte, qty: 1_000 }],
+        ...body,
+      } as never,
+    })
+  const deposit = (amountFils: number, paymentId = id()) => ({
+    paymentId,
+    method: 'cash' as const,
+    amountFils,
+  })
+  const check = (checkId: string) => shop.owner.call(paymentsApi.check, { params: { id: checkId } })
+
+  it('offers this order its own deposit on the bill, and no other (#303)', async () => {
+    const mine = id()
+    const other = id()
+    const cakeId = id()
+    await book({ name: 'Noura', deposit: deposit(500, other) })
+    await book({ deposit: deposit(1_000, mine) }, cakeId)
+    const { checkId } = await shop.owner.call(bakeryApi.collect, { params: { id: cakeId } })
+    const view = await check(checkId)
+    expect(view.deposits.filter((d) => d.matches).map((d) => d.id)).toEqual([mine])
+  })
+
+  it('asks the questions of the menu when the order is taken, so it can be collected (#305)', async () => {
+    await t.as(shop, (ctx) =>
+      ctx.tx.updateTable('catalog.option').set({ isDefault: false }).where('name', '=', 'Regular').execute(),
+    )
+    const lines = [{ menuItemId: dishes.items.margherita, qty: 1_000 }]
+    await expect(book({ lines })).rejects.toMatchObject({ code: 'too_few_options' })
+    const cakeId = id()
+    const large = { optionId: dishes.options.Large as string, qty: 1 }
+    const taken = await book({ lines: [{ ...lines[0], options: [large] }] }, cakeId)
+    expect(taken.lines[0]?.options).toMatchObject([{ name: 'Large' }])
+    const { checkId } = await shop.owner.call(bakeryApi.collect, { params: { id: cakeId } })
+    expect((await check(checkId)).totalFils).toBe(taken.estimateFils)
+  })
+
+  it('takes no deposit above the price (#308)', async () => {
+    await expect(book({ deposit: deposit(50_000) })).rejects.toMatchObject({ code: 'deposit_over_price' })
+  })
+
+  it('hands out a made cake without sending it to the kitchen again (#358)', async () => {
+    const cakeId = id()
+    await book({}, cakeId)
+    const { checkId } = await shop.owner.call(bakeryApi.collect, { params: { id: cakeId } })
+    const due = (await check(checkId)).cashDueFils
+    await shop.owner.call(paymentsApi.pay, {
+      params: { id: checkId },
+      body: { paymentId: id(), method: 'cash', amountFils: due },
+    })
+    await t.drainEvents()
+    const board = await shop.owner.call(orderingApi.kitchen, { query: {} })
+    expect(board.tickets).toEqual([])
+  })
+
+  it('says the deposit is owed when an order is called off (#359)', async () => {
+    const cakeId = id()
+    await book({ name: 'Fatima', deposit: deposit(500) }, cakeId)
+    await shop.owner.call(bakeryApi.setStatus, { params: { id: cakeId }, body: { status: 'cancelled' } })
+    const { items } = await shop.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.map((n) => n.kind)).toContain('segments.deposit_owed')
+  })
+
+  it('shows an order from a phone or the web for a later day among what to make (#306)', async () => {
+    const order = await shop.owner.call(orderingApi.openOrder, {
+      body: { channel: 'phone', customerName: 'Rana', dueAt: '2027-01-05T15:00:00+04:00' },
+    })
+    await shop.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: dishes.items.latte, qty: 3_000 }], send: true },
+    })
+    expect(await shop.owner.call(bakeryApi.production, { query: { day: '2027-01-05' } })).toMatchObject([
+      { qty: 3_000, notes: [{ online: true }] },
+    ])
+    expect(await shop.owner.call(bakeryApi.online)).toMatchObject([
+      { name: 'Rana', dueAt: '2027-01-05T11:00:00.000Z' },
+    ])
+  })
+
+  it('charges an order for a later day the price of that time, not tonight’s (#307)', async () => {
+    const markdown = { on: true, from: '20:00', percent: 25, itemIds: [dishes.items.latte] }
+    await shop.owner.call(bakeryApi.saveMarkdown, { body: markdown })
+    t.clock.set('2027-01-01T18:00:00Z') // 22:00
+    const ordered = async (dueAt?: string) => {
+      const order = await shop.owner.call(orderingApi.openOrder, {
+        body: { channel: 'phone', ...(dueAt ? { dueAt } : {}) },
+      })
+      const view = await shop.owner.call(orderingApi.addLines, {
+        params: { id: order.id },
+        body: { lines: [{ menuItemId: dishes.items.latte, qty: 1_000 }], send: false },
+      })
+      return view.lines[0]?.unitPriceFils
+    }
+    expect(await ordered()).toBe(1_500)
+    expect(await ordered('2027-01-02T12:00:00+04:00')).toBe(2_000)
+    await shop.owner.call(bakeryApi.saveMarkdown, { body: { ...markdown, on: false } })
+    t.clock.set('2027-01-01T08:00:00Z')
   })
 })

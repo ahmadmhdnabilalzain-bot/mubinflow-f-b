@@ -4,13 +4,17 @@ import type {
   ComplianceItem,
   ComplianceItemDetail,
   complianceApi,
+  ItemWarning,
   Overview,
   RecordInput,
 } from '@mubinflow/contracts'
+import { addMonths } from '@mubinflow/core'
 import {
   appliesTo,
   bansFor,
   DOCUMENTS,
+  FOOD_REFRESHER,
+  MUSIC_FEE,
   needsCheck,
   questionsFor,
   RENEWAL_STEPS,
@@ -25,10 +29,13 @@ import { invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch, listBranches, listNames } from '../../identity/index.ts'
+import { permitsWithoutCover } from '../../people/index.ts'
 import { itemState } from '../domain/calendar.ts'
 import { checkHealth } from './checks.ts'
 import { idOf, profileOf, setUpCompliance, storedAnswers } from './setup.ts'
 import { checkFiles, currentBranch, own, today } from './shared.ts'
+import { IN_CHARGE_LEFT } from './staff-certificates.ts'
+import { lowGradeOf } from './visits.ts'
 
 /** Items with their state, for the given branches. */
 export async function listItems(ctx: Ctx, branchIds: string[], ids?: string[]): Promise<ComplianceItem[]> {
@@ -51,11 +58,15 @@ export async function listItems(ctx: Ctx, branchIds: string[], ids?: string[]): 
   const latest = new Map(records.map((r) => [r.itemId, r]))
   const names = new Map((await listNames(ctx)).map((p) => [p.id, p.name]))
   const day = today(ctx)
+  const insured = items.some((i) => i.ruleKey === 'work_permit')
+    ? await insuredUntil(ctx, branchIds)
+    : new Map<string, string | null>()
   return items
     .filter((i) => i.applies || ids)
     .map((item) => {
       const rule = item.ruleKey ? requirement(item.ruleKey) : undefined
       const record = latest.get(item.id)
+      const state = itemState(record, item.leadDays, day)
       return {
         id: item.id,
         branchId: item.branchId,
@@ -68,7 +79,7 @@ export async function listItems(ctx: Ctx, branchIds: string[], ids?: string[]): 
         holderName: item.holderName,
         essential: item.essential,
         needsCheck: rule ? needsCheck(rule) : false,
-        ...itemState(record, item.leadDays, day),
+        ...state,
         dismissedReason: item.dismissedReason,
         number: record?.number ?? null,
         issuedOn: record?.issuedOn ?? null,
@@ -76,9 +87,64 @@ export async function listItems(ctx: Ctx, branchIds: string[], ids?: string[]): 
         responsibleUserId: item.responsibleUserId,
         responsibleName: item.responsibleUserId ? (names.get(item.responsibleUserId) ?? null) : null,
         fileIds: record?.fileIds ?? [],
+        firm: record?.firm ?? null,
+        warnings: warningsOf({
+          category: rule?.category,
+          ruleKey: item.ruleKey,
+          record,
+          expired: state.state === 'expired',
+          insurance:
+            item.ruleKey === 'work_permit' ? insured.get(`${item.branchId}/${item.holderName}`) : null,
+          day,
+        }),
       }
     })
     .sort(byUrgency)
+}
+
+/** Until when each person's health insurance line runs, by branch and name. */
+async function insuredUntil(ctx: Ctx, branchIds: string[]): Promise<Map<string, string | null>> {
+  const rows = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select(['i.branchId', 'i.holderName', 'r.expiresOn'])
+    .where('i.branchId', 'in', branchIds)
+    .where('i.ruleKey', '=', 'health_insurance')
+    .orderBy('r.recordedAt')
+    .orderBy('r.id')
+    .execute()
+  return new Map(rows.map((r) => [`${r.branchId}/${r.holderName}`, r.expiresOn]))
+}
+
+function warningsOf(line: {
+  category: string | undefined
+  ruleKey: string | null
+  record:
+    | { issuedOn: string | null; expiresOn: string | null; firm: string | null; note: string | null }
+    | undefined
+  expired: boolean
+  /** Only for a work permit. Undefined: no insurance on record. */
+  insurance: string | null | undefined
+  day: string
+}): ItemWarning[] {
+  const { record, ruleKey } = line
+  if (!record) return []
+  const out: ItemWarning[] = []
+  if (record.note === IN_CHARGE_LEFT && !line.expired) out.push('in_charge_grace')
+  if (line.category === 'contract' && !record.firm) out.push('firm_missing')
+  if (
+    ruleKey === FOOD_REFRESHER.ruleKey &&
+    !line.expired &&
+    record.issuedOn &&
+    addMonths(record.issuedOn, FOOD_REFRESHER.warnAfterMonths) <= line.day
+  ) {
+    out.push('refresher_due')
+  }
+  // The policy has to cover the whole permit.
+  if (ruleKey === 'work_permit' && line.insurance !== null && record.expiresOn) {
+    if (line.insurance === undefined || line.insurance < record.expiresOn) out.push('insurance_short')
+  }
+  return out
 }
 
 const ORDER = { expired: 0, missing: 1, due_soon: 2, valid: 3 } as const
@@ -160,6 +226,8 @@ export async function overview(ctx: Ctx): Promise<Overview> {
     // A list that was never made has nothing missing, which must not read as ready.
     readiness: stored === null ? { ...ready, ready: false } : ready,
     items,
+    lowGrade: await lowGradeOf(ctx, branch),
+    uncovered: await permitsWithoutCover(ctx, branch.id),
     people: (await listNames(ctx)).filter((p) => p.active).map(({ id, name }) => ({ id, name })),
   }
 }
@@ -288,6 +356,11 @@ export async function itemDetail(ctx: Ctx, id: string): Promise<ComplianceItemDe
     source: rule?.source ?? null,
     confidence: rule?.confidence ?? null,
     renewMonths: rule?.renewMonths ?? null,
+    countsFromIssue: rule?.countsFromIssue ?? false,
+    musicFee:
+      row.ruleKey === 'music_licence'
+        ? { bySeats: [...MUSIC_FEE.bySeats], djCapFils: MUSIC_FEE.djCapFils }
+        : null,
     leadDays: row.leadDays,
     note: row.note,
     records: records.map((r) => ({
@@ -295,6 +368,7 @@ export async function itemDetail(ctx: Ctx, id: string): Promise<ComplianceItemDe
       number: r.number,
       issuedOn: r.issuedOn,
       expiresOn: r.expiresOn,
+      firm: r.firm,
       note: r.note,
       fileIds: r.fileIds,
       recordedByName: r.recordedByName,
@@ -343,7 +417,12 @@ export async function addRecord(ctx: Ctx, id: string, body: RecordInput) {
   }
   const rule = row.ruleKey ? requirement(row.ruleKey) : undefined
   // A licence that is renewed has an end date. Without one it would look valid for ever.
-  if (rule && rule.kind === 'paper' && rule.renewMonths !== null && !body.expiresOn) {
+  const expiresOn =
+    body.expiresOn ??
+    (rule?.countsFromIssue && rule.renewMonths !== null && body.issuedOn
+      ? addMonths(body.issuedOn, rule.renewMonths)
+      : null)
+  if (rule && rule.kind === 'paper' && rule.renewMonths !== null && !expiresOn) {
     throw invalid('expiry_needed', 'Enter the expiry date on the certificate')
   }
   const recordId = ctx.newId()
@@ -356,7 +435,8 @@ export async function addRecord(ctx: Ctx, id: string, body: RecordInput) {
       itemId: id,
       number: body.number || null,
       issuedOn: body.issuedOn ?? null,
-      expiresOn: body.expiresOn ?? null,
+      expiresOn,
+      firm: body.firm || null,
       note: body.note || null,
       fileIds: body.fileIds,
       recordedBy: ctx.actor.id,
@@ -372,7 +452,7 @@ export async function addRecord(ctx: Ctx, id: string, body: RecordInput) {
   await ctx.audit('compliance.certificate_recorded', {
     entity: 'compliance_item',
     entityId: id,
-    details: { rule: row.ruleKey, number: body.number, expiresOn: body.expiresOn },
+    details: { rule: row.ruleKey, number: body.number, expiresOn, firm: body.firm },
   })
   await ctx.live('compliance', { id })
   return { ok: true as const }
