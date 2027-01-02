@@ -225,6 +225,8 @@ export async function noteStock(ctx: Ctx, dishes: readonly Report[], occurredAt:
     await announceStock(ctx, target, now, dish.short)
     if (now) gone.push(dish.id)
   }
+  // Already off, or waiting for an answer: the figure shown as the reason may still have changed.
+  if (fresh.some((d) => after.off(d.id) || after.byId.get(d.id)?.asked)) await ctx.live('catalog')
   await tell(ctx, gone, [...asking], fresh)
 }
 

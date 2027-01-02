@@ -91,6 +91,8 @@ describe('what cannot be made leaves the menu and comes back', () => {
     expect(await out(menu.items.latte)).toBe(false)
     await sellAndSettle(latte())
     expect(await out(menu.items.latte)).toBe(true)
+    // The reason shown is what is there now, not what there was before the last one went.
+    expect((await rows()).find((r) => r.itemId === menu.items.latte)?.short).toMatchObject({ qty: 0 })
     await deliver(milk, 1_000 * G)
     expect(await out(menu.items.latte)).toBe(false)
     const told = await company.owner.call(identityApi.listNotifications, { query: {} })
