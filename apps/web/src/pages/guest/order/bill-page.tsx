@@ -1,0 +1,126 @@
+import type { GuestBill } from '@mubinflow/contracts'
+import { useCallback, useEffect, useState } from 'react'
+import { api } from './api.ts'
+import { Brand, useBrand } from './brand.tsx'
+import { problemText, useText } from './text.ts'
+import { Button, cx, Note, Problem } from './ui.tsx'
+
+const TIPS = [0, 500, 1000, 2000]
+
+/** What a caller was sent: their order, what it costs and a button to pay it. */
+export function BillPage({ token }: { token: string }) {
+  const x = useText()
+  const [bill, setBill] = useState<GuestBill | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [tip, setTip] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [paid, setPaid] = useState<'waiting' | 'paid' | 'failed' | 'in_doubt' | null>(null)
+  useBrand(bill?.brand)
+  const load = useCallback(() => api.bill(token).then((next) => setBill(next), setError), [token])
+  useEffect(() => {
+    load()
+    const timer = setInterval(() => !document.hidden && load(), 6000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  // Back from the payment company's page.
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('payment')
+    if (!id) return
+    let timer: ReturnType<typeof setTimeout>
+    const ask = async () => {
+      // The session may have run out while they were on the payment page.
+      const next = await api
+        .checkBillPayment(id)
+        .catch(() => api.openBill(token).then(() => api.checkBillPayment(id)))
+        .catch(() => null)
+      if (next) setPaid(next.state)
+      if (next?.state === 'waiting' && !location.search.includes('cancelled')) timer = setTimeout(ask, 2000)
+      else {
+        history.replaceState(null, '', location.pathname)
+        load()
+      }
+    }
+    ask()
+    return () => clearTimeout(timer)
+  }, [token, load])
+
+  if (error && !bill) return <Problem>{problemText(x, error)}</Problem>
+  if (!bill) return <p className="py-8 text-center">{x.t('loading')}</p>
+  const pay = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.openBill(token)
+      const { payUrl } = await api.payOpenedBill({ tipFils: tip, language: x.lang })
+      location.assign(payUrl)
+    } catch (e) {
+      setError(e)
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="grid gap-3 py-3">
+      <header className="grid justify-items-center gap-1 text-center">
+        <Brand brand={bill.brand} />
+        <h1 className="text-2xl font-bold">{x.name(bill)}</h1>
+        <p className="text-ink-soft">{x.t('bill.number', { number: bill.orderNumber })}</p>
+        {bill.dueAt && <p className="font-medium">{x.t('bill.due', { time: x.dateTime(bill.dueAt) })}</p>}
+      </header>
+      {paid === 'in_doubt' && <Note>{x.t('payment.in_doubt', { amount: x.money(bill.openFils) })}</Note>}
+      {bill.state === 'cancelled' && <Problem>{x.t('bill.cancelled')}</Problem>}
+      {bill.state === 'paid' && (
+        <p role="status" className="rounded-control bg-brand-soft p-3 font-semibold">
+          {x.t('bill.paid_all')}
+        </p>
+      )}
+      {bill.payBy && bill.state === 'open' && <Note>{x.t('bill.held', { time: x.time(bill.payBy) })}</Note>}
+      <ul className="grid gap-1 rounded-card border border-line bg-surface p-3">
+        {bill.lines.map((line, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a bill's lines have no identity of their own here
+          <li key={i} className="flex justify-between gap-3">
+            <span>
+              <span className="num">{line.qty / 1000} × </span>
+              {x.name(line)}
+            </span>
+            <span className="num">{x.money(line.amountFils)}</span>
+          </li>
+        ))}
+        <li className="mt-1 flex justify-between gap-3 border-t border-line pt-2 text-lg font-bold">
+          <span>{x.t('bill.total')}</span>
+          <span className="num">{x.money(bill.totals.totalFils)}</span>
+        </li>
+      </ul>
+      {bill.canPay && bill.state === 'open' && (
+        <>
+          <fieldset className="grid grid-cols-4 gap-2">
+            <legend className="mb-1 font-semibold">{x.t('pay.tip')}</legend>
+            {TIPS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={tip === value}
+                onClick={() => setTip(value)}
+                className={cx(
+                  'min-h-12 rounded-control border font-semibold',
+                  tip === value ? 'border-brand bg-brand text-on-brand' : 'border-line',
+                )}
+              >
+                {value === 0 ? x.t('pay.no_tip') : value / 100}
+              </button>
+            ))}
+          </fieldset>
+          <Button wide disabled={busy} onClick={pay}>
+            {x.t('pay.now', { amount: x.money(bill.openFils + tip) })}
+          </Button>
+        </>
+      )}
+      <Problem>{error ? problemText(x, error) : null}</Problem>
+      {bill.receiptToken && (
+        <a className="text-center font-semibold text-brand underline" href={`/receipt/${bill.receiptToken}`}>
+          {x.t('payment.receipt')}
+        </a>
+      )}
+    </div>
+  )
+}

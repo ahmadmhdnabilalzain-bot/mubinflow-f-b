@@ -16,6 +16,7 @@ import {
   SelectField,
   Table,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -32,6 +33,9 @@ export default function CompanyPage() {
       <div className="grid gap-8">
         <Card title={t('company.details')}>
           <CompanyForm />
+        </Card>
+        <Card title={t('security.title')}>
+          <Security />
         </Card>
         <section className="grid gap-3">
           <div className="flex items-center justify-between">
@@ -170,5 +174,27 @@ function CompanyForm() {
         )}
       </div>
     </form>
+  )
+}
+
+function Security() {
+  const t = useT('identity')
+  const errorText = useErrorText('identity')
+  const { me } = useSession()
+  const save = useAction(identityApi.saveSecurity, { refreshes: [identityApi.me] })
+  return (
+    <div className="grid gap-2">
+      <Toggle
+        label={t('security.two_step')}
+        hint={t('security.two_step_hint')}
+        checked={me.company.twoStepRequired}
+        onChange={(twoStepRequired) => save.mutate({ body: { twoStepRequired } })}
+      />
+      {save.error && (
+        <p role="alert" className="text-danger">
+          {errorText(save.error)}
+        </p>
+      )}
+    </div>
   )
 }

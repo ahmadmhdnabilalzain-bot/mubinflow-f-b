@@ -1,23 +1,28 @@
 import type { Ctx } from './context.ts'
-import { withSystem } from './db.ts'
+import { type Tx, withSystem } from './db.ts'
 import type { Services } from './services.ts'
 
-/** True on a venue server that works together with a cloud. It is in charge of its own branch only. */
-export async function followsCloud(services: Services): Promise<boolean> {
+/**
+ * True on a venue server that works together with a cloud. It is in charge of its own branch only.
+ *
+ * Whoever already works in a transaction passes it. Asked on a second connection from inside one, as many requests at
+ * once as there are connections each waited for the next, and the server stood still until it was restarted.
+ */
+export async function followsCloud(services: Services, inside?: Tx): Promise<boolean> {
   if (services.config.nodeKind !== 'venue') return false
-  const cloud = await withSystem(services.side, (tx) =>
+  const find = (tx: Tx) =>
     tx
       .selectFrom('platform.syncPeer')
       .select('id')
       .where('kind', '=', 'cloud')
       .where('revokedAt', 'is', null)
-      .executeTakeFirst(),
-  )
-  return cloud !== undefined
+      .executeTakeFirst()
+  return (inside ? await find(inside) : await withSystem(services.side, find)) !== undefined
 }
 
 /** For figures of the whole company that must be worked out in one place: the cloud, or a venue on its own. */
-export const runsCompanyWork = async (ctx: Ctx): Promise<boolean> => !(await followsCloud(ctx.services))
+export const runsCompanyWork = async (ctx: Ctx): Promise<boolean> =>
+  !(await followsCloud(ctx.services, ctx.tx))
 
 /** Whether this server, and not another one, does the work of a branch. */
 export const isInCharge = (
@@ -33,7 +38,7 @@ export async function runsThisBranch(ctx: Ctx): Promise<boolean> {
     .select(['runMode', 'nodeId'])
     .where('id', '=', ctx.branch)
     .executeTakeFirst()
-  return branch !== undefined && isInCharge(branch, ctx.services, await followsCloud(ctx.services))
+  return branch !== undefined && isInCharge(branch, ctx.services, await followsCloud(ctx.services, ctx.tx))
 }
 
 /**
@@ -41,7 +46,7 @@ export async function runsThisBranch(ctx: Ctx): Promise<boolean> {
  * only the server in charge of a branch may change that branch's records.
  */
 export async function branchesRunHere(ctx: Ctx): Promise<string[]> {
-  const linked = await followsCloud(ctx.services)
+  const linked = await followsCloud(ctx.services, ctx.tx)
   const branches = await ctx.tx
     .selectFrom('identity.branch')
     .select(['id', 'runMode', 'nodeId'])

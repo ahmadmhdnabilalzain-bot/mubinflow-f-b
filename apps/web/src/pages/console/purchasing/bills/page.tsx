@@ -2,6 +2,7 @@ import { type BillDetail, purchasingApi, type SupplierBill } from '@mubinflow/co
 import { localDate } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
 import { BillForm } from '@/features/purchasing/bill-form'
@@ -34,6 +35,13 @@ export default function BillsPage() {
   const format = useFormat()
   const { can } = useSession()
   const bills = useApi(purchasingApi.bills, { live: ['purchasing'] })
+  const [search, setSearch] = useSearchParams()
+  // Opened from a received e-invoice.
+  const einvoiceId = search.get('einvoice')
+  const draft = useApi(purchasingApi.einvoiceDraft, {
+    params: { id: einvoiceId ?? '' },
+    enabled: einvoiceId !== null,
+  })
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   return (
@@ -115,6 +123,16 @@ export default function BillsPage() {
       {adding && (
         <Dialog open onClose={() => setAdding(false)} kind="panel" title={t('bills.add')}>
           <BillForm onSaved={() => setAdding(false)} />
+        </Dialog>
+      )}
+      {draft.data && (
+        <Dialog
+          open
+          onClose={() => setSearch({}, { replace: true })}
+          kind="panel"
+          title={t('bills.from_einvoice_title')}
+        >
+          <BillForm einvoice={draft.data} onSaved={() => setSearch({}, { replace: true })} />
         </Dialog>
       )}
       {open && <OneBill id={open} onClose={() => setOpen(null)} />}

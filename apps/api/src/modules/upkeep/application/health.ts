@@ -64,7 +64,7 @@ async function ownChecks(ctx: Ctx): Promise<HealthCheck[]> {
       certificateCheck(runs.certificate, ctx.now),
     )
   }
-  if (isVenue) checks.push(cloudCheck(await venueLink(ctx.services), ctx.now))
+  if (isVenue) checks.push(cloudCheck(await venueLink(ctx.services, ctx), ctx.now))
   for (const extra of extraChecks()) checks.push(...(await extra(ctx)))
   return checks.filter((c) => c !== null)
 }
