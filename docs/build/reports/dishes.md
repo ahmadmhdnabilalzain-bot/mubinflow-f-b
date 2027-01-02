@@ -75,3 +75,24 @@ Changed elsewhere: catalog (`addLibraryItem`, `libraryItems`, `lockMenus`, `list
 - The two browser tests above need their owners (identity, ordering) before this goes to `main`.
 - `e2e/setup.spec.ts` "a new café" failed now and then in one run because a toast and its screen-reader copy both match "Sara was added.".
 - Allow `api.openverse.org` and the hosts its results point to (often `live.staticflickr.com` and `upload.wikimedia.org`), run the script, and look at every picture before committing it.
+
+## 8. Follow-on: kitchen package (7.6.9 to 7.6.11)
+
+Recipe cards, dishes timed to end together, and bag checks with labels. Each is off until switched on under Settings, Order rules; the demo restaurant has them on. Described in `docs/modules/ordering.md`. Migrations `1230`, `1231`.
+
+Run on `ebee3e42` (`claude/stage-4` up to `9196f05d` merged in), all green:
+
+```
+$ pnpm lint, pnpm typecheck      (clean)
+$ pnpm db:types && git status    (no diff)
+$ npx vitest run
+ Test Files  262 passed (262)
+      Tests  2333 passed (2333)
+$ pnpm build                     (ok)
+$ pnpm e2e --trace off
+  203 passed (11.7m)
+$ bash deploy/test.sh mubinflow:test
+All good
+```
+
+Not done: no label printer was tried; timing lines up one ticket, not two stations; the cloud kitchen pack keeps its own packing screen.
