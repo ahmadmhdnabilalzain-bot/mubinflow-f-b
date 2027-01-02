@@ -169,6 +169,7 @@
   "import.bad_trn": "Row {row}: the tax number must be 15 digits.",
   "import.bad_email": "Row {row}: the email is not readable.",
   "import.done": "{created} added, {updated} updated.",
+  "errors.price_needed": "Enter the price of each thing that arrived.",
   "errors.already_billed": "This delivery is already on another bill.",
   "errors.bill_duplicate": "This supplier bill number has already been entered.",
   "errors.credit_duplicate": "This credit note has already been entered.",

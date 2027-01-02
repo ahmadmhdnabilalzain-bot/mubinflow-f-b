@@ -169,6 +169,7 @@
   "import.bad_trn": "الصف {row}: الرقم الضريبي يجب أن يكون 15 رقماً.",
   "import.bad_email": "الصف {row}: البريد الإلكتروني غير صحيح.",
   "import.done": "أضيف {created} وحُدّث {updated}.",
+  "errors.price_needed": "أدخل سعر كل صنف وصل.",
   "errors.already_billed": "هذا التوريد مسجل في فاتورة أخرى.",
   "errors.bill_duplicate": "سبق إدخال رقم الفاتورة هذا لهذا المورد.",
   "errors.credit_duplicate": "سبق إدخال هذا الإشعار الدائن.",

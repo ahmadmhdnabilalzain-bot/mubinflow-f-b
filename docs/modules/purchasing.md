@@ -23,6 +23,10 @@
 - The ledger says what was paid (`ledger.supplier_paid`). A negative amount, such as a bounced cheque, reopens the bill.
 - Supplier licences that run out within a month are announced.
 
+Whoever may receive but not buy, such as a cook, sees no price on the receiving screen (`/purchasing/receiving`).
+Their delivery is valued at what was ordered, else the supplier's price, else what it last cost; the bill puts it
+right. A price their screen sends is not taken.
+
 ## With a server in the venue
 
 - Ordering, receiving and bills work at the venue without a connection. An order sent at the venue leaves when the cloud has it.
