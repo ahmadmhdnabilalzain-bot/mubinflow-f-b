@@ -971,6 +971,7 @@ export async function giveAdvance(ctx: Ctx, input: AdvanceInput) {
     staffId: staff.id,
     amountFils: input.amountFils,
     paidOn: input.paidOn,
+    branchId: staff.homeBranchId,
   })
   await ctx.audit('people.advance_paid', {
     entity: 'staff',

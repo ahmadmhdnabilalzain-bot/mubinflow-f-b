@@ -22,7 +22,7 @@ export type GuestMode = z.infer<typeof GuestMode>
 /** The extra check before a phone may order: none, staff open the table first, or today's code. */
 export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 
-export const GuestTableCheck = z.enum(['none', 'staff_opens', 'daily_code'])
+export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
 export const GuestSettings = z.object({
@@ -44,6 +44,15 @@ export const GuestSettings = z.object({
    * the usual choice.
    */
   reviewFor: z.enum(['everyone', 'happy']).default('everyone'),
+  /**
+   * The venue's own computer on its Wi-Fi, such as http://192.168.1.10. Cards then carry a second code for a guest
+   * who has the Wi-Fi and no internet. Plain http is usual inside a venue.
+   */
+  venueUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(200)
+    .nullable()
+    .default(null),
 })
 export type GuestSettings = z.infer<typeof GuestSettings>
 
@@ -399,18 +408,27 @@ export const GuestFulfilment = z.object({
 })
 export type GuestFulfilment = z.input<typeof GuestFulfilment>
 
-export const GuestOrderSend = z.object({
-  lines: z.array(GuestLineInput).min(1).max(30),
-  note: ShortText(300).optional(),
-  /** What the others at the table see next to these dishes, and what staff call out. */
-  name: ShortText(30).optional(),
-  /** Online shop only. */
-  fulfilment: GuestFulfilment.optional(),
-  /** The code from a slip that came with an earlier order. Online shop only. */
-  offerCode: z.string().trim().max(20).optional(),
-  /** The total the guest saw. Refused when prices changed in between. */
-  expectedFils: z.int().min(0).optional(),
-})
+export const GuestOrderSend = z
+  .object({
+    lines: z.array(GuestLineInput).min(1).max(30),
+    /** What the person ordering is allergic to. It goes to the kitchen like a waiter's entry. */
+    allergies: z.array(Allergen).max(14).optional(),
+    /** They agreed that we use this. Health data is not taken without it. */
+    allergyConsent: z.literal(true).optional(),
+    note: ShortText(300).optional(),
+    /** What the others at the table see next to these dishes, and what staff call out. */
+    name: ShortText(30).optional(),
+    /** Online shop only. */
+    fulfilment: GuestFulfilment.optional(),
+    /** The code from a slip that came with an earlier order. Online shop only. */
+    offerCode: z.string().trim().max(20).optional(),
+    /** The total the guest saw. Refused when prices changed in between. */
+    expectedFils: z.int().min(0).optional(),
+  })
+  .refine((o) => !o.allergies?.length || o.allergyConsent === true, {
+    message: 'consent_needed',
+    path: ['allergyConsent'],
+  })
 export type GuestOrderSend = z.input<typeof GuestOrderSend>
 
 export const GuestSent = z.object({

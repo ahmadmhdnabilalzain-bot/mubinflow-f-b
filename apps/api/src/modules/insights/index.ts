@@ -17,6 +17,7 @@ export const insightsModule: AppModule = {
     on('stock.sale_costed', 'insights.sale_cost', h.onSaleCost),
     on('stock.value_changed', 'insights.stock_value', h.onStockValue),
     on('payments.refunded', 'insights.refund', h.onRefunded),
+    on('payments.captured', 'insights.added_tip', h.onCaptured),
     on('ordering.line_voided', 'insights.void', signals.noteVoid),
     on('ordering.bill_printed', 'insights.bill_print', signals.noteBillPrint),
     on('ordering.discount_given', 'insights.discount', signals.noteDiscount),

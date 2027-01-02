@@ -157,8 +157,8 @@
   "einvoice.tab_sent": "Sent",
   "einvoice.tab_incoming": "From suppliers",
   "einvoice.dates": "Your dates",
-  "einvoice.group_large": "Your sales of the last 12 months are {sales}, which puts you in the first group.",
-  "einvoice.group_others": "Your sales of the last 12 months are {sales}, which puts you in the second group.",
+  "einvoice.group_large": "Your sales of the last 12 months, before VAT and charges, are {sales}, which puts you in the first group.",
+  "einvoice.group_others": "Your sales of the last 12 months, before VAT and charges, are {sales}, which puts you in the second group.",
   "einvoice.appoint_by": "Appoint a provider by",
   "einvoice.live_by": "Send e-invoices from",
   "einvoice.checklist": "What must be in place",
@@ -256,6 +256,7 @@
   "doc.method_deposit": "Deposit",
   "doc.method_house_account": "On account",
   "doc.method_room_charge": "Room charge",
+  "doc.method_owner": "Owner’s account",
   "doc.method_staff_meal": "Staff meal",
   "doc.method_bank_transfer": "Bank transfer",
   "doc.method_other": "Other",
@@ -342,5 +343,11 @@
   "errors.vat_paid_already": "The payment of this return is already recorded.",
   "errors.future_date": "The date is in the future.",
   "errors.period_closed": "The books are closed for this date.",
-  "refund.done_owed": "Credit note {number} issued. {amount} is still to be given back: see Money, Payments."
+  "refund.done_owed": "Credit note {number} issued. {amount} is still to be given back: see Money, Payments.",
+  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of changing the bill.",
+  "vat.filed_every": "VAT is filed",
+  "vat.every_month": "Every month",
+  "vat.every_quarter3": "Every 3 months, from March",
+  "vat.every_quarter2": "Every 3 months, from February",
+  "vat.every_quarter1": "Every 3 months, from January"
 }

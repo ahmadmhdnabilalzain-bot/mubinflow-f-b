@@ -309,6 +309,8 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     lines: check.lines,
     totals: check.totals,
     paidFils: check.paidFils,
+    // Filled in by the route, which knows whether the venue takes payments online.
+    payUrl: null,
   }
 }
 

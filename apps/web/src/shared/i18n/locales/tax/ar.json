@@ -157,8 +157,8 @@
   "einvoice.tab_sent": "المرسلة",
   "einvoice.tab_incoming": "من الموردين",
   "einvoice.dates": "مواعيدك",
-  "einvoice.group_large": "مبيعاتك خلال آخر 12 شهراً {sales}، وهذا يضعك في المجموعة الأولى.",
-  "einvoice.group_others": "مبيعاتك خلال آخر 12 شهراً {sales}، وهذا يضعك في المجموعة الثانية.",
+  "einvoice.group_large": "مبيعاتك خلال آخر 12 شهراً، قبل الضريبة والرسوم، {sales}، وهذا يضعك في المجموعة الأولى.",
+  "einvoice.group_others": "مبيعاتك خلال آخر 12 شهراً، قبل الضريبة والرسوم، {sales}، وهذا يضعك في المجموعة الثانية.",
   "einvoice.appoint_by": "تعيين مزود الخدمة قبل",
   "einvoice.live_by": "بدء الإرسال الإلكتروني",
   "einvoice.checklist": "ما يجب توفره",
@@ -256,6 +256,7 @@
   "doc.method_deposit": "عربون",
   "doc.method_house_account": "على الحساب",
   "doc.method_room_charge": "على الغرفة",
+  "doc.method_owner": "حساب المالك",
   "doc.method_staff_meal": "وجبة موظف",
   "doc.method_bank_transfer": "تحويل بنكي",
   "doc.method_other": "أخرى",
@@ -342,5 +343,11 @@
   "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار.",
   "errors.future_date": "التاريخ في المستقبل.",
   "errors.period_closed": "الدفاتر مقفلة لهذا التاريخ.",
-  "refund.done_owed": "صدر الإشعار الدائن {number}. ما زال يجب رد {amount}: انظر المالية، المدفوعات."
+  "refund.done_owed": "صدر الإشعار الدائن {number}. ما زال يجب رد {amount}: انظر المالية، المدفوعات.",
+  "errors.walked_out_bill": "غادر هذا الضيف دون أن يدفع. سوِّ الدين بدلًا من تعديل الفاتورة.",
+  "vat.filed_every": "يُقدَّم الإقرار",
+  "vat.every_month": "كل شهر",
+  "vat.every_quarter3": "كل 3 أشهر ابتداءً من مارس",
+  "vat.every_quarter2": "كل 3 أشهر ابتداءً من فبراير",
+  "vat.every_quarter1": "كل 3 أشهر ابتداءً من يناير"
 }

@@ -32,7 +32,7 @@ import {
 import { AreaShape } from './area-shape.tsx'
 
 const MODES: GuestMode[] = ['look', 'order', 'pay', 'pay_only']
-const CHECKS: GuestTableCheck[] = ['none', 'staff_opens', 'daily_code']
+const CHECKS: GuestTableCheck[] = ['none', 'first_order', 'staff_opens', 'daily_code']
 
 export default function GuestOrderingPage() {
   const t = useT('ordering')
@@ -127,6 +127,14 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           label={t('guests.kiosk_pay_first')}
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
+        />
+        <TextField
+          label={t('guests.venue_url')}
+          hint={t('guests.venue_url_hint')}
+          type="url"
+          dir="ltr"
+          value={form.venueUrl ?? ''}
+          onChange={(e) => setForm({ ...form, venueUrl: e.target.value.trim() || null })}
         />
         <TextField
           label={t('guests.review_url')}

@@ -135,7 +135,7 @@ export async function changeSubscription(
   if (row.status === 'paused' && action !== 'pause') {
     const end = addDays(today, row.daysLeft ?? 0)
     await set({ status: 'active', periodStart: today, periodEnd: end, daysLeft: null })
-    await setValueTerms(ctx, row.accountId, { held: false, expiresOn: end })
+    await setValueTerms(ctx, row.accountId, { paused: false, expiresOn: end })
   }
   if (action === 'pause' && row.status === 'active') {
     if (row.periodEnd < today) throw conflict('subscription_lapsed', 'This month is over: renew it first')
@@ -143,7 +143,7 @@ export async function changeSubscription(
     const from = laterDay(row.periodStart, today)
     await set({ status: 'paused', daysLeft: daysBetween(from, row.periodEnd) })
     // No day of it runs out while it waits.
-    await setValueTerms(ctx, row.accountId, { held: true, expiresOn: null })
+    await setValueTerms(ctx, row.accountId, { paused: true, expiresOn: null })
   }
   if (action === 'end') await set({ status: 'ended' })
   await ctx.audit(`guests.subscription_${action}`, { entity: 'subscription', entityId: id })

@@ -1,4 +1,11 @@
-import type { GuestItem, GuestMenu, GuestShopInfo, GuestState, GuestVisit } from '@mubinflow/contracts'
+import type {
+  Allergen,
+  GuestItem,
+  GuestMenu,
+  GuestShopInfo,
+  GuestState,
+  GuestVisit,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
@@ -14,6 +21,7 @@ import { fixedWords } from './fixed-words.ts'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
+import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
@@ -285,9 +293,14 @@ function Visit({
     null,
   )
   useEffect(() => sessionStorage.setItem(saved, JSON.stringify(cart)), [saved, cart])
+  // What they told for this visit. Gone with the tab, and at a kiosk with the next person.
+  const told = `mf.guest.allergies:${location.pathname}`
+  const [mine, setMine] = useState<Allergen[]>(() => JSON.parse(sessionStorage.getItem(told) ?? '[]'))
+  useEffect(() => sessionStorage.setItem(told, JSON.stringify(mine)), [told, mine])
 
   const reset = useCallback(() => {
     setCart([])
+    setMine([])
     setSent(null)
     setSheet(null)
     setPicked(null)
@@ -399,6 +412,7 @@ function Visit({
         />
       )}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
+      {canOrder && <MyAllergies mine={mine} onChange={setMine} />}
 
       {canOrder && tab === 'menu' && state.known && (
         <Usual
@@ -447,7 +461,7 @@ function Visit({
         <ItemSheet
           menu={menu}
           item={picked}
-          allergies={state.known?.allergies ?? []}
+          allergies={[...new Set([...(state.known?.allergies ?? []), ...mine])]}
           canOrder={canOrder}
           onClose={() => setPicked(null)}
           onAdd={(input) => {
@@ -464,6 +478,7 @@ function Visit({
           state={state}
           shop={shop}
           kiosk={kiosk}
+          allergies={mine}
           onChange={(next) => {
             setCart(next)
             if (next.length === 0) setSheet(null)

@@ -1,4 +1,11 @@
-import { ledgerApi, taxApi, type VatBox, type VatDocument, type VatReturn } from '@mubinflow/contracts'
+import {
+  ledgerApi,
+  taxApi,
+  type VatBox,
+  type VatDocument,
+  type VatPeriod,
+  type VatReturn,
+} from '@mubinflow/contracts'
 import { type Fils, localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useHasFeature } from '@/entities/account'
@@ -18,25 +25,35 @@ import {
   PageHeader,
   PrintButton,
   QueryView,
+  SelectField,
   Stat,
   Table,
   TextField,
   useErrorText,
   useToast,
 } from '@/shared/ui'
-
-/** The last calendar quarter that is over. The dates can be changed to match the certificate. */
-function lastQuarter(today: string) {
-  const year = Number(today.slice(0, 4))
-  const quarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3)
-  const start = new Date(Date.UTC(year, quarter * 3 - 3, 1))
-  const end = new Date(Date.UTC(year, quarter * 3, 0))
-  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) }
-}
+import { PaperHead } from '@/widgets/paper-head'
 
 export default function VatPage() {
   const t = useT('tax')
-  const [period, setPeriod] = useState(() => lastQuarter(localDate(new Date())))
+  const due = useApi(taxApi.vatPeriod, { live: ['tax'] })
+  return (
+    <>
+      <PageHeader title={t('vat.title')} intro={t('vat.intro')} actions={<PrintButton />} />
+      <QueryView query={due}>
+        {(filing) => <Period key={`${filing.from}:${filing.to}`} filing={filing} />}
+      </QueryView>
+    </>
+  )
+}
+
+/** Opens on the period waiting to be filed. The dates can be changed to match the certificate. */
+function Period({ filing }: { filing: VatPeriod }) {
+  const t = useT('tax')
+  const { can } = useSession()
+  const toast = useToast()
+  const errorText = useErrorText('tax')
+  const [period, setPeriod] = useState({ from: filing.from, to: filing.to })
   const [entityId, setEntityId] = useState('')
   const { several, entities } = useLegalEntities()
   const chosen = entityId || entities[0]?.id
@@ -45,10 +62,35 @@ export default function VatPage() {
     live: ['tax'],
     keepPrevious: true,
   })
+  const save = useAction(taxApi.saveVatPeriod, {
+    refreshes: [taxApi.vatPeriod],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const change = (next: Partial<VatPeriod>) =>
+    save.mutate(
+      { body: { months: filing.months, firstMonth: filing.firstMonth, ...next } },
+      { onError: (err) => toast('error', errorText(err)) },
+    )
   return (
     <>
-      <PageHeader title={t('vat.title')} intro={t('vat.intro')} actions={<PrintButton />} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:w-1/2" data-no-print>
+        {can('tax.file_returns') && (
+          <SelectField
+            label={t('vat.filed_every')}
+            value={filing.months === 1 ? 'month' : `quarter${filing.firstMonth}`}
+            onChange={(e) =>
+              change(
+                e.target.value === 'month'
+                  ? { months: 1 }
+                  : { months: 3, firstMonth: Number(e.target.value.slice(-1)) },
+              )
+            }
+            options={['month', 'quarter1', 'quarter2', 'quarter3'].map((v) => ({
+              value: v,
+              label: t(`vat.every_${v}` as 'vat.every_month'),
+            }))}
+          />
+        )}
         <TextField
           label={t('from')}
           type="date"
@@ -217,6 +259,7 @@ function Return({ data }: { data: VatReturn }) {
   const shown = data.documents.filter((d) => d.box === box)
   return (
     <>
+      <PaperHead business={data.business} period={data} />
       {data.business && (
         <p className="mb-3 font-semibold">
           {data.business.grouped

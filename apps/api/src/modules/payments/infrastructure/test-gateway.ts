@@ -27,7 +27,7 @@ export function testWebhook(secret: string, news: { ref: string; state: string; 
  * Stands in for a payment company so that everything can be tried without one: its payment page asks Pay or Decline.
  * What a real company would remember is kept in payments.test_session. No money ever moves.
  */
-export function testGateway(ctx: Ctx, payAddress: (ref: string) => string): PaymentGateway {
+export function testGateway(ctx: Ctx, payAddress: (ref: string) => string, secret = ''): PaymentGateway {
   const find = (ref: string) =>
     ctx.tx
       .selectFrom('payments.testSession')
@@ -35,7 +35,7 @@ export function testGateway(ctx: Ctx, payAddress: (ref: string) => string): Paym
       .where('id', '=', ref)
       .executeTakeFirstOrThrow()
   return {
-    name: 'test',
+    async check() {},
     async createPayment(input) {
       await ctx.tx
         .insertInto('payments.testSession')
@@ -70,7 +70,8 @@ export function testGateway(ctx: Ctx, payAddress: (ref: string) => string): Paym
       if (row.state === 'refuses') throw new GatewayRefused('The test gateway was told to refuse')
       return { state: 'done', ref: `test-${refundId}` }
     },
-    readWebhook(rawBody, headers, secret) {
+    readCallback({ rawBody, headers }) {
+      if (!secret) throw new BadSignature()
       const signature = headers[TEST_SIGNATURE_HEADER]
       if (typeof signature !== 'string' || !sameSignature(signature, hmacHex(secret, rawBody))) {
         throw new BadSignature()

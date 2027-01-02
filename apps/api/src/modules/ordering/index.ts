@@ -1,4 +1,5 @@
 // Keeps promotion discounts in step with what is on each order.
+import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import {
@@ -14,7 +15,7 @@ import { releaseDueTickets } from './application/kitchen.ts'
 import { issueOffer, releaseOffer } from './application/offers.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
-import { onSubstitutesChanged } from './application/substitutes.ts'
+import { onAllergensChanged, onSubstitutesChanged } from './application/substitutes.ts'
 import { alertWaitingTables } from './application/waiting.ts'
 import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
@@ -99,6 +100,12 @@ export const orderingModule: AppModule = {
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
     on('reservations.noted', 'ordering.note_booking', noteBooking),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
+    on('catalog.allergens_changed', 'ordering.menu_allergens', (ctx, e) =>
+      onAllergensChanged(ctx, e.itemIds),
+    ),
+    on('sync.rows_arrived', 'ordering.menu_allergens_arrived', (ctx, { table, ids }) =>
+      table === 'catalog.item' ? onAllergensChanged(ctx, ids) : Promise.resolve(),
+    ),
     on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
       onSubstitutesChanged(ctx, e),
     ),
@@ -107,6 +114,12 @@ export const orderingModule: AppModule = {
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
   ],
   schedules: [
+    {
+      name: 'ordering.forget_stated_allergies',
+      every: { minutes: 60 },
+      each: 'branch',
+      run: forgetStatedAllergies,
+    },
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
     // Training shifts that ran out leave their orders behind.

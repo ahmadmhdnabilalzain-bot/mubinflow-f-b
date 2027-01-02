@@ -25,6 +25,8 @@ const device = (more: Partial<PeripheralInput>): PeripheralInput => ({
   spareId: null,
   tillId: null,
   provider: null,
+  fields: {},
+  testMode: false,
   routes: [],
   ...more,
 })

@@ -11,6 +11,8 @@ import { channelsWebhooks } from './http/webhooks.ts'
 
 addHealthCheck((ctx) => deliveryHealth(ctx, async () => !(await venueLink(ctx.services, ctx)).online))
 
+export { listApps } from './application/setup.ts'
+
 export const channelsModule: AppModule = {
   name: 'channels',
   routes: channelsRoutes,

@@ -35,7 +35,8 @@ function byMethod(list: Taken[]) {
     const mine = list.filter((p) => p.method === method)
     return {
       method: method as PaymentMethod,
-      count: mine.length,
+      // A tip added later is no second payment.
+      count: mine.filter((p) => p.amountFils > 0).length,
       amountFils: sum(mine, (p) => p.amountFils),
       tipFils: sum(mine, (p) => p.tipFils),
     }
