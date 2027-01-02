@@ -27,7 +27,8 @@ export function Arrivals({
     seen.current = new Set(now.map((i) => i.id))
   }, [key])
   return (
-    <p role="status" className="sr-only" data-testid="arrivals">
+    // A live region without the "status" role: screens keep that one for what answers a person's own action.
+    <p aria-live="polite" aria-atomic="true" className="sr-only" data-testid="arrivals">
       {text}
     </p>
   )
