@@ -507,5 +507,6 @@
   "audit.courier_refused": "A courier did not take an order",
   "audit.courier_rule_saved": "Changed which courier is called first",
   "errors.courier_nobody": "No courier took the order at this price. Ask again or use a driver",
-  "errors.courier_booked_already": "A rider is booked for this order already"
+  "errors.courier_booked_already": "A rider is booked for this order already",
+  "errors.driver_vehicle_permit": "The vehicle of this driver has no food transport permit in date. Record it under Licences and permits"
 }

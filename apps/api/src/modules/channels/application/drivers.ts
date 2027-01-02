@@ -23,6 +23,7 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { vehiclePermitCheck } from '../../compliance/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { sendTrackingLink } from '../../inbox/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
@@ -57,6 +58,7 @@ const expiresOf = (row: DriverRow) => row.expires as Partial<Record<DriverDocume
 async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[]): Promise<Driver[]> {
   const day = localDate(ctx.now)
   const { permitNeeded } = await driverRules(ctx)
+  const unpermitted = await vehiclePermitCheck(ctx)
   const floats = await ctx.tx
     .selectFrom('channels.driverFloat')
     .select(['driverId', (eb) => eb.fn.sum<string>('amountFils').as('fils')])
@@ -78,7 +80,8 @@ async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[
     expires: expiresOf(row),
     active: row.active,
     ...documentState(expiresOf(row), day),
-    blocked: dispatchBlock(expiresOf(row), day, permitNeeded),
+    blocked:
+      dispatchBlock(expiresOf(row), day, permitNeeded) ?? (unpermitted(row.plate) ? 'vehicle_permit' : null),
     openDeliveries: deliveries.filter(
       (d) => d.driverId === row.id && (d.state === 'assigned' || d.state === 'out'),
     ).length,
@@ -273,6 +276,11 @@ export async function assign(ctx: Ctx, orderId: string, driverId: string | null)
     }
     if (blocked) {
       throw invalid(`driver_${blocked}`, `${driver.name} has no rider permit that is in date`, {
+        name: driver.name,
+      })
+    }
+    if ((await vehiclePermitCheck(ctx))(driver.plate)) {
+      throw invalid('driver_vehicle_permit', `The vehicle of ${driver.name} has no food transport permit`, {
         name: driver.name,
       })
     }

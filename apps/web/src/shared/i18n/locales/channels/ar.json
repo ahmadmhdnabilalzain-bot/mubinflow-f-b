@@ -508,5 +508,6 @@
   "audit.courier_refused": "لم تقبل شركة توصيل طلباً",
   "audit.courier_rule_saved": "غيّر أي شركة توصيل تُطلب أولاً",
   "errors.courier_nobody": "لم تقبل أي شركة الطلب بهذا السعر. أعيدوا المقارنة أو استعينوا بسائق",
-  "errors.courier_booked_already": "تم حجز سائق لهذا الطلب"
+  "errors.courier_booked_already": "تم حجز سائق لهذا الطلب",
+  "errors.driver_vehicle_permit": "لا يوجد تصريح ساري لنقل الأغذية لمركبة هذا السائق. سجله في التراخيص والتصاريح"
 }

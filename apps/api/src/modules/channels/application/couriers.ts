@@ -24,6 +24,7 @@ import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { vehiclePermitCheck } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { expectedCost } from '../../stock/index.ts'
@@ -464,7 +465,7 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
 async function driverFree(ctx: Ctx): Promise<boolean> {
   const drivers = await ctx.tx
     .selectFrom('channels.driver')
-    .select(['id', 'expires', 'middayConsentOn'])
+    .select(['id', 'expires', 'plate', 'middayConsentOn'])
     .where('branchId', '=', ctx.branch)
     .where('active', '=', true)
     .execute()
@@ -483,12 +484,14 @@ async function driverFree(ctx: Ctx): Promise<boolean> {
     .execute()
   const atWork = new Set(duty.filter((d) => d.endedAt === null).map((d) => d.driverId))
   const { permitNeeded, middayBan } = await driverRules(ctx)
+  const unpermitted = await vehiclePermitCheck(ctx)
   return drivers.some(
     (d) =>
       (duty.length === 0 || atWork.has(d.id)) &&
       !busy.some((b) => b.driverId === d.id) &&
       // Somebody who may not be sent out is not a free driver: a courier is called instead.
       dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null &&
+      !unpermitted(d.plate) &&
       !middayBlocked(ctx.now, d.middayConsentOn, middayBan),
   )
 }

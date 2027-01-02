@@ -444,7 +444,9 @@ export const Driver = z.object({
   expired: z.array(DriverDocument),
   expiringSoon: z.array(DriverDocument),
   /** Why no order may be given to this driver. */
-  blocked: z.enum(['licence', 'registration', 'permit_missing', 'permit_expired']).nullable(),
+  blocked: z
+    .enum(['licence', 'registration', 'permit_missing', 'permit_expired', 'vehicle_permit'])
+    .nullable(),
   /** Deliveries under way. */
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
