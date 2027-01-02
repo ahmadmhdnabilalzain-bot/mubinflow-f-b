@@ -105,7 +105,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | idea |
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
 | E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
-| E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
+| E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | building (pay-venue): till and guest's phone built and tried in the browser, not yet on main |
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | done (claude/x-kitchen): children's dishes fired first, picture menu on the guest's phone; not yet on main |
 | E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |

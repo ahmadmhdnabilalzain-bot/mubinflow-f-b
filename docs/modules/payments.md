@@ -161,3 +161,17 @@ that the booking still stands: money for a cancelled booking is settled by reser
 
 **A payment's number survives a reload.** The till keeps it on the device from the moment a payment is sent until
 the server answers or the bill shows the money, so a reload and a second press take nothing twice.
+
+## Fair split (E45)
+
+Who is at the table and who had what is kept beside a bill (`ordering.fair_split`). The rule is `fairShares` in
+`packages/core`: drinks go over the drinkers, a dish over those named for it or every adult, children pay nothing, and
+what is still open adds up to the fil whatever was paid before. Nothing on the bill moves: each person pays a part of
+it, on the till or from the bill's code, and whose a payment is (`ordering.fair_payment`) is written before the money,
+so a lost answer loses nothing. Money taken without naming a person counts for the table.
+
+## Deposits
+
+A bill is offered its own party's deposits only; anybody else's is found by name and asked about. What a paid bill
+did not need stays on the till's header and in the deposit list until it is given back, and the guest's booking page
+says what was used and what comes back.

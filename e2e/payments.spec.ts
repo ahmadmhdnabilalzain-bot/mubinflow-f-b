@@ -1607,3 +1607,65 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByText(say('list.total')).locator('..')).toContainText('400.00')
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a fair split: one share at the till, the other from a phone, to the fil (${lang})`, async ({
+    page,
+    browser,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    const branchId = company.branchId
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita, menu.items.mojito])
+    const checkId = order.checks[0]?.id ?? ''
+    await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' }, branchId })
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const words = (name: string) =>
+      JSON.parse(readFileSync(`apps/web/src/shared/i18n/locales/${name}/${lang}.json`, 'utf8')) as Record<
+        string,
+        string
+      >
+    const till = words('payments')
+    const guest = words('guest')
+    const say = (key: string) => till[key] as string
+    const person = (n: number) => say('fair.person').replace('{number}', String(n))
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    await button(page, say('fair.open')).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: say('fair.confirm') }).click()
+    // The first one drinks: the mojito is theirs alone.
+    const first = dialog.getByRole('listitem', { name: person(1), exact: true })
+    await first.getByRole('button', { name: say('fair.drinks') }).click()
+    await expectGoodPage(page)
+    const take = first.getByRole('button', { name: new RegExp(say('fair.take').replace(' {amount}', '')) })
+    await expect(take).toBeEnabled()
+    await take.click()
+    await button(page, say('pay.exact')).click()
+    await expect(page.getByTestId('open')).toBeVisible()
+
+    const { url } = await api(page.request, orderingApi.payQr, { params: { id: checkId }, branchId })
+    const context = await browser.newContext({ viewport: PHONE })
+    const phone = await context.newPage()
+    if (lang === 'ar') await useArabic(phone)
+    await phone.goto(new URL(url ?? '').pathname)
+    await phone.getByRole('button', { name: guest['fair.open'] as string }).click()
+    const sheet = phone.getByRole('dialog')
+    const second = sheet.getByRole('listitem', { name: person(2), exact: true })
+    await expect(sheet.getByRole('listitem', { name: person(1), exact: true })).toContainText(
+      (guest['fair.paid'] as string).replace(' {amount}', ''),
+    )
+    await expectGoodPage(phone)
+    await second
+      .getByRole('button', { name: new RegExp((guest['fair.pay'] as string).replace(' {amount}', '')) })
+      .click()
+    await phone.locator('button[value="pay"]').click()
+    await context.close()
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: say('pay.paid') })).toBeVisible()
+  })
+}
