@@ -1,5 +1,20 @@
 # Report: dashboards, reports and alerts (`insights`)
 
+## Third round (planning ahead, on `claude/stage-4`)
+
+**What a user can now do** (Reports): see how much of each dish to expect on a day and why; get that day's prep list and missing shifts; try a supplier price, portion or menu price change; see why one branch sells less than another; approve suggested price rises and dishes to take off. The discounts report names who gave money away, and catering no longer counts its guests once per part invoice.
+
+**Not done**
+- 7.11.9 is marked partly: no money value per booking, and catering guests do not raise the rota (events have no time of day).
+- Branch causes leave out staff cost, waste and rent.
+- Suggested actions cover menu prices and dishes only.
+- The season is not counted until a venue has a year of sales.
+
+**Outside the module**
+- New exports: segments `eventDishes`, people `suggestedShifts`, stock `costsIf` and `dishCosts`.
+- segments `catering.ts`: guests are named on the first invoice of an event only.
+- `e2e/identity.spec.ts`: the two-step journey looks for the field's current label.
+
 ## Second round (alerts that reach people, scheduled reports, holiday comparison)
 
 **Branch:** `claude/insights`. Code ends at the commit before this report. Merged in: `claude/stage-3` (`17978dd`) and `claude/supply-rest` (`b77b285`), the latter because its mail sender had to move to a shared place.

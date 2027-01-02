@@ -368,6 +368,30 @@ export const BranchCauses = z.object({
 })
 export type BranchCauses = z.infer<typeof BranchCauses>
 
+export const SuggestedActions = z.object({
+  /** The past days the portions are counted over. */
+  days: z.int(),
+  /** False until enough days have traded. */
+  enough: z.boolean(),
+  needed: z.object({ days: z.int(), portions: z.int() }),
+  actions: z.array(
+    z.object({
+      kind: z.enum(['raise_price', 'take_off']),
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      priceFils: z.int(),
+      costFils: z.int(),
+      newPriceFils: z.int().nullable(),
+      /** Milli portions sold in the days. */
+      qty: z.int(),
+      /** What it is worth over the days, if guests keep ordering as they do. */
+      worthFils: z.int(),
+    }),
+  ),
+})
+export type SuggestedActions = z.infer<typeof SuggestedActions>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -455,6 +479,40 @@ export const insightsApi = {
     summary: 'Branches side by side, and why one does worse than the best',
     access: 'insights.view',
     response: BranchCauses,
+  }),
+  suggestedActions: endpoint({
+    method: 'GET',
+    path: '/insights/actions',
+    summary: 'What is worth changing, and what it would be worth. Changes nothing',
+    access: 'stock.view_cost',
+    response: SuggestedActions,
+  }),
+  raisePrice: endpoint({
+    method: 'POST',
+    path: '/insights/actions/raise-price',
+    summary: 'Approve a suggested price',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    body: z.object({ menuItemId: Id, priceFils: z.int().min(1) }),
+    response: Ok,
+  }),
+  takeOff: endpoint({
+    method: 'POST',
+    path: '/insights/actions/take-off',
+    summary: 'Approve taking a dish off the menu',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ menuItemId: Id }),
+    response: Ok,
+  }),
+  dismissAction: endpoint({
+    method: 'POST',
+    path: '/insights/actions/dismiss',
+    summary: 'Leave a suggestion for a month',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    body: z.object({ menuItemId: Id }),
+    response: Ok,
   }),
   summaries: endpoint({
     method: 'GET',

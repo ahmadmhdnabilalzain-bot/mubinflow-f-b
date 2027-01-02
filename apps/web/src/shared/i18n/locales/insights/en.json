@@ -380,5 +380,22 @@
   "branches.cause_bill": "Smaller bills: {amount} a day.",
   "branches.cause_food_cost": "Dearer ingredients for the same sales: {amount} a day.",
   "branches.cause_discounts": "More given away in discounts: {amount} a day.",
-  "branches.cause_voids": "More items cancelled: {amount} a day."
+  "branches.cause_voids": "More items cancelled: {amount} a day.",
+  "report.actions": "Suggested actions",
+  "about.actions": "Changes worth making, and what each is worth. Nothing changes until you approve it.",
+  "actions.basis": "Based on the last {days} days of sales and today’s recipe costs, and on guests ordering as before.",
+  "actions.needs": "Suggestions need {count} trading days first.",
+  "actions.none": "Nothing to suggest",
+  "actions.none_body": "Dishes with a recipe and at least {count} portions sold are near their target.",
+  "actions.raise": "Raise the price from {from} to {to}. Its ingredients cost {cost}.",
+  "actions.take_off": "Take it off the menu. It sells at {price} and its ingredients cost {cost}.",
+  "actions.worth": "Worth about {amount} in four weeks",
+  "actions.sold": "{count} portions sold.",
+  "actions.approve_price": "Set the price to {price}",
+  "actions.approve_take_off": "Take off the menu",
+  "actions.not_now": "Not now",
+  "actions.done": "Done",
+  "errors.suggestion_changed": "The figures changed since you looked. Read the suggestion again.",
+  "audit.price_raised": "Suggested price approved",
+  "audit.dish_taken_off": "Dish taken off the menu on a suggestion"
 }

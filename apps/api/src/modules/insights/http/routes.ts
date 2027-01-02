@@ -11,6 +11,7 @@ import { prep } from '../application/prep.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
+import { dismiss, raisePrice, suggestedActions, takeOff } from '../application/suggestions.ts'
 import { summaries } from '../application/summary.ts'
 import { heartbeat } from '../application/watch.ts'
 import { whatIf } from '../application/what-if.ts'
@@ -25,6 +26,19 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
   implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
   implement(insightsApi.branchCauses, (ctx) => branchCauses(ctx))
+  implement(insightsApi.suggestedActions, (ctx) => suggestedActions(ctx))
+  implement(insightsApi.raisePrice, async (ctx, { body }) => {
+    await raisePrice(ctx, body)
+    return ok
+  })
+  implement(insightsApi.takeOff, async (ctx, { body }) => {
+    await takeOff(ctx, body.menuItemId)
+    return ok
+  })
+  implement(insightsApi.dismissAction, async (ctx, { body }) => {
+    await dismiss(ctx, body.menuItemId)
+    return ok
+  })
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)
     return summaries(
