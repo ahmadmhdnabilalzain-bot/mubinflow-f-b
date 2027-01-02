@@ -45,6 +45,13 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 - **VAT on delivery app commission**: picked up from `payments.settled` into the input VAT of the return.
 - **`docs/CHECKLIST.md`**: rows of 7.18 and the related ones, with the counts.
 
+## Added from the second audit
+
+- The invoice names the emirate ("Dubai / دبي"), on screen and on the receipt printer.
+- A credit note says "Difference", no longer "Difference refunded": the note does not know whether money moved.
+- What the hotel owes: its account is chosen on the room charges page; the statement has a month to pick, and the payment is recorded on the account.
+- Option names in Arabic on the invoice were fixed before the audit's commit was made current; `e2e/tax.spec.ts` checks it.
+
 ## 4. Not done
 
 | Item                                                        | Why                                                                                                                                                                                                                     |
@@ -60,6 +67,9 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 A try by a research helper to attach an outside GitHub repository with PINT AE examples (`vshapenko/pint-ae-dotnet`) was refused by the session's permission mode. It was not retried. Nothing from it was read beyond file names.
 
 ## 5. Changes outside my modules
+
+- `segments`: the hotel setting has an optional account; `POST /segments/hotel/settings` takes either field alone.
+- `devices`: the receipt's words now include `common`.
 
 - `payments/application/pay.ts`: a bill on a house account calls `chargeHouseAccount` before the money is written. `TakePayment.accountId` now also names the house account.
 - `pages/pos/pay/page.tsx`: choose the account instead of typing its name, once accounts exist.

@@ -52,7 +52,11 @@ export function receiptRows(doc: ReceiptDocument, words: Words, link: string | n
     space,
     center(seller.legalName, { bold: true }),
     ...optional(seller.legalNameAr, center),
-    center([seller.branchName, seller.address, seller.emirate].filter(Boolean).join(', ')),
+    center(
+      [seller.branchName, seller.address, both(words, `emirate.${seller.emirate}`)]
+        .filter(Boolean)
+        .join(', '),
+    ),
     ...optional(seller.addressAr, center),
     ...optional(seller.phone, center),
     rule,
