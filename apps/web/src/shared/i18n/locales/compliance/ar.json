@@ -568,5 +568,12 @@
   "notice.received_warm": "توريد دافئ: {name} بحرارة {temp} °م",
   "notice.incident_reported": "حادث رقم {number}: {whatAr}",
   "notice.checks_missed": "فحوص سلامة فائتة: {count}",
-  "notice.violation_overdue": "مخالفة تجاوزت مهلتها: {text}"
+  "notice.violation_overdue": "مخالفة تجاوزت مهلتها: {text}",
+  "trace.no_recipe": "لا وصفة له، فلا يمكن استبعاده",
+  "trace.who_to_tell": "ضيوف يجب إبلاغهم",
+  "trace.known_only": "المعروف فقط من لهم ملف ضيف. من أكل هنا دون ملف يُبلَّغ بطريقة أخرى.",
+  "trace.nobody_known": "لم يُخدم في هذه الأيام أي ضيف له ملف.",
+  "trace.guest": "الضيف",
+  "trace.phone": "الهاتف",
+  "trace.last_on": "آخر زيارة"
 }

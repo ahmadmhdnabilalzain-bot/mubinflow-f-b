@@ -782,6 +782,18 @@ export interface ComplianceItemRecord {
   rowNode: string | null
 }
 
+export interface ComplianceOrderGuest {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  guestId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceProfile {
   id: string
   companyId: string
@@ -5904,6 +5916,7 @@ export interface DB {
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
   'compliance.recall': ComplianceRecall
   'compliance.recallAction': ComplianceRecallAction

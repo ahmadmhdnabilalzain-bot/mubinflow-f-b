@@ -2,7 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { dailyReminders, followBranches, refreshList, warnMissedChecks } from './application/reminders.ts'
 import { setUpCompliance } from './application/setup.ts'
 import { followStaffCertificatesHere } from './application/staff-certificates.ts'
-import { noteSentLines, receiveGoods, settleArrivals } from './application/trace.ts'
+import { noteGuest, noteSentLines, receiveGoods, settleArrivals } from './application/trace.ts'
 import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
@@ -29,6 +29,7 @@ export const complianceModule: AppModule = {
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),
     ),
+    on('ordering.guest_attached', 'compliance.note_guest', (ctx, e) => noteGuest(ctx, e.orderId, e.guestId)),
     on('sync.rows_arrived', 'compliance.settle_arrivals', async (ctx, payload) => {
       if (payload.table === 'identity.branch') await followBranches(ctx, payload.ids)
       else if (payload.table === 'people.document' || payload.table === 'people.staff') {

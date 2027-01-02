@@ -198,6 +198,58 @@ function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
+/** Asked for by a person, because it puts names and numbers on the screen. */
+function Contacts({ batchId }: { batchId: string }) {
+  const t = useT('compliance')
+  const format = useFormat()
+  const [asked, setAsked] = useState(false)
+  const contacts = useApi(complianceApi.batchContacts, { params: { id: batchId }, enabled: asked })
+  if (!asked) {
+    return (
+      <Button variant="secondary" className="justify-self-start" onClick={() => setAsked(true)}>
+        {t('trace.who_to_tell')}
+      </Button>
+    )
+  }
+  return (
+    <section>
+      <h3 className="mb-1 font-semibold">{t('trace.who_to_tell')}</h3>
+      <p className="mb-2 text-sm text-ink-soft">{t('trace.known_only')}</p>
+      <QueryView query={contacts}>
+        {(people) =>
+          people.length === 0 ? (
+            <p>{t('trace.nobody_known')}</p>
+          ) : (
+            <div className="grid gap-2">
+              <ExportButton
+                fileName={t('trace.who_to_tell')}
+                rows={people}
+                columns={[
+                  { header: t('trace.guest'), value: (p) => p.name },
+                  { header: t('trace.phone'), value: (p) => p.phone ?? '' },
+                  { header: t('trace.last_on'), value: (p) => p.lastOn },
+                ]}
+              />
+              <ul>
+                {people.map((p) => (
+                  <li
+                    key={p.guestId}
+                    className="flex flex-wrap justify-between gap-2 border-b border-line py-1"
+                  >
+                    <span className="font-medium">{p.name}</span>
+                    <bdi>{p.phone}</bdi>
+                    <span className="text-sm text-ink-soft">{format.date(p.lastOn)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        }
+      </QueryView>
+    </section>
+  )
+}
+
 function BatchBody({ batch }: { batch: BatchDetail }) {
   const t = useT('compliance')
   const localName = useLocalName()
@@ -255,12 +307,15 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
               {d.items.map((i) => (
                 <li key={i.menuItemId ?? 'other'}>
                   {i.name ? text(i.name) : t('trace.open_item')} × {format.number(i.qty / 1000)}
+                  {i.noRecipe && <span className="ms-2 text-sm text-ink-soft">{t('trace.no_recipe')}</span>}
                 </li>
               ))}
             </ul>
           </details>
         ))}
       </section>
+
+      {can('compliance.manage') && batch.days.length > 0 && <Contacts batchId={batch.id} />}
 
       {batch.elsewhere.length > 0 && (
         <section>
