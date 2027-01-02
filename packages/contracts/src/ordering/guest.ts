@@ -36,7 +36,13 @@ export type GuestSettings = z.infer<typeof GuestSettings>
 
 const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 
+export const GeoPoint = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+export type GeoPoint = z.infer<typeof GeoPoint>
+
 export const ShopZone = z.object({
+  /** A circle around the branch, or an outline drawn around it. Neither: the area is its name. */
+  radiusKm: z.number().min(0.2).max(100).nullable().default(null),
+  outline: z.array(GeoPoint).min(3).max(60).nullable().default(null),
   name: z.string().trim().min(1).max(60),
   nameAr: z.string().trim().max(60).nullable().default(null),
   feeFils: z.int().min(0).max(100_000),
@@ -49,6 +55,8 @@ export const ShopSettings = z.object({
   pickup: z.boolean().default(true),
   delivery: z.boolean().default(false),
   zones: z.array(ShopZone).max(40).default([]),
+  /** Where the branch is: the centre of the circles and of the drawing. */
+  location: GeoPoint.nullable().default(null),
   /** How long an order takes: the earliest "later" time. */
   leadMinutes: z.int().min(5).max(600).default(30),
   /** Both empty: open all day. May run past midnight. */
@@ -100,6 +108,7 @@ export const GuestShopInfo = z.object({
   pickup: z.boolean(),
   delivery: z.boolean(),
   zones: z.array(ShopZone),
+  location: GeoPoint.nullable(),
   /** Longer while the kitchen is busy. */
   leadMinutes: z.int(),
   busy: z.boolean(),
@@ -322,6 +331,8 @@ export const GuestFulfilment = z.object({
   phone: z.string().trim().min(6).max(30),
   zone: ShortText(60).nullable().default(null),
   address: ShortText(300).nullable().default(null),
+  /** Where the guest's phone says they are. Used to check the area and not kept. */
+  location: GeoPoint.nullable().default(null),
 })
 export type GuestFulfilment = z.input<typeof GuestFulfilment>
 

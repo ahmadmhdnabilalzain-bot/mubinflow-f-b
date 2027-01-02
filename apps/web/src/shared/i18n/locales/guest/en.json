@@ -248,5 +248,11 @@
   "bill.paid_all": "This order is paid. Thank you.",
   "bill.cancelled": "This order was cancelled. Please call us if you already paid.",
   "bill.held": "We start cooking once it is paid. Please pay by {time}.",
-  "bill.number": "Order {number}"
+  "bill.number": "Order {number}",
+  "way.locate": "Use my location",
+  "way.no_location": "We could not read your location. Allow it, or call us to order.",
+  "way.reached": "We deliver to you: {area}.",
+  "way.not_reached": "You seem to be outside our areas. Call us, or collect your order.",
+  "error.location_needed": "Press “Use my location”, so that we can see we reach you.",
+  "error.outside_area": "You are outside this delivery area."
 }

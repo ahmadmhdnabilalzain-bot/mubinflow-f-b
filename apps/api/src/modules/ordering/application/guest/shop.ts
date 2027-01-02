@@ -61,6 +61,9 @@ export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: 
   if (settings.enabled && !settings.pickup && !settings.delivery) {
     throw invalid('shop_without_way', 'Offer pick-up, delivery or both')
   }
+  if (!settings.location && settings.zones.some((z) => z.radiusKm && !z.outline)) {
+    throw invalid('branch_location_needed', 'Say where the branch is, to measure from')
+  }
   if (settings.enabled && settings.delivery && settings.zones.length === 0) {
     throw invalid('shop_without_area', 'Name at least one delivery area')
   }
@@ -141,6 +144,7 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       pickup: shop.pickup,
       delivery: shop.delivery,
       zones: shop.delivery ? shop.zones : [],
+      location: shop.delivery ? shop.location : null,
       leadMinutes: pace(shop, shop.busy).leadMinutes,
       busy: shop.busy,
       openFrom: shop.openFrom,

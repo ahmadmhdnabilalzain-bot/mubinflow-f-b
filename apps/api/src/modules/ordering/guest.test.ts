@@ -800,7 +800,16 @@ describe('the online shop', () => {
     enabled: true,
     pickup: true,
     delivery: true,
-    zones: [{ name: 'Marina', nameAr: 'المارينا', feeFils: 1_000, minOrderFils: 5_000 }],
+    zones: [
+      {
+        name: 'Marina',
+        nameAr: 'المارينا',
+        feeFils: 1_000,
+        minOrderFils: 5_000,
+        radiusKm: null,
+        outline: null,
+      },
+    ],
     leadMinutes: 40,
     openFrom: null,
     openTo: null,
@@ -808,6 +817,7 @@ describe('the online shop', () => {
     onlinePayment: false,
     maxOrderFils: 20_000,
     coverFileId: null,
+    location: null,
     payFirstPickup: false,
     payFirstDelivery: false,
     busyExtraMinutes: 20,
@@ -1039,6 +1049,32 @@ describe('the online shop', () => {
     })
     await company.owner.call(api.slowShop, { body: { busy: false } })
     await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
+  })
+
+  it('reaches only those inside a circle or a drawn area, by the position their phone gives', async () => {
+    const branchAt = { lat: 25.0805, lng: 55.1403 }
+    const near = { lat: 25.09, lng: 55.145 }
+    const far = { lat: 25.2, lng: 55.27 }
+    const zones = [{ ...(shop.zones[0] as ShopSettings['zones'][number]), minOrderFils: 0, radiusKm: 3 }]
+    await expect(save({ zones })).rejects.toMatchObject({ code: 'branch_location_needed' })
+    await save({ zones, location: branchAt })
+    const guest = await visitor()
+    const to = (location: typeof near | null) => ({ fulfilment: { ...delivery, location } })
+    await expect(send(guest, [latte()], to(null))).rejects.toMatchObject({ code: 'location_needed' })
+    await expect(send(guest, [latte()], to(far))).rejects.toMatchObject({ code: 'outside_area' })
+    await send(guest, [latte()], to(near))
+    // The same with a shape drawn around the far place instead.
+    const outline = [
+      { lat: 25.19, lng: 55.26 },
+      { lat: 25.21, lng: 55.26 },
+      { lat: 25.21, lng: 55.28 },
+      { lat: 25.19, lng: 55.28 },
+    ]
+    await save({ zones: [{ ...(zones[0] as ShopSettings['zones'][number]), radiusKm: null, outline }] })
+    await expect(send(await visitor(), [latte()], to(near))).rejects.toMatchObject({ code: 'outside_area' })
+    await send(await visitor(), [latte()], {
+      fulfilment: { ...delivery, phone: '0503333309', location: far },
+    })
   })
 
   it('does not exist until it is switched on, and stops when paused', async () => {

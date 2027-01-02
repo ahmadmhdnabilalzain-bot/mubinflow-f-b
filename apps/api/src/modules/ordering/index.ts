@@ -30,6 +30,7 @@ export { cancelOrder, openOrder, requestBill, setTables } from './application/or
 export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
+export { type MapService, setMapService } from './infrastructure/maps.ts'
 export {
   type GuestLinkMessage,
   type GuestLinkSender,

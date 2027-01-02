@@ -45,6 +45,10 @@ The incoming-call window and the inbox open an order in the caller's name. Besid
 
 Switched on under Settings, Calls and messages. "Order" gets the shop's link; it carries a pass, good for two hours, with which the shop knows the guest's allergies and usual. "The same again" is placed as a preview and undone, so that every rule of the shop answers before anything is offered, then read back with the total; only "yes" places it, and only at that total. Anything naming an allergy, and any dish that meets an allergy on the profile, goes to staff. A branch with its own server gets the link only: the order is then placed in the shop, which the cloud passes on.
 
+### Delivery areas
+
+An area is a name, a circle around the branch, or an outline the owner draws on a square with the branch in the middle (`core/geo.ts`, `covers`). For a circle or an outline the guest's phone gives its position; it is checked and not kept, and the first area that holds it is chosen. Staff taking a phone order pick the area themselves. There is no map: no account with a map company exists. To add one, implement `MapService.locate(address, near)` (`setMapService`) so that a typed address works without the phone's position, and put map tiles under the drawing. That needs an account with geocoding for UAE addresses, a server key, a browser key for tiles, and the company's terms on storing positions.
+
 ### A photographed table code
 
 Sending never waits for a waiter, so by default nothing stops a photo of a code except: the session is short and ends with the bill, each phone and table has limits, the card's code can be replaced, and staff are told when a phone orders at a table nobody had opened. The owner can add one of two checks: staff open the table first, or a four-digit code of the day on the table (5 wrong tries per page, 40 per table per day). Location checks were left out: indoors they fail and guests refuse them.
