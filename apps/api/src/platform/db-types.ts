@@ -1618,6 +1618,15 @@ export interface GuestsFeedback {
   rowNode: string | null
   offerFils: number | null
   offerAccountId: string | null
+  externalId: string | null
+  authorName: string | null
+  replyDraft: string | null
+  replyText: string | null
+  replyBy: string | null
+  replyApprovedAt: string | null
+  replySentAt: string | null
+  replyProblem: string | null
+  replyAttempts: Generated<number>
 }
 
 export interface GuestsForgotten {
@@ -1834,6 +1843,22 @@ export interface GuestsRedemption {
   cost: number
   status: 'active' | 'cancelled'
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsReviewAccount {
+  id: string
+  companyId: string
+  outletBranchId: string
+  provider: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  fetchedAt: string | null
+  problem: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2221,6 +2246,34 @@ export interface InboxAccount {
   secretKeys: Generated<string[]>
 }
 
+export interface InboxAssistant {
+  id: string
+  companyId: string
+  outletBranchId: string
+  provider: string
+  handoverPhone: string
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  lastCalledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxAssistantCall {
+  id: string
+  companyId: string
+  branchId: string
+  step: string
+  data: Json
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InboxBooking {
   id: string
   companyId: string
@@ -2319,6 +2372,33 @@ export interface InboxOrderWait {
   sent: Generated<string[]>
   ready: Generated<string[]>
   told: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOwnerMessage {
+  id: string
+  companyId: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOwnerPhone {
+  id: string
+  companyId: string
+  userId: string
+  epoch: number
+  codeHash: string | null
+  codeExpiresAt: string | null
+  phone: string | null
+  pairedAt: string | null
+  pending: NullableJson
+  pendingExpiresAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7582,6 +7662,7 @@ export interface DB {
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.redemption': GuestsRedemption
+  'guests.reviewAccount': GuestsReviewAccount
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
@@ -7605,12 +7686,16 @@ export interface DB {
   'identity.signInCard': IdentitySignInCard
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
+  'inbox.assistant': InboxAssistant
+  'inbox.assistantCall': InboxAssistantCall
   'inbox.booking': InboxBooking
   'inbox.chat': InboxChat
   'inbox.doNotCall': InboxDoNotCall
   'inbox.message': InboxMessage
   'inbox.messageText': InboxMessageText
   'inbox.orderWait': InboxOrderWait
+  'inbox.ownerMessage': InboxOwnerMessage
+  'inbox.ownerPhone': InboxOwnerPhone
   'inbox.phoneLine': InboxPhoneLine
   'inbox.quickReply': InboxQuickReply
   'inbox.thread': InboxThread

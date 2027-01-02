@@ -32,7 +32,7 @@ const STALE_MS = 10 * 60_000
 
 type AccountRow = Awaited<ReturnType<typeof accountsOf>>[number]
 
-async function providerOf(ctx: Ctx, account: AccountRow): Promise<Provider> {
+export async function providerOf(ctx: Ctx, account: AccountRow): Promise<Provider> {
   if (account.provider === 'test') return testProvider(account.channel)
   const open = async (sealed: string | null) => (sealed ? ((await ctx.unseal([sealed]))[0] ?? '') : '')
   const accessToken = await open(account.sealedAccessToken)
