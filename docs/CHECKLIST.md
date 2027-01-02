@@ -28,7 +28,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 4 | 0 | 1 | 0 |
 | 7.11 Reservations, waitlist and events | 9 | 3 | 6 | 0 | 0 |
-| 7.12 Guests, regulars, loyalty and marketing | 14 | 7 | 7 | 0 | 0 |
+| 7.12 Guests, regulars, loyalty and marketing | 14 | 9 | 5 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 10 | 2 | 1 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 184 | 100 | 12 | 2 |
+| **Total** | 298 | 186 | 98 | 12 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 85 | 36 | 0 | 1 |
-| Should | 148 | 86 | 56 | 5 | 1 |
+| Should | 148 | 88 | 54 | 5 | 1 |
 | Differentiator | 28 | 13 | 8 | 7 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -231,7 +231,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11.1 | M | Diary linked to floor plan; phone, walk-in, web widget | partly | web:pages/pos/host (timeline, `FloorPlan`); pages/guest/book; reservations.test.ts:45,305; e2e/reservations.spec.ts:23,67,99 | No embeddable widget: only a hosted page, and default frame headers (apps/api/src/app.ts:64) block embedding. Rest works |
 | 7.11.2 | M | Confirmations and reminders by WhatsApp and SMS | done | api:inbox/application/listeners.ts:104-124; inbox.test.ts:112,142; reservations.test.ts:235; two-servers.test.ts:95 | Meta and SMS providers never tried for real |
 | 7.11.3 | M | Waitlist with quoted time | done | pos/host; reservations.test.ts:168; availability.test.ts:110; e2e:23 | |
-| 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | booking-rules; amounts stored (booking.ts:229,461); manual deposit on pos/deposits; till.test.ts:376; online.test.ts:246 | Guest cannot pay a deposit online, no card hold, no fee is ever charged; till deposit is not linked to a reservation |
+| 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | reservations/deposits.test "is paid by the guest on their own page", "goes onto the bill", "is kept from the deposit of a party that did not come", "cannot be dodged"; test/booking-to-books.test; e2e/reservations | No card hold: a fee is only ever kept from a deposit already paid. Payment companies never tried for real |
 | 7.11.5 | S | Table combinations, turn-time, pacing per 15 min | done | reservations/domain/availability.ts; availability.test.ts:66,75,83; reservations.test.ts:81 | |
 | 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. No real service connected or tried; Google needs its own adapter and a partner account; partners are not told of changes staff make |
 | 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only: no private room or area booking for a restaurant |
@@ -248,13 +248,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.12.4 | M | Consent, opt-out, export, deletion | done | guest-profile/privacy.tsx; pages/guest/unsubscribe; privacy.test.ts:118,248; inbox.test.ts:720 | |
 | 7.12.5 | S | Monthly spend, rhythm, favourites, last visit | done | guest-profile/overview.tsx; domain/habits.test.ts:59,92; flows.test.ts:162 | |
 | 7.12.6 | S | Lapse alert with suggested action | done | pages/console/guests-slipping; flows.test.ts:266; rhythm.test.ts:32,68 | |
-| 7.12.7 | S | Points, stamps, tiers, cashback, birthday; earn and burn offline | partly | guests-loyalty; pos/pay rewards; flows.test.ts:162; value.test.ts:88; two-servers.test.ts:213 | No cashback |
-| 7.12.8 | S | Gift cards and store credit: sold, redeemed, expired, liability | partly | guests-credit; pos/pay; privacy.test.ts:195,216; value.test.ts:57 | Issuing takes no money and books no liability (see Faults); no way to sell one for payment |
+| 7.12.7 | S | Points, stamps, tiers, cashback, birthday; earn and burn offline | partly | guests-loyalty; pos/pay rewards; flows.test.ts:162; value.test "a reward while a terminal is taking the bill"; two-servers.test.ts:213 | No cashback |
+| 7.12.8 | S | Gift cards and store credit: sold, redeemed, expired, liability | done | pos/gift-cards; guest/gift-card; payments/gift-cards.test "stays what the books owe through giving, spending, refunding and expiry"; gift-online.test; sale-receipt.test; e2e/payments | Payment companies, text messages and printers never tried for real. A card cannot be topped up online |
 | 7.12.9 | S | Segments and campaigns, WhatsApp, SMS, email, attribution | partly | guests-marketing; privacy.test.ts:306,335; inbox.test.ts:671 | Email is offered but there is no sender: such campaigns fail |
 | 7.12.10 | S | Merge duplicates; profiles shared across branches | done | features/guests/merge-dialog.tsx; privacy.test.ts:70; two-servers.test.ts:125,177 | |
-| 7.12.11 | S | Do-not-serve list with reason and access control | partly | guest-profile/dialogs.tsx; permission `guests.block`; badge in find-guest and caller card; blocks loyalty and campaigns | Order screen, host screen and reservations never show or stop a blocked guest (`view.ts:154` sends it, no UI reads it); no test of blocking; no list page |
+| 7.12.11 | S | Do-not-serve list with reason and access control | done | guest-profile/dialogs.tsx; permission `guests.block`; reservations/blocked.test "is flagged on their booking, at the host stand", "is flagged on an order" | No list page of blocked guests |
 | 7.12.12 | S | Review and complaint inbox with recovery offers | partly | guests-feedback; privacy.test.ts:413; e2e/guests.spec.ts:42 | No external reviews, no recovery offer (answer note only) |
-| 7.12.13 | S | Prepaid passes and subscriptions | partly | issue a pass on guests-credit; privacy.test.ts:216 | A pass can never be used: no screen or endpoint redeems it. No subscriptions |
+| 7.12.13 | S | Prepaid passes and subscriptions | partly | pos/gift-cards (sold at the till), pos/pay "Prepaid pass"; payments/passes.test; e2e/payments "a pass is sold and used" | No subscriptions |
 | 7.12.14 | D | "Make it my usual" one-tap order | done | guest order usual.tsx "Add this to my order"; guest.test.ts:713; e2e/guest-rest.spec.ts:246 | On the guest's own phone only, not on the staff screen |
 
 ## 7.13 Bars, lounges and nightclubs
@@ -452,7 +452,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.2 | M | No lost/duplicated order on reconnect; visible sync status | being built | sync/chaos.test, two-servers tests; idempotency keys; widgets/server-status | Till can double an order after an allergy question or reload; fix on claude/ordering-faults |
 | 7.24.3 | M | No dependence on one main till | done | Browser tills against one server; payments/till.test "lets one of two tills take the same bill" | The venue server itself is a single point |
 | 7.24.4 | M | Automatic backup, tested restore | done | deploy/nightly.sh (tests each backup, copies it away); deploy/test.sh; deploy/box/install.test; /settings/health | Copy away needs a drive or folder to be set |
-| 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | sealed secrets; TOTP; revoke (identity.test); test/security/accounts.test; https possible | Two-step cannot be required, no recovery (on claude/guest-money); no database or local backup encryption |
+| 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | sealed secrets; TOTP, which the owner can require (test/security/two-step.test); recovery codes and password reset (identity/recovery.test); revoke (identity.test); test/security/accounts.test; https possible | No database or local backup encryption |
 | 7.24.6 | M | Card data never stored | done | Hosted gateway pages (api:payments/infrastructure), terminal external; no card columns in migrations | Shown by reading the code only; no test can name it |
 | 7.24.7 | M | Data export at any time, incl. on leaving | done | operator: Settings, Subscription, Your data; leaving.test "hands over the records readable, without passwords, and nobody else’s" and "closes on the day"; zip.test (large groups) | Download tried by the test and the browser journey, never with a real large group |
 | 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh; signed licence: operator/two-servers.test "receives a signed licence when the plan changes", "loads a licence file by hand..."; standalone.test "says so, and goes on selling" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image |
@@ -679,7 +679,7 @@ In order. "Reproduced" means it was run; the others were found by reading the co
 | 4 | `GLOSSARY.md`: avoid "Booking" and "Chat" in code and tables | Table `inbox.booking`, `BookingRules`, `inbox/domain/chat.ts` |
 | 5 | `GLOSSARY.md`: "Aggregator" | Screens say "Delivery app" |
 | 6 | `GLOSSARY.md` defines Tab (with a held card) and Minimum Spend | Neither exists |
-| 7 | Reservation settings: "Taking the money is not part of this screen yet" | The guest booking page announces "Deposit requested" |
+| 7 | Reservation settings: "Taking the money is not part of this screen yet" | The guest booking page announces "Deposit requested". Fixed on claude/guest-money: the guest pays it there |
 | 8 | `docs/modules/purchasing.md`: suggests the cheapest supplier | Fixed on claude/supply-rest: cheapest per unit, and the screen says why |
 | 9 | `docs/INSTALL.md`: a version that cannot start leaves the old one running | `deploy/update.sh` goes back only when the database step fails |
 | 10 | `docs/modules/ordering.md`: the guest page answers on venue Wi-Fi without internet | Table cards carry the cloud address |
@@ -695,11 +695,11 @@ In order. "Reproduced" means it was run; the others were found by reading the co
 | Menu item, picture | "Pick from the dish library (coming soon)" | No library on this branch. Fixed on claude/dishes: the button opens the library |
 | Till settings | Card terminal "Connected: the till sends the amount" | No terminal driver on this branch |
 | Stations | A printer's address "for ticket printing" | Nothing prints on this branch |
-| Gift cards and passes | Passes can be issued, "paid for in advance" | A pass cannot be used and no payment is taken |
+| Gift cards and passes | Passes can be issued, "paid for in advance" | A pass cannot be used and no payment is taken. Fixed on claude/guest-money |
 | Guest campaigns | Channel "Email" | Nothing sends email |
 | Supplier e-invoices | "Invoices your suppliers send through the network arrive here" | They arrive and stop; no bill, no stock |
-| Branch settings | Status "Paused" | Nothing reads it: the branch keeps selling |
+| Branch settings | Status "Paused" | Nothing reads it: the branch keeps selling. Fixed on claude/guest-money: it stops selling and says so |
 | Devices | Device kind "Door and entry" | No door screen on this branch |
 | Branch, venue features | "age checks and alcohol reports" | No alcohol report, no age prompt |
-| Guest booking page | "Deposit requested" and a no-show fee | No way to pay it; no fee is charged |
+| Guest booking page | "Deposit requested" and a no-show fee | No way to pay it; no fee is charged. Fixed on claude/guest-money |
 | Guest code ordering | "5% VAT is added" | Prices already include VAT |

@@ -1,6 +1,7 @@
 import type { AppModule } from '../../platform/module.ts'
 import { setNoticeMessenger } from '../../platform/notices/messenger.ts'
 import { setGuestCodeSender, setGuestLinkSender } from '../ordering/index.ts'
+import { setGiftCardSender } from '../payments/index.ts'
 import { addHealthCheck } from '../upkeep/index.ts'
 import { sendCampaigns } from './application/campaigns.ts'
 import { startDelivery } from './application/delivery.ts'
@@ -10,6 +11,8 @@ import {
   canAlertStaff,
   canMessageGuests,
   canSendCodes,
+  canSendGiftCards,
+  sendGiftCard,
   sendGuestLink,
   sendSignInCode,
   sendStaffAlert,
@@ -23,10 +26,8 @@ export {
   canMessageGuests,
   canMessageSupplier,
   canSendCodes,
-  canSendGiftCards,
   canSendQuotations,
   messageStates,
-  sendGiftCard,
   sendGuestLink,
   sendQuotationLink,
   sendSignInCode,
@@ -47,6 +48,7 @@ export const inboxModule: AppModule = {
     setNoticeMessenger(services, { ready: canAlertStaff, send: sendStaffAlert })
     setGuestCodeSender(services, { ready: canSendCodes, send: sendSignInCode })
     setGuestLinkSender(services, { ready: canMessageGuests, send: sendGuestLink })
+    setGiftCardSender(services, { ready: canSendGiftCards, send: sendGiftCard })
     return startDelivery(services)
   },
 }
