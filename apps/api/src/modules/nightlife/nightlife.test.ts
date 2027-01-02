@@ -156,6 +156,20 @@ describe('the door', () => {
     expect(report.promoters).toMatchObject([{ name: 'Rami', guests: 3, commissionFils: 6_000 }])
   })
 
+  it('keeps table prices to what was last saved', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const save = (tables: string[]) =>
+      c.owner.call(nightlifeApi.saveTablePrices, {
+        params: { id },
+        body: { prices: tables.map((tableId) => ({ tableId, minSpendFils: 10_000, perPerson: false })) },
+      })
+    await save([c.tables[0] as string, c.tables[1] as string])
+    await save([c.tables[1] as string])
+    const board = await c.owner.call(nightlifeApi.vipBoard, {})
+    expect(board.tables.map((x) => x.tableId)).toEqual([c.tables[1]])
+  })
+
   it('records a refusal, with an ID check when age is the reason', async () => {
     const c = await club()
     const id = await openNight(c)
@@ -538,6 +552,12 @@ describe('who may see what', () => {
     })
     expect(await theirs.owner.call(nightlifeApi.events)).toEqual([])
     const waiter = await t.person(mine.company, 'waiter', { branchId: mine.company.branchId })
+    await mine.owner.call(nightlifeApi.savePromoter, {
+      body: { name: 'Rami', kind: 'promoter', perGuestFils: 2_000, spendBp: 500, active: true },
+    })
+    // The door needs the names; what people are paid stays with those who plan the night.
+    expect(await waiter.call(nightlifeApi.promoters)).toMatchObject([{ perGuestFils: 0, spendBp: 0 }])
+    expect(await waiter.call(nightlifeApi.events)).toMatchObject([{ feeFils: 0, promoFils: 0 }])
     await expect(waiter.call(nightlifeApi.report, { params: { id } })).rejects.toMatchObject({ status: 403 })
     await expect(waiter.call(nightlifeApi.createEvent, { body: eventBody() })).rejects.toMatchObject({
       status: 403,

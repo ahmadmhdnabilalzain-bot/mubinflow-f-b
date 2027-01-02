@@ -5,7 +5,16 @@ import { eventReadiness } from '../../compliance/index.ts'
 import { headcount, type Movement } from '../domain/rules.ts'
 import { type EventRow, eventRow, minimumAge, tradingDay } from './shared.ts'
 
-const asEvent = (row: EventRow, minAge: number | null, inside: number, listed: number): NightEvent => ({
+/** What a performer or a promoter is paid is for those who plan nights or read their figures. */
+const seesPay = (ctx: Ctx) => ctx.can('nightlife.manage') || ctx.can('nightlife.reports')
+
+const asEvent = (
+  ctx: Ctx,
+  row: EventRow,
+  minAge: number | null,
+  inside: number,
+  listed: number,
+): NightEvent => ({
   id: row.id,
   date: row.businessDate,
   name: row.name,
@@ -17,8 +26,8 @@ const asEvent = (row: EventRow, minAge: number | null, inside: number, listed: n
   ticketed: row.ticketed,
   coverFils: row.coverFils,
   creditFils: row.creditFils,
-  feeFils: row.feeFils,
-  promoFils: row.promoFils,
+  feeFils: seesPay(ctx) ? row.feeFils : 0,
+  promoFils: seesPay(ctx) ? row.promoFils : 0,
   status: row.status as NightEvent['status'],
   minAge,
   inside,
@@ -52,6 +61,7 @@ export async function viewEvents(ctx: Ctx, rows: readonly EventRow[]): Promise<N
   for (const row of rows) {
     out.push(
       asEvent(
+        ctx,
         row,
         await minimumAge(ctx, row.businessDate),
         headcount(moves.filter((m) => m.eventId === row.id) as Movement[]),
@@ -183,7 +193,13 @@ export async function listPromoters(ctx: Ctx) {
     .where('branchId', '=', ctx.branch)
     .orderBy('name')
     .execute()
-  return rows.map((r) => ({ ...r, kind: r.kind as 'promoter' | 'host' }))
+  const pay = seesPay(ctx)
+  return rows.map((r) => ({
+    ...r,
+    kind: r.kind as 'promoter' | 'host',
+    perGuestFils: pay ? r.perGuestFils : 0,
+    spendBp: pay ? r.spendBp : 0,
+  }))
 }
 
 export async function savePromoter(ctx: Ctx, input: PromoterInput): Promise<string> {
