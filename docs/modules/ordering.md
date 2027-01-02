@@ -72,3 +72,10 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - No training mode, upsell prompts or voice.
 - A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.
+
+## Live topics and speed
+
+- `ordering` is announced for every change to an order or ticket. The waiters' box of guests' calls listens to
+  `ordering.calls` only, announced with a call, an answer to it, the guest settings and the shop: announce both when
+  you add something the box shows.
+- The kitchen screen reads the 20 tickets finished last, not everything finished lately.
