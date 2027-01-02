@@ -12,9 +12,7 @@ const TRN_B = '100000000000013'
 const GROUP_TRN = '100000000000023'
 
 let t: TestApp
-const provider = new TestEInvoiceProvider()
 beforeAll(async () => {
-  useEInvoiceProvider(provider)
   t = await createTestApp()
 })
 afterAll(() => t.close())
@@ -144,6 +142,45 @@ describe('two companies in two emirates', () => {
     expect((await paper(corrected.id)).seller.trn).toBe(TRN_A)
   })
 
+  it('books a supplier’s e-invoice only for the company it was sent to', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    const provider = new TestEInvoiceProvider()
+    useEInvoiceProvider(provider)
+    provider.inbox.set(TRN_B, [
+      {
+        providerId: 'in-1',
+        supplierName: 'Gulf Foods LLC',
+        supplierTrn: '100000000000033',
+        number: 'GF-7',
+        date: today(),
+        netFils: 10_000,
+        vatFils: 500,
+        totalFils: 10_500,
+        data: {},
+      },
+    ])
+    await dubai.owner.call(taxApi.saveEInvoiceSettings, {
+      body: {
+        enabled: true,
+        licenceAuthority: 'DED',
+        itemType: 'S',
+        itemCode: '996331',
+        providerAppointedOn: today(),
+      },
+    })
+    await dubai.owner.call(taxApi.checkIncoming)
+    const [received] = await dubai.owner.call(taxApi.listIncoming)
+    const params = { id: received?.id ?? '' }
+    await expect(dubai.owner.call(purchasingApi.draftFromEInvoice, { params })).rejects.toMatchObject({
+      code: 'einvoice_other_company',
+    })
+    await expect(sharjah.owner.call(purchasingApi.draftFromEInvoice, { params })).resolves.toHaveProperty(
+      'id',
+    )
+    useEInvoiceProvider(new TestEInvoiceProvider())
+  })
+
   it('asks about VAT on stock sent between them, and declares it on both sides once answered', async () => {
     const { dubai, sharjah, second } = await twoCompanies()
     await move(dubai, sharjah.branchId, second)
@@ -253,6 +290,8 @@ describe('accounts and supplier e-invoices with two companies', () => {
   })
 
   it('book a supplier e-invoice only under the company it is addressed to', async () => {
+    const provider = new TestEInvoiceProvider()
+    useEInvoiceProvider(provider)
     const { dubai, sharjah, second } = await twoCompanies()
     await move(dubai, sharjah.branchId, second)
     await t.drainEvents()

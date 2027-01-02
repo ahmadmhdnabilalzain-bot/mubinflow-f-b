@@ -2,6 +2,7 @@ import type { Chargeback, ChargebackDetail, ChargebackInput } from '@mubinflow/c
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
+import { holdValue } from '../../guests/index.ts'
 import { historyDetail } from '../../ordering/index.ts'
 import { receiptDocument } from '../../tax/index.ts'
 import { lockCheckMoney, today } from './money.ts'
@@ -86,6 +87,8 @@ export async function chargebackDetail(ctx: Ctx, id: string): Promise<Chargeback
   }
 }
 
+const isStoredValue = (purpose: string) => purpose === 'gift_card' || purpose === 'store_credit'
+
 const announce = async (
   ctx: Ctx,
   c: { id: string; moneyTaken: boolean; amountFils: number; feeFils: number },
@@ -113,7 +116,7 @@ export async function recordChargeback(
 ) {
   const payment = await ctx.tx
     .selectFrom('payments.payment')
-    .select(['id', 'method', 'amountFils', 'tipFils', 'checkId'])
+    .select(['id', 'method', 'amountFils', 'tipFils', 'checkId', 'purpose', 'referenceId'])
     .where('id', '=', input.paymentId)
     .where('branchId', '=', ctx.branch)
     .executeTakeFirst()
@@ -162,6 +165,8 @@ export async function recordChargeback(
       recordedByName: ctx.actor.name,
     })
     .execute()
+  // What was bought with the disputed money must not be spent while the card company holds it.
+  if (isStoredValue(payment.purpose)) await holdValue(ctx, payment.referenceId, true)
   if (input.moneyTaken) {
     await announce(ctx, { ...input, id }, 'taken', payment.method, input.receivedOn)
   } else {
@@ -215,7 +220,7 @@ export async function closeChargeback(ctx: Ctx, id: string, result: 'won' | 'los
   if (row.state !== 'open') throw conflict('already_closed', 'This case is already closed')
   const payment = await ctx.tx
     .selectFrom('payments.payment')
-    .select('method')
+    .select(['method', 'purpose', 'referenceId'])
     .where('id', '=', row.paymentId)
     .executeTakeFirstOrThrow()
   const day = await today(ctx)
@@ -224,6 +229,16 @@ export async function closeChargeback(ctx: Ctx, id: string, result: 'won' | 'los
     .set({ state: result, closedOn: day })
     .where('id', '=', id)
     .execute()
+  if (result === 'won' && isStoredValue(payment.purpose)) {
+    // Another case on the same money may still stand.
+    const others = await ctx.tx
+      .selectFrom('payments.chargeback')
+      .select('id')
+      .where('paymentId', '=', row.paymentId)
+      .where('state', '<>', 'won')
+      .executeTakeFirst()
+    if (!others) await holdValue(ctx, payment.referenceId, false)
+  }
   await announce(ctx, row, result, payment.method as 'card' | 'online', day)
   await ctx.audit(`payments.chargeback_${result}`, {
     entity: 'payment',

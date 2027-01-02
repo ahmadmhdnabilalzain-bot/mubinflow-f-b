@@ -101,3 +101,21 @@ failed 3 of 6 times on `f1cf67a` with only the start fix, and 2 of 4 on this bra
 - Chargebacks are typed in by a person. Bad-debt VAT relief on a lost one is a question for a tax agent.
 - Suggestions are on the till and order screen only, not on the guest's phone.
 - No `two-servers` test was written for re-opening, suggestions, foreign cash or chargebacks.
+
+## Merged with `claude/stage-4` (73bc8a60) and checked again
+
+Everything below was run on `5596dcd8`.
+
+```
+pnpm typecheck, pnpm build        clean
+npx vitest run                    Test Files 267 passed, Tests 2357 passed
+npx playwright test --trace off   205 passed
+docker build -f deploy/Dockerfile, bash deploy/test.sh mubinflow:test    All good
+```
+
+The five failures and the restore test reported above no longer fail. The published stage-4 is now merged.
+
+Re-opening a closed bill was checked against what came since, which found three money faults, now fixed:
+a minimum spend top-up charged on top of what was added to a re-opened bill; a walked-out bill could be re-opened
+under its debt (now refused); and any partial refund of a bill paid from a deposit failed as an unknown gift card,
+which was not only about re-opening.

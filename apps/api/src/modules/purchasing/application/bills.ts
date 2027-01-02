@@ -13,6 +13,7 @@ import { checkConsigned } from './consignment.ts'
 import { useDraft } from './drafts.ts'
 import { buyingSettings } from './orders.ts'
 import { receive } from './receipts.ts'
+import { assertDepositNotRecorded } from './returnables.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
 const FIVE_YEARS = 60
@@ -400,6 +401,10 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
       throw invalid('credit_too_much', 'The credit is more than what was billed')
     }
   }
+  const deposit = credited
+    .filter((l) => l.account === 'returnables')
+    .reduce((sum, l) => sum + l.netFils + (l.claimVat ? 0 : l.vatFils), 0)
+  if (deposit > 0) await assertDepositNotRecorded(ctx, billId, deposit)
   // VAT that was never claimed with the bill is not given back either.
   const claimed = bill.recoverableVatFils > 0
   const { recoverableVatFils, ...totals } = billTotals(credited, claimed)

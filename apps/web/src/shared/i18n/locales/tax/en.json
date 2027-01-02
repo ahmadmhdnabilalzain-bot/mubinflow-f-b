@@ -332,7 +332,6 @@
   "invoices.service": "Service charge",
   "invoices.fee": "Municipality fee",
   "invoices.rounding": "Cash rounding",
-  "errors.einvoice_other_company": "This e-invoice is for another of your companies. Open a branch of that company to enter it.",
   "vat.payment": "Record the payment",
   "vat.payment_date": "Date it left or reached the bank",
   "vat.payment_amount": "Amount",

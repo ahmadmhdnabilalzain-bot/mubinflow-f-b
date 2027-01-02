@@ -4,6 +4,25 @@
 
 `claude/nightlife`. Code and proof are at `1e33bb60`, which includes `claude/stage-4` up to `73bc8a60`. The commit after it changes only this report.
 
+## Third audit (passed on by the audit session)
+
+Code and proof for this part are at `a13f0ddd` (includes `claude/stage-4` up to `73bc8a60`).
+
+1. A drink token is one drink priced up to a limit in Night settings (AED 100 to start), never a bottle, a package or a line of several.
+2. The door asks for the wristband number where the cover carries drink credit.
+3. The night's Excel has cover, free drinks, walk-outs and what each promoter earned.
+
+```
+pnpm lint 1891 files, no fixes · typecheck 0 · db:types no diff
+npx vitest run   Test Files  264 passed (264)   Tests  2332 passed (2332)
+pnpm build       exit 0
+pnpm e2e         200 passed (11.9m)
+```
+
+`deploy/test.sh` was not run again for this part; it passed on `1e33bb60`. The first two faults had tests that failed first; the Excel change has no test of its own.
+
+`/purchasing/returnables` has no help text: help is only written for top-level pages, and nested ones show raw keys behind the "?" (the audit's finding, owned by help).
+
 ## Third round (lead's list)
 
 - **A free drink and the minimum:** staff are told where the comp is given and in Night settings that it does not count towards a table's minimum spend.

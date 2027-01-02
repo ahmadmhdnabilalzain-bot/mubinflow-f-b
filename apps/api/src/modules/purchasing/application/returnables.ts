@@ -120,7 +120,37 @@ async function depositsBilled(ctx: Ctx, billId?: string) {
     bill.fils += Number(line.netFils) + (line.claimVat ? 0 : Number(line.vatFils))
     bills.set(line.id, bill)
   }
+  // What the supplier has since credited on those lines is no longer asked.
+  if (bills.size > 0) {
+    const credits = await ctx.tx
+      .selectFrom('purchasing.creditLine as c')
+      .innerJoin('purchasing.billLine as l', 'l.id', 'c.billLineId')
+      .select(['l.billId', 'l.claimVat', 'c.netFils', 'c.vatFils'])
+      .where('l.billId', 'in', [...bills.keys()])
+      .where('l.account', '=', 'returnables')
+      .execute()
+    for (const credit of credits) {
+      const bill = bills.get(credit.billId)
+      if (bill) bill.fils -= Number(credit.netFils) + (credit.claimVat ? 0 : Number(credit.vatFils))
+    }
+  }
   return bills
+}
+
+/**
+ * A credit note against a deposit line is right for containers that never came. For recorded ones the deposit comes
+ * back when they are given back, so crediting it as well would book the same money twice.
+ */
+export async function assertDepositNotRecorded(ctx: Ctx, billId: string, creditFils: number): Promise<void> {
+  const bill = (await depositsBilled(ctx, billId)).get(billId)
+  if (!bill) return
+  await ctx.lock(`purchasing.bills:${bill.supplierId}`)
+  const recorded = (await movesOf(ctx))
+    .filter((m) => m.type === 'received' && m.billId === billId)
+    .reduce((sum, m) => sum + m.fils, 0)
+  if (recorded + creditFils > bill.fils) {
+    throw conflict('deposit_recorded', 'Containers are recorded for this deposit: give them back instead')
+  }
 }
 
 const dueBefore = (ctx: Ctx, returnDays: number | null) =>

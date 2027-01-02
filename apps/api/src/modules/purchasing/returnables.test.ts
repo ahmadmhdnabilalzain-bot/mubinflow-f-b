@@ -79,6 +79,33 @@ describe('containers that go back to the supplier', () => {
     ).rejects.toMatchObject({ code: 'more_than_billed' })
   })
 
+  it('takes a supplier credit against the deposit only for containers that never came', async () => {
+    const id = await bill()
+    await company.owner.call(api.receiveReturnables, { body: move({ qty: 2, billId: id }) })
+    const line = (await company.owner.call(api.bill, { params: { id } })).lines.find(
+      (l) => l.account === 'returnables',
+    )
+    const credit = (number: string, netFils: number) =>
+      company.owner.call(api.creditBill, {
+        params: { id },
+        body: {
+          number,
+          date: '2027-01-01',
+          reason: 'Deposit taken back',
+          lines: [{ billLineId: line?.id as string, netFils, vatFils: 0, returnedQty: 0 }],
+        },
+      })
+    // Two kegs are here: their deposit comes back when they go back, not by a credit note as well.
+    await expect(credit('CN-1', 30_001)).rejects.toMatchObject({ code: 'deposit_recorded' })
+    // Two were billed and never came.
+    await credit('CN-2', 30_000)
+    expect((await board()).billsToRecord).toEqual([])
+    await expect(
+      company.owner.call(api.receiveReturnables, { body: move({ qty: 1, billId: id }) }),
+    ).rejects.toMatchObject({ code: 'more_than_billed' })
+    expect(await balances()).toMatchObject({ deposits: 30_000, payables: -135_000 })
+  })
+
   it('turns what goes back into a claim, and takes it off a bill', async () => {
     const id = await bill()
     await company.owner.call(api.receiveReturnables, { body: move({ qty: 4, billId: id }) })
