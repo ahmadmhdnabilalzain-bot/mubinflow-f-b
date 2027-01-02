@@ -1,16 +1,22 @@
-import type { Emirate } from '@mubinflow/contracts'
+import type { Emirate, VenueType } from '@mubinflow/contracts'
 import type { Dated } from './rule.ts'
 import { SERVING } from './safety.ts'
 
 /** What a menu must show or keep to. Details: docs/research/02, section 3.1, and docs/research/01, section 4. */
 export type MenuRequirement =
-  'arabic_names' | 'allergens_marked' | 'calories' | 'no_alcohol' | 'pork_apart' | 'healthy_option'
+  | 'arabic_names'
+  | 'allergens_marked'
+  | 'calories'
+  | 'no_alcohol'
+  | 'pork_apart'
+  | 'healthy_option'
+  | 'single_drinks'
 
 export interface MenuRule extends Dated {
   requirement: MenuRequirement
   emirates: readonly Emirate[]
-  /** Only for outlets inside a hotel or licensed by the tourism department. */
-  hotelOnly?: boolean
+  /** Only for outlets licensed by the tourism department, such as most inside a hotel. */
+  tourismOnly?: boolean
   /** true: a menu cannot be published without it. false: the owner is warned. */
   blocks: boolean
 }
@@ -45,6 +51,15 @@ export const MENU_RULES: readonly MenuRule[] = [
     confidence: 'official',
   },
   {
+    // No free drinks, no several drinks for one price, no "all you can drink".
+    requirement: 'single_drinks',
+    emirates: ['AUH'],
+    blocks: true,
+    validFrom: '2021-01-01',
+    source: 'DCT Abu Dhabi Circular 3/2021 (research 02, §9 A4); still in force not confirmed',
+    confidence: 'reported',
+  },
+  {
     requirement: 'no_alcohol',
     emirates: ['SHJ'],
     blocks: true,
@@ -63,7 +78,7 @@ export const MENU_RULES: readonly MenuRule[] = [
   {
     requirement: 'healthy_option',
     emirates: ['AUH'],
-    hotelOnly: true,
+    tourismOnly: true,
     blocks: false,
     validFrom: '2026-10-01',
     source: 'DCT Abu Dhabi Circular 7/2026, read from press',
@@ -71,15 +86,37 @@ export const MENU_RULES: readonly MenuRule[] = [
   },
 ]
 
+/** Outlets open for less than this need not show calories yet. Abu Dhabi menu labelling policy. */
+export const CALORIE_EXEMPT_MONTHS = 6
+/** The tools Abu Dhabi approves are named in its policy. Only SEHHI was found by name in the research. */
+export const CALORIE_METHODS = ['sehhi', 'laboratory', 'food_database', 'software', 'other'] as const
+
+const monthsAfter = (day: string, months: number) => {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  return date.toISOString().slice(0, 10)
+}
+
 /** The rules in force on a day for one branch. */
 export function menuRules(
-  branch: { emirate: Emirate; insideHotel: boolean },
+  /** tourismLicensed: the branch's own answer. Left out: taken to be so when it is inside a hotel. */
+  branch: {
+    emirate: Emirate
+    insideHotel: boolean
+    tourismLicensed?: boolean | undefined
+    openedOn?: string | null | undefined
+  },
   day: string,
 ): readonly MenuRule[] {
   return MENU_RULES.filter(
     (r) =>
       r.emirates.includes(branch.emirate) &&
-      (!r.hotelOnly || branch.insideHotel) &&
+      !(
+        r.requirement === 'calories' &&
+        branch.openedOn &&
+        day < monthsAfter(branch.openedOn, CALORIE_EXEMPT_MONTHS)
+      ) &&
+      (!r.tourismOnly || (branch.tourismLicensed ?? branch.insideHotel)) &&
       r.validFrom <= day &&
       (!r.validTo || r.validTo >= day),
   )
@@ -97,3 +134,40 @@ export const DAILY_KCAL = { adult: 2000, child: 1500 } as const
 
 /** Youngest age to be served alcohol. RAK is reported as 18 since 2026: see SERVING for why it stays 21. */
 export const alcoholMinAge = (_emirate: Emirate): number => SERVING.alcohol.minAge
+
+/**
+ * Whether a branch may sell pork. Dubai only: a stand-alone restaurant or café cannot at all, others need the
+ * Dubai Municipality non-halal permit. Research 02 §2.1.
+ */
+export const PORK_RULE = {
+  emirates: ['DXB'] as readonly Emirate[],
+  standAloneTypes: ['restaurant', 'cafe'] as readonly VenueType[],
+  validFrom: '2013-01-01',
+  source: 'Dubai Municipality non-halal permit (research 02, §2.1)',
+  confidence: 'official' as const,
+}
+
+export type PorkStatus = 'allowed' | 'stand_alone' | 'no_permit'
+
+export function porkStatus(
+  branch: { emirate: Emirate; insideHotel: boolean; venueTypes: readonly VenueType[] },
+  permitValid: boolean,
+): PorkStatus {
+  if (!PORK_RULE.emirates.includes(branch.emirate)) return 'allowed'
+  if (!branch.insideHotel && branch.venueTypes.some((v) => PORK_RULE.standAloneTypes.includes(v))) {
+    return 'stand_alone'
+  }
+  return permitValid ? 'allowed' : 'no_permit'
+}
+
+/** Whether an offer gives alcoholic drinks away, or several for one price. */
+export function isDrinkOffer(offer: {
+  /** Which of the things bought and got are alcoholic. */
+  buysAlcohol: boolean
+  getsAlcohol: boolean
+  percentOff: number
+  amountOff: number | null
+}): boolean {
+  if (!offer.getsAlcohol) return false
+  return offer.buysAlcohol || (offer.amountOff === null && offer.percentOff >= 10_000)
+}

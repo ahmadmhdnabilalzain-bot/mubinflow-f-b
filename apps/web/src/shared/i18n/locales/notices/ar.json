@@ -36,7 +36,6 @@
   "channel.push": "الهاتف",
   "channel.email": "البريد",
   "channel.whatsapp": "واتساب",
-  "area.channels": "تطبيقات التوصيل",
   "area.insights": "تنبيهات النشاط والملخصات",
   "area.stock": "المخزون",
   "area.purchasing": "المشتريات",
@@ -52,5 +51,6 @@
   "area.devices": "الطابعات والشاشات",
   "area.people": "الفريق",
   "area.sync": "خوادم الفروع",
+  "area.channels": "تطبيقات التوصيل",
   "area.catalog": "قائمة الطعام"
 }

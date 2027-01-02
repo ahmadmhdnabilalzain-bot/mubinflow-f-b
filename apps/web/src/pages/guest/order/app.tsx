@@ -18,6 +18,7 @@ import { payable } from './charges.ts'
 import { fixedWords } from './fixed-words.ts'
 import { KioskPay } from './kiosk-pay.tsx'
 import { Known } from './known.tsx'
+import { Legal, type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
@@ -51,15 +52,17 @@ const MENU_LANGUAGE_NAMES: Record<string, string> = {
 
 type Route =
   | { place: 'table'; code: string }
-  | { place: 'shop'; branch: string }
+  | { place: 'shop'; branch: string; page?: LegalPage }
   | { place: 'kiosk' }
   | { place: 'receipt'; token: string }
   | { place: 'bill'; token: string }
   | { place: 'pay'; token: string }
 
 function routeOf(path: string): Route {
-  const [, area = '', rest = ''] = path.split('/')
-  if (area === 'order') return { place: 'shop', branch: rest }
+  const [, area = '', rest = '', page = ''] = path.split('/')
+  if (area === 'order') {
+    return { place: 'shop', branch: rest, ...(page === 'terms' || page === 'returns' ? { page } : {}) }
+  }
   if (area === 'kiosk') return { place: 'kiosk' }
   if (area === 'receipt') return { place: 'receipt', token: rest }
   if (area === 'bill') return { place: 'bill', token: rest }
@@ -129,6 +132,8 @@ export function App() {
         <main>
           {route.place === 'receipt' ? (
             <Receipt token={route.token} />
+          ) : route.place === 'shop' && route.page ? (
+            <Legal branch={route.branch} brand={brandOf(route)} page={route.page} />
           ) : route.place === 'bill' ? (
             <BillPage token={route.token} />
           ) : route.place === 'pay' ? (
@@ -487,6 +492,21 @@ function Visit({
         />
       )}
 
+      {tab === 'menu' && (
+        <>
+          {state.charges.serviceChargeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
+            </p>
+          )}
+          {!!state.minimumChargeFils && (
+            <p className="text-sm font-medium">
+              {x.t('charge.minimum', { amount: x.money(state.minimumChargeFils) })}
+            </p>
+          )}
+        </>
+      )}
+
       {!kiosk && (
         <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">
           {(['menu', 'order'] as const).map((name) => (
@@ -503,7 +523,10 @@ function Visit({
         </div>
       )}
       {tab === 'menu' ? (
-        <Menu menu={menu} onPick={setPicked} />
+        <>
+          <Menu menu={menu} onPick={setPicked} />
+          {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
+        </>
       ) : (
         <Bill state={state} canCall={visit.place === 'table' && !away} onPay={() => setSheet('pay')} />
       )}

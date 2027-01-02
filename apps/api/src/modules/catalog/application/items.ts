@@ -82,6 +82,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     containsPork: row.containsPork,
     minAge: row.minAge,
     calories: row.calories,
+    calorieMethod: row.calorieMethod as ItemDetail['calorieMethod'],
     prepMinutes: row.prepMinutes,
     barcode: row.barcode,
     sku: row.sku,
@@ -347,6 +348,8 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   // Alcohol always carries an age, the strictest of the branches when the owner gave none.
   minAge: input.minAge ?? (input.type === 'alcohol' ? alcoholAge : null),
   calories: input.calories,
+  // Left out keeps what was there.
+  ...(input.calorieMethod === undefined ? {} : { calorieMethod: input.calorieMethod }),
   prepMinutes: input.prepMinutes,
   barcode: blankToNull(input.barcode),
   sku: blankToNull(input.sku),

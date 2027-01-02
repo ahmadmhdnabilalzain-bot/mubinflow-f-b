@@ -1,4 +1,4 @@
-import { type Allergen, type BookingVenue, reservationsApi } from '@mubinflow/contracts'
+import { type Allergen, type BookingVenue, CONSENT_WORDING, reservationsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -7,7 +7,7 @@ import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
-import { BrandArea, Button, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
+import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
 
 /** What a guest at the door opens by scanning the venue's queue code. */
 export default function WaitPage() {
@@ -65,6 +65,7 @@ function Join({ branchId, venue }: { branchId: string; venue: BookingVenue }) {
   const [party, setParty] = useState(2)
   const [form, setForm] = useState({ name: known?.name ?? '', phone: known?.phone ?? '' })
   const [allergies, setAllergies] = useState<Allergen[]>([])
+  const [agreed, setAgreed] = useState(false)
   const [requestKey] = useState(newId)
   const join = useAction(reservationsApi.onlineWait, {
     onDone: ({ token }) => {
@@ -72,13 +73,23 @@ function Join({ branchId, venue }: { branchId: string; venue: BookingVenue }) {
       navigate(`/book/manage/${token}`)
     },
   })
-  const ready = form.name.trim().length > 0 && form.phone.replace(/\D/g, '').length >= 7
+  const ready =
+    form.name.trim().length > 0 &&
+    form.phone.replace(/\D/g, '').length >= 7 &&
+    (allergies.length === 0 || agreed)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (ready) {
       join.mutate({
         params: { branchId },
-        body: { partySize: party, ...form, language: lang, allergies, requestKey },
+        body: {
+          partySize: party,
+          ...form,
+          language: lang,
+          allergies,
+          ...(allergies.length ? { allergyConsent: true as const } : {}),
+          requestKey,
+        },
       })
     }
   }
@@ -100,6 +111,9 @@ function Join({ branchId, venue }: { branchId: string; venue: BookingVenue }) {
         onChange={(e) => setForm({ ...form, phone: e.target.value })}
       />
       <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
+      {allergies.length > 0 && (
+        <CheckboxField label={CONSENT_WORDING.allergy[lang]} checked={agreed} onChange={setAgreed} />
+      )}
       {join.error && (
         <p role="alert" className="text-danger">
           {errorText(join.error)}

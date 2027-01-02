@@ -1,5 +1,6 @@
 import type { Order } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { addDiscount, orderView, removeDiscount, setPrice } from '../../ordering/index.ts'
 import { minimumSpend, topUpPrice } from '../domain/rules.ts'
 import { ownDiscountFils } from './follow-sums.ts'
@@ -21,10 +22,25 @@ const fixes = (c: Order['checks'][number]) => !c.reopened && (c.paidFils > 0 || 
 const moneyTaken = (view: Order) => view.checks.some(fixes)
 
 /** What entry credit may still pay for: drinks, less what was already taken off each of them. */
-export const drinksFils = (view: Order): number =>
+export const drinksFils = (view: Order, without: ReadonlySet<string> = new Set()): number =>
   live(view)
     .filter((l) => l.type === 'drink' || l.type === 'alcohol')
+    .filter((l) => !without.has(l.menuItemId ?? ''))
     .reduce((sum, l) => sum + l.grossFils - ownDiscountFils(view, l.id), 0)
+
+/**
+ * Alcohol entry credit may not pay for. In Abu Dhabi, where drinks come neither free nor several for one price,
+ * a cover charge buys no alcohol until the owner says their licence allows it.
+ */
+export async function notForCredit(ctx: Ctx, view: Order): Promise<ReadonlySet<string>> {
+  const { creditForAlcohol } = await readSettings(ctx)
+  if (creditForAlcohol === 'allow') return new Set()
+  if (creditForAlcohol === 'unasked' && !(await singleDrinksHere(ctx))) return new Set()
+  return alcoholicItems(
+    ctx,
+    live(view).flatMap((l) => l.menuItemId ?? []),
+  )
+}
 
 /** Entry credit used on an order and not given back, by wristband, the latest used first. */
 export async function creditOnOrder(ctx: Ctx, orderId: string) {
@@ -52,7 +68,9 @@ async function giveBackCredit(ctx: Ctx, orderId: string, view: Order): Promise<v
   const cancelled = view.status === 'cancelled'
   if (!cancelled && (view.status !== 'open' || moneyTaken(view))) return
   const discount = view.discounts.find((d) => d.lineId === null && isCredit(d.reason))
-  const covered = cancelled ? 0 : Math.min(discount?.value ?? 0, drinksFils(view))
+  const covered = cancelled
+    ? 0
+    : Math.min(discount?.value ?? 0, drinksFils(view, await notForCredit(ctx, view)))
   let back = totalFils - covered
   if (back <= 0) return
 

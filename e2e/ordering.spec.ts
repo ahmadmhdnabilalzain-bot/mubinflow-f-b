@@ -1,5 +1,6 @@
 import {
   catalogApi,
+  complianceApi,
   floorApi,
   type GroupInput,
   guestOrderingApi,
@@ -368,6 +369,8 @@ test('a call from a table reaches every till screen, and a paid table waits to b
   await expect(table(page, 'T4')).toContainText('Free')
 
   // A guest orders a drink from their phone. It waits for a waiter, whatever screen they are on.
+  // The owner has said that guests may order alcohol themselves.
+  await api(page.request, complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' }, branchId })
   const cards = await api(page.request, floorApi.qrCards, { branchId })
   const guest = await (await browser.newContext({ viewport: PHONE })).newPage()
   await guest.goto(new URL(cards.find((c) => c.tableId === tables.T5)?.url ?? '').pathname)

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
@@ -159,6 +160,11 @@ export const GuestShopInfo = z.object({
   payFirst: z.object({ pickup: z.boolean(), delivery: z.boolean() }),
   brand: GuestBrand,
   coverFileId: Id.nullable(),
+  /** Who is selling, as the law has an online shop say it. */
+  legalName: z.string(),
+  tradeLicenceNo: z.string().nullable(),
+  email: z.string().nullable(),
+  notice: ConsumerNotice,
 })
 export type GuestShopInfo = z.infer<typeof GuestShopInfo>
 
@@ -247,6 +253,8 @@ export const GuestMenu = z.object({
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),
+  /** The daily energy figures to quote when dishes show calories. */
+  dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullish(),
 })
 export type GuestMenu = z.infer<typeof GuestMenu>
 
@@ -321,6 +329,8 @@ export const GuestUsual = z.object({
 export type GuestUsual = z.infer<typeof GuestUsual>
 
 export const GuestState = z.object({
+  /** Per guest, told before anything is ordered. */
+  minimumChargeFils: z.int().nullable(),
   /** over: the bill was paid or the time ran out. The code has to be scanned again to order. */
   visit: z.enum(['open', 'over']),
   mode: GuestMode,
@@ -835,6 +845,21 @@ export const guestOrderingApi = {
     summary: 'The online shop of this branch',
     ...setup,
     response: ShopState,
+  }),
+  getConsumerNotice: endpoint({
+    method: 'GET',
+    path: '/ordering/consumer-notice',
+    summary: 'The minimum charge, terms and return rules told to guests',
+    ...setup,
+    response: ConsumerNotice,
+  }),
+  saveConsumerNotice: endpoint({
+    method: 'PUT',
+    path: '/ordering/consumer-notice',
+    summary: 'Change what guests are told before they buy',
+    ...setup,
+    body: ConsumerNotice,
+    response: Ok,
   }),
   saveShop: endpoint({
     method: 'PUT',

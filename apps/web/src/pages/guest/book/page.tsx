@@ -1,6 +1,7 @@
 import {
   type Allergen,
   type BookingVenue,
+  CONSENT_WORDING,
   type GuestBooking,
   OnlineBookInput,
   reservationsApi,
@@ -105,6 +106,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [consent, setConsent] = useState(false)
   const [oldEnough, setOldEnough] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
+  const [allergyConsent, setAllergyConsent] = useState(false)
   const [requestKey] = useState(() => unansweredKey(branchId))
   const [problem, setProblem] = useState<string>()
   const held = useTableHold(branchId)
@@ -144,6 +146,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       phone: form.phone,
       language: lang,
       allergies,
+      ...(allergies.length > 0 && allergyConsent ? { allergyConsent: true as const } : {}),
       marketingConsent: consent,
       requestKey,
       ...(held.table ? { tableId: held.table.id } : {}),
@@ -155,7 +158,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       ? t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name')
       : age && !oldEnough
         ? t('errors.age_needed', { age })
-        : undefined
+        : allergies.length > 0 && !allergyConsent
+          ? t('errors.allergy_consent_needed')
+          : undefined
     setProblem(unready)
     if (body.success && !unready) {
       book.mutate(
@@ -233,7 +238,19 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       <div className="grid gap-2">
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+        {allergies.length > 0 && (
+          <CheckboxField
+            label={CONSENT_WORDING.allergy[lang]}
+            checked={allergyConsent}
+            onChange={setAllergyConsent}
+          />
+        )}
       </div>
+      {venue.minimumChargeFils !== null && venue.minimumChargeFils > 0 && (
+        <p className="rounded-card border border-line bg-surface p-3">
+          {t('guest.minimum', { amount: format.money(venue.minimumChargeFils) })}
+        </p>
+      )}
       {venue.extras.length > 0 && <BookingExtras extras={venue.extras} picks={picks} onChange={setPicks} />}
       {venue.pricedByTable
         ? price && <PriceTerms price={price} />

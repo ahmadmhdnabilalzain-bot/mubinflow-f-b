@@ -120,7 +120,7 @@ test('the owner sets up the online shop and somebody orders a delivery', async (
   await page.getByLabel('Area', { exact: true }).fill('Marina')
   await page.getByLabel('Area in Arabic').fill('المارينا')
   await page.getByLabel('Delivery fee').fill('10')
-  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.getByRole('button', { name: 'Save', exact: true }).last().click()
   await expect(page.getByRole('img', { name: 'QR code of your online shop' })).toBeVisible()
   await expectGoodPage(page)
 

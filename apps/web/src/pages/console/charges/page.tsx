@@ -1,4 +1,4 @@
-import { type Channel, type FeeSettings, taxApi } from '@mubinflow/contracts'
+import { type Channel, type FeeSettings, type TaxChoices, taxApi } from '@mubinflow/contracts'
 import { computeTax, type Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -42,7 +42,56 @@ export default function ChargesPage() {
     <>
       <PageHeader title={t('charges.title')} intro={t('charges.intro', { branch: localName(branch) })} />
       <QueryView query={query}>{(settings) => <Form key={branch.id} settings={settings} />}</QueryView>
+      <Choices />
     </>
+  )
+}
+
+/** What the tax rules leave open: asked, never guessed. */
+function Choices() {
+  const t = useT('tax')
+  const toast = useToast()
+  const errorText = useErrorText('tax')
+  const may = useSession().can('tax.manage_settings')
+  const query = useApi(taxApi.choices, { live: ['tax'] })
+  const save = useAction(taxApi.saveChoices, {
+    refreshes: [taxApi.choices],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const data = query.data
+  if (!data) return null
+  const put = (change: Partial<TaxChoices>) =>
+    save.mutate({ body: { ...data, ...change } }, { onError: (err) => toast('error', errorText(err)) })
+  return (
+    <div className="mt-4">
+      <Card title={t('choices.title')}>
+        <div className="grid gap-4">
+          <p className="text-sm text-ink-soft">{t('choices.why')}</p>
+          <SelectField
+            label={t('choices.staff_meal')}
+            hint={t('choices.staff_meal_why')}
+            disabled={!may}
+            value={data.staffMealVat}
+            onChange={(e) => put({ staffMealVat: e.target.value as TaxChoices['staffMealVat'] })}
+            options={(['unasked', 'charge', 'none'] as const).map((v) => ({
+              value: v,
+              label: t(`choices.staff_meal_${v}`),
+            }))}
+          />
+          <SelectField
+            label={t('choices.deposit')}
+            hint={t('choices.deposit_why')}
+            disabled={!may}
+            value={data.depositInvoice}
+            onChange={(e) => put({ depositInvoice: e.target.value as TaxChoices['depositInvoice'] })}
+            options={(['unasked', 'at_use', 'at_receipt'] as const).map((v) => ({
+              value: v,
+              label: t(`choices.deposit_${v}`),
+            }))}
+          />
+        </div>
+      </Card>
+    </div>
   )
 }
 

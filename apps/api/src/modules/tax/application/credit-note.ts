@@ -28,6 +28,8 @@ const SENTENCES = {
 export async function issueCreditNote(
   ctx: Ctx,
   input: z.input<typeof CreditNoteInput>,
+  /** Only whoever holds the money of an advance invoice may take that invoice back. */
+  options: { advance?: boolean } = {},
 ): Promise<CreditNoteDocument> {
   const { invoiceId, reason, lines: wanted } = CreditNoteInput.parse(input)
   // Invoices cannot be locked as rows (they are never updated), so two refunds queue on the name.
@@ -35,6 +37,9 @@ export async function issueCreditNote(
   const invoice = await loadInvoice(ctx, invoiceId)
   const { document } = invoice
   if (document.branchId !== ctx.branch) throw notFound('Invoice')
+  if (document.advance && !options.advance) {
+    throw conflict('advance_invoice', 'This invoice is for a deposit: give back or use the deposit instead')
+  }
 
   const notes = await loadCreditNotes(ctx, invoiceId)
   const credited = new Map<string, Credited>()

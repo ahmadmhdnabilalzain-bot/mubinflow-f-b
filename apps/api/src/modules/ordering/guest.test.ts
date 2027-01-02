@@ -1,6 +1,7 @@
 import {
   guestOrderingApi as api,
   catalogApi,
+  complianceApi,
   floorApi,
   type GuestLineInput,
   type GuestSettings,
@@ -32,6 +33,7 @@ afterAll(() => t.close())
 beforeEach(async () => {
   t.clock.set('2027-01-01T08:00:00Z')
   company = await t.company({ alcoholLicensed: true })
+  await company.owner.call(complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' } })
   menu = await seedMenu(t, company)
   tables = await seedTables(t, company)
 })
@@ -1214,6 +1216,16 @@ describe('the online shop', () => {
     })
     await company.owner.call(api.slowShop, { body: { busy: false } })
     await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
+  })
+
+  it('keeps an allergy written in a note only with a separate yes', async () => {
+    await save()
+    const guest = await visitor()
+    const order = (extra: object) => send(guest, [latte()], { fulfilment: pickup, ...extra })
+    await expect(order({ note: 'I have a nut allergy' })).rejects.toMatchObject({
+      code: 'allergy_consent_needed',
+    })
+    await order({ note: 'I have a nut allergy', allergyConsent: true })
   })
 
   it('takes longer to an area that is further away', async () => {

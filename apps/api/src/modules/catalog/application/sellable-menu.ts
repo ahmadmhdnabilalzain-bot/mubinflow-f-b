@@ -12,11 +12,13 @@ import { creditToShow } from '@mubinflow/contracts'
 import { endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 import { branchChanges } from './branch-menu.ts'
 import { loadRules } from './price-history.ts'
+import { marked } from './recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
 import { followsStock, stockFacts } from './stock-follow.ts'
 
@@ -141,6 +143,7 @@ async function loadItems(
   const branch = await getBranch(ctx)
   const own = await branchChanges(ctx)
   const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
+  const marks = await recipeMarks(ctx)
   const rows = (
     await tx
       .selectFrom('catalog.item')
@@ -150,6 +153,7 @@ async function loadItems(
       .orderBy('name')
       .execute()
   )
+    .map((r) => marked(r, marks))
     .filter(
       (r) =>
         !r.notInBranches.includes(branch.id) &&
@@ -199,20 +203,16 @@ async function loadItems(
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
   const rules = await loadRules(ctx)
+  // One read for both kinds that change what is shown: whom to credit, and what a machine made.
+  const noted = await tx
+    .selectFrom('catalog.picture')
+    .select(['fileId', 'origin', 'credit'])
+    .where('origin', 'in', ['licensed', 'ai'])
+    .execute()
   const pictures = new Map(
-    (
-      await tx
-        .selectFrom('catalog.picture')
-        .select(['fileId', 'origin', 'credit'])
-        .where('origin', '=', 'licensed')
-        .execute()
-    ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
+    noted.filter((p) => p.origin === 'licensed').map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
-  const made = new Set(
-    (await tx.selectFrom('catalog.picture').select('fileId').where('origin', '=', 'ai').execute()).map(
-      (p) => p.fileId,
-    ),
-  )
+  const made = new Set(noted.filter((p) => p.origin === 'ai').map((p) => p.fileId))
   const stateOf = await availabilityNow(ctx)
   const upsellRules = new Map(
     (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [

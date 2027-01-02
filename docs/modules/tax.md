@@ -23,7 +23,6 @@
 - The audit file (FAF) layout and the VAT return boxes were checked against second-hand copies only, see below.
 - Imports and reverse charge: said on the supplier bill. Box 6 (goods), 3 (services and reverse charge), 7 (credits on imports), 10 (claimed). Box 6 must still be compared with what customs reports. A business without a TRN declares nothing.
 - VAT inside fees taken out of card and delivery payouts is claimed from the payout (box 9). Do not enter the same fee invoice again.
-- Working-day deadlines skip weekends, not public holidays.
 - The pro-forma bill belongs to ordering (`print/bill`). It carries no tax number and says it is not a tax invoice.
 
 ## Audit file and VAT return
@@ -54,6 +53,13 @@ Gaps, term by term:
 | IBT-130 unit                 | C62 and GRM only                                                                                                    |
 | Used equipment               | Its sale has a printed tax invoice but is not sent as an e-invoice                                                  |
 | Self-billing                 | Not supported                                                                                                       |
+
+## Limits, deadlines and open questions
+
+- Cash purchases (MD 256/2026): limits per legal entity, warned on the pay, expense and asset screens (`tax/cash-limit`). The whole VAT of a breaching purchase is left out. Not counted: till paid-outs and "intended to be paid in cash".
+- Daily `tax.deadlines`: VAT registration (companies without a TRN), VAT return (periods follow the last filed one, else the last calendar quarter) and e-invoices (14 business days, unconfirmed lunar holidays count as working days). `ledger.corporate_tax_due` assumes the calendar year.
+- `tax.choices` asks: VAT on a bill paid wholly as staff meal, and a tax invoice for a booking deposit at receipt. Unanswered means as before. An advance invoice always equals what is left of its deposit (`payments.deposit_invoice`): it is credited whole and issued again at each use or refund, and only the payments module may credit it. A card chargeback of a deposit does not move it.
+- Free goods are a hand-kept register (`tax.free_supply`). Nothing is posted to the VAT return.
 
 ## Several companies (7.17.5)
 

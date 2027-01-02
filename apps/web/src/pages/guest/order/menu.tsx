@@ -44,6 +44,7 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
           </ul>
         </section>
       ))}
+      {menu.dailyKcal && <p className="pb-4 text-sm text-ink-soft">{x.t('daily_kcal', menu.dailyKcal)}</p>}
       {credited.length > 0 && (
         <footer className="pb-4 text-xs text-ink-soft">
           <h2 className="font-semibold">{x.t('photos')}</h2>
@@ -83,6 +84,18 @@ function Dish({
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-semibold">{x.name(item)}</span>
+        {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
+        {(item.containsPork || item.containsAlcohol) && (
+          <span className="text-sm font-bold uppercase">
+            {[
+              item.containsPork && x.t('mark.pork'),
+              item.containsAlcohol && x.t('mark.alcohol'),
+              x.t('mark.non_halal'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
         {contains && <span className="text-sm text-ink-soft">{contains}</span>}
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">

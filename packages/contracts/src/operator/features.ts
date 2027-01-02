@@ -88,6 +88,9 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  // The venue's own front door for guests. What a plan leaves out is not offered on it.
+  '/public-page',
+  '/public-page-settings',
   '/tax',
   '/sync',
   '/operator',
@@ -102,6 +105,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/segments/quote',
   '/insights/home',
   '/insights/heartbeat',
+  // The law on personal data applies whatever the company pays for.
+  '/privacy',
   // How a person is told about things is their own, whatever the company pays for.
   '/notices',
 ]
@@ -152,6 +157,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   '',
   'account',
   'approvals',
+  'settings/privacy',
   'clock',
   'connect',
   'device',
@@ -281,7 +287,9 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['compliance', 'compliance'],
   ['safety', 'compliance'],
   ['print/label', 'compliance'],
+  ['print/sign', 'compliance'],
   ['host', 'reservations'],
+  ['print/queue-code', 'reservations'],
   ['book', 'reservations'],
   ['settings/bookings', 'reservations'],
   ['print/queue-code', 'reservations'],

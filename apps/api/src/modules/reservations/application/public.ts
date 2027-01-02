@@ -1,16 +1,18 @@
 import { timingSafeEqual } from 'node:crypto'
-import type {
-  BodyOf,
-  BookingRules,
-  BookingVenue,
-  GuestBooking,
-  QueryOf,
-  reservationsApi,
+import {
+  type BodyOf,
+  type BookingRules,
+  type BookingVenue,
+  CONSENT_WORDING,
+  type GuestBooking,
+  type QueryOf,
+  type reservationsApi,
 } from '@mubinflow/contracts'
 import { addDays, normalisePhone } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -121,6 +123,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
       deposits: rules.deposits,
+      minimumChargeFils: (await consumerNotice(c)).minimumChargeFils,
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
     }
   })
@@ -311,7 +314,10 @@ export async function onlineWait(
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, ...details } = input
+    const { requestKey, allergyConsent, ...details } = input
+    if (details.allergies.length > 0 && !allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     const phone = normalisePhone(input.phone) ?? input.phone
     const day = await today(c)
     // Tapped twice, or scanned again at the door: the same place in the queue.
@@ -357,6 +363,13 @@ export async function onlineWait(
       marketingConsent: false,
     })
     await c.tx.updateTable('reservations.reservation').set({ requestKey }).where('id', '=', made.id).execute()
+    if (details.allergies.length > 0) {
+      await c.audit('reservations.health_consent', {
+        entity: 'reservation',
+        entityId: made.id,
+        details: { wording: CONSENT_WORDING.allergy[details.language] },
+      })
+    }
     const row = await getRow(c, made.id)
     return { token: token(row), booking: await guestView(c, row) }
   })
@@ -388,7 +401,10 @@ export async function onlineBook(
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, tableId, holdKey, confirmedAge, email, ...details } = input
+    const { requestKey, tableId, holdKey, confirmedAge, email, allergyConsent, ...details } = input
+    if (details.allergies.length > 0 && !allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     const before = await c.tx
       .selectFrom('reservations.reservation')
       .selectAll()
@@ -424,6 +440,13 @@ export async function onlineBook(
         email,
       },
     )
+    if (details.allergies.length > 0) {
+      await c.audit('reservations.health_consent', {
+        entity: 'reservation',
+        entityId: made.id,
+        details: { wording: CONSENT_WORDING.allergy[details.language] },
+      })
+    }
     await releaseHold(c, holdKey)
     const row = await getRow(c, made.id)
     return { token: token(row), booking: await guestView(c, row) }
@@ -573,6 +596,9 @@ export async function myAllergies(
   return onMine(ctx, token, async (c, row) => {
     if (!STILL_COMING.includes(row.status)) throw conflict('reservation_over', 'This reservation is over')
     const allergies = [...new Set(input.allergies)]
+    if (allergies.length > 0 && !input.allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     if ([...allergies].sort().join() !== [...row.allergies].sort().join()) {
       await change(c, row.id, { allergies })
       await c.notify({

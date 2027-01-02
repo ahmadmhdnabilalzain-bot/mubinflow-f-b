@@ -171,6 +171,46 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Cash is running short',
     ar: 'السيولة توشك على النفاد',
   },
+  'tax.registration_voluntary': {
+    permission: 'tax.file_returns',
+    en: 'You may register for VAT',
+    ar: 'يمكنك التسجيل في ضريبة القيمة المضافة',
+  },
+  'tax.registration_near': {
+    permission: 'tax.file_returns',
+    en: 'Sales are close to the VAT registration limit',
+    ar: 'المبيعات قاربت حد التسجيل الضريبي',
+  },
+  'tax.registration_mandatory': {
+    permission: 'tax.file_returns',
+    en: 'You must register for VAT',
+    ar: 'يجب عليك التسجيل في ضريبة القيمة المضافة',
+  },
+  'tax.vat_return_due': {
+    permission: 'tax.file_returns',
+    en: 'The VAT return is due soon',
+    ar: 'موعد إقرار ضريبة القيمة المضافة يقترب',
+  },
+  'tax.vat_return_overdue': {
+    permission: 'tax.file_returns',
+    en: 'The VAT return is late',
+    ar: 'تأخر إقرار ضريبة القيمة المضافة',
+  },
+  'tax.einvoice_due': {
+    permission: 'tax.manage_einvoicing',
+    en: 'E-invoices must be sent soon',
+    ar: 'فواتير إلكترونية يجب إرسالها قريباً',
+  },
+  'tax.einvoice_overdue': {
+    permission: 'tax.manage_einvoicing',
+    en: 'E-invoices are late',
+    ar: 'فواتير إلكترونية متأخرة',
+  },
+  'ledger.corporate_tax_due': {
+    permission: 'ledger.manage',
+    en: 'The corporate tax return is due',
+    ar: 'موعد إقرار ضريبة الشركات',
+  },
   'tax.einvoice_problem': {
     permission: 'tax.manage_einvoicing',
     en: 'An e-invoice was refused',
@@ -308,6 +348,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'compliance.manage',
     en: 'An incident was reported',
     ar: 'تم الإبلاغ عن حادثة',
+  },
+  'compliance.food_overdue': {
+    permission: 'compliance.record',
+    en: 'Food is past its safe time',
+    ar: 'طعام تجاوز الوقت الآمن',
+  },
+  'compliance.ramadan_confirm': {
+    permission: 'compliance.manage',
+    en: 'Confirm this year’s Ramadan rules',
+    ar: 'أكّد قواعد رمضان لهذا العام',
   },
   'compliance.received_warm': {
     permission: 'compliance.manage',
