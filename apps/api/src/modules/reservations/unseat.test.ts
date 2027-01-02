@@ -73,6 +73,16 @@ describe('not seated after all', () => {
     expect(await v.orders()).toEqual([])
   })
 
+  it('leaves one order when the party is seated again at once', async () => {
+    const v = await venue()
+    const booked = await v.book('2027-01-01')
+    await v.act(booked.id, 'seat')
+    await v.act(booked.id, 'unseat')
+    await v.act(booked.id, 'seat')
+    expect(await v.orders()).toHaveLength(1)
+    expect((await v.find('2027-01-01'))?.status).toBe('seated')
+  })
+
   it('puts the booking back when the empty order is closed from its own screen', async () => {
     const v = await venue()
     const booked = await v.book('2027-01-01')

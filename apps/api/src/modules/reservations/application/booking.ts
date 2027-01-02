@@ -19,6 +19,7 @@ import { blockedGuests, guestByPhone } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
 import {
   assertNothingOrdered,
+  closeNotSeated,
   moveAheadOrder,
   NOT_SEATED,
   practiceShift,
@@ -706,7 +707,8 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     await ctx.emit('reservations.changed', toEvent(after))
   }
   if (input.action === 'ready') await ctx.emit('reservations.table_ready', toEvent(after))
-  if (input.action === 'unseat') await ctx.emit('reservations.unseated', { reservationId: id })
+  // Here and now, not through an event: one delivered late could close the order of a party seated again since.
+  if (input.action === 'unseat') await closeNotSeated(ctx, { reservationId: id, orderId: row.orderId })
   if (input.action === 'finish') await ctx.emit('reservations.left', toEvent(after))
   if (input.action === 'no_show') await ctx.emit('reservations.no_show', toEvent(after))
   if (input.action === 'cancel' && booked) {

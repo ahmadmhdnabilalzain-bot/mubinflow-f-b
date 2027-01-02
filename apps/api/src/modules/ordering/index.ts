@@ -1,7 +1,6 @@
 // Keeps promotion discounts in step with what is on each order.
 
 import { describeOrderingApprovals } from './application/approval-subjects.ts'
-import { closeNotSeated } from './application/not-seated.ts'
 import { forgetOldOrders } from './application/retention.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import { learnBoughtTogether } from './application/together.ts'
@@ -104,7 +103,7 @@ export {
   type GiftWatcher,
   onGiveAway,
 } from './application/money-rules.ts'
-export { assertNothingOrdered, NOT_SEATED } from './application/not-seated.ts'
+export { assertNothingOrdered, closeNotSeated, NOT_SEATED } from './application/not-seated.ts'
 export { openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export {
@@ -146,9 +145,6 @@ export const orderingModule: AppModule = {
       releaseOffer(ctx, event.orderId),
     ),
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
-    on('reservations.unseated', 'ordering.close_not_seated', (ctx, e) =>
-      closeNotSeated(ctx, e.reservationId),
-    ),
     on('reservations.noted', 'ordering.note_booking', noteBooking),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
     on('catalog.allergens_changed', 'ordering.menu_allergens', (ctx, e) =>

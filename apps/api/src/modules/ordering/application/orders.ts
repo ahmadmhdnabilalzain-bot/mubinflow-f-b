@@ -198,7 +198,11 @@ export async function openOrder(
     .executeTakeFirstOrThrow()
   await seat(ctx, id, tableIds)
   await ensureRestCheck(ctx, id)
-  await announce(ctx, order, 'ordering.order_opened', { ...about(order, tableIds), covers: order.covers })
+  await announce(ctx, order, 'ordering.order_opened', {
+    ...about(order, tableIds),
+    covers: order.covers,
+    ...(order.reservationId ? { reservationId: order.reservationId } : {}),
+  })
   await ctx.audit('ordering.opened', {
     entity: 'order',
     entityId: id,
