@@ -278,6 +278,26 @@ test('a canteen takes a meal from a prepaid plan', async ({ page }) => {
   await page.getByRole('link', { name: 'Pay from meal plan' }).click()
   await page.getByRole('button', { name: /Ravi/ }).click()
   await expect(page.getByText('This bill is paid.')).toBeVisible()
+  await page.goto('/canteen')
+  await button(page, 'Give money back').click()
+  await page.getByLabel('Reason').fill('Leaving the company')
+  await page.getByRole('dialog').getByRole('button', { name: 'Give money back' }).click()
+  await expect(page.getByText('Has AED\u00a00.00')).toBeVisible()
+  await button(page, 'Bring in from a sheet').click()
+  await page
+    .getByRole('dialog')
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'staff.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Name,Code,Paid by,Limit\nMona,E8,Gulf Metals,30\n'),
+    })
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Import|^Bring in/ })
+    .last()
+    .click()
+  await expect(page.getByRole('row', { name: /Mona.*Gulf Metals/ })).toBeVisible()
   await goodEverywhere(page, '/canteen', { en: 'Meal plans', ar: 'خطط الوجبات' })
 })
 

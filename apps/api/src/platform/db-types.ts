@@ -4471,7 +4471,7 @@ export interface SegmentsMealMovement {
   accountId: string | null
   payer: string | null
   takenAtBranchId: string
-  kind: 'top_up' | 'meal' | 'refund' | 'bill_paid'
+  kind: 'top_up' | 'meal' | 'refund' | 'bill_paid' | 'given_back'
   amountFils: number
   paymentId: string
   checkId: string | null

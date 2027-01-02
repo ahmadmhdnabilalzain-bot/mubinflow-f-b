@@ -490,5 +490,22 @@
   "kitchen.ingredient_hint": "With one, sending an order moves it from the kitchen's stock to the branch.",
   "kitchen.holds.g": "Grams in one unit",
   "kitchen.holds.ml": "Millilitres in one unit",
-  "kitchen.holds.pc": "Pieces in one unit"
+  "kitchen.holds.pc": "Pieces in one unit",
+  "errors.more_than_left": "That is more than is left on this account.",
+  "errors.not_that_much_here": "This branch did not take that much for this account. Give it back where it was paid in.",
+  "errors.give_back_on_terminal": "Give the money back on the card terminal first.",
+  "audit.meal_money_back": "Unused meal money given back",
+  "audit.meal_accounts_imported": "Meal accounts brought in from a sheet",
+  "canteen.import": "Bring in from a sheet",
+  "canteen.import_hint": "One person per row. With a \"Paid by\" name the employer is billed, without one the person pays in advance.",
+  "canteen.imported": "Added {added}, changed {changed}.",
+  "canteen.problem.name_needed": "Row {row}: the name is missing.",
+  "canteen.problem.code_needed": "Row {row}: the number is missing.",
+  "canteen.problem.code_twice": "Row {row}: this number is in the sheet twice.",
+  "canteen.problem.bad_amount": "Row {row}: the limit is not an amount.",
+  "canteen.problem.kind_differs": "Row {row}: this account has another payer type. Change it by hand.",
+  "canteen.give_back": "Give money back",
+  "canteen.give_back_hint": "It goes back the way it was paid in. Cash comes out of your open drawer.",
+  "canteen.reason": "Reason",
+  "canteen.card_done": "Already returned on the card terminal"
 }

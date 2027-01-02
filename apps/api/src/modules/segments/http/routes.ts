@@ -95,6 +95,8 @@ export function segmentsRoutes(implement: Implement): void {
   implement(canteenApi.accounts, (ctx, { query }) => canteen.listAccounts(ctx, query.search))
   implement(canteenApi.saveAccount, (ctx, { params, body }) => canteen.saveAccount(ctx, params.id, body))
   implement(canteenApi.topUp, (ctx, { params, body }) => canteen.topUp(ctx, params.id, body))
+  implement(canteenApi.giveBack, (ctx, { params, body }) => canteen.giveBack(ctx, params.id, body))
+  implement(canteenApi.importAccounts, (ctx, { body }) => canteen.importAccounts(ctx, body.rows))
   implement(canteenApi.payMeal, (ctx, { params, body }) => canteen.payMeal(ctx, params.id, body))
   implement(canteenApi.statements, (ctx, { query }) => canteen.statements(ctx, query.month))
   implement(canteenApi.billPaid, (ctx, { body }) => canteen.billPaid(ctx, body))

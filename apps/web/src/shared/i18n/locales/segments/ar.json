@@ -490,5 +490,22 @@
   "kitchen.ingredient_hint": "عند اختياره ينتقل من مخزون المطبخ إلى الفرع عند إرسال الطلب.",
   "kitchen.holds.g": "الغرامات في الوحدة",
   "kitchen.holds.ml": "المليلترات في الوحدة",
-  "kitchen.holds.pc": "القطع في الوحدة"
+  "kitchen.holds.pc": "القطع في الوحدة",
+  "errors.more_than_left": "المبلغ أكبر من المتبقي في الحساب.",
+  "errors.not_that_much_here": "لم يستلم هذا الفرع هذا المبلغ لهذا الحساب. أعده في الفرع الذي استلمه.",
+  "errors.give_back_on_terminal": "أعد المبلغ من جهاز البطاقات أولاً.",
+  "audit.meal_money_back": "أُعيد رصيد وجبات غير مستخدم",
+  "audit.meal_accounts_imported": "استُوردت حسابات الوجبات من ملف",
+  "canteen.import": "استيراد من ملف",
+  "canteen.import_hint": "شخص في كل صف. إذا ذُكر من يدفع عنه تُفوتر جهة العمل، وإلا يدفع الشخص مقدماً.",
+  "canteen.imported": "أُضيف {added} وعُدّل {changed}.",
+  "canteen.problem.name_needed": "الصف {row}: الاسم مفقود.",
+  "canteen.problem.code_needed": "الصف {row}: الرقم مفقود.",
+  "canteen.problem.code_twice": "الصف {row}: الرقم مكرر في الملف.",
+  "canteen.problem.bad_amount": "الصف {row}: الحد ليس مبلغاً.",
+  "canteen.problem.kind_differs": "الصف {row}: طريقة الدفع لهذا الحساب مختلفة. غيّرها يدوياً.",
+  "canteen.give_back": "إرجاع المبلغ",
+  "canteen.give_back_hint": "يُعاد بالطريقة التي دُفع بها، والنقد يخرج من درجك المفتوح.",
+  "canteen.reason": "السبب",
+  "canteen.card_done": "أُعيد من جهاز البطاقات"
 }
