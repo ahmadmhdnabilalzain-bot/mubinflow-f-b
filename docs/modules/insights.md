@@ -70,3 +70,7 @@ A manager names a prize and the days, on sales without VAT or on portions of cho
 - One figure on the owner's home: sales and ingredients from the books, wages of those clocked in (their day's pay by the hours worked, extra time on top), rent and the rest by the share of the day that has passed, fees by the entered rates. Without anybody clocked in, wages come from the last payroll.
 - Estimates are marked. Break even: the sales whose margin covers the whole day's wages and running costs.
 - The one hint: who could stop at the end of their normal day instead of running into extra time until the usual last hour of sales. Salaried time already paid is never called a saving. Nothing is done by itself.
+
+## Worth a look (E74)
+
+`application/exceptions.ts` reads what the signals already noted: cancellations after the bill, drawers opened without a sale (`payments.drawer_opened`), three or more discounted bills by one person for one guest, and refunds with no guest. Facts with links, never a judgement; right `insights.review_exceptions`; the person’s side is written beside a fact by whoever has the right. Drawer openings are noted from this change on.

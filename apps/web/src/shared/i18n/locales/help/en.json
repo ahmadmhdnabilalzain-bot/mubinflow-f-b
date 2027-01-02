@@ -294,5 +294,7 @@
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
   "contests.first": "Add a contest and name its prize.",
   "settings/rules.body": "Changes in the law that concern your branches, each with its official source, the day it applies and the screens to check. Confirm once you have read it.",
-  "settings/rules.first": "Open the newest and confirm."
+  "settings/rules.first": "Open the newest and confirm.",
+  "worth-a-look.body": "Cancellations after the bill, drawer openings, repeated discounts and refunds without a guest, as facts with a way to check each. Write the person's own side beside it before you decide anything.",
+  "worth-a-look.first": "Open the records of the newest."
 }

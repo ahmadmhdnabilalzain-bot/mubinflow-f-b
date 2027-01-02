@@ -25,6 +25,7 @@ export const insightsModule: AppModule = {
     on('ordering.discount_given', 'insights.discount', signals.noteDiscount),
     on('ordering.discount_removed', 'insights.discount_removed', signals.noteDiscountRemoved),
     on('payments.shift_closed', 'insights.drawer_count', signals.noteDrawerCount),
+    on('payments.drawer_opened', 'insights.drawer_opened', signals.noteDrawerOpened),
     on('purchasing.bill_posted', 'insights.price_watch', signals.watchPrices),
     on('stock.low', 'insights.low_stock', signals.noteLowStock),
     on('catalog.availability_changed', 'insights.outage', noteAvailability),

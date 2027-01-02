@@ -8,6 +8,7 @@ import { cameraSettings, camerasHere, openCameras, saveCameraSettings } from '..
 import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
+import { addSide, exceptions } from '../application/exceptions.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
@@ -73,6 +74,11 @@ export function insightsRoutes(implement: Implement): void {
     return { ok: true as const }
   })
   implement(insightsApi.myContests, (ctx) => myContests(ctx))
+  implement(insightsApi.exceptions, (ctx, { query }) => exceptions(ctx, query.days))
+  implement(insightsApi.addSide, async (ctx, { body }) => {
+    await addSide(ctx, body.about, body.ref, body.said)
+    return { ok: true as const }
+  })
   implement(insightsApi.ask, (ctx, { query }) => ask(ctx, query.q))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)

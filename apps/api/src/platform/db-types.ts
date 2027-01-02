@@ -2716,6 +2716,20 @@ export interface InsightsDrawerCount {
   rowNode: string | null
 }
 
+export interface InsightsDrawerOpen {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  reason: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsIngredientPrice {
   id: string
   companyId: string
@@ -2823,6 +2837,21 @@ export interface InsightsScreenSeen {
   branchId: string
   deviceId: string
   seenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsSide {
+  id: string
+  companyId: string
+  branchId: string
+  about: string
+  ref: string
+  said: string
+  writtenBy: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8228,12 +8257,14 @@ export interface DB {
   'insights.daySummary': InsightsDaySummary
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
+  'insights.drawerOpen': InsightsDrawerOpen
   'insights.ingredientPrice': InsightsIngredientPrice
   'insights.outage': InsightsOutage
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
+  'insights.side': InsightsSide
   'insights.tender': InsightsTender
   'insights.void': InsightsVoid
   'integrations.apiKey': IntegrationsApiKey
