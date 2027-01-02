@@ -8,6 +8,7 @@ import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, IconButton, SelectField, TextField, Toggle, useErrorText, useToast } from '@/shared/ui'
+import { PriceWarning } from './price-warning.tsx'
 
 const WRITE_OFF_YEARS = [1, 3, 5, 10] as const
 
@@ -301,6 +302,9 @@ export function BillForm({
                 onChange={(e) => set(line.key, { vat: e.target.value, vatTyped: true })}
               />
             </div>
+            {line.account === 'stock' && item && (
+              <PriceWarning ingredientId={item.id} baseUnit={item.baseUnit} qty={line.qty} net={line.net} />
+            )}
             <Toggle
               label={t('bills.claim_line')}
               checked={line.claimVat}

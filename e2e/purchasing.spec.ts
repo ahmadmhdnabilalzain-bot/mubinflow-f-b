@@ -301,6 +301,60 @@ test('an owner makes an order repeat every Monday and stops it again', async ({ 
   await expect(page.getByText('Standing orders')).toHaveCount(0)
 })
 
+test('a dearer bill is warned about while it is typed, and suppliers are compared', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  const suppliers: string[] = []
+  for (const [name, priceFils] of [
+    ['Emirates Poultry', 18_000],
+    ['Dear Foods', 24_000],
+  ] as const) {
+    const id = crypto.randomUUID()
+    suppliers.push(id)
+    await api(page.request, purchasingApi.saveSupplier, { branchId, params: { id }, body: { name } })
+    await api(page.request, purchasingApi.savePrice, {
+      branchId,
+      params: { id },
+      body: { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils },
+    })
+  }
+  await api(page.request, purchasingApi.postBill, {
+    branchId,
+    body: {
+      supplierId: suppliers[0] ?? '',
+      number: 'B-1',
+      date: '2026-06-01',
+      receiveNow: true,
+      lines: [
+        {
+          account: 'stock',
+          description: 'Chicken',
+          ingredientId,
+          qty: 10_000_000,
+          netFils: 18_000,
+          vatFils: 0,
+        },
+      ],
+    },
+  })
+
+  await page.goto('/purchasing/prices')
+  await expect(page.getByRole('row', { name: /Emirates Poultry.*Cheapest/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Dear Foods.*33% dearer/ })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/purchasing/bills')
+  await page.getByRole('button', { name: 'Enter a bill' }).click()
+  await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+  await page.getByLabel('Ingredient').selectOption(ingredientId)
+  await page.getByLabel('Quantity billed', { exact: true }).fill('10')
+  await page.getByLabel('Amount without VAT').fill('270')
+  // Last paid AED 18 a kilogram, now 27. The bill may still be saved. The price reaches stock a moment after its bill.
+  await expect(page.getByText(/50% dearer than the last three bills/)).toBeVisible()
+  await expectGoodPage(page)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -352,6 +406,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/receive',
       '/purchasing/bills',
       '/purchasing/suppliers',
+      '/purchasing/prices',
     ]
     for (const size of [
       { width: 1366, height: 768 },

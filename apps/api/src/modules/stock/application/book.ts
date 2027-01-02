@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS: CostingSettings = {
   method: { kind: 'average_of_last', bills: 3, weighting: 'weighted' },
   targetCostBp: 3_000,
   alertRiseBp: 500,
+  billRiseBp: 1_000,
 }
 
 export const costingSettings = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, CostingSettings, DEFAULT_SETTINGS)

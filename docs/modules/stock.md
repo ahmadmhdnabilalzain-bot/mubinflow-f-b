@@ -35,3 +35,5 @@
 - Bought ingredients can be joined only with bought ones, prepared with prepared, in the same unit.
 
 **Swaps.** An option that takes one ingredient out altogether and puts one other of the same unit in (oat drink for milk) is a swap: the new one takes the amount the dish used of the old one, sizes included. The quantity written on the option counts only for a dish that used none. Anything else on the option (another unit, a part taken out) counts as written.
+
+**A dearer bill.** A bill line is compared with the quantity-weighted unit price of the last three bills of that ingredient. Above the set share (10% unless changed) the bill form says so before saving and a notification follows saving, naming the dishes whose food cost share at the new price is over the target. Sizes and options are not costed for this.

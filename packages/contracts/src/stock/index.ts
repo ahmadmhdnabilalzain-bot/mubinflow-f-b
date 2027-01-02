@@ -146,6 +146,25 @@ export type MovementKind = z.infer<typeof MovementKind>
 
 export const DishRef = z.object({ menuItemId: Id, name: z.string(), nameAr: z.string().nullable() })
 
+/** Money per base unit is in micro-AED. Empty usual: the ingredient was never billed before. */
+export const PriceCheck = z.object({
+  unitCostMicro: z.int(),
+  usualUnitCostMicro: z.int().nullable(),
+  riseBp: z.int().nullable(),
+  dearer: z.boolean(),
+  /** Dishes that cost more than the target share of their price if this price stays. */
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      costBp: z.int(),
+      wasCostBp: z.int(),
+    }),
+  ),
+})
+export type PriceCheck = z.infer<typeof PriceCheck>
+
 export const IngredientDetail = z.object({
   ingredient: StockRow,
   places: z.array(z.object({ placeId: Id, qty: z.int() })),
@@ -296,6 +315,8 @@ export const CostingSettings = z.object({
   targetCostBp: z.int().min(500).max(9_000),
   /** Tell me when a supplier bill raises a dish's cost by more than this. */
   alertRiseBp: z.int().min(100).max(10_000),
+  /** Warn when a bill is dearer than the last three of the same ingredient by more than this. */
+  billRiseBp: z.int().min(100).max(10_000).default(1_000),
 })
 export type CostingSettings = z.infer<typeof CostingSettings>
 
@@ -529,6 +550,18 @@ export const stockApi = {
     scope: 'branch',
     params: IdParams,
     response: IngredientDetail,
+  }),
+  priceCheck: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients/:id/price-check',
+    summary: 'Whether a price is well above the last three bills, and which dishes it hurts',
+    access: 'stock.view_cost',
+    params: IdParams,
+    query: z.object({
+      qty: z.coerce.number().int().positive(),
+      netFils: z.coerce.number().int().min(0),
+    }),
+    response: PriceCheck,
   }),
   saveIngredient: endpoint({
     method: 'PUT',

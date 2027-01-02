@@ -642,3 +642,37 @@ describe('counting, waste, preparation and transfers', () => {
     })
   })
 })
+
+describe('a bill dearer than the last three', () => {
+  it('is warned about before and after saving, with the dishes that pass the cost target', async () => {
+    const company = w.company
+    const saffron = await ingredient(company, { name: 'Saffron', category: 'dry', baseUnit: 'g' })
+    const dish = w.menu.items.latte // AED 20.00 with VAT, so AED 19.05 without.
+    await recipe(company, 'item', dish, { lines: [line(saffron, 10_000)] })
+    // Three bills at AED 400 a kilogram: 10 g cost AED 4.00, 21% of the price.
+    for (const number of ['S1', 'S2', 'S3']) await bill(w, number, [[saffron, 1_000_000, 40_000]])
+    await t.drainEvents()
+    const ask = (netFils: number) =>
+      company.owner.call(api.priceCheck, { params: { id: saffron }, query: { qty: 1_000_000, netFils } })
+    // 8% more is within the ten allowed.
+    expect(await ask(43_200)).toMatchObject({ riseBp: 800, dearer: false, dishes: [] })
+    // Double: 10 g now cost AED 8.00, 42% of the price, over the 30% target.
+    expect(await ask(80_000)).toMatchObject({
+      usualUnitCostMicro: 400_000,
+      riseBp: 10_000,
+      dearer: true,
+      dishes: [{ menuItemId: dish, costBp: 4_199, wasCostBp: 2_100 }],
+    })
+
+    await bill(w, 'S4', [[saffron, 1_000_000, 80_000]])
+    await t.drainEvents()
+    const told = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select(['kind', 'params'])
+        .where('kind', '=', 'stock.bill_dearer_dishes')
+        .execute(),
+    )
+    expect(told).toMatchObject([{ params: { name: 'Saffron', percent: 100, count: 1, dishes: 'Latte' } }])
+  })
+})

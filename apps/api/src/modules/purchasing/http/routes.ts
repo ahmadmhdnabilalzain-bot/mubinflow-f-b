@@ -15,6 +15,7 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.importSuppliers, (ctx, { body }) => suppliers.importSuppliers(ctx, body.rows))
   implement(api.prices, (ctx, { params }) => suppliers.priceHistory(ctx, params.id))
   implement(api.savePrice, (ctx, { params, body }) => suppliers.addPrice(ctx, params.id, body))
+  implement(api.priceComparison, (ctx) => suppliers.priceComparison(ctx))
   implement(api.ingredients, (ctx) => suppliers.buyables(ctx))
 
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))

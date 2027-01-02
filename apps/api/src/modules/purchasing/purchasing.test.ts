@@ -542,3 +542,39 @@ describe('the scan of a bill', () => {
     expect(await open(await t.person(company, 'waiter'))).toBe(404)
   })
 })
+
+describe('comparing suppliers', () => {
+  it('lists what each asks for the same thing, by the unit, cheapest first', async () => {
+    const company = await t.company()
+    const flour = crypto.randomUUID()
+    await company.owner.call(stockApi.saveIngredient, {
+      params: { id: flour },
+      body: { name: 'Flour', category: 'dry', baseUnit: 'g', storage: 'ambient' },
+    })
+    const make = async (name: string, prices: [string, number, number][]) => {
+      const id = crypto.randomUUID()
+      await company.owner.call(api.saveSupplier, { params: { id }, body: { name } })
+      for (const [packName, packQty, priceFils] of prices) {
+        await company.owner.call(api.savePrice, {
+          params: { id },
+          body: { ingredientId: flour, packName, packQty, priceFils },
+        })
+      }
+      return id
+    }
+    // AED 4.00 a kilogram in the small bag, 3.00 in the sack.
+    const dear = await make('Corner Shop', [['Bag 1 kg', 1_000_000, 400]])
+    const cheap = await make('Mill', [
+      ['Bag 1 kg', 1_000_000, 380],
+      ['Sack 25 kg', 25_000_000, 7_500],
+    ])
+    const [row] = await company.owner.call(api.priceComparison)
+    expect(row).toMatchObject({
+      name: 'Flour',
+      offers: [
+        { supplierId: cheap, packName: 'Sack 25 kg', unitFils: 300, overBp: 0 },
+        { supplierId: dear, unitFils: 400, overBp: 3_333 },
+      ],
+    })
+  })
+})

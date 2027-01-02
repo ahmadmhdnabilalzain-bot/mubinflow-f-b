@@ -216,6 +216,30 @@ export const BillDraft = BillDraftSummary.extend({
 })
 export type BillDraft = z.infer<typeof BillDraft>
 
+/** Each supplier's newest price of one ingredient, cheapest for the same quantity first. */
+export const PriceComparison = z.object({
+  ingredientId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: z.enum(['g', 'ml', 'pc']),
+  offers: z.array(
+    z.object({
+      supplierId: Id,
+      supplierName: z.string(),
+      supplierNameAr: z.string().nullable(),
+      packName: z.string(),
+      packQty: z.int(),
+      priceFils: z.int(),
+      since: IsoDate,
+      /** What a kilogram, a litre or a piece costs at this price. */
+      unitFils: z.int(),
+      /** How much dearer than the cheapest, in basis points. */
+      overBp: z.int(),
+    }),
+  ),
+})
+export type PriceComparison = z.infer<typeof PriceComparison>
+
 export const SupplierOrderView = z.object({
   number: z.int(),
   companyName: z.string(),
@@ -684,6 +708,13 @@ export const purchasingApi = {
     only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
+  }),
+  priceComparison: endpoint({
+    method: 'GET',
+    path: '/purchasing/price-comparison',
+    summary: 'What each supplier asks for the same ingredient',
+    access: 'purchasing.view',
+    response: z.array(PriceComparison),
   }),
   billDrafts: endpoint({
     method: 'GET',

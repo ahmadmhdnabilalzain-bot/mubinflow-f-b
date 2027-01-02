@@ -4,6 +4,7 @@ import { costingSettings } from '../application/book.ts'
 import * as counts from '../application/counts.ts'
 import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
+import { checkPrice } from '../application/price-check.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
 import * as transfers from '../application/transfers.ts'
@@ -21,6 +22,9 @@ export function stockRoutes(implement: Implement): void {
   implement(api.dishes, (ctx) => recipes.dishCosts(ctx))
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
   implement(api.saveRecipe, (ctx, { params, body }) => recipes.saveRecipe(ctx, params.kind, params.id, body))
+  implement(api.priceCheck, (ctx, { params, query }) =>
+    checkPrice(ctx, { ingredientId: params.id, ...query }),
+  )
   implement(api.costing, (ctx) => costingSettings(ctx))
   implement(api.previewCosting, (ctx, { body }) => recipes.previewCosting(ctx, body.method))
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
