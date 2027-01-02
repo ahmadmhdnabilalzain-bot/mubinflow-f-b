@@ -530,5 +530,8 @@
   "online.needs_payments": "اربط شركة دفع أولاً من قسم المال.",
   "online.add_pass": "إضافة تذكرة يوم للبيع عبر الإنترنت",
   "online.clear_passes": "إزالة التذاكر ({count})",
-  "online.link": "رابط الحجز للضيوف:"
+  "online.link": "رابط الحجز للضيوف:",
+  "brands.title": "حسب العلامة",
+  "brands.orders": "الطلبات: {count}",
+  "brands.clear": "لا شيء قيد الانتظار."
 }

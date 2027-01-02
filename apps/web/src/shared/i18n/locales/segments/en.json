@@ -530,5 +530,8 @@
   "online.needs_payments": "Connect a payment company first, under Money.",
   "online.add_pass": "Add a day pass to sell online",
   "online.clear_passes": "Remove all day passes ({count})",
-  "online.link": "Guests book at"
+  "online.link": "Guests book at",
+  "brands.title": "By brand",
+  "brands.orders": "Orders: {count}",
+  "brands.clear": "Nothing waiting."
 }

@@ -236,6 +236,15 @@ test('a café writes the name on the cup and records grinder waste', async ({ pa
 test('a cloud kitchen packs a bag, checks it and hands it to the rider', async ({ page }) => {
   const { company, menu } = await venue(page, ['cloud_kitchen'])
   await bill(page, company.branchId, menu.items.margherita)
+  // No tables anywhere: not in the menu, not at the top of the till screens, and the old address goes to the counter.
+  await page.goto('/pos')
+  await expect(page).toHaveURL(/\/pos\/counter$/)
+  await expect(page.getByRole('link', { name: 'Tables', exact: true })).toHaveCount(0)
+  await page.goto('/floor')
+  await expect(page.getByText('This page is for another kind of venue.')).toBeVisible()
+  await page.goto('/pos/brands')
+  await expect(page.getByRole('region', { name: 'Palm Kitchen' }).getByText('1 × Margherita')).toBeVisible()
+  await expectGoodPage(page)
   await page.goto('/pos/packing')
   await expect(button(page, 'Close bag')).toBeDisabled()
   await page.getByRole('checkbox').click()
