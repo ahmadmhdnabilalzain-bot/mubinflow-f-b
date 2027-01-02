@@ -37,4 +37,4 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - The menu can be sent as a link the branch enters. Staff cannot send pictures or files.
 - Voice messages and videos from guests are not kept.
 - "Order ready" goes only when a guest is on the order.
-- Pictures of a forgotten guest are deleted with their messages only as records: the files stay.
+- A forgotten guest's messages are deleted, but the files of pictures they sent stay stored.
