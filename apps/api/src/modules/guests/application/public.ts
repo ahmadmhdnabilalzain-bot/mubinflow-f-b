@@ -36,6 +36,22 @@ export async function joinLinks(ctx: Ctx) {
   return links.map((l) => ({ ...l, joinUrl: `${site}/join/${l.code}`, rateUrl: `${site}/rate/${l.code}` }))
 }
 
+/** The join page of one branch, made the first time it is asked for. */
+export async function joinPath(ctx: Ctx): Promise<string> {
+  const code = (await ctx.keyedHash(`guests.join:${ctx.branch}`)).slice(0, 16)
+  await ctx.tx
+    .insertInto('guests.joinLink')
+    .values({
+      id: stableId('guests.join_link', ctx.branch),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      code,
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+  return `/join/${code}`
+}
+
 /** Runs work for the company and branch a public code stands for. */
 async function atBranch<T>(ctx: PublicCtx, code: string, work: (inside: Ctx) => Promise<T>): Promise<T> {
   const link = await withSystem(ctx.services.db, (tx) =>

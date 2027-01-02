@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router'
 import { useDueText, useFoodWords } from '@/entities/order'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
+import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -212,6 +213,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     onDone: () => toast('done', t('ticket.fired')),
   })
   const serve = useAction(orderingApi.serve, { refreshes })
+  const [packing, setPacking] = useState(false)
   const hurry = useAction(orderingApi.rush, { refreshes, onDone: () => toast('done', t('ticket.rushed')) })
 
   const counts = new Map<string, number>()
@@ -473,6 +475,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </aside>
       </div>
 
+      {packing && <PackDialog orderId={order.id} onClose={() => setPacking(false)} />}
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
         {refusal?.lines === basket.lines && (
           <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
@@ -492,7 +495,13 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                   onClick={() =>
                     serve.mutate(
                       { params: { id: order.id } },
-                      { onError: (e) => toast('error', errorText(e)) },
+                      // A bag that was not checked yet is checked now, then handed over.
+                      {
+                        onError: (e) =>
+                          e instanceof ApiError && e.code === 'pack_check'
+                            ? setPacking(true)
+                            : toast('error', errorText(e)),
+                      },
                     )
                   }
                 >

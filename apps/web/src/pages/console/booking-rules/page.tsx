@@ -17,6 +17,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { Channels } from './channels.tsx'
 import { Periods } from './periods.tsx'
 
 export default function BookingRulesPage() {
@@ -26,6 +27,7 @@ export default function BookingRulesPage() {
     <>
       <PageHeader title={t('rules.title')} intro={t('rules.intro')} />
       <QueryView query={rules}>{(data) => <Form start={data.rules} url={data.bookingUrl} />}</QueryView>
+      <Channels />
     </>
   )
 }

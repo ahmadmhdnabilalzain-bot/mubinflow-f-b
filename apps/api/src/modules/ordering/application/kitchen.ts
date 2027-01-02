@@ -14,8 +14,9 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
-import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
+import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { assertIdChecked } from './id-check.ts'
+import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { readSettings } from './settings.ts'
@@ -387,12 +388,13 @@ export async function bumpTicket(
   }
   const to = cancelled ? 'served' : nextState(ticket.state)
   if (!to) throw conflict('ticket_held', 'This ticket has not been fired yet')
+  if (to === 'served' && !cancelled) await assertPacked(ctx, order)
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.ticket')
     .set({
       state: to,
-      ...(to === 'preparing' ? { startedBy: ctx.actor.name } : {}),
+      ...(to === 'preparing' ? { startedBy: ctx.actor.name, startedAt: ticket.startedAt ?? now } : {}),
       ...(to === 'ready' ? { readyAt: now } : {}),
       ...(to === 'served' ? { servedAt: now } : {}),
     })
@@ -433,7 +435,7 @@ export async function bumpLine(ctx: Ctx, ticketLineId: string, ready: boolean): 
   const state = waiting ? 'preparing' : 'ready'
   await ctx.tx
     .updateTable('ordering.ticket')
-    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now) })
+    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now), startedAt: ticket.startedAt ?? now })
     .where('id', '=', ticket.id)
     .execute()
   if (ready) await announceReady(ctx, order, [found.lineId])
@@ -463,6 +465,7 @@ export async function recallTicket(ctx: Ctx, ticketId: string): Promise<void> {
 
 /** Everything ready for one order was handed to the guest. */
 export async function serveOrder(ctx: Ctx, order: OrderRow): Promise<void> {
+  await assertPacked(ctx, order)
   const ready = await ctx.tx
     .selectFrom('ordering.ticket')
     .selectAll()
@@ -517,6 +520,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       'l.allergens',
       'l.allergyConflicts',
       'l.allergyConfirmedBy',
+      'l.prepMinutes',
+      'l.parts',
     ])
     .where('t.ticketId', 'in', ticketIds)
     .orderBy('t.position')
@@ -524,7 +529,12 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     .execute()
   const stations = await listStations(ctx)
   const names = await tableNames(ctx)
-  const { lateAfterMinutes } = await readSettings(ctx)
+  const settings = await readSettings(ctx)
+  const { lateAfterMinutes, cookTogether } = settings
+  const unpacked = new Set<string>()
+  for (const order of settings.packCheck ? orders : []) {
+    if (await stillToPack(ctx, order, settings)) unpacked.add(order.id)
+  }
   const allergies = new Map<string, Ticket['allergies']>()
   for (const order of orders) {
     allergies.set(order.id, await allergiesOf(ctx, order))
@@ -554,6 +564,18 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     const own = linesOf.get(id) ?? []
     const warnings = warningsOf(known, own)
     const unseen = own.every((l) => l.cancelledAt) ? [] : warnings
+    // A dish of a set menu has its own cooking time.
+    const delays = cookTogether
+      ? startDelays(
+          own.map((l) => {
+            if (l.cancelledAt) return null
+            const part = l.setName
+              ? partsOf(l as unknown as LineRow).find((p) => p.name === l.name)
+              : undefined
+            return (part ? part.prepMinutes : l.prepMinutes) ?? null
+          }),
+        )
+      : []
     return {
       id: ticket.id,
       orderId: order.id,
@@ -585,9 +607,11 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       firedAt: ticket.firedAt,
       releaseAt: ticket.releaseAt,
       readyAt: ticket.readyAt,
+      startedAt: ticket.startedAt,
+      toPack: unpacked.has(order.id),
       dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
       lines: own.map(
-        (l): TicketLine => ({
+        (l, index): TicketLine => ({
           id: l.id,
           name: l.name,
           nameAr: l.nameAr,
@@ -605,6 +629,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           allergyConfirmedBy: l.allergyConfirmedBy,
           ready: l.readyAt !== null,
           cancelled: l.cancelledAt !== null,
+          startAfterMinutes: delays[index] ?? null,
         }),
       ),
     }
@@ -668,6 +693,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const stationAt = (id: string | null) => stations.findIndex((s) => s.id === id)
   const waitingSince = (t: Ticket) => t.firedAt ?? t.releaseAt ?? ''
   return {
+    recipeCards: (await readSettings(ctx)).recipeCards,
     stations,
     // Rushed tickets first, then oldest first. What is still held comes last.
     tickets: open.toSorted(

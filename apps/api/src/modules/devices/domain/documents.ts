@@ -324,3 +324,55 @@ export function testRows(name: string, address: string, at: string, words: Words
     center(words('paper.test_ok').ar),
   ]
 }
+
+export interface BagLabel {
+  orderNumber: number
+  customerName: string | null
+  channel: string
+  bags: number
+  allergens: readonly Allergen[]
+}
+
+/** The label of one bag of a takeaway or delivery order, in both languages. */
+export function bagLabelRows(label: BagLabel, bag: number, words: Words): Row[] {
+  const allergy = (language: 'en' | 'ar', separator: string) =>
+    `${words('paper.allergy')[language]}: ${label.allergens.map((a) => words(`allergen.${a}`)[language]).join(separator)}`
+  return [
+    center(`#${label.orderNumber}`, { size: 2, bold: true }),
+    ...(label.customerName ? [center(label.customerName, { size: 2 })] : []),
+    center(both(words, `channel.${label.channel}`)),
+    center(`${words('paper.bag').en} ${bag} ${words('paper.of').en} ${label.bags}`, { size: 2, bold: true }),
+    center(`${words('paper.bag').ar} ${bag} ${words('paper.of').ar} ${label.bags}`, { size: 2, bold: true }),
+    ...(label.allergens.length
+      ? [center(allergy('en', ', '), { bold: true }), center(allergy('ar', '، '), { bold: true })]
+      : []),
+  ]
+}
+
+export interface OfferPaper {
+  percentBp: number
+  code: string
+  expiresOn: string
+  textEn: string
+  textAr: string
+  shopUrl: string
+}
+
+/** The slip that goes into the bag: money off the next order from the venue's own shop. */
+export function offerRows(offer: OfferPaper, words: Words): Row[] {
+  const off = (language: 'en' | 'ar') =>
+    words('paper.offer_off')[language].replace('{percent}', String(offer.percentBp / 100))
+  const day = offer.expiresOn.split('-').reverse().join('/')
+  return [
+    center(off('en'), { size: 2, bold: true }),
+    center(off('ar'), { size: 2, bold: true }),
+    ...(offer.textEn ? [center(offer.textEn)] : []),
+    ...(offer.textAr ? [center(offer.textAr)] : []),
+    center(offer.code, { size: 2, bold: true }),
+    center(`${words('paper.offer_until').en} ${day}`),
+    center(`${words('paper.offer_until').ar} ${day}`),
+    { type: 'qr', data: offer.shopUrl },
+    center(words('paper.offer_how').en),
+    center(words('paper.offer_how').ar),
+  ]
+}

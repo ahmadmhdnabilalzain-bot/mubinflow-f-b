@@ -997,12 +997,25 @@ export interface FloorSectionAssignment {
   rowNode: string | null
 }
 
+export interface GuestsAppSubscription {
+  id: string
+  companyId: string
+  guestId: string
+  endpointHash: string
+  pushSealed: string
+  language: 'en' | 'ar'
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsCampaign {
   id: string
   companyId: string
   name: string
   audience: Json
-  channel: 'sms' | 'whatsapp' | 'email'
+  channel: 'sms' | 'whatsapp' | 'email' | 'app'
   messageEn: string
   messageAr: string
   sendAt: string
@@ -1038,7 +1051,7 @@ export interface GuestsConsent {
   companyId: string
   guestId: string
   purpose: 'allergy' | 'marketing'
-  channel: 'sms' | 'whatsapp' | 'email' | 'call' | null
+  channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'app' | null
   granted: boolean
   at: string
   source: string
@@ -3100,6 +3113,28 @@ export interface OrderingGuestVisit {
   phoneSentTo: Generated<string[]>
 }
 
+export interface OrderingOfferCode {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  orderId: string
+  percentBp: number
+  minOrderFils: number
+  issuedAt: string
+  expiresOn: string
+  offerKey: string
+  redeemedOrderId: string | null
+  redeemedAt: string | null
+  guestHash: string | null
+  discountFils: number | null
+  salesFils: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingOrderLine {
   id: string
   companyId: string
@@ -3158,6 +3193,22 @@ export interface OrderingOrderTable {
   clearedAt: string | null
 }
 
+export interface OrderingPack {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  checked: DefaultedJson
+  bags: Generated<number>
+  packedBy: string | null
+  packedAt: string | null
+  prints: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingReason {
   id: string
   companyId: string
@@ -3166,6 +3217,23 @@ export interface OrderingReason {
   nameAr: string | null
   position: Generated<number>
   archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingReceiptEmail {
+  id: string
+  companyId: string
+  branchId: string
+  invoiceId: string
+  addressSealed: string | null
+  linkSealed: string | null
+  language: 'en' | 'ar'
+  status: Generated<'queued' | 'sent' | 'failed'>
+  problem: string | null
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3238,6 +3306,7 @@ export interface OrderingTicket {
   rowNode: string | null
   allergySeen: Generated<string[]>
   allergySeenBy: string | null
+  startedAt: string | null
 }
 
 export interface OrderingTicketLine {
@@ -4615,6 +4684,20 @@ export interface PurchasingSupplier {
   orderLanguage: Generated<'en' | 'ar'>
 }
 
+export interface ReservationsChannel {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  kind: 'practice' | 'partner'
+  secretSealed: string
+  enabled: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsOccupancy {
   id: string
   companyId: string
@@ -4682,6 +4765,9 @@ export interface ReservationsReservation {
   rowVersion: Generated<number>
   rowNode: string | null
   depositTerms: NullableJson
+  channelId: string | null
+  channelName: string | null
+  channelRef: string | null
 }
 
 export interface ReservationsRules {
@@ -5829,6 +5915,7 @@ export interface DB {
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
+  'guests.appSubscription': GuestsAppSubscription
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
   'guests.consent': GuestsConsent
@@ -5955,9 +6042,12 @@ export interface DB {
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
   'ordering.guestVisit': OrderingGuestVisit
+  'ordering.offerCode': OrderingOfferCode
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
+  'ordering.pack': OrderingPack
   'ordering.reason': OrderingReason
+  'ordering.receiptEmail': OrderingReceiptEmail
   'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
@@ -6048,6 +6138,7 @@ export interface DB {
   'purchasing.request': PurchasingRequest
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
+  'reservations.channel': ReservationsChannel
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
