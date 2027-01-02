@@ -4,6 +4,7 @@ import {
   type InsightReport,
   insightsApi,
   type ReportKind,
+  whyColumns,
 } from '@mubinflow/contracts'
 import { ArrowDownRight, ArrowUpRight, FileDown } from 'lucide-react'
 import { useState } from 'react'
@@ -30,6 +31,7 @@ import { useReportFilter } from './filters.tsx'
 import { changeBp, useReportText } from './format.ts'
 
 import { usePrinting } from './printing.ts'
+import { type Why, WhyButton } from './why.tsx'
 
 /** A row of the report by day is named by its date. */
 const isDay = (name: string | null) => /^\d{4}-\d{2}-\d{2}$/.test(name ?? '')
@@ -101,7 +103,23 @@ export function ReportView({
       )}
       {PROFIT.includes(kind) && can('insights.manage_alerts') && <FeesCard />}
       <QueryView query={query}>
-        {(report) => <Report report={report} compare={filter.query.compare} heading={heading} />}
+        {(report) => (
+          <Report
+            report={report}
+            compare={filter.query.compare}
+            heading={heading}
+            asked={{
+              from: report.range.from,
+              to: report.range.to,
+              report: kind,
+              ...(filter.query.branchId ? { branchId: filter.query.branchId } : {}),
+              ...(extra?.by ? { by: extra.by } : {}),
+              ...(extra?.channel ? { channel: extra.channel } : {}),
+              ...(group && GROUPED.includes(kind) ? { group } : {}),
+              ...(hour && GROUPED.includes(kind) ? { hour: Number(hour) } : {}),
+            }}
+          />
+        )}
       </QueryView>
     </>
   )
@@ -111,10 +129,13 @@ function Report({
   report,
   compare,
   heading,
+  asked,
 }: {
   report: InsightReport
   compare: CompareWith
   heading?: string | undefined
+  /** The question the report answers, for asking why a figure is what it is. */
+  asked: Omit<Why, 'column' | 'key'>
 }) {
   const t = useT('insights')
   const format = useFormat()
@@ -277,6 +298,10 @@ function Report({
                     index={i}
                     value={row.values[i] ?? null}
                     before={row.previous?.[i]}
+                    why={{
+                      query: { ...asked, column: column.key, key: row.key },
+                      of: text.rowName(kind, row),
+                    }}
                   />
                 ))}
               </tr>
@@ -295,6 +320,7 @@ function Report({
                   value={report.totals[i] ?? null}
                   before={report.previousTotals?.[i]}
                   total
+                  why={{ query: { ...asked, column: column.key }, of: t('report.total') }}
                 />
               ))}
             </tr>
@@ -320,12 +346,14 @@ function Cell({
   value,
   before,
   total = false,
+  why,
 }: {
   report: InsightReport
   index: number
   value: number | string | null
   before: number | string | null | undefined
   total?: boolean
+  why: { query: Why; of: string }
 }) {
   const t = useT('insights')
   const format = useFormat()
@@ -346,7 +374,21 @@ function Cell({
         total && value === null && 'text-ink-soft',
       )}
     >
-      {total && value === null ? '' : text.cell(column, value)}
+      {total && value === null ? (
+        ''
+      ) : typeof value === 'number' &&
+        value !== 0 &&
+        whyColumns(report.report, why.query.by).includes(column.key) ? (
+        <WhyButton
+          why={why.query}
+          title={`${why.of} · ${text.title(column.key)}`}
+          label={`${text.title(column.key)}, ${why.of}: ${text.cell(column, value)}`}
+        >
+          {text.cell(column, value)}
+        </WhyButton>
+      ) : (
+        text.cell(column, value)
+      )}
       {change !== null && change !== 0 && (
         <span className="flex items-center justify-end gap-0.5 text-xs font-normal text-ink-soft">
           {change > 0 ? (

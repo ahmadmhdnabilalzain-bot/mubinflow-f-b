@@ -21,14 +21,23 @@ import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
 import { dismiss, raisePrice, suggestedActions, takeOff } from '../application/suggestions.ts'
 import { summaries } from '../application/summary.ts'
+import { putOffToday, todayThree } from '../application/three.ts'
 import { heartbeat } from '../application/watch.ts'
 import { whatIf } from '../application/what-if.ts'
+import { why, whyBill } from '../application/why.ts'
 
 const ok = { ok: true as const }
 
 export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.home, (ctx, { query }) => home(ctx, query.branchId))
+  implement(insightsApi.today, (ctx, { query }) => todayThree(ctx, query.branchId))
+  implement(insightsApi.putOffToday, async (ctx, { body }) => {
+    await putOffToday(ctx, body.key)
+    return ok
+  })
   implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
+  implement(insightsApi.why, (ctx, { query }) => why(ctx, query))
+  implement(insightsApi.whyBill, (ctx, { params }) => whyBill(ctx, params.id))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
