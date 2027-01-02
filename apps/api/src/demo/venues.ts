@@ -7,7 +7,6 @@ import {
   identityApi,
   orderingApi,
   paymentsApi,
-  stockApi,
   type VenueType,
 } from '@mubinflow/contracts'
 import { addDays, localDate, newId } from '@mubinflow/core'
@@ -15,15 +14,27 @@ import { type App, buildApp } from '../app.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
 import { holdTonight } from './nightlife.ts'
+import { withoutWaiting } from './quick.ts'
+import { bookTables, diceFor, openForTrade, type Supply, type Trade, tradeDay } from './trade.ts'
 import { at, DEMO_LOGIN, type DemoVenue, StoryClock } from './venue.ts'
 
 /**
  * Small demo businesses of other kinds than the restaurant of index.ts, to show each venue what the product does for
  * it. Each is its own company with its own sign-in, so any of them can live beside the others.
  */
-export const DEMO_KINDS = ['restaurant', 'cafe', 'hotel', 'bakery', 'nightclub'] as const
+export const DEMO_KINDS = [
+  'restaurant',
+  'cafeteria',
+  'cafe',
+  'fine_dining',
+  'bar',
+  'nightclub',
+  'hotel',
+  'bakery',
+  'cloud_kitchen',
+] as const
 export type DemoKind = (typeof DEMO_KINDS)[number]
-type SmallKind = Exclude<DemoKind, 'restaurant'>
+export type SmallKind = Exclude<DemoKind, 'restaurant'>
 
 export const demoLogin = (kind: SmallKind) => ({
   email: `${kind}@example.com`,
@@ -47,7 +58,33 @@ interface Spec {
   venueTypes: VenueType[]
   alcohol?: boolean
   items: Item[]
+  /** Ordinary sales a day. */
+  perDay: number
+  supplies: readonly Supply[]
+  /** Takes table bookings. */
+  tables?: boolean
 }
+
+const supply = (
+  name: string,
+  nameAr: string,
+  unit: Supply['unit'],
+  pack: string,
+  qty: number,
+  aed: number,
+) => ({
+  name,
+  nameAr,
+  unit,
+  pack: [pack, qty, aed] as [string, number, number],
+})
+const COFFEE_BEANS = supply('Coffee beans', 'حبوب القهوة', 'g', 'Bag of 1 kg', 1_000, 85)
+const MILK = supply('Milk', 'حليب', 'ml', 'Case of 12 l', 12_000, 66)
+const CHICKEN = supply('Chicken', 'دجاج', 'g', 'Box of 10 kg', 10_000, 180)
+const RICE = supply('Rice', 'أرز', 'g', 'Sack of 20 kg', 20_000, 110)
+const FLOUR = supply('Flour', 'طحين', 'g', 'Sack of 25 kg', 25_000, 75)
+const FRUIT = supply('Fresh fruit', 'فواكه طازجة', 'g', 'Crate of 8 kg', 8_000, 60)
+const BREAD = supply('Bread', 'خبز', 'pc', 'Tray of 60', 60, 45)
 
 const item = (
   section: string,
@@ -60,7 +97,70 @@ const item = (
 ): Item => ({ section, sectionAr, name, nameAr, aed, type, byWeight })
 
 const SPECS: Record<SmallKind, Spec> = {
+  cafeteria: {
+    company: 'Al Waha Cafeteria',
+    branch: 'Karama',
+    branchAr: 'الكرامة',
+    venueTypes: ['restaurant'],
+    perDay: 12,
+    supplies: [CHICKEN, BREAD, MILK],
+    items: [
+      item('Sandwiches', 'السندويشات', 'Chicken shawarma', 'شاورما دجاج', 9),
+      item('Sandwiches', 'السندويشات', 'Falafel roll', 'لفافة فلافل', 6),
+      item('Plates', 'الأطباق', 'Chicken biryani', 'برياني دجاج', 18),
+      item('Drinks', 'المشروبات', 'Karak tea', 'كرك', 2, 'drink'),
+      item('Drinks', 'المشروبات', 'Mango juice', 'عصير مانجو', 10, 'drink'),
+    ],
+  },
+  fine_dining: {
+    company: 'Dar Al Noor',
+    branch: 'DIFC',
+    branchAr: 'مركز دبي المالي',
+    venueTypes: ['restaurant'],
+    perDay: 6,
+    supplies: [CHICKEN, FRUIT, RICE],
+    tables: true,
+    items: [
+      item('Starters', 'المقبلات', 'Burrata and dates', 'بوراتا بالتمر', 78),
+      item('Mains', 'الأطباق الرئيسية', 'Braised lamb shoulder', 'كتف خروف مطهو ببطء', 240),
+      item('Mains', 'الأطباق الرئيسية', 'Saffron rice with seafood', 'أرز بالزعفران والمأكولات البحرية', 185),
+      item('Desserts', 'الحلويات', 'Saffron milk cake', 'كيكة الحليب بالزعفران', 58),
+      item('Drinks', 'المشروبات', 'Rose lemonade', 'ليموناضة الورد', 42, 'drink'),
+    ],
+  },
+  bar: {
+    company: 'The Lantern',
+    branch: 'Marina Quay',
+    branchAr: 'مرسى المارينا',
+    venueTypes: ['bar'],
+    alcohol: true,
+    perDay: 8,
+    supplies: [FRUIT, CHICKEN],
+    tables: true,
+    items: [
+      item('Mocktails', 'مشروبات بدون كحول', 'Passion fruit cooler', 'مشروب الباشن فروت', 44, 'drink'),
+      item('Mocktails', 'مشروبات بدون كحول', 'Virgin mojito', 'موهيتو بدون كحول', 42, 'drink'),
+      item('Bites', 'المقبلات', 'Chicken wings', 'أجنحة دجاج', 55),
+      item('Bites', 'المقبلات', 'Truffle fries', 'بطاطس بالكمأة', 38),
+    ],
+  },
+  cloud_kitchen: {
+    company: 'Box Kitchen',
+    branch: 'Al Quoz',
+    branchAr: 'القوز',
+    venueTypes: ['cloud_kitchen'],
+    perDay: 11,
+    supplies: [CHICKEN, RICE],
+    items: [
+      item('Bowls', 'الأطباق', 'Grilled chicken bowl', 'طبق الدجاج المشوي', 38),
+      item('Bowls', 'الأطباق', 'Vegetable rice bowl', 'طبق الأرز بالخضار', 32),
+      item('Sides', 'الإضافات', 'Hummus', 'حمص', 18),
+      item('Drinks', 'المشروبات', 'Laban', 'لبن', 8, 'drink'),
+    ],
+  },
   cafe: {
+    perDay: 9,
+    supplies: [COFFEE_BEANS, MILK, FLOUR],
     company: 'Qahwa Corner',
     branch: 'Jumeirah',
     branchAr: 'جميرا',
@@ -74,6 +174,8 @@ const SPECS: Record<SmallKind, Spec> = {
     ],
   },
   hotel: {
+    perDay: 7,
+    supplies: [CHICKEN, FRUIT, BREAD],
     company: 'Marsa Beach Hotel',
     branch: 'Pool and beach',
     branchAr: 'المسبح والشاطئ',
@@ -88,6 +190,8 @@ const SPECS: Record<SmallKind, Spec> = {
     ],
   },
   bakery: {
+    perDay: 8,
+    supplies: [FLOUR, MILK],
     company: 'Furn Al Dana',
     branch: 'Al Barsha',
     branchAr: 'البرشاء',
@@ -101,6 +205,9 @@ const SPECS: Record<SmallKind, Spec> = {
     ],
   },
   nightclub: {
+    perDay: 6,
+    supplies: [FRUIT, CHICKEN],
+    tables: false,
     company: 'Layali Club',
     branch: 'Downtown',
     branchAr: 'وسط المدينة',
@@ -122,8 +229,13 @@ export async function seedVenue(
 ): Promise<void> {
   const clock = new StoryClock()
   const app = await buildApp(
-    { ...config, logLevel: config.logLevel === 'silent' ? 'silent' : 'error' },
-    { clock },
+    {
+      ...config,
+      databaseUrl: withoutWaiting(config.databaseUrl),
+      logLevel: config.logLevel === 'silent' ? 'silent' : 'error',
+    },
+    // Weeks of trade run the same few statements many thousands of times.
+    { clock, prepareStatements: true },
   )
   try {
     await app.http.ready()
@@ -153,7 +265,7 @@ async function make(
 ): Promise<void> {
   const now = options.now ?? new Date()
   const today = localDate(now)
-  const days = options.days ?? 7
+  const days = options.days ?? 90
   clock.moveTo(at(addDays(today, -days), '08:00'))
   const { token } = await new Client(app).call(identityApi.signUp, {
     body: {
@@ -185,31 +297,30 @@ async function make(
   const ids = await writeShortMenu(owner, brand.id, spec.items)
   say(`${spec.company}: the menu is on`)
 
-  const settle = async () => {
-    await app.worker.runDueSchedules()
+  const deliver = async () => {
     while ((await app.worker.deliverNext()) !== 'idle');
   }
-  const sellable = spec.items.filter((i) => !i.byWeight && i.type !== 'service')
-  // A week of quiet trade, so that home, reports and books are not empty.
+  const settle = async () => {
+    await app.worker.runDueSchedules()
+    await deliver()
+  }
+  const trade: Trade = {
+    perDay: spec.perDay,
+    supplies: spec.supplies,
+    sellable: spec.items.filter((i) => !i.byWeight && i.type !== 'service').map((i) => i.name),
+  }
+  const opened = await openForTrade(owner, trade, branch.id)
+  const dice = diceFor(kind)
   for (let back = days; back >= 1; back--) {
-    clock.moveTo(at(addDays(today, -back), '10:00'))
+    clock.moveTo(at(addDays(today, -back), '12:00'))
     // A session ends after some days of story time, so the owner signs in afresh each day.
     const again = await new Client(app).call(identityApi.login, { body: demoLogin(kind) })
     if (again.next !== 'done') throw new Error('Sign-in did not finish')
     owner.token = again.token
-    const float = 30_000
-    const shift = await owner.call(paymentsApi.openShift, { body: { drawer: 'Till', floatFils: float } })
-    let cash = 0
-    for (let n = 0; n < 4; n++) {
-      const chosen = sellable[(back + n) % sellable.length] as Item
-      cash += await sell(owner, [{ menuItemId: ids.get(chosen.name) as string, qty: 1_000 * (1 + (n % 2)) }])
-    }
-    await owner.call(paymentsApi.countShift, {
-      params: { id: shift.id },
-      body: { notes: [{ fils: 25, count: (float + cash) / 25 }] },
-    })
-    await owner.call(paymentsApi.closeShift, { params: { id: shift.id }, body: { toSafeFils: cash } })
-    await settle()
+    await tradeDay(owner, trade, opened, ids, addDays(today, -back), dice)
+    // The day's news reaches every module each day; the timed jobs are run once a week, which is far quicker.
+    await (back % 7 === 0 ? settle() : deliver())
+    if (back % 30 === 0) say(`${spec.company}: ${days - back} of ${days} days`)
   }
 
   clock.moveTo(now)
@@ -217,7 +328,8 @@ async function make(
   if (signedIn.next !== 'done') throw new Error('Sign-in did not finish')
   owner.token = signedIn.token
   await owner.call(paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 30_000 } })
-  await extras[kind](owner, ids, { today, now, clock, settle })
+  if (spec.tables) await bookTables(owner, today)
+  await extras[kind]?.(owner, ids, { today, now, clock, settle })
   await settle()
 }
 
@@ -251,22 +363,6 @@ async function writeShortMenu(owner: Client, brandId: string, items: Item[]): Pr
   return new Map((await owner.call(catalogApi.listItems)).map((i) => [i.name, i.id]))
 }
 
-/** A counter sale paid in cash. Returns what went into the drawer. */
-async function sell(owner: Client, lines: { menuItemId: string; qty: number }[]): Promise<number> {
-  const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
-  const full = await owner.call(orderingApi.addLines, {
-    params: { id: order.id },
-    body: { lines, send: true },
-  })
-  const check = full.checks[0]?.id as string
-  const due = (await owner.call(paymentsApi.check, { params: { id: check } })).cashDueFils
-  await owner.call(paymentsApi.pay, {
-    params: { id: check },
-    body: { paymentId: newId(), method: 'cash', amountFils: due },
-  })
-  return due
-}
-
 /** A counter order with a name on it that is still open or just paid. */
 async function named(owner: Client, name: string, menuItemId: string, qty = 1_000): Promise<void> {
   const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
@@ -283,119 +379,118 @@ type Extras = (
   when: { today: string; now: Date; clock: StoryClock; settle: () => Promise<void> },
 ) => Promise<void>
 
-const extras: Record<SmallKind, Extras> = {
-  async cafe(owner, ids) {
-    const coffee = ids.get('Spanish latte') as string
-    await owner.call(guestsApi.saveLoyaltySettings, {
-      body: { pointsPerAed: 1, pointValueFils: 5, expiryMonths: 12, birthdayPoints: 0, tiers: [] },
-    })
-    await owner.call(guestsApi.saveReward, {
-      params: { id: newId() },
-      body: {
-        name: 'Tenth coffee free',
-        paysWith: 'stamps',
-        cost: 9,
-        gives: 'item',
-        menuItemIds: [coffee],
-        valueFils: 2_600,
-      },
-    })
-    for (const [name, qty] of [
-      ['Noor', 1_000],
-      ['Sam', 2_000],
-      ['Hessa', 1_000],
-    ] as const) {
-      await named(owner, name, coffee, qty)
-    }
-    await owner.call(stockApi.saveIngredient, {
-      params: { id: newId() },
-      body: { name: 'Coffee beans', nameAr: 'حبوب القهوة', category: 'other', baseUnit: 'g' },
-    })
-  },
-
-  async hotel(owner, ids, { today }) {
-    await owner.call(hotelApi.saveSettings, { body: { provider: 'test' } })
-    await owner.call(hotelApi.savePackage, {
-      params: { id: newId() },
-      body: { code: 'BB', name: 'Bed and breakfast', nameAr: 'مع الفطور', perPersonFils: 8_500 },
-    })
-    const spots: string[] = []
-    for (let n = 0; n < 12; n++) {
-      const id = newId()
-      const cabana = n >= 8
-      spots.push(id)
-      await owner.call(hotelApi.saveSpot, {
-        params: { id },
+const extras: Partial<Record<SmallKind, Extras>> & Record<'cafe' | 'hotel' | 'bakery' | 'nightclub', Extras> =
+  {
+    async cafe(owner, ids) {
+      const coffee = ids.get('Spanish latte') as string
+      await owner.call(guestsApi.saveLoyaltySettings, {
+        body: { pointsPerAed: 1, pointValueFils: 5, expiryMonths: 12, birthdayPoints: 0, tiers: [] },
+      })
+      await owner.call(guestsApi.saveReward, {
+        params: { id: newId() },
         body: {
-          name: cabana ? `C${n - 7}` : `S${n + 1}`,
-          kind: cabana ? 'cabana' : 'sunbed',
-          col: (n % 4) + 1,
-          row: Math.floor(n / 4) + 1,
-          menuItemId: ids.get(cabana ? 'Cabana' : 'Sunbed') as string,
+          name: 'Tenth coffee free',
+          paysWith: 'stamps',
+          cost: 9,
+          gives: 'item',
+          menuItemIds: [coffee],
+          valueFils: 2_600,
         },
       })
-    }
-    for (const [i, name] of ['R. Costa', 'M. Schmidt', 'L. Chen', 'A. Haddad'].entries()) {
-      const booking = await owner.call(hotelApi.book, {
+      for (const [name, qty] of [
+        ['Noor', 1_000],
+        ['Sam', 2_000],
+        ['Hessa', 1_000],
+      ] as const) {
+        await named(owner, name, coffee, qty)
+      }
+    },
+
+    async hotel(owner, ids, { today }) {
+      await owner.call(hotelApi.saveSettings, { body: { provider: 'test' } })
+      await owner.call(hotelApi.savePackage, {
         params: { id: newId() },
-        body: { spotId: spots[i * 3] as string, day: today, name, persons: 2 },
+        body: { code: 'BB', name: 'Bed and breakfast', nameAr: 'مع الفطور', perPersonFils: 8_500 },
       })
-      if (i < 2) {
-        const check = await owner.call(paymentsApi.check, { params: { id: booking.checkId as string } })
-        await owner.call(paymentsApi.pay, {
-          params: { id: booking.checkId as string },
-          body: { paymentId: newId(), method: 'cash', amountFils: check.cashDueFils },
+      const spots: string[] = []
+      for (let n = 0; n < 12; n++) {
+        const id = newId()
+        const cabana = n >= 8
+        spots.push(id)
+        await owner.call(hotelApi.saveSpot, {
+          params: { id },
+          body: {
+            name: cabana ? `C${n - 7}` : `S${n + 1}`,
+            kind: cabana ? 'cabana' : 'sunbed',
+            col: (n % 4) + 1,
+            row: Math.floor(n / 4) + 1,
+            menuItemId: ids.get(cabana ? 'Cabana' : 'Sunbed') as string,
+          },
         })
       }
-    }
-    for (const room of ['104', '107']) {
-      const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
-      const full = await owner.call(orderingApi.addLines, {
-        params: { id: order.id },
-        body: { lines: [{ menuItemId: ids.get('Club sandwich') as string, qty: 2_000 }], send: true },
-      })
-      const check = full.checks[0]?.id as string
-      const stay = await owner.call(hotelApi.room, { params: { room } })
-      await owner.call(hotelApi.chargeRoom, {
-        params: { id: check },
-        body: {
-          paymentId: newId(),
-          room,
-          guestName: stay.stay?.guestName ?? 'Guest',
-          amountFils: full.checks[0]?.totals.totalFils as number,
-        },
-      })
-    }
-  },
+      for (const [i, name] of ['R. Costa', 'M. Schmidt', 'L. Chen', 'A. Haddad'].entries()) {
+        const booking = await owner.call(hotelApi.book, {
+          params: { id: newId() },
+          body: { spotId: spots[i * 3] as string, day: today, name, persons: 2 },
+        })
+        if (i < 2) {
+          const check = await owner.call(paymentsApi.check, { params: { id: booking.checkId as string } })
+          await owner.call(paymentsApi.pay, {
+            params: { id: booking.checkId as string },
+            body: { paymentId: newId(), method: 'cash', amountFils: check.cashDueFils },
+          })
+        }
+      }
+      for (const room of ['104', '107']) {
+        const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+        const full = await owner.call(orderingApi.addLines, {
+          params: { id: order.id },
+          body: { lines: [{ menuItemId: ids.get('Club sandwich') as string, qty: 2_000 }], send: true },
+        })
+        const check = full.checks[0]?.id as string
+        const stay = await owner.call(hotelApi.room, { params: { room } })
+        await owner.call(hotelApi.chargeRoom, {
+          params: { id: check },
+          body: {
+            paymentId: newId(),
+            room,
+            guestName: stay.stay?.guestName ?? 'Guest',
+            amountFils: full.checks[0]?.totals.totalFils as number,
+          },
+        })
+      }
+    },
 
-  async bakery(owner, ids, { today }) {
-    await owner.call(bakeryApi.saveScale, { body: { kind: 'test' } })
-    for (const [i, name] of ['Mariam', 'Khalid', 'Fatima'].entries()) {
-      await owner.call(bakeryApi.takeOrder, {
-        params: { id: newId() },
-        body: {
-          dueDay: addDays(today, 1 + (i % 2)),
-          dueTime: `${14 + i}:00`,
-          name,
-          phone: `050000000${i}`,
-          lines: [
-            { menuItemId: ids.get(i === 1 ? 'Cupcake box' : 'Celebration cake') as string, qty: 1_000 },
-          ],
-          designNote: ['Happy birthday in gold writing', 'Blue and white', 'Congratulations, Dr. Fatima'][i],
-          deposit: { paymentId: newId(), method: 'cash', amountFils: 5_000 },
-        },
+    async bakery(owner, ids, { today }) {
+      await owner.call(bakeryApi.saveScale, { body: { kind: 'test' } })
+      for (const [i, name] of ['Mariam', 'Khalid', 'Fatima'].entries()) {
+        await owner.call(bakeryApi.takeOrder, {
+          params: { id: newId() },
+          body: {
+            dueDay: addDays(today, 1 + (i % 2)),
+            dueTime: `${14 + i}:00`,
+            name,
+            phone: `050000000${i}`,
+            lines: [
+              { menuItemId: ids.get(i === 1 ? 'Cupcake box' : 'Celebration cake') as string, qty: 1_000 },
+            ],
+            designNote: ['Happy birthday in gold writing', 'Blue and white', 'Congratulations, Dr. Fatima'][
+              i
+            ],
+            deposit: { paymentId: newId(), method: 'cash', amountFils: 5_000 },
+          },
+        })
+      }
+      await owner.call(bakeryApi.saveMarkdown, {
+        body: { on: true, from: '20:00', percent: 30, itemIds: [ids.get('Sourdough loaf') as string] },
       })
-    }
-    await owner.call(bakeryApi.saveMarkdown, {
-      body: { on: true, from: '20:00', percent: 30, itemIds: [ids.get('Sourdough loaf') as string] },
-    })
-  },
+    },
 
-  async nightclub(owner, _ids, { now, clock, settle }) {
-    await owner.call(floorApi.quickSetup, {
-      body: { areas: [{ name: 'VIP', nameAr: 'كبار الشخصيات', count: 6, seats: 8 }] },
-    })
-    // The restaurant's evening at the door works for any venue with tables: it needs only these of a DemoVenue.
-    await holdTonight({ owner, clock, deliver: settle } as unknown as DemoVenue, now)
-  },
-}
+    async nightclub(owner, _ids, { now, clock, settle }) {
+      await owner.call(floorApi.quickSetup, {
+        body: { areas: [{ name: 'VIP', nameAr: 'كبار الشخصيات', count: 6, seats: 8 }] },
+      })
+      // The restaurant's evening at the door works for any venue with tables: it needs only these of a DemoVenue.
+      await holdTonight({ owner, clock, deliver: settle } as unknown as DemoVenue, now)
+    },
+  }

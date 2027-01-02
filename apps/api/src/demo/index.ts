@@ -17,6 +17,7 @@ import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { addPrinters } from './printers.ts'
+import { withoutWaiting } from './quick.ts'
 import { writeUpTheWeek } from './reports.ts'
 import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
@@ -110,13 +111,6 @@ export async function seedDemo(
   } finally {
     await app.close()
   }
-}
-
-/** If the power fails half-way the demo is made again, so there is no need to wait for the disk at every step. */
-function withoutWaiting(databaseUrl: string): string {
-  const url = new URL(databaseUrl)
-  url.searchParams.set('options', '-c synchronous_commit=off')
-  return url.href
 }
 
 async function exists(app: Awaited<ReturnType<typeof buildApp>>): Promise<boolean> {
