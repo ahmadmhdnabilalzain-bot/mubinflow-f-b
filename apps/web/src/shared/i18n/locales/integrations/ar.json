@@ -33,7 +33,7 @@
   "scope.payments_read": "قراءة المدفوعات",
   "scope.stock_read": "قراءة كميات المخزون",
   "scope.guests_read": "البحث عن ضيف برقمه",
-  "hooks.title": "الإشعارات الآلية (Webhooks)",
+  "hooks.title": "الإشعارات الآلية",
   "hooks.url": "العنوان الذي نُبلغه",
   "hooks.url_hint": "يبدأ بـ ⁦https://⁩",
   "hooks.when": "أبلغه عندما",

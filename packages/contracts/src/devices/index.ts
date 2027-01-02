@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { Pin } from '../identity/index.ts'
+import { TakenBasket } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Channel, Fils, Id, IdParams, IsoDate, IsoDateTime, Name, Ok } from '../shared/fields.ts'
 import { PrepArea } from '../shared/food.ts'
@@ -655,8 +657,15 @@ export const devicesApi = {
     summary: 'Disconnect a till or tablet that broke, and move its printers, drawer and terminal here',
     access: 'ordering.take_orders',
     scope: 'branch',
-    body: z.object({ deviceId: Id }),
-    response: z.object({ moved: z.array(z.string()) }),
+    secret: true,
+    body: z.object({
+      deviceId: Id,
+      /** This browser's name for the baskets it holds. */
+      holder: Id,
+      /** Of somebody who may take money, or of a manager when it is asked for. Not needed for a waiter tablet. */
+      pin: Pin.optional(),
+    }),
+    response: z.object({ moved: z.array(z.string()), baskets: z.array(TakenBasket) }),
   }),
   buzzers: endpoint({
     method: 'GET',

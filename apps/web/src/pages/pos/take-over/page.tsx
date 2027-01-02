@@ -6,7 +6,7 @@ import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { holder } from '@/features/ordering/unsent.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { Button, ConfirmDialog, EmptyState, LinkButton, QueryView, useErrorText } from '@/shared/ui'
+import { Button, Dialog, EmptyState, LinkButton, PinPad, QueryView, useErrorText } from '@/shared/ui'
 
 interface Done {
   name: string
@@ -24,8 +24,9 @@ export default function TakeOverPage() {
   const held = useApi(orderingApi.unsentByDevice, { live: ['ordering'] })
   const [asked, setAsked] = useState<ReplaceableDevice | null>(null)
   const [done, setDone] = useState<Done | null>(null)
-  const baskets = useAction(orderingApi.takeOverUnsent, { refreshes: [orderingApi.unsentByDevice] })
-  const end = useAction(devicesApi.takeOverDevice, { refreshes: [devicesApi.replaceable] })
+  const end = useAction(devicesApi.takeOverDevice, {
+    refreshes: [devicesApi.replaceable, orderingApi.unsentByDevice],
+  })
   // A paired screen takes over. A till is ended only by somebody who takes money, and what is set up for it in
   // particular moves to a till. The server holds the same rules.
   const onScreen = me.device?.kind === 'till' || me.device?.kind === 'waiter'
@@ -34,19 +35,24 @@ export default function TakeOverPage() {
     (device.kind !== 'till' || can('payments.take')) &&
     (device.hardware.length === 0 || me.device?.kind === 'till')
 
-  const takeOver = async (device: ReplaceableDevice) => {
+  const takeOver = async (device: ReplaceableDevice, pin?: string) => {
     try {
-      const taken = await baskets.mutateAsync({ body: { deviceId: device.id, holder: holder() } })
-      keepTaken(taken)
-      const { moved } = await end.mutateAsync({ body: { deviceId: device.id } })
-      const orders = taken.flatMap((b) => (b.orderId ? [b.orderId] : []))
-      setDone({ name: device.name, orders, counter: orders.length < taken.length, hardware: moved })
+      const { moved, baskets } = await end.mutateAsync({
+        body: { deviceId: device.id, holder: holder(), ...(pin ? { pin } : {}) },
+      })
+      keepTaken(baskets)
+      const orders = baskets.flatMap((b) => (b.orderId ? [b.orderId] : []))
+      setDone({ name: device.name, orders, counter: orders.length < baskets.length, hardware: moved })
+      setAsked(null)
     } catch {
-      // The error is shown from the action that failed.
+      // The question stays open with what was wrong, so that the PIN can be typed again.
     }
-    setAsked(null)
   }
-  const failed = baskets.error ?? end.error
+  const failed = end.error
+  const close = () => {
+    setAsked(null)
+    end.reset()
+  }
 
   return (
     <div className="min-h-dvh">
@@ -54,11 +60,6 @@ export default function TakeOverPage() {
       <main className="mx-auto grid max-w-2xl gap-4 p-4">
         <p className="text-ink-soft">{t('takeOver.intro')}</p>
         {!onScreen && <p className="font-medium">{t('takeOver.not_here')}</p>}
-        {failed && (
-          <p role="alert" className="font-medium text-danger">
-            {errorText(failed)}
-          </p>
-        )}
         {done && (
           <section role="status" className="grid gap-3 rounded-card border border-line bg-brand-soft p-4">
             <h2 className="text-lg font-semibold">{t('takeOver.done', { name: done.name })}</h2>
@@ -123,15 +124,33 @@ export default function TakeOverPage() {
           }
         </QueryView>
       </main>
-      <ConfirmDialog
+      <Dialog
         open={asked !== null}
-        onClose={() => setAsked(null)}
-        onConfirm={() => asked && void takeOver(asked)}
+        onClose={close}
         title={t('takeOver.confirm_title', { name: asked?.name ?? '' })}
-        body={t('takeOver.confirm_body')}
-        action={t('takeOver.action')}
-        busy={baskets.isPending || end.isPending}
-      />
+        description={t('takeOver.confirm_body', { name: asked?.name ?? '' })}
+        size="sm"
+      >
+        {asked?.kind === 'till' ? (
+          <PinPad
+            label={t('takeOver.pin')}
+            busy={end.isPending}
+            error={failed ? errorText(failed) : undefined}
+            onSubmit={(pin) => void takeOver(asked, pin)}
+          />
+        ) : (
+          <div className="grid gap-3">
+            {failed && (
+              <p role="alert" className="font-medium text-danger">
+                {errorText(failed)}
+              </p>
+            )}
+            <Button size="lg" busy={end.isPending} onClick={() => asked && void takeOver(asked)}>
+              {t('takeOver.action')}
+            </Button>
+          </div>
+        )}
+      </Dialog>
     </div>
   )
 }

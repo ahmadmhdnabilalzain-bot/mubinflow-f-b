@@ -223,6 +223,7 @@ export interface CatalogPlannedChange {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  atTime: string | null
 }
 
 export interface CatalogPriceChange {
@@ -1332,6 +1333,20 @@ export interface DevicesPeripheral {
   rowNode: string | null
   fields: DefaultedJson
   testMode: Generated<boolean>
+}
+
+export interface DevicesTakeOver {
+  id: string
+  companyId: string
+  branchId: string
+  fromDevice: string
+  fromName: string
+  toDevice: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface FloorArea {
@@ -4070,6 +4085,8 @@ export interface PaymentsAttempt {
   payPage: NullableJson
   cardScheme: string | null
   cardArea: string | null
+  handReason: string | null
+  handByName: string | null
 }
 
 export interface PaymentsCashMovement {
@@ -7237,6 +7254,7 @@ export interface DB {
   'devices.menuBoard': DevicesMenuBoard
   'devices.menuBoardScreen': DevicesMenuBoardScreen
   'devices.peripheral': DevicesPeripheral
+  'devices.takeOver': DevicesTakeOver
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.picture': FloorPicture
