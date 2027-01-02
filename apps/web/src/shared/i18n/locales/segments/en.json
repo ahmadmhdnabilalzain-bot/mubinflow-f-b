@@ -570,5 +570,6 @@
   "errors.charge_refunded": "This was given back and is not sent",
   "hotel.state.dropped": "Given back, not sent",
   "catering.emirate": "Client’s emirate",
-  "room.tip": "Tip (if the guest adds one)"
+  "room.tip": "Tip (if the guest adds one)",
+  "errors.too_many_unpaid": "Many bookings are waiting to be paid. Please try again in a little while."
 }

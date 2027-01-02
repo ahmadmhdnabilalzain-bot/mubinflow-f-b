@@ -1,4 +1,5 @@
-import { identityApi } from '@mubinflow/contracts'
+import { identityApi, orderingApi } from '@mubinflow/contracts'
+import { totpCode } from '../apps/api/src/platform/crypto.ts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('an owner signs up, adds a waiter and the waiter signs in on a connected till', async ({
@@ -73,6 +74,46 @@ test('the menu unfolds one group at a time and finds a page by its name', async 
   await expectGoodPage(page)
 })
 
+test('a lost password is set again with a recovery code', async ({ page }) => {
+  const { email } = await signUp(page)
+  await page.goto('/account')
+  await page.getByLabel('Password').fill('correct horse battery')
+  await page.getByRole('button', { name: 'Make new codes' }).click()
+  const code = (await page.getByTestId('recovery-codes').locator('li').first().innerText()).trim()
+  await api(page.request, identityApi.logout)
+
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Forgot your password?' }).click()
+  await expect(page.getByRole('heading', { name: 'Get back in' })).toBeVisible()
+  await page.getByLabel('Email').fill(email)
+  await page.getByRole('button', { name: 'Email me a link' }).click()
+  await expect(page.getByRole('status')).toContainText('If that address has an account')
+  await page.getByLabel('Recovery code').fill(code)
+  await page.getByLabel('New password').fill('a brand new password')
+  await page.getByRole('button', { name: 'Set the new password' }).click()
+  await expect(page.getByText('The password is changed')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill('a brand new password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible()
+})
+
+test('a paused branch says so on the till and takes no order', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, identityApi.updateBranch, {
+    params: { id: branchId },
+    body: { name: 'Marina', emirate: 'DXB', venueTypes: ['restaurant'], status: 'paused' },
+  })
+  await page.goto('/pos/till')
+  await expect(page.getByRole('status').filter({ hasText: 'This branch is paused' })).toBeVisible()
+  await expect(
+    api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId }),
+  ).rejects.toThrow('branch_paused')
+})
+
 test('company details are checked and saved', async ({ page }) => {
   await signUp(page)
   await page.goto('/settings/company')
@@ -109,7 +150,7 @@ const PAGES = [
 for (const lang of ['en', 'ar'] as const) {
   test(`every screen is accessible and fits a phone (${lang})`, async ({ page }) => {
     if (lang === 'ar') await useArabic(page)
-    for (const path of ['/login', '/sign-up', '/device']) {
+    for (const path of ['/login', '/sign-up', '/device', '/forgot-password', '/reset-password']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expectGoodPage(page)
@@ -130,3 +171,40 @@ for (const lang of ['en', 'ar'] as const) {
     expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr')
   })
 }
+
+test('a company that requires two-step sign-in leads a manager through setting it up', async ({
+  page,
+  browser,
+}) => {
+  await signUp(page)
+  const enrol = await api(page.request, identityApi.startTwoStep)
+  await api(page.request, identityApi.confirmTwoStep, {
+    body: { secret: enrol.secret, code: totpCode(enrol.secret, new Date()) },
+  })
+  await api(page.request, identityApi.saveSecurity, { body: { twoStepRequired: true } })
+  const email = `manager-${Date.now()}@example.com`
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Mona',
+      email,
+      password: 'correct horse battery',
+      roles: [{ branchId: null, builtinRole: 'manager', roleId: null }],
+    },
+  })
+
+  const manager = await (await browser.newContext()).newPage()
+  await manager.request.post('/api/identity/login', { data: { email, password: 'correct horse battery' } })
+  // Wherever they go, office screens and the floor alike, they are taken to set it up.
+  for (const path of ['/', '/settings/people', '/pos']) {
+    await manager.goto(path)
+    await expect(manager.getByText('Your company requires two-step sign-in.')).toBeVisible()
+  }
+  await expectGoodPage(manager)
+  await manager.getByRole('button', { name: 'Turn on' }).click()
+  const secret = (await manager.locator('code').innerText()).trim()
+  await manager.getByLabel('Six-digit code').fill(totpCode(secret, new Date()))
+  await manager.getByRole('button', { name: 'Confirm' }).click()
+  await expect(manager.getByText('Your company requires two-step sign-in.')).toHaveCount(0)
+  await manager.goto('/settings/people')
+  await expect(manager.getByRole('heading', { name: 'People' })).toBeVisible()
+})

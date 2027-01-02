@@ -6,13 +6,14 @@ import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { storeCompanyKey } from '../../../platform/company-key.ts'
 import type { Ctx, LiveMessage } from '../../../platform/context.ts'
 import { seal, unseal } from '../../../platform/crypto.ts'
-import { withSystem } from '../../../platform/db.ts'
+import { type Tx, withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import { readMigrations } from '../../../platform/migrate.ts'
 import { relayHeaders } from '../../../platform/relay.ts'
 import type { BranchGate, Services } from '../../../platform/services.ts'
 import { applyChanges } from './applier.ts'
+import { keepCertificate } from './certificate-keeper.ts'
 import { copyRows, readChanges, settledThrough } from './change-log.ts'
 import { CloudClient } from './cloud-client.ts'
 import { readMessage } from './line-message.ts'
@@ -71,6 +72,8 @@ export class CloudLine {
   #outgoing: LiveMessage[] = []
   /** The cloud said it does not know this server. */
   #forgotten = false
+  /** When the certificate is looked at next. */
+  #certificateDue = 0
   #copied: { tables: number; of: number } | null = null
 
   constructor(services: Services, http: FastifyInstance) {
@@ -251,11 +254,26 @@ export class CloudLine {
     const messages = this.#outgoing.splice(0)
     if (messages.length > 0) this.#tell({ t: 'live', messages })
     await this.#update({ lastSeenAt: this.#services.clock.now().toISOString(), lastError: null })
+    this.#lookAtCertificate(client)
   }
 
-  #as<T>(work: (ctx: Ctx) => Promise<T>): Promise<T> {
+  /** Beside the sync, never in its way: an authority can take minutes. Twice a day, and in an hour after a failure. */
+  #lookAtCertificate(client: CloudClient): void {
+    const { certDir } = this.#services.config
+    const now = this.#services.clock.now()
+    if (!certDir || now.getTime() < this.#certificateDue) return
+    this.#certificateDue = now.getTime() + 12 * 3_600_000
+    keepCertificate(client, certDir, now).catch((error) => {
+      this.#certificateDue = now.getTime() + 3_600_000
+      this.#services.log.warn({ err: error }, 'No certificate from the cloud yet')
+    })
+  }
+
+  /** inside: the use case that asks, when there is one. It holds a connection and must not ask for a second. */
+  #as<T>(work: (ctx: Ctx) => Promise<T>, inside?: Ctx): Promise<T> {
     const link = this.#link
     if (!link) throw new Error('Not connected to a cloud')
+    if (inside) return work(inside)
     return runAs(
       this.#services,
       { companyId: link.companyId, branchId: link.branchId, actor: SYSTEM_ACTOR },
@@ -297,13 +315,15 @@ export class CloudLine {
     if (this.#link) await this.#update({ lastError: error.message }).catch(() => undefined)
   }
 
-  #row() {
-    return this.#as(({ tx }) =>
-      tx
-        .selectFrom('platform.syncPeer')
-        .selectAll()
-        .where('id', '=', this.#link?.id ?? '')
-        .executeTakeFirstOrThrow(),
+  #row(inside?: Ctx) {
+    return this.#as(
+      ({ tx }) =>
+        tx
+          .selectFrom('platform.syncPeer')
+          .selectAll()
+          .where('id', '=', this.#link?.id ?? '')
+          .executeTakeFirstOrThrow(),
+      inside,
     )
   }
 
@@ -363,6 +383,13 @@ export class CloudLine {
           changes: page.changes,
         })
         reached = answer.position
+        await this.#as(({ tx }) =>
+          tx
+            .updateTable('platform.syncPeer')
+            .set({ pushedPosition: answer.position })
+            .where('id', '=', row.id)
+            .execute(),
+        )
         for (const id of answer.missingFiles) await this.#upload(client, id)
       }
       if (reached !== after) {
@@ -382,7 +409,7 @@ export class CloudLine {
     for (;;) {
       const row = await this.#row()
       if (row.receivedPosition === null) return
-      const page = await client.pull(row.receivedPosition)
+      const page = await client.pull(row.receivedPosition, row.pushedPosition)
       if (page.state === 'replaced') return this.#setState('replaced')
       if (page.recover) return this.#recover(client, page.recover, page.state)
       if (this.#link?.state === 'releasing' && Date.now() - this.#releasingSince > RELEASE_MS) {
@@ -424,7 +451,7 @@ export class CloudLine {
     await this.#as((ctx) =>
       ctx.tx
         .updateTable('platform.syncPeer')
-        .set({ receivedPosition: null, copyCursor: null, version: null })
+        .set({ receivedPosition: null, pushedPosition: null, copyCursor: null, version: null })
         .where('id', '=', link.id)
         .execute(),
     )
@@ -591,30 +618,31 @@ export class CloudLine {
   }
 
   /** What is still to be sent, for the screens. */
-  async unsent(): Promise<number> {
+  async unsent(inside?: Ctx): Promise<number> {
     if (!this.#link) return 0
-    const { ackedPosition } = await this.#row()
-    const { count } = await this.#as(({ tx }) =>
-      tx
-        .selectFrom('platform.changeLog')
-        .select((eb) => eb.fn.countAll<number>().as('count'))
-        .where('originNode', '=', this.#services.nodeId)
-        .where('seq', '>', ackedPosition ?? 0)
-        .executeTakeFirstOrThrow(),
+    const { ackedPosition } = await this.#row(inside)
+    const { count } = await this.#as(
+      ({ tx }) =>
+        tx
+          .selectFrom('platform.changeLog')
+          .select((eb) => eb.fn.countAll<number>().as('count'))
+          .where('originNode', '=', this.#services.nodeId)
+          .where('seq', '>', ackedPosition ?? 0)
+          .executeTakeFirstOrThrow(),
+      inside,
     )
     return Number(count)
   }
 
-  async about(): Promise<CloudLink> {
+  async about(inside?: Ctx): Promise<CloudLink> {
     const { db, config } = this.#services
-    const row = this.#link ? await this.#row() : null
-    const company = await withSystem(db, (tx) =>
-      tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst(),
-    )
+    const row = this.#link ? await this.#row(inside) : null
+    const first = (tx: Tx) => tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst()
+    const company = inside ? await first(inside.tx) : await withSystem(db, first)
     return {
       state: this.state,
       online: this.online,
-      unsent: await this.unsent(),
+      unsent: await this.unsent(inside),
       lastSeenAt: row?.lastSeenAt ?? null,
       copied: this.state === 'copying' ? this.#copied : null,
       lastError: row?.lastError ?? null,

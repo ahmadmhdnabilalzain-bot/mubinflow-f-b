@@ -47,6 +47,10 @@ describe('support access', () => {
     expect(me.user.name).toMatch(/^MubinFlow support: support/)
     expect(me.company.id).toBe(company.companyId)
     await expect(inside.call(purchasingApi.suppliers)).resolves.toEqual([])
+    // Nor the private link of a guest's booking, which would still open after support has left.
+    await expect(
+      inside.call(contracts.reservationsApi.guestLink, { params: { id: crypto.randomUUID() } }),
+    ).rejects.toMatchObject({ status: 403 })
 
     // Nothing that changes anything answers, whatever the module.
     const writes = Object.values(contracts as Record<string, unknown>)

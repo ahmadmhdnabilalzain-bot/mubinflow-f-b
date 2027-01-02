@@ -87,6 +87,29 @@ describe('a guest books a sunbed online', () => {
     expect(open.spots).toHaveLength(1)
   })
 
+  it('cannot be kept sold out by somebody who never pays, with number after number', async () => {
+    const answers: string[] = []
+    for (let i = 0; i < 12; i++) {
+      answers.push(
+        await book({
+          day: '2027-01-05',
+          spotId: null,
+          menuItemId: menu.items.latte,
+          phone: `05088000${10 + i}`,
+        })
+          .then(() => 'ok')
+          .catch((e: { code: string }) => e.code),
+      )
+    }
+    expect(answers.filter((a) => a === 'ok')).toHaveLength(10)
+    expect(answers.at(-1)).toBe('too_many_unpaid')
+    // What nobody pays is given up, and the page takes bookings again.
+    t.clock.advance({ minutes: 60 })
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
+    await expect(book({ day: '2027-01-05', phone: '0508899999' })).resolves.toHaveProperty('payUrl')
+  })
+
   it('sells only passes the venue offers online', async () => {
     await expect(
       book({ spotId: null, menuItemId: menu.items.mojito, phone: '0501111111' }),

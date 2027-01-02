@@ -2,12 +2,11 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, started from `claude/stage-2` and merged with it again at its commit 01e52dd. The code was last changed in
-the merge f28b9cc; the commit after it adds only this report. Migration: `0020_platform_file_uploader.sql`.
-
+`claude/security`, started from `claude/stage-2` and holding everything on it when this was written. The code was last
+changed in c1fc3fc; the commit after it changes only this report.
 ## 2. What a user gets
 
-The threats, what stops them, 20 weaknesses found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 24 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A manager could give themselves more rights, or take over a colleague's account.
@@ -16,23 +15,28 @@ The worst ones fixed:
 - A tampered venue server could run a script on the cloud's site, and change pay, bank and payment records.
 - The booking page and the online shop could be used to flood a phone or the kitchen.
 
+After the lead's review:
+
+- The online shop holds back only orders nobody vouches for. A busy evening of known guests is never held or refused. The
+  number of unproven orders an hour before staff must accept them is a setting of the shop.
+- The join page counts consent to offers only after a code sent to the number.
+- Work photos are private; feedback, correction requests, the list of accounts and tips respect the Branch.
+- Pages about what all Branches share are hidden from, or explained to, somebody with rights in one Branch.
+- Incident illness details and phone numbers are encrypted.
+- A company can require two-step sign-in of everybody with office rights. Off by default, with a reminder.
+
 ## 3. Proof
 
-On the code of f28b9cc:
+On c1fc3fc:
 
 ```
-pnpm lint       Checked 986 files in 505ms. No fixes applied.
+pnpm lint       Checked 992 files in 619ms. No fixes applied.
 pnpm typecheck  tsc -p packages/core && ... && tsc -p .        (no errors printed)
 pnpm db:types   Database is up to date / Wrote db-types.ts      (git status: clean)
-npx vitest run  Test Files  89 passed (89)
-                     Tests  835 passed (835)
-pnpm build      ✓ built in 761ms
-```
-
-On 0ad90a1, the commit before the last merge, which changed only `docs/HANDOVER.md`:
-
-```
-pnpm e2e        78 passed (4.9m)
+npx vitest run  Test Files  92 passed (92)
+                     Tests  851 passed (851)
+pnpm build      ✓ built in 716ms
+pnpm e2e        79 passed (5.0m)
 bash deploy/test.sh mubinflow:sec   12 ok lines, "All good"
 pnpm audit      2 vulnerabilities found. Severity: 1 low | 1 moderate
 ```
@@ -41,19 +45,18 @@ CI does not run on this branch: it runs on `main` and on pull requests, and none
 
 ## 4. Not done
 
-Nothing here is merged to `main`. Open weaknesses are listed in `docs/SECURITY.md` under "Open". Of those, the ones that
+Nothing here is merged to `main` by this session. Open weaknesses are listed in `docs/SECURITY.md` under "Open". Those that
 need work by somebody:
 
-- People and roles of office accounts can still be changed from a venue server (the known point). A fix needs a design choice.
-- Venue servers speak plain http.
-- Two-step sign-in cannot be required, and there is no password reset.
-- Marketing consent from the join page is not confirmed by the number's owner.
-- Incident health details are not encrypted.
-- Buttons that now answer "not allowed" to a person with rights in one Branch only are still shown.
-- A few low points: feedback, correction requests, list of accounts, tips, task and waste photos.
+- People and roles can still be changed from a venue server (design in section 7, not built, as asked).
+- Venue servers speak plain http, and there is no password reset: both are with other branches.
+- On pages that are partly shared, the buttons are still shown to a one-Branch person; the page says why they will refuse.
+- A waste photo taken in the cloud for a venue Branch, before its record reached the venue, stays unprotected.
+- A guest who types a regular's number is counted as that regular for the hourly limit (3 open orders a number still holds).
+- Where no messaging channel is connected, consent asked on the join page stays asked.
 
-Not tried: any real outside service, a real device, and load beyond the tests. The review read the code of each area with
-helpers working in parallel; a weakness nobody thought of can still be there. No penetration tool was run.
+Not tried: any real outside service, a real device, and load beyond the tests. A weakness nobody thought of can still be
+there. No penetration tool was run.
 
 ## 5. Changes outside one module, and what is shared
 
@@ -61,23 +64,70 @@ The package is the whole system, so changes are spread. What other branches must
 
 - `every-endpoint.test.ts` tries every new endpoint. A new route without a contract fails until listed with its guard. A new
   text column that looks like a secret fails until it is `_hash`, `_sealed` or listed with its reason.
-- `wholeCompany: true` on an endpoint: the right must be held in every Branch. Add it to new company-wide actions.
-- A permission about money, pay, people or export belongs in `PASSWORD_ONLY` (`platform/actor.ts`), so a PIN does not give it.
-- A venue server's writes are now checked (`splitWrites`). A new `'up'` table without a Branch is refused from venues unless
+- `wholeCompany: true` on an endpoint: the right must be held in every Branch. A page about such things gets `wholeCompany`
+  or `sharedEdit` in its `route.ts`. `Me.wholeCompany` lists the rights that reach all Branches.
+- A permission about money, pay, people or export belongs in `PASSWORD_ONLY` (`platform/actor.ts`): a PIN does not give it,
+  and holding one makes a person subject to required two-step sign-in.
+- A venue server's writes are checked (`splitWrites`). A new `'up'` table without a Branch is refused from venues unless
   listed; a new table only the cloud writes goes in `CLOUD_WRITES`.
 - `services.side`: for a query made while a request holds its transaction.
 - `protectFile` refuses published files and other people's uploads. `hasFile` is new. `?public=true` uploads need
   `catalog.manage_menu` or `identity.manage_company`.
 - `csvRow` and `csvCell` in `@mubinflow/core` for every CSV file.
-- `Id` in contracts now gives lower case. `confirmTwoStep` takes an optional `currentCode`.
-- Also touched: `deploy/install.sh`, `compose.yaml`, `test.sh`, `docs/INSTALL.md`, `docs/modules/sync.md`.
+- `Id` in contracts gives lower case. `confirmTwoStep` takes an optional `currentCode`.
+- The guest code sender moved to `platform/guest-codes.ts`; `setGuestCodeSender` from ordering still works. Guests send
+  through it too.
+- Exports added: `servedBefore` (guests), `mayWorkAt` (identity).
+- Migrations: `0020_platform_file_uploader`, `2190_ordering_unproven`, `2191_guests_join_request`,
+  `2192_compliance_incident_sealed`. The last three alter or add to tables made after the platform range, which a number in
+  0020-0029 cannot do on a fresh database.
+- `claude/guest-rest` changes the same shop code (`send.ts`, `ShopSettings`): expect a conflict there. Keep both: their
+  capacity per quarter hour, and `openForNumber`, `judgeUnproven` and the `unproven` mark from here.
+- Also touched: `deploy/install.sh`, `compose.yaml`, `test.sh`, `docs/INSTALL.md`, `docs/modules/sync.md`, `ordering.md`.
 
 ## 6. For the lead to decide
 
-1. **Branch-only roles.** A manager of one Branch can no longer change shared menus, recipes, loyalty or guest imports. If
-   they should change a menu used only by their Branch, that needs a rule per menu.
-2. **PIN sessions** no longer manage people, even for an owner at the till.
-3. **Limits chosen without data:** 20 online orders an hour before staff must accept, 60 before new ones are refused; 50 wrong
-   table codes per Branch in 3 hours; 30 wrong PINs a day; 6 web bookings per number a day.
-4. **Venue server trust:** whether people and roles become changeable in the cloud only.
-5. The audit on `claude/stage-2` lists installer faults (offline install, roll-back) that this package did not touch.
+1. **Limits chosen without data:** 60 unproven orders waiting before the shop refuses; 3 open orders a number; 50 wrong
+   table codes per Branch in 3 hours; 30 wrong PINs a day; 6 web bookings per number a day. (The 20 an hour is now a setting.)
+2. **Who must use two-step sign-in** when required: everybody holding any office right, so accountants too.
+3. **Venue server trust:** section 7.
+
+## 7. Design, not built: people and roles changeable in the cloud only
+
+**The problem.** A venue server receives every person of the Company with their password and PIN fingerprints, and may
+change people and roles. Whoever controls that computer can therefore make or take over an office account, and with it
+reach the cloud. Short PINs and weak passwords can also be guessed from the copied fingerprints at leisure.
+
+**What a venue needs without internet:** hire somebody for tonight, give a forgotten PIN again, stop somebody who was sent
+home. It does not need to create managers, change office passwords or edit roles.
+
+**Proposed: split by rights, checked by the cloud.**
+
+| Record | From a venue server |
+| --- | --- |
+| A person without any `PASSWORD_ONLY` right, working only in that Branch | Create, change name, PIN and status |
+| Their roles in that Branch, if the role has no `PASSWORD_ONLY` right | Add and remove |
+| Password, email, two-step secret of anybody | Never |
+| A person with office rights, or working in other Branches | Nothing |
+| Role definitions | Never |
+
+The cloud compares what is sent with what it has stored, in `splitWrites`, and sets refused rows aside for the owner. The
+screens on a venue server say "Change this in the cloud" for the rest.
+
+**Price for a venue without internet.** It cannot add or promote a manager, change a manager's PIN or password, or make a
+new role until the line is back. A manager who forgets their PIN during an outage cannot approve voids on that till;
+another manager must. Hiring, PINs and stopping a floor worker go on as today.
+
+**What it does not solve.** The venue still holds the fingerprints it needs to sign people in offline. To narrow that:
+
+| Further step | Price |
+| --- | --- |
+| Send a venue only the people who work in its Branch | A helper from another Branch cannot sign in there until synced |
+| Never send passwords and two-step secrets to a venue | No office sign-in at the venue without internet, PINs only |
+| Require six-digit PINs for people with approval rights | Slower approvals at the till |
+
+The first and third are worth doing with the split. The second is for the owner to choose: it decides whether the back
+office works in the venue during an outage.
+
+**Pieces of work:** the rules in `splitWrites` with hostile-server tests for each row of the table; `only: 'cloud'` or a
+venue-side refusal in the identity use cases; the People page on a venue server; who-gets-what for `identity.app_user`.

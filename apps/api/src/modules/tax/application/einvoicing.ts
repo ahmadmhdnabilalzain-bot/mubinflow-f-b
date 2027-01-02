@@ -26,6 +26,8 @@ const DEFAULTS: EInvoiceSettings = {
   itemType: null,
   itemCode: null,
   providerAppointedOn: null,
+  tin: null,
+  iban: null,
 }
 
 const settingsOf = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, EInvoiceSettings, DEFAULTS)

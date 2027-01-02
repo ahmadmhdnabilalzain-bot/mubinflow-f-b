@@ -68,7 +68,7 @@ export async function ensureSeller(
   input: SellerBusinessInput,
   resellerId: string | null,
 ): Promise<void> {
-  const existing = await withSystem(services.db, (tx) =>
+  const existing = await withSystem(services.side, (tx) =>
     resellerId
       ? tx
           .selectFrom('operator.reseller')
@@ -79,26 +79,30 @@ export async function ensureSeller(
   )
   if (existing.sellerCompanyId) return
   const id = newId(services.clock.now().getTime())
-  const { companyId, branchId } = await createCompany(services, {
-    companyName: input.companyName,
-    ownerName: input.companyName,
-    email: `books-${id}@seller.invalid`,
-    password: newToken(),
-    language: 'en',
-    branch: {
-      name: input.companyName,
-      emirate: input.emirate,
-      zone: 'mainland',
-      address: input.address,
-      venueTypes: ['catering'],
-      insideHotel: false,
-      alcoholLicensed: false,
-      shishaLicensed: false,
-      closingHour: 0,
-      status: 'active',
+  const { companyId, branchId } = await createCompany(
+    services,
+    {
+      companyName: input.companyName,
+      ownerName: input.companyName,
+      email: `books-${id}@seller.invalid`,
+      password: newToken(),
+      language: 'en',
+      branch: {
+        name: input.companyName,
+        emirate: input.emirate,
+        zone: 'mainland',
+        address: input.address,
+        venueTypes: ['catering'],
+        insideHotel: false,
+        alcoholLicensed: false,
+        shishaLicensed: false,
+        closingHour: 0,
+        status: 'active',
+      },
     },
-  })
-  await withSystem(services.db, async (tx) => {
+    services.side,
+  )
+  await withSystem(services.side, async (tx) => {
     const books = { sellerCompanyId: companyId, sellerBranchId: branchId }
     if (resellerId) {
       await tx
