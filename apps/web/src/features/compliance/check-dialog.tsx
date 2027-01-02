@@ -32,7 +32,7 @@ export function CheckDialog({
   onClose,
 }: {
   target: CheckTarget
-  today: Pick<Today, 'equipment' | 'limits' | 'kinds' | 'actions'>
+  today: Pick<Today, 'equipment' | 'limits' | 'kinds' | 'actions' | 'recordPosition'>
   onClose: () => void
 }) {
   const t = useT('compliance')

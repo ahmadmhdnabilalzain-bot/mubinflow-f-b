@@ -1,6 +1,6 @@
 import type { EventPayload, PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
 import { formatAed, localDate, priceAtPack } from '@mubinflow/core'
-import { receivingRange, supplierLicence } from '@mubinflow/uae-rules'
+import { receivingRange, supplierApprovalBlocks, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -84,6 +84,19 @@ export async function receive(
   // A delivery checked at the door. A bill typed later records what already happened.
   const licence = supplierLicence(supplier.licenceExpiresOn, emirate, day)
   const takesGoods = input.lines.some((l) => l.packs > 0 || l.freePacks > 0)
+  const unapproved = supplierApprovalBlocks(supplier.approval, emirate, day)
+  if (options.checkTemperature && unapproved && takesGoods) {
+    if (!input.licenceOverride || !ctx.can('purchasing.approve_order')) {
+      throw invalid('supplier_not_approved', `${supplier.name} is not an approved supplier`, {
+        name: supplier.name,
+      })
+    }
+    await ctx.audit('purchasing.unapproved_supplier_accepted', {
+      entity: 'supplier',
+      entityId: supplier.id,
+      details: { approval: supplier.approval, reason: input.licenceOverride },
+    })
+  }
   if (options.checkTemperature && licence.blocks && takesGoods) {
     if (!input.licenceOverride || !ctx.can('purchasing.approve_order')) {
       throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {

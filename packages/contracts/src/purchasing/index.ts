@@ -38,6 +38,8 @@ const supplierShape = {
   /** The language orders are written in when they are sent to this supplier. */
   orderLanguage: z.enum(['en', 'ar']).default('en'),
   status: z.enum(['active', 'archived']).default('active'),
+  /** Whether the venue buys from them. Left out keeps what was there; a new supplier is approved. */
+  approval: z.enum(['approved', 'pending', 'suspended']).optional(),
 }
 export const SupplierInput = inEitherLanguage(z.object(supplierShape))
 export type SupplierInput = z.input<typeof SupplierInput>
@@ -57,6 +59,7 @@ export const Supplier = z.object({
   email: z.string().nullable(),
   orderLanguage: z.enum(['en', 'ar']),
   status: z.enum(['active', 'archived']),
+  approval: z.enum(['approved', 'pending', 'suspended']),
 })
 export type Supplier = z.infer<typeof Supplier>
 
@@ -93,7 +96,13 @@ export const BuyIngredient = z.object({
 export type BuyIngredient = z.infer<typeof BuyIngredient>
 
 /** Why something should not be bought. */
-export const LapsedSupplier = z.object({ supplierId: Id, expiredOn: IsoDate, blocks: z.boolean() })
+/** A supplier to be careful with: the licence has run out, or the venue has not approved them. */
+export const LapsedSupplier = z.object({
+  supplierId: Id,
+  expiredOn: IsoDate.nullable(),
+  approval: z.enum(['approved', 'pending', 'suspended']).default('approved'),
+  blocks: z.boolean(),
+})
 export type LapsedSupplier = z.infer<typeof LapsedSupplier>
 
 export const PlasticWarning = z.object({

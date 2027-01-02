@@ -600,5 +600,13 @@
   "receive.price_differs": "The price is not the ordered one",
   "receive.price_differs_body": "Check the delivery note. If this is what the supplier charges, save it and the manager is told.",
   "receive.price_confirm": "Save at this price",
-  "notice.price_differs": "Order {number} from {supplier} came at another price: {prices}"
+  "notice.price_differs": "Order {number} from {supplier} came at another price: {prices}",
+  "suppliers.approval": "Approval",
+  "suppliers.approval_hint": "Buy only from suppliers you have approved. Dubai requires it.",
+  "suppliers.approval_approved": "Approved",
+  "suppliers.approval_pending": "Not approved yet",
+  "suppliers.approval_suspended": "Suspended",
+  "licence.pending": "This supplier is not approved yet.",
+  "licence.suspended": "You suspended this supplier.",
+  "errors.supplier_not_approved": "This supplier is not approved. Only someone who may approve orders can go on, and has to write why."
 }

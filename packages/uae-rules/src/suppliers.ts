@@ -43,3 +43,15 @@ export function supplierLicence(expiresOn: string | null, emirate: Emirate, day:
   const lapsed = expiresOn !== null && expiresOn < day
   return { lapsed, blocks: lapsed && (rule?.blocks ?? false) }
 }
+
+export type SupplierApproval = 'approved' | 'pending' | 'suspended'
+
+/**
+ * Whether buying from a supplier in this state stops until somebody who may approve orders says why. One the venue
+ * suspended stops everywhere: the owner said so. One not approved yet stops where a lapsed licence would.
+ */
+export function supplierApprovalBlocks(approval: SupplierApproval, emirate: Emirate, day: string): boolean {
+  if (approval === 'approved') return false
+  if (approval === 'suspended') return true
+  return supplierLicence('0000-01-01', emirate, day).blocks
+}

@@ -6260,6 +6260,7 @@ export interface PurchasingSupplier {
   rowVersion: Generated<number>
   rowNode: string | null
   orderLanguage: Generated<'en' | 'ar'>
+  approval: Generated<'approved' | 'pending' | 'suspended'>
 }
 
 export interface PurchasingSupplierLink {
