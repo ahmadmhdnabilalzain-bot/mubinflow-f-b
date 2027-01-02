@@ -1,10 +1,10 @@
 # Report: packs for special venues (`segments`)
 
-**Second round: the lead's follow-on list, done. One test fails, and it fails on `claude/stage-4` by itself (see section 3).**
+**Third round: the faults of audit 2, day 4, in the packs (1, 2, 5 to 11), fixed. One part of fault 10 is open (section 4).**
 
 ## 1. Branch and commit
 
-`claude/segments`, checks run on `98e3c0d`, which holds `claude/stage-4` up to `cf3a721` and `claude/insights` up to `f94c7c5` (for the shared email sender; merged here, not by the lead yet). The commits after it are this report. Not merged to `main`.
+`claude/segments`, checks run on `397d3a45`, which holds `claude/stage-4` up to `1bb8a1b2`. Not merged to `main`.
 
 ## 2. What a user can now do
 
@@ -24,25 +24,23 @@ Each pack shows only in a branch of its kind. How each works: `docs/modules/segm
 ## 3. Proof
 
 ```
-$ pnpm lint
-Checked 1625 files. No fixes applied.
-$ pnpm typecheck                     (no errors)
-$ pnpm db:types                      (no diff)
+$ pnpm lint        Checked 1793 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ pnpm build       (exit 0)
 $ npx vitest run
- Test Files  1 failed | 186 passed (187)
-      Tests  1 failed | 1883 passed (1884)
-$ pnpm build
-✓ built
+ Test Files  239 passed (239)
+      Tests  2199 passed (2199)
 $ pnpm e2e --trace off
-(still running when this was committed; the result follows in the next commit)
+(running when this was committed; the result follows in the next commit)
 ```
 
-**The failing test** is `every-endpoint.test.ts` "keeps secrets as fingerprints or encrypted": `purchasing.order_send.link_key` is stored as plain text. Run on a clean copy of `claude/stage-4` at `cf3a721` it fails the same way, and on `claude/insights` too. It is purchasing's column, so I left it and did not touch the test. Either seal it (new migration and `purchasing/application/sending.ts`) or list it there with its reason.
+Faults fixed, each tested in `catering.test.ts`, `hotel.test.ts` or `e2e/segments.spec.ts`: asking again after a correction or credit note (1), package refund sent to the room (2), dead invoice link (5), no buyer emirate (6), refunded sunbed stays booked (7), Excel telling reception to type package meals (8), refused charge offered after a refund (9), guests counted per part (10), tip on a room charge, Arabic names on lists, room total with refused charges (11). The tip field has no browser test of its own.
 
 ## 4. Not done
 
 | Item | Why |
 | --- | --- |
+| Fault 10, second half: "Deposit:" lines show as dishes in Home's best and slowest sellers | The line's type decides the revenue account, so it was not changed. Insights would have to leave these lines off its lists. |
 | A real hotel system (OPERA or other) | Needs the hotel's gateway address, client ID and secret, application key, hotel code and transaction codes. Only the practice system exists. **Never tried against a real one.** |
 | Real email, WhatsApp, payment company, scale, label printer | Only the test senders and practice devices were used. |
 | Food truck on mobile data, battery, cashless | Nothing special built or measured. |
@@ -60,9 +58,10 @@ $ pnpm e2e --trace off
 | catalog, identity | `savePriceRule`, `archivePriceRule`, `createBranch`, `updateBranch` exported. |
 | stock | `recordUsage`, `jobNeeds`, `jobCost`, `useForJob`, `createTransfer`, `moveTransfer` exported. |
 | inbox | Text kind `quotation`; `canSendQuotations`, `sendQuotationLink`. |
+| Guest pages | `app/routes.tsx`: the plan is not asked for a signed-out visitor (the lead fixed the same). |
 | Demo | `demo/brunch.ts`, `demo/venues.ts`; `demo/index.ts` now delivers events after the weekly summaries (joining `insights` left six alerts undelivered). |
 | Scripts | `cli.ts` `seed [kind]`; `scripts/shots.ts` takes `MF_SHOTS_EMAIL`. |
-| Migrations | 2650 to 2659. 2655 to 2659 are new since you joined the branch. |
+| Migrations | 2650 to 2659. 2660 and 2661 are the audit fixes. |
 | Checklist | My rows of `docs/CHECKLIST.md` and the counts they change. |
 
 ## 6. For the lead
