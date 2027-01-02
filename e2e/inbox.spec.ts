@@ -347,6 +347,8 @@ const WORDS = {
     confirm: 'Book table',
     arrived: 'Arrived',
     badge: 'Allergy: nuts',
+    bookings: 'Bookings',
+    cardNuts: 'Tree nuts',
     warning: 'Allergy check',
     anyway: 'Add anyway, guest agrees',
     send: 'Send',
@@ -369,6 +371,8 @@ const WORDS = {
     confirm: 'تأكيد الحجز',
     arrived: 'وصل',
     badge: 'حساسية: المكسرات',
+    bookings: 'الحجوزات',
+    cardNuts: 'المكسرات',
     warning: 'تنبيه حساسية',
     anyway: 'أضف، الضيف موافق',
     send: 'إرسال',
@@ -403,6 +407,14 @@ for (const lang of ['en', 'ar'] as const) {
     await page.goto(`/host?date=${tomorrow()}`)
     const row = page.locator('[data-reservation="Layla"]')
     await expect(row).toContainText(w.badge)
+    // The next time they ring, the card says it before anybody has to ask.
+    await page.getByRole('button', { name: w.incoming }).click()
+    await page.getByRole('dialog').getByLabel(w.number).fill('050 444 0002')
+    await page.getByRole('dialog').getByRole('button', { name: w.show }).click()
+    const card = page.getByRole('list', { name: w.bookings })
+    await expect(card.getByText(w.cardNuts, { exact: true })).toBeVisible()
+    await page.screenshot({ path: `.data/shots/call-card-allergy-${lang}.png` })
+    await page.goto(`/host?date=${tomorrow()}`)
     await expectGoodPage(page)
     await row.getByRole('button', { name: w.arrived }).click()
 
