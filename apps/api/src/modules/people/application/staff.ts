@@ -1,0 +1,360 @@
+import type {
+  BankInput,
+  DocumentInput,
+  DocumentKind,
+  PayInput,
+  Sensitive,
+  Staff,
+  StaffDetail,
+  StaffInput,
+  TeamOverview,
+} from '@mubinflow/contracts'
+import { addDays, daysBetween, localDate } from '@mubinflow/core'
+import { emiratiRules } from '@mubinflow/uae-rules'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
+import { followsCloud } from '../../../platform/responsibility.ts'
+import { listBranches, listNames } from '../../identity/index.ts'
+import { toStaff } from '../infrastructure/mappers.ts'
+import { branchesWith, findStaff, reaches, refuseOwn, requireStaff, staffFor, unsealEach } from './common.ts'
+
+const documents = (ctx: Ctx) =>
+  ctx.tx.selectFrom('people.document').where('removedAt', 'is', null).orderBy('expiresOn')
+
+export async function listStaff(ctx: Ctx): Promise<Staff[]> {
+  const rows = await staffFor(ctx, 'people.view_staff')
+  const expiring = await documents(ctx)
+    .select(['staffId', 'kind', 'expiresOn'])
+    .where('expiresOn', 'is not', null)
+    .execute()
+  return rows.map((row) => {
+    const first = expiring.find((d) => d.staffId === row.id)
+    return toStaff(row, first ? { kind: first.kind as DocumentKind, on: first.expiresOn as string } : null)
+  })
+}
+
+export async function listAccounts(ctx: Ctx) {
+  const names = await listNames(ctx)
+  const linked = new Set(
+    (await ctx.tx.selectFrom('people.staff').select('userId').where('userId', 'is not', null).execute()).map(
+      (r) => r.userId,
+    ),
+  )
+  return names
+    .filter((n) => n.active)
+    .map((n) => ({ id: n.id, name: n.name, nameAr: n.nameAr, linked: linked.has(n.id) }))
+}
+
+export async function getStaff(ctx: Ctx, id: string): Promise<StaffDetail> {
+  const row = await requireStaff(ctx, id, 'people.view_staff')
+  const rows = await documents(ctx).selectAll().where('staffId', '=', id).execute()
+  const next = rows.find((d) => d.expiresOn)
+  return {
+    ...toStaff(row, next ? { kind: next.kind as DocumentKind, on: next.expiresOn as string } : null),
+    documents: rows.map((d) => ({
+      id: d.id,
+      staffId: d.staffId,
+      kind: d.kind as DocumentKind,
+      issuedOn: d.issuedOn,
+      expiresOn: d.expiresOn,
+      fileId: d.fileId,
+      hasNumber: !!d.numberSealed,
+    })),
+  }
+}
+
+export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promise<StaffDetail> {
+  await ctx.lock(`people.staff:${id}`)
+  const before = await findStaff(ctx, id)
+  const allowed = branchesWith(ctx, 'people.manage_staff')
+  if (before && !reaches(allowed, before)) throw notFound('Staff member')
+  // Branches the person saving does not manage stay as they were.
+  const outside = allowed ? (before?.branchIds ?? []).filter((b) => !allowed.has(b)) : []
+  const branchIds = [
+    ...new Set([...input.branchIds, ...outside, ...(input.homeBranchId ? [input.homeBranchId] : [])]),
+  ]
+  const known = new Set((await listBranches(ctx)).map((b) => b.id))
+  if (branchIds.some((b) => !known.has(b))) throw notFound('Branch')
+  if (
+    allowed &&
+    (branchIds.length === 0 || branchIds.some((b) => !allowed.has(b) && !before?.branchIds.includes(b)))
+  ) {
+    throw invalid('branch_not_yours', 'You can only add staff to branches you manage')
+  }
+  // Nobody gives themselves someone's payslips or a bigger share.
+  const me = ctx.actor.id
+  const owner = ctx.actor.everywhere.has('identity.manage_company')
+  const takesOver = !!before && input.userId === me && before.userId !== me
+  const ownShare =
+    before?.userId === me &&
+    (before.tipPoints !== input.tipPoints || before.commissionBp !== input.commissionBp)
+  if (!owner && (takesOver || ownShare)) {
+    throw invalid('own_request', 'Someone else has to change this on your own file')
+  }
+  if (input.userId) {
+    if (!(await listNames(ctx)).some((n) => n.id === input.userId)) throw notFound('Person')
+    const taken = await ctx.tx
+      .selectFrom('people.staff')
+      .select('id')
+      .where('userId', '=', input.userId)
+      .where('id', '<>', id)
+      .executeTakeFirst()
+    if (taken) throw conflict('account_taken', 'This sign-in already belongs to another staff file')
+  }
+  const values = {
+    userId: input.userId ?? null,
+    name: input.name,
+    nameAr: input.nameAr || null,
+    job: input.job,
+    homeBranchId: input.homeBranchId ?? null,
+    branchIds,
+    startDate: input.startDate,
+    contractType: input.contractType,
+    weeklyHours: input.weeklyHours,
+    dailyHours: input.dailyHours,
+    restDay: input.restDay,
+    shiftWorker: input.shiftWorker,
+    outdoor: input.outdoor,
+    birthDate: input.birthDate ?? null,
+    phone: input.phone || null,
+  }
+  const terms = {
+    nationality: input.nationality ?? null,
+    skilled: input.skilled,
+    tipPoints: input.tipPoints,
+    commissionBp: input.commissionBp,
+  }
+  await ctx.tx
+    .insertInto('people.staff')
+    .values({ id, companyId: ctx.companyId, ...values })
+    .onConflict((c) => c.column('id').doUpdateSet(values))
+    .execute()
+  await ctx.tx
+    .insertInto('people.staffTerms')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, staffId: id, ...terms })
+    .onConflict((c) => c.columns(['companyId', 'staffId']).doUpdateSet(terms))
+    .execute()
+  await ctx.audit(before ? 'people.staff_changed' : 'people.staff_added', {
+    entity: 'staff',
+    entityId: id,
+    details: { name: input.name, job: input.job },
+  })
+  await ctx.live('people', { id, branchId: null })
+  return getStaff(ctx, id)
+}
+
+/** Pay, bank details and document numbers. Every opening is written to the activity log. */
+export async function openSensitive(ctx: Ctx, id: string): Promise<Sensitive> {
+  const staff = await requireStaff(ctx, id, 'people.view_pay')
+  await ctx.audit('people.sensitive_opened', { entity: 'staff', entityId: id, details: { name: staff.name } })
+  const pay = await ctx.tx
+    .selectFrom('people.pay')
+    .select(['id', 'fromDate', 'basicFils', 'housingFils', 'transportFils', 'otherFils'])
+    .where('staffId', '=', id)
+    .orderBy('fromDate', 'desc')
+    .orderBy('id', 'desc')
+    .execute()
+  const bank = await ctx.tx
+    .selectFrom('people.bank')
+    .select(['labourPersonIdSealed', 'routingCode', 'ibanSealed', 'salaryCardSealed'])
+    .where('staffId', '=', id)
+    .executeTakeFirst()
+  const numbers = await documents(ctx).select(['id', 'numberSealed']).where('staffId', '=', id).execute()
+  const [labourPersonId, iban, salaryCardNo] = await unsealEach(ctx, [
+    bank?.labourPersonIdSealed,
+    bank?.ibanSealed,
+    bank?.salaryCardSealed,
+  ])
+  const opened = await unsealEach(
+    ctx,
+    numbers.map((n) => n.numberSealed),
+  )
+  return {
+    pay,
+    bank: {
+      labourPersonId: labourPersonId ?? null,
+      routingCode: bank?.routingCode ?? null,
+      iban: iban ?? null,
+      salaryCardNo: salaryCardNo ?? null,
+    },
+    documentNumbers: Object.fromEntries(
+      numbers.flatMap((n, i) => (opened[i] ? [[n.id, opened[i] as string]] : [])),
+    ),
+  }
+}
+
+export async function addPay(ctx: Ctx, staffId: string, input: PayInput) {
+  const staff = await requireStaff(ctx, staffId, 'people.manage_pay')
+  refuseOwn(ctx, staff)
+  await ctx.lock('people.payroll')
+  const closed = await ctx.tx
+    .selectFrom('people.payroll')
+    .select('month')
+    .where('status', '<>', 'draft')
+    .where('month', '>=', input.fromDate.slice(0, 7))
+    .executeTakeFirst()
+  const first = await ctx.tx
+    .selectFrom('people.pay')
+    .select('id')
+    .where('staffId', '=', staffId)
+    .executeTakeFirst()
+  // A first pay record may reach back, so payroll can be adopted part way through a year.
+  if (closed && first) {
+    throw invalid(
+      'month_closed',
+      'Payroll for that month is already approved. Start the new pay in a later month.',
+    )
+  }
+  await ctx.tx
+    .insertInto('people.pay')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, staffId, ...input })
+    .execute()
+  await ctx.audit('people.pay_changed', {
+    entity: 'staff',
+    entityId: staffId,
+    details: { name: staff.name, fromDate: input.fromDate },
+  })
+  await ctx.live('people', { id: staffId, branchId: null })
+  return { ok: true as const }
+}
+
+export async function saveBank(ctx: Ctx, staffId: string, input: BankInput) {
+  const staff = await requireStaff(ctx, staffId, 'people.manage_pay')
+  const sealed = async (value: string | null | undefined) => (value ? ctx.seal(value) : null)
+  const values = {
+    labourPersonIdSealed: await sealed(input.labourPersonId),
+    routingCode: input.routingCode || null,
+    ibanSealed: await sealed(input.iban),
+    salaryCardSealed: await sealed(input.salaryCardNo),
+  }
+  await ctx.tx
+    .insertInto('people.bank')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, staffId, ...values })
+    .onConflict((c) => c.columns(['companyId', 'staffId']).doUpdateSet(values))
+    .execute()
+  await ctx.audit('people.bank_changed', {
+    entity: 'staff',
+    entityId: staffId,
+    details: { name: staff.name },
+  })
+  return { ok: true as const }
+}
+
+export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
+  const staff = await requireStaff(ctx, input.staffId, 'people.manage_staff')
+  const before = await ctx.tx
+    .selectFrom('people.document')
+    .select(['staffId', 'numberSealed'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (before && before.staffId !== staff.id) throw notFound('Document')
+  if (input.fileId) await protectFile(ctx, input.fileId, 'people.view_staff')
+  const values = {
+    kind: input.kind,
+    // Left out keeps the number. Empty removes it.
+    numberSealed:
+      input.number === undefined || input.number === null
+        ? (before?.numberSealed ?? null)
+        : input.number
+          ? await ctx.seal(input.number)
+          : null,
+    issuedOn: input.issuedOn ?? null,
+    expiresOn: input.expiresOn ?? null,
+    fileId: input.fileId ?? null,
+    removedAt: null,
+  }
+  await ctx.tx
+    .insertInto('people.document')
+    .values({ id, companyId: ctx.companyId, staffId: staff.id, ...values })
+    .onConflict((c) => c.column('id').doUpdateSet(values))
+    .execute()
+  await ctx.audit('people.document_saved', {
+    entity: 'staff',
+    entityId: staff.id,
+    details: { name: staff.name, kind: input.kind, expiresOn: input.expiresOn ?? null },
+  })
+  await ctx.live('people', { id: staff.id, branchId: null })
+  return { ok: true as const }
+}
+
+export async function removeDocument(ctx: Ctx, id: string) {
+  const row = await ctx.tx
+    .selectFrom('people.document')
+    .select(['staffId', 'kind'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!row) throw notFound('Document')
+  const staff = await requireStaff(ctx, row.staffId, 'people.manage_staff')
+  await ctx.tx
+    .updateTable('people.document')
+    .set({ removedAt: ctx.now.toISOString() })
+    .where('id', '=', id)
+    .execute()
+  await ctx.audit('people.document_removed', {
+    entity: 'staff',
+    entityId: staff.id,
+    details: { name: staff.name, kind: row.kind },
+  })
+  await ctx.live('people', { id: staff.id, branchId: null })
+  return { ok: true as const }
+}
+
+export async function overview(ctx: Ctx): Promise<TeamOverview> {
+  const today = localDate(ctx.now)
+  const staff = (await staffFor(ctx, 'people.view_staff')).filter((s) => !s.endDate || s.endDate >= today)
+  const ids = new Set(staff.map((s) => s.id))
+  const emiratis = staff.filter((s) => s.nationality === 'uae').length
+  const rules = emiratiRules(today)
+  // Nationality is not copied to venue servers, so the target is judged in the cloud only.
+  const rule = (await followsCloud(ctx.services))
+    ? 'none'
+    : staff.length >= rules.largeFrom
+      ? 'large'
+      : staff.length >= rules.smallFrom
+        ? 'small'
+        : 'none'
+  const needed =
+    rule === 'large'
+      ? Math.ceil((staff.filter((s) => s.skilled).length * rules.largeShareBp) / 10_000)
+      : rule === 'small'
+        ? rules.smallEmiratis
+        : null
+  const docs = await documents(ctx)
+    .select(['staffId', 'kind', 'expiresOn'])
+    .where('expiresOn', '<=', addDays(today, 90))
+    .execute()
+  const leave = await ctx.tx
+    .selectFrom('people.leaveRequest')
+    .select('staffId')
+    .where('status', '=', 'requested')
+    .execute()
+  const corrections = await ctx.tx
+    .selectFrom('people.correction')
+    .select('staffId')
+    .where('status', '=', 'requested')
+    .execute()
+  return {
+    headcount: staff.length,
+    emiratis,
+    emiratisNeeded: needed,
+    emiratisRule: rule,
+    expiring: docs.flatMap((d) => {
+      const person = staff.find((s) => s.id === d.staffId)
+      return person
+        ? [
+            {
+              staffId: person.id,
+              name: person.name,
+              nameAr: person.nameAr,
+              kind: d.kind as DocumentKind,
+              expiresOn: d.expiresOn as string,
+              daysLeft: daysBetween(today, d.expiresOn as string),
+            },
+          ]
+        : []
+    }),
+    leaveWaiting: leave.filter((l) => ids.has(l.staffId)).length,
+    correctionsWaiting: corrections.filter((c) => ids.has(c.staffId)).length,
+  }
+}
