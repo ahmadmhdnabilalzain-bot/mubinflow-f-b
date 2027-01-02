@@ -1,0 +1,187 @@
+import { floorApi, nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp } from '../../../test/harness.ts'
+import { idChecked } from '../../../test/id-checked.ts'
+import { eventBody, seedNightMenu, setUpNights } from '../../../test/night-fixture.ts'
+
+/** The two rules about a night's money that the till has to hold: the minimum spend, and what is given away. */
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+async function club() {
+  t.clock.set('2027-01-01T08:00:00Z')
+  const company = await t.company({
+    venueTypes: ['nightclub'],
+    alcoholLicensed: true,
+  })
+  const menu = await seedNightMenu(t, company)
+  await setUpNights(company, menu.items, { compLimitFils: 20_000 })
+  const { owner } = company
+  await owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Lounge', count: 2, seats: 6 }] } })
+  const table = (await owner.call(floorApi.listTables))[0]?.id ?? ''
+  const { id: eventId } = await owner.call(nightlifeApi.createEvent, { body: eventBody() })
+  await owner.call(nightlifeApi.publishEvent, { params: { id: eventId } })
+  await owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 0 } })
+  t.clock.set('2027-01-01T18:00:00Z')
+  return { company, menu, owner, table, eventId }
+}
+
+/** A VIP table with a minimum of AED 1,200 that has ordered one bottle of AED 800. */
+async function shortTable() {
+  const c = await club()
+  await c.owner.call(nightlifeApi.saveTablePrices, {
+    params: { id: c.eventId },
+    body: { prices: [{ tableId: c.table, minSpendFils: 120_000, perPerson: false }] },
+  })
+  const booking = await c.owner.call(nightlifeApi.bookTable, {
+    body: { eventId: c.eventId, tableId: c.table, name: 'Layla', covers: 4 },
+  })
+  const { orderId } = await c.owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+  await idChecked(c.owner, orderId)
+  await c.owner.call(orderingApi.addLines, {
+    params: { id: orderId },
+    body: { lines: [{ menuItemId: c.menu.items.bottle, qty: 1_000 }], send: true },
+  })
+  const check = async () => {
+    const order = await c.owner.call(orderingApi.order, { params: { id: orderId } })
+    const open = order.checks.find((x) => x.status === 'open')
+    if (!open) throw new Error('no open check')
+    return open
+  }
+  const cash = async (fils?: number) => {
+    const open = await check()
+    return c.owner.call(paymentsApi.pay, {
+      params: { id: open.id },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: fils ?? open.openFils, tipFils: 0 },
+    })
+  }
+  return { ...c, orderId, check, cash }
+}
+
+describe('a minimum spend at the till', () => {
+  it('stops the money until what is missing is charged', async () => {
+    const c = await shortTable()
+    const waiter = await t.person(c.company, 'cashier')
+    expect(await c.owner.call(nightlifeApi.tillMinimum, { params: { id: c.orderId } })).toMatchObject({
+      minSpendFils: 120_000,
+      spentFils: 80_000,
+      remainingFils: 40_000,
+      mustSettle: true,
+    })
+    await expect(c.cash()).rejects.toMatchObject({ code: 'minimum_short' })
+    await expect(c.cash(1_000)).rejects.toMatchObject({ code: 'minimum_short' })
+    const open = await c.check()
+    await expect(
+      c.owner.call(paymentsApi.startCard, {
+        params: { id: open.id },
+        body: { paymentId: crypto.randomUUID(), amountFils: open.openFils, tipFils: 0 },
+      }),
+    ).rejects.toMatchObject({ code: 'minimum_short' })
+
+    await waiter.call(nightlifeApi.tillShortfall, { params: { id: c.orderId }, body: { action: 'charge' } })
+    expect((await c.check()).openFils).toBe(120_000)
+    await expect(c.cash()).resolves.toMatchObject({ openFils: 0 })
+  })
+
+  it('is let go only by a manager, who says why', async () => {
+    const c = await shortTable()
+    const cashier = await t.person(c.company, 'cashier')
+    const letGo = (who: typeof c.owner, reason?: string) =>
+      who.call(nightlifeApi.tillShortfall, {
+        params: { id: c.orderId },
+        body: { action: 'waive', ...(reason ? { reason } : {}) },
+      })
+    await expect(letGo(cashier, 'Regular guest')).rejects.toMatchObject({ status: 403 })
+    await expect(letGo(c.owner)).rejects.toMatchObject({ code: 'reason_needed' })
+    await letGo(c.owner, 'Regular guest')
+    await expect(c.cash()).resolves.toMatchObject({ openFils: 0 })
+  })
+})
+
+describe('what is given away', () => {
+  /** A tab with a bottle of AED 800 and two mojitos of AED 55, and a manager with AED 200 to give. */
+  async function tab() {
+    const c = await club()
+    const manager = await t.person(c.company, 'manager')
+    const cashier = await t.person(c.company, 'cashier')
+    const { orderId } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Bar' } })
+    await idChecked(c.owner, orderId)
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: {
+        lines: [
+          { menuItemId: c.menu.items.bottle, qty: 1_000 },
+          { menuItemId: c.menu.items.mojito, qty: 1_000 },
+          { menuItemId: c.menu.items.latte, qty: 1_000 },
+        ],
+        send: true,
+      },
+    })
+    const lines = (await c.owner.call(orderingApi.order, { params: { id: orderId } })).lines
+    const free = (who: typeof c.owner, index: number | null) =>
+      who.call(orderingApi.addDiscount, {
+        params: { id: orderId },
+        body: { lineId: index === null ? null : lines[index]?.id, kind: 'free', value: 0, reason: 'Gift' },
+      })
+    const used = async (who: typeof c.owner) => (await who.call(nightlifeApi.compLeft)).usedFils
+    const report = async () =>
+      (await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).compFils
+    return { ...c, manager, cashier, orderId, lines, free, used, report }
+  }
+
+  it('counts a Free discount against the limit and in the night’s figures', async () => {
+    const c = await tab()
+    await expect(c.free(c.manager, 0)).rejects.toMatchObject({ code: 'comp_limit' })
+    await c.free(c.manager, 1)
+    expect(await c.used(c.manager)).toBe(5_500)
+    expect(await c.report()).toBe(5_500)
+    // Taken back, it is no longer given away.
+    const order = await c.owner.call(orderingApi.order, { params: { id: c.orderId } })
+    await c.manager.call(orderingApi.removeDiscount, { params: { id: order.discounts[0]?.id ?? '' } })
+    expect(await c.used(c.manager)).toBe(0)
+    expect(await c.report()).toBe(0)
+  })
+
+  it('counts a price brought down, and does not count a comp twice', async () => {
+    const c = await tab()
+    await c.manager.call(orderingApi.setPrice, {
+      params: { id: c.lines[0]?.id ?? '' },
+      body: { unitPriceFils: 70_000, reason: 'Gift' },
+    })
+    expect(await c.used(c.manager)).toBe(10_000)
+    await expect(
+      c.manager.call(orderingApi.setPrice, {
+        params: { id: c.lines[0]?.id ?? '' },
+        body: { unitPriceFils: 50_000, reason: 'Gift' },
+      }),
+    ).rejects.toMatchObject({ code: 'comp_limit' })
+    await c.manager.call(nightlifeApi.giveComp, {
+      body: { orderId: c.orderId, lineId: c.lines[1]?.id as string, note: 'Birthday' },
+    })
+    expect(await c.used(c.manager)).toBe(15_500)
+    expect(await c.report()).toBe(15_500)
+  })
+
+  it('counts the whole bill given free, also what is ordered afterwards', async () => {
+    const c = await club()
+    const manager = await t.person(c.company, 'manager')
+    const { orderId } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Bar' } })
+    const add = (menuItemId: string) =>
+      c.owner.call(orderingApi.addLines, {
+        params: { id: orderId },
+        body: { lines: [{ menuItemId, qty: 1_000 }], send: true },
+      })
+    await idChecked(c.owner, orderId)
+    await add(c.menu.items.mojito)
+    await manager.call(orderingApi.addDiscount, {
+      params: { id: orderId },
+      body: { lineId: null, kind: 'free', value: 0, reason: 'Gift' },
+    })
+    expect((await manager.call(nightlifeApi.compLeft)).usedFils).toBe(5_500)
+    await add(c.menu.items.bottle)
+    expect((await manager.call(nightlifeApi.compLeft)).usedFils).toBe(85_500)
+  })
+})

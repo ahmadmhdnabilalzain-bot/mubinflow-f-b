@@ -49,6 +49,7 @@ interface Payment extends Entry {
   _embedded?: { 'cnp:capture'?: Entry[]; 'cnp:refund'?: Entry[] }
 }
 interface Order {
+  merchantOrderReference?: string
   reference?: string
   amount?: Money
   _links?: Record<string, Link | undefined>
@@ -64,13 +65,24 @@ const STATE: Record<string, GatewayStatus['state']> = {
   REVERSED: 'failed',
 }
 
+/** An order can hold several tries: the one that took money says what became of it, else the latest. */
+function paymentOf(order: Order): Payment | undefined {
+  const payments = order._embedded?.payment ?? []
+  return payments.find((p) => STATE[p.state ?? ''] === 'paid') ?? payments.at(-1)
+}
+
 function statusOf(order: Order): GatewayStatus {
-  const payment = order._embedded?.payment?.[0]
+  const payment = paymentOf(order)
   const money = payment?.amount ?? order.amount
   const amountFils = Number.isSafeInteger(money?.value) ? (money?.value as number) : null
   let state = STATE[payment?.state ?? ''] ?? 'pending'
   if (state === 'paid' && amountFils === null) state = 'pending'
-  return { state, amountFils, ...(money?.currencyCode ? { currency: money.currencyCode } : {}) }
+  return {
+    state,
+    amountFils,
+    ...(money?.currencyCode ? { currency: money.currencyCode } : {}),
+    ...(order.merchantOrderReference ? { reference: order.merchantOrderReference } : {}),
+  }
 }
 
 /** Where a refund of this payment is asked for, as Network's library chooses it. */
@@ -167,7 +179,7 @@ export function nGeniusGateway(
       return statusOf(await order(ref))
     },
     async refund({ ref, refundId, amountFils }) {
-      const paid = (await order(ref))._embedded?.payment?.[0]
+      const paid = paymentOf(await order(ref))
       const address = paid && refundAddress(paid)
       if (!paid || !address) throw new GatewayRefused('N-Genius cannot refund this payment')
       if (address.reversal && paid.amount?.value !== amountFils) {

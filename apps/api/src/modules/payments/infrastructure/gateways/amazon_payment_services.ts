@@ -192,15 +192,9 @@ function connect(account: GatewayAccount, { send }: GatewayDeps): PaymentGateway
       const state = String(body.status ?? '')
       // Messages about money given back or moved carry that amount, not what the guest paid.
       if (TAKEN.has(state) || state === '08' || state === '09') return null
-      const unsure = UNSURE.has(messageOf(body))
-      if (unsure || (state !== '14' && state !== '13')) return { ref, askAgain: true }
-      return {
-        ref,
-        eventId: `${String(body.fort_id ?? ref)}:${String(body.response_code)}`,
-        state: state === '14' ? 'paid' : 'failed',
-        amountFils: number(body.amount),
-        ...(body.currency ? { currency: String(body.currency).toUpperCase() } : {}),
-      }
+      // The signature joins the fields without anything between them, so the same signature can fit other values:
+      // a proven message is only a reason to ask.
+      return { ref, askAgain: true }
     },
   }
 }

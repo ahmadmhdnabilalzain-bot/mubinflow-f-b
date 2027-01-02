@@ -9,9 +9,13 @@ import {
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
+import { seedMenu } from '../../../test/menu-fixture.ts'
+import { counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import type { callOutside } from '../../platform/outside.ts'
 import { checkWhatsApp } from '../inbox/index.ts'
+import { lastOnlinePayment, startOnlinePayment } from '../payments/index.ts'
 
+const SINCE = '2026-01-01T00:00:00Z'
 let t: TestApp
 beforeAll(async () => {
   t = await createTestApp()
@@ -94,6 +98,41 @@ describe('the connections of a venue', () => {
       'not_connected',
       'not_connected',
     ])
+  })
+
+  it('checks the payment company, and knows when money last came through it', async () => {
+    const company = await t.company()
+    const menu = await seedMenu(t, company)
+    await giveTrn(company)
+    await useTestGateway(company)
+    const before = of(await company.owner.call(setupApi.connections), 'payments')
+    expect(before).toMatchObject({ state: 'untried', canCheck: true, notes: ['practice_only'] })
+    const checked = await company.owner.call(setupApi.checkConnection, {
+      params: { key: 'payments' },
+      body: {},
+    })
+    // The pretend company answers, and still nothing real was tried.
+    expect(of(checked, 'payments')).toMatchObject({ state: 'untried', checked: { ok: true } })
+
+    const paid = () => t.as(company, (ctx) => lastOnlinePayment(ctx, 'test', SINCE))
+    expect(await paid()).toBeNull()
+    const { checkId, totalFils } = await counterOrder(company.owner, [
+      { menuItemId: menu.items.margherita, qty: 1_000 },
+    ])
+    const { payUrl } = await t.as(company, (ctx) =>
+      startOnlinePayment(ctx, {
+        purpose: 'check',
+        checkId,
+        amountFils: totalFils,
+        tipFils: 0,
+        returnPath: '/t/back',
+        language: 'en',
+      }),
+    )
+    await payOnline(t, payUrl)
+    await t.drainEvents()
+    expect(await paid()).not.toBeNull()
+    expect(await t.as(company, (ctx) => lastOnlinePayment(ctx, 'stripe', SINCE))).toBeNull()
   })
 
   it('asks Meta for the venue’s own number and its texts, and believes only the answer', async () => {

@@ -260,6 +260,31 @@ test('the owner hears of a cheque that will bounce, checks the VAT and prints a 
   await expect(page.getByText(/They are not audited\./)).toBeVisible()
 })
 
+test('last year is closed on its own page, and the new one starts at nothing', async ({ page }) => {
+  await signUp(page)
+  const accounts = await api(page.request, ledgerApi.accounts)
+  const lastYear = new Date().getUTCFullYear() - 1
+  await api(page.request, ledgerApi.addExpense, {
+    body: {
+      date: `${lastYear}-12-01`,
+      accountId: accounts.find((a) => a.key === 'rent')?.id ?? '',
+      grossFils: 40_000,
+      paidFrom: 'bank',
+      branchId: null,
+    },
+  })
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Close the books' }).click()
+  await page.getByRole('button', { name: 'Close the year' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close the year' }).click()
+  await expect(page.getByRole('button', { name: 'Open it again' })).toBeVisible()
+  await page.locator('summary').click()
+  await expect(page.getByRole('cell', { name: /6100/ }).last()).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('tab', { name: 'Trial balance' }).click()
+  await expect(page.getByRole('cell', { name: /3100/ })).toBeVisible()
+})
+
 test('reversing a journal entry asks first, and is dated as the entry unless changed', async ({ page }) => {
   await ready(page)
   await page.goto('/money/accounts')

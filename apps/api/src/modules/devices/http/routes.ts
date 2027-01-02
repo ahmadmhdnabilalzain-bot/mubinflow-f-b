@@ -11,6 +11,7 @@ import {
   updatePeripheral,
 } from '../application/hardware.ts'
 import { dismissJob, jobPicture, jobView, listJobs } from '../application/jobs.ts'
+import { menuBoards, removeMenuBoard, saveMenuBoard, shownOnBoard } from '../application/menu-boards.ts'
 import {
   allowReceipt,
   openDrawer,
@@ -57,10 +58,14 @@ export function devicesRoutes(implement: Implement): void {
 
   implement(api.showOnDisplay, (ctx, { params, body }) => showOnDisplay(ctx, params.till, body))
   implement(api.display, (ctx, { params }) => display(ctx, params.till))
+  implement(api.menuBoards, (ctx) => menuBoards(ctx))
+  implement(api.saveMenuBoard, (ctx, { params, body }) => saveMenuBoard(ctx, params.id, body))
+  implement(api.removeMenuBoard, (ctx, { params }) => removeMenuBoard(ctx, params.id))
+  implement(api.menuBoard, (ctx) => shownOnBoard(ctx))
   implement(api.displayTills, (ctx) => displayTills(ctx))
 
   implement(api.replaceable, (ctx) => replaceable(ctx))
-  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body.deviceId))
+  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body))
 
   implement(api.buzzers, (ctx) => buzzers(ctx))
   implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))

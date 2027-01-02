@@ -50,7 +50,7 @@ export function floorRoutes(implement: Implement): void {
   implement(floorApi.approvePicture, (ctx, { params }) => approvePicture(ctx, params.id))
   implement(floorApi.removeTable, (ctx, { params }) => removeTable(ctx, params.id))
   implement(floorApi.qrCards, qrCards)
-  implement(floorApi.replaceCode, (ctx, { params }) => replaceCode(ctx, params.id))
+  implement(floorApi.replaceCode, (ctx, { params, body }) => replaceCode(ctx, params.id, body.endVisits))
   implement(floorApi.getSections, (ctx, { query }) => getSections(ctx, query))
   implement(floorApi.saveSection, (ctx, { params, body }) => saveSection(ctx, params.id, body))
   implement(floorApi.removeSection, (ctx, { params }) => removeSection(ctx, params.id))

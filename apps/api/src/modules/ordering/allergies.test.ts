@@ -348,3 +348,48 @@ describe('the bar’s one-tap repeat', () => {
     expect((await get(order.id)).lines.map((l) => l.state)).toEqual(['sent', 'draft'])
   })
 })
+
+describe('the dishes of a set meal, each on its own ticket', () => {
+  const lunch = () =>
+    item(menu.items.lunch, {
+      choices: [
+        { stepId: menu.steps.main, menuItemId: menu.items.margherita, options: [] },
+        {
+          stepId: menu.steps.drink,
+          menuItemId: menu.items.latte,
+          options: [{ optionId: menu.options['Full fat'] ?? '', qty: 1 }],
+        },
+      ],
+    })
+  const warnedOf = async (orderId: string) =>
+    Object.fromEntries(
+      (await ticketsOf(orderId)).flatMap((k) => k.lines.map((l) => [l.name, l.allergyConflicts.toSorted()])),
+    )
+
+  it('warn of what is in that dish, not of what is in the others', async () => {
+    const order = await open(tables.T1 ?? '')
+    await add(order.id, [lunch()])
+    await waiter.call(orderingApi.updateOrder, {
+      params: { id: order.id },
+      body: { allergies: ['gluten', 'milk'] },
+    })
+    // The pizza has both; the latte has milk and no gluten.
+    expect(await warnedOf(order.id)).toEqual({ Margherita: ['gluten', 'milk'], Latte: ['milk'] })
+  })
+
+  it('and say the same after the set was moved to another table', async () => {
+    const order = await open(tables.T1 ?? '')
+    await waiter.call(orderingApi.updateOrder, { params: { id: order.id }, body: { allergies: ['gluten'] } })
+    const added = await add(order.id, [{ ...lunch(), confirmAllergy: true }])
+    const moved = await move(order.id, {
+      lineIds: added.lines.map((l) => l.id),
+      toTableId: tables.T2 ?? '',
+      confirmAllergy: true,
+    })
+    const other = (await waiter.call(orderingApi.board)).orders.find((o) =>
+      o.tableIds.includes(tables.T2 ?? ''),
+    )
+    expect(moved).toBeDefined()
+    expect(await warnedOf(other?.id ?? '')).toEqual({ Margherita: ['gluten'], Latte: [] })
+  })
+})

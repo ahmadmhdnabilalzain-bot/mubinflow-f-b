@@ -54,6 +54,8 @@
   "shape.square": "Square",
   "shape.round": "Round",
   "shape.rectangle": "Long",
+  "code.end_visits_hint": "With a bill open, the guests at the table scan the new card and keep their bill.",
+  "code.end_visits": "End the visits of phones on the old code",
   "code.print_all": "Print table cards",
   "code.print_one": "Print this card",
   "code.replace": "New code",

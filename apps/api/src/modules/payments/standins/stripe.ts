@@ -4,6 +4,7 @@ import { jsonCallback, network, type Standin, type StandinAnswer, type StandinRe
 const values = { secretKey: 'sk_test_standin', webhookSecret: 'whsec_standin' }
 
 interface Session {
+  reference: string
   id: string
   amount: number
   status: 'open' | 'complete' | 'expired'
@@ -24,6 +25,7 @@ const standin: Standin = {
       payment_intent: s.paid ? `pi_${s.id}` : null,
       amount_total: s.amount,
       currency: 'aed',
+      client_reference_id: s.reference,
     })
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       if (headers.authorization !== `Bearer ${values.secretKey}`) return { status: 401, body: {} }
@@ -41,6 +43,7 @@ const standin: Standin = {
           0,
         )
         const session = {
+          reference: String(form.get('client_reference_id') ?? ''),
           id: `cs_${sessions.size + 1}`,
           amount,
           status: 'open' as const,

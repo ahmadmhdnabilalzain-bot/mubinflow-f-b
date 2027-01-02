@@ -34,6 +34,7 @@ interface Charge {
 }
 
 interface Link {
+  custom_data?: { payment_id?: string }
   id?: string
   payment_url?: string
   active?: boolean
@@ -55,7 +56,7 @@ const filsOf = (amount: unknown): number | null => {
 
 const takenOf = (link: Link) => (link.charges ?? []).find((c) => TOOK_MONEY.includes(c.status ?? ''))
 
-function statusOf(link: Link): GatewayStatus {
+function moneyOn(link: Link): GatewayStatus {
   const paid = takenOf(link)
   if (paid) {
     const currency = paid.amount_currency ?? link.amount_currency
@@ -64,6 +65,11 @@ function statusOf(link: Link): GatewayStatus {
   // A declined card can be tried again while the link is open.
   const waiting = (link.charges ?? []).some((c) => UNDER_WAY.includes(c.status ?? ''))
   return { state: !waiting && link.active === false ? 'failed' : 'pending', amountFils: null }
+}
+
+function statusOf(link: Link): GatewayStatus {
+  const reference = link.custom_data?.payment_id
+  return { ...moneyOn(link), ...(reference ? { reference } : {}) }
 }
 
 export function mamoGateway(key: string, send: Fetch, address = LIVE): PaymentGateway {

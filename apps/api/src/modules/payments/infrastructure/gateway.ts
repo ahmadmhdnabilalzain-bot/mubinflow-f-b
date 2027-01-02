@@ -50,6 +50,11 @@ export interface AccountField {
   need: 'pay' | 'callback' | 'optional'
   /** A fixed choice instead of typing, such as a region. */
   options?: { value: string; label: Words }[]
+  /**
+   * A regular expression the whole value must fit. Only where the company's own documents or library show the shape:
+   * a wrong guess would turn a real key away.
+   */
+  shape?: string
   /** Made up by us when the account is saved, never typed. */
   generated?: boolean
 }
@@ -144,6 +149,16 @@ export interface GatewayStatus {
   amountFils: number | null
   /** The currency the company says it was, when it says. Anything but AED is never booked. */
   currency?: string | null
+  /** Our payment number as the company's answer carries it, when it does. Another one is never booked. */
+  reference?: string | null
+}
+
+/** Whether a company's answer is about this payment. Companies cut long references and drop the dashes. */
+export function sameReference(reference: string | null | undefined, paymentId: string): boolean {
+  if (!reference) return true
+  const plain = (text: string) => text.replaceAll('-', '').toLowerCase()
+  const [theirs, ours] = [plain(reference), plain(paymentId)]
+  return theirs === ours || (theirs.length >= 20 && ours.startsWith(theirs))
 }
 
 export interface GatewayNews extends GatewayStatus {

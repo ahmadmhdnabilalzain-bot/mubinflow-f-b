@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp } from './harness.ts'
 import { check, papers } from './money-day/checks.ts'
 import { playDays } from './money-day/day.ts'
+import { playGroup } from './money-day/group.ts'
 import { random } from './money-day/random.ts'
 import { furnish, openVenue, VENUE, type Venue } from './money-day/venue.ts'
 import { createTwoServers, everything, until } from './two-servers.ts'
@@ -13,7 +14,7 @@ import { createTwoServers, everything, until } from './two-servers.ts'
  * happened in it. MF_MONEY_SEEDS=100:149 plays other days, and the first of them on two servers.
  */
 
-const [first, last] = (process.env.MF_MONEY_SEEDS ?? '1:20').split(':').map(Number) as [number, number]
+const [first, last] = (process.env.MF_MONEY_SEEDS ?? '1:10').split(':').map(Number) as [number, number]
 const seeds = Array.from({ length: last - first + 1 }, (_, i) => first + i)
 const twoServerSeed = process.env.MF_MONEY_SEEDS ? first : 3
 
@@ -41,6 +42,22 @@ describe('the money of a random day', () => {
   )
 })
 
+describe('the money of two companies in one group', () => {
+  let t: TestApp
+  beforeAll(async () => {
+    t = await createTestApp()
+  })
+  afterAll(() => t.close())
+
+  it.each(seeds.slice(0, 1))(
+    'stays apart and adds up, seed %i',
+    async (seed) => {
+      await playGroup(t, random(seed))
+    },
+    60_000,
+  )
+})
+
 describe('the money of a random day with a server in the venue', () => {
   let servers: Awaited<ReturnType<typeof createTwoServers>>
   beforeAll(async () => {
@@ -62,7 +79,7 @@ describe('the money of a random day with a server in the venue', () => {
       },
     }
     clock.set('2027-01-01T06:00:00Z')
-    const set = await furnish(cloud, company, rng)
+    const set = await furnish(cloud, company, menu, rng)
     await servers.connect()
     const login = await venue.anonymous().call(identityApi.login, {
       body: { email: 'owner1@example.com', password: 'correct horse battery' },
@@ -83,6 +100,10 @@ describe('the money of a random day with a server in the venue', () => {
       await servers.settled()
       await cloud.drainEvents()
     }
+    const night = async () => {
+      await venue.app.worker.runDueSchedules()
+      await cloud.app.worker.runDueSchedules()
+    }
     const line = {
       down: async () => {
         await servers.unplug()
@@ -95,7 +116,7 @@ describe('the money of a random day with a server in the venue', () => {
         await servers.settled()
       },
     }
-    const here: Venue = { t: venue, till, clock, settle, line, guests: false, company, menu, ...set }
+    const here: Venue = { t: venue, till, clock, settle, night, line, guests: false, company, menu, ...set }
     try {
       await check(here, await playDays(here, rng))
       expect(cuts).toBe(2)

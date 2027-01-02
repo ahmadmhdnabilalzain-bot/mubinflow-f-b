@@ -31,11 +31,31 @@ export async function unpaidBills(ctx: Ctx): Promise<OpenBill[]> {
       'b.totalFils',
       open.as('openFils'),
     ])
-    .where(sql<boolean>`${open} > 0`)
+    .where(sql<boolean>`${open} <> 0`)
     .orderBy('b.dueDate')
     .orderBy('b.supplierName')
+    .orderBy('b.date')
+    .orderBy('b.number')
     .execute()
-  return rows
+  return setAgainst(rows)
+}
+
+/**
+ * A bill credited after it was paid is money the supplier owes back. It is set against what is still owed to the same
+ * supplier, the bill due first first, so that the same money is not paid again. Worked out each time: nothing is
+ * moved between bills.
+ */
+function setAgainst(rows: OpenBill[]): OpenBill[] {
+  const credit = new Map<string, number>()
+  for (const r of rows) {
+    if (r.openFils < 0) credit.set(r.supplierId, (credit.get(r.supplierId) ?? 0) - r.openFils)
+  }
+  return rows.flatMap((r) => {
+    const held = credit.get(r.supplierId) ?? 0
+    const used = Math.max(0, Math.min(held, r.openFils))
+    credit.set(r.supplierId, held - used)
+    return r.openFils - used > 0 ? [{ ...r, openFils: r.openFils - used }] : []
+  })
 }
 
 /** Pays one supplier for several bills at once, never more than is open, also when two people pay together. */

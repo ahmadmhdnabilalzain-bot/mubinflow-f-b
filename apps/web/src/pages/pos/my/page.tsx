@@ -7,8 +7,11 @@ import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
 import { LeaveForm } from '@/features/people/leave-form'
+import { MyLessons } from '@/features/people/lessons'
 import { MyPapers } from '@/features/people/my-papers'
+import { MyTips } from '@/features/people/my-tips'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
+import { TakeShiftNote } from '@/features/people/swap-check'
 import { TaskLists } from '@/features/people/task-lists'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -81,7 +84,16 @@ export default function MyPage() {
             { key: 'shifts', label: t('my.shifts'), content: <Shifts /> },
             { key: 'hours', label: t('my.hours'), content: <Hours /> },
             { key: 'leave', label: t('my.leave'), content: <MyLeave /> },
-            { key: 'pay', label: t('my.pay'), content: <Payslips /> },
+            {
+              key: 'pay',
+              label: t('my.pay'),
+              content: (
+                <div className="grid gap-4">
+                  <MyTips />
+                  <Payslips />
+                </div>
+              ),
+            },
           ]}
         />
       </main>
@@ -96,6 +108,7 @@ function Today() {
       <Card>
         <ClockPanel />
       </Card>
+      <MyLessons />
       <MyAnnouncements />
       <MyPapers />
       <section>
@@ -139,6 +152,7 @@ function Shifts() {
                     <div className="flex-1">
                       {when(swap)}
                       <span className="block text-sm text-ink-soft">{localName(swap.fromStaff)}</span>
+                      {swap.check && <TakeShiftNote check={swap.check} />}
                     </div>
                     <Button
                       size="lg"

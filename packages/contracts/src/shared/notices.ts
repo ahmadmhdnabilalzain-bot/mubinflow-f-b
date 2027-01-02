@@ -181,6 +181,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A delivery order is still unanswered',
     ar: 'طلب توصيل ما زال دون رد',
   },
+  'channels.prices_by_hand': {
+    permission: 'channels.manage',
+    en: 'Prices changed: update them on a delivery app',
+    ar: 'تغيّرت الأسعار: حدّثها في تطبيق التوصيل',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',
@@ -241,6 +246,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'reservations.manage',
     en: 'A booking has no table',
     ar: 'حجز بلا طاولة',
+  },
+  'reservations.allergy_changed': {
+    permission: 'reservations.manage',
+    en: 'A guest changed their allergies',
+    ar: 'ضيف غيّر الحساسية',
+  },
+  'reservations.ahead_to_return': {
+    permission: 'payments.refund',
+    en: 'Money paid ahead to give back',
+    ar: 'مبلغ مدفوع مقدمًا يجب رده',
+  },
+  'reservations.ahead_started': {
+    permission: 'reservations.manage',
+    en: 'Food of a cancelled booking is being made',
+    ar: 'طعام حجز ملغى قيد التحضير',
   },
   'inbox.missed_call': { permission: 'inbox.reply', en: 'Missed call', ar: 'مكالمة فائتة' },
   'inbox.needs_person': {
@@ -335,6 +355,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Checklist tasks still open',
     ar: 'مهام لم تُنجز بعد',
   },
+  'people.lesson': { permission: null, en: 'A short lesson for you', ar: 'درس قصير لك' },
   'people.payslip_ready': { permission: null, en: 'Your payslip is ready', ar: 'قسيمة راتبك جاهزة' },
   'people.rota_published': { permission: null, en: 'Your rota is published', ar: 'نُشر جدول مناوباتك' },
   'people.shift_removed': {

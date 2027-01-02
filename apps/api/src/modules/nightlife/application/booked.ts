@@ -161,8 +161,13 @@ export async function bookingSpend(ctx: Ctx, orderId: string) {
   }
 }
 
-export async function bookingShortfall(ctx: Ctx, orderId: string, action: 'charge' | 'waive') {
+export async function bookingShortfall(
+  ctx: Ctx,
+  orderId: string,
+  action: 'charge' | 'waive',
+  reason?: string,
+) {
   const booking = await ofOrder(ctx, orderId)
   if (!booking) return { remainingFils: 0 }
-  return shortfall(ctx, booking.id, action)
+  return shortfall(ctx, booking.id, action, reason)
 }

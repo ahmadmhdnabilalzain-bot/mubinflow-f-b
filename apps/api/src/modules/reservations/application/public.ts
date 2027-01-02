@@ -13,6 +13,7 @@ import { getBranch, listBrands } from '../../identity/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
+import { canOrderAhead, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import {
@@ -93,6 +94,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
     return {
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
+      whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
       name: brand?.name ?? branch.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,
@@ -180,6 +182,12 @@ function feeIsDue(row: Row, now: Date): boolean {
   )
 }
 
+/** What a cancellation at this moment would do with the money: the fee only counts once it is due. */
+function cancellation(row: Row, paid: number, now: Date) {
+  const kept = feeIsDue(row, now) ? Math.min(row.noShowFeeFils, paid) : 0
+  return { cancelKeptFils: kept, cancelBackFils: paid - kept }
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
   const branch = await getBranch(ctx)
@@ -200,6 +208,11 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     depositPaidFils: paid,
     canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    ...(row.status === 'booked'
+      ? cancellation(row, paid, ctx.now)
+      : { cancelKeptFils: 0, cancelBackFils: 0 }),
+    canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
+    allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
     lateCancelHours: row.noShowFeeFils > 0 ? (lateHours(row) ?? null) : null,
     durationMinutes: row.durationMinutes,
@@ -392,6 +405,58 @@ export async function myChange(
   return onMine(ctx, token, async (c, row) => {
     await moveByGuest(c, row, input)
     return guestView(c, await getRow(c, row.id))
+  })
+}
+
+const STILL_COMING = ['booked', 'arrived', 'seated']
+
+/**
+ * An allergy can be put right for as long as the party is expected or here, however close the time is: it is a matter
+ * of safety, not of the booking's terms. The staff hear of it at once.
+ */
+export async function myAllergies(
+  ctx: PublicCtx,
+  token: string,
+  input: BodyOf<typeof reservationsApi.myAllergies>,
+) {
+  return onMine(ctx, token, async (c, row) => {
+    if (!STILL_COMING.includes(row.status)) throw conflict('reservation_over', 'This reservation is over')
+    const allergies = [...new Set(input.allergies)]
+    if ([...allergies].sort().join() !== [...row.allergies].sort().join()) {
+      await change(c, row.id, { allergies })
+      await c.notify({
+        kind: 'reservations.allergy_changed',
+        severity: 'warning',
+        permission: 'reservations.manage',
+        params: { name: row.name, at: row.startsAt },
+        link: `/host?date=${row.businessDay}`,
+        dedupeKey: `reservations.allergy:${row.id}:${c.now.getTime()}`,
+      })
+    }
+    return guestView(c, await getRow(c, row.id))
+  })
+}
+
+export async function myOrderAhead(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, (c, row) => orderAheadView(c, row))
+}
+
+export async function myOrderSend(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderSend>,
+) {
+  return onMine(ctx, link, (c, row) => sendAhead(c, row, input, `/book/manage/${link}`))
+}
+
+export async function myOrderTime(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderTime>,
+) {
+  return onMine(ctx, link, async (c, row) => {
+    await retimeAhead(c, row, input.readyAt)
+    return orderAheadView(c, await getRow(c, row.id))
   })
 }
 

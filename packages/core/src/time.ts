@@ -16,6 +16,11 @@ export function businessDay(
   return new Date(at.getTime() + (offsetMinutes - closingHour * 60) * 60_000).toISOString().slice(0, 10)
 }
 
+/** Local time of day as "18:05". */
+export function localTime(at: Date, offsetMinutes: number = UAE_OFFSET_MINUTES): string {
+  return new Date(at.getTime() + offsetMinutes * 60_000).toISOString().slice(11, 16)
+}
+
 /** Local calendar date, ignoring the closing hour. */
 export function localDate(at: Date, offsetMinutes: number = UAE_OFFSET_MINUTES): string {
   return businessDay(at, 0, offsetMinutes)
