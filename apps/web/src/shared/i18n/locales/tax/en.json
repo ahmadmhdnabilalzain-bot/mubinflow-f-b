@@ -298,5 +298,6 @@
   "buyer.licence_authority": "Who issued the licence",
   "buyer.licence_hint": "Needed for e-invoices if the company has no tax number.",
   "einvoice.make_bill": "Make a bill",
-  "einvoice.billed": "In bills"
+  "einvoice.billed": "In bills",
+  "vat.source_settlement": "Payout fees"
 }

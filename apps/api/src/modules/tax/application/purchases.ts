@@ -1,11 +1,13 @@
 import type { EventPayload } from '@mubinflow/contracts'
+import { applyRate, reverseCharged } from '@mubinflow/core'
+import { VAT_RATE_BP } from '@mubinflow/uae-rules'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { getCompany } from '../../identity/index.ts'
 
 interface Purchase {
-  sourceType: 'bill' | 'supplier_credit' | 'expense'
+  sourceType: 'bill' | 'supplier_credit' | 'expense' | 'settlement'
   sourceId: string
   number: string
   date: string
@@ -14,6 +16,9 @@ interface Purchase {
   vatFils: number
   recoverableVatFils: number
   supplierTrn?: string | null
+  reverseCharge?: 'goods_import' | 'services' | null
+  rcVatFils?: number
+  rcRecoverableFils?: number
   lines?: { description: string; netFils: number; vatFils: number }[]
 }
 
@@ -33,6 +38,7 @@ const record = (ctx: Ctx, { lines, ...purchase }: Purchase) =>
     .execute()
 
 export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
+  const rc = bill.reverseCharge ? reverseCharged(bill.lines, VAT_RATE_BP) : null
   await record(ctx, {
     sourceType: 'bill',
     sourceId: bill.billId,
@@ -40,6 +46,9 @@ export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.
     date: bill.date,
     party: bill.supplierName,
     supplierTrn: bill.supplierTrn ?? null,
+    reverseCharge: bill.reverseCharge ?? null,
+    rcVatFils: rc?.vatFils ?? 0,
+    rcRecoverableFils: rc?.recoverableFils ?? 0,
     lines: bill.lines.map((l) => ({ description: l.description, netFils: l.netFils, vatFils: l.vatFils })),
     netFils: bill.netFils,
     vatFils: bill.vatFils,
@@ -55,15 +64,28 @@ export async function purchaseFromCredit(
   const bill = credit.billId
     ? await ctx.tx
         .selectFrom('tax.purchase')
-        .select(['number', 'party', 'supplierTrn', 'vatFils', 'recoverableVatFils'])
+        .select([
+          'number',
+          'party',
+          'supplierTrn',
+          'vatFils',
+          'recoverableVatFils',
+          'reverseCharge',
+          'rcVatFils',
+          'rcRecoverableFils',
+        ])
         .where('sourceType', '=', 'bill')
         .where('sourceId', '=', credit.billId)
         .executeTakeFirst()
     : null
   // VAT that was never claimed is not given back.
   const claimable = bill && bill.recoverableVatFils === 0 ? 0 : (credit.recoverableVatFils ?? credit.vatFils)
+  const rcVat = bill?.reverseCharge ? applyRate(credit.netFils, VAT_RATE_BP) : 0
   await record(ctx, {
     sourceType: 'supplier_credit',
+    reverseCharge: bill?.reverseCharge ?? null,
+    rcVatFils: -rcVat,
+    rcRecoverableFils: bill?.rcVatFils ? -Math.round((rcVat * bill.rcRecoverableFils) / bill.rcVatFils) : 0,
     sourceId: credit.creditId,
     number: bill?.number ?? '',
     date: credit.date,
@@ -130,4 +152,22 @@ export async function saleFromAsset(ctx: Ctx, sale: EventPayload<'ledger.asset_s
     })
     .onConflict((c) => c.doNothing())
     .execute()
+}
+
+/**
+ * A payout arrives with the company's fee already taken out, VAT included. That VAT is claimed like any other
+ * purchase. The fee's invoice must then not be entered again as a bill or an expense.
+ */
+export async function purchaseFromPayout(ctx: Ctx, payout: EventPayload<'payments.settled'>) {
+  if (payout.feeVatFils === 0) return
+  await record(ctx, {
+    sourceType: 'settlement',
+    sourceId: payout.settlementId,
+    number: `${payout.provider} ${payout.date}`.slice(0, 80),
+    date: payout.date,
+    party: payout.provider,
+    netFils: payout.feeFils,
+    vatFils: payout.feeVatFils,
+    recoverableVatFils: (await getCompany(ctx)).trn ? payout.feeVatFils : 0,
+  })
 }

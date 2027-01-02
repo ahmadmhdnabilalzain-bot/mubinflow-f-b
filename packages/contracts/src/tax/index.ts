@@ -351,7 +351,15 @@ export type VatBoxRow = z.infer<typeof VatBoxRow>
 
 export const VatDocument = z.object({
   box: VatBox,
-  sourceType: z.enum(['invoice', 'credit_note', 'bill', 'supplier_credit', 'expense', 'asset_sale']),
+  sourceType: z.enum([
+    'invoice',
+    'credit_note',
+    'bill',
+    'supplier_credit',
+    'expense',
+    'asset_sale',
+    'settlement',
+  ]),
   sourceId: Id,
   number: z.string(),
   date: IsoDate,

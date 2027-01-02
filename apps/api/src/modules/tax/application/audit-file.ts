@@ -116,6 +116,13 @@ async function purchases(ctx: Ctx, from: string, to: string): Promise<FafPurchas
     // Expenses and credits come without lines: the whole of them is one.
     const description = p.sourceType === 'supplier_credit' ? 'Credit from supplier' : p.number
     const lines = billed?.length ? billed : [{ description, netFils: p.netFils, vatFils: p.vatFils }]
+    // Declared by the business: the VAT is shared over the lines as their prices are.
+    const own = p.reverseCharge
+      ? allocate(
+          p.rcVatFils,
+          lines.map((l) => Math.abs(l.netFils)),
+        )
+      : null
     return lines.map((l, i) => ({
       supplier: p.party ?? '',
       trn: p.supplierTrn,
@@ -125,7 +132,8 @@ async function purchases(ctx: Ctx, from: string, to: string): Promise<FafPurchas
       line: i + 1,
       description: l.description,
       netFils: l.netFils,
-      vatFils: l.vatFils,
+      vatFils: own ? (own[i] ?? 0) : l.vatFils,
+      code: own ? ('RC' as const) : ('SR' as const),
     }))
   })
 }

@@ -28,6 +28,8 @@ export interface FafPurchase {
   description: string
   netFils: number
   vatFils: number
+  /** SR standard rate, RC declared by the buyer. */
+  code?: 'SR' | 'RC'
 }
 
 export interface FafSupply {
@@ -112,7 +114,7 @@ export function auditCsv(data: {
         field(p.description),
         amount(p.netFils),
         amount(p.vatFils),
-        'SR',
+        p.code ?? 'SR',
         'XXX',
         '0.00',
         '0.00',

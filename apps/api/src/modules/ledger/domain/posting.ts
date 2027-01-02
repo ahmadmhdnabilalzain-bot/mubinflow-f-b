@@ -326,7 +326,11 @@ const billAccount = (name: string): AccountKey =>
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
  * less, with the VAT that cannot be claimed, changes what the goods are worth.
  */
-export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
+export function billDraft(
+  bill: EventPayload<'purchasing.bill_posted'>,
+  /** VAT declared by the business itself: owed to the tax office and, in part or whole, claimed back. */
+  selfDeclared: { vatFils: number; recoverableFils: number } | null = null,
+): Draft {
   const about = { partyId: bill.supplierId }
   const lines = bill.lines.flatMap((l) => {
     const costFils = l.costFils ?? l.netFils
@@ -334,6 +338,7 @@ export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
     return [debit('grni', arrivedFils, about), debit(billAccount(l.account), costFils - arrivedFils, about)]
   })
   const booked = lines.reduce((s, l) => s + l.fils, 0)
+  const own = selfDeclared ?? { vatFils: 0, recoverableFils: 0 }
   return {
     sourceType: 'bill',
     sourceKey: bill.billId,
@@ -342,16 +347,23 @@ export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
     memo: { number: bill.number, supplier: bill.supplierName },
     lines: [
       ...lines,
-      debit('vat_input', bill.recoverableVatFils),
-      // Rounding on the supplier's paper.
-      debit('other_costs', bill.totalFils - booked - bill.recoverableVatFils),
+      debit('vat_input', bill.recoverableVatFils + own.recoverableFils),
+      credit('vat_output', own.vatFils),
+      // Rounding on the supplier's paper. What of the self-declared VAT is not claimed is in the lines' cost.
+      debit(
+        'other_costs',
+        bill.totalFils - booked - bill.recoverableVatFils + own.vatFils - own.recoverableFils,
+      ),
       credit('payables', bill.totalFils, about),
     ],
   }
 }
 
 /** Goods that went back, or a lower price agreed later: both make the stock worth less. */
-export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_credit_posted'>): Draft {
+export function supplierCreditDraft(
+  credit_: EventPayload<'purchasing.supplier_credit_posted'>,
+  selfDeclared: { vatFils: number; recoverableFils: number } | null = null,
+): Draft {
   const about = { partyId: credit_.supplierId }
   const claimedFils = credit_.recoverableVatFils ?? credit_.vatFils
   const lines = (credit_.lines ?? [{ account: 'stock', costFils: credit_.totalFils - claimedFils }]).map(
@@ -367,8 +379,16 @@ export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_c
     lines: [
       debit('payables', credit_.totalFils, about),
       ...lines,
-      credit('vat_input', claimedFils),
-      credit('other_costs', credit_.totalFils - booked - claimedFils),
+      credit('vat_input', claimedFils + (selfDeclared?.recoverableFils ?? 0)),
+      debit('vat_output', selfDeclared?.vatFils ?? 0),
+      credit(
+        'other_costs',
+        credit_.totalFils -
+          booked -
+          claimedFils +
+          (selfDeclared?.vatFils ?? 0) -
+          (selfDeclared?.recoverableFils ?? 0),
+      ),
     ],
   }
 }

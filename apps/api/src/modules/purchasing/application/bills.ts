@@ -1,5 +1,6 @@
 import type { BillDetail, BillInput, CreditInput, EventPayload, SupplierBill } from '@mubinflow/contracts'
-import { addDays, localDate } from '@mubinflow/core'
+import { addDays, applyRate, localDate } from '@mubinflow/core'
+import { VAT_RATE_BP } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -101,7 +102,15 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   if (fileId) await protectFile(ctx, fileId, 'purchasing.view')
 
   // VAT comes back only when both the supplier and this company are registered for it.
-  const registered = Boolean(supplier.trn && (await getCompany(ctx)).trn)
+  const ownTrn = (await getCompany(ctx)).trn
+  const registered = Boolean(supplier.trn && ownTrn)
+  // A business that is not registered declares nothing.
+  const reverseCharge = ownTrn ? (input.reverseCharge ?? null) : null
+  /** What a line costs: VAT that never comes back is part of it, also the VAT the business put on itself. */
+  const lineCost = (l: (typeof input.lines)[number]) =>
+    reverseCharge
+      ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, VAT_RATE_BP))
+      : costOfLine(l, registered)
   const totals = billTotals(input.lines, registered)
   const dueDate = input.dueDate ?? addDays(input.date, supplier.termsDays)
   await ctx.tx
@@ -118,6 +127,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       dueDate,
       fileId,
       note: input.note ?? null,
+      reverseCharge,
       ...totals,
     })
     .execute()
@@ -189,6 +199,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     supplierName: supplier.name,
     supplierNameAr: supplier.nameAr,
     supplierTrn: supplier.trn,
+    reverseCharge,
     number: input.number,
     date: input.date,
     dueDate,
@@ -205,7 +216,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         description: l.description,
         netFils: l.netFils,
         vatFils: l.vatFils,
-        costFils: costOfLine(l, registered),
+        costFils: lineCost(l),
         ...(writeOffOf(l) ? { writeOffMonths: writeOffOf(l) ?? undefined } : {}),
         ...(stock ? { ingredientId: l.ingredientId ?? undefined, qty: l.qty ?? undefined, ...delivery } : {}),
       }
@@ -266,7 +277,7 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
   if (!bill) throw notFound('Bill')
   const row = await ctx.tx
     .selectFrom('purchasing.bill')
-    .select('note')
+    .select(['note', 'reverseCharge'])
     .where('id', '=', id)
     .executeTakeFirstOrThrow()
   const lines = await ctx.tx
@@ -301,6 +312,7 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
   return {
     ...bill,
     note: row.note,
+    reverseCharge: row.reverseCharge as BillDetail['reverseCharge'],
     lines: lines.map(({ packQty, packs, valueFils, orderPriceFils, orderPackQty, ...l }) => {
       const difference =
         packQty !== null && packs !== null && valueFils !== null && l.qty !== null
@@ -398,7 +410,9 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     recoverableVatFils,
     lines: credited.map((l) => ({
       account: l.account,
-      costFils: costOfLine(l, claimed),
+      costFils: bill.reverseCharge
+        ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, VAT_RATE_BP))
+        : costOfLine(l, claimed),
       billLine: l.billLine,
     })),
     returned,

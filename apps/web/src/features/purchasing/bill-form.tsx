@@ -100,6 +100,8 @@ export function BillForm({
   // Deliveries already joined to a line show as ticked.
   const [picked, setChosen] = useState<string[]>([])
   const [receiveNow, setReceiveNow] = useState(false)
+  // The supplier charged no VAT and the business declares it.
+  const [reverseCharge, setReverseCharge] = useState<'' | 'goods_import' | 'services'>('')
   const [lines, setLines] = useState<BillFormLine[]>(
     () => initial?.lines ?? (einvoice ? fromEInvoice(einvoice) : [blankBillLine()]),
   )
@@ -146,7 +148,7 @@ export function BillForm({
   }
   const ready = lines.flatMap((l) => {
     const netFils = parseMoney(l.net)
-    const vatFils = parseMoney(l.vat || '0')
+    const vatFils = reverseCharge ? 0 : parseMoney(l.vat || '0')
     const item = buy.data?.ingredients.find((x) => x.id === l.ingredientId)
     const description = l.description.trim() || item?.name || ''
     if (netFils === null || vatFils === null || !description) return []
@@ -178,6 +180,7 @@ export function BillForm({
         fileId,
         receiveNow,
         lines: ready,
+        reverseCharge: reverseCharge || null,
         draftId: initial?.draftId ?? null,
         einvoiceId: einvoice?.einvoiceId ?? null,
       },
@@ -224,6 +227,17 @@ export function BillForm({
           onChange={(e) => setDate(e.target.value)}
         />
       </div>
+      <SelectField
+        label={t('bills.vat_kind')}
+        hint={reverseCharge ? t('bills.vat_kind_hint') : undefined}
+        value={reverseCharge}
+        onChange={(e) => setReverseCharge(e.target.value as typeof reverseCharge)}
+        options={[
+          { value: '', label: t('bills.vat_on_bill') },
+          { value: 'goods_import', label: t('bills.vat_import') },
+          { value: 'services', label: t('bills.vat_services') },
+        ]}
+      />
       {!initial && (
         <label className="grid gap-1.5 text-sm font-medium">
           {t('bills.file')}
@@ -326,13 +340,15 @@ export function BillForm({
                   })
                 }
               />
-              <TextField
-                label={t('bills.vat')}
-                inputMode="decimal"
-                dir="ltr"
-                value={line.vat}
-                onChange={(e) => set(line.key, { vat: e.target.value, vatTyped: true })}
-              />
+              {!reverseCharge && (
+                <TextField
+                  label={t('bills.vat')}
+                  inputMode="decimal"
+                  dir="ltr"
+                  value={line.vat}
+                  onChange={(e) => set(line.key, { vat: e.target.value, vatTyped: true })}
+                />
+              )}
             </div>
             <Toggle
               label={t('bills.claim_line')}

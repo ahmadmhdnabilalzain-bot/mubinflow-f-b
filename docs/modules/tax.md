@@ -18,15 +18,16 @@
 **Open**
 - E-invoicing has a test provider only. A real accredited provider implements `EInvoiceProvider`. Never tried against a real one.
 - The audit file (FAF) layout and the VAT return boxes were checked against second-hand copies only, see below.
-- Imports and reverse charge (boxes 3, 6, 7, 10) are not recorded.
+- Imports and reverse charge: said on the supplier bill. Box 6 (goods), 3 (services and reverse charge), 7 (credits on imports), 10 (claimed). Box 6 must still be compared with what customs reports. A business without a TRN declares nothing.
+- VAT inside fees taken out of card and delivery payouts is claimed from the payout (box 9). Do not enter the same fee invoice again.
 - Working-day deadlines skip weekends, not public holidays.
 - The pro-forma bill belongs to ordering (`print/bill`). It carries no tax number and says it is not a tax invoice.
 
 ## Audit file and VAT return
 
 `domain/audit-file.ts` writes the FAF: company, purchases by line, sales by line, general ledger, each with a totals row. The column names and order come from an open-source ERP app that cites Appendix 5 of the FTA document of October 2017. **No official page could be opened.** A tax agent must confirm it, and whether a newer layout replaced it.
-Not filled: tax agency and agent (TAN, TAAN), permit numbers, foreign currency, customer country other than AE, purchase tax codes RC and IA (no reverse charge is recorded). Expenses entered by hand have no supplier TRN.
-VAT 201: boxes 1a-1g, 4, 5, 8, 9, 11-14 are filled. Boxes 2, 3, 6, 7, 10, 15 are not (tourist refunds, reverse charge, imports, refund request).
+Not filled: tax agency and agent (TAN, TAAN), permit numbers, foreign currency, customer country other than AE, purchase tax code IA. Expenses entered by hand have no supplier TRN.
+VAT 201: boxes 1a-1g, 3-14 are filled. Boxes 2 and 15 are not (tourist refunds, refund request).
 
 ## E-invoices against PINT AE
 

@@ -298,5 +298,6 @@
   "buyer.licence_authority": "جهة إصدار الرخصة",
   "buyer.licence_hint": "مطلوب للفاتورة الإلكترونية إن لم يكن للشركة رقم ضريبي.",
   "einvoice.make_bill": "إنشاء فاتورة مورد",
-  "einvoice.billed": "أُضيفت للفواتير"
+  "einvoice.billed": "أُضيفت للفواتير",
+  "vat.source_settlement": "رسوم التحويلات"
 }

@@ -2014,6 +2014,8 @@ export interface LedgerBill {
   rowVersion: Generated<number>
   rowNode: string | null
   supplierNameAr: string | null
+  rcVatFils: Generated<number>
+  rcRecoverableFils: Generated<number>
 }
 
 export interface LedgerBudget {
@@ -4053,6 +4055,7 @@ export interface PurchasingBill {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reverseCharge: 'goods_import' | 'services' | null
 }
 
 export interface PurchasingBillDraft {
@@ -5355,7 +5358,7 @@ export interface TaxPurchase {
   id: string
   companyId: string
   branchId: string | null
-  sourceType: 'bill' | 'supplier_credit' | 'expense'
+  sourceType: 'bill' | 'supplier_credit' | 'expense' | 'settlement'
   sourceId: string
   number: string
   date: string
@@ -5369,6 +5372,9 @@ export interface TaxPurchase {
   rowNode: string | null
   supplierTrn: string | null
   lines: NullableJson
+  reverseCharge: 'goods_import' | 'services' | null
+  rcVatFils: Generated<number>
+  rcRecoverableFils: Generated<number>
 }
 
 export interface TaxVatReturn {

@@ -1,5 +1,6 @@
 import type { EventPayload } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { applyRate, localDate, reverseCharged } from '@mubinflow/core'
+import { VAT_RATE_BP } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import type { AccountKey } from '../domain/chart.ts'
@@ -68,7 +69,8 @@ export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.
 
 export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
   const recoverableVatFils = await claimableVat(ctx, bill.recoverableVatFils)
-  await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }))
+  const rc = bill.reverseCharge ? reverseCharged(bill.lines, VAT_RATE_BP) : null
+  await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }, rc))
   await ctx.tx
     .insertInto('ledger.bill')
     .values({
@@ -82,14 +84,32 @@ export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_poste
       date: bill.date,
       dueDate: bill.dueDate,
       totalFils: bill.totalFils,
+      rcVatFils: rc?.vatFils ?? 0,
+      rcRecoverableFils: rc?.recoverableFils ?? 0,
     })
     .onConflict((c) => c.column('id').doNothing())
     .execute()
 }
 
+/** The share of a bill's self-declared VAT that a credit on it takes back. */
+async function givenBack(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
+  if (!credit.billId) return null
+  const bill = await ctx.tx
+    .selectFrom('ledger.bill')
+    .select(['rcVatFils', 'rcRecoverableFils'])
+    .where('id', '=', credit.billId)
+    .executeTakeFirst()
+  if (!bill?.rcVatFils) return null
+  const vatFils = applyRate(credit.netFils, VAT_RATE_BP)
+  return { vatFils, recoverableFils: Math.round((vatFils * bill.rcRecoverableFils) / bill.rcVatFils) }
+}
+
 export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
   const recoverableVatFils = await claimableVat(ctx, credit.recoverableVatFils ?? credit.vatFils)
-  await postDraft(ctx, rules.supplierCreditDraft({ ...credit, recoverableVatFils }))
+  await postDraft(
+    ctx,
+    rules.supplierCreditDraft({ ...credit, recoverableVatFils }, await givenBack(ctx, credit)),
+  )
   if (!credit.billId) return
   await ctx.tx
     .insertInto('ledger.settlement')

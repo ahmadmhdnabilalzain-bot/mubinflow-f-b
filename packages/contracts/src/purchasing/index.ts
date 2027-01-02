@@ -385,6 +385,8 @@ export const BillInput = z
     einvoiceId: Id.nullish(),
     /** The draft this was checked from. A draft becomes a bill once. */
     draftId: Id.nullish(),
+    /** The supplier charged no VAT and the business declares it: goods brought in, or a service from abroad. */
+    reverseCharge: z.enum(['goods_import', 'services']).nullish(),
     /** Stock lines without a delivery record are added to stock now. */
     receiveNow: z.boolean().default(false),
     lines: z.array(BillLineInput).min(1).max(200),
@@ -392,6 +394,10 @@ export const BillInput = z
   .refine((b) => b.lines.every((l) => l.account !== 'stock' || (l.ingredientId && l.qty)), {
     path: ['lines'],
     message: 'Say which ingredient and how much',
+  })
+  .refine((b) => !b.reverseCharge || b.lines.every((l) => l.vatFils === 0), {
+    path: ['lines'],
+    message: 'Enter the amounts without VAT: you declare it yourself',
   })
 export type BillInput = z.input<typeof BillInput>
 
@@ -416,6 +422,8 @@ export type SupplierBill = z.infer<typeof SupplierBill>
 
 export const BillDetail = SupplierBill.extend({
   note: z.string().nullable(),
+  /** The business declares the VAT itself. */
+  reverseCharge: z.enum(['goods_import', 'services']).nullable(),
   lines: z.array(
     z.object({
       id: Id,
