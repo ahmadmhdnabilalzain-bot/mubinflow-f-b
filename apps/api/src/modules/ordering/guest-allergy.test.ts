@@ -113,3 +113,67 @@ describe('an allergy a first-time guest states', () => {
     ])
   })
 })
+
+describe('an allergy said after ordering', () => {
+  const pesto = () => nutPizza()
+  const kitchenTicket = async (orderId: string) =>
+    (await company.owner.call(orderingApi.kitchen, { query: {} })).tickets.find((k) => k.orderId === orderId)
+  /** One row per person told, so the events are counted rather than the rows. */
+  const waiterNews = async (orderId: string) => {
+    const rows = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select(['link', 'params', 'userId'])
+        .where('kind', 'like', 'ordering.guest_allergy%')
+        .where('link', '=', `/pos/order/${orderId}`)
+        .execute(),
+    )
+    return rows.filter((r) => r.userId === rows[0]?.userId)
+  }
+
+  it('reaches the running order, the ticket and the waiter at once', async () => {
+    const guest = await phoneAt(t, company, tables.T5 ?? '')
+    await guest.call(api.send, { body: { lines: [pesto()] } })
+    const order = await orderOn(tables.T5 ?? '')
+    expect(order.allergies).toEqual([])
+
+    await expect(guest.call(api.allergies, { body: told })).resolves.toEqual({ told: true, served: [] })
+
+    expect((await orderOn(tables.T5 ?? '')).allergies).toEqual(['tree_nuts'])
+    const ticket = await kitchenTicket(order.id)
+    expect(ticket).toMatchObject({ unseenAllergies: ['tree_nuts'] })
+    // The cook cannot move it on without saying they saw it.
+    await expect(
+      company.owner.call(orderingApi.bumpTicket, {
+        params: { id: ticket?.id ?? '' },
+        body: { from: 'new' },
+      }),
+    ).rejects.toMatchObject({ code: 'allergy_unseen' })
+    expect(await waiterNews(order.id)).toHaveLength(1)
+    // Said twice, the staff are told once.
+    await guest.call(api.allergies, { body: told })
+    expect(await waiterNews(order.id)).toHaveLength(1)
+  })
+
+  it('names what is already on the table and may hold it', async () => {
+    const guest = await phoneAt(t, company, tables.T6 ?? '')
+    await guest.call(api.send, { body: { lines: [pesto()] } })
+    const order = await orderOn(tables.T6 ?? '')
+    const ticket = await kitchenTicket(order.id)
+    for (const from of ['new', 'preparing', 'ready'] as const) {
+      await company.owner.call(orderingApi.bumpTicket, { params: { id: ticket?.id ?? '' }, body: { from } })
+    }
+    const answer = await guest.call(api.allergies, { body: told })
+    expect(answer).toMatchObject({ told: true, served: [{ name: 'Margherita' }] })
+    const [news] = await waiterNews(order.id)
+    expect(JSON.stringify(news?.params)).toContain('Margherita')
+  })
+
+  it('has nothing to reach before anybody ordered, and needs consent', async () => {
+    const guest = await phoneAt(t, company, tables.B1 ?? '')
+    await expect(guest.call(api.allergies, { body: told })).resolves.toEqual({ told: false, served: [] })
+    await expect(
+      guest.call(api.allergies, { body: { allergies: ['tree_nuts'] } as never }),
+    ).rejects.toMatchObject({ status: 422 })
+  })
+})

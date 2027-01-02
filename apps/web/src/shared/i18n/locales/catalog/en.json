@@ -738,5 +738,8 @@
   "import.problem.on_menu": "Already among your items",
   "reading.name_ar": "Arabic name",
   "reading.section": "Section",
-  "reading.description": "Description"
+  "reading.description": "Description",
+  "translations.drafting": "Translating. This can take a minute",
+  "translations.drafted": "{count} texts drafted. Read and approve them",
+  "translations.left_out": "{count} were left out: type them yourself"
 }

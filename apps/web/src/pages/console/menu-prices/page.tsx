@@ -167,7 +167,7 @@ function History() {
                 fileName="price-history"
                 rows={rows}
                 columns={[
-                  { header: t('history.when'), value: (r) => format.dateTime(r.at) },
+                  { header: t('history.when'), kind: 'datetime', value: (r) => r.at },
                   { header: t('field.item'), value: name },
                   { header: t('bulk.old'), kind: 'money', value: (r) => r.oldFils },
                   { header: t('bulk.new'), kind: 'money', value: (r) => r.newFils },
