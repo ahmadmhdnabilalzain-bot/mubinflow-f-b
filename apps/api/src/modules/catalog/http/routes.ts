@@ -7,11 +7,13 @@ import { itemIndex } from '../application/item-index.ts'
 import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } from '../application/items.ts'
 import * as itemsEdit from '../application/items-edit.ts'
 import * as made from '../application/made-pictures.ts'
+import { applyMenuReading, menuReading, readMenu } from '../application/menu-reading.ts'
 import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import * as promotions from '../application/promotions.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
+import { agreeGone, setNeverFollow, stockFollow } from '../application/stock-follow.ts'
 import * as translated from '../application/translations.ts'
 import { saveUpsell, upsells } from '../application/upsells.ts'
 import * as versions from '../application/versions.ts'
@@ -20,7 +22,8 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.itemIndex, itemIndex)
   implement(api.madePictures, (ctx) => made.madePictures(ctx))
   implement(api.saveMadePictures, (ctx, { body }) => made.saveMadePictures(ctx, body))
-  implement(api.makePicture, (ctx, { params }) => made.makePicture(ctx, params.id))
+  implement(api.makePictures, (ctx, { body }) => made.queuePictures(ctx, body.itemIds))
+  implement(api.improvePicture, (ctx, { params }) => made.queueImprovement(ctx, params.id))
   implement(api.approvePicture, (ctx, { params, body }) => made.approvePicture(ctx, params.id, body.fileId))
   implement(api.refusePicture, (ctx, { params }) => made.refusePicture(ctx, params.id))
   implement(api.translationSettings, (ctx) => translated.translationSettings(ctx))
@@ -28,7 +31,16 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.translations, (ctx, { query }) => translated.translations(ctx, query.lang))
   implement(api.saveTranslations, (ctx, { body }) => translated.saveTranslations(ctx, body))
   implement(api.draftTranslations, (ctx, { body }) => translated.draftTranslations(ctx, body.lang))
+  implement(api.translationJob, (ctx, { params }) => translated.translationJob(ctx, params.id))
   implement(api.approveTranslations, (ctx, { body }) => translated.approveTranslations(ctx, body))
+  implement(api.stockFollow, (ctx) => stockFollow(ctx))
+  implement(api.answerStockFollow, async (ctx, { body }) => {
+    const target = { itemId: body.itemId ?? null, optionId: body.optionId ?? null }
+    if (body.out) await agreeGone(ctx, target)
+    else await setAvailability(ctx, { ...target, action: 'available', for: 'today' })
+    return { ok: true as const }
+  })
+  implement(api.neverFollowStock, (ctx, { params, body }) => setNeverFollow(ctx, params.id, body.never))
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 
   implement(api.listMenus, (ctx) => menus.listMenus(ctx))
@@ -89,5 +101,8 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
 
   implement(api.importItems, (ctx, { body }) => importItems(ctx, body))
+  implement(api.readMenu, (ctx, { body }) => readMenu(ctx, body.fileId))
+  implement(api.menuReading, (ctx, { params }) => menuReading(ctx, params.id))
+  implement(api.applyMenuReading, (ctx, { params, body }) => applyMenuReading(ctx, params.id, body))
   implement(api.printableMenu, (ctx, { params }) => printableMenu(ctx, params.id))
 }

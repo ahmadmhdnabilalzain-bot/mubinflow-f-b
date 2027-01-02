@@ -118,3 +118,31 @@ Each with a test that failed first.
 - A code sold before this change is found only through its guest or its online payment.
 
 Proof on 91366597 (`claude/stage-5` up to 6529f4ef merged in): `db:types` without a diff, `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 334 files and 2663 tests passed, `pnpm build`, `pnpm e2e --trace off` 268 passed. `deploy/test.sh` and CI were not run on it. The new back office list and the code screens were looked at (both languages for the list, English for the codes); the day report warnings were not looked at.
+
+## 11. One proof that the money agrees (lead's task)
+
+`apps/api/test/money-days.test.ts` plays 10 fixed random days, one business with two companies and one day on a venue server with the line to the cloud cut twice, in under a minute together. `MF_MONEY_ACTIONS=14` makes each day longer. `MF_MONEY_SEEDS=100:149` plays other days (at most about 60 in one run: each signs up a company, and sign-up is limited). A failure prints its seed and what happened.
+
+A day has counter, table and phone orders, splits, voids, discounts and comps, service charge and fee, tips, cash rounding, deposits, gift cards, store credit, passes, house accounts, refunds (cash rounded to the coin) the same and the next day, tips keyed in from card slips, back office credit notes, a walk-out, drawer pay-ins and drops, and bills after midnight. At the end these agree to the fils with each other and with what the test itself took and gave back: both drawers, both day reports, every invoice with its payments, credit notes, the VAT return, the ledger (balanced; sales, service, fees, VAT, tips, card and online money, deposits, cards, credit, customers' debts, money still to give back), the sales and payment-method reports, and every card's balance.
+
+Faults it found, each now with a small test of its own:
+
+1. A till refund could take money already owed by a back office credit note on a bill paid two ways; the owed amount could then never be handed over (`owed-refunds.test`, migration `2133`).
+2. A back office credit on a walked-out bill took the money off what customers owe while the walk-out debt stayed, to be collected again. It is now refused, as opening such a bill again is (`nightlife.test`).
+
+Both were in the back office refund added in section 10.
+
+For the owner of walk-outs: there is no way to correct a walked-out bill (a wrong dish, say). It needs the debt and the credit note to move together.
+
+Not covered: delivery app orders, hotel room charges, catering invoices, foreign cash, chargebacks, loyalty rewards, and re-opened bills are not played. Guests paying from their phones are not played on the two-server day.
+
+Proof. On f3d9bc2d: lint and typecheck clean, `npx vitest run` 378 files and 2840 tests passed, `pnpm build`, `pnpm e2e` 303 passed and 4 failed, all four on a text missing from `claude/stage-5` at that time (`notices:area.channels`), since added there.
+
+The lead then took this work into `claude/stage-5`. On its head aa0b6f43: the money days, payments, nightlife, plan lists and endpoint security tests pass; 8 tests of `words.test.ts` fail on Arabic wording in texts of other packages; of the identity, insights, payments and tax browser files 74 passed and 2 failed ("the waiter signs in on a connected till": no "Tables" link; "counted dishes show what is left" in Arabic: the message is not found), neither in code I changed tonight. The whole suite was not run through on that head, and neither were `deploy/test.sh` or CI.
+
+## 12. Audit 4 M1, and the wider random days
+
+- **M1** fixed: a card or online tip given back to the guest comes out of the staff's pool (`people.test`). A tip given back in a later month than it was paid out comes out of that month's pool; where that pool is smaller, the business bears the rest.
+- The days now also play: deliveries with their bills, price credits, supplier payments, the stock's worth after the night job, coupons, subscriptions, a waiter's hours and a payroll that pays the tips and wages; and two companies in one group (books and VAT return of each, and that they add up). They are checked against the supplier balances, input VAT and box 9, the stock account, tips through payroll and wages.
+- Found and fixed, outside my modules (`ledger`): a supplier's price credit on a bill already paid was listed nowhere and never set against the next bill, so the supplier could be paid twice over while the books showed less owed (`ledger/supplier-credit.test`). It is now taken off that supplier's open bills, due first first. A credit larger than everything open still shows only in the books until the next bill.
+- Still not played: automatic offers (only a coupon), subscription renewals, returns of goods to a supplier, delivery apps, hotel, catering, foreign cash, chargebacks, loyalty, re-opened bills. Payroll is not played on the venue server (it is cloud work).

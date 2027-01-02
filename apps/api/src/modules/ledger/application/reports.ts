@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
 import {
   addMonths,
+  financialYear,
   monthOf,
   monthRange,
   profitPeriods,
@@ -22,6 +23,8 @@ import {
 } from '../domain/periods.ts'
 import { ensureChart, within } from './accounts.ts'
 import { ofEntityLines } from './entity-lines.ts'
+import { ledgerSettings } from './forecast.ts'
+import { retainedAccount } from './year-end.ts'
 
 export async function today(ctx: Ctx, branchId?: string): Promise<string> {
   const branch = branchId ? await getBranch(ctx, branchId) : (await listBranches(ctx))[0]
@@ -256,9 +259,11 @@ interface Balance {
 /** Debits and credits per account between two days. Without a start: since the beginning. */
 export async function balances(
   ctx: Ctx,
-  range: { from?: string; to?: string; branchId?: string | undefined },
+  range: { from?: string; to?: string; branchId?: string | undefined; entityId?: string | undefined },
 ): Promise<Balance[]> {
   await ensureChart(ctx)
+  // The monthly totals are kept by branch. What belongs to one company is added up from the lines themselves.
+  if (range.entityId) return balancesOfEntity(ctx, range, range.entityId)
   // Lines written earlier in this transaction are added to the totals now, not when it commits.
   await sql`set constraints ledger.add_to_month immediate`.execute(ctx.tx)
   await sql`set constraints ledger.add_to_month deferred`.execute(ctx.tx)
@@ -292,6 +297,68 @@ export async function balances(
   return rows
 }
 
+async function balancesOfEntity(
+  ctx: Ctx,
+  range: { from?: string; to?: string; branchId?: string | undefined },
+  entityId: string,
+): Promise<Balance[]> {
+  const theirs = await ofEntityLines(ctx, [entityId], 'l')
+  const branch = range.branchId ?? null
+  const { rows } = await sql<Balance>`
+    select a.id as "account_id", a.code, a.name, a.name_ar, a.type, a.grp as "group", a.money,
+           sum(l.debit_fils)::bigint as debit, sum(l.credit_fils)::bigint as credit
+      from ledger.account a
+      join ledger.line l on l.account_id = a.id
+     where (${range.from ?? null}::date is null or l.date >= ${range.from ?? null}::date)
+       and (${range.to ?? null}::date is null or l.date <= ${range.to ?? null}::date)
+       and (${branch}::uuid is null or l.for_branch_id = ${branch}::uuid) and ${theirs}
+     group by a.id
+     order by a.code`.execute(ctx.tx)
+  return rows
+}
+
+/**
+ * The accounts as they stand on a day: income and costs since the financial year began, and what the earlier years
+ * earned in the one account kept for it. Worked out when read, so that a late entry in an old year is carried too.
+ */
+async function atYearEnd(
+  ctx: Ctx,
+  query: { to: string; branchId?: string | undefined; entityId?: string | undefined },
+): Promise<Balance[]> {
+  const month = (await ledgerSettings(ctx)).yearEndMonth ?? 12
+  const start = financialYear(query.to, month).from
+  const about = { branchId: query.branchId, entityId: query.entityId }
+  const all = await balances(ctx, { to: query.to, ...about })
+  const before = await balances(ctx, { to: addDays(start, -1), ...about })
+  const isOld = (b: Balance) => b.type === 'income' || b.type === 'expense'
+  const old = new Map(before.filter(isOld).map((b) => [b.accountId, b]))
+  const carried = [...old.values()].reduce((s, b) => s + b.credit - b.debit, 0)
+  const out = all.map((b) => {
+    const past = old.get(b.accountId)
+    return past ? { ...b, debit: b.debit - past.debit, credit: b.credit - past.credit } : b
+  })
+  if (carried === 0) return out
+  const retained = await retainedAccount(ctx)
+  const held = out.find((b) => b.accountId === retained.id)
+  const add = { debit: Math.max(-carried, 0), credit: Math.max(carried, 0) }
+  if (held) {
+    held.debit += add.debit
+    held.credit += add.credit
+    return out
+  }
+  const row: Balance = {
+    accountId: retained.id,
+    code: retained.code,
+    name: retained.name,
+    nameAr: retained.nameAr,
+    type: 'equity',
+    group: 'balance',
+    money: false,
+    ...add,
+  }
+  return [...out, row].sort((a, b) => a.code.localeCompare(b.code))
+}
+
 const natural = (b: Balance) =>
   b.type === 'asset' || b.type === 'expense' ? b.debit - b.credit : b.credit - b.debit
 
@@ -308,43 +375,16 @@ const row = (b: Balance): StatementRow => ({
 const isResult = (b: Balance) => b.type === 'income' || b.type === 'expense'
 const resultOf = (list: Balance[]) => list.filter(isResult).reduce((s, b) => s + b.credit - b.debit, 0)
 
-/**
- * Profit and loss of one of the companies. Only that: money and debts are kept for the business as a whole, so a balance
- * sheet of one of them would not add up.
- */
-async function profitOfEntity(ctx: Ctx, from: string, to: string, entityId: string): Promise<Statements> {
-  within(ctx, 'ledger.view', null)
-  await ensureChart(ctx)
-  const theirs = await ofEntityLines(ctx, [entityId], 'l')
-  const { rows } = await sql<Balance>`
-    select a.id as "account_id", a.code, a.name, a.name_ar, a.type, a.grp as "group", a.money,
-           sum(l.debit_fils)::bigint as debit, sum(l.credit_fils)::bigint as credit
-      from ledger.account a
-      join ledger.line l on l.account_id = a.id
-     where l.date between ${from}::date and ${to}::date and ${theirs}
-     group by a.id
-     order by a.code`.execute(ctx.tx)
-  return {
-    from,
-    to,
-    profitAndLoss: rows.filter(isResult).map(row),
-    profitFils: resultOf(rows),
-    balanceSheet: [],
-    earningsFils: 0,
-    trialBalance: [],
-    cashFlow: { openingFils: 0, closingFils: 0, rows: [] },
-  }
-}
-
 export async function statements(
   ctx: Ctx,
   query: { from: string; to: string; branchId?: string | undefined; entityId?: string | undefined },
 ): Promise<Statements> {
   within(ctx, 'ledger.view', query.branchId)
-  if (query.entityId) return profitOfEntity(ctx, query.from, query.to, query.entityId)
+  const { entityId } = query
+  const theirs = entityId ? await ofEntityLines(ctx, [entityId], 'l') : sql<boolean>`true`
   const period = await balances(ctx, query)
-  const ever = await balances(ctx, { to: query.to, branchId: query.branchId })
-  const before = await balances(ctx, { to: addDays(query.from, -1), branchId: query.branchId })
+  const ever = await atYearEnd(ctx, query)
+  const before = await balances(ctx, { to: addDays(query.from, -1), branchId: query.branchId, entityId })
   const cash = (list: Balance[]) => list.filter((b) => b.money).reduce((s, b) => s + b.debit - b.credit, 0)
   const flow = await sql<{ sourceType: string; amountFils: number }>`
     select e.source_type, sum(l.debit_fils - l.credit_fils)::bigint as "amount_fils"
@@ -353,6 +393,7 @@ export async function statements(
       join ledger.account a on a.id = l.account_id
      where a.money and l.date between ${query.from}::date and ${query.to}::date
        and (${query.branchId ?? null}::uuid is null or l.for_branch_id = ${query.branchId ?? null}::uuid)
+       and ${theirs}
      group by e.source_type
     having sum(l.debit_fils - l.credit_fils) <> 0
      order by 1`.execute(ctx.tx)

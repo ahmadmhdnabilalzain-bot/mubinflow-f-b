@@ -6,7 +6,7 @@ import {
   type OrderSummary,
   orderingApi,
 } from '@mubinflow/contracts'
-import { Bell, Clock, Flame, Hourglass, UserRound } from 'lucide-react'
+import { Bell, CircleHelp, Clock, Flame, Hourglass, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useMyTables } from '@/entities/floor'
@@ -46,7 +46,7 @@ export default function TablesPage() {
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const tables = useApi(floorApi.listTables)
-  const board = useApi(orderingApi.board, { live: ['ordering'] })
+  const board = useApi(orderingApi.board, { live: ['ordering', 'payments'] })
   const practising = usePractising()
   const [details, setDetails] = useState<{ channel: Channel; handover?: Handover } | null>(null)
   const rules = useApi(orderingApi.settings)
@@ -108,7 +108,7 @@ export default function TablesPage() {
               {rest.map((order) => (
                 <li key={order.id}>
                   <Tile
-                    name={`#${order.number}`}
+                    name={order.servedTables.length ? order.servedTables.join(' + ') : `#${order.number}`}
                     hint={
                       order.handover
                         ? `${t(`handover.${order.handover}`)}${order.car ? ` · ${order.car}` : ''}`
@@ -258,6 +258,12 @@ function Tile({
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />
               {t('tables.guest_ordered')}
+            </span>
+          )}
+          {order.paymentUnsure && (
+            <span className="flex items-center gap-1 text-sm font-semibold text-warn">
+              <CircleHelp className="size-4" aria-hidden />
+              {t('tables.payment_unsure')}
             </span>
           )}
           {order.waiting && (

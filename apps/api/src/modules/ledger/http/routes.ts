@@ -4,6 +4,7 @@ import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
+import { bankReport } from '../application/bank-report.ts'
 import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
 import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
 import {
@@ -30,6 +31,7 @@ import {
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
 import { listVatPayments, recordVatPayment } from '../application/vat-payment.ts'
+import { closeYear, fileYear, reopenYear, years } from '../application/year-end.ts'
 
 const ok = { ok: true as const }
 
@@ -70,8 +72,8 @@ export function ledgerRoutes(implement: Implement): void {
 
   implement(ledgerApi.listExpenses, (ctx, { query }) => listExpenses(ctx, query))
   implement(ledgerApi.addExpense, (ctx, { body }) => addExpense(ctx, body))
-  implement(ledgerApi.cancelExpense, async (ctx, { params }) => {
-    await cancelExpense(ctx, params.id, await today(ctx))
+  implement(ledgerApi.cancelExpense, async (ctx, { params, body }) => {
+    await cancelExpense(ctx, params.id, await today(ctx), body?.unmatch)
     return ok
   })
   implement(ledgerApi.listRecurring, async (ctx) => listRecurring(ctx, await today(ctx)))
@@ -180,7 +182,21 @@ export function ledgerRoutes(implement: Implement): void {
     await recordReminder(ctx, params.id)
     return ok
   })
+  implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
+  implement(ledgerApi.years, (ctx) => years(ctx))
+  implement(ledgerApi.closeYear, async (ctx, { body }) => {
+    await closeYear(ctx, body.yearEnd)
+    return ok
+  })
+  implement(ledgerApi.reopenYear, async (ctx, { body }) => {
+    await reopenYear(ctx, body.yearEnd)
+    return ok
+  })
+  implement(ledgerApi.fileYear, async (ctx, { body }) => {
+    await fileYear(ctx, body.yearEnd)
+    return ok
+  })
   implement(ledgerApi.vatPayments, (ctx) => listVatPayments(ctx))
   implement(ledgerApi.recordVatPayment, async (ctx, { body }) => {
     await recordVatPayment(ctx, body)

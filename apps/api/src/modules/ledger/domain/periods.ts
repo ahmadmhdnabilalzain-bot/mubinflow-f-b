@@ -17,6 +17,13 @@ export function addMonths(month: string, count: number): string {
   return new Date(Date.UTC(y, m - 1 + count, 1)).toISOString().slice(0, 7)
 }
 
+/** The financial year a day falls in: twelve months ending with the named one. */
+export function financialYear(date: string, endMonth: number): Range {
+  const year = Number(date.slice(0, 4)) + (Number(date.slice(5, 7)) > endMonth ? 1 : 0)
+  const last = monthRange(`${year}-${String(endMonth).padStart(2, '0')}`)
+  return { from: `${addMonths(monthOf(last.from), -11)}-01`, to: last.to }
+}
+
 /** Days both ranges have in common. */
 export function overlapDays(a: Range, b: Range): number {
   // biome-ignore lint/complexity/useMathMinMax: these are ISO dates (text), which Math cannot compare
@@ -39,6 +46,7 @@ export function profitPeriods(today: string) {
   const monday = addDays(today, -weekday)
   const month = monthOf(today)
   const before = monthRange(addMonths(month, -1))
+  const earlier = monthRange(addMonths(month, -2))
   const sameDay = `${before.from.slice(0, 8)}${today.slice(8)}`
   return [
     {
@@ -61,6 +69,13 @@ export function profitPeriods(today: string) {
       to: today,
       previousFrom: before.from,
       previousTo: sameDay < before.to ? sameDay : before.to,
+    },
+    {
+      period: 'last_month' as const,
+      from: before.from,
+      to: before.to,
+      previousFrom: earlier.from,
+      previousTo: earlier.to,
     },
   ]
 }

@@ -674,3 +674,15 @@ export const SERVING = {
 export const ID_DOCUMENTS = ['emirates_id', 'passport', 'driving_licence', 'gcc_id', 'none'] as const
 /** Fixed reasons only. Nothing about religion, colour, origin or gender may be recorded (Decree-Law 34 of 2023). */
 export const REFUSAL_REASONS = ['under_age', 'no_id', 'intoxicated', 'outside_hours', 'outside_area'] as const
+
+/**
+ * Cold high-risk food between 5 and 60 °C is thrown away after 4 hours. About the food: a unit reading above this says
+ * its food may be.
+ */
+export const COLD_DISCARD = {
+  aboveTenthC: 50,
+  minutes: 240,
+  from: '2013-01-01',
+  source: `${R} §1.1; Dubai Food Code 2013`,
+  confidence: 'official',
+} as const

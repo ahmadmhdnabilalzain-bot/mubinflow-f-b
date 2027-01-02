@@ -160,7 +160,7 @@ export function DoNotCallList() {
                     columns={[
                       { header: t('dnc.number'), value: (d) => d.number },
                       { header: t('dnc.how'), value: source },
-                      { header: t('dnc.added'), value: (d) => format.date(d.addedAt) },
+                      { header: t('dnc.added'), kind: 'date', value: (d) => d.addedAt },
                     ]}
                   />
                   <PrintButton />

@@ -388,8 +388,15 @@ test('a shift moves with the keyboard and with a finger', async ({ page, browser
   await send('touchEnd', end.x, end.y)
   await expect.poll(shiftDay).toEqual([[after(3), null]])
 
-  // And a tap on the handle, then a tap on the day.
-  await touch.getByRole('button', { name: /^Move Open shifts/ }).tap()
+  // And a tap on the handle, then a tap on the day. Picking up must move nothing: the tap's own click comes
+  // afterwards and would open whatever had slid under the finger.
+  const held = touch.getByRole('button', { name: /^Move Open shifts/ })
+  await expect(held).toBeVisible()
+  const before = await held.boundingBox()
+  await held.tap()
+  await expect(touch.getByRole('button', { name: /^Put it on/ }).first()).toBeVisible()
+  expect(await held.boundingBox()).toEqual(before)
+  await expect(touch.getByRole('dialog')).toHaveCount(0)
   await touch
     .getByRole('button', { name: /^Put it on Sara/ })
     .first()
@@ -597,3 +604,97 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+test('a swap shows what it would break and what it costs before the manager approves it', async ({
+  page,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const omar = crypto.randomUUID()
+  await api(page.request, peopleApi.saveStaff, {
+    params: { id: omar },
+    body: {
+      name: 'Omar',
+      job: 'waiter',
+      homeBranchId: company.branchId,
+      branchIds: [company.branchId],
+      startDate: '2025-01-05',
+    },
+  })
+  const plan = async (staffId: string, from: string, to: string) => {
+    const id = crypto.randomUUID()
+    await api(page.request, peopleApi.saveShift, {
+      params: { id },
+      body: { staffId, day: day(2), from, to, breakMinutes: 0, job: 'waiter' },
+      branchId: company.branchId,
+    })
+    return id
+  }
+  const shiftId = await plan(sara.staffId, '12:00', '16:00')
+  await plan(omar, '14:00', '18:00')
+  await api(page.request, peopleApi.publishWeek, { body: { week: day(2) }, branchId: company.branchId })
+  // Sara asks Omar; Omar has no sign-in here, so the owner's request stands in for the answer on their phone.
+  const owner = company.email
+  await signIn(page, sara.email)
+  await api(page.request, peopleApi.requestSwap, { body: { shiftId, toStaffId: omar } })
+  await signIn(page, owner)
+
+  await page.goto('/team/rota')
+  const line = page.getByTestId('swap-check')
+  await expect(line).toContainText('overlap')
+  await expect(line).toContainText('rest next to this shift')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/swap-check.png', fullPage: true })
+
+  await useArabic(page)
+  await page.goto('/team/rota')
+  await expect(page.getByTestId('swap-check')).toContainText('الوردية')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/swap-check-ar.png', fullPage: true })
+})
+
+test('a waiter sees how this month’s tips are shared and their own part', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const settings = await api(page.request, peopleApi.payrollSettings)
+  await api(page.request, peopleApi.savePayrollSettings, {
+    body: { ...settings, tipsThroughPayroll: true, serviceChargeShareBp: 5_000 },
+  })
+  await signIn(page, sara.email)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('tab', { name: 'Pay' }).click()
+  const tips = page.getByTestId('my-tips')
+  await expect(tips).toContainText('Your tips so far')
+  await expect(tips).toContainText('Your service charge so far')
+  await expect(page.getByText('Shared by hours worked')).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/my-tips.png', fullPage: true })
+  await useArabic(page)
+  await page.goto('/my')
+  await page.getByRole('tab', { name: 'الراتب' }).click()
+  await expect(page.getByTestId('my-tips')).toContainText('إكرامياتك حتى الآن')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/my-tips-ar.png', fullPage: true })
+})
+
+test('a manager gives a short lesson, and the waiter reads it in their own language', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await page.goto('/team/training')
+  await page.getByLabel('Who').selectOption(sara.staffId)
+  await page.getByRole('button', { name: 'Give lesson' }).click()
+  await expect(page.getByTestId('team-lesson')).toContainText('Not read yet')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/team-lessons.png', fullPage: true })
+
+  await signIn(page, sara.email)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('combobox').selectOption('hi')
+  await expect(page.getByText('एक चीज़ और सुझाएँ')).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/my-lesson.png', fullPage: true })
+  await page.getByRole('button', { name: 'मैंने पढ़ लिया' }).click()
+  await expect(page.getByText('एक चीज़ और सुझाएँ')).toHaveCount(0)
+})

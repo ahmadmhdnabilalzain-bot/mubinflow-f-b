@@ -6,10 +6,11 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } from '../../ordering/index.ts'
 import { cardResult, chargeToAccount, receiveOnAccount, startCard } from '../../payments/index.ts'
 import { cardHold } from '../infrastructure/card-hold.ts'
+import { chargeIfShort, holdTabToMinimum } from './minimum.ts'
 import { readSettings, tradingDay } from './shared.ts'
 import { carryDoorId } from './wristband.ts'
 
-async function lockTab(ctx: Ctx, id: string) {
+export async function lockTab(ctx: Ctx, id: string) {
   const tab = await ctx.tx
     .selectFrom('nightlife.tab')
     .selectAll()
@@ -21,7 +22,7 @@ async function lockTab(ctx: Ctx, id: string) {
   return tab
 }
 
-const stillOpen = (tab: { status: string }) => {
+export const stillOpen = (tab: { status: string }) => {
   if (tab.status !== 'open') throw conflict('tab_closed', 'This tab is closed')
 }
 
@@ -47,6 +48,8 @@ export async function listTabs(ctx: Ctx): Promise<Tab[]> {
       holdFils: row.holdFils,
       holds: row.holdState === 'held' ? holdsOf(row) : [],
       holdState: row.holdState as Tab['holdState'],
+      // Typed by hand: nothing from the machine says the money is really held.
+      holdUnconfirmed: row.holdState === 'held' && row.holdProvider === 'manual',
       overHold: row.holdState === 'held' && view.openFils > row.holdFils,
       walkoutFils: row.walkoutFils,
       openedAt: row.openedAt,
@@ -59,6 +62,23 @@ interface Hold {
   ref: string
   amountFils: number
 }
+
+/** With no connected terminal nothing happens by itself: staff are told what to do on the machine. */
+const tellByHand = (
+  ctx: Ctx,
+  what: 'release_by_hand' | 'take_by_hand',
+  tabId: string,
+  name: string,
+  hold: Hold,
+) =>
+  ctx.notify({
+    kind: `nightlife.${what}`,
+    severity: 'warning',
+    permission: 'nightlife.floor',
+    params: { name, amountFils: hold.amountFils, code: hold.ref },
+    link: '/pos/bar',
+    dedupeKey: `nightlife.${what}:${tabId}:${hold.ref}`,
+  })
 
 /** The card's holds. A tab from before they were kept one by one has only the latest code. */
 function holdsOf(tab: { holds: unknown; holdRef: string | null; holdFils: number }): Hold[] {
@@ -96,6 +116,7 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
     })
     .execute()
   if (input.card) await holdCard(ctx, id, input.card)
+  if (input.tableId) await holdTabToMinimum(ctx, order.id, input.tableId, input.covers, name)
   if (input.wristband) await carryDoorId(ctx, order.id, input.wristband)
   await ctx.audit('nightlife.tab_opened', { entity: 'tab', entityId: id, details: { name } })
   await ctx.live('nightlife')
@@ -154,7 +175,10 @@ export async function releaseTabHold(ctx: Ctx, id: string): Promise<void> {
   const tab = await lockTab(ctx, id)
   if (tab.holdState !== 'held' || !tab.holdRef) return
   const { holdProvider } = await readSettings(ctx)
-  for (const one of holdsOf(tab)) await cardHold(ctx.services, holdProvider).release(one.ref)
+  for (const one of holdsOf(tab)) {
+    await cardHold(ctx.services, holdProvider).release(one.ref)
+    if (tab.holdProvider === 'manual') await tellByHand(ctx, 'release_by_hand', id, tab.name, one)
+  }
   await ctx.tx.updateTable('nightlife.tab').set({ holdState: 'released' }).where('id', '=', id).execute()
   await ctx.audit('nightlife.card_released', { entity: 'tab', entityId: id, details: { name: tab.name } })
   await ctx.live('nightlife')
@@ -164,6 +188,8 @@ export async function moveTab(ctx: Ctx, id: string, tableId: string): Promise<vo
   const tab = await lockTab(ctx, id)
   stillOpen(tab)
   await setTables(ctx, tab.orderId, [tableId])
+  const { covers } = await orderView(ctx, tab.orderId)
+  await holdTabToMinimum(ctx, tab.orderId, tableId, covers ?? undefined, tab.name)
   await ctx.live('nightlife')
 }
 
@@ -209,6 +235,7 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
   for (const line of (await orderView(ctx, tab.orderId)).lines) {
     if (line.state === 'draft' || line.state === 'pending') await removeLine(ctx, line.id)
   }
+  await chargeIfShort(ctx, tab.orderId)
   const view = await orderView(ctx, tab.orderId)
   const checks = view.checks.filter((c) => c.status === 'open' && c.openFils > 0)
   if (checks.length === 0) throw conflict('nothing_to_pay', 'There is nothing to pay on this bill')
@@ -221,11 +248,15 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
     let left = view.openFils
     for (const one of holdsOf(tab)) {
       const fils = Math.min(one.amountFils, left)
-      if (fils === 0) await hold.release(one.ref)
-      else {
+      const byHand = tab.holdProvider === 'manual'
+      if (fils === 0) {
+        await hold.release(one.ref)
+        if (byHand) await tellByHand(ctx, 'release_by_hand', id, tab.name, one)
+      } else {
         left -= fils
         const { slip } = await hold.capture({ ref: approvalCode || one.ref, amountFils: fils })
         taken.push({ fils, slip })
+        if (byHand) await tellByHand(ctx, 'take_by_hand', id, tab.name, { ref: slip, amountFils: fils })
       }
     }
   }
@@ -370,9 +401,6 @@ export async function assertNotWalkedOut(ctx: Ctx, orderId: string): Promise<voi
     .where('t.branchId', '=', ctx.branch)
     .executeTakeFirst()
   if (debt) {
-    throw conflict(
-      'walked_out_bill',
-      'This bill was walked out on. Settle the debt instead of opening it again',
-    )
+    throw conflict('walked_out_bill', 'This bill was walked out on. Settle the debt instead of changing it')
   }
 }

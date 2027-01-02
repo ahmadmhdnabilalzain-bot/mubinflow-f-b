@@ -221,7 +221,7 @@ test('pay only: the waiter takes the order, the guest pays it, in Arabic', async
 
   const guest = await phone(browser, errors, true)
   await guest.goto(address(tables.T1))
-  await expect(guest.getByText('اطلبوا من فريقنا.', { exact: false })).toBeVisible()
+  await expect(guest.getByText('اطلب من فريقنا.', { exact: false })).toBeVisible()
   await expect(guest.getByText('ستيك', { exact: false })).toBeVisible()
   await expectGoodPage(guest)
 
@@ -254,9 +254,9 @@ test('pay only: the waiter takes the order, the guest pays it, in Arabic', async
   ])
   await receipt.setViewportSize(PHONE)
   await expect(receipt.getByText('ستيك', { exact: false })).toBeVisible()
-  await receipt.getByLabel('بريدكم الإلكتروني').fill('layla@example.com')
-  await receipt.getByRole('button', { name: 'أرسلوا الإيصال بالبريد' }).click()
-  await expect(receipt.getByText('سنرسله إلى بريدكم خلال دقائق.')).toBeVisible()
+  await receipt.getByLabel('بريدك الإلكتروني').fill('layla@example.com')
+  await receipt.getByRole('button', { name: 'أرسل الإيصال بالبريد' }).click()
+  await expect(receipt.getByText('سنرسله إلى بريدك خلال دقائق.')).toBeVisible()
   await look(receipt, 'ar-phone-receipt')
   await expectGoodPage(receipt)
   const feedback = await api(page.request, guestsApi.feedback, { query: { show: 'all' } })

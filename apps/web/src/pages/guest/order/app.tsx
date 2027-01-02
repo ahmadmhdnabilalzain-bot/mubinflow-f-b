@@ -1,4 +1,11 @@
-import type { GuestItem, GuestMenu, GuestShopInfo, GuestState, GuestVisit } from '@mubinflow/contracts'
+import type {
+  Allergen,
+  GuestItem,
+  GuestMenu,
+  GuestShopInfo,
+  GuestState,
+  GuestVisit,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
@@ -7,7 +14,7 @@ import { AppBar } from './app-bar.tsx'
 import { Bill, Pay } from './bill.tsx'
 import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
-import { type Chosen, cartLines } from './cart.ts'
+import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
 import { fixedWords } from './fixed-words.ts'
@@ -15,10 +22,13 @@ import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
 import { Legal, type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
+import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
+import { PayLinkPage } from './pay-link.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
+import { ToldAllergies } from './told-allergies.tsx'
 import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
@@ -38,6 +48,7 @@ type Route =
   | { place: 'kiosk' }
   | { place: 'receipt'; token: string }
   | { place: 'bill'; token: string }
+  | { place: 'pay'; token: string }
 
 function routeOf(path: string): Route {
   const [, area = '', rest = '', page = ''] = path.split('/')
@@ -47,6 +58,7 @@ function routeOf(path: string): Route {
   if (area === 'kiosk') return { place: 'kiosk' }
   if (area === 'receipt') return { place: 'receipt', token: rest }
   if (area === 'bill') return { place: 'bill', token: rest }
+  if (area === 'pay') return { place: 'pay', token: rest }
   return { place: 'table', code: rest }
 }
 
@@ -105,6 +117,8 @@ export function App() {
             <Legal branch={route.branch} page={route.page} />
           ) : route.place === 'bill' ? (
             <BillPage token={route.token} />
+          ) : route.place === 'pay' ? (
+            <PayLinkPage token={route.token} />
           ) : (
             <Ordering route={route} menuLang={speaking} onLanguages={setOffered} />
           )}
@@ -114,7 +128,7 @@ export function App() {
   )
 }
 
-type Place = Exclude<Route, { place: 'receipt' | 'bill' }>
+type Place = Exclude<Route, { place: 'receipt' | 'bill' | 'pay' }>
 const VISIT_KEY = 'mf.guest.visit'
 
 const startVisit = (route: Place) =>
@@ -177,7 +191,8 @@ function useVisit(route: Place) {
       const [state, menu] = await Promise.all([api.state(), api.menu()])
       setLoaded((now) => now && { ...now, state: state.data, menu: menu.data, away: state.copy })
     } catch (e) {
-      if (e instanceof Refused && e.status === 401) {
+      if (e instanceof Refused && e.code === 'card_ended') setError(e)
+      else if (e instanceof Refused && e.status === 401) {
         setLoaded((now) => now && { ...now, state: { ...now.state, visit: 'over' } })
       }
     }
@@ -290,9 +305,14 @@ function Visit({
     null,
   )
   useEffect(() => sessionStorage.setItem(saved, JSON.stringify(cart)), [saved, cart])
+  // What they told for this visit. Gone with the tab, and at a kiosk with the next person.
+  const told = `mf.guest.allergies:${location.pathname}`
+  const [mine, setMine] = useState<Allergen[]>(() => JSON.parse(sessionStorage.getItem(told) ?? '[]'))
+  useEffect(() => sessionStorage.setItem(told, JSON.stringify(mine)), [told, mine])
 
   const reset = useCallback(() => {
     setCart([])
+    setMine([])
     setSent(null)
     setSheet(null)
     setPicked(null)
@@ -313,6 +333,19 @@ function Visit({
     !away &&
     online &&
     (!closed || closed === 'hours')
+  // Asked of the venue before anything is sent again: also after the page was loaded anew.
+  const number = state.order?.orderNumber
+  useEffect(() => {
+    const left = notArrived(cart, state.taken ?? [])
+    if (!left || number === undefined) return
+    setCart(left)
+    if (left.length === 0) {
+      setSheet(null)
+      setSent({ orderNumber: number, waiting: false, payBy: state.payBy })
+      setTab('order')
+    }
+  }, [cart, number, state.taken, state.payBy])
+
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
@@ -404,6 +437,8 @@ function Visit({
         />
       )}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
+      {(canOrder || state.order) && <MyAllergies mine={mine} onChange={setMine} />}
+      <ToldAllergies mine={mine} orderNumber={state.order?.orderNumber ?? null} online={online} />
 
       {canOrder && tab === 'menu' && state.known && (
         <Usual
@@ -470,7 +505,7 @@ function Visit({
         <ItemSheet
           menu={menu}
           item={picked}
-          allergies={state.known?.allergies ?? []}
+          allergies={[...new Set([...(state.known?.allergies ?? []), ...mine])]}
           canOrder={canOrder}
           onClose={() => setPicked(null)}
           onAdd={(input) => {
@@ -487,11 +522,14 @@ function Visit({
           state={state}
           shop={shop}
           kiosk={kiosk}
+          allergies={mine}
           onChange={(next) => {
             setCart(next)
             if (next.length === 0) setSheet(null)
           }}
           onClose={() => setSheet(null)}
+          onPartly={refresh}
+          onStale={refresh}
           onSent={async (result) => {
             setCart([])
             setSheet(null)

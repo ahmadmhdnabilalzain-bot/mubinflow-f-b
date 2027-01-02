@@ -41,6 +41,9 @@ const balance = async (company: TestCompany) => {
     query: { from: '2027-01-01', to: '2029-12-31' },
   })
   const net = new Map(s.trialBalance.map((r) => [r.code, r.debitFils - r.creditFils]))
+  // These read costs over several years. A trial balance starts them anew each year, the profit and loss of the
+  // whole stretch adds them up.
+  for (const r of s.profitAndLoss) net.set(r.code, r.type === 'income' ? -r.amountFils : r.amountFils)
   expect(s.trialBalance.reduce((sum, r) => sum + r.debitFils - r.creditFils, 0)).toBe(0)
   return (code: string) => net.get(code) ?? 0
 }

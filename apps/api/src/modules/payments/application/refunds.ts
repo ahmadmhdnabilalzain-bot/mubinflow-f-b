@@ -8,6 +8,7 @@ import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
 import { noteReturned } from '../../ordering/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
+import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
 import { matchDepositInvoice } from './deposit-invoices.ts'
@@ -39,12 +40,14 @@ interface Source {
 export async function sourcesWhere(
   ctx: Ctx,
   where: { checkId: string } | { paymentId: string } | { paymentIds: string[] } | { storedFor: string },
+  /** Who is handing over: what is set aside for this one is theirs to take. */
+  owedId: string | null = null,
 ) {
   const { rows } = await sql<Source>`
     select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
       p.provider, p.provider_ref, p.value_account_id,
-      greatest(p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0) - coalesce(c.amount, 0), 0)::int
-        as left_fils,
+      greatest(p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0) - coalesce(c.amount, 0)
+        - coalesce(o.amount, 0), 0)::int as left_fils,
       (p.tip_fils - coalesce(r.tip, 0) - coalesce(a.tip, 0))::int as left_tip_fils
     from payments.payment p
     left join lateral (
@@ -60,6 +63,18 @@ export async function sourcesWhere(
       select sum(amount_fils) as amount from payments.chargeback
       where payment_id = p.id and state <> 'won'
     ) c on true
+    -- Money a back office credit note says goes back, still to be handed over.
+    left join lateral (
+      select sum(greatest((part->>'fils')::int
+        - coalesce((select sum(amount_fils) from payments.refund
+            where request_id = owed.id and payment_id = p.id), 0)
+        - coalesce((select sum(amount_fils) from payments.attempt
+            where kind = 'refund' and reference_id = owed.id and reference = p.id::text and state = 'in_doubt'), 0),
+        0)) as amount
+      from payments.owed_refund owed, jsonb_array_elements(owed.parts) part
+      where owed.branch_id = p.branch_id and part->>'paymentId' = p.id::text
+        and owed.id is distinct from ${owedId}::uuid
+    ) o on true
     where p.branch_id = ${ctx.branch}
       and ${
         'checkId' in where
@@ -102,7 +117,9 @@ export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundVie
     invoice: await receiptDocument(ctx, invoiceId),
     checkId,
     left: detail.left,
-    givenBackFils: sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0),
+    // What is set aside has not left yet.
+    givenBackFils:
+      sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0) - (await owedOnCheck(ctx, checkId)),
     owedFils: await owedOnCheck(ctx, checkId),
   }
 }
@@ -116,11 +133,7 @@ export async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: 
   const { left } = await getInvoice(ctx, invoiceId)
   const sources = await sourcesWhere(ctx, { checkId })
   const nothingLeft = Object.values(left).every((qty) => qty <= 0)
-  // Money already owed on an earlier credit note is spoken for.
-  const paid = Math.max(
-    0,
-    sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0) - (await owedOnCheck(ctx, checkId)),
-  )
+  const paid = sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0)
   const total = nothingLeft ? paid : Math.min(paid, note.totals.totalFils)
   return { checkId, note, parts: plan(sources, total, tips) }
 }
@@ -252,7 +265,7 @@ const stableId = async (ctx: Ctx, ...parts: string[]) =>
 
 /** Asks the payment company to send money back. Null: it did not answer, or said no. */
 async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
-  const account = source.provider ? await accountOf(ctx, source.provider as 'test') : null
+  const account = source.provider ? await accountOf(ctx, source.provider) : null
   if (!account || !source.providerRef) {
     throw invalid('online_payments_off', 'Online payment is not set up')
   }
@@ -505,6 +518,13 @@ export async function retryRefund(ctx: Ctx, attempt: AttemptRow, confirmed: bool
   const part = { source, amountFils: attempt.amountFils, tipFils: attempt.tipFils }
   let providerRef: string | null = null
   if (!confirmed) {
+    // Nobody knows whether it went, and this company may pay twice when asked twice: a person looks in its dashboard.
+    if (attempt.problem !== 'refund_refused' && !companyNamed(source.provider ?? '')?.can.repeatableRefunds) {
+      throw conflict(
+        'refund_not_repeatable',
+        'Look in your account with the payment company whether the money went back, then record it',
+      )
+    }
     // The same refund number: a company that did send it the first time does not send it twice.
     const answer = await viaGateway(ctx, source, attempt.id, part.amountFils + part.tipFils)
     if (answer.ref === undefined) {

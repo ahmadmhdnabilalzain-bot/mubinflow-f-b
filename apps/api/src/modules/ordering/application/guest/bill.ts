@@ -4,11 +4,17 @@ import { AppError, conflict, notFound } from '../../../../platform/errors.ts'
 import type { PublicCtx } from '../../../../platform/http.ts'
 import { createSession, setSessionCookie } from '../../../../platform/session.ts'
 import { getBranch, getCompany } from '../../../identity/index.ts'
-import { onlinePayment, onlinePaymentsOn, startOnlinePayment } from '../../../payments/index.ts'
+import {
+  onlinePayment,
+  onlinePaymentsOn,
+  otherWays,
+  QR_REFERENCE,
+  startOnlinePayment,
+} from '../../../payments/index.ts'
 import { VISIT_HOURS } from '../../domain/guest.ts'
 import { assertInCharge, loadState, lockOpenOrder, sumTotals, visibleChecksOf } from '../state.ts'
 import { guestBrand, lookOf } from './brand.ts'
-import { linkToken, withLink } from './links.ts'
+import { isCheckPayToken, linkToken, withCheckPayLink, withLink } from './links.ts'
 
 const orderRow = async (ctx: Ctx, orderId: string) => {
   const row = await ctx.tx
@@ -21,32 +27,78 @@ const orderRow = async (ctx: Ctx, orderId: string) => {
   return row
 }
 
+/** A link shows either a whole order or, from the code of one bill, that bill alone. */
+interface Shown {
+  orderId: string
+  checkId: string | null
+  /** The code of one bill has run out. */
+  old: boolean
+}
+
+async function withBill<T>(
+  ctx: PublicCtx,
+  token: string,
+  work: (inside: Ctx, shown: Shown) => Promise<T>,
+): Promise<T> {
+  if (!isCheckPayToken(token)) {
+    return withLink(ctx, 'bill', token, (inside, orderId) =>
+      work(inside, { orderId, checkId: null, old: false }),
+    )
+  }
+  return withCheckPayLink(ctx, token, async (inside, checkId, { old }) => {
+    const found = await inside.tx
+      .selectFrom('ordering.guestCheck')
+      .select('orderId')
+      .where('id', '=', checkId)
+      .where('branchId', '=', inside.branch)
+      .executeTakeFirst()
+    // Split again or joined since it was printed: the staff have the new bill.
+    if (!found) throw conflict('check_changed', 'The bill was split again. Ask our staff for the new one')
+    return work(inside, { orderId: found.orderId, checkId, old })
+  })
+}
+
 export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
-  return withLink(ctx, 'bill', token, async (inside, orderId) => {
+  return withBill(ctx, token, async (inside, { orderId, checkId, old }) => {
     const order = await orderRow(inside, orderId)
     const state = await loadState(inside, order)
-    const checks = visibleChecksOf(state)
+    const checks = visibleChecksOf(state).filter((c) => !checkId || c.row.id === checkId)
+    if (checks.length === 0) {
+      throw conflict('check_changed', 'The bill was split again. Ask our staff for the new one')
+    }
     const totals = sumTotals(checks)
     const openFils = order.status === 'open' ? checks.reduce((s, c) => s + c.openFils, 0) : 0
     const brand = await guestBrand(inside, { itemIds: state.lines.map((l) => l.menuItemId) })
     const branch = await getBranch(inside)
     const company = await getCompany(inside)
     const invoice = checks.find((c) => c.row.invoiceId)?.row.invoiceId
+    const expired = old && openFils > 0
+    const canPay = openFils > 0 && !expired && !order.practice && (await onlinePaymentsOn(inside))
+    // Instalments and bank pay take a whole amount for one bill, from the code on it.
+    const ways = canPay && checkId ? await otherWays(inside) : []
     return {
       name: brand?.name ?? company.name,
       nameAr: brand?.nameAr ?? branch.nameAr,
       brand: lookOf(brand),
       orderNumber: order.number,
-      lines: checks.flatMap((c) =>
-        c.lines.map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty, amountFils: l.amountFils })),
-      ),
+      // An old code on a piece of paper shows nothing of what was eaten.
+      lines: old
+        ? []
+        : checks.flatMap((c) =>
+            c.lines.map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty, amountFils: l.amountFils })),
+          ),
       totals,
       openFils,
       state: order.status === 'cancelled' ? 'cancelled' : openFils > 0 ? 'open' : 'paid',
       payBy: order.status === 'open' ? order.payBy : null,
       dueAt: order.dueAt,
-      canPay: openFils > 0 && (await onlinePaymentsOn(inside)),
-      receiptToken: invoice ? await linkToken(inside, 'receipt', invoice) : null,
+      canPay,
+      ...(ways.length
+        ? { otherWays: ways.map((w) => ({ id: w.id, name: w.name, asksPhone: w.asksPhone ?? false })) }
+        : {}),
+      receiptToken: invoice && !old ? await linkToken(inside, 'receipt', invoice) : null,
+      ...(expired ? { expired } : {}),
+      ...(checkId ? { oneBill: true } : {}),
     }
   })
 }
@@ -54,28 +106,35 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
 /** What the session of a phone that opened a bill says. */
 interface BillSession {
   billOrderId?: string
+  billCheckId?: string
   path?: string
 }
 
 const billSession = (ctx: Ctx) => {
-  const { billOrderId, path } = ctx.actor.data as BillSession
+  const { billOrderId, billCheckId, path } = ctx.actor.data as BillSession
   if (ctx.actor.kind !== 'guest' || !billOrderId || !path) {
     throw new AppError(401, 'unauthenticated', 'Open the link again')
   }
-  return { orderId: billOrderId, path }
+  return { orderId: billOrderId, checkId: billCheckId ?? null, path }
 }
 
 /** A short session for paying this one bill. It opens nothing else. */
 export function openBill(ctx: PublicCtx, token: string): Promise<{ ok: true }> {
-  return withLink(ctx, 'bill', token, async (inside, orderId) => {
+  return withBill(ctx, token, async (inside, { orderId, checkId, old }) => {
     await orderRow(inside, orderId)
+    if (old) throw conflict('bill_code_old', 'This code is old. Please ask our staff')
     const expiresAt = new Date(inside.now.getTime() + VISIT_HOURS.shop * 3_600_000)
     const session = await createSession(inside.tx, {
       id: inside.newId(),
       companyId: inside.companyId,
       kind: 'guest',
       subjectId: inside.newId(),
-      data: { branchId: inside.branch, billOrderId: orderId, path: `/bill/${token}` },
+      data: {
+        branchId: inside.branch,
+        billOrderId: orderId,
+        ...(checkId ? { billCheckId: checkId } : {}),
+        path: `/bill/${token}`,
+      },
       expiresAt,
     })
     setSessionCookie(ctx.reply, 'guest', session, expiresAt, ctx.request.protocol === 'https')
@@ -87,7 +146,7 @@ export async function payOpenedBill(
   ctx: Ctx,
   input: BodyOf<typeof phoneOrderApi.payBill>,
 ): Promise<{ paymentId: string; payUrl: string }> {
-  const { orderId, path } = billSession(ctx)
+  const { orderId, checkId, path } = billSession(ctx)
   await assertInCharge(ctx)
   const found = await orderRow(ctx, orderId)
   if (found.payBy && (found.status === 'cancelled' || found.payBy <= ctx.now.toISOString())) {
@@ -95,16 +154,26 @@ export async function payOpenedBill(
   }
   const order = await lockOpenOrder(ctx, orderId)
   const state = await loadState(ctx, order)
-  const check = state.checks.find((c) => c.openFils > 0 && c.shares.length > 0)
+  if (checkId && !state.checks.some((c) => c.row.id === checkId)) {
+    throw conflict('check_changed', 'The bill was split again. Ask our staff for the new one')
+  }
+  const check = state.checks.find(
+    (c) => c.openFils > 0 && c.shares.length > 0 && (!checkId || c.row.id === checkId),
+  )
   if (!check) throw conflict('nothing_to_pay', 'There is nothing to pay')
+  // Only the code of one bill lets a share be paid: an order waiting for its money starts when all of it is paid.
+  const amountFils = checkId ? Math.min(input.amountFils ?? check.openFils, check.openFils) : check.openFils
   return startOnlinePayment(ctx, {
     purpose: 'check',
     checkId: check.row.id,
-    reference: orderId,
-    amountFils: check.openFils,
-    tipFils: Math.min(input.tipFils, Math.max(check.openFils, 5_000)),
+    // Two phones at one table are two payers: one must not close the other's payment page.
+    reference: checkId ? `${QR_REFERENCE}${input.payer ?? ctx.actor.id}` : orderId,
+    amountFils,
+    tipFils: Math.min(input.tipFils, Math.max(amountFils, 5_000)),
     returnPath: path,
     language: input.language,
+    ...(input.provider ? { provider: input.provider } : {}),
+    ...(input.phone ? { phone: input.phone } : {}),
   })
 }
 

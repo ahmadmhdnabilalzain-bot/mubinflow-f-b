@@ -31,7 +31,17 @@ export async function listExpenses(
   if (query.from) select = select.where('x.date', '>=', query.from)
   if (query.to) select = select.where('x.date', '<=', query.to)
   if (query.branchId) select = select.where('x.branchId', '=', query.branchId)
-  return (await select.execute()).map((r) => ({
+  const rows = await select.execute()
+  const matched = new Set(
+    (
+      await bankLinesOf(
+        ctx,
+        rows.map((r) => r.entryId),
+      )
+    ).map((m) => m.entryId),
+  )
+  return rows.map((r) => ({
+    bankMatched: matched.has(r.entryId),
     id: r.id,
     date: r.date,
     accountId: r.accountId,
@@ -127,11 +137,12 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
     fileId: input.fileId ?? null,
     branchId: input.branchId,
     cancelled: false,
+    bankMatched: false,
   }
 }
 
 /** A wrong expense stays on record and is undone by the opposite entry. */
-export async function cancelExpense(ctx: Ctx, id: string, today: string): Promise<void> {
+export async function cancelExpense(ctx: Ctx, id: string, today: string, unmatch = false): Promise<void> {
   const expense = await ctx.tx
     .selectFrom('ledger.expense')
     .selectAll()
@@ -142,6 +153,21 @@ export async function cancelExpense(ctx: Ctx, id: string, today: string): Promis
   within(ctx, 'ledger.record_expenses', expense.branchId)
   await ownBranchOnly(ctx, expense.branchId)
   if (expense.cancelled) throw conflict('already_cancelled', 'This expense is already cancelled')
+  const matched = await bankLinesOf(ctx, [expense.entryId])
+  if (matched.length > 0) {
+    if (!unmatch) {
+      throw conflict('expense_matched', 'This expense is matched to the bank statement')
+    }
+    await ctx.tx
+      .updateTable('ledger.bankLine')
+      .set({ matchedLineId: null })
+      .where(
+        'id',
+        'in',
+        matched.map((m) => m.bankLineId),
+      )
+      .execute()
+  }
   const reversal = await reverse(ctx, expense.entryId, today)
   await ctx.tx.updateTable('ledger.expense').set({ cancelled: true }).where('id', '=', id).execute()
   await ctx.emit('ledger.expense_recorded', {
@@ -156,4 +182,31 @@ export async function cancelExpense(ctx: Ctx, id: string, today: string): Promis
     paidInCashFils: 0,
   })
   await ctx.audit('ledger.expense_cancelled', { entity: 'expense', entityId: id })
+}
+
+/** Expenses that claim VAT and have no picture of the tax invoice behind them. */
+export async function claimsWithoutPaper(
+  ctx: Ctx,
+  from: string,
+): Promise<{ count: number; vatFils: number }> {
+  const row = await ctx.tx
+    .selectFrom('ledger.expense')
+    .select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.sum<string>('vatFils').as('fils')])
+    .where('date', '>=', from)
+    .where('vatFils', '>', 0)
+    .where('fileId', 'is', null)
+    .where('cancelled', '=', false)
+    .executeTakeFirstOrThrow()
+  return { count: Number(row.n), vatFils: Number(row.fils ?? 0) }
+}
+
+/** The statement lines matched to any of these entries. */
+async function bankLinesOf(ctx: Ctx, entryIds: readonly string[]) {
+  if (entryIds.length === 0) return []
+  return ctx.tx
+    .selectFrom('ledger.bankLine as b')
+    .innerJoin('ledger.line as l', 'l.id', 'b.matchedLineId')
+    .select(['b.id as bankLineId', 'l.entryId'])
+    .where('l.entryId', 'in', [...entryIds])
+    .execute()
 }

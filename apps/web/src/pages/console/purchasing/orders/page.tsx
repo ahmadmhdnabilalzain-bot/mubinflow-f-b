@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   ExportButton,
@@ -237,6 +238,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
   const message = useOrderMessage()
   const move = useAction(purchasingApi.moveOrder, { refreshes })
   const suppliers = useApi(purchasingApi.suppliers)
+  const [cancelling, setCancelling] = useState(false)
   const act = (action: 'approve' | 'sent' | 'cancel' | 'close') =>
     move.mutate({ params: { id: order.id }, body: { action } })
   const open = ['awaiting_approval', 'approved', 'sent'].includes(order.status)
@@ -317,11 +319,23 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
         )}
         {order.status !== 'cancelled' && can('purchasing.order') && <RepeatButton order={order} />}
         {open && can('purchasing.order') && (
-          <Button variant="quiet" onClick={() => act('cancel')}>
+          <Button variant="quiet" onClick={() => setCancelling(true)}>
             {t('orders.cancel')}
           </Button>
         )}
       </div>
+      <ConfirmDialog
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        title={t('orders.cancel')}
+        body={t('orders.cancel_ask')}
+        action={t('orders.cancel')}
+        busy={move.isPending}
+        onConfirm={() => {
+          act('cancel')
+          setCancelling(false)
+        }}
+      />
     </Card>
   )
 }
@@ -409,7 +423,12 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
             .filter((s) => s.status === 'active')
             .map((s) => ({ value: s.id, label: name(s) }))}
         />
-        <LicenceWarning supplierId={supplierId} reason={licenceReason} onReason={setLicenceReason} />
+        <LicenceWarning
+          supplierId={supplierId}
+          reason={licenceReason}
+          onReason={setLicenceReason}
+          lapsedSuppliers={buy.data?.lapsedSuppliers ?? []}
+        />
         {suppliers.data?.length === 0 && (
           <p className="text-ink-soft">
             <Link className="underline" to="/purchasing/suppliers">

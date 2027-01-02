@@ -1,4 +1,4 @@
-import { ALLERGENS, catalogApi, GroupInput, type OptionGroup } from '@mubinflow/contracts'
+import { ALLERGENS, catalogApi, englishName, GroupInput, type OptionGroup } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -76,11 +76,11 @@ export function GroupDialog({
   })
   const form = useZodForm(GroupInput, 'catalog', {
     kind: group?.kind ?? 'size',
-    name: group?.name ?? '',
+    name: group ? englishName(group) : '',
     nameAr: group?.nameAr ?? '',
     min: group?.min ?? 1,
     max: group?.max ?? 1,
-    options: group?.options ?? [blankOption()],
+    options: group?.options.map((o) => ({ ...o, name: englishName(o) })) ?? [blankOption()],
   })
   const rows = useFieldArray({ control: form.control, name: 'options', keyName: 'key' })
   const kind = useWatch({ control: form.control, name: 'kind' })

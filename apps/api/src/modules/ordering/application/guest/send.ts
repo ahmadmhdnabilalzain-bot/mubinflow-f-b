@@ -22,6 +22,7 @@ import { kitchenFull } from '../pace.ts'
 import { touched } from '../shared.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
+import { alreadySent } from './resend.ts'
 import { shopSettings } from './shop.ts'
 import { judgeUnproven, openForNumber, refuseIfManyUnpaid, vouchedFor } from './unproven.ts'
 import {
@@ -43,7 +44,7 @@ type Send = BodyOf<typeof guestOrderingApi.send>
 export const DELIVERY_FEE_ITEM = '00000000-0000-4000-8000-00000000fee1'
 
 /** Refuses what the guest's menu does not offer for ordering, whatever the request says. */
-function checkAgainstMenu(menu: GuestMenu, lines: Send['lines']): void {
+export function checkAgainstMenu(menu: GuestMenu, lines: Send['lines']): void {
   const items = new Map(menu.items.map((i) => [i.id, i]))
   // What a guest's page shows is what stands in a section. Anything else, such as a choice inside a set menu, is not
   // sold on its own.
@@ -245,6 +246,9 @@ export async function sendGuestOrder(
   const visit = await lockVisit(ctx)
   // The same lock a waiter's screen takes to open the table, so two phones and a waiter make one order.
   if (data.tableId) await ctx.lock(`ordering.table:${data.tableId}`)
+  // Before anything can refuse it: what has arrived already is answered, whatever happened since.
+  const before = await alreadySent(ctx, visit, input.lines)
+  if (before) return before
   const at: Standing = await standing(ctx, visit)
   assertNotOver(at)
   if (!ordersByPhone(await modeOf(ctx, data))) throw conflict('look_only', 'Please order with our staff')
@@ -258,13 +262,14 @@ export async function sendGuestOrder(
   checkAgainstMenu(await menuFor(ctx, data.place), input.lines)
   // An allergy tells something about health: it is kept only with its own yes.
   const aboutHealth = [input.note, ...input.lines.map((l) => l.note)].some((n) => n && mentionsAllergy(n))
-  if (aboutHealth && !input.healthConsent) {
-    throw invalid('health_consent_needed', 'Agree that your allergy may be kept, or take it out of the note')
+  if (aboutHealth && !input.allergyConsent) {
+    throw invalid('allergy_consent_needed', 'Agree that your allergy may be kept, or take it out of the note')
   }
 
   const shop = data.place === 'shop' ? await readShopOrder(ctx, visit, input.fulfilment) : null
   const known = visit.guestId ? await guestForOrder(ctx, visit.guestId) : null
   const name = input.name || (data.place === 'table' ? (visit.name ?? undefined) : undefined)
+  const stated = input.allergies ?? []
   // Only a table has an order to add to. Every online and kiosk order is its own.
   const orderId = data.place === 'table' ? at.orderId : null
   const opened = orderId === null
@@ -281,7 +286,10 @@ export async function sendGuestOrder(
     dueAt: shop?.dueAt ?? null,
     note: input.note ?? null,
     signedAs: shop?.name ?? name ?? 'Guest',
-    ...(known ? { allergic: known.allergies.map((a) => a.allergen as Allergen), avoids: known.avoids } : {}),
+    ...(known ? { avoids: known.avoids } : {}),
+    // Somebody who asked to be remembered keeps it; for anybody else it is for this visit.
+    ...(visit.guestId ? {} : { forThisVisit: stated }),
+    allergic: [...new Set([...(known?.allergies.map((a) => a.allergen as Allergen) ?? []), ...stated])],
     hold: shop?.hold,
     ...(shop?.payFirst || (data.place === 'kiosk' && (await guestSettings(ctx)).kioskPayFirst)
       ? { payBy: new Date(ctx.now.getTime() + LIMITS.payWithinMinutes * 60_000).toISOString() }

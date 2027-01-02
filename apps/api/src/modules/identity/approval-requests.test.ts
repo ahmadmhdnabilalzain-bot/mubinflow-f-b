@@ -18,8 +18,16 @@ beforeAll(async () => {
 })
 afterAll(() => t.close())
 
-const ask = (permission = 'ordering.discount_large') =>
-  waiter.call(identityApi.askApproval, { body: { permission, branchId: company.branchId, what: 'Table T1' } })
+const LATE = { kind: 'percent' as const, value: 2_000, reason: 'Late' }
+const ask = (orderId: string = crypto.randomUUID(), permission = 'ordering.discount_large') =>
+  waiter.call(identityApi.askApproval, {
+    body: {
+      permission,
+      branchId: company.branchId,
+      what: 'Table T1',
+      action: { method: 'POST', path: `/ordering/orders/${orderId}/discounts`, body: LATE },
+    },
+  })
 const collect = (id: string, who = waiter) => who.call(identityApi.collectApproval, { params: { id } })
 const decide = (id: string, approve: boolean, who = manager) =>
   who.call(identityApi.decideApproval, { params: { id }, body: { approve } })
@@ -39,22 +47,22 @@ describe('asking a manager to approve from their phone', () => {
   })
 
   it('gives the one who asked a yes that works once, for that permission only', async () => {
-    const { id } = await ask()
+    const order = await waiter.call(orderingApi.openOrder, { body: { channel: 'takeaway' } })
+    await waiter.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: false, holdCourses: [] },
+    })
+    const { id } = await ask(order.id)
     await decide(id, true)
     await expect(collect(id, manager)).rejects.toMatchObject({ status: 404 })
     const answer = await collect(id)
     expect(answer).toMatchObject({ state: 'approved', approverName: 'Omar' })
     expect((await collect(id)).state).toBe('gone')
 
-    const order = await waiter.call(orderingApi.openOrder, { body: { channel: 'takeaway' } })
-    await waiter.call(orderingApi.addLines, {
-      params: { id: order.id },
-      body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: false, holdCourses: [] },
-    })
     const discount = (approval: string | null) =>
       waiter.call(orderingApi.addDiscount, {
         params: { id: order.id },
-        body: { kind: 'percent', value: 2_000, reason: 'Late' },
+        body: LATE,
         ...(approval ? { approval } : {}),
       })
     await expect(discount(null)).rejects.toMatchObject({ status: 403 })
@@ -72,5 +80,33 @@ describe('asking a manager to approve from their phone', () => {
     t.clock.advance({ minutes: 6 })
     await expect(decide(late.id, true)).rejects.toMatchObject({ code: 'approval_gone' })
     expect((await collect(late.id)).state).toBe('gone')
+  })
+
+  it('says which dish and how much, from the order itself and not from the one who asks', async () => {
+    const order = await waiter.call(orderingApi.openOrder, { body: { channel: 'takeaway' } })
+    const sent = await waiter.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.margherita, qty: 2_000 }], send: true, holdCourses: [] },
+    })
+    const line = sent.lines[0]
+    const { id } = await waiter.call(identityApi.askApproval, {
+      body: {
+        permission: 'ordering.void_sent',
+        branchId: company.branchId,
+        what: 'Take order',
+        action: {
+          method: 'POST',
+          path: `/ordering/lines/${line?.id}/cancel`,
+          body: { reason: 'Cold', made: true, qty: 1_000 },
+        },
+      },
+    })
+    const row = (await manager.call(identityApi.waitingApprovals)).find((r) => r.id === id)
+    expect(row?.subject).toEqual({
+      name: 'Margherita',
+      nameAr: 'مارغريتا',
+      amountFils: (line?.amountFils ?? 0) / 2,
+    })
+    expect(row?.figures).toEqual({ reason: 'Cold' })
   })
 })

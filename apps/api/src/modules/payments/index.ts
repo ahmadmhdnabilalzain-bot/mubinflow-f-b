@@ -1,12 +1,18 @@
 import type { Ctx } from '../../platform/context.ts'
+import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { guardSplit } from '../ordering/index.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
+import { reservedFils } from './application/money.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
+/** The only file other modules may import from payments. */
+export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
+export { QR_REFERENCE } from './application/attempts.ts'
 export {
   bookingMoney,
   checkBookingPayments,
@@ -14,10 +20,10 @@ export {
   settleBookingMoney,
   takesOnline,
 } from './application/booking-money.ts'
-/** The only file other modules may import from payments. */
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
 export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export { billsInDoubt } from './application/doubts.ts'
 export {
   type AddedTip,
   addedTipsFor,
@@ -33,6 +39,7 @@ export {
   receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
+export { checkKeys } from './application/key-check.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   closeOpenPayments,
@@ -44,12 +51,23 @@ export {
 } from './application/online.ts'
 export { tipsOfOrders } from './application/order-tips.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
+export { lastOnlinePayment } from './application/proof.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'
 /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
-export { useDrawer } from './application/shift.ts'
+export { guardShiftClose, useDrawer } from './application/shift.ts'
 export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
+
+/** A bill somebody is paying stays as it is until the money has arrived or the payment is stopped. */
+const holdSplit = () =>
+  guardSplit('payments.money_on_the_way', async (ctx, checkIds) => {
+    for (const checkId of checkIds) {
+      if ((await reservedFils(ctx, checkId)) > 0) {
+        throw conflict('payment_in_progress', 'Somebody else is paying this bill right now')
+      }
+    }
+  })
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)
@@ -58,7 +76,11 @@ async function checkOnPayments(ctx: Ctx) {
 
 export const paymentsModule: AppModule = {
   name: 'payments',
-  routes: paymentsRoutes,
+  routes: (implement) => {
+    // Registered once every module is loaded: ordering and payments import each other.
+    holdSplit()
+    paymentsRoutes(implement)
+  },
   rawRoutes: paymentWebhooks,
   handlers: [
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),

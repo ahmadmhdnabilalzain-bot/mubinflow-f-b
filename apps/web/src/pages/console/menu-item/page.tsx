@@ -1,6 +1,7 @@
 import {
   CalorieMethod,
   catalogApi,
+  englishName,
   type ItemDetail,
   ItemInput,
   type ItemType,
@@ -115,7 +116,7 @@ function Editor({
 
   const form = useZodForm(ItemInput, 'catalog', {
     brandId: item?.brandId ?? search.get('brand') ?? me.brands[0]?.id ?? '',
-    name: item?.name ?? '',
+    name: item ? englishName(item) : '',
     nameAr: item?.nameAr ?? '',
     description: item?.description ?? '',
     descriptionAr: item?.descriptionAr ?? '',
@@ -295,11 +296,14 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
     form.setValue('containsPork', dish.containsPork, options)
     form.setValue('containsAlcohol', dish.containsAlcohol, options)
     form.setValue('allergensConfirmed', false, options)
-    form.setValue(
-      'picture',
-      { fileId: dish.fileId, origin: dish.pictureOrigin, credit: dish.pictureCredit },
-      options,
-    )
+    // A dish without a photo leaves whatever picture the form already has.
+    if (dish.fileId && dish.pictureOrigin) {
+      form.setValue(
+        'picture',
+        { fileId: dish.fileId, origin: dish.pictureOrigin, credit: dish.pictureCredit },
+        options,
+      )
+    }
   }
   const priceLocked = !can('catalog.manage_prices')
   return (

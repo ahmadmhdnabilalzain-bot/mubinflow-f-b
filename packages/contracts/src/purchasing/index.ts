@@ -1,6 +1,17 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
+import {
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  inEitherLanguage,
+  Name,
+  NameInEitherLanguage,
+  Ok,
+  OptionalText,
+} from '../shared/fields.ts'
 import { BaseUnitCode, Pack, PlasticItem, Storage } from '../stock/index.ts'
 
 /** Public contract of the purchasing module: endpoints, schemas and types. */
@@ -9,8 +20,8 @@ const Money = z.int().min(0).max(100_000_000_00)
 const Qty = z.int().min(0).max(1_000_000_000_000)
 const Trn = z.string().regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
 
-export const SupplierInput = z.object({
-  name: Name,
+const supplierShape = {
+  name: NameInEitherLanguage,
   nameAr: OptionalText,
   trn: Trn.nullish(),
   licenceNo: OptionalText,
@@ -27,7 +38,8 @@ export const SupplierInput = z.object({
   /** The language orders are written in when they are sent to this supplier. */
   orderLanguage: z.enum(['en', 'ar']).default('en'),
   status: z.enum(['active', 'archived']).default('active'),
-})
+}
+export const SupplierInput = inEitherLanguage(z.object(supplierShape))
 export type SupplierInput = z.input<typeof SupplierInput>
 export const Supplier = z.object({
   id: Id,
@@ -81,6 +93,9 @@ export const BuyIngredient = z.object({
 export type BuyIngredient = z.infer<typeof BuyIngredient>
 
 /** Why something should not be bought. */
+export const LapsedSupplier = z.object({ supplierId: Id, expiredOn: IsoDate, blocks: z.boolean() })
+export type LapsedSupplier = z.infer<typeof LapsedSupplier>
+
 export const PlasticWarning = z.object({
   ingredientId: Id,
   /** A bag banned only when thinner than this, and whether its thickness is written down. */
@@ -298,6 +313,25 @@ export const SupplierSubmission = z.object({
 })
 export type SupplierSubmission = z.infer<typeof SupplierSubmission>
 
+export const SupplierWatch = z.object({
+  supplierId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  phone: z.string().nullable(),
+  deliveries: z.int(),
+  /** Of the value due, how much arrived. */
+  fillBp: z.int().nullable(),
+  late: z.int(),
+  dated: z.int(),
+  refused: z.int(),
+  priceRiseBp: z.int().nullable(),
+  /** Numbers of orders past their day with nothing delivered. */
+  overdueOrders: z.array(z.int()),
+  /** 0 to 100. Null until there is something to judge. */
+  score: z.int().nullable(),
+})
+export type SupplierWatch = z.infer<typeof SupplierWatch>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -326,7 +360,10 @@ export const OrderSend = z.object({
 export type OrderSend = z.infer<typeof OrderSend>
 
 export const SendingSettings = z.object({
-  provider: z.enum(['http', 'test']),
+  /** One of the companies listed in the state, or 'test'. */
+  provider: z.string().max(40),
+  /** What that company asks for. "http" uses url and token below instead. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   url: z.string().trim().max(300).default(''),
   fromAddress: z.union([z.email(), z.literal('')]).default(''),
   fromName: z.string().trim().max(80).default(''),
@@ -338,7 +375,11 @@ export const SendingSettings = z.object({
 export type SendingSettings = z.input<typeof SendingSettings>
 
 export const SendingState = z.object({
-  provider: z.enum(['http', 'test']).nullable(),
+  provider: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. They are never sent back. */
+  saved: z.array(z.string()),
+  companies: z.array(ConnectorInfo),
   url: z.string(),
   fromAddress: z.string(),
   fromName: z.string(),
@@ -538,6 +579,9 @@ export const TonightOrder = z.object({
   totalFils: z.int(),
   /** Above zero: nothing more could be added without waste, and the supplier's minimum is not met. */
   shortOfMinimumFils: z.int(),
+  /** Public holidays in the days the goods must last, and whether any of them falls in Ramadan. */
+  holidays: z.array(z.object({ date: IsoDate, name: z.string(), nameAr: z.string() })),
+  ramadan: z.boolean(),
   lines: z.array(
     z.object({
       ingredientId: Id,
@@ -558,6 +602,8 @@ export const TonightOrder = z.object({
         /** Same weekdays the usual use rests on; 0 means it is too new to know. */
         weeks: z.int(),
         toppedUpPacks: z.int(),
+        eventQty: z.int(),
+        seasonQty: z.int(),
       }),
     }),
   ),
@@ -571,8 +617,8 @@ export const ReceiptLineInput = z.object({
   packQty: Qty.min(1),
   /** Packs accepted, in thousandths. */
   packs: Qty,
-  /** Price of one pack without VAT. */
-  priceFils: Money,
+  /** Price of one pack without VAT. Left out by somebody who may not see prices. */
+  priceFils: Money.nullish(),
   batchCode: OptionalText,
   expiresOn: IsoDate.nullish(),
   temperatureTenthC: z.int().min(-600).max(1000).nullish(),
@@ -633,6 +679,49 @@ export const Receipt = z.object({
   lines: z.array(ReceiptLine),
 })
 export type Receipt = z.infer<typeof Receipt>
+
+export const ReceivingOrder = PurchaseOrder.pick({
+  id: true,
+  number: true,
+  supplierId: true,
+  supplierName: true,
+  supplierNameAr: true,
+}).extend({
+  lines: z.array(
+    PurchaseOrderLineInput.pick({ ingredientId: true, packName: true, packQty: true, packs: true }).extend({
+      id: Id,
+      receivedQty: z.int(),
+      priceFils: Money.nullable(),
+    }),
+  ),
+})
+export type ReceivingOrder = z.infer<typeof ReceivingOrder>
+
+export const ReceivingBoard = z.object({
+  /** Whether this person sees what things cost. */
+  prices: z.boolean(),
+  /** What the plastics rules ban here, and suppliers whose licence has run out. */
+  banned: z.array(PlasticWarning),
+  lapsedSuppliers: z.array(LapsedSupplier),
+  suppliers: z.array(Supplier.pick({ id: true, name: true, nameAr: true })),
+  ingredients: z.array(BuyIngredient),
+  /** Those waiting for a delivery. */
+  orders: z.array(ReceivingOrder),
+  receipts: z.array(
+    Receipt.pick({
+      id: true,
+      supplierName: true,
+      supplierNameAr: true,
+      receivedOn: true,
+      photoFileId: true,
+      billed: true,
+    }).extend({
+      valueFils: z.int().nullable(),
+      lines: z.array(ReceiptLine.pick({ refusedPacks: true, consigned: true })),
+    }),
+  ),
+})
+export type ReceivingBoard = z.infer<typeof ReceivingBoard>
 
 /** Accounts a bill line can go to. "stock" is for ingredients and packaging. */
 export const EXPENSE_ACCOUNTS = [
@@ -771,25 +860,35 @@ export const BuyingSettings = z.object({
    * the difference is only shown.
    */
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().default(null),
+  /** How much more (or, below zero, less) is used on public holidays and in Ramadan than on an ordinary day. */
+  holidayPercent: z.int().min(-90).max(300).default(0),
+  ramadanPercent: z.int().min(-90).max(300).default(0),
 })
 /** Only what is given changes. */
 export const BuyingSettingsChange = z.object({
   approvalAboveFils: Money.nullable().optional(),
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().optional(),
+  holidayPercent: z.int().min(-90).max(300).optional(),
+  ramadanPercent: z.int().min(-90).max(300).optional(),
 })
 
-export const SupplierImportRow = SupplierInput.pick({
-  name: true,
-  nameAr: true,
-  trn: true,
-  licenceNo: true,
-  contactName: true,
-  phone: true,
-  email: true,
-}).extend({
-  // No default here: an empty cell must keep what is already known.
-  termsDays: SupplierInput.shape.termsDays.unwrap().optional(),
-})
+export const SupplierImportRow = z
+  .object(supplierShape)
+  .pick({
+    name: true,
+    nameAr: true,
+    trn: true,
+    licenceNo: true,
+    contactName: true,
+    phone: true,
+    email: true,
+  })
+  .extend({
+    // No default here: an empty cell must keep what is already known.
+    termsDays: supplierShape.termsDays.unwrap().optional(),
+  })
+  // The English name is not filled in here: a row with the Arabic one alone must not replace a known English name.
+  .refine((r) => r.name !== '' || Boolean(r.nameAr), { path: ['name'], message: 'name_needed' })
 
 const view = 'purchasing.view' as const
 /* Containers that go back to the supplier, with the deposit that comes back with them. */
@@ -928,7 +1027,7 @@ export const purchasingApi = {
       ingredients: z.array(BuyIngredient),
       banned: z.array(PlasticWarning),
       /** Suppliers whose licence has run out, and whether that stops buying from them in this emirate. */
-      lapsedSuppliers: z.array(z.object({ supplierId: Id, expiredOn: IsoDate, blocks: z.boolean() })),
+      lapsedSuppliers: z.array(LapsedSupplier),
     }),
   }),
 
@@ -1237,6 +1336,8 @@ export const purchasingApi = {
     wholeCompany: true,
     only: 'cloud',
     body: SendingSettings,
+    /** The list of companies names which fields are secret: kept from the replay store to be safe. */
+    secret: true,
     response: SendingState,
   }),
   reader: endpoint({
@@ -1257,6 +1358,13 @@ export const purchasingApi = {
     only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
+  }),
+  supplierWatch: endpoint({
+    method: 'GET',
+    path: '/purchasing/supplier-watch',
+    summary: 'How each supplier has served in the last three months',
+    access: 'purchasing.view',
+    response: z.array(SupplierWatch),
   }),
   savePreference: endpoint({
     method: 'PUT',
@@ -1359,6 +1467,14 @@ export const purchasingApi = {
     scope: 'branch',
     response: z.array(Receipt),
   }),
+  receiving: endpoint({
+    method: 'GET',
+    path: '/purchasing/receiving',
+    summary: 'What a delivery is received against, without prices for those who may not see them',
+    access: 'purchasing.receive',
+    scope: 'branch',
+    response: ReceivingBoard,
+  }),
   receive: endpoint({
     method: 'POST',
     path: '/purchasing/receipts',
@@ -1366,7 +1482,7 @@ export const purchasingApi = {
     access: 'purchasing.receive',
     scope: 'branch',
     body: ReceiptInput,
-    response: z.object({ id: Id, valueFils: z.int() }),
+    response: z.object({ id: Id, valueFils: z.int().nullable() }),
   }),
 
   returnables: endpoint({

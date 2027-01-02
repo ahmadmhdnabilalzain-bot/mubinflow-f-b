@@ -92,8 +92,8 @@ export default function AttendancePage() {
               header: t('att.planned'),
               value: (r) => (r.planned ? `${r.planned.from}-${r.planned.to}` : ''),
             },
-            { header: t('att.in'), value: (r) => (firstIn(r) ? format.time(firstIn(r) as string) : '') },
-            { header: t('att.out'), value: (r) => (lastOut(r) ? format.time(lastOut(r) as string) : '') },
+            { header: t('att.in'), kind: 'time', value: (r) => firstIn(r) ?? '' },
+            { header: t('att.out'), kind: 'time', value: (r) => lastOut(r) ?? '' },
             {
               header: t('att.worked'),
               kind: 'number',

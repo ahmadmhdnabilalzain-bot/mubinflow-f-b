@@ -101,6 +101,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ### Decisions
 
+- A first-time guest can state allergies on their phone, with their consent. They count like a waiter's entry. Unless the venue remembers the guest, they are taken off the order a day after it closes (`stated_allergies`), not at payment: a table that pays first is closed while its food is made.
 - A screen that staff share signs out when left, never the kitchen screen. A table's own leave-by time (from its booking or from staff) counts before the venue's long-stay minutes.
 - A full kitchen (a set number of tickets) slows online and pick-up promises like the "busy" tap, without changing that tap.
 - A deposit for an order is a payments deposit whose reference is the order, so the pay screen offers it first. Cancelling the order does not give it back: a person does, on `/pos/deposits`, as a venue may keep it.
@@ -132,6 +133,10 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 `ordering.test.ts`, `allergies.test.ts`, `preorders.test.ts`, `id-check.test.ts`, `floor-service.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
 
+- An answer to "send" can be lost. Every basket line has its own key, so a basket that comes again, also from a
+  page loaded anew, is never made twice: all of it there gets the first answer, part of it is refused for the guest
+  to look at (`already_sent`). The phone drops from its basket what `state.taken` says has arrived.
+
 ## Open
 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
@@ -152,3 +157,32 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
   `ordering.calls` only, announced with a call, an answer to it, the guest settings and the shop: announce both when
   you add something the box shows.
 - The kitchen screen reads the 20 tickets finished last, not everything finished lately.
+
+**A price that changes during a sale.** A basket line remembers the price it was added at (`told`, on the device
+only) and keeps showing it. When the menu says another, the till names the item with what it was and is, and takes
+no money and sends nothing until the cashier accepts. The menu is live; before paying, holding or sending the till
+also reads it again, for a till that missed the news. Offers and discounts are worked out by the server and are not
+part of this.
+
+## Speed for a cashier
+
+- **This hour first.** With "Offer first what sells most at this hour" on (Ordering rules), the first tab holds the
+  twenty dishes most sent within an hour either side of now over 28 days, filled up from the fortnight's best.
+- **Search** takes the first letters of words ("fl wh"), initials ("fw"), any part of a name, in English or Arabic,
+  or the number in the dish's barcode field (a short number of the venue's own, or what a scanner reads).
+- **Keyboard and scanner.** Whatever is typed on the counter goes to the search. Enter adds the first dish found;
+  Enter with nothing typed takes payment; on the pay screen Enter takes the exact cash; Enter again starts the next
+  sale.
+- **Repeat the last round** is one tap on a table's screen while nothing else is being put together.
+
+Measured by `e2e/till-speed.spec.ts` on the production build. The seconds are the browser's own, with no time to
+think or move a hand: they show what the system costs, not how fast a person is.
+
+| Sale | Taps | Seconds |
+| --- | --- | --- |
+| One coffee, paid in cash (counter) | 3 | 0.6 |
+| The same by keyboard | 3 letters and 4 Enter | not timed |
+| Four people split a table by what each had, each pays cash (seats were taken with the order) | 11 | 2.9 |
+| Bar tab of twelve drinks (one round of four, repeated twice), paid in cash | 16 | 11.9 |
+
+Without seats, splitting by dish is done with "By item": one tap a dish and one "Another bill" a person.

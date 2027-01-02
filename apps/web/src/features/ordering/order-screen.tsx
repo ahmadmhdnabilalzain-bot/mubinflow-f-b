@@ -29,7 +29,6 @@ import {
   type BasketLine,
   conflictsOf,
   defaultOptions,
-  estimate,
   needsChoice,
   newLine,
   stillToSend,
@@ -46,7 +45,9 @@ import { useOrderAction } from './order-action.ts'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
+import { PriceNotice, usePriceWatch } from './price-watch.tsx'
 import { useRefusalText } from './refusal.ts'
+import { useRepeatRound } from './repeat-round.tsx'
 import { suggestionsFor } from './suggest.ts'
 import { Suggestions } from './suggestions.tsx'
 import { TicketPane } from './ticket-pane.tsx'
@@ -54,7 +55,16 @@ import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
 
 type Sheet = BasketLine & { isNew: boolean }
 
-export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu }) {
+export function OrderScreen({
+  order,
+  menu,
+  refreshMenu,
+}: {
+  order: Order
+  menu: SellableMenu
+  /** Reads the menu again, so that nothing is sent at a price nobody was told. */
+  refreshMenu: () => Promise<SellableMenu | undefined>
+}) {
   const t = useT('ordering')
   const localName = useLocalName()
   const format = useFormat()
@@ -67,6 +77,12 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const navigate = useNavigate()
   const basket = useBasket(order.id)
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
+  const prices = usePriceWatch(basket, items)
+  /** False where a price moved: the notice is on the screen by then. */
+  const priced = async () => {
+    const fresh = await refreshMenu()
+    return !fresh || prices.stillTold(fresh.items)
+  }
 
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [warning, setWarning] = useState<{
@@ -193,9 +209,13 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
 
   const drafts = order.lines.filter((l) => l.state === 'draft')
+  // "The same again" is one tap while nothing else is being put together.
+  const round = useRepeatRound(order, { refreshes, onError: (e) => toast('error', errorText(e)) })
+  const again = basket.lines.length === 0 && drafts.length === 0 && order.lines.some((l) => l.sentAt)
   const waiting = basket.lines.length + drafts.length
   /** `hits` are the dishes the person just said yes to. */
-  const submit = (hits?: AllergyHit[]) => {
+  const submit = async (hits?: AllergyHit[]) => {
+    if (basket.lines.length && !(await priced())) return
     const lines = hits
       ? basket.lines.map((l) => {
           const hit = hits.find((h) => h.key === l.key)
@@ -253,7 +273,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const counts = new Map<string, number>()
   for (const l of basket.lines)
     counts.set(l.menuItemId, (counts.get(l.menuItemId) ?? 0) + Math.round(l.qty / 1000) || 1)
-  const total = order.totals.totalFils + basket.lines.reduce((s, l) => s + estimate(l, items), 0)
+  const total = order.totals.totalFils + basket.lines.reduce((s, l) => s + prices.amountOf(l), 0)
   const pending = order.lines.filter((l) => l.state === 'pending').length
   const held = [...new Set(order.lines.filter((l) => l.kitchen === 'held').map((l) => l.course))]
   const holdable = [
@@ -336,13 +356,14 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         qty: l.qty,
         soldBy: items.get(l.menuItemId)?.soldBy ?? 'portion',
         note: null,
-        amountFils: estimate(l, items),
+        amountFils: prices.amountOf(l),
       })),
     ],
   })
 
   const ticket = (
     <TicketPane
+      amountOf={prices.amountOf}
       order={order}
       basket={basket.lines}
       items={items}
@@ -391,6 +412,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           <span className="hidden sm:inline">{t('more.title')}</span>
         </Button>
       </PosHeader>
+      {order.paymentUnsure && (
+        <p role="alert" className="bg-warn-soft px-3 py-2 font-semibold text-warn">
+          {t('ticket.payment_unsure')}
+        </p>
+      )}
       <OrderSpendMeter orderId={order.id} />
       {finding && mayAttach && (
         <Dialog open size="sm" onClose={() => setFinding(false)} title={t('guest.add')}>
@@ -570,6 +596,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
       {packing && <PackDialog orderId={order.id} onClose={() => setPacking(false)} />}
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
+        <PriceNotice watch={prices} lines={basket.lines} items={items} />
         {refusal?.lines === basket.lines && (
           <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
             {refusal.text}
@@ -660,6 +687,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           </p>
           {open && (
             <>
+              {again && (
+                <Button size="lg" variant="secondary" busy={round.busy} onClick={round.run}>
+                  {t('more.repeat')}
+                </Button>
+              )}
               {waiting > 0 && (
                 <Chip on={rush} tone="danger" onClick={() => setRush(!rush)}>
                   {t('ticket.rush')}
@@ -670,14 +702,16 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                   size="lg"
                   variant="quiet"
                   busy={park.isPending}
-                  onClick={() =>
+                  disabled={prices.changes.length > 0}
+                  onClick={async () => {
+                    if (!(await priced())) return
                     park.mutate(
                       { params: { id: order.id }, body: { lines: basket.lines.map(toRequest), send: false } },
                       {
                         onError: (e) => setRefusal({ text: refusalText(e), lines: basket.lines }),
                       },
                     )
-                  }
+                  }}
                 >
                   {t('ticket.save_unsent')}
                 </Button>
@@ -685,9 +719,9 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
               <Button
                 size="lg"
                 className="min-w-32"
-                disabled={waiting === 0}
+                disabled={waiting === 0 || prices.changes.length > 0}
                 busy={add.isPending || send.isPending}
-                onClick={() => submit()}
+                onClick={() => void submit()}
                 icon={<Send className="size-5 rtl:-scale-x-100" aria-hidden />}
               >
                 {t('ticket.send')}
@@ -697,6 +731,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </div>
       </footer>
 
+      {round.dialog}
       {sheet && sheetItem && (
         <ItemSheet
           item={sheetItem}

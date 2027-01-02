@@ -72,7 +72,7 @@ it('tells a guest the minimum charge, the service charge, the licence and the sh
 it('keeps an allergy a guest types only with a separate yes', async () => {
   await company.owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] } })
   const guest = t.anonymous()
-  const book = (healthConsent: boolean) =>
+  const book = (agreed: boolean) =>
     guest.call(reservationsApi.onlineBook, {
       params: { branchId: company.branchId },
       body: {
@@ -83,11 +83,11 @@ it('keeps an allergy a guest types only with a separate yes', async () => {
         phone: '0505554433',
         language: 'en',
         allergies: ['peanuts'],
-        healthConsent,
+        ...(agreed ? { allergyConsent: true as const } : {}),
         requestKey: crypto.randomUUID(),
       },
     })
-  await expect(book(false)).rejects.toMatchObject({ code: 'health_consent_needed' })
+  await expect(book(false)).rejects.toMatchObject({ code: 'allergy_consent_needed' })
   await book(true)
   const audit = await company.owner.call(identityApi.listAudit, {
     query: { action: 'reservations.health_consent' },

@@ -51,5 +51,6 @@
   "area.devices": "Printers and screens",
   "area.people": "Team",
   "area.sync": "Venue servers",
-  "area.channels": "Delivery apps and drivers"
+  "area.channels": "Delivery apps",
+  "area.catalog": "Menu"
 }

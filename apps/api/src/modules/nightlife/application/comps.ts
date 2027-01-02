@@ -5,21 +5,9 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { addDiscount, orderView } from '../../ordering/index.ts'
-import { ownDiscountFils } from './follow.ts'
+import { ownDiscountFils } from './follow-sums.ts'
+import { givenFils, lockLimit, ofPerson } from './limit.ts'
 import { readSettings, tradingDay } from './shared.ts'
-
-const ofPerson = async (ctx: Ctx, day: string, userId: string | null) =>
-  ctx.tx
-    .selectFrom('nightlife.comp')
-    .select(['kind', 'valueFils'])
-    .where('branchId', '=', ctx.branch)
-    .where('businessDate', '=', day)
-    .where('userId', userId === null ? 'is' : '=', userId)
-    .execute()
-
-/** Money given away in one person's name: their comps, and the drinks their tokens were used for. */
-const givenFils = (rows: Awaited<ReturnType<typeof ofPerson>>) =>
-  rows.reduce((sum, r) => sum + Number(r.valueFils ?? 0), 0)
 
 export async function compLeft(ctx: Ctx): Promise<CompLeft> {
   const settings = await readSettings(ctx)
@@ -31,10 +19,6 @@ export async function compLeft(ctx: Ctx): Promise<CompLeft> {
     tokensUsed: rows.filter((r) => r.kind === 'token').length,
   }
 }
-
-/** Holds one person's limit while it is checked and used. */
-const lockLimit = (ctx: Ctx, day: string, userId: string | null = ctx.actor.id) =>
-  ctx.lock(`nightlife.comp:${userId}:${day}`)
 
 async function lineOn(ctx: Ctx, orderId: string, lineId: string) {
   const view = await orderView(ctx, orderId)

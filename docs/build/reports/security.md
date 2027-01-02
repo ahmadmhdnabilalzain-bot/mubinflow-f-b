@@ -2,14 +2,15 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, holding `claude/stage-5` as it stood when 28298f98 was made. The code was last changed there; the
-commit after it changes only this report.
+`claude/security`, with `claude/round-5` (the frozen release) joined in. The code was last changed in 97e17756; the commit
+after it changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 47 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 74 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
+- A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
 - A manager could give themselves more rights, or take over a colleague's account.
 - Enough sign-in attempts at once hung the whole server.
 - Rights in one Branch changed money and menus of the whole Company.
@@ -41,24 +42,26 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On 28298f98:
+The release gate, on 71d51106:
 
 ```
-pnpm lint       Checked 2178 files. No fixes applied.
+pnpm lint       Checked 2579 files. No fixes applied.
 pnpm typecheck  no errors
 pnpm db:types   no change to db-types.ts
-npx vitest run  Test Files  331 passed (331), Tests  2655 passed (2655)
+npx vitest run  Test Files  442 passed (442), Tests  3478 passed (3478)
 pnpm build      built
-pnpm e2e        265 passed (16.8m)
+pnpm e2e        353 passed, 2 failed (21.5m)
 ```
 
-`bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
-(1 low, 1 moderate). CI does not run on this branch.
+The two failures were journeys that still typed a date into the booking page, which now has a calendar. Changed in 97e17756
+(browser tests only), after which `e2e/pay-links.spec.ts` and `e2e/reservations.spec.ts` ran 14 of 14. The whole
+browser run was not repeated after that.
 
-After the review of stage 4, on the lead's orders: the public API with scoped keys, webhooks and a sandbox (7.24.11,
-`docs/modules/integrations.md`), and two reviews of what stage 5 brought (rows 37 to 47 of the table). A partner's
-signed change now counts once. Password reset by the shared mail sender was checked: limited, the same answer for every
-address, a link that works once, old sessions ended.
+Attacked for the gate: payment callbacks and return addresses, payment links, card machines, booking holds and minimums,
+the AI settings. Rows 61 to 74 of the table came out of it. No real payment company, card machine or model was tried.
+
+`bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` was changed since and only
+syntax-checked. CI does not run on this branch.
 
 ## 4. Not done
 
@@ -108,10 +111,9 @@ The package is the whole system, so changes are spread. What other branches must
 
 ## 6. For the lead to decide
 
-- **Who earns on a bill:** a waiter can put any guest on it, and cashback is money. Ask the guest's code to spend it, or
-  a manager to put a guest on a bill already paid for, if that risk is too much.
-- **A taken-over till** stays connected until somebody disconnects it.
-- **Supplier links** never expire, and those opened before this fix may be in old logs.
+- Decided by the lead and done here: staff earn nothing on their company's bills, and many bills of one guest by one
+  person are reported. Decided and given to others: a taken-over till is disconnected at once; supplier links end.
+- **Bank deposits:** one person who may confirm them can record and confirm the same one. Ask a second person, if wanted.
 
 1. **Limits chosen without data:** 60 unproven orders waiting before the shop refuses; 3 open orders a number; 50 wrong
    table codes per Branch in 3 hours; 30 wrong PINs a day; 6 web bookings per number a day. (The 20 an hour is now a setting.)

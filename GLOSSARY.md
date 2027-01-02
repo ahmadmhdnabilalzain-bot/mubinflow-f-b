@@ -53,11 +53,13 @@ A place that prepares items: grill, cold kitchen, bar, pastry, shisha.
 
 **Check**:
 What a guest at a table owes. One Order can be split into several Checks.
-_Avoid_: Bill (say Supplier Bill for what you owe a supplier)
+_On screens_: Bill, as staff and guests say it. _In code and tables_: Check (`bill` only in the name of what is printed or shown before paying).
+_Avoid_: Bill for what you owe a supplier; that is a Supplier Bill.
 
 **Tax Invoice**:
 The legal document issued when a Check is settled. It is numbered, never edited and never deleted; mistakes are corrected with a Credit Note.
-_Avoid_: Receipt, bill
+_On screens_: Tax invoice on the paper itself; staff and guests may also read Receipt for the copy they are handed.
+_Avoid_: Receipt or bill in code and tables.
 
 **Credit Note**:
 The legal document that reverses all or part of a Tax Invoice.
@@ -84,7 +86,8 @@ The amount a booked table must reach. The Deposit counts towards it, and any sho
 
 **Menu Item**:
 Something a guest can order, with a price per Channel, names in Arabic and English, allergens and a picture.
-_Avoid_: Product, dish, SKU
+_On screens_: Dish or Drink, as staff say it. _In code and tables_: Menu Item.
+_Avoid_: Product, SKU
 
 **Modifier**:
 A choice that changes a Menu Item (size, extra cheese, no onion). It can change price, recipe and allergens.
@@ -151,11 +154,13 @@ The usual number of days between a Guest Profile's visits. A guest counts as Sli
 
 **Reservation**:
 A Guest's agreed arrival at a Branch: time, party size, and optionally tables and a deposit.
-_Avoid_: Booking (in code and tables; fine on screens)
+_On screens_: Booking or Reservation.
+_Avoid_: Booking in code and tables, except where a module keeps its own copy of what reservations announced (`inbox.booking`).
 
 **Conversation**:
 All messages with one Guest in one messaging channel, such as WhatsApp. It can lead to Reservations and Orders.
-_Avoid_: Chat, thread
+_Also_: a chat is the automatic question-and-answer exchange inside a Conversation (`inbox.chat`), and a thread is the row that holds a Conversation (`inbox.thread`).
+_Avoid_: Chat or thread on screens for a Conversation.
 
 **Call**:
 One phone call to or from a Branch, matched to a Guest Profile by number.
@@ -167,6 +172,7 @@ The set of fees and taxes a Branch must charge, their rates, what each is calcul
 
 **Aggregator**:
 A third-party delivery marketplace that sends Orders and keeps a commission.
+_On screens_: Delivery app.
 
 **Net Profit per Item**:
 Selling price minus VAT, fees, Ingredient Cost, packaging, commission and payment cost.
@@ -176,6 +182,46 @@ A licence, permit, certificate, training or contract that a Branch or staff memb
 
 **Safety Log**:
 A food-safety record made on a schedule: temperatures, cleaning, pest control, oil.
+
+## Arabic
+
+One word for one thing on every screen and paper, in natural Gulf business Arabic. `apps/web/src/shared/i18n/words.test.ts`
+reads this table and fails on a word from **Not**, unless the English text says one of the words in **Unless English says** (a name ending in
+`:` excuses a whole module).
+Where **Write** carries a shadda (ّ), the word is written with it. Digits are 0-9, as on UAE receipts.
+
+| English                                   | Write             | Not                  | Unless English says                          |
+| ----------------------------------------- | ----------------- | -------------------- | -------------------------------------------- |
+| Company                                   | الشركة            |                      |                                              |
+| Brand                                     | العلامة التجارية   | ماركة                |                                              |
+| Branch                                    | الفرع             | منفذ                 | outlet, port                                 |
+| Venue Server                              | خادم الفرع        |                      |                                              |
+| Guest                                     | الضيف             | زبون، زبائن          |                                              |
+| Customer (account or Operator's customer) | العميل            | عميل، عملاء           | customer, client, account                    |
+| Order                                     | الطلب             | أوردر                |                                              |
+| Check (what a table owes)                 | الحساب            |                      |                                              |
+| Tax Invoice                               | الفاتورة الضريبية |                      |                                              |
+| Credit Note                               | الإشعار الدائن     |                      |                                              |
+| Kitchen Ticket                            | طلب المطبخ        | تذكرة، تذاكر         | nightlife:, ticketed, event, admission, pass |
+| Station                                   | المحطة            |                      |                                              |
+| Waiter                                    | النادل            | جرسون، كابتن         |                                              |
+| Till                                      | جهاز البيع        |                      |                                              |
+| Shift                                     | الوردية           | مناوبة، مناوبات      |                                              |
+| Menu Item                                 | الصنف             | منتج                 | product, plastic, banned                     |
+| Modifier                                  | الخيار            |                      |                                              |
+| Recipe                                    | الوصفة            |                      |                                              |
+| Ingredient                                | المكوّن            |                      |                                              |
+| Supplier                                  | المورّد            |                      |                                              |
+| Discount                                  | الخصم             | تخفيض، تخفيضات       | happy hour                                   |
+| Refund                                    | الاسترداد          | استرجاع              |                                              |
+| Void                                      | الإلغاء            |                      |                                              |
+| Deposit                                   | العربون           | وديعة                |                                              |
+| Staff                                     | الموظفون          | طاقم                 |                                              |
+| Booking                                   | الحجز             |                      |                                              |
+| Delivery to a guest                       | التوصيل           | دليفري               |                                              |
+| Phone                                     | الهاتف            | تليفون، موبايل، جوال | truck, mobile                                |
+| Password                                  | كلمة المرور       | كلمة السر            |                                              |
+| Email                                     | البريد الإلكتروني  | إيميل                |                                              |
 
 ## Relationships
 

@@ -16,12 +16,24 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
-import { type Row, termsOf } from '../infrastructure/mapping.ts'
+import { lateHours, type Row } from '../infrastructure/mapping.ts'
+import { canOrderAhead, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
+import {
+  ageNeeded,
+  guestPlan,
+  holdTable,
+  onlineDays,
+  onlineOpen,
+  pickTables,
+  planAt,
+  releaseHold,
+} from './plan.ts'
 import { loadRules } from './rules.ts'
 
 const MINUTE = 60_000
@@ -88,6 +100,9 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
     const [brand] = await listBrands(c)
     const first = await today(c)
     return {
+      pickTable: rules.pickTable,
+      pricedByTable: rules.spend.length > 0,
+      whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
       name: brand?.name ?? branch.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,
@@ -109,13 +124,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
 
 /** What the page allows: the switch is on, the party is not too big or small, the date is within reach. */
 async function onlineRules(ctx: Ctx, date: string, party: number) {
-  const rules = await loadRules(ctx)
-  if (!rules.online || (await getBranch(ctx)).status !== 'active') {
-    throw invalid('online_closed', 'Online booking is not open. Please call us')
-  }
-  if (party < rules.onlineMinParty || party > rules.onlineMaxParty) {
-    throw invalid('party_by_phone', 'For a party of this size, please call us')
-  }
+  const rules = await onlineOpen(ctx, party)
   const first = await today(ctx)
   if (date < first || date > addDays(first, rules.maxDaysAhead)) {
     throw invalid('date_not_open', 'This date cannot be booked online')
@@ -123,11 +132,43 @@ async function onlineRules(ctx: Ctx, date: string, party: number) {
   return rules
 }
 
-export async function freeTimes(ctx: Ctx, date: string, party: number, ignore?: string) {
+export async function freeTimes(ctx: Ctx, date: string, party: number, ignore?: string, holdKey?: string) {
   const rules = await onlineRules(ctx, date, party)
   const earliest = ctx.now.getTime() + rules.noticeMinutes * MINUTE
-  const slots = await availability(ctx, { date, partySize: party, ignore })
+  const slots = await availability(ctx, { date, partySize: party, ignore, holdKey })
   return slots.filter((s) => s.free && Date.parse(s.at) >= earliest).map(({ time, at }) => ({ time, at }))
+}
+
+export async function onlineCalendar(
+  ctx: PublicCtx,
+  branchId: string,
+  query: QueryOf<typeof reservationsApi.onlineDays>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  const ignore = query.token ? (await byLink(ctx, query.token)).id : undefined
+  return inBranch(ctx, companyId, branchId, (c) => onlineDays(c, query.partySize, ignore))
+}
+
+export async function onlinePlan(
+  ctx: PublicCtx,
+  branchId: string,
+  query: QueryOf<typeof reservationsApi.onlinePlan>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  const ignore = query.token ? (await byLink(ctx, query.token)).id : undefined
+  return inBranch(ctx, companyId, branchId, (c) => guestPlan(c, { ...query, ignore }))
+}
+
+export async function onlineHold(
+  ctx: PublicCtx,
+  branchId: string,
+  input: BodyOf<typeof reservationsApi.onlineHold>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  return inBranch(ctx, companyId, branchId, async (c) => {
+    await lockBook(c)
+    return holdTable(c, input)
+  })
 }
 
 export async function onlineTimes(
@@ -142,7 +183,7 @@ export async function onlineTimes(
 
 /** Cancelling now would cost the fee, so the booking may no longer be moved or shrunk away from it. */
 function feeIsDue(row: Row, now: Date): boolean {
-  const hours = termsOf(row)?.lateCancelHours
+  const hours = lateHours(row)
   return (
     row.noShowFeeFils > 0 &&
     hours !== undefined &&
@@ -150,8 +191,19 @@ function feeIsDue(row: Row, now: Date): boolean {
   )
 }
 
+/** What a cancellation at this moment would do with the money: the fee only counts once it is due. */
+function cancellation(row: Row, paid: number, now: Date) {
+  const kept = feeIsDue(row, now) ? Math.min(row.noShowFeeFils, paid) : 0
+  return { cancelKeptFils: kept, cancelBackFils: paid - kept }
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
+  const branch = await getBranch(ctx)
+  const floor = await getFloorPlan(ctx)
+  const mine = floor.tables.filter((t) => row.tableIds.includes(t.id))
+  const about = new Set([row.branchId, ...mine.flatMap((t) => [t.id, t.areaId])])
+  const over = row.status === 'cancelled' || row.status === 'no_show'
   const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
   return {
     branchId: row.branchId,
@@ -165,14 +217,35 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     depositPaidFils: paid,
     canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    ...(row.status === 'booked'
+      ? cancellation(row, paid, ctx.now)
+      : { cancelKeptFils: 0, cancelBackFils: 0 }),
+    canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
+    allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
-    lateCancelHours: row.noShowFeeFils > 0 ? (termsOf(row)?.lateCancelHours ?? null) : null,
+    lateCancelHours: row.noShowFeeFils > 0 ? (lateHours(row) ?? null) : null,
+    durationMinutes: row.durationMinutes,
+    tableNames: over ? [] : mine.map((t) => t.name),
+    minSpendFils: Number(row.minSpendFils),
+    payBy: row.status === 'booked' && paid < row.depositFils ? row.payBy : null,
+    venueNote: row.venueNote,
+    mapUrl: branch.address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${branch.name}, ${branch.address}`)}`
+      : null,
+    pictures: (await guestPictures(ctx)).filter((p) => about.has(p.subjectId)),
   }
 }
 
 /** Refuses a time the page did not offer, whatever the request says. */
-export async function mustBeOffered(ctx: Ctx, date: string, time: string, party: number, ignore?: string) {
-  const offered = await freeTimes(ctx, date, party, ignore)
+export async function mustBeOffered(
+  ctx: Ctx,
+  date: string,
+  time: string,
+  party: number,
+  ignore?: string,
+  holdKey?: string,
+) {
+  const offered = await freeTimes(ctx, date, party, ignore, holdKey)
   if (!offered.some((s) => s.time === time)) {
     throw conflict('no_table_free', 'No table is free for this party at this time')
   }
@@ -205,9 +278,9 @@ export async function onlineBook(
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, healthConsent, ...details } = input
-    if (details.allergies.length > 0 && !healthConsent) {
-      throw invalid('health_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    const { requestKey, tableId, holdKey, confirmedAge, email, allergyConsent, ...details } = input
+    if (details.allergies.length > 0 && !allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
     }
     const before = await c.tx
       .selectFrom('reservations.reservation')
@@ -217,14 +290,32 @@ export async function onlineBook(
       .executeTakeFirst()
     if (before) return { token: token(before), booking: await guestView(c, before) }
 
-    await mustBeOffered(c, input.date, input.time, input.partySize)
+    await mustBeOffered(c, input.date, input.time, input.partySize, undefined, holdKey)
+    const picked = tableId ? await pickTables(c, { ...input, tableId }) : null
+    const rules = await loadRules(c)
+    ageNeeded(picked ? picked.table.ageAsk : (await planAt(c, { ...input })).door, confirmedAge)
     // One number however it is written, or "+971 50..." and "050..." would each have a limit of their own.
     const phone = normalisePhone(input.phone) ?? input.phone
     await limitPerPhone(c, phone, 'web')
     const made = await book(
       c,
-      { ...details, phone, source: 'web', highChairs: 0, seating: 'any', smoking: false },
-      { requestKey },
+      {
+        ...details,
+        phone,
+        source: 'web',
+        highChairs: 0,
+        seating: 'any',
+        smoking: false,
+        ...(picked ? { tableIds: picked.tableIds } : {}),
+      },
+      {
+        requestKey,
+        holdKey,
+        chosenByGuest: picked !== null,
+        ageConfirmed: confirmedAge,
+        payWithinMinutes: rules.holdMinutes,
+        email,
+      },
     )
     if (details.allergies.length > 0) {
       await c.audit('reservations.health_consent', {
@@ -233,6 +324,7 @@ export async function onlineBook(
         details: { wording: CONSENT_WORDING.allergy[details.language] },
       })
     }
+    await releaseHold(c, holdKey)
     const row = await getRow(c, made.id)
     return { token: token(row), booking: await guestView(c, row) }
   })
@@ -277,7 +369,13 @@ export async function mustBeChangeable(ctx: Ctx, row: Row) {
 export async function moveByGuest(
   ctx: Ctx,
   row: Row,
-  input: { date: string; time: string; partySize: number },
+  input: {
+    date: string
+    time: string
+    partySize: number
+    tableId?: string | undefined
+    confirmedAge?: number | undefined
+  },
 ): Promise<void> {
   await mustBeChangeable(ctx, row)
   const rules = await loadRules(ctx)
@@ -285,12 +383,37 @@ export async function moveByGuest(
     row.businessDay === input.date &&
     Date.parse(row.startsAt) === instant(input.date, minutesOnDay(rules, input.date, input.time)) &&
     slotsOn(rules, input.date).some((s) => s.time === input.time)
-  if (sameTime && row.partySize === input.partySize) return
+  const samePick = !input.tableId || row.tableIds.includes(input.tableId)
+  if (sameTime && row.partySize === input.partySize && samePick) return
   if (feeIsDue(row, ctx.now)) {
     throw conflict('too_late_online', 'This booking can no longer be changed here. Please call us')
   }
   await mustBeOffered(ctx, input.date, input.time, input.partySize, row.id)
-  await change(ctx, row.id, input)
+  const { tableId, confirmedAge, ...when } = input
+  if (!tableId) {
+    await change(ctx, row.id, when)
+  } else {
+    const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
+    ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
+    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
+  }
+  await payForMove(ctx, row, rules.holdMinutes)
+}
+
+/** A move that asks for more in advance keeps the table only while it is paid, as a new booking does. */
+async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<void> {
+  const after = await getRow(ctx, before.id)
+  const paid = (await bookingMoney(ctx, [after.id])).get(after.id) ?? 0
+  const owed = paid < Number(after.depositFils)
+  // Nothing is left to pay: no deadline may take the table away.
+  let payBy: string | null = owed ? after.payBy : null
+  const asksMore = Number(after.depositFils) > Number(before.depositFils)
+  if (owed && !payBy && asksMore && after.spendTerms && (await takesOnline(ctx))) {
+    payBy = new Date(ctx.now.getTime() + holdMinutes * 60_000).toISOString()
+  }
+  if (payBy === after.payBy) return
+  await ctx.tx.updateTable('reservations.reservation').set({ payBy }).where('id', '=', after.id).execute()
+  await ctx.live('reservations', { id: after.id })
 }
 
 export async function myChange(
@@ -301,6 +424,61 @@ export async function myChange(
   return onMine(ctx, token, async (c, row) => {
     await moveByGuest(c, row, input)
     return guestView(c, await getRow(c, row.id))
+  })
+}
+
+const STILL_COMING = ['booked', 'arrived', 'seated']
+
+/**
+ * An allergy can be put right for as long as the party is expected or here, however close the time is: it is a matter
+ * of safety, not of the booking's terms. The staff hear of it at once.
+ */
+export async function myAllergies(
+  ctx: PublicCtx,
+  token: string,
+  input: BodyOf<typeof reservationsApi.myAllergies>,
+) {
+  return onMine(ctx, token, async (c, row) => {
+    if (!STILL_COMING.includes(row.status)) throw conflict('reservation_over', 'This reservation is over')
+    const allergies = [...new Set(input.allergies)]
+    if (allergies.length > 0 && !input.allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
+    if ([...allergies].sort().join() !== [...row.allergies].sort().join()) {
+      await change(c, row.id, { allergies })
+      await c.notify({
+        kind: 'reservations.allergy_changed',
+        severity: 'warning',
+        permission: 'reservations.manage',
+        params: { name: row.name, at: row.startsAt },
+        link: `/host?date=${row.businessDay}`,
+        dedupeKey: `reservations.allergy:${row.id}:${c.now.getTime()}`,
+      })
+    }
+    return guestView(c, await getRow(c, row.id))
+  })
+}
+
+export async function myOrderAhead(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, (c, row) => orderAheadView(c, row))
+}
+
+export async function myOrderSend(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderSend>,
+) {
+  return onMine(ctx, link, (c, row) => sendAhead(c, row, input, `/book/manage/${link}`))
+}
+
+export async function myOrderTime(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderTime>,
+) {
+  return onMine(ctx, link, async (c, row) => {
+    await retimeAhead(c, row, input.readyAt)
+    return orderAheadView(c, await getRow(c, row.id))
   })
 }
 

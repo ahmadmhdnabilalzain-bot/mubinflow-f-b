@@ -1,14 +1,19 @@
-import { floorApi, type Placement, type PlanTable } from '@mubinflow/contracts'
-import { LayoutGrid, Pencil, Plus, Printer } from 'lucide-react'
-import { useState } from 'react'
+import { floorApi, type RoomElement } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { LayoutGrid, Pencil, Plus, Printer, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useSession } from '@/entities/session'
 import { AreaDialog } from '@/features/floor/area-dialog'
+import { PicturesPanel } from '@/features/floor/pictures-panel'
 import { QuickSetup, QuickSetupDialog } from '@/features/floor/quick-setup'
+import { ElementPanel, RoomPanel } from '@/features/floor/room-panel'
 import { TableEditor } from '@/features/floor/table-editor'
+import { useLayout } from '@/features/floor/use-layout'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
-import { Button, Card, PageHeader, QueryView, useErrorText, useToast } from '@/shared/ui'
+import { Button, Card, IconButton, PageHeader, QueryView, useErrorText, useToast } from '@/shared/ui'
 import { FloorPlan } from '@/widgets/floor-plan'
 
 export default function FloorPage() {
@@ -64,36 +69,9 @@ type Data = NonNullable<ReturnType<typeof useApi<typeof floorApi.getPlan>>['data
 function Plan({ areas, tables }: Data) {
   const t = useT('floor')
   const localName = useLocalName()
-  const toast = useToast()
-  const errorText = useErrorText('floor')
   const [areaId, setAreaId] = useState(areas[0]?.id ?? '')
-  const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<'new' | 'this' | null>(null)
-  // What was just dragged stays where it was put until the server has it.
-  const [placed, setPlaced] = useState<Record<string, Placement>>({})
   const area = areas.find((a) => a.id === areaId) ?? areas[0]
-  const shown: PlanTable[] = tables
-    .filter((x) => x.areaId === area?.id)
-    .map((x) => ({ ...x, ...placed[x.id] }))
-  const chosen = shown.find((x) => x.id === selected)
-  const save = useAction(floorApi.saveLayout, { refreshes: [floorApi.getPlan] })
-  const add = useAction(floorApi.addTable, {
-    refreshes: [floorApi.getPlan, floorApi.listTables],
-    onDone: (table) => setSelected(table.id),
-  })
-  const place = (id: string, { x, y, width, height, rotation, shape }: Placement) => {
-    const next = { x, y, width, height, rotation, shape }
-    setPlaced((all) => ({ ...all, [id]: next }))
-    save.mutate(
-      { body: { tables: [{ id, ...next }] } },
-      {
-        onError: (error) => {
-          toast('error', errorText(error))
-          setPlaced(({ [id]: _, ...rest }) => rest)
-        },
-      },
-    )
-  }
   if (!area) return null
   return (
     <div className="grid gap-4">
@@ -103,10 +81,7 @@ function Plan({ areas, tables }: Data) {
             key={a.id}
             type="button"
             aria-pressed={a.id === area.id}
-            onClick={() => {
-              setAreaId(a.id)
-              setSelected(null)
-            }}
+            onClick={() => setAreaId(a.id)}
             className={cx(
               'min-h-11 rounded-full border px-4 font-medium',
               a.id === area.id
@@ -132,52 +107,7 @@ function Plan({ areas, tables }: Data) {
           {t('area.edit')}
         </Button>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-        <div className="grid min-w-0 gap-2">
-          <FloorPlan
-            label={t('plan_of', { name: localName(area) })}
-            tables={shown}
-            selectedIds={selected ? [selected] : []}
-            onSelect={(x) => setSelected(x.id)}
-            onEdit={place}
-            handleLabels={{ resize: t('table.resize'), rotate: t('table.rotate') }}
-            decorate={(x) => ({ badge: t('seats_short', { count: x.seats }) })}
-          />
-          <p className="text-sm text-ink-soft">{t('plan_help')}</p>
-          <div>
-            <Button
-              variant="secondary"
-              busy={add.isPending}
-              icon={<Plus className="size-4" aria-hidden />}
-              onClick={() =>
-                add.mutate({
-                  body: {
-                    areaId: area.id,
-                    kind: shown.at(-1)?.kind ?? 'table',
-                    seats: shown.at(-1)?.seats ?? 4,
-                  },
-                })
-              }
-            >
-              {t('table.add')}
-            </Button>
-          </div>
-        </div>
-        {chosen ? (
-          <TableEditor
-            key={chosen.id}
-            table={chosen}
-            tables={tables}
-            areas={areas}
-            onPlace={place}
-            onRemoved={() => setSelected(null)}
-          />
-        ) : (
-          <p className="rounded-card border border-dashed border-line p-5 text-ink-soft">
-            {t('table.choose')}
-          </p>
-        )}
-      </div>
+      <AreaPlan key={area.id} area={area} areas={areas} tables={tables} />
       {editing && (
         <AreaDialog
           area={editing === 'this' ? area : null}
@@ -185,6 +115,183 @@ function Plan({ areas, tables }: Data) {
           onSaved={setAreaId}
         />
       )}
+    </div>
+  )
+}
+
+function AreaPlan({ area, areas, tables }: Data & { area: Data['areas'][number] }) {
+  const t = useT('floor')
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('floor')
+  const { branch } = useSession()
+  const [selected, setSelected] = useState<string | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const onError = useCallback((error: unknown) => toast('error', errorText(error)), [toast, errorText])
+  const layout = useLayout(
+    area,
+    tables.filter((x) => x.areaId === area.id),
+    onError,
+  )
+  const { room } = layout
+  const chosen = layout.tables.find((x) => x.id === selected)
+  const element = room.elements.find((x) => x.id === selected)
+  const add = useAction(floorApi.addTable, {
+    refreshes: [floorApi.getPlan, floorApi.listTables],
+    onDone: (table) => setSelected(table.id),
+  })
+
+  const putElement = (next: RoomElement) =>
+    layout.changeRoom({ ...room, elements: room.elements.map((e) => (e.id === next.id ? next : e)) })
+  const copy = (id: string) => {
+    const from = room.elements.find((e) => e.id === id)
+    if (!from) {
+      if (layout.tables.some((x) => x.id === id)) layout.copyTable(id, setSelected)
+      return
+    }
+    const made = { ...from, id: newId(), x: Math.min(5000, from.x + 40), y: Math.min(5000, from.y + 40) }
+    layout.changeRoom({ ...room, elements: [...room.elements, made] })
+    setSelected(made.id)
+  }
+  const removeThing = (id: string) => {
+    if (id === 'backdrop') layout.changeRoom({ ...room, backdrop: null })
+    else if (room.elements.some((e) => e.id === id)) {
+      layout.changeRoom({ ...room, elements: room.elements.filter((e) => e.id !== id) })
+    } else return
+    setSelected(null)
+  }
+
+  // Undo and redo work wherever the focus is, except in a field, which has its own.
+  useEffect(() => {
+    const keys = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return
+      if (event.target instanceof HTMLInputElement && event.target.type !== 'range') return
+      const key = event.key.toLowerCase()
+      if (key === 'z') event.shiftKey ? layout.redo() : layout.undo()
+      else if (key === 'y') layout.redo()
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  })
+
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
+      <div className="grid min-w-0 gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Undo2 className="size-4" aria-hidden />}
+            disabled={!layout.canUndo}
+            onClick={layout.undo}
+          >
+            {t('undo')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Redo2 className="size-4" aria-hidden />}
+            disabled={!layout.canRedo}
+            onClick={layout.redo}
+          >
+            {t('redo')}
+          </Button>
+          <IconButton label={t('zoom_out')} size="sm" onClick={() => setZoom((z) => Math.max(0.4, z - 0.2))}>
+            <ZoomOut className="size-4" aria-hidden />
+          </IconButton>
+          <IconButton label={t('zoom_in')} size="sm" onClick={() => setZoom((z) => Math.min(2, z + 0.2))}>
+            <ZoomIn className="size-4" aria-hidden />
+          </IconButton>
+        </div>
+        <FloorPlan
+          label={t('plan_of', { name: localName(area) })}
+          tables={layout.tables}
+          room={room}
+          zoom={zoom}
+          showBackdrop
+          selectedIds={selected ? [selected] : []}
+          onSelect={(x) => setSelected(x.id)}
+          onSelectThing={setSelected}
+          onEdit={{
+            table: layout.changeTable,
+            element: putElement,
+            backdrop: (backdrop) => layout.changeRoom({ ...room, backdrop }),
+            remove: removeThing,
+            copy,
+          }}
+          elementLabel={(e) => (e.id === 'backdrop' ? t('room.drawing') : t(`element.${e.kind}`))}
+          handleLabels={{ resize: t('table.resize'), rotate: t('table.rotate') }}
+          decorate={(x) => ({ badge: t('seats_short', { count: x.seats }) })}
+        />
+        <p className="text-sm text-ink-soft">{t('plan_help')}</p>
+        <div>
+          <Button
+            variant="secondary"
+            busy={add.isPending}
+            icon={<Plus className="size-4" aria-hidden />}
+            onClick={() =>
+              add.mutate({
+                body: {
+                  areaId: area.id,
+                  kind: layout.tables.at(-1)?.kind ?? 'table',
+                  seats: layout.tables.at(-1)?.seats ?? 4,
+                },
+              })
+            }
+          >
+            {t('table.add')}
+          </Button>
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4">
+        {chosen ? (
+          <TableEditor
+            key={chosen.id}
+            table={chosen}
+            tables={tables}
+            areas={areas}
+            onPlace={layout.changeTable}
+            onCopy={() => copy(chosen.id)}
+            onRemoved={() => setSelected(null)}
+          />
+        ) : element ? (
+          <ElementPanel
+            element={element}
+            onTurn={(by) => putElement({ ...element, rotation: (element.rotation + by + 360) % 360 })}
+            onCopy={() => copy(element.id)}
+            onRemove={() => removeThing(element.id)}
+          />
+        ) : (
+          <p className="rounded-card border border-dashed border-line p-5 text-ink-soft">
+            {t('table.choose')}
+          </p>
+        )}
+        {chosen && (
+          <PicturesPanel
+            key={`pictures-${chosen.id}`}
+            title={t('picture.of_table', { name: chosen.name })}
+            subject="table"
+            subjectId={chosen.id}
+            branchId={branch.id}
+          />
+        )}
+        <PicturesPanel
+          title={t('picture.of_area', { name: localName(area) })}
+          subject="area"
+          subjectId={area.id}
+          branchId={branch.id}
+        />
+        <PicturesPanel title={t('picture.of_venue')} subject="venue" branchId={branch.id} />
+        <RoomPanel
+          room={room}
+          venues={branch.venueTypes}
+          outdoor={area.outdoor}
+          onChange={layout.changeRoom}
+          onSelect={setSelected}
+        />
+      </div>
     </div>
   )
 }

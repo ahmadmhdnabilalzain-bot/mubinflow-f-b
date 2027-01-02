@@ -24,6 +24,7 @@ import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 setDoNotCallCheck(isOnDoNotCall)
 
 /** The only file other modules may import from inbox. */
+export { checkWhatsApp, type WhatsAppCheck } from './application/check.ts'
 export { deliverOutbox } from './application/delivery.ts'
 export {
   canAlertStaff,
@@ -39,6 +40,8 @@ export {
   sendSupplierMessage,
   sendTrackingLink,
 } from './application/outbox.ts'
+export { lastMessageSent } from './application/proof.ts'
+export { listAccounts, listLines, removeAccount, removeLine } from './application/settings.ts'
 
 addHealthCheck(messageHealth)
 
@@ -56,3 +59,5 @@ export const inboxModule: AppModule = {
     return startDelivery(services)
   },
 }
+// For the connections page: which text message companies can be chosen.
+export { smsCompanies } from './infrastructure/sms/registry.ts'

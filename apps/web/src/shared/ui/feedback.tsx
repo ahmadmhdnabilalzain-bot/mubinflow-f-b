@@ -39,12 +39,17 @@ export const useToast = () => useContext(ToastContext)
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const { lang } = useI18n()
+  const t = useT('common')
   const show = useCallback((kind: ToastItem['kind'], text: string) => {
     setItems((all) => [...all.slice(-2), { id: Date.now() + Math.random(), kind, text }])
   }, [])
   return (
     <ToastContext.Provider value={show}>
-      <Radix.Provider swipeDirection={lang === 'ar' ? 'left' : 'right'} duration={4500}>
+      <Radix.Provider
+        label={t('notification')}
+        swipeDirection={lang === 'ar' ? 'left' : 'right'}
+        duration={4500}
+      >
         {children}
         {items.map((item) => (
           <Radix.Root
@@ -64,7 +69,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <Radix.Description>{item.text}</Radix.Description>
           </Radix.Root>
         ))}
-        <Radix.Viewport className="fixed bottom-4 end-4 z-[60] grid w-[min(24rem,calc(100vw-2rem))] gap-2" />
+        <Radix.Viewport
+          label={t('notifications')}
+          className="fixed bottom-4 end-4 z-[60] grid w-[min(24rem,calc(100vw-2rem))] gap-2"
+        />
       </Radix.Provider>
     </ToastContext.Provider>
   )

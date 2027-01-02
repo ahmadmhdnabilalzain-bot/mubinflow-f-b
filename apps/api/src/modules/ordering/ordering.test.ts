@@ -716,6 +716,29 @@ describe('orders from a guest’s phone', () => {
   })
 })
 
+describe('what is offered first', () => {
+  it('is what sells at this hour, once the venue switches it on', async () => {
+    const sell = async (itemId: string, qty: number) => {
+      const order = await open([])
+      await add(order.id, [item(itemId, qty)])
+    }
+    // Yesterday: many pizzas at lunch, coffees in the morning.
+    t.clock.set('2026-12-31T09:00:00Z')
+    await sell(menu.items.margherita, 90)
+    t.clock.set('2026-12-31T04:00:00Z')
+    await sell(menu.items.latte, 40)
+    t.clock.set('2027-01-01T04:20:00Z')
+    const popular = () => waiter.call(orderingApi.popularItems)
+    expect((await popular())[0]).toBe(menu.items.margherita)
+
+    const settings = await company.owner.call(orderingApi.settings)
+    await company.owner.call(orderingApi.saveSettings, { body: { ...settings, popularThisHour: true } })
+    // The morning's seller first, and the rest behind it.
+    expect((await popular()).slice(0, 2)).toEqual([menu.items.latte, menu.items.margherita])
+    await company.owner.call(orderingApi.saveSettings, { body: settings })
+  })
+})
+
 describe('alcohol by the law', () => {
   // Saved whole each time, so the owner's yes to guests ordering by themselves is said again.
   const rules = (body: object) =>

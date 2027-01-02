@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
@@ -62,6 +63,10 @@ export const AppInput = z.object({
   mode: AppMode,
   /** The app's own number for this outlet. */
   storeRef: OptionalText,
+  /** With mode "connected": which company's interface the orders come through. */
+  connector: z.string().max(40).nullish(),
+  /** What that company asks for. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   vatSeller: VatSeller,
   /** The app company, when the invoice is made out to it. */
   appCompany: z
@@ -85,6 +90,10 @@ export const DeliveryAppAccount = z.object({
   name: z.string(),
   mode: AppMode,
   storeRef: z.string().nullable(),
+  connector: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
   vatSeller: VatSeller,
   appCompany: z.object({ name: z.string(), trn: z.string(), address: z.string() }).nullable(),
   rules: AppRules,
@@ -452,10 +461,13 @@ export type Driver = z.infer<typeof Driver>
 export const DeliveryState = z.enum(['waiting', 'assigned', 'out', 'delivered', 'failed'])
 export type DeliveryState = z.infer<typeof DeliveryState>
 
-export const CourierProvider = z.enum(['practice'])
+/** 'practice', or a company of the courier registry. */
+export const CourierProvider = z.string().max(40)
 export type CourierProvider = z.infer<typeof CourierProvider>
 
 export const CourierAccountInput = z.object({
+  /** What the company asks for. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   name: z.string().trim().min(1).max(60),
   provider: CourierProvider,
   /** Called by itself when no driver of our own is free. */
@@ -464,6 +476,9 @@ export const CourierAccountInput = z.object({
 })
 export type CourierAccountInput = z.input<typeof CourierAccountInput>
 export const CourierAccount = z.object({
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
   id: Id,
   name: z.string(),
   provider: CourierProvider,
@@ -659,6 +674,7 @@ export const channelsApi = {
     ...view,
     response: z.object({
       apps: z.array(DeliveryAppAccount),
+      companies: z.array(ConnectorInfo),
       kinds: z.array(AppKind),
       testAllowed: z.boolean(),
     }),
@@ -940,6 +956,14 @@ export const channelsApi = {
       proofFileId: Id.nullish(),
     }),
     response: Ok,
+  }),
+  courierCompanies: endpoint({
+    method: 'GET',
+    path: '/channels/courier-companies',
+    summary: 'The courier companies that can be chosen, and what each asks for',
+    ...branch,
+    access: 'channels.manage',
+    response: z.array(ConnectorInfo),
   }),
   couriers: endpoint({
     method: 'GET',

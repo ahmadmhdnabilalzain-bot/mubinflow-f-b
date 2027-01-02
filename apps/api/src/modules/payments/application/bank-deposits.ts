@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
+import { anotherMay } from '../../identity/index.ts'
 
 export async function bankDeposits(ctx: Ctx, from: string, to: string): Promise<BankDeposit[]> {
   const rows = await ctx.tx
@@ -61,12 +62,17 @@ export async function confirmDeposit(
   await ctx.lock(`payments.deposit_slip:${id}`)
   const movement = await ctx.tx
     .selectFrom('payments.cashMovement')
-    .select('amountFils')
+    .select(['amountFils', 'staffId'])
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .where('kind', '=', 'bank_deposit')
     .executeTakeFirst()
   if (!movement) throw notFound('Deposit')
+  // Whoever carried the money does not also say it arrived, unless nobody else may.
+  const own = movement.staffId === ctx.actor.id ? movement.staffId : null
+  if (own && (await anotherMay(ctx, 'payments.settle', own))) {
+    throw conflict('second_person', 'Somebody else has to confirm money you took to the bank')
+  }
   // The slip shows an account number, so only those who see the money may open it.
   if (input.slipFileId) await protectFile(ctx, input.slipFileId, 'payments.view')
   const added = await ctx.tx

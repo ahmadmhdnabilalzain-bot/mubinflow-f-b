@@ -17,7 +17,8 @@ import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { itemIndex, marksOfItems } from '../../catalog/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
-import { bringAllergensUpToDate } from './allergens.ts'
+import { ofThisDish } from '../domain/set-allergens.ts'
+import { bringAllergensUpToDate, setDishAllergens } from './allergens.ts'
 import { assertIdChecked } from './id-check.ts'
 import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
@@ -142,7 +143,8 @@ export async function sendLines(
         rush: options.rush ?? false,
         prepMinutes: prep.length ? Math.max(...prep) : null,
         sentAt: now,
-        releaseAt: later,
+        // A dish that takes longer than the usual notice is started that much earlier.
+        releaseAt: later && earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0),
         firedAt: held ? null : now,
       })
       .execute()
@@ -256,6 +258,9 @@ export async function warnKitchen(ctx: Ctx, orderId: string): Promise<void> {
   if (fired.length === 0) return
   await announce(ctx, order, 'ordering.allergy_told', { orderId, ticketIds: fired.map((t) => t.id) })
 }
+
+const earlier = (at: string, minutes: number) =>
+  minutes > 0 ? new Date(Date.parse(at) - minutes * 60_000).toISOString() : at
 
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
 export async function releaseDueTickets(ctx: Ctx): Promise<void> {
@@ -541,6 +546,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     .select([
       't.id',
       't.ticketId',
+      't.lineId',
       't.name',
       't.nameAr',
       't.setName',
@@ -566,6 +572,10 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     .orderBy('t.position')
     .orderBy('t.cancelledAt', (o) => o.asc().nullsFirst())
     .execute()
+  const inSets = await setDishAllergens(
+    ctx,
+    lines.filter((l) => l.setName).map((l) => ({ ...l, id: l.lineId }) as unknown as LineRow),
+  )
   const stations = await listStations(ctx)
   const brandOf = await brandNames(ctx)
   const names = await tableNames(ctx)
@@ -679,9 +689,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           note: l.note,
           leaveOut: l.leaveOut,
           // What was confirmed, and what an allergy told since makes of this dish.
-          allergyConflicts: [
-            ...new Set([...l.allergyConflicts, ...l.allergens.filter((a) => known.includes(a as Allergen))]),
-          ] as TicketLine['allergyConflicts'],
+          allergyConflicts: warnedOn(l, known, inSets.get(l.lineId)),
           allergyConfirmedBy: l.allergyConfirmedBy,
           holds: holdsOf(l),
           ready: l.readyAt !== null,
@@ -865,4 +873,17 @@ export async function ticketIdsOfLines(ctx: Ctx, lineIds: readonly string[]): Pr
     .where('lineId', 'in', [...lineIds])
     .execute()
   return [...new Set(rows.map((r) => r.ticketId))].sort()
+}
+
+/** The allergies this dish on a ticket warns of. */
+function warnedOn(
+  line: { name: string; setName: string | null; allergyConflicts: string[]; allergens: string[] },
+  known: readonly Allergen[],
+  dishes: readonly { name: string; own: Allergen[]; others: Allergen[] }[] | undefined,
+): Allergen[] {
+  const warned = [
+    ...new Set([...line.allergyConflicts, ...line.allergens.filter((a) => known.includes(a as Allergen))]),
+  ] as Allergen[]
+  const dish = line.setName ? dishes?.find((d) => d.name === line.name) : undefined
+  return dish ? ofThisDish(warned, dish.own, dish.others) : warned
 }

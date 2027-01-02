@@ -32,6 +32,8 @@ import {
 } from '../application/intercompany.ts'
 import { reissueInvoice } from '../application/reissue.ts'
 import { saveTaxGroup, taxGroup } from '../application/scope.ts'
+import { vatHealth } from '../application/vat-health.ts'
+import { saveVatPeriod, vatPeriod } from '../application/vat-period.ts'
 import { fileVatReturn, listVatReturns, vatReturn } from '../application/vat-return.ts'
 
 /** Returns of the whole company are not for someone who may only see one branch. */
@@ -72,6 +74,18 @@ export function taxRoutes(implement: Implement): void {
     return addFreeSupply(ctx, body)
   })
 
+  implement(taxApi.vatPeriod, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return vatPeriod(ctx)
+  })
+  implement(taxApi.saveVatPeriod, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.file_returns')
+    return saveVatPeriod(ctx, body)
+  })
+  implement(taxApi.vatHealth, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return vatHealth(ctx)
+  })
   implement(taxApi.vatReturn, (ctx, { query }) => {
     wholeCompany(ctx, 'tax.view')
     return vatReturn(ctx, query)

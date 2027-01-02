@@ -68,7 +68,7 @@ const SILENT_MS = 60_000
  * server, and a venue server about its cloud. A branch that runs in the cloud is never cut off.
  */
 export async function cutOff(ctx: Ctx): Promise<boolean> {
-  const venue = await followsCloud(ctx.services)
+  const venue = await followsCloud(ctx.services, ctx.tx)
   if (!venue) {
     const branch = await ctx.tx
       .selectFrom('identity.branch')

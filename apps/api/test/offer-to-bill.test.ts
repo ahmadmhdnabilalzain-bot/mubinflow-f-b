@@ -99,6 +99,55 @@ describe('offers reach the bill', () => {
     expect(row?.used).toBe(1)
   })
 
+  it('writes down who typed a code', async () => {
+    await offer({ name: 'Sorry', kind: 'coupon', buyItemIds: [], getItemIds: [], code: 'sorry100' })
+    const id = await open('T1')
+    await add(id, 1)
+    await waiter.call(orderingApi.addCode, { params: { id }, body: { code: 'sorry100' } })
+    const [entry] = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.audit')
+        .select(['actorName', 'details'])
+        .where('action', '=', 'ordering.code_added')
+        .where('entityId', '=', id)
+        .execute(),
+    )
+    expect(entry).toMatchObject({ actorName: 'Sara', details: { code: 'SORRY100' } })
+  })
+
+  it('marks a printed bill as replaced when a code changes it, until a new one is printed', async () => {
+    await offer({
+      name: 'Late',
+      kind: 'coupon',
+      buyItemIds: [],
+      getItemIds: [],
+      code: 'late10',
+      percentOff: 1_000,
+    })
+    const id = await open('T1')
+    const check = (await add(id, 1)).checks[0]?.id ?? ''
+    await waiter.call(orderingApi.printBill, { params: { id: check } })
+    await waiter.call(orderingApi.addCode, { params: { id }, body: { code: 'late10' } })
+    expect((await get(id)).changedAfterBill).toBe(true)
+    await waiter.call(orderingApi.printBill, { params: { id: check } })
+    expect((await get(id)).changedAfterBill).toBe(false)
+    const bill = await waiter.call(orderingApi.bill, { params: { id: check } })
+    expect(bill).toMatchObject({ copy: true, replaces: true })
+  })
+
+  it('gives the use of a capped offer back when the order is cancelled', async () => {
+    await offer({ name: 'Once a day', maxPerDay: 1 })
+    const first = await open('T2')
+    await add(first, 2)
+    await company.owner.call(orderingApi.cancelOrder, {
+      params: { id: first },
+      body: { reason: 'Guest left', made: false },
+    })
+    const second = await open('T3')
+    await add(second, 2)
+    expect(await taken(second)).toBeGreaterThan(0)
+  })
+
   it('takes a coupon typed on the order through to the tax invoice', async () => {
     await offer({
       name: 'Welcome',

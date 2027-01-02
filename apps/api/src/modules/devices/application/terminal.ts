@@ -1,6 +1,7 @@
 import type { BridgeResult } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { makerNamed } from '../infrastructure/makers.ts'
 import { rowsOfBranch } from './hardware.ts'
 import { type Doc, type JobRow, queue } from './jobs.ts'
 
@@ -19,7 +20,7 @@ const terminalFor = async (ctx: Ctx, tillId: string | null) => {
   // The test terminal approves cards nobody has read: never where real money is taken.
   const live = ctx.services.config.env === 'production'
   const terminals = (await rowsOfBranch(ctx)).filter(
-    (p) => p.kind === 'terminal' && !(live && p.provider === 'test'),
+    (p) => p.kind === 'terminal' && !(live && (p.provider === 'test' || p.testMode)),
   )
   return terminals.find((t) => tillId && t.tillId === tillId) ?? terminals.find((t) => t.tillId === null)
 }
@@ -51,8 +52,10 @@ async function announce(
   sale: JobRow,
   result: Exclude<TerminalPayment['state'], 'waiting'>,
   slip: string | null,
+  card?: BridgeResult['card'],
 ) {
   await ctx.emit('devices.terminal_answered', {
+    ...(card ? { card } : {}),
     attemptId: sale.refId as string,
     amountFils: sale.amountFils ?? 0,
     result,
@@ -60,6 +63,22 @@ async function announce(
     tillId: (sale.doc as Doc | null)?.tillId ?? null,
   })
   await ctx.live('printing', { id: sale.id })
+}
+
+/**
+ * A sale whose answer was lost is asked about at once, by itself, where the machine can be asked. Once: after that
+ * a person asks, or says what the machine shows.
+ */
+async function askOnce(ctx: Ctx, sale: JobRow): Promise<void> {
+  const machine = (await rowsOfBranch(ctx)).find((p) => p.id === sale.peripheralId)
+  if (!machine?.provider || !makerNamed(machine.provider)?.can.inquiry) return
+  await queue(ctx, {
+    peripheralId: machine.id,
+    kind: 'terminal_inquiry',
+    title: sale.title,
+    sourceKey: `inquiry:${sale.refId}`,
+    refId: sale.refId as string,
+  })
 }
 
 /**
@@ -193,9 +212,10 @@ export async function answered(ctx: Ctx, job: JobRow, result: BridgeResult): Pro
       .where('id', '=', sale.id)
       .returningAll()
       .executeTakeFirstOrThrow()
-    await announce(ctx, updated, said, updated.slip)
+    await announce(ctx, updated, said, updated.slip, result.card)
   } else if (job.kind === 'terminal_sale' && job.state === 'sending') {
     await announce(ctx, sale, 'unsure', null)
+    await askOnce(ctx, sale)
   }
 }
 
@@ -211,7 +231,11 @@ export async function giveUpSilent(ctx: Ctx): Promise<void> {
     .where('queuedAt', '<', before(TERMINAL_SILENT_SECONDS))
     .returningAll()
     .execute()
-  for (const job of silent) if (job.kind === 'terminal_sale') await announce(ctx, job, 'unsure', null)
+  for (const job of silent) {
+    if (job.kind !== 'terminal_sale') continue
+    await announce(ctx, job, 'unsure', null)
+    await askOnce(ctx, job)
+  }
   await ctx.tx
     .updateTable('devices.job')
     .set({ state: 'failed', error: 'no_answer', finishedAt: ctx.now.toISOString() })

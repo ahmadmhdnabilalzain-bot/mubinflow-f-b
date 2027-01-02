@@ -4,6 +4,23 @@ import { computeTax } from '@mubinflow/core'
 /** Whether VAT comes on top of the menu prices, or is inside them already. */
 export const vatIsAdded = (priceBasis: GuestCharges['priceBasis']): boolean => priceBasis === 'exclusive'
 
+/** What is said under the basket before ordering: each charge with its rate. */
+export function notices(charges: GuestCharges) {
+  const rate = (
+    key: 'charge.service_added' | 'charge.municipality_added' | 'charge.vat_added' | 'charge.vat_included',
+    bp: number,
+  ) => (bp > 0 ? [[key, { percent: bp / 100 }] as const] : [])
+  return [
+    ...rate('charge.service_added', charges.serviceChargeBp),
+    ...rate('charge.municipality_added', charges.municipalityFeeBp),
+    ...rate(vatIsAdded(charges.priceBasis) ? 'charge.vat_added' : 'charge.vat_included', charges.vatBp),
+  ]
+}
+
+/** What was given on top of the bill, across its payments. */
+export const tipFils = (payments: readonly { tipFils: number }[]): number =>
+  payments.reduce((sum, p) => sum + p.tipFils, 0)
+
 export interface CartLine {
   amountFils: number
   noVat: boolean

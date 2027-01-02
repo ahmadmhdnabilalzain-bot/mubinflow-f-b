@@ -5,12 +5,16 @@ import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFil
 import { announcementsApi } from './announcements.ts'
 import { importApi } from './import.ts'
 import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
+import { lessonsApi } from './lessons.ts'
+import { notesApi } from './notes.ts'
 import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
 export * from './import.ts'
 export * from './jobs.ts'
+export * from './lessons.ts'
+export * from './notes.ts'
 export * from './suggest.ts'
 export * from './training.ts'
 
@@ -234,6 +238,19 @@ export const Need = z.object({
 })
 export type Need = z.infer<typeof Need>
 
+/** What carrying a swap out would change. */
+export const SwapCheck = z.object({
+  warnings: z.array(RotaWarning),
+  /** Some warning is more than overtime, so approving needs the manager to say so. */
+  needsAccept: z.boolean(),
+  overtimeMinutes: z.int(),
+  /** The shortest rest between this shift and the taker's other shifts around it. */
+  restMinutes: z.int().nullable(),
+  /** Only for people who may see labour cost. */
+  costChangeFils: z.int().nullable(),
+})
+export type SwapCheck = z.infer<typeof SwapCheck>
+
 export const Swap = z.object({
   id: Id,
   shiftId: Id,
@@ -244,6 +261,8 @@ export const Swap = z.object({
   /** Empty: anyone may take it. */
   toStaff: Person.nullable(),
   status: z.enum(['requested', 'accepted', 'approved', 'rejected', 'cancelled']),
+  /** Present while the swap is open and it is known who would take the shift. */
+  check: SwapCheck.optional(),
 })
 export type Swap = z.infer<typeof Swap>
 
@@ -772,8 +791,37 @@ const Range = z.object({ from: IsoDate, to: IsoDate })
 const Week = z.object({ week: IsoDate })
 const StaffId = z.object({ staffId: Id })
 
+export const MyTips = z.object({
+  month: z.string(),
+  shareBy: z.enum(['equal', 'hours', 'points']),
+  /** The part of the service charge that goes to the staff, in basis points. */
+  serviceShareBp: z.int(),
+  /** False: tips are handed out on the day and are not split here. */
+  tipsInPayroll: z.boolean(),
+  branches: z.array(
+    z.object({
+      branchId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      tipsFils: z.int(),
+      serviceChargeFils: z.int(),
+      serviceShareFils: z.int(),
+      /** How many share, and the hours of all of them together. */
+      people: z.int(),
+      totalMinutes: z.int(),
+      myMinutes: z.int(),
+      myPoints: z.int(),
+      myTipsFils: z.int(),
+      myServiceFils: z.int(),
+    }),
+  ),
+})
+export type MyTips = z.infer<typeof MyTips>
+
 export const peopleApi = {
   ...announcementsApi,
+  ...lessonsApi,
+  ...notesApi,
   ...trainingApi,
   ...importApi,
   ...suggestApi,
@@ -969,7 +1017,8 @@ export const peopleApi = {
     access: 'people.plan_rota',
     scope: 'branch',
     params: IdParams,
-    body: Decide,
+    /** acceptWarnings: the manager has read what the swap breaks and approves it all the same. */
+    body: Decide.extend({ acceptWarnings: z.boolean().optional() }),
     response: Ok,
   }),
 
@@ -1300,6 +1349,14 @@ export const peopleApi = {
     only: 'cloud',
     body: PayrollSettings,
     response: PayrollSettings,
+  }),
+  myTips: endpoint({
+    method: 'GET',
+    path: '/people/me/tips',
+    summary: 'This month’s tips and service charge, and my part so far',
+    access: 'people.self',
+    only: 'cloud',
+    response: MyTips,
   }),
   myPayslips: endpoint({
     method: 'GET',

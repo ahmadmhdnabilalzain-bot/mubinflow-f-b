@@ -7,6 +7,7 @@ import { followsCloud } from '../../../platform/responsibility.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
 import { rateOn, wageOf } from '../domain/pay.ts'
 import { rotaWarnings, shiftCost, shortHours } from '../domain/rota.ts'
+import { forbidden, swapEffect } from '../domain/swap.ts'
 import { datesBetween, weekStart } from '../domain/time.ts'
 import { isExpired, needsPersonInCharge } from '../domain/training.ts'
 import { type ShiftRow, toPerson, toShift } from '../infrastructure/mappers.ts'
@@ -76,17 +77,15 @@ async function swaps(
   })
 }
 
-export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
-  const branch = await getBranch(ctx)
-  const week = weekStart(anyDay)
-  const days = datesBetween(week, addDays(week, 6))
-  const end = days[6] as string
-  const everyone = await allStaff(ctx)
-  const staff = everyone.filter(
-    (s) => s.branchIds.includes(ctx.branch) && s.startDate <= end && (!s.endDate || s.endDate >= week),
+/** What the labour rules are checked against for one week of one branch. */
+async function weekFacts(ctx: Ctx, branch: Awaited<ReturnType<typeof getBranch>>, week: string) {
+  const end = addDays(week, 6)
+  const days = datesBetween(week, end)
+  const staff = (await allStaff(ctx)).filter(
+    (s) => s.branchIds.includes(branch.id) && s.startDate <= end && (!s.endDate || s.endDate >= week),
   )
-  const surrounding = await shiftsBetween(ctx, addDays(week, -20), end)
-  const here = surrounding.filter((s) => s.branchId === ctx.branch && s.day >= week)
+  // The days before show a missing rest day, the day after a short night, and three weeks' hours.
+  const surrounding = await shiftsBetween(ctx, addDays(week, -20), addDays(end, 1))
   const leave = await approvedLeave(ctx)
   const leaveDays = staff.flatMap((s) =>
     days.flatMap((day) => {
@@ -94,6 +93,97 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
       return found ? [{ staffId: s.id, day, kind: found.kind }] : []
     }),
   )
+  const cards = await ctx.tx
+    .selectFrom('people.document')
+    .select(['staffId', 'expiresOn'])
+    .where('kind', '=', 'health_card')
+    .where('removedAt', 'is', null)
+    .where('expiresOn', 'is not', null)
+    .orderBy('expiresOn')
+    .execute()
+  const cal = await calendar(ctx, addDays(week, -20), end)
+  const people = staff.map((s) => ({
+    id: s.id,
+    startDate: s.startDate,
+    endDate: s.endDate,
+    dailyHours: s.dailyHours,
+    birthDate: s.birthDate,
+    outdoor: s.outdoor,
+    job: s.job,
+    // The card that lasts longest is the one in force.
+    healthCardExpiresOn: cards.findLast((c) => c.staffId === s.id)?.expiresOn ?? null,
+    restDay: s.restDay,
+  }))
+  const context = {
+    rules: labourRules(week),
+    isRamadan: cal.isRamadan,
+    onLeave: (id: string, day: string) => leaveDays.some((l) => l.staffId === id && l.day === day),
+    alcoholBranch: branch.alcoholLicensed,
+    abuDhabi: branch.emirate === 'AUH',
+    holidays: new Set(cal.holidays.keys()),
+  }
+  return { week, days, end, staff, people, surrounding, leaveDays, cal, context }
+}
+
+/** Pay is not copied to venue servers, so there no cost is shown. */
+async function payRows(ctx: Ctx) {
+  const see = ctx.can('people.view_labour_cost') && !(await followsCloud(ctx.services, ctx.tx))
+  return { see, rows: see ? await ctx.tx.selectFrom('people.pay').selectAll().orderBy('id').execute() : [] }
+}
+
+/** What carrying out each swap would change, for those where it is known who takes the shift. */
+async function swapChecks(
+  ctx: Ctx,
+  branchId: string,
+  open: readonly Swap[],
+  taker?: string,
+): Promise<Swap[]> {
+  const branch = await getBranch(ctx, branchId)
+  const pay = await payRows(ctx)
+  const weeks = new Map<string, Awaited<ReturnType<typeof weekFacts>>>()
+  const out: Swap[] = []
+  for (const swap of open) {
+    const toId = swap.toStaff?.id ?? taker
+    const week = weekStart(swap.day)
+    const facts = weeks.get(week) ?? (await weekFacts(ctx, branch, week))
+    weeks.set(week, facts)
+    const shift = facts.surrounding.find((s) => s.id === swap.shiftId)
+    const from = facts.people.find((p) => p.id === swap.fromStaff.id)
+    const to = facts.people.find((p) => p.id === toId)
+    if (!shift || !from || !to) {
+      out.push(swap)
+      continue
+    }
+    const payOf = (id: string) => {
+      const rate = rateOn(
+        pay.rows.filter((p) => p.staffId === id),
+        swap.day,
+      )
+      const person = facts.staff.find((s) => s.id === id)
+      return rate && person ? { monthlyWageFils: wageOf(rate), weeklyHours: person.weeklyHours } : null
+    }
+    const check = swapEffect({
+      week,
+      shift: ruleShape(shift),
+      from,
+      to,
+      shifts: facts.surrounding.map(ruleShape),
+      context: facts.context,
+      ...(pay.see ? { pay: { from: payOf(from.id), to: payOf(to.id) } } : {}),
+    })
+    out.push({ ...swap, check })
+  }
+  return out
+}
+
+export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
+  const branch = await getBranch(ctx)
+  const week = weekStart(anyDay)
+  const days = datesBetween(week, addDays(week, 6))
+  const end = days[6] as string
+  const facts = await weekFacts(ctx, branch, week)
+  const { staff, surrounding, leaveDays, cal } = facts
+  const here = surrounding.filter((s) => s.branchId === ctx.branch && s.day >= week && s.day <= end)
   const inCharge = needsPersonInCharge(branch.emirate)
     ? await ctx.tx
         .selectFrom('people.document')
@@ -113,38 +203,11 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
     const planned = here.filter((s) => s.day === day && s.staffId)
     return certified.size > 0 && planned.length > 0 && !planned.some((s) => certified.has(s.staffId ?? ''))
   }
-  const cards = await ctx.tx
-    .selectFrom('people.document')
-    .select(['staffId', 'expiresOn'])
-    .where('kind', '=', 'health_card')
-    .where('removedAt', 'is', null)
-    .where('expiresOn', 'is not', null)
-    .orderBy('expiresOn')
-    .execute()
-  const cal = await calendar(ctx, addDays(week, -20), end)
   const warnings = rotaWarnings(
     week,
-    staff.map((s) => ({
-      id: s.id,
-      startDate: s.startDate,
-      endDate: s.endDate,
-      dailyHours: s.dailyHours,
-      birthDate: s.birthDate,
-      outdoor: s.outdoor,
-      job: s.job,
-      // The card that lasts longest is the one in force.
-      healthCardExpiresOn: cards.findLast((c) => c.staffId === s.id)?.expiresOn ?? null,
-      restDay: s.restDay,
-    })),
-    surrounding.map(ruleShape),
-    {
-      rules: labourRules(week),
-      isRamadan: cal.isRamadan,
-      onLeave: (id, day) => leaveDays.some((l) => l.staffId === id && l.day === day),
-      alcoholBranch: branch.alcoholLicensed,
-      abuDhabi: branch.emirate === 'AUH',
-      holidays: new Set(cal.holidays.keys()),
-    },
+    facts.people,
+    surrounding.filter((s) => s.day <= end).map(ruleShape),
+    facts.context,
   )
   const needs = await ctx.tx
     .selectFrom('people.need')
@@ -154,9 +217,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
     .orderBy('fromHour')
     .execute()
   const typedNeeds = needs.map((n) => ({ ...n, job: n.job as Job }))
-  // Pay is not copied to venue servers, so there the cost is not shown.
-  const seeCost = ctx.can('people.view_labour_cost') && !(await followsCloud(ctx.services, ctx.tx))
-  const pay = seeCost ? await ctx.tx.selectFrom('people.pay').selectAll().orderBy('id').execute() : []
+  const { see: seeCost, rows: pay } = await payRows(ctx)
   const sales = seeCost
     ? await ctx.tx
         .selectFrom('people.sale')
@@ -212,9 +273,13 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
     warnings,
     templates,
     needs: typedNeeds,
-    swaps: await swaps(
+    swaps: await swapChecks(
       ctx,
-      (s) => s.branchId === ctx.branch && (s.status === 'requested' || s.status === 'accepted'),
+      ctx.branch,
+      await swaps(
+        ctx,
+        (s) => s.branchId === ctx.branch && (s.status === 'requested' || s.status === 'accepted'),
+      ),
     ),
     labourTargetBp: (await payrollSettings(ctx)).labourTargetBp,
     unpublished: here.filter((s) => s.publishedAt === null).length,
@@ -447,15 +512,41 @@ export async function myRota(ctx: Ctx) {
       })),
     colleagues: colleagues.map(toPerson),
     mine: open.filter((s) => s.fromStaff.id === me.id && s.day >= today),
-    offered: open.filter(
-      (s) =>
-        s.status === 'requested' &&
-        s.fromStaff.id !== me.id &&
-        (!s.toStaff || s.toStaff.id === me.id) &&
-        offeredShifts.has(s.shiftId) &&
-        s.day >= today,
+    offered: await ownEffect(
+      ctx,
+      me.id,
+      open.filter(
+        (s) =>
+          s.status === 'requested' &&
+          s.fromStaff.id !== me.id &&
+          (!s.toStaff || s.toStaff.id === me.id) &&
+          offeredShifts.has(s.shiftId) &&
+          s.day >= today,
+      ),
     ),
   }
+}
+
+async function ownEffect(ctx: Ctx, me: string, offered: readonly Swap[]): Promise<Swap[]> {
+  const out: Swap[] = []
+  for (const swap of offered) {
+    // Each offered shift may be in another of the person's branches.
+    const { branchId } = await ctx.tx
+      .selectFrom('people.shift')
+      .select('branchId')
+      .where('id', '=', swap.shiftId)
+      .executeTakeFirstOrThrow()
+    const [checked = swap] = await swapChecks(ctx, branchId, [swap], me)
+    const check = checked.check && {
+      ...checked.check,
+      // What concerns the colleague who gives the shift away is theirs and the manager's.
+      warnings: checked.check.warnings.filter((w) => w.staffId === me),
+      needsAccept: forbidden(checked.check.warnings.filter((w) => w.staffId === me)).length > 0,
+      costChangeFils: null,
+    }
+    out.push(check ? { ...checked, check } : checked)
+  }
+  return out
 }
 
 export async function requestSwap(ctx: Ctx, input: BodyOf<typeof peopleApi.requestSwap>) {
@@ -539,7 +630,7 @@ export async function answerSwap(ctx: Ctx, id: string, answer: 'accept' | 'cance
   return { ok: true as const }
 }
 
-export async function decideSwap(ctx: Ctx, id: string, approve: boolean) {
+export async function decideSwap(ctx: Ctx, id: string, approve: boolean, acceptWarnings = false) {
   await lockRota(ctx, ctx.branch)
   const swap = await ctx.tx
     .selectFrom('people.swap')
@@ -559,6 +650,17 @@ export async function decideSwap(ctx: Ctx, id: string, approve: boolean) {
       .where('id', '=', swap.shiftId)
       .executeTakeFirst()
     if (held?.staffId !== swap.fromStaffId) throw conflict('swap_gone', 'This swap cannot be decided now')
+    // Checked again now: the rota may have changed since the manager looked.
+    const [checked] = await swapChecks(
+      ctx,
+      ctx.branch,
+      (await swaps(ctx, (s) => s.branchId === ctx.branch && s.status === 'accepted')).filter(
+        (s) => s.id === id,
+      ),
+    )
+    if (checked?.check?.needsAccept && !acceptWarnings) {
+      throw conflict('swap_breaks_rules', 'This swap breaks a labour rule. Read the warnings first')
+    }
   }
   await ctx.tx
     .updateTable('people.swap')

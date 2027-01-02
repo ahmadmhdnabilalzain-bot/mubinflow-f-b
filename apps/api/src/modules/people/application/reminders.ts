@@ -259,6 +259,31 @@ export async function noteAddedTip(ctx: Ctx, tip: EventPayload<'payments.capture
     .execute()
 }
 
+/**
+ * A tip given back to the guest is no longer the staff's: it comes out of the pool of the day it went back. Cash tips
+ * were never in the pool. A second delivery takes nothing more.
+ */
+export async function noteReturnedTip(ctx: Ctx, refund: EventPayload<'payments.refunded'>): Promise<void> {
+  if (!refund.tipFils || refund.method === 'cash') return
+  await ctx.tx
+    .insertInto('people.sale')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      sourceId: refund.refundId,
+      // Not an invoice of its own: sales are counted where the two ids are the same.
+      invoiceId: refund.referenceId,
+      userId: refund.staffId,
+      businessDay: refund.businessDay,
+      netFils: 0,
+      serviceChargeFils: 0,
+      tipFils: -refund.tipFils,
+    })
+    .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
+    .execute()
+}
+
 export async function noteCreditNote(ctx: Ctx, note: CreditNoteDocument): Promise<void> {
   const original = await ctx.tx
     .selectFrom('people.sale')

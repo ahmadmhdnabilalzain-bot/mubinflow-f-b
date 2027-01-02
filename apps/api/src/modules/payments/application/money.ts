@@ -1,9 +1,10 @@
 import type { PaymentMethod } from '@mubinflow/contracts'
-import { businessDay } from '@mubinflow/core'
+import { addDays, businessDay } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { applyPayment, checkForPayment, type PaymentOptions } from '../../ordering/index.ts'
+import type { CardSeen } from '../infrastructure/card.ts'
 import { matchDepositInvoice } from './deposit-invoices.ts'
 import { saveReceipt } from './receipts.ts'
 
@@ -21,6 +22,10 @@ export interface Money {
   pass?: boolean
   /** This is the tip from the slip of that card payment, added afterwards. */
   tipsPaymentId?: string
+  /** The payment link it was paid through. */
+  linkId?: string
+  /** The card as the company or the machine told it. */
+  card?: CardSeen | undefined
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -40,6 +45,23 @@ export interface Money {
 
 export const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
 
+const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
+
+/**
+ * The trading day money belongs to. Where nights run late, money taken after the closing hour into a shift still open
+ * from last night belongs to that night.
+ */
+async function nightOf(ctx: Ctx, shiftId: string | null): Promise<string> {
+  const day = await today(ctx)
+  if (!shiftId || !(await getBranch(ctx, ctx.branch)).venueTypes.some((v) => NIGHT_VENUES.has(v))) return day
+  const shift = await ctx.tx
+    .selectFrom('payments.shift')
+    .select('businessDay')
+    .where('id', '=', shiftId)
+    .executeTakeFirst()
+  return shift?.businessDay === addDays(day, -1) ? shift.businessDay : day
+}
+
 export const takenBy = (ctx: Ctx) =>
   ctx.actor.kind === 'user'
     ? { takenBy: ctx.actor.id, takenByName: ctx.actor.name }
@@ -48,23 +70,26 @@ export const takenBy = (ctx: Ctx) =>
 /** One thing happens to a check's money at a time: two tills, a double tap and a webhook all queue here. */
 export const lockCheckMoney = (ctx: Ctx, checkId: string) => ctx.lock(`payments.check:${checkId}`)
 
-/** How long an online page that nobody finished keeps others from paying the same money. */
-export const ONLINE_HOLD_MINUTES = 15
-
 /**
  * What is already being paid on a check and not yet known: a card the terminal has, a page a guest has open, money
  * that arrived and somebody must still look at. Nobody else may take that part.
  */
 export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string): Promise<number> {
-  const fresh = new Date(ctx.now.getTime() - ONLINE_HOLD_MINUTES * 60_000).toISOString()
   let query = ctx.tx
     .selectFrom('payments.attempt')
     .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
     .where('checkId', '=', checkId)
     .where('kind', '=', 'charge')
     .where('state', 'in', ['waiting', 'in_doubt'])
+    // A sale the card machine says never happened holds nothing of the bill, though a manager still has to see it.
+    .where((eb) => eb.or([eb('problem', 'is', null), eb('problem', '<>', 'machine_declined')]))
     .where((eb) =>
-      eb.or([eb('method', '<>', 'online'), eb('state', '=', 'in_doubt'), eb('startedAt', '>', fresh)]),
+      // An online page holds its money for as long as it can still be paid, not a minute less.
+      eb.or([
+        eb('method', '<>', 'online'),
+        eb('state', '=', 'in_doubt'),
+        eb('expiresAt', '>', ctx.now.toISOString()),
+      ]),
     )
   if (exceptId) query = query.where('id', '<>', exceptId)
   return (await query.executeTakeFirstOrThrow()).fils
@@ -83,7 +108,7 @@ export async function bookMoney(
   about: { orderId?: string | null; invoiceId?: string | null } = {},
 ): Promise<void> {
   const referenceId = money.checkId ?? money.referenceId ?? money.paymentId
-  const day = await today(ctx)
+  const day = await nightOf(ctx, money.shiftId)
   await ctx.tx
     .insertInto('payments.payment')
     .values({
@@ -114,6 +139,9 @@ export async function bookMoney(
       foreignFils: money.foreign?.fils ?? null,
       invoiceId: about.invoiceId ?? null,
       tipsPaymentId: money.tipsPaymentId ?? null,
+      linkId: money.linkId ?? null,
+      cardScheme: money.card?.scheme ?? null,
+      cardArea: money.card?.area ?? null,
     })
     .execute()
   await ctx.emit('payments.captured', {

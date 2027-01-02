@@ -26,6 +26,8 @@ export const PAYMENT_METHODS = [
   'house_account',
   'room_charge',
   'staff_meal',
+  /** Eaten or taken by the owners: money they took out. */
+  'owner',
   'bank_transfer',
   /** A prepaid pass: money taken when it was sold, used a visit at a time. */
   'pass',
@@ -357,6 +359,40 @@ export const VAT_BOXES = [
 export const VatBox = z.enum(VAT_BOXES)
 export type VatBox = z.infer<typeof VatBox>
 
+export const VatPeriodInput = z.object({
+  /** VAT is filed every one or three months. */
+  months: z.union([z.literal(1), z.literal(3)]),
+  /** A month in which a quarterly period starts, as the certificate shows. */
+  firstMonth: z.int().min(1).max(3),
+})
+export type VatPeriodInput = z.infer<typeof VatPeriodInput>
+export const VatPeriod = VatPeriodInput.extend({ from: IsoDate, to: IsoDate })
+export type VatPeriod = z.infer<typeof VatPeriod>
+
+export const VAT_FINDINGS = [
+  'return_due',
+  'supplier_without_trn',
+  'expense_without_paper',
+  'cash_over_limit',
+  'late_documents',
+  'einvoices_not_sent',
+] as const
+export const VatHealth = z.object({
+  /** Documents from this day on were looked at. */
+  from: IsoDate,
+  findings: z.array(
+    z.object({
+      code: z.enum(VAT_FINDINGS),
+      count: z.int(),
+      /** The VAT the finding is about, where it is about an amount. */
+      vatFils: z.int(),
+      /** return_due: the last day to file and pay. */
+      date: IsoDate.nullable(),
+    }),
+  ),
+})
+export type VatHealth = z.infer<typeof VatHealth>
+
 export const VatBoxRow = z.object({
   box: VatBox,
   amountFils: z.int(),
@@ -516,6 +552,7 @@ export type IntercompanyState = z.infer<typeof IntercompanyState>
 export const FeeStatement = z.object({
   month: z.string(),
   branchName: z.string(),
+  branchNameAr: z.string().nullable(),
   emirate: z.string(),
   /** Which rule the fee comes from, for the authority's name. */
   ruleKey: z.string().nullable(),
@@ -793,6 +830,32 @@ export const taxApi = {
     wholeCompany: true,
     body: FreeSupplyInput,
     response: FreeSupplyReport,
+  }),
+  vatPeriod: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/vat-period',
+    summary: 'How often VAT is filed, and the period now waiting',
+    access: 'tax.view',
+    response: VatPeriod,
+  }),
+  saveVatPeriod: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/vat-period',
+    summary: 'Set how often VAT is filed',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: VatPeriodInput,
+    response: VatPeriod,
+  }),
+  vatHealth: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/vat-health',
+    summary: 'What an auditor would ask about before the next return',
+    access: 'tax.view',
+    response: VatHealth,
   }),
   vatReturn: endpoint({
     only: 'cloud',

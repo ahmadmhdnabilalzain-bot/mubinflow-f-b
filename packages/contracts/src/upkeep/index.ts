@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IsoDateTime } from '../shared/fields.ts'
+import { Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 
 /** Public contract of the upkeep module: endpoints, schemas and types. */
 
@@ -99,7 +99,58 @@ export const Uptime = z.object({
 })
 export type Uptime = z.infer<typeof Uptime>
 
+/** The only things support may ask to press: neither touches money or records. */
+export const HelpKind = z.enum(['restart_screen', 'test_print'])
+export type HelpKind = z.infer<typeof HelpKind>
+
+export const HelpTarget = z.object({ kind: HelpKind, id: Id, name: z.string() })
+export type HelpTarget = z.infer<typeof HelpTarget>
+
+export const HelpRequest = z.object({
+  id: Id,
+  kind: HelpKind,
+  targetName: z.string(),
+  askedBy: z.string(),
+  askedAt: IsoDateTime,
+})
+export type HelpRequest = z.infer<typeof HelpRequest>
+
 export const upkeepApi = {
+  helpTargets: endpoint({
+    method: 'GET',
+    path: '/upkeep/help/targets',
+    summary: 'What support may ask to restart or to test',
+    access: 'upkeep.view',
+    scope: 'branch',
+    response: z.object({ asSupport: z.boolean(), targets: z.array(HelpTarget) }),
+  }),
+  askHelp: endpoint({
+    method: 'POST',
+    path: '/upkeep/help',
+    summary: 'Support asks the venue to allow one restart or test print',
+    access: 'upkeep.view',
+    scope: 'branch',
+    body: z.object({ kind: HelpKind, targetId: Id }),
+    response: Ok,
+  }),
+  pendingHelp: endpoint({
+    method: 'GET',
+    path: '/upkeep/help/pending',
+    summary: 'What support is asking this branch to allow now',
+    access: 'session',
+    scope: 'branch',
+    response: z.array(HelpRequest),
+  }),
+  answerHelp: endpoint({
+    method: 'POST',
+    path: '/upkeep/help/:id/answer',
+    summary: 'Somebody at the venue allows or refuses what support asks',
+    access: 'session',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ allow: z.boolean() }),
+    response: Ok,
+  }),
   uptime: endpoint({
     method: 'GET',
     path: '/upkeep/uptime',

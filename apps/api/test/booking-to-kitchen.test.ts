@@ -181,7 +181,7 @@ describe('an allergy noted on a booking', () => {
         phone: '0505554433',
         language: 'en',
         allergies: ['peanuts'],
-        healthConsent: true,
+        allergyConsent: true,
         requestKey: crypto.randomUUID(),
       },
     })

@@ -10,6 +10,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashSecret, verifySecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { permissionsOfUser } from '../../../platform/session.ts'
 import { clearFailures } from './guard.ts'
 import { endSessions } from './recovery.ts'
 
@@ -181,7 +182,24 @@ async function assertTellApart(ctx: Ctx, input: UserInput, before: User | null):
   if (same.includes(true)) throw conflict('pin_taken', 'Choose another PIN')
 }
 
-export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
+/**
+ * How far back somebody may look is decided by an owner: whoever is held to a limit must not lift it, for themselves
+ * or for an account they make.
+ */
+function reportDaysFor(ctx: Ctx, input: UserInput, before: User | null): UserInput {
+  if (ctx.actor.kind === 'system' || ctx.can('identity.manage_company')) return input
+  const own = (ctx.actor.data.reportDays as number | null | undefined) ?? null
+  const kept = before ? before.reportDays : own
+  // A new account takes the limit of whoever makes it; leaving the field out changes nothing.
+  if (input.reportDays === undefined) return before ? input : { ...input, reportDays: own }
+  if (input.reportDays !== kept && (before || input.reportDays !== null)) {
+    throw invalid('owner_only', 'Only an owner can change an owner')
+  }
+  return { ...input, reportDays: kept }
+}
+
+export async function createUser(ctx: Ctx, asked: UserInput): Promise<User> {
+  const input = reportDaysFor(ctx, asked, null)
   await check(ctx, input)
   await assertTellApart(ctx, input, null)
   const id = ctx.newId()
@@ -199,9 +217,10 @@ export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
   return getUser(ctx, id)
 }
 
-export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promise<User> {
-  await check(ctx, input)
+export async function updateUser(ctx: Ctx, id: string, asked: UserInput): Promise<User> {
+  await check(ctx, asked)
   const before = await getUser(ctx, id)
+  const input = reportDaysFor(ctx, asked, before)
   const wasOwner = before.roles.some((r) => r.builtinRole === 'owner')
   if (wasOwner && !ctx.can('identity.manage_company'))
     throw invalid('owner_only', 'Only an owner can change an owner')
@@ -331,4 +350,20 @@ export async function setOwnerSignIn(ctx: Ctx, input: { email: string; password:
     .where('id', '=', owner.userId)
     .execute()
   await ctx.audit('identity.user_updated', { entity: 'user', entityId: owner.userId })
+}
+
+/** Whether somebody else who still works here may do this in the branch. For work that wants a second person. */
+export async function anotherMay(ctx: Ctx, permission: Permission, userId: string): Promise<boolean> {
+  const others = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select('id')
+    .where('status', '=', 'active')
+    .where('deletedAt', 'is', null)
+    .where('id', '!=', userId)
+    .execute()
+  for (const { id } of others) {
+    const held = await permissionsOfUser(ctx.tx, id)
+    if (held.everywhere.has(permission) || held.byBranch.get(ctx.branch)?.has(permission)) return true
+  }
+  return false
 }

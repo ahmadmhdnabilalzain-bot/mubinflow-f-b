@@ -1,8 +1,9 @@
 import {
   type BuyIngredient,
   type PlasticWarning,
-  type PurchaseOrder,
   purchasingApi,
+  type ReceivingBoard,
+  type ReceivingOrder,
 } from '@mubinflow/contracts'
 import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
@@ -67,7 +68,7 @@ const blank = (): Line => ({
   free: '',
   consigned: false,
 })
-const fromOrder = (order: PurchaseOrder): Line[] =>
+const fromOrder = (order: ReceivingOrder): Line[] =>
   order.lines.flatMap((l) => {
     const left = Math.round(((l.packQty * l.packs) / 1_000 - l.receivedQty) / (l.packQty / 1_000))
     return left > 0
@@ -92,31 +93,29 @@ export default function ReceivePage() {
   const t = useT('purchasing')
   const supplierName = useSupplierName()
   const format = useFormat()
-  const orders = useApi(purchasingApi.orders, { live: ['purchasing'] })
-  const receipts = useApi(purchasingApi.receipts, { live: ['purchasing'] })
-  const [form, setForm] = useState<{ key: string; order: PurchaseOrder | null } | null>(null)
-  const open = orders.data?.filter((o) => ['approved', 'sent', 'partly_received'].includes(o.status)) ?? []
+  const board = useApi(purchasingApi.receiving, { live: ['purchasing'] })
+  const [form, setForm] = useState<{ key: string; order: ReceivingOrder | null } | null>(null)
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title={t('receive.title')} intro={t('receive.intro')} />
-      {form ? (
-        <Delivery key={form.key} order={form.order} onDone={() => setForm(null)} />
-      ) : (
-        <div className="grid gap-3">
-          {open.map((o) => (
-            <Button key={o.id} size="lg" onClick={() => setForm({ key: o.id, order: o })}>
-              {t('orders.heading', { number: o.number, supplier: supplierName(o) })}
-            </Button>
-          ))}
-          <Button size="lg" variant="secondary" onClick={() => setForm({ key: newId(), order: null })}>
-            {t('receive.without_order')}
-          </Button>
-          <QueryView query={receipts}>
-            {(list) =>
-              list.length === 0 ? null : (
+      <QueryView query={board}>
+        {(data) =>
+          form ? (
+            <Delivery key={form.key} board={data} order={form.order} onDone={() => setForm(null)} />
+          ) : (
+            <div className="grid gap-3">
+              {data.orders.map((o) => (
+                <Button key={o.id} size="lg" onClick={() => setForm({ key: o.id, order: o })}>
+                  {t('orders.heading', { number: o.number, supplier: supplierName(o) })}
+                </Button>
+              ))}
+              <Button size="lg" variant="secondary" onClick={() => setForm({ key: newId(), order: null })}>
+                {t('receive.without_order')}
+              </Button>
+              {data.receipts.length > 0 && (
                 <Card title={t('receive.earlier')}>
                   <ul className="grid gap-2">
-                    {list.slice(0, 20).map((r) => (
+                    {data.receipts.map((r) => (
                       <li
                         key={r.id}
                         className="flex flex-wrap justify-between gap-2 border-b border-line pb-2"
@@ -142,33 +141,39 @@ export default function ReceivePage() {
                           {r.lines.some((l) => l.consigned) && (
                             <Badge tone="info">{t('receive.on_consignment')}</Badge>
                           )}
-                          {!r.lines.every((l) => l.consigned) && (
+                          {data.prices && !r.lines.every((l) => l.consigned) && (
                             <Badge tone={r.billed ? 'good' : 'neutral'}>
                               {t(r.billed ? 'receive.billed' : 'receive.not_billed')}
                             </Badge>
                           )}
-                          <span className="num">{format.money(r.valueFils)}</span>
+                          {r.valueFils !== null && <span className="num">{format.money(r.valueFils)}</span>}
                         </span>
                       </li>
                     ))}
                   </ul>
                 </Card>
-              )
-            }
-          </QueryView>
-        </div>
-      )}
+              )}
+            </div>
+          )
+        }
+      </QueryView>
     </div>
   )
 }
 
-function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () => void }) {
+function Delivery({
+  board,
+  order,
+  onDone,
+}: {
+  board: ReceivingBoard
+  order: ReceivingOrder | null
+  onDone: () => void
+}) {
   const t = useT('purchasing')
   const name = useLocalName()
   const toast = useToast()
   const errorText = useErrorText('purchasing')
-  const suppliers = useApi(purchasingApi.suppliers)
-  const buy = useApi(purchasingApi.ingredients)
   const [supplierId, setSupplier] = useState(order?.supplierId ?? '')
   const [reference, setReference] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
@@ -176,7 +181,12 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
   const [licenceReason, setLicenceReason] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
   const save = useAction(purchasingApi.receive, {
-    refreshes: [purchasingApi.receipts, purchasingApi.orders, purchasingApi.suggestions],
+    refreshes: [
+      purchasingApi.receiving,
+      purchasingApi.receipts,
+      purchasingApi.orders,
+      purchasingApi.suggestions,
+    ],
     onDone: () => {
       toast('done', t('receive.done'))
       onDone()
@@ -197,7 +207,7 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         packName: l.packName,
         packQty: l.packQty,
         packs,
-        priceFils: l.priceFils ?? 0,
+        priceFils: board.prices ? (l.priceFils ?? 0) : null,
         batchCode: l.batchCode || null,
         expiresOn: l.expiresOn || null,
         temperatureTenthC: degrees === null || !Number.isFinite(degrees) ? null : Math.round(degrees * 10),
@@ -231,15 +241,21 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         disabled={order !== null}
         onChange={(e) => setSupplier(e.target.value)}
         placeholder={t('choose')}
-        options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: name(s) }))}
+        options={board.suppliers.map((s) => ({ value: s.id, label: name(s) }))}
       />
-      <LicenceWarning supplierId={supplierId} reason={licenceReason} onReason={setLicenceReason} />
+      <LicenceWarning
+        supplierId={supplierId}
+        reason={licenceReason}
+        onReason={setLicenceReason}
+        lapsedSuppliers={board.lapsedSuppliers}
+      />
       {lines.map((line) => (
         <DeliveryLine
           key={line.key}
           line={line}
-          ingredients={buy.data?.ingredients ?? []}
-          ban={buy.data?.banned.find((b) => b.ingredientId === line.ingredientId)}
+          ingredients={board.ingredients}
+          prices={board.prices}
+          ban={board.banned.find((b) => b.ingredientId === line.ingredientId)}
           fromOrder={line.orderLineId !== null}
           onChange={(change) => set(line.key, change)}
           onRemove={() => setLines(lines.filter((l) => l.key !== line.key))}
@@ -288,6 +304,7 @@ function DeliveryLine({
   line,
   ingredients,
   ban,
+  prices,
   fromOrder: ordered,
   onChange,
   onRemove,
@@ -295,6 +312,7 @@ function DeliveryLine({
   line: Line
   ingredients: BuyIngredient[]
   ban: PlasticWarning | undefined
+  prices: boolean
   fromOrder: boolean
   onChange: (change: Partial<Line>) => void
   onRemove: () => void
@@ -379,11 +397,13 @@ function DeliveryLine({
               options={packs.map((p) => ({ value: p.name, label: p.name }))}
             />
           </div>
-          <MoneyField
-            label={t('pack_price')}
-            value={line.priceFils}
-            onChange={(priceFils) => onChange({ priceFils })}
-          />
+          {prices && (
+            <MoneyField
+              label={t('pack_price')}
+              value={line.priceFils}
+              onChange={(priceFils) => onChange({ priceFils })}
+            />
+          )}
           <div className="grid grid-cols-2 gap-3">
             {cold && (
               <TextField

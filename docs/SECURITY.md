@@ -28,7 +28,7 @@ Weaknesses still open are described by their effect, without the way to use them
 | Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
 | Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
 | Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
-| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
+| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing. A payment company that signs nothing is asked about the payment instead |
 
 ## If something goes wrong
 
@@ -142,6 +142,31 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 47 | Putting a guest on a bill, who then earns on it, was not written down; on a shared cloud the support file held other companies' errors | Low | |
 | 48 | Staff could earn cashback as their own guest, and nobody was told of one guest on many bills of one person | Medium | `test/security/loyalty` |
 | 49 | Cashback could not be used, and a guest who had some could not be opened: its marker was refused as an id | Fault | `test/security/loyalty` |
+| 50 | A manager's yes given from their own screen could be spent on another action than the one asked about | High | `test/security/approvals` |
+| 51 | A manager of one Branch could approve an action of another Branch | High | `test/security/approvals` |
+| 52 | Someone whose view of past reports was limited could lift the limit on their own account | High | `test/security/approvals` |
+| 53 | The limit on past reports did not hold for reads that name the dates in the address itself | Medium | |
+| 54 | A hotel package's limit per bill counted again for every charge of the same bill | Medium | `segments/hotel` |
+| 55 | Looking up a buyer's details for a value sale was not written down | Low | |
+| 56 | A discount code typed on an order was not written down, and did not mark a bill changed after printing | Medium | `test/offer-to-bill` |
+| 57 | Cancelled and unpaid orders went on using up a capped offer, so anybody could empty a coupon | Medium | `test/offer-to-bill` |
+| 58 | A restore that failed half way could leave unpacked private files in the backup folder | Low | |
+| 59 | Renewing a subscription with another sale's payment number showed that card's code, also to a cashier | Critical | `payments/subscriptions` |
+| 60 | Pausing and resuming a pass lifted a card company's hold on it | High | `payments/subscriptions` |
+| 61 | A payment page the company cannot close was forgotten, and money paid on it later was never recorded | High | `payments/outsider` |
+| 62 | A venue server could put its own content on a payment page that the cloud shows | High | `payments/outsider` |
+| 63 | Knowing a payment's number was enough to be sent to the guest's private page | High | `payments/outsider` |
+| 64 | Anybody could make the server call a payment company, holding a database connection each time | High | `payments/outsider` |
+| 65 | With a card machine connected, a cashier could mark a card as paid that the machine had not approved | High | `payments/outsider` |
+| 66 | "Paid" without an amount was booked in full | Medium | `payments/outsider` |
+| 67 | Test keys on a live system let test cards close real bills | Medium | `payments/outsider` |
+| 68 | One company that did not answer could stop the check on all other payments of a branch | Medium | |
+| 69 | A key typed with a line break could reach the log, and a redirect was followed with keys | Low | `payments/outsider` |
+| 70 | A guest's move to a dearer or prepaid table started no deadline to pay, so the table stayed held unpaid | High | `reservations/layout-booking` |
+| 71 | Moving to a dearer table on an event night kept the cheaper table's minimum spend | High | `reservations/layout-booking` |
+| 72 | A card machine in its maker's test mode marked real bills paid on a live system | High | `test/security/devices` |
+| 73 | A few table holds for any day stopped everybody holding a table, and large parties held several times as much | Medium | `reservations/layout-booking` |
+| 74 | With no ceiling set by the seller, a new company could set its own limit on the seller's AI key | Medium | `platform/ai` |
 
 ## Open
 
@@ -171,6 +196,33 @@ Decisions for the owner, and work for other packages.
 - A scheduled report's file opens for anyone who may see reports and has its address, not only for who it was sent to.
 - A Branch that orders from a central kitchen shows its floor staff the transfer prices.
 
+- The words beside a request for approval (table, bill number) come from the asking screen; the amount, percentage and
+  reason shown under them come from the request itself, and the yes holds for that request only.
+- The limit on past reports covers the period of a report, not every list that pages back through old sales.
+- One person who may confirm bank deposits can also record the one they confirm.
+
+- A waiter may type a discount code also after the bill was printed. It is written down and marks the bill changed; no
+  manager is asked.
+- A hotel package's hours are checked against when the table was opened, not when each dish was ordered.
+
+- Pausing a pass late one day and resuming it the next gives that day back, so nightly pauses stretch the month. The
+  number of uses stays the same.
+
+**Paying online and at the table** (found in review, not yet corrected)
+- A bill can be paid on a guest's phone and at the till at nearly the same time. The second payment is shown to staff
+  as a doubt and has to be given back by hand.
+- Saying "declined" at the till frees the bill before the card machine has confirmed the cancel.
+- One card machine driver can say "declined" after a lost answer, when it does not know.
+- A bill's code from an earlier visit still shows that bill, without letting it be paid.
+- Holding a bill by opening payment pages is limited but possible; staff close the pages.
+- Most drivers do not compare our own reference in the company's answer. Two companies' test and message formats could
+  not be confirmed and need a real account: check them before relying on them.
+- With test keys a live system takes no guest's money, so a full trial payment can only be made outside production.
+
+- Made-up phone numbers can book out a night online, and a deposit asked by a deposit rule has no deadline to pay.
+- A table marked "by phone" can still be given to an online booking that did not choose a table.
+- A web booking counts against whoever owns the number given, which is not proven.
+
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the
   consent stays asked.
@@ -191,7 +243,7 @@ Decisions for the owner, and work for other packages.
 - A waiter can put a friend on a bill that has none, and the friend earns on it; four such bills in a day are reported
   to those who get alerts. Staff are recognised by their phone number only. Somebody who takes payments can spend a
   guest's cashback without proof from the guest.
-- A supplier's link does not expire. Keys of links opened before this fix may stand in old logs: make those links anew.
+- Keys of supplier links opened before the logs were cleaned may stand in old logs: make those links anew.
 - Taking over the work of a broken till does not disconnect that till: somebody does it under Devices.
 - A supplier still sees, as cancelled, an order that was cancelled before it was approved.
 

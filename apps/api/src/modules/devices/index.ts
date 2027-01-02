@@ -1,8 +1,10 @@
 import { addBundleSection, addHealthCheck } from '../../platform/health-checks.ts'
+import { addHelpAction } from '../../platform/help-actions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import { hardwareSection } from './application/bundle.ts'
 import { ringForReady } from './application/buzzers.ts'
 import { hardwareHealth } from './application/health.ts'
+import { restartHelp, testPrintHelp } from './application/help.ts'
 import {
   printAllergyWarning,
   printBagLabels,
@@ -14,9 +16,16 @@ import { giveUpSilent } from './application/terminal.ts'
 import { devicesRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from devices. */
-export { countPeripherals } from './application/hardware.ts'
-export { openDrawer, printReceipt, printReport, type ReceiptRequest } from './application/printing.ts'
+export { countPeripherals, hardware, removePeripheral } from './application/hardware.ts'
+export {
+  openDrawer,
+  printReceipt,
+  printReport,
+  type ReceiptRequest,
+  testPeripheral,
+} from './application/printing.ts'
 /** The only file other modules may import from devices. */
+export { lastApprovedSale } from './application/proof.ts'
 export { receiptAfterPayment } from './application/receipt-choice.ts'
 export {
   askTerminalPayment,
@@ -29,6 +38,8 @@ export {
 
 addHealthCheck(hardwareHealth)
 addBundleSection('hardware', hardwareSection)
+addHelpAction('restart_screen', restartHelp)
+addHelpAction('test_print', testPrintHelp)
 
 export const devicesModule: AppModule = {
   name: 'devices',

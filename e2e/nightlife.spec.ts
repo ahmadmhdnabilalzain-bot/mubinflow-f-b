@@ -172,6 +172,17 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expect(page).toHaveURL(/\/pos\/order\//)
   await expect(page.getByRole('meter')).toBeVisible()
   await expect(page.getByText(/AED\s1,000\.00\sto\sgo/)).toBeVisible()
+  // Where the money is taken, what is missing is said, and letting it go asks why.
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: page.url().split('/pos/order/')[1] ?? '' },
+    branchId,
+  })
+  await page.goto(`/pos/pay/${order.checks[0]?.id}`)
+  await expect(page.getByRole('alert')).toContainText(/AED\s1,000\.00 below the minimum/)
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Let it go' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Let the minimum go' })).toBeDisabled()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await page.goto('/pos/vip')
   await expect(page.locator('[data-table="T1"]')).toContainText(/Khalid/)
   await page.locator('[data-table="T1"]').click()

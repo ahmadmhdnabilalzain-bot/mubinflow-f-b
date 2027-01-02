@@ -1,8 +1,99 @@
 # Installing and keeping a venue's own server healthy
 
+## Fifth round: take-over by PIN, support's two buttons, hosting, phones, fridge alarm
+
+| Asked | State |
+| --- | --- |
+| Take-over of a till | Done: the PIN of somebody who takes money, a question naming the device signed out, a notice to managers (who, when, which device); a second take-over within ten minutes needs a manager (`ordering/take-over.test.ts`) |
+| Support "restart" and "test print" | Done: only support asks, only inside an allowed window, the venue's screen asks again, both logs written, five minutes to answer (`operator/support.test.ts`, `upkeep/two-servers.test.ts`) |
+| Handheld journey in CI | Written: job `handheld`, its own, browsers cached. **Never run in CI** (no pull request). 41 s on this machine without the download |
+| 7.24.12 hosting in the UAE | Ready, nothing created: `docs/HOSTING.md`, `deploy/hosting/`, `deploy/box/ship.ts` |
+| Safari and phone faults | Three corrected (below). Looks left to the visuals work |
+| E20 fridge alarm with money | Done from typed readings: `/stock/cold`, a notice with the amount |
+
+**What was tried for hosting, on one Linux machine with Docker.** Updating under about 75 requests a second: 2,154,
+8,244 (a version that does not start) and 1,818 requests, none failed. A deleted machine rebuilt from the bucket, with
+the account and the stored file back. The signature and multipart upload against a real S3 server (SeaweedFS).
+**Not tried:** any cloud, real sales during an update, AWS or a UAE provider's storage.
+
+**Faults found on phones**
+- On an iPhone the list of what a counter sale was charging was 0 px tall (375 × 553) or 13 px (390 × 664). It is now
+  under the menu, with total and payment pinned. `e2e/handheld.spec.ts` fails on the old page.
+- `viewport-fit=cover` with nothing padding for it: added to an iPhone home screen, bottom buttons would sit under the
+  home bar. Removed. **Not seen on a real iPhone.**
+- A cloud kitchen's cashier on a phone had no "switch person", sound or language on till screens.
+
+**Proof** (final code, `claude/stage-5` merged; commit in the table's last row)
+
+```
+Not in yet: the full run on this commit is still going.
+```
+
+**Not done**
+- The CI job, the Windows runner job and everything on real hardware, as before.
+- Hosting: prices are from third-party pages (the providers' own could not be opened) and say so. Azure Blob does not
+  speak S3, so the suggested host needs a UAE provider's storage. One installation holds about 30 busy branches.
+- The AWS warning rests on third-party reports that I could not confirm.
+- Fridge alarm: no sensors; the demo restaurant has no warm fridge.
+- The order screen on a very short phone shows two rows of dishes: tight, left to the visuals work.
+
+**Outside my folder:** identity (`pinHolder`), ordering (`takeOverUnsent`), contracts `devices.takeOverDevice`,
+`platform/help-actions.ts`, `platform/http.ts` (support may ask for help), operator (`noteInSellerLog`), upkeep,
+widgets `help-request`, counter page and till header, `apps/web/index.html`, `deploy/compose.yaml` (venue domain
+settings, which the hosted cloud could not be given), compliance (`coldUnitsOut`, event `compliance.unit_too_warm`),
+stock (`/stock/cold`), `uae-rules` (`COLD_DISCARD`). Migrations 2303 and 2554.
+
+**For the lead**
+- The owner picks the host. Check the AWS Health Dashboard before anybody chooses `me-central-1`.
+- Backups stay in one country. Whether an encrypted copy may also go abroad is the owner's call.
+
+## Fourth round: take-over ends the old device, Safari looked at
+
+**A broken till is disconnected when another takes over.** Its sign-ins and device token are refused, its open live line is closed, and it has to be paired with a new code (`ordering/take-over.test.ts`, `e2e/devices.spec.ts`). Anyone who takes money can do this to another till from a paired screen, and anyone who takes orders to a waiter tablet. Say if it should need a manager.
+
+**Safari (WebKit), full suite on the take-over commit: 301 passed, 10 failed.** None reproduced as a fault of the app:
+
+| Journeys | Why |
+| --- | --- |
+| ledger, people, purchasing, reservations (1 each) | The test uses something only Chromium's tool has (clipboard permission, touch protocol, PDF, local network permission) |
+| devices and guest-app offline (3) | They need the service worker, which the Safari run blocks so that requests can be watched |
+| data use per sale (1) | The tool counts files read from the cache. Measured in the page, a reload takes 0 bytes of app files |
+| every screen, English and Arabic (2) | The engine stalls at varying points of a long run; `/account` passes alone, and the check passed in an earlier run |
+
+**Proof, on `claude/installer` with `claude/stage-5` at `3d5f5916` merged:**
+
+```
+pnpm lint                     No fixes applied
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+npx vitest run                14 failed | 3315 passed
+pnpm e2e                      6 failed | 321 passed
+MF_E2E_DEVICES=1 pnpm e2e     2 passed
+MF_E2E_WEBKIT=1  handheld     3 passed
+deploy/test.sh                All good
+```
+
+**Not green, so not done by the project's rule. The base fails the same by itself** (run on an untouched checkout of `3d5f5916`):
+
+- vitest, 14: `settings/ai` has no plan and no help text, three `/ai` endpoints are in no plan list, `PUT /purchasing/sending` answers a secret, Arabic words in guides and connections.
+- e2e: `every-page` (2, the AI settings page), `payment-companies` (2), `payments` counted dishes in Arabic (1), `identity` waiter menu (1).
+- The waiter menu one is partly mine: a waiter now has more than 12 pages, so the menu folds. My take-over entry is one of them; without it the journey still fails. Whoever owns the menu should decide the limit.
+
 ## Third round: checklist 7.23 and 7.24, the rows that need no hardware
 
-PROOF_HERE
+All on `ba2e1abd` (`claude/installer` with `claude/stage-5` merged as it stood at that commit); this report is the commit after it.
+
+```
+pnpm lint                     Checked 2243 files. No fixes applied.
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+npx vitest run                Test Files  363 passed (363)    Tests  2766 passed (2766)
+pnpm build                    ✓ built
+pnpm e2e                      292 passed (17.2m)
+MF_E2E_DEVICES=1 pnpm e2e     2 passed   (handheld journey: Android phone, Android tablet)
+MF_E2E_WEBKIT=1  handheld     3 passed   (Safari, iPhone, iPad)
+deploy/test.sh                All good
+```
 
 | Asked | State |
 | --- | --- |
@@ -20,7 +111,7 @@ PROOF_HERE
 - A dropdown with a long option made settings pages scroll sideways in Safari.
 - The printed guest bill put charge rows inside a description list (screen readers).
 - A device's "last used" is never recorded (I show no such line; **not fixed**, the screens list falls back to the pairing time).
-- From the merged base: `print/equipment` had no plan, two guest errors had no text, one Arabic expectation in `payments.spec` was stale.
+- From the merged base: `print/equipment` had no plan and two guest errors had no text.
 
 **On WebKit:** the first full run had 216 of 241 passing. After the fixes, what still fails there are limits of the test tool (offline reload, clipboard permission, Chrome-only touch and PDF calls, request interception on service-worker pages), one colour check taken mid-animation, and journeys I did not finish diagnosing (a lost password, the two-step lead-in, alerts settings, a few that failed only under load). That full suite was **not** run again on WebKit after merging the latest base. On narrow screens several desktop journeys fail because they look for the side panel; waiters there also have no sound-off button in the header.
 

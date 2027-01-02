@@ -32,6 +32,7 @@ export { issueAdvanceInvoice, issueInvoice } from './application/issue-invoice.t
 export { lastSales } from './application/last-sales.ts'
 
 import { reserveSeries } from './application/number-series.ts'
+import { warnVatHealth } from './application/vat-health.ts'
 
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'
@@ -65,6 +66,12 @@ export const taxModule: AppModule = {
       run: async (ctx) => {
         await sendDueEInvoices(ctx)
       },
+    },
+    {
+      name: 'tax.vat_health',
+      every: { day: '07:30' },
+      each: 'company',
+      run: warnVatHealth,
     },
     {
       name: 'tax.receive_einvoices',

@@ -19,6 +19,7 @@ import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } fr
 import { tellFloor } from './guest-news.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
+import { assertMaySettle } from './money-rules.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -58,10 +59,25 @@ async function storeItems(ctx: Ctx, checkId: string, shares: readonly Share[]): 
  * Divides what nobody has started paying into checks. An earlier split that was not paid is undone first, so
  * splitting again always starts from the whole open bill.
  */
+type SplitGuard = (ctx: Ctx, checkIds: string[]) => Promise<void>
+const splitGuards = new Map<string, SplitGuard>()
+
+/** Lets the module that takes money refuse to rearrange bills while money is on its way to one of them. */
+export function guardSplit(name: string, guard: SplitGuard): void {
+  splitGuards.set(name, guard)
+}
+
 export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   assertNotAwaitingPayment(order)
-  await resetSplit(ctx, await loadState(ctx, order))
+  const before = await loadState(ctx, order)
+  for (const guard of splitGuards.values()) {
+    await guard(
+      ctx,
+      before.checks.filter((check) => check.row.status === 'open').map((check) => check.row.id),
+    )
+  }
+  await resetSplit(ctx, before)
   if (input.by === 'none') return touched(ctx, orderId)
   await ensureRestCheck(ctx, orderId)
   const state = await loadState(ctx, order)
@@ -246,7 +262,11 @@ export async function printBill(ctx: Ctx, checkId: string): Promise<void> {
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.guestCheck')
-    .set({ billPrints: check.row.billPrints + 1, billPrintedAt: now })
+    .set({
+      billPrints: check.row.billPrints + 1,
+      billPrintedAt: now,
+      replacedBill: order.changedAfterBill || check.row.replacedBill,
+    })
     .where('id', '=', checkId)
     .execute()
   await ctx.tx
@@ -292,6 +312,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     waiterName: order.waiterName,
     printedAt: check.row.billPrintedAt,
     copy: check.row.billPrints > 1,
+    replaces: check.row.replacedBill,
     practice: order.practice,
     seller: {
       name: company.name,
@@ -309,6 +330,8 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     lines: check.lines,
     totals: check.totals,
     paidFils: check.paidFils,
+    // Filled in by the route, which knows whether the venue takes payments online.
+    payUrl: null,
   }
 }
 
@@ -578,6 +601,7 @@ export async function closeFree(ctx: Ctx, checkId: string): Promise<string> {
   openCheck(check)
   if (check.shares.length === 0) throw conflict('empty_check', 'There is nothing on this check yet')
   if (check.totals.totalFils !== 0) throw conflict('not_free', 'There is something to pay on this check')
+  await assertMaySettle(ctx, order.id)
   await closeCheck(ctx, order, state, check, { roundingFils: 0 })
   await touched(ctx, order.id)
   return order.id

@@ -969,6 +969,8 @@ describe('the online shop', () => {
   }
 
   describe('when it must be paid first', () => {
+    // The day's jobs of every restaurant made so far in this file: work of its own, not of the first test that waits.
+    beforeAll(() => t.app.worker.runDueSchedules())
     beforeEach(async () => {
       await useTestGateway(company)
       await save({ payFirstPickup: true })
@@ -1221,9 +1223,9 @@ describe('the online shop', () => {
     const guest = await visitor()
     const order = (extra: object) => send(guest, [latte()], { fulfilment: pickup, ...extra })
     await expect(order({ note: 'I have a nut allergy' })).rejects.toMatchObject({
-      code: 'health_consent_needed',
+      code: 'allergy_consent_needed',
     })
-    await order({ note: 'I have a nut allergy', healthConsent: true })
+    await order({ note: 'I have a nut allergy', allergyConsent: true })
   })
 
   it('takes longer to an area that is further away', async () => {

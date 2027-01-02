@@ -9,18 +9,24 @@ import {
   type TillMethod,
   type TillSettings,
 } from '@mubinflow/contracts'
-import { newId, roundToCoin } from '@mubinflow/core'
+import { roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
+import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
+import { PayLinkButton } from '@/features/payments/pay-link.tsx'
+import { usePaymentNumber } from '@/features/payments/payment-number.ts'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { ReopenedBalance } from '@/features/payments/reopen.tsx'
+import { NextBill, TableBills } from '@/features/payments/table-bills.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { TipPrompt } from '@/features/payments/tip-prompt.tsx'
 import { PackPayActions, useCashless, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -40,6 +46,9 @@ import {
 const REFRESH = [paymentsApi.check, paymentsApi.till, paymentsApi.doubts]
 /** Notes a guest is likely to hand over. */
 const NOTES = [500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000]
+
+/** The numbers of the money the bill already shows, taken or on its way. */
+const shownOn = (view: PayView) => [...view.payments, ...view.pending].map((p) => p.id)
 
 interface Done {
   changeFils: number
@@ -69,6 +78,7 @@ export default function PayPage() {
     <div className="flex h-full flex-col">
       <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
         <QueryView query={view}>
           {(data) =>
             data.status === 'paid' ? (
@@ -76,17 +86,29 @@ export default function PayPage() {
             ) : data.reopened && data.openFils <= 0 && data.lines.length > 0 ? (
               <ReopenedBalance view={data} />
             ) : data.totalFils === 0 && data.lines.length > 0 ? (
-              <NothingToPay view={data} />
+              <>
+                <TillMinimumPanel orderId={data.orderId} />
+                <NothingToPay view={data} />
+              </>
             ) : data.buyerAddressMissing ? (
               <AddressFirst view={data} />
             ) : (
               <>
+                <TillMinimumPanel orderId={data.orderId} />
                 <PackPayActions checkId={data.checkId} />
+                {till.data?.onlineEnabled && !data.practice && data.openFils > 0 && (
+                  <div className="mx-auto mb-3 flex max-w-5xl justify-end">
+                    <PayLinkButton
+                      target={{ purpose: 'check', referenceId: data.checkId, amountFils: data.openFils }}
+                    />
+                  </div>
+                )}
                 <Take
                   key={data.checkId}
                   view={data}
                   coinFils={till.data?.settings.coinFils ?? 25}
                   connected={till.data?.settings.terminal === 'connected'}
+                  online={!data.practice && (till.data?.onlineEnabled ?? false)}
                   // Practice money goes into no drawer, whatever its currency.
                   foreign={data.practice ? undefined : till.data?.settings}
                   // Practice money goes into no drawer, so no shift is needed for it.
@@ -188,7 +210,8 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
       </p>
       <div className="grid w-full gap-2">
-        <LinkButton to="/pos/counter" size="lg">
+        <NextBill orderId={view.orderId} checkId={view.checkId} />
+        <LinkButton to="/pos/counter" size="lg" focus>
           {t('pay.next')}
         </LinkButton>
         {invoiceId && choice === 'ask' && !answered && (
@@ -256,6 +279,7 @@ function Take({
   view,
   coinFils,
   connected,
+  online,
   foreign,
   hasShift,
   done,
@@ -264,6 +288,8 @@ function Take({
   view: PayView
   coinFils: number
   connected: boolean
+  /** The venue's payment company is connected: the guest can scan a code. */
+  online: boolean
   /** The till's settings, when it may take other currencies. */
   foreign: TillSettings | undefined
   hasShift: boolean
@@ -288,9 +314,11 @@ function Take({
   const [tendered, setTendered] = useState<number | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [abroad, setAbroad] = useState(false)
+  const [scan, setScan] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
-  const [paymentId, setPaymentId] = useState(newId)
+  const number = usePaymentNumber(view.checkId, shownOn(view))
 
   const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
@@ -312,11 +340,12 @@ function Take({
   // callbacks of a part that has left the screen never run. The change must still be told.
   const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
     try {
+      number.keep()
       const result = await pay.mutateAsync({
         params: { id: view.checkId },
-        body: { ...input, paymentId, tipFils },
+        body: { ...input, paymentId: number.id, tipFils },
       })
-      setPaymentId(newId())
+      number.done()
       setTyped(null)
       setTip(0)
       setTendered(null)
@@ -328,19 +357,22 @@ function Take({
     }
   }
   const cash = (received: number) => take({ method: 'cash', amountFils: cashPart, tenderedFils: received })
-  const startCard = () =>
+  const startCard = () => {
+    const paymentId = number.id
+    number.keep()
     card.mutate(
       { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
       {
         onError,
         onSuccess: (result) => {
           if (connected && result.state === 'waiting') send.mutate({ params: { id: paymentId } }, { onError })
-          setPaymentId(newId())
+          number.done()
           setTyped(null)
           setTip(0)
         },
       },
     )
+  }
 
   const busy = pay.isPending || card.isPending || send.isPending
   // What a guest is likely to hand over: the amount, or the next whole number of each note.
@@ -370,7 +402,12 @@ function Take({
             <ul className="mt-2 grid gap-1 border-t border-line pt-2">
               {view.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-2">
-                  <span>{t(`method.${p.method}`)}</span>
+                  <span>
+                    {t(`method.${p.method}`)}
+                    {p.detail?.startsWith('unconfirmed:') && (
+                      <span className="block text-sm text-warn">{t('pay.unconfirmed')}</span>
+                    )}
+                  </span>
                   <span className="num">{format.money(p.amountFils)}</span>
                 </li>
               ))}
@@ -483,6 +520,9 @@ function Take({
                   {fils === 0 ? t('pay.no_tip') : format.amount(fils)}
                 </button>
               ))}
+              <Button size="lg" variant="quiet" disabled={part <= 0} onClick={() => setAsking(true)}>
+                {t('tip_prompt.ask')}
+              </Button>
               <div className="w-40">
                 <MoneyField
                   label={t('pay.other_tip')}
@@ -513,6 +553,8 @@ function Take({
                     {quick.map((received) => (
                       <Button
                         key={received}
+                        // Enter takes the exact amount: a sale by keyboard ends without the mouse.
+                        autoFocus={received === cashDue}
                         size="lg"
                         variant={received === cashDue ? 'primary' : 'secondary'}
                         disabled={busy || part <= 0}
@@ -561,6 +603,11 @@ function Take({
             <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>
               {t('method.card')} · <span className="num">{format.money(part + tipFils)}</span>
             </Button>
+            {online && (
+              <Button size="lg" variant="secondary" onClick={() => setScan(true)}>
+                {t('ordering:qr.show')}
+              </Button>
+            )}
             <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
               {t('method.gift_card')}
             </Button>
@@ -577,7 +624,7 @@ function Take({
                 {t('method.deposit')}
               </Button>
             )}
-            {(['room_charge', 'house_account', 'staff_meal', 'bank_transfer'] as const)
+            {(['room_charge', 'house_account', 'staff_meal', 'owner', 'bank_transfer'] as const)
               // A room to charge is only where there are rooms; with the hotel's system the till has its own way.
               .filter((method) => method !== 'room_charge' || (hasRooms && !hotelConnected))
               .map((method) => (
@@ -604,6 +651,17 @@ function Take({
         />
       )}
 
+      {asking && (
+        <TipPrompt
+          billFils={part}
+          onChoose={(tip) => {
+            setOtherTip(tip > 0)
+            setTip(tip)
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
+      {scan && <PayQrDialog checkId={view.checkId} onClose={() => setScan(false)} />}
       {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
       {ask && ask.method !== 'reward' && (
         <OtherMethod
@@ -626,20 +684,22 @@ function UsePassDialog({ view, onClose }: { view: PayView; onClose: () => void }
   const errorText = useErrorText('payments')
   const toast = useToast()
   const [code, setCode] = useState('')
-  const [paymentId, setPaymentId] = useState(newId)
+  const number = usePaymentNumber(`pass.${view.checkId}`, shownOn(view))
   const use = useAction(paymentsApi.usePass, { refreshes: REFRESH })
-  const take = (by: { code: string } | { accountId: string }) =>
+  const take = (by: { code: string } | { accountId: string }) => {
+    number.keep()
     use.mutate(
-      { params: { id: view.checkId }, body: { paymentId, ...by } },
+      { params: { id: view.checkId }, body: { paymentId: number.id, ...by } },
       {
         onSuccess: (result) => {
-          setPaymentId(newId())
+          number.done()
           toast('done', t('pay.pass_used', { count: result.uses }))
           onClose()
         },
         onError: (error) => toast('error', errorText(error)),
       },
     )
+  }
   return (
     <Dialog open onClose={onClose} title={t('method.pass')}>
       <div className="grid gap-3">
@@ -697,6 +757,7 @@ function OtherMethod({
   const format = useFormat()
   const errorText = useErrorText('payments')
   const toast = useToast()
+  const { can } = useSession()
   const [text, setText] = useState('')
   const check = useAction(paymentsApi.giftCard)
   const localName = useLocalName()
@@ -704,7 +765,6 @@ function OtherMethod({
     enabled: method === 'house_account',
     live: ['ledger'],
   })
-  // Without accounts set up, a bill on account is written to a name, as before.
   const choose = method === 'house_account' && (accounts.data?.length ?? 0) > 0
   if (method === 'card') return null
 
@@ -777,6 +837,16 @@ function OtherMethod({
             ))}
           </>
         )}
+        {method === 'house_account' && !choose && !accounts.isLoading && (
+          <div className="grid gap-2">
+            <p>{t('pay.no_accounts')}</p>
+            {can('ledger.receivables') && (
+              <LinkButton to="/money/customer-accounts" size="lg">
+                {t('pay.add_account')}
+              </LinkButton>
+            )}
+          </div>
+        )}
         {choose &&
           accounts.data?.map((account) => {
             const over = account.availableFils !== null && account.availableFils < part + tipFils
@@ -802,8 +872,8 @@ function OtherMethod({
             )
           })}
         {(method === 'room_charge' ||
-          (method === 'house_account' && !choose && !accounts.isLoading) ||
           method === 'staff_meal' ||
+          method === 'owner' ||
           method === 'bank_transfer') && (
           <>
             <TextField

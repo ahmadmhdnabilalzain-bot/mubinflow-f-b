@@ -17,6 +17,17 @@ async function chosenEvent(ctx: Ctx, eventId: string | undefined) {
   if (eventId) return eventRow(ctx, eventId)
   const now = await tonight(ctx)
   if (now) return now
+  // Last night's tables that have not paid yet stay within reach.
+  const unpaid = await ctx.tx
+    .selectFrom('nightlife.vipBooking as b')
+    .innerJoin('nightlife.event as e', 'e.id', 'b.eventId')
+    .selectAll('e')
+    .where('b.branchId', '=', ctx.branch)
+    .where('b.status', '=', 'seated')
+    .where('e.businessDate', '<', await tradingDay(ctx))
+    .orderBy('e.businessDate', 'desc')
+    .executeTakeFirst()
+  if (unpaid) return unpaid
   return ctx.tx
     .selectFrom('nightlife.event')
     .selectAll()
@@ -217,7 +228,7 @@ export async function takeBookingDeposit(
     .set({ depositPaymentId: input.paymentId, depositFils: input.amountFils })
     .where('id', '=', id)
     .execute()
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
 }
 
 /** The bookings a table's bill belongs to: their deposits are offered on it. */
@@ -247,7 +258,7 @@ export async function seatBooking(ctx: Ctx, id: string): Promise<string> {
     .set({ status: 'seated', orderId: order.id })
     .where('id', '=', id)
     .execute()
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
   return order.id
 }
 
@@ -260,10 +271,10 @@ export async function cancelBooking(ctx: Ctx, id: string): Promise<void> {
     entityId: id,
     details: { name: booking.name },
   })
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
 }
 
-export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive') {
+export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive', reason?: string) {
   const booking = await lockBooking(ctx, id)
   if (booking.status !== 'seated' || !booking.orderId) {
     throw conflict('booking_over', 'This booking is over')
@@ -273,6 +284,7 @@ export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive'
   if (remaining === 0) throw conflict('minimum_reached', 'The minimum is already reached')
   const settings = await readSettings(ctx)
   if (action === 'waive') {
+    if (!reason) throw invalid('reason_needed', 'Say why it is let go')
     // The owner's rule: where the shortfall is charged, letting it go needs a manager.
     if (settings.shortfallRule === 'charge') await ctx.allow('nightlife.manage')
     await ctx.tx
@@ -300,9 +312,9 @@ export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive'
   await ctx.audit(`nightlife.shortfall_${action}`, {
     entity: 'booking',
     entityId: id,
-    details: { name: booking.name, amountFils: remaining },
+    details: { name: booking.name, amountFils: remaining, ...(reason ? { reason } : {}) },
   })
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
   return { remainingFils: remainingSpend(booking.minSpendFils, await spentOn(ctx, booking.orderId)) }
 }
 

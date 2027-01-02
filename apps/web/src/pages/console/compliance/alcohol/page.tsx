@@ -48,7 +48,7 @@ export default function ServingPage() {
               fileName={t('serving.log')}
               rows={serving.data?.checks ?? []}
               columns={[
-                { header: t('records.when'), value: (c) => format.dateTime(c.at) },
+                { header: t('records.when'), kind: 'datetime', value: (c) => c.at },
                 { header: t('id.for'), value: (c) => t(`serve.${c.kind}`) },
                 { header: t('records.result'), value: (c) => t(`id.outcome.${c.outcome}`) },
                 { header: t('id.document'), value: (c) => t(`id.doc.${c.document}`) },

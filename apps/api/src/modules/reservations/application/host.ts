@@ -8,9 +8,10 @@ import { holdings, today } from './floor.ts'
 import { loadRules } from './rules.ts'
 
 async function withMoney(ctx: Ctx, rows: Row[]) {
+  // Money paid stays in sight also when the booking moved to a table that asks for none.
   const paid = await bookingMoney(
     ctx,
-    rows.filter((r) => r.depositFils > 0).map((r) => r.id),
+    rows.map((r) => r.id),
   )
   const blocked = await blockedGuests(
     ctx,
@@ -41,7 +42,7 @@ export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
     const seated = new Set(rows.filter((r) => r.status === 'seated').map((r) => r.id))
     for (const h of await holdings(ctx, now, now)) {
       // Booked parties that are not here yet do not occupy a table.
-      if (h.reservationId && !seated.has(h.reservationId)) continue
+      if (h.hold || (h.reservationId && !seated.has(h.reservationId))) continue
       for (const tableId of h.tableIds) {
         occupied.push({ tableId, freeAt: new Date(h.end).toISOString(), reservationId: h.reservationId })
       }

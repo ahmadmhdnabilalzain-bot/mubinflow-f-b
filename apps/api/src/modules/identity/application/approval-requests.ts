@@ -1,16 +1,77 @@
-import type { ApprovalRequestRow, BodyOf, identityApi, Permission } from '@mubinflow/contracts'
-import { can } from '../../../platform/actor.ts'
+import type { ApprovalRequestRow, BodyOf, Endpoint, identityApi, Permission } from '@mubinflow/contracts'
+import * as contracts from '@mubinflow/contracts'
+import { can, reachesBranch } from '../../../platform/actor.ts'
+import { actionHash } from '../../../platform/approval-action.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashToken, newToken } from '../../../platform/crypto.ts'
-import { conflict, forbidden, notFound } from '../../../platform/errors.ts'
+import { json } from '../../../platform/db.ts'
+import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 
 /** How long a question waits for an answer, and then how long the answer can be used. */
 const WAIT_MINUTES = 5
 const USE_SECONDS = 120
 
+type Action = BodyOf<typeof identityApi.askApproval>['action']
+
+/** The operation the request is for. Only ones a manager can say yes to, and only with a body it accepts. */
+function operationOf(action: Action) {
+  for (const [name, api] of Object.entries(contracts)) {
+    if (!name.endsWith('Api')) continue
+    for (const endpoint of Object.values(api as Record<string, Endpoint>)) {
+      if (endpoint.method !== action.method || !endpoint.approval) continue
+      const pattern = new RegExp(`^${endpoint.path.replace(/:\w+/g, '[^/]+')}$`)
+      if (!pattern.test(action.path)) continue
+      if (endpoint.body && !endpoint.body.safeParse(action.body ?? {}).success) continue
+      return endpoint
+    }
+  }
+  throw invalid('approval_action', 'This cannot be approved from a phone')
+}
+
+/** What a request is about, as the module that owns the thing reads it. Never in the words of the one who asks. */
+export interface Subject {
+  name: string
+  nameAr: string | null
+  amountFils?: number
+}
+type Describer = (ctx: Ctx, action: Action) => Promise<Subject | null>
+
+const describers: Describer[] = []
+
+export function describeApprovals(describer: Describer): void {
+  describers.push(describer)
+}
+
+async function subjectOf(ctx: Ctx, action: Action | null): Promise<Subject | null> {
+  if (!action) return null
+  for (const describe of describers) {
+    const subject = await describe(ctx, action)
+    if (subject) return subject
+  }
+  return null
+}
+
+/** What is at stake, read from the request. */
+function figuresOf(action: Action | null): ApprovalRequestRow['figures'] {
+  const body = (action?.body ?? {}) as Record<string, unknown>
+  const number = (value: unknown) => (typeof value === 'number' ? Math.round(value) : undefined)
+  const amount = number(body.amountFils) ?? (body.kind === 'amount' ? number(body.value) : undefined)
+  const percent = body.kind === 'percent' ? number(body.value) : undefined
+  return {
+    ...(amount === undefined ? {} : { amountFils: amount }),
+    ...(percent === undefined ? {} : { percentBp: percent }),
+    ...(typeof body.reason === 'string' ? { reason: body.reason.slice(0, 200) } : {}),
+  }
+}
+
 export async function askApproval(ctx: Ctx, input: BodyOf<typeof identityApi.askApproval>) {
   const id = ctx.newId()
-  const branchId = input.branchId ?? ctx.actor.homeBranchId ?? null
+  const operation = operationOf(input.action)
+  // Work in a branch is approved in that branch; only work of the whole company carries none.
+  const branchId = operation.scope === 'branch' ? (ctx.actor.homeBranchId ?? input.branchId ?? null) : null
+  if (operation.scope === 'branch' && (!branchId || !reachesBranch(ctx.actor, branchId))) {
+    throw invalid('branch_required', 'Choose a branch first')
+  }
   const expiresAt = new Date(ctx.now.getTime() + WAIT_MINUTES * 60_000).toISOString()
   await ctx.tx
     .insertInto('identity.approvalRequest')
@@ -20,6 +81,7 @@ export async function askApproval(ctx: Ctx, input: BodyOf<typeof identityApi.ask
       branchId,
       permission: input.permission,
       what: input.what ?? null,
+      action: json(input.action),
       requestedBy: ctx.actor.id as string,
       requestedName: ctx.actor.name,
       askedAt: ctx.now.toISOString(),
@@ -41,7 +103,10 @@ export async function askApproval(ctx: Ctx, input: BodyOf<typeof identityApi.ask
 }
 
 const mayDecide = (ctx: Ctx, row: { permission: string; branchId: string | null; requestedBy: string }) =>
-  row.requestedBy !== ctx.actor.id && can(ctx.actor, row.permission as Permission, row.branchId)
+  row.requestedBy !== ctx.actor.id &&
+  (row.branchId
+    ? can(ctx.actor, row.permission as Permission, row.branchId)
+    : ctx.actor.everywhere.has(row.permission as Permission))
 
 /** The questions this person can answer. */
 export async function waitingApprovals(ctx: Ctx): Promise<ApprovalRequestRow[]> {
@@ -53,15 +118,27 @@ export async function waitingApprovals(ctx: Ctx): Promise<ApprovalRequestRow[]> 
     .orderBy('askedAt')
     .limit(100)
     .execute()
-  return rows
-    .filter((row) => mayDecide(ctx, row))
-    .map((row) => ({
-      id: row.id,
-      permission: row.permission,
-      what: row.what,
-      requestedName: row.requestedName,
-      askedAt: row.askedAt,
-    }))
+  return Promise.all(
+    rows
+      .filter((row) => mayDecide(ctx, row))
+      .map(async (row) => {
+        const action = row.action as Action | null
+        const subject = await subjectOf(ctx, action)
+        return {
+          id: row.id,
+          permission: row.permission,
+          what: row.what,
+          subject: subject && {
+            name: subject.name,
+            nameAr: subject.nameAr,
+            amountFils: subject.amountFils ?? null,
+          },
+          figures: figuresOf(action),
+          requestedName: row.requestedName,
+          askedAt: row.askedAt,
+        }
+      }),
+  )
 }
 
 const locked = (ctx: Ctx, id: string) =>
@@ -116,6 +193,10 @@ export async function collectApproval(ctx: Ctx, id: string) {
       approverId: row.decidedBy as string,
       requestedBy: ctx.actor.id,
       tokenHash: hashToken(approvalToken),
+      actionHash: (() => {
+        const action = row.action as Action
+        return actionHash(action.method, action.path, action.body)
+      })(),
       expiresAt: row.expiresAt,
     })
     .execute()

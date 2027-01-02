@@ -145,3 +145,12 @@ Not covered: a guest picked at the counter (not the cup name) is still forgotten
 | 11. Reports leave out the closing drop and the difference | Z, X, day report and the printed paper show what went to the safe at closing on its own line, the difference, and each reason. The drawer lines still add up to what should be in it | `closing.test.ts`, `payments.spec.ts` |
 | 25. "Opening float" on the Arabic Z report | No English words are stored beside a float; old rows are blanked when read | `closing.test.ts`, `payments.spec.ts` |
 | 26. A pass is "Gift card sold" | Called a prepaid pass in Payments, its Excel and the journal. The money is booked where it was. Journal entries already written keep their old wording | `closing.test.ts`, `payments.spec.ts` |
+
+## Audit 4
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| A6. The day report looks short during an open shift | It says how much of what is expected sits in drawers not closed yet, on screen and on paper | `closing.test.ts`, `payments.spec.ts` "after midnight" EN and AR |
+| audit 3, 9 (the rest) | The date fields of the ledger and venue-pack pages start on the business day | `trading-day.test.ts` |
+
+Audit 3 faults 10, 11, 25 and 26 are in stage-5 through commit `b0728db3`; audit 4 was run before it was joined.

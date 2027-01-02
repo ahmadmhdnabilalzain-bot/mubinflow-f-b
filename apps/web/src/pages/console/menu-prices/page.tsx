@@ -3,10 +3,11 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BulkPrices } from '@/features/catalog/bulk-prices'
+import { PRICE_REFRESHES } from '@/features/catalog/price-refreshes'
 import { PriceRuleDialog } from '@/features/catalog/price-rule-dialog'
 import { PromotionDialog, Promotions } from '@/features/catalog/promotions'
 import { useScheduleText } from '@/features/catalog/schedule-fields'
-import { useApi } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -19,6 +20,8 @@ import {
   QueryView,
   Table,
   Tabs,
+  useErrorText,
+  useToast,
 } from '@/shared/ui'
 
 export default function MenuPricesPage() {
@@ -125,6 +128,27 @@ function History() {
   const t = useT('catalog')
   const format = useFormat()
   const history = useApi(catalogApi.priceHistory, { query: {}, live: ['catalog'] })
+  const { can } = useSession()
+  const toast = useToast()
+  const errorText = useErrorText('catalog')
+  const putBack = useAction(catalogApi.editItems, {
+    refreshes: PRICE_REFRESHES,
+    onDone: () => toast('done', t('history.was_put_back')),
+  })
+  // Only the newest change of a dish can be undone: anything older has been written over since.
+  const latest = new Set([
+    ...new Map((history.data ?? []).toReversed().map((r) => [r.itemId, r.id])).values(),
+  ])
+  const undo = (r: PriceChangeRow) => {
+    if (r.oldFils === null) return
+    putBack.mutate({
+      body: {
+        itemIds: [r.itemId],
+        changes: { prices: { [r.itemId]: r.oldFils } },
+        expected: { [r.itemId]: r.newFils },
+      },
+    })
+  }
   const name = (r: PriceChangeRow) => (r.optionName ? `${r.itemName}: ${r.optionName}` : r.itemName)
   return (
     <QueryView query={history}>
@@ -133,12 +157,17 @@ function History() {
           <EmptyState title={t('history.empty')} body={t('history.empty_body')} />
         ) : (
           <div className="grid gap-3">
+            {putBack.error && (
+              <p role="alert" className="text-danger">
+                {errorText(putBack.error)}
+              </p>
+            )}
             <div className="flex justify-end gap-2">
               <ExportButton
                 fileName="price-history"
                 rows={rows}
                 columns={[
-                  { header: t('history.when'), value: (r) => format.dateTime(r.at) },
+                  { header: t('history.when'), kind: 'datetime', value: (r) => r.at },
                   { header: t('field.item'), value: name },
                   { header: t('bulk.old'), kind: 'money', value: (r) => r.oldFils },
                   { header: t('bulk.new'), kind: 'money', value: (r) => r.newFils },
@@ -153,7 +182,19 @@ function History() {
               rows={rows}
               rowKey={(r) => r.id}
               columns={[
-                { key: 'item', header: t('field.item'), cell: name },
+                {
+                  key: 'item',
+                  header: t('field.item'),
+                  cell: (r) => (
+                    <>
+                      {name(r)}
+                      {/* A narrow screen has no room for these columns, and who changed what still matters. */}
+                      <span className="block text-sm text-ink-soft md:hidden">
+                        {r.byName} · {format.dateTime(r.at)}
+                      </span>
+                    </>
+                  ),
+                },
                 {
                   key: 'old',
                   header: t('bulk.old'),
@@ -168,6 +209,28 @@ function History() {
                   cell: (r) => format.dateTime(r.at),
                 },
                 { key: 'who', header: t('history.who'), optional: true, cell: (r) => r.byName },
+                ...(can('catalog.manage_prices')
+                  ? [
+                      {
+                        key: 'undo',
+                        header: '',
+                        cell: (r: PriceChangeRow) =>
+                          latest.has(r.id) && r.oldFils !== null && !r.optionName ? (
+                            <Button
+                              variant="quiet"
+                              busy={putBack.isPending}
+                              aria-label={t('history.put_back_of', {
+                                name: r.itemName,
+                                price: format.money(r.oldFils),
+                              })}
+                              onClick={() => undo(r)}
+                            >
+                              {t('history.put_back')}
+                            </Button>
+                          ) : null,
+                      },
+                    ]
+                  : []),
               ]}
             />
           </div>

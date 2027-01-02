@@ -8,6 +8,7 @@ import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
 import {
   Button,
   Dialog,
@@ -23,6 +24,7 @@ import { Chip, Stepper } from './choice-chip.tsx'
 import { FindGuest } from './find-guest.tsx'
 import { useOrderAction } from './order-action.ts'
 import { ReasonField } from './reason-field.tsx'
+import { useRepeatRound } from './repeat-round.tsx'
 
 const REFRESH = [orderingApi.order, orderingApi.board]
 
@@ -189,7 +191,15 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   const { can } = useSession()
   const action = useOrderAction(onClose)
   const remove = useAction(orderingApi.removeLine, action)
-  const cancel = useAction(orderingApi.cancelLine, action)
+  // Pressed again after the answer got lost, it is the same cancelling and not a second dish.
+  const sending = `cancel:${line.id}`
+  const cancel = useAction(orderingApi.cancelLine, {
+    ...action,
+    onDone: () => {
+      sendingDone(sending)
+      action.onDone()
+    },
+  })
   const [view, setView] = useState<'cancel' | 'discount' | 'price'>('cancel')
   const [reason, setReason] = useState('')
   const [made, setMade] = useState<boolean | null>(null)
@@ -234,19 +244,17 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
               variant="danger"
               disabled={!reason.trim() || made === null}
               busy={cancel.isPending}
-              onClick={() =>
+              onClick={() => {
+                const body = {
+                  reason: reason.trim(),
+                  made: made === true,
+                  ...(qty < count ? { qty: qty * 1000 } : {}),
+                }
                 cancel.mutate(
-                  {
-                    params: { id: line.id },
-                    body: {
-                      reason: reason.trim(),
-                      made: made === true,
-                      ...(qty < count ? { qty: qty * 1000 } : {}),
-                    },
-                  },
+                  { params: { id: line.id }, body, requestKey: sendingKey(sending, body) },
                   { onError: action.onError },
                 )
-              }
+              }}
             >
               {t('cancel.item')}
             </Button>
@@ -301,18 +309,6 @@ function CodeForm({ order, onDone }: { order: Order; onDone: () => void }) {
   )
 }
 
-/** The dishes whose price in the new lines differs from what the table was last charged for them. */
-function repricedLines(before: readonly OrderLine[], after: readonly OrderLine[]) {
-  const seen = new Set(before.map((l) => l.id))
-  const last = new Map(before.filter((l) => l.sentAt).map((l) => [l.menuItemId, l.unitPriceFils]))
-  return after.flatMap((l) => {
-    const wasFils = last.get(l.menuItemId)
-    return seen.has(l.id) || wasFils === undefined || wasFils === l.unitPriceFils
-      ? []
-      : [{ name: l.name, nameAr: l.nameAr, wasFils, nowFils: l.unitPriceFils }]
-  })
-}
-
 /** The things done to a whole order, less often than adding to it. */
 export function MoreDialog({
   order,
@@ -327,26 +323,7 @@ export function MoreDialog({
   const { can } = useSession()
   const [step, setStep] = useState<Step | null>(null)
   const action = useOrderAction(onClose)
-  const toast = useToast()
-  const localName = useLocalName()
-  const format = useFormat()
-  const repeat = useAction(orderingApi.repeatRound, {
-    ...action,
-    onDone: (next) => {
-      // The round is priced as the menu is now. Whoever takes it has to tell the table.
-      for (const change of repricedLines(order.lines, next.lines)) {
-        toast(
-          'done',
-          t('more.repriced', {
-            name: localName(change),
-            was: format.money(change.wasFils),
-            now: format.money(change.nowFils),
-          }),
-        )
-      }
-      action.onDone()
-    },
-  })
+  const round = useRepeatRound(order, action)
   const question = useAllergyQuestion()
   const usual = useAction(orderingApi.repeatLastVisit, action)
   const repeatUsual = (confirmAllergy: boolean) =>
@@ -355,15 +332,6 @@ export function MoreDialog({
       {
         onError: (e) => {
           if (!question.ask(e, () => repeatUsual(true))) action.onError(e)
-        },
-      },
-    )
-  const repeatRound = (confirmAllergy: boolean) =>
-    repeat.mutate(
-      { params: { id: order.id }, body: { confirmAllergy } },
-      {
-        onError: (e) => {
-          if (!question.ask(e, () => repeatRound(true))) action.onError(e)
         },
       },
     )
@@ -396,7 +364,7 @@ export function MoreDialog({
       ) : (
         <div className="grid gap-2">
           {open && order.lines.some((l) => l.sentAt) && basketEmpty && (
-            <Button size="lg" variant="secondary" onClick={() => repeatRound(false)}>
+            <Button size="lg" variant="secondary" onClick={round.run}>
               {t('more.repeat')}
             </Button>
           )}
@@ -560,7 +528,7 @@ function TablesForm({ order, onDone }: { order: Order; onDone: () => void }) {
           move.mutate({ params: { id: order.id }, body: { tableIds: chosen } }, { onError: action.onError })
         }
       >
-        {t('tables.move')}
+        {t(chosen.length > 1 ? 'tables.join' : 'tables.move')}
       </Button>
     </div>
   )

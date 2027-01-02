@@ -549,6 +549,9 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
     },
   })
   if (problem) await tellManager(ctx, branch.id, id, kind, equipmentId, subject)
+  if (problem && !original && equipmentId && (kind === 'fridge' || kind === 'freezer')) {
+    await ctx.emit('compliance.unit_too_warm', { equipmentId })
+  }
   await ctx.live('compliance.checks', { branchId: branch.id })
   return { id, result: problem ? ('fail' as const) : ('ok' as const), problem: problem as Problem | null }
 }

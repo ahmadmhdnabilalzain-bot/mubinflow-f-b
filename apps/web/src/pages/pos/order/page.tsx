@@ -9,7 +9,7 @@ import { ErrorState, Loading } from '@/shared/ui'
 export default function OrderPage() {
   const { id = '' } = useParams()
   const t = useT('ordering')
-  const order = useApi(orderingApi.order, { params: { id }, live: ['ordering'] })
+  const order = useApi(orderingApi.order, { params: { id }, live: ['ordering', 'payments'] })
   const { channel, areaId, guest } = (order.data ?? {}) as Partial<Order>
   const guestTags = guest?.tags?.join(',')
   const menu = useApi(catalogApi.sellableMenu, {
@@ -24,7 +24,16 @@ export default function OrderPage() {
     live: ['catalog'],
   })
   const failed = order.error ?? menu.error
-  if (order.data && menu.data) return <OrderScreen key={order.data.id} order={order.data} menu={menu.data} />
+  if (order.data && menu.data) {
+    return (
+      <OrderScreen
+        key={order.data.id}
+        order={order.data}
+        menu={menu.data}
+        refreshMenu={async () => (await menu.refetch()).data}
+      />
+    )
+  }
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('nav.order')} />
