@@ -1,0 +1,37 @@
+# The whole product in one image: the server and the screens it hands out.
+#
+# Behind a company proxy with its own certificate: docker build --secret id=ca,src=/path/to/ca.crt ...
+FROM node:22-bookworm-slim AS base
+WORKDIR /app
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_EXTRA_CA_CERTS=/run/secrets/ca NODE_NO_WARNINGS=1
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/core/package.json packages/core/
+COPY packages/uae-rules/package.json packages/uae-rules/
+
+FROM base AS screens
+RUN --mount=type=secret,id=ca pnpm install --frozen-lockfile
+COPY . .
+RUN --mount=type=secret,id=ca pnpm build
+
+FROM base AS server
+RUN --mount=type=secret,id=ca pnpm install --frozen-lockfile --prod --filter @mubinflow/api...
+
+FROM node:22-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production MF_WEB_DIR=/app/apps/web/dist MF_DATA_DIR=/data
+COPY --from=server /app ./
+COPY scripts ./scripts
+COPY packages ./packages
+COPY apps/api ./apps/api
+COPY --from=screens /app/apps/web/dist ./apps/web/dist
+RUN install -d -o node -g node /data
+USER node
+VOLUME /data
+EXPOSE 4000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["node", "apps/api/src/main.ts"]

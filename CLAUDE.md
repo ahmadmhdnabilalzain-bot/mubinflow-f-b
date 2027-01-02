@@ -12,15 +12,16 @@ Anything less is reported as "not done", with what is missing. Never skip, weake
 
 ## Commands
 
-|                                      |                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| `pnpm install`, `pnpm db:start`      | Set up. Starts PostgreSQL locally                                        |
-| `pnpm dev`                           | API on 4000, screens on 5173                                             |
-| `pnpm fix`, `pnpm typecheck`         | Format, lint, types                                                      |
-| `pnpm test`, `npx vitest run <path>` | Unit and database tests                                                  |
-| `pnpm build && pnpm e2e`             | Browser tests on the production build                                    |
-| `pnpm shots /path ...`               | Pictures of pages in both languages, desktop and phone, in `.data/shots` |
-| `pnpm db:types`                      | After adding a migration: applies it and regenerates `db-types.ts`       |
+|                                      |                                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------- |
+| `pnpm install`, `pnpm db:start`      | Set up. Starts PostgreSQL locally                                                      |
+| `pnpm dev`                           | API on 4000, screens on 5173                                                           |
+| `pnpm fix`, `pnpm typecheck`         | Format, lint, types                                                                    |
+| `pnpm test`, `npx vitest run <path>` | Unit and database tests                                                                |
+| `pnpm build && pnpm e2e`             | Browser tests on the production build                                                  |
+| `pnpm shots /path ...`               | Pictures of pages in both languages, desktop and phone, in `.data/shots`               |
+| `bash deploy/test.sh <image>`        | Installs the product in containers, backs up, restores and updates (`docs/INSTALL.md`) |
+| `pnpm db:types`                      | After adding a migration: applies it and regenerates `db-types.ts`                     |
 
 Several working copies on one machine: run `bash scripts/workspace.sh <number>` once in each. It writes `.env` with an own database and ports.
 
