@@ -2,8 +2,8 @@
 
 Decided on 2 January 2027 with the owner: first every feature any competitor has that makes sense in the UAE, then 30 to 40 more on top.
 
-- **Part 1, competitors:** the 298-item checklist (`docs/CHECKLIST.md`) came from the first study. A second sweep of about 60 products is under way; what it finds missing becomes new rows there.
-- **Part 2, our own:** the 40 ideas below. They are ideas, not promises. "New" means that our first study did not find it in the products it read; the second sweep checks each again before anybody says "nobody else has this" to a customer.
+- **Part 1, competitors:** the 298-item checklist (`docs/CHECKLIST.md`) came from the first study. The second sweep of about 60 products found 41 more (`docs/research/06-second-sweep.md`, from search extracts, some from memory). They go before part 2.
+- **Part 2, our own:** the 40 ideas below. They are ideas, not promises. "New" means that our first study did not find it in the products it read; each is checked once more before anybody says "nobody else has this" to a customer.
 
 State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 

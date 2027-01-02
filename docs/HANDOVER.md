@@ -63,21 +63,23 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 
 | Session | Extras, in this order |
 | --- | --- |
-| guest-rest | E4, E5, E3 |
-| venue-booking | E1, E2, E9, E8 |
-| ordering-faults | E6, E21, E7 |
-| supply-rest | E15, E16, E17, E18, E19 |
-| accounts-rest | E23, E24, E35, E27 |
+| guest-rest | Public link and guest account (now), then E3 |
+| venue-booking | Waiting list from the phone, set menu or cake with the booking, E1, E2, E9, E8 |
+| ordering-faults | Allergy and diet filter, learning suggestions, feedback request, E6, E21, E7, E4, E5 |
+| supply-rest | Menu follows the stock (now), E15, E16, E17, E18, E19 |
+| accounts-rest | E23, E35, E27 |
 | insights | E22, E25, E11, E26 |
 | people-rest | E30, E29, E28, E31 |
-| segments | E33, E32, E34, E14 |
-| nightlife | E36, E37, E38, E10 |
-| guest-money | E12, E13 |
+| segments | Calories from recipes, healthy-menu rule, kitchen camera notices, event form, E33, E32, E34, E14 |
+| nightlife | Online tickets, valet (E10), E36, E37, E38 |
+| guest-money | Wallet cards, bring a friend, E12, E13 |
 | installer | E20 |
-| operator | E39 |
-| setup | E40 |
+| operator | Google reviews, phone assistant, E39 |
+| setup | Own AI assistant on the data (MCP), E40 |
+| pay-online | Card schemes and payout check, E24 |
+| pay-venue | Card by tap on the waiter's phone |
 
-What the second sweep of competitors finds missing goes before these.
+Gaps against competitors (`docs/research/06-second-sweep.md`) stand before the extras.
 
 ## Rules agreed with the owner of the project
 

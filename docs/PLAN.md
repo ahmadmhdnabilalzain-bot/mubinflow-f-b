@@ -63,6 +63,8 @@ Nothing counts as done until the proof in the last column has been run.
 | 32 | The guest's own account | One sign-in by code, apart from the management's: name for the table, mobile, e-mail, bookings, orders, preferences | One guest, one profile |
 | 33 | Prices changed at any time by who has the right | At once or for later, one or many, on every channel together, with a record of who did it | No channel shows an old price |
 | 34 | High-end look, last | After every function is proven: one theme, all screens, all pictures from an image model | The owner approves each screen |
+| 35 | The menu follows the stock by itself | Switch per branch, off by default: what cannot be made or is not in stock leaves every menu at once, also a single choice such as Diet Coke, and comes back with the delivery | Last can sold: gone from another guest's phone without reloading |
+| 36 | One public link for the restaurant's Instagram page | Name and mobile are enough: see tables with seats, indoor or outdoor, smoking or not, book, order, buy, see own bookings. WhatsApp is only a button there | Works inside Instagram's browser |
 
 The full list behind this is the [298-item checklist](research/03-competitors-and-feature-checklist.md#7-master-feature-checklist): 122 must-haves, 148 expected, 28 that set us apart. Each build package is checked against its part of that list.
 
