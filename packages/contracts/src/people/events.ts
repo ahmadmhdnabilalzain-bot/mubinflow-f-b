@@ -11,11 +11,16 @@ export const peopleEvents = {
     grossFils: z.int(),
     deductionsFils: z.int(),
     netFils: z.int(),
-    /** End-of-service benefit earned this month. */
+    /**
+     * Change in the end-of-service provision this month: what was earned, less what a leaver's
+     * settlement (inside grossFils) used up. It can be negative.
+     */
     gratuityFils: z.int(),
     employerPensionFils: z.int(),
     byBranch: z.array(z.object({ branchId: Id.nullable(), grossFils: z.int() })),
     dueOn: IsoDate,
+    /** Part of grossFils that is guests' tips passed on, not the company's own cost. */
+    tipsFils: z.int().optional(),
   }),
   'people.payroll_paid': z.object({ payrollId: Id, paidOn: IsoDate, netFils: z.int() }),
   'people.advance_paid': z.object({ advanceId: Id, staffId: Id, amountFils: z.int(), paidOn: IsoDate }),
