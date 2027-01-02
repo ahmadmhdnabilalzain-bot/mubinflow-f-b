@@ -1,4 +1,12 @@
 {
+  "notice.title": "What guests are told",
+  "notice.minimum": "Minimum charge per guest",
+  "notice.minimum_hint": "Shown on the booking page, the QR menu and printed menus before anyone orders. Leave empty if there is none.",
+  "notice.terms_en": "Terms of the online shop (English)",
+  "notice.terms_ar": "Terms of the online shop (Arabic)",
+  "notice.returns_en": "Returns and refunds (English)",
+  "notice.returns_ar": "Returns and refunds (Arabic)",
+  "notice.terms_hint": "The law asks an online shop to publish its terms and return rules. Write or approve the words yourself.",
   "list_comma": ", ",
   "nav.screens": "Work screens",
   "nav.tables": "Tables",

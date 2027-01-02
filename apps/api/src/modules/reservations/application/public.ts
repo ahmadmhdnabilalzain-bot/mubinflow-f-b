@@ -4,6 +4,7 @@ import { addDays, normalisePhone } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -93,6 +94,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
       deposits: rules.deposits,
+      minimumChargeFils: (await consumerNotice(c)).minimumChargeFils,
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
     }
   })

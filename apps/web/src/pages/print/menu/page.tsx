@@ -26,7 +26,7 @@ function Both({ en: english, ar: arabic, className }: { en: string; ar: string |
   )
 }
 
-const text = (key: string, params: Record<string, number> = {}) => {
+const text = (key: string, params: Record<string, number | string> = {}) => {
   const fill = (s: string) => s.replace(/\{(\w+)\}/g, (all, k: string) => String(params[k] ?? all))
   return { en: fill(EN[key] ?? key), ar: fill(AR[key] ?? key) }
 }
@@ -72,6 +72,15 @@ function Sheet({ menu }: { menu: PrintableMenu }) {
         <Both {...text('print.vat')} />
         <Both {...text('print.allergy')} />
         {hasPork && <Both {...text('print.pork_apart')} className="font-bold" />}
+        {menu.serviceChargeBp > 0 && (
+          <Both {...text('print.service', { percent: menu.serviceChargeBp / 100 })} className="font-bold" />
+        )}
+        {menu.minimumChargeFils !== null && menu.minimumChargeFils > 0 && (
+          <Both
+            {...text('print.minimum', { amount: formatAed(menu.minimumChargeFils) })}
+            className="font-bold"
+          />
+        )}
       </div>
       {menu.sections.map((section) => (
         <section key={`${section.id}-${section.pork}`} className="grid gap-3">

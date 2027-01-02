@@ -1,4 +1,5 @@
 {
+  "guest.minimum": "There is a minimum charge of {amount} per guest.",
   "title": "Reservations",
   "home": "Back to home",
   "date": "Date",

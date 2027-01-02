@@ -1,4 +1,11 @@
 {
+  "charge.service_note": "تضاف رسوم خدمة بنسبة {percent}% على الفاتورة.",
+  "charge.minimum": "الحد الأدنى للطلب: {amount} لكل ضيف.",
+  "seller.licence": "رخصة تجارية رقم {number}",
+  "seller.terms": "الشروط والأحكام",
+  "seller.returns": "الإرجاع والاسترداد",
+  "seller.back": "العودة إلى القائمة",
+  "seller.not_written": "لم يكتب المطعم هذا بعد. يرجى الاتصال بنا.",
   "language": "English",
   "money": "{amount} د.إ",
   "list_comma": "، ",

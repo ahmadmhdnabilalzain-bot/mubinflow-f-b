@@ -1,4 +1,5 @@
 import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
+import { consumerNotice } from '../../../../platform/consumer.ts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
@@ -181,6 +182,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
         }
       : null,
     canKnow: (await guestCodeSender(ctx)) !== null,
+    minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     charges: {
       serviceChargeBp: profile.serviceChargeBp,
       municipalityFeeBp: profile.municipalityFeeBp,

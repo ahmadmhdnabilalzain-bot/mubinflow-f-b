@@ -1,4 +1,5 @@
 import {
+  type ConsumerNotice,
   floorApi,
   type GeoPoint,
   type GuestMode,
@@ -24,6 +25,7 @@ import {
   PageHeader,
   QueryView,
   SelectField,
+  TextArea,
   TextField,
   Toggle,
   useErrorText,
@@ -38,12 +40,14 @@ export default function GuestOrderingPage() {
   const t = useT('ordering')
   const settings = useApi(guestOrderingApi.getSettings)
   const shop = useApi(guestOrderingApi.getShop)
+  const notice = useApi(guestOrderingApi.getConsumerNotice)
   return (
     <>
       <PageHeader title={t('guests.title')} intro={t('guests.intro')} />
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
+        <QueryView query={notice}>{(data) => <Notice current={data} />}</QueryView>
         <OwnAddress />
         <Card title={t('guests.kiosk')}>
           <p>{t('guests.kiosk_how')}</p>
@@ -53,6 +57,62 @@ export default function GuestOrderingPage() {
         </Card>
       </div>
     </>
+  )
+}
+
+/** The minimum charge, terms and return rules, in the owner's own words. */
+function Notice({ current }: { current: ConsumerNotice }) {
+  const t = useT('ordering')
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const [form, setForm] = useState(current)
+  const save = useAction(guestOrderingApi.saveConsumerNotice, {
+    refreshes: [guestOrderingApi.getConsumerNotice],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const words = (key: 'termsEn' | 'termsAr' | 'returnsEn' | 'returnsAr', label: string) => (
+    <TextArea
+      label={label}
+      dir={key.endsWith('Ar') ? 'rtl' : 'ltr'}
+      rows={5}
+      value={form[key]}
+      onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+    />
+  )
+  return (
+    <Card title={t('notice.title')}>
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ body: form })
+        }}
+      >
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        <MoneyField
+          label={t('notice.minimum')}
+          hint={t('notice.minimum_hint')}
+          value={form.minimumChargeFils}
+          onChange={(minimumChargeFils) => setForm({ ...form, minimumChargeFils })}
+        />
+        <p className="text-sm text-ink-soft">{t('notice.terms_hint')}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {words('termsEn', t('notice.terms_en'))}
+          {words('termsAr', t('notice.terms_ar'))}
+          {words('returnsEn', t('notice.returns_en'))}
+          {words('returnsAr', t('notice.returns_ar'))}
+        </div>
+        <div>
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 

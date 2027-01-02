@@ -1,4 +1,11 @@
 {
+  "charge.service_note": "A service charge of {percent}% is added to the bill.",
+  "charge.minimum": "Minimum charge: {amount} per guest.",
+  "seller.licence": "Trade licence {number}",
+  "seller.terms": "Terms",
+  "seller.returns": "Returns and refunds",
+  "seller.back": "Back to the menu",
+  "seller.not_written": "The restaurant has not written this yet. Please call us.",
   "language": "العربية",
   "money": "AED {amount}",
   "list_comma": ", ",

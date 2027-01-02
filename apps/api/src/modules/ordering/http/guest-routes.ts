@@ -1,4 +1,5 @@
 import { guestOrderingApi as api, phoneOrderApi, webAddressApi } from '@mubinflow/contracts'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { couponByCode } from '../../catalog/index.ts'
@@ -11,7 +12,15 @@ import { rateReceipt, receiptByLink, sendReceiptByLink } from '../application/gu
 import { emailReceiptByLink } from '../application/guest/receipt-email.ts'
 import { kioskStart, scan } from '../application/guest/scan.ts'
 import { sendGuestOrder } from '../application/guest/send.ts'
-import { pauseShop, saveShop, shopInfo, shopStart, shopState, slowShop } from '../application/guest/shop.ts'
+import {
+  pauseShop,
+  saveConsumerNotice,
+  saveShop,
+  shopInfo,
+  shopStart,
+  shopState,
+  slowShop,
+} from '../application/guest/shop.ts'
 import {
   answerCall,
   callStaff,
@@ -58,6 +67,8 @@ export function guestOrderingRoutes(implement: Implement): void {
 
   implement(api.getSettings, getGuestSettings)
   implement(api.saveSettings, (ctx, { body }) => saveGuestSettings(ctx, body))
+  implement(api.getConsumerNotice, consumerNotice)
+  implement(api.saveConsumerNotice, (ctx, { body }) => saveConsumerNotice(ctx, body))
   implement(api.getShop, shopState)
   implement(api.saveShop, (ctx, { body }) => saveShop(ctx, body))
   implement(api.pauseGuests, (ctx, { body }) => pauseGuests(ctx, body.place, body.paused))

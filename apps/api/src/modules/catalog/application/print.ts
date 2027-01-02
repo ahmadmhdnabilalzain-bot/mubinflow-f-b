@@ -1,8 +1,10 @@
 import type { Allergen, Diet, ItemType, PrintableMenu, SoldBy, WeeklySchedule } from '@mubinflow/contracts'
 import { DAILY_KCAL, menuRules } from '@mubinflow/uae-rules'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { feeProfile } from '../../tax/index.ts'
 import { type PriceRule, priceNow } from '../domain/pricing.ts'
 import { today } from './shared.ts'
 
@@ -100,6 +102,8 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
       }))
       .filter((s) => s.items.length > 0)
   return {
+    serviceChargeBp: (await feeProfile(ctx, { channel: 'waiter' })).serviceChargeBp,
+    minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     name: menu.name,
     nameAr: menu.nameAr,
     brandName: brand?.name ?? '',

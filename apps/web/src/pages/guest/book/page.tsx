@@ -166,6 +166,11 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
       </div>
+      {venue.minimumChargeFils !== null && venue.minimumChargeFils > 0 && (
+        <p className="rounded-card border border-line bg-surface p-3">
+          {t('guest.minimum', { amount: format.money(venue.minimumChargeFils) })}
+        </p>
+      )}
       {rule && (
         <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
           {rule.depositPerGuestFils > 0 &&

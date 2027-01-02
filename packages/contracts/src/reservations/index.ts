@@ -350,6 +350,8 @@ export const BookingVenue = z.object({
   lastDate: IsoDate,
   /** What a party of which size pays, shown before booking. */
   deposits: z.array(DepositRule),
+  /** Per guest, told before a table is booked. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
   brand: GuestBrand,
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
