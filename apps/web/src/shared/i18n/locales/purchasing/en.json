@@ -593,5 +593,12 @@
   "tonight.ramadan": "Ramadan",
   "tonight.holidayPercent": "On public holidays, use changes by (%)",
   "tonight.ramadanPercent": "In Ramadan, use changes by (%)",
-  "tonight.percent_hint": "Below zero for less. 0 leaves it as usual."
+  "tonight.percent_hint": "Below zero for less. 0 leaves it as usual.",
+  "receive.already": "Delivery {number} was already saved, as you sent it the first time:",
+  "orders.already": "Order {number} was already saved, as you sent it the first time:",
+  "receive.price_compare": "Ordered {ordered} · received {received} · difference {difference} a pack",
+  "receive.price_differs": "The price is not the ordered one",
+  "receive.price_differs_body": "Check the delivery note. If this is what the supplier charges, save it and the manager is told.",
+  "receive.price_confirm": "Save at this price",
+  "notice.price_differs": "Order {number} from {supplier} came at another price: {prices}"
 }

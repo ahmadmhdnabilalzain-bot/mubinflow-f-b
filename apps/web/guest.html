@@ -7,6 +7,41 @@
     <meta name="robots" content="noindex" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Menu</title>
+    <script>
+      /*
+       * Somebody who just scanned the card on a table: the visit and the menu are asked for at once, while the app is
+       * still on its way. pages/guest/order/api.ts takes these answers instead of asking again. Written for old phones.
+       */
+      ;(() => {
+        var saved
+        var table = /^\/t\/([^/]+)$/.exec(location.pathname)
+        if (!table || location.search.indexOf('k=') >= 0 || !window.fetch) return
+        try {
+          saved = JSON.parse(localStorage.getItem('mf.guest.visit') || 'null')
+          // A phone that has its visit already is the app's business.
+          if (saved && saved.path === location.pathname) return
+        } catch (_e) {
+          return
+        }
+        var scan = fetch('/api/guest/scan', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: table[1] }),
+        })
+        var after = (path) => scan.then((answer) => {
+            if (!answer.ok) throw new Error('no visit')
+            return fetch(path)
+          })
+        var early = {
+          'POST /guest/scan': scan,
+          'GET /guest/menu': after('/api/guest/menu'),
+          'GET /guest/state': after('/api/guest/state'),
+        }
+        // Whatever fails here is asked again by the app, which says what went wrong.
+        for (var name in early) early[name].catch(() => {})
+        window.mfEarly = early
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -960,5 +960,11 @@
   "takeOver.not_here": "نفّذ ذلك على جهاز بيع أو جهاز لوحي مربوط بهذا الفرع.",
   "takeOver.pin": "رمز موظف مخوَّل باستلام المال",
   "guests.brand_pages": "صفحة لكل علامة تجارية",
-  "guests.brand_code": "رمز {brand}"
+  "guests.brand_code": "رمز {brand}",
+  "audit.price_kept": "أبقى السعر الموعود",
+  "errors.price_moved": "تغيّر سعر منذ حفظ الطلب.",
+  "price.keep_old": "أبقِ السعر القديم",
+  "price.send_new": "أرسل بالسعر الجديد",
+  "price.moved_title": "تغيّر السعر",
+  "errors.no_terminal": "لا يوجد جهاز بطاقات موصول هنا"
 }

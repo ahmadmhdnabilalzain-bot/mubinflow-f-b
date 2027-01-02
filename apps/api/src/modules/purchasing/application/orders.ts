@@ -122,7 +122,17 @@ export async function createOrder(
   ctx: Ctx,
   input: z.output<typeof OrderInput>,
   { unattended = false } = {},
-): Promise<PurchaseOrder> {
+): Promise<PurchaseOrder & { again?: boolean }> {
+  if (input.sendingKey) {
+    await ctx.lock(`purchasing.sending:${input.sendingKey}`)
+    const saved = await ctx.tx
+      .selectFrom('purchasing.order')
+      .select('id')
+      .where('sendingKey', '=', input.sendingKey)
+      .executeTakeFirst()
+    const [first] = saved ? await listOrders(ctx, saved.id) : []
+    if (first) return { ...first, again: true }
+  }
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
     (
@@ -161,6 +171,7 @@ export async function createOrder(
       expectedOn: input.expectedOn ?? null,
       note: input.note ?? null,
       totalFils,
+      sendingKey: input.sendingKey ?? null,
     })
     .execute()
   await ctx.tx

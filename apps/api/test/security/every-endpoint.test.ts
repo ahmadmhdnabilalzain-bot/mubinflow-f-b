@@ -336,6 +336,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /guests/feedback/:id',
   ],
   'the use case checks the branch of the person or record': [
+    'PUT /public-page-settings/:branchId',
     'POST /identity/users',
     'POST /identity/users/:id/cards',
     'DELETE /identity/cards/:id',

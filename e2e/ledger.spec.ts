@@ -103,6 +103,30 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
   await page.goto('/money/bank')
   await expect(page.getByRole('heading', { name: 'In the books, not on the bank statement' })).toBeVisible()
 
+  // The month end asks about costs not billed yet; answering books them.
+  await page.goto('/money/month-end')
+  await page.getByRole('button', { name: 'Yes, book them' }).click()
+  const costs = page.getByRole('dialog')
+  await costs.getByLabel('Kind of cost').selectOption({ label: 'Rent' })
+  await costs.getByLabel('Amount without VAT').fill('100')
+  await costs.getByLabel('What is it for?').fill('Rent not billed')
+  await costs.getByRole('button', { name: 'Book these costs' }).click()
+  await expect(page.getByRole('button', { name: 'Add another cost' })).toBeVisible()
+
+  // Reversing the entry that the statement line is matched to says so, and frees the line.
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Journal' }).click()
+  await page
+    .getByRole('row', { name: /Bank charges/ })
+    .first()
+    .click()
+  await page.getByRole('dialog').first().getByRole('button', { name: 'Reverse this entry' }).click()
+  const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
+  await expect(ask.getByText(/matched to a line of the bank statement/)).toBeVisible()
+  await ask.getByRole('button', { name: 'Reverse this entry' }).click()
+  await page.goto('/money/bank')
+  await expect(page.getByText('Matched', { exact: true })).toHaveCount(0)
+
   await page.goto('/money/accounts')
   await expect(page.getByText('Rent', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Trial balance' }).click()

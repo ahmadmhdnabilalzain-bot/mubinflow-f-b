@@ -579,5 +579,6 @@
   "cold.expired": "Out of date: throw out",
   "cold.readings": "Readings, for the inspector",
   "notice.cold_risk": "{unit} is too warm. Stock worth AED {amount} is at risk: see what to move first.",
-  "audit.unit_place_saved": "Said which storage place a fridge or freezer is"
+  "audit.unit_place_saved": "Said which storage place a fridge or freezer is",
+  "log.already": "This was already recorded, as you sent it the first time:"
 }

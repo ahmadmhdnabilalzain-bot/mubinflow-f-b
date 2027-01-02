@@ -4,7 +4,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { accountIds, listAccounts, within } from './accounts.ts'
-import { reverse, writeEntry } from './journal.ts'
+import { bankMatched, reverse, writeEntry } from './journal.ts'
 import { claimableVat } from './vat.ts'
 
 /** A venue server writes the books of its own branch only: the cloud would set anything else aside. */
@@ -34,7 +34,7 @@ export async function listExpenses(
   const rows = await select.execute()
   const matched = new Set(
     (
-      await bankLinesOf(
+      await bankMatched(
         ctx,
         rows.map((r) => r.entryId),
       )
@@ -153,22 +153,7 @@ export async function cancelExpense(ctx: Ctx, id: string, today: string, unmatch
   within(ctx, 'ledger.record_expenses', expense.branchId)
   await ownBranchOnly(ctx, expense.branchId)
   if (expense.cancelled) throw conflict('already_cancelled', 'This expense is already cancelled')
-  const matched = await bankLinesOf(ctx, [expense.entryId])
-  if (matched.length > 0) {
-    if (!unmatch) {
-      throw conflict('expense_matched', 'This expense is matched to the bank statement')
-    }
-    await ctx.tx
-      .updateTable('ledger.bankLine')
-      .set({ matchedLineId: null })
-      .where(
-        'id',
-        'in',
-        matched.map((m) => m.bankLineId),
-      )
-      .execute()
-  }
-  const reversal = await reverse(ctx, expense.entryId, today)
+  const reversal = await reverse(ctx, expense.entryId, today, unmatch)
   await ctx.tx.updateTable('ledger.expense').set({ cancelled: true }).where('id', '=', id).execute()
   await ctx.emit('ledger.expense_recorded', {
     // The same from every server, so the VAT is given back once.
@@ -198,15 +183,4 @@ export async function claimsWithoutPaper(
     .where('cancelled', '=', false)
     .executeTakeFirstOrThrow()
   return { count: Number(row.n), vatFils: Number(row.fils ?? 0) }
-}
-
-/** The statement lines matched to any of these entries. */
-async function bankLinesOf(ctx: Ctx, entryIds: readonly string[]) {
-  if (entryIds.length === 0) return []
-  return ctx.tx
-    .selectFrom('ledger.bankLine as b')
-    .innerJoin('ledger.line as l', 'l.id', 'b.matchedLineId')
-    .select(['b.id as bankLineId', 'l.entryId'])
-    .where('l.entryId', 'in', [...entryIds])
-    .execute()
 }

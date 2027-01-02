@@ -115,6 +115,8 @@
   "settings/bookings.first": "Set the booking times.",
   "settings/guest-ordering.body": "Choose what guests can do from the code on their table, in your online shop and at a kiosk. Orders reach the kitchen only as your rules allow.",
   "settings/guest-ordering.first": "Decide whether guests order from the table.",
+  "settings/public-page.body": "One address for your Instagram page, Google and printed cards. Guests choose to dine in, order delivery or pick up there.",
+  "settings/public-page.first": "Choose the name in the address and publish the page.",
   "settings/kitchen-stations.body": "Stations are only needed when food is made in more than one place, such as a bar or grill. Without them, everything goes to one kitchen screen.",
   "settings/kitchen-stations.first": "Add a station only if your kitchen has separate places.",
   "settings/order-rules.body": "Set the reasons for cancelling and discounting, discount limits and when food counts as late. Discounts above a limit need a manager or the owner.",
@@ -278,5 +280,9 @@
   "pos/weigh.body": "Sell food by weight, with the price worked out from the scale or typed grams. Items must be set to sold by weight in the menu.",
   "pos/weigh.first": "Choose the item and put it on the scale.",
   "pos/calls.body": "Every table that waits for you: calls, requests for the bill and orders sent from a guest’s phone. Tap Done when you have been to the table.",
-  "pos/calls.first": "Start with the top of the list."
+  "pos/calls.first": "Start with the top of the list.",
+  "menu/branch.body": "Change the prices and dishes of this branch, as far as head office allows. Everything else follows the company's menu.",
+  "menu/branch.first": "Find a dish and set its price here.",
+  "team/procedures.body": "Write down how things are done here, such as closing the kitchen or what to do for an allergy. Staff search them on their phones.",
+  "team/procedures.first": "Press “Write a procedure” and start with the one new staff ask about most."
 }

@@ -5,7 +5,7 @@ import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog, MoneyField, useErrorText, useToast } from '@/shared/ui'
 import { PRICE_REFRESHES } from './price-refreshes.ts'
-import { NOW, type When, WhenFields, whenBody } from './when-fields.tsx'
+import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 /** A new price for one dish, from the list: tap the price, type, save. */
 export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => void }) {
@@ -18,6 +18,7 @@ export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => vo
   const save = useAction(catalogApi.editItems, {
     refreshes: PRICE_REFRESHES,
     onDone: ({ planned }) => {
+      if (planned) plannedArrived()
       toast('done', t(planned ? 'several.planned' : 'several.done', { count: 1 }))
       onClose()
     },
@@ -26,13 +27,13 @@ export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => vo
   const submit = () => {
     if (!ready) return
     save.mutate({
-      body: {
+      body: onceOnly({
         itemIds: [item.id],
         changes: { priceFils: price },
         ...whenBody(when),
         // Somebody else's newer price is not written over.
         ...(when.date ? {} : { expected: { [item.id]: item.priceFils } }),
-      },
+      }),
     })
   }
   return (

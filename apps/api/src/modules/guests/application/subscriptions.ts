@@ -12,6 +12,7 @@ import { expiryDay } from '../domain/loyalty.ts'
 import { daysBetween, laterDay, periodOf, renewable } from '../domain/subscriptions.ts'
 import { requireGuest, resolveGuest } from './profiles.ts'
 import { listValue, setValueTerms } from './value.ts'
+import { planCard } from './wallet.ts'
 
 /*
  * A coffee or meal plan is paid a month at a time, and each month is a prepaid pass: used, taxed and refunded as
@@ -47,6 +48,19 @@ export async function mealPlan(ctx: Ctx, id: string): Promise<MealPlan> {
   const plan = (await listMealPlans(ctx)).find((p) => p.id === id && p.active)
   if (!plan) throw notFound('Plan')
   return plan
+}
+
+/** A plan and its price, for whoever is asked to approve it. Never refuses: a plan gone shows nothing. */
+export const planStake = async (ctx: Ctx, id: string): Promise<MealPlan | null> =>
+  (await listMealPlans(ctx)).find((p) => p.id === id) ?? null
+
+export async function subscriptionStake(ctx: Ctx, id: string): Promise<MealPlan | null> {
+  const row = await ctx.tx
+    .selectFrom('guests.subscription')
+    .select('planId')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  return row ? planStake(ctx, row.planId) : null
 }
 
 async function lockSubscription(ctx: Ctx, id: string) {
@@ -218,6 +232,25 @@ export async function mySubscription(ctx: PublicCtx, token: string): Promise<MyS
       periodEnd: row.periodEnd,
       usesLeft: (await usesOn(c, row.guestId)).get(row.accountId) ?? 0,
     }
+  })
+}
+
+/** The subscription as a card for the guest's wallet, while it runs. */
+export async function myPlanWallet(ctx: PublicCtx, token: string) {
+  const found = await byToken(ctx, token)
+  return inside(ctx, found.companyId, async (c) => {
+    const row = await lockSubscription(c, found.id)
+    const plan = (await listMealPlans(c)).find((p) => p.id === row.planId) as MealPlan
+    const guest = await resolveGuest(c, row.guestId)
+    if (!guest || row.status === 'ended') throw notFound('Subscription')
+    const about = {
+      id: row.id,
+      name: plan.name,
+      nameAr: plan.nameAr ?? null,
+      periodEnd: row.periodEnd,
+      guest,
+    }
+    return planCard(c, about, guest.language as 'en' | 'ar')
   })
 }
 

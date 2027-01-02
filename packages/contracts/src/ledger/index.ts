@@ -55,6 +55,8 @@ export const JournalEntry = z.object({
   sourceType: z.string(),
   reversesId: Id.nullable(),
   reversed: z.boolean(),
+  /** A line of the bank statement is matched to it. */
+  bankMatched: z.boolean(),
   lines: z.array(JournalLine.extend({ code: z.string(), name: z.string(), nameAr: z.string() })),
 })
 export type JournalEntry = z.infer<typeof JournalEntry>
@@ -600,6 +602,7 @@ export const MONTH_STEPS = [
   'over',
   'sales_matched',
   'bills_in',
+  'accruals',
   'cash_explained',
   'bank_imported',
   'bank_matched',
@@ -861,7 +864,8 @@ export const ledgerApi = {
     summary: 'Correct an entry by posting its opposite',
     access: 'ledger.manage',
     params: IdParams,
-    body: z.object({ date: IsoDate }),
+    // An entry matched to the bank statement is reversed only when that is meant: the match is opened.
+    body: z.object({ date: IsoDate, unmatch: z.boolean().optional() }),
     response: Ok,
   }),
   lock: endpoint({
@@ -1360,6 +1364,27 @@ export const ledgerApi = {
     summary: 'Twelve months of income, costs and money, for a bank or an investor',
     access: 'ledger.view',
     response: BankReport,
+  }),
+  answerAccruals: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/month-end/accruals',
+    summary: 'Say what a month used and was not billed for yet; no items means nothing',
+    access: 'ledger.manage',
+    body: z.object({
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      branchId: Id.nullable(),
+      items: z
+        .array(
+          z.object({
+            accountId: Id,
+            amountFils: z.int().positive(),
+            note: z.string().trim().min(1).max(200),
+          }),
+        )
+        .max(50),
+    }),
+    response: Ok,
   }),
   monthEnd: endpoint({
     only: 'cloud',

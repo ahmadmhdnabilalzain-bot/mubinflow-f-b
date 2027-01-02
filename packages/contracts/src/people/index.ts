@@ -3,6 +3,7 @@ import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 
 import { announcementsApi } from './announcements.ts'
+import { helpApi } from './help.ts'
 import { importApi } from './import.ts'
 import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
 import { lessonsApi } from './lessons.ts'
@@ -11,6 +12,7 @@ import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
+export * from './help.ts'
 export * from './import.ts'
 export * from './jobs.ts'
 export * from './lessons.ts'
@@ -822,6 +824,7 @@ export const peopleApi = {
   ...announcementsApi,
   ...lessonsApi,
   ...notesApi,
+  ...helpApi,
   ...trainingApi,
   ...importApi,
   ...suggestApi,

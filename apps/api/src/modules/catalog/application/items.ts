@@ -356,6 +356,38 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   notInBranches: input.notInBranches,
 })
 
+/** What the choices of a set menu now cost on top of it, where that changed. */
+async function surchargeChanges(
+  ctx: Ctx,
+  id: string,
+  input: ItemValues,
+  before: readonly ItemValues['comboSteps'][number][],
+): Promise<PriceChange[]> {
+  const costs = (steps: readonly ItemValues['comboSteps'][number][]) =>
+    new Map(steps.flatMap((s) => s.choices.map((c) => [c.itemId, c.surchargeFils] as const)))
+  const was = costs(before)
+  const changed = [...costs(input.comboSteps)].filter(([item, fils]) => (was.get(item) ?? 0) !== fils)
+  if (changed.length === 0) return []
+  const names = await ctx.tx
+    .selectFrom('catalog.item')
+    .select(['id', 'name'])
+    .where(
+      'id',
+      'in',
+      changed.map(([item]) => item),
+    )
+    .execute()
+  return changed.map(([item, fils]) => ({
+    itemId: id,
+    optionId: item,
+    itemName: input.name,
+    optionName: names.find((n) => n.id === item)?.name,
+    oldFils: was.get(item) ?? null,
+    newFils: fils,
+    where: { surcharge: true },
+  }))
+}
+
 const surcharges = (steps: ItemValues['comboSteps']) =>
   JSON.stringify(
     steps
@@ -414,7 +446,7 @@ export async function writeItem(
     !before || before.priceFils !== input.priceFils
       ? [{ itemId: id, itemName: input.name, oldFils: before?.priceFils ?? null, newFils: input.priceFils }]
       : []
-  await recordPrices(ctx, source, price)
+  await recordPrices(ctx, source, [...price, ...(await surchargeChanges(ctx, id, input, oldSteps))])
   if (before && input.allergens.some((a) => !before.allergens.includes(a))) {
     await ctx.emit('catalog.allergens_changed', { itemIds: [id] })
   }

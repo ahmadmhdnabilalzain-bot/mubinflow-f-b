@@ -18,10 +18,15 @@ export function ApprovalCard({ row }: { row: ApprovalRequestRow }) {
       { params: { id: row.id }, body: { approve } },
       { onError: (e) => toast('error', errorText(e)) },
     )
+  const { fromFils = null, toFils = null } = row.subject ?? {}
   const amount = row.figures.amountFils ?? row.subject?.amountFils ?? null
   const stake = [
     row.subject ? localName(row.subject) : null,
-    amount === null ? null : format.money(amount),
+    fromFils === null || toFils === null
+      ? amount === null
+        ? null
+        : format.money(amount)
+      : t('approvals.from_to', { from: format.money(fromFils), to: format.money(toFils) }),
     row.figures.percentBp === undefined ? null : format.percent(row.figures.percentBp),
     row.figures.reason,
   ]

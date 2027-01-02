@@ -187,6 +187,7 @@ test('the owner sets up the online shop and somebody orders a delivery', async (
 test('a tablet at the counter takes an order and starts over', async ({ page, browser }) => {
   const errors: string[] = []
   const { company } = await venue(page)
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
   const { pairingCode } = await api(page.request, identityApi.createDevice, {
     body: { name: 'Counter tablet', kind: 'waiter' },
     branchId: company.branchId,
@@ -214,6 +215,9 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
     .getByRole('button', { name: /^Order ·/ })
     .click()
   await expect(tablet.getByText('Please pay at the counter.')).toBeVisible()
+  // With a payment company connected, the code of this bill is on the screen to pay by phone.
+  await expect(tablet.getByText('Or scan to pay with your phone')).toBeVisible()
+  await expect(tablet.locator('svg[data-qr]')).toHaveAttribute('data-qr', /\/bill\//)
   await expectGoodPage(tablet)
   await tablet.getByRole('button', { name: 'Next guest' }).click()
   await expect(dish(tablet, 'Latte')).toBeVisible()

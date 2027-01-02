@@ -936,5 +936,11 @@
   "takeOver.not_here": "Do this on a till or tablet that is connected to this branch.",
   "takeOver.pin": "PIN of somebody who may take money",
   "guests.brand_pages": "A page for each brand",
-  "guests.brand_code": "Code of {brand}"
+  "guests.brand_code": "Code of {brand}",
+  "audit.price_kept": "Kept the promised price",
+  "errors.price_moved": "A price has changed since this was saved.",
+  "price.keep_old": "Keep the old price",
+  "price.send_new": "Send at the new price",
+  "price.moved_title": "The price has changed",
+  "errors.no_terminal": "No card machine is connected here"
 }

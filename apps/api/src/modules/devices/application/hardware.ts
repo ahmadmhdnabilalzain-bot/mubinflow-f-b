@@ -114,6 +114,7 @@ export async function hardware(ctx: Ctx): Promise<Hardware> {
   const tills = paired.filter((d) => d.kind === 'till').map(({ id, name }) => ({ id, name }))
   return {
     tills,
+    screens: paired.filter((d) => d.kind === 'waiter').map(({ id, name }) => ({ id, name })),
     peripherals: (await rowsOfBranch(ctx)).map(toPeripheral),
     bridges,
     makers: makers

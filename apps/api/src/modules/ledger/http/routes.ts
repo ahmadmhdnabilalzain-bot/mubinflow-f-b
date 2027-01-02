@@ -2,6 +2,7 @@ import { ledgerApi } from '@mubinflow/contracts'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
+import { answerAccruals } from '../application/accruals.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
 import { bankReport } from '../application/bank-report.ts'
@@ -16,7 +17,7 @@ import {
   recordReminder,
   saveHouseAccount,
 } from '../application/house-accounts.ts'
-import { closePeriod, getLock, journal, lateEntries, postManual, reverse } from '../application/journal.ts'
+import { closePeriod, getLock, journal, lateEntries, postManual } from '../application/journal.ts'
 import { addLoan, listLoans, payInstalment, settleLoan } from '../application/loans.ts'
 import { moneyBalances, transfer } from '../application/money.ts'
 import { monthEnd } from '../application/month-end.ts'
@@ -30,6 +31,7 @@ import {
 } from '../application/planning.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
+import { reverseEntry } from '../application/reverse-entry.ts'
 import { listVatPayments, recordVatPayment } from '../application/vat-payment.ts'
 import { closeYear, fileYear, reopenYear, years } from '../application/year-end.ts'
 
@@ -59,8 +61,7 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.reverseEntry, async (ctx, { params, body }) => {
-    within(ctx, 'ledger.manage', null)
-    await reverse(ctx, params.id, body.date)
+    await reverseEntry(ctx, params.id, body.date, body.unmatch)
     return ok
   })
   implement(ledgerApi.lock, (ctx) => getLock(ctx))
@@ -183,6 +184,10 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
+  implement(ledgerApi.answerAccruals, async (ctx, { body }) => {
+    await answerAccruals(ctx, body)
+    return ok
+  })
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
   implement(ledgerApi.years, (ctx) => years(ctx))
   implement(ledgerApi.closeYear, async (ctx, { body }) => {

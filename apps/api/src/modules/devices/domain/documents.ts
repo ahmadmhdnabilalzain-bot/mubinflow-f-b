@@ -91,14 +91,19 @@ export function receiptRows(doc: ReceiptDocument, words: Words, link: string | n
     pair(both(words, 'doc.item'), both(words, 'doc.amount'), { bold: true }),
     rule,
     ...doc.lines.flatMap((line): Row[] => [
-      pair(`${quantity(line.qty)} × ${line.name}`, aed(line.amountFils)),
+      pair(
+        line.soldBy === 'weight'
+          ? `${quantity(line.qty)} g · ${line.name}`
+          : `${quantity(line.qty)} × ${line.name}`,
+        aed(line.amountFils),
+      ),
       ...optional(line.nameAr, text),
       ...line.options.flatMap((o) => [text(`+ ${join(o.name, o.nameAr)}`)]),
       ...(line.discountFils > 0 ? [text(`${both(words, 'doc.discount')} -${aed(line.discountFils)}`)] : []),
       ...(doc.kind === 'full'
         ? [
             text(
-              `${words('doc.price').en} ${aed(unitPriceSold(line))} · ${words('doc.vat_column').en} ${
+              `${words('doc.price').en} ${aed(unitPriceSold(line))}${line.soldBy === 'weight' ? ' / kg' : ''} · ${words('doc.vat_column').en} ${
                 line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory
               } ${aed(line.vatFils)}`,
             ),

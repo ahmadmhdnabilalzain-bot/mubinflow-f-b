@@ -7,6 +7,7 @@ import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { type PriceRule, priceNow } from '../domain/pricing.ts'
+import { branchChanges } from './branch-menu.ts'
 import { marked } from './recipe-marks.ts'
 import { today } from './shared.ts'
 
@@ -38,12 +39,16 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     .orderBy('p.position')
     .execute()
   const marks = await recipeMarks(ctx)
+  const own = await branchChanges(ctx)
   const items = rows
     .map((r) => marked(r, marks))
     .filter(
       (i) =>
-        !i.notInBranches.includes(branch.id) && !(noAlcohol && (i.type === 'alcohol' || i.containsAlcohol)),
+        !i.notInBranches.includes(branch.id) &&
+        !own.hides(i.id) &&
+        !(noAlcohol && (i.type === 'alcohol' || i.containsAlcohol)),
     )
+    .map((i) => ({ ...i, priceFils: own.priceOf(i.id, i.priceFils) }))
   const sizes =
     items.length === 0
       ? []

@@ -15,7 +15,9 @@ import { RepeatButton, StandingOrders } from '@/features/purchasing/standing'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
 import {
+  AlreadySaved,
   Badge,
   Button,
   Card,
@@ -353,9 +355,15 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const [expectedOn, setExpected] = useState('')
   const [note, setNote] = useState('')
   const [licenceReason, setLicenceReason] = useState('')
+  const sending = `order:${draft.supplierId || 'new'}`
+  const [changed, setChanged] = useState(false)
+  /** Saved the first time, and the form was changed since: say what is there. */
+  const [kept, setKept] = useState<PurchaseOrder | null>(null)
   const save = useAction(purchasingApi.createOrder, {
     refreshes,
     onDone: (order) => {
+      sendingDone(sending)
+      if (order.again && changed) return setKept(order)
       toast('done', order.status === 'awaiting_approval' ? t('orders.waiting') : t('common:saved'))
       onClose()
     },
@@ -389,18 +397,19 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
       footer={
         <Button
           busy={save.isPending}
-          disabled={!supplierId || ready.length === 0 || ready.length !== lines.length}
-          onClick={() =>
-            save.mutate({
-              body: {
-                supplierId,
-                expectedOn: expectedOn || null,
-                note: note || null,
-                licenceOverride: licenceReason || null,
-                lines: ready,
-              },
-            })
-          }
+          disabled={!supplierId || ready.length === 0 || ready.length !== lines.length || kept !== null}
+          onClick={() => {
+            const said = {
+              supplierId,
+              expectedOn: expectedOn || null,
+              note: note || null,
+              licenceOverride: licenceReason || null,
+              lines: ready,
+            }
+            const form = formKey(sending, said)
+            setChanged(form.changed)
+            save.mutate({ body: { ...said, sendingKey: form.key } })
+          }}
         >
           {t('orders.save', {
             amount: format.money(ready.reduce((s, l) => s + Math.round((l.priceFils * l.packs) / 1_000), 0)),
@@ -413,6 +422,15 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           <p role="alert" className="text-danger">
             {errorText(save.error)}
           </p>
+        )}
+        {kept && (
+          <AlreadySaved
+            title={t('orders.already', { number: kept.number })}
+            lines={kept.lines.map(
+              (l) =>
+                `${t('orders.packs', { count: l.packs / 1_000, pack: l.packName })}: ${name({ name: l.ingredientName, nameAr: l.ingredientNameAr })}`,
+            )}
+          />
         )}
         <SelectField
           label={t('suppliers.one')}

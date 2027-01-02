@@ -248,5 +248,6 @@
   "board.none_body": "في المكتب افتح الإعدادات ثم «شاشات قائمة الطعام» وأضف هذه الشاشة إلى قائمة.",
   "audit.menu_board_saved": "حُفظت شاشة القائمة",
   "audit.menu_board_removed": "حُذفت شاشة القائمة",
-  "errors.not_a_menu_screen": "اختر شاشات موصولة كشاشات قائمة."
+  "errors.not_a_menu_screen": "اختر شاشات موصولة كشاشات قائمة.",
+  "errors.tip_not_asked": "لا يوجد سؤال عن الإكرامية الآن"
 }

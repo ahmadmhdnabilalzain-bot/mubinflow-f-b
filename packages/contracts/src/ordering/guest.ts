@@ -512,6 +512,18 @@ const setup = { access: 'ordering.setup', scope: 'branch' } as const
 const staff = { access: 'ordering.take_orders', scope: 'branch' } as const
 const CodeParams = z.object({ branchId: Id })
 
+/** What a kiosk shows after an order: the code that pays it, and its own card machine where it has one. */
+export const KioskBill = z.object({
+  /** card: its machine is working. declined: it said no. ask_staff: its answer was lost. */
+  state: z.enum(['open', 'card', 'declined', 'ask_staff', 'paid']),
+  openFils: z.int(),
+  /** The address in the code a guest scans to pay. Null: no payment company. */
+  url: z.string().nullable(),
+  /** A card machine stands at this kiosk. */
+  machine: z.boolean(),
+})
+export type KioskBill = z.infer<typeof KioskBill>
+
 export const guestOrderingApi = {
   scan: endpoint({
     method: 'POST',
@@ -555,6 +567,25 @@ export const guestOrderingApi = {
     limit: { max: 600, minutes: 10 },
     secret: true,
     response: GuestVisit,
+  }),
+  kioskBill: endpoint({
+    method: 'GET',
+    path: '/guest/kiosk/bill',
+    summary: 'How the order just made on the kiosk can be paid',
+    access: 'guest',
+    scope: 'branch',
+    limit: { max: 600, minutes: 10 },
+    response: KioskBill,
+  }),
+  kioskCard: endpoint({
+    method: 'POST',
+    path: '/guest/kiosk/card',
+    summary: 'Send the amount to the card machine of this kiosk',
+    access: 'guest',
+    scope: 'branch',
+    limit: { max: 60, minutes: 10 },
+    secret: true,
+    response: Ok,
   }),
   menu: endpoint({
     method: 'GET',

@@ -111,6 +111,13 @@ export async function saveConsumerNotice(ctx: Ctx, notice: ConsumerNotice): Prom
   return { ok: true }
 }
 
+/** How a guest can order from home at this branch, whether or not the kitchen is open this minute. */
+export async function shopWays(ctx: Ctx): Promise<{ pickup: boolean; delivery: boolean }> {
+  const shop = await shopSettings(ctx)
+  const on = shop.enabled && (await getBranch(ctx)).status === 'active'
+  return { pickup: on && shop.pickup, delivery: on && shop.delivery }
+}
+
 /** Slows the shop down instead of stopping it. */
 export async function slowShop(ctx: Ctx, busy: boolean): Promise<{ ok: true }> {
   await store(ctx, { busy })

@@ -6,6 +6,7 @@ import { couponByCode } from '../../catalog/index.ts'
 import { sayAllergies } from '../application/guest/allergies.ts'
 import { askForOffers, stopOffers } from '../application/guest/app.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
+import { kioskBill, kioskCard } from '../application/guest/kiosk.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
@@ -47,6 +48,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.emailReceipt, (ctx, { params, body }) => emailReceiptByLink(ctx, params.token, body))
   implement.public(api.sendReceipt, (ctx, { params, body }) => sendReceiptByLink(ctx, params.token, body))
   implement(api.kioskStart, (ctx, _input, http) => kioskStart(ctx, http))
+  implement(api.kioskBill, (ctx) => kioskBill(ctx))
+  implement(api.kioskCard, (ctx) => kioskCard(ctx))
 
   implement(api.appOffers, (ctx, { body }) => askForOffers(ctx, body))
   implement(api.stopAppOffers, (ctx, { body }) => stopOffers(ctx, body))

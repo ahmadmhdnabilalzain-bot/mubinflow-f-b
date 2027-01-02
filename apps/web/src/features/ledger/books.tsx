@@ -167,7 +167,10 @@ export function Journal() {
               disabled={!backOn}
               onClick={() =>
                 reverse.mutate(
-                  { params: { id: open.id }, body: { date: backOn } },
+                  {
+                    params: { id: open.id },
+                    body: { date: backOn, ...(open.bankMatched ? { unmatch: true } : {}) },
+                  },
                   { onSuccess: () => setBackOn(null), onError: (e) => toast('error', errorText(e)) },
                 )
               }
@@ -178,6 +181,7 @@ export function Journal() {
         >
           <div className="grid gap-3">
             <p>{t('journal.reverse_ask')}</p>
+            {open.bankMatched && <p className="text-warn">{t('journal.reverse_matched')}</p>}
             <TextField
               type="date"
               label={t('journal.reverse_date')}

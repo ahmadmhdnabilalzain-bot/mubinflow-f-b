@@ -251,6 +251,7 @@
   "devices.restart": "Restart screen",
   "devices.restarted": "The screen was told to load again.",
   "audit.screen_restarted": "Restarted a screen",
+  "approvals.from_to": "from {from} to {to}",
   "approvals.more": "More waiting: {n}",
   "approvals.waiting": "Waiting for your answer",
   "approvals.title": "Approvals",

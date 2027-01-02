@@ -16,6 +16,8 @@ import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
+import { branchChanges } from './branch-menu.ts'
+import { loadRules } from './price-history.ts'
 import { marked } from './recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
 import { stockFacts } from './stock-follow.ts'
@@ -137,6 +139,7 @@ async function loadItems(
           .execute()
   const all = [...new Set([...ids, ...choices.map((c) => c.itemId)])]
   const branch = await getBranch(ctx)
+  const own = await branchChanges(ctx)
   const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
   const marks = await recipeMarks(ctx)
   const rows = (
@@ -151,8 +154,12 @@ async function loadItems(
     .map((r) => marked(r, marks))
     .filter(
       (r) =>
-        !r.notInBranches.includes(branch.id) && !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
+        !r.notInBranches.includes(branch.id) &&
+        !own.hides(r.id) &&
+        !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
     )
+    // The branch's own price is what offers are taken off.
+    .map((r) => ({ ...r, priceFils: own.priceOf(r.id, r.priceFils) }))
   const sold = new Set(rows.map((r) => r.id))
   const links = await tx
     .selectFrom('catalog.itemOptionGroup as l')
@@ -193,15 +200,7 @@ async function loadItems(
           .where('status', '=', 'active')
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
-  const rules = (
-    await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
-  ).map(
-    (r): PriceRule => ({
-      ...r,
-      kind: r.kind as PriceRule['kind'],
-      schedule: r.schedule as WeeklySchedule | null,
-    }),
-  )
+  const rules = await loadRules(ctx)
   const pictures = new Map(
     (
       await tx

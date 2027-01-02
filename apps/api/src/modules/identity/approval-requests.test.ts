@@ -106,6 +106,8 @@ describe('asking a manager to approve from their phone', () => {
       name: 'Margherita',
       nameAr: 'مارغريتا',
       amountFils: (line?.amountFils ?? 0) / 2,
+      fromFils: null,
+      toFils: null,
     })
     expect(row?.figures).toEqual({ reason: 'Cold' })
   })
