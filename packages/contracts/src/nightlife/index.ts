@@ -323,7 +323,13 @@ export const TabInput = z
     /** The guest's wristband: an ID seen at the door is then not asked again. */
     wristband: Wristband.nullish(),
     /** A card held for the tab. */
-    card: z.object({ amountFils: Money.min(100), approvalCode: OptionalText }).nullish(),
+    card: z
+      .object({
+        amountFils: Money.min(100),
+        approvalCode: OptionalText,
+        sameCodeMeant: z.boolean().optional(),
+      })
+      .nullish(),
   })
   .refine((v) => v.name || v.tableId || v.wristband, { path: ['name'], message: 'tab_needs_name' })
 export type TabInput = z.input<typeof TabInput>
@@ -351,7 +357,12 @@ export const Tab = z.object({
 })
 export type Tab = z.infer<typeof Tab>
 
-export const HoldChange = z.object({ amountFils: Money.min(100), approvalCode: OptionalText })
+export const HoldChange = z.object({
+  amountFils: Money.min(100),
+  approvalCode: OptionalText,
+  /** Staff say this code of the card terminal really is on another open tab too. */
+  sameCodeMeant: z.boolean().optional(),
+})
 export const WalkOutInput = z.object({
   /** The code of the capture on a stand-alone terminal. */
   approvalCode: OptionalText,
