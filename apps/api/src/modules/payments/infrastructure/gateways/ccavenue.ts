@@ -2,7 +2,6 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { formatAed, parseAed } from '@mubinflow/core'
 import {
   addressOf,
-  BadSignature,
   type GatewayAccount,
   type GatewayCompany,
   type GatewayDeps,
@@ -204,17 +203,10 @@ function connect({ values, testMode }: GatewayAccount, { send }: GatewayDeps): P
       if (outcome === '1') return { state: 'failed', ref: refundId }
       throw new GatewayUnreachable('CCAvenue did not say what became of the refund')
     },
-    readCallback({ rawBody }) {
-      // The encryption has no separate signature, so what comes with the guest is only a reason to ask.
-      const encrypted = new URLSearchParams(rawBody).get('encResp')
-      if (!encrypted) throw new BadSignature()
-      let ref: string | null
-      try {
-        ref = new URLSearchParams(ccavenueDecrypt(encrypted, workingKey)).get('order_id')
-      } catch {
-        throw new BadSignature()
-      }
-      return ref && /^[a-z0-9]{1,30}$/i.test(ref) ? { ref, askAgain: true } : null
+    // What comes with the guest is encrypted and not signed. Reading it would answer differently on a broken
+    // message than on a whole one, so it is not read: the company is asked about every payment anyway.
+    readCallback() {
+      return null
     },
   }
 }

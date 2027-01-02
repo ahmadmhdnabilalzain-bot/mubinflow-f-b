@@ -74,12 +74,18 @@ const filsOf = (amount: unknown): number | null => {
   }
 }
 
-const paidOne = (transactions: Transaction[]) => transactions.find((t) => SUCCESS.test(t.result?.code ?? ''))
+/** 000.100.1xx: accepted by a system in test mode. On a live account it is not money. */
+const TEST_ONLY = /^000\.100\.1/
+const succeeded = (code: string, testMode: boolean) =>
+  SUCCESS.test(code) && (testMode || !TEST_ONLY.test(code))
 
-function statusOf(transactions: Transaction[]): GatewayStatus {
+const paidOne = (transactions: Transaction[], testMode: boolean) =>
+  transactions.find((t) => succeeded(t.result?.code ?? '', testMode))
+
+function statusOf(transactions: Transaction[], testMode: boolean): GatewayStatus {
   // Only the charges themselves: refunds and reversals say nothing about whether it was paid.
   const debits = transactions.filter((t) => t.paymentType === 'DB')
-  const paid = paidOne(debits)
+  const paid = paidOne(debits, testMode)
   if (paid) {
     return {
       state: 'paid',
@@ -135,7 +141,7 @@ export function hyperpayGateway(
     if (rejected(code)) throw new GatewayRefused(`HyperPay refused the question (${code})`)
     throw new GatewayUnreachable(`HyperPay answered without a result (${code || 'no code'})`)
   }
-  const status = async (ref: string) => statusOf(await report(ref))
+  const status = async (ref: string) => statusOf(await report(ref), account.testMode)
 
   return {
     async check() {
@@ -169,7 +175,10 @@ export function hyperpayGateway(
     // There is no call that closes a checkout; it runs out by itself after about half an hour.
     cancel: status,
     async refund({ ref, refundId, amountFils }) {
-      const paid = paidOne((await report(ref)).filter((t) => t.paymentType === 'DB'))
+      const paid = paidOne(
+        (await report(ref)).filter((t) => t.paymentType === 'DB'),
+        account.testMode,
+      )
       if (!paid?.id) throw new GatewayRefused('HyperPay has no paid transaction for this payment')
       const answer = await call(`/v1/payments/${encodeURIComponent(paid.id)}`, {
         entityId,
@@ -196,8 +205,8 @@ export function hyperpayGateway(
       const ref = payment.merchantTransactionId
       const code = payment.result?.code ?? ''
       // A decline may not be the last word on this checkout: the report says what is.
-      if (!SUCCESS.test(code)) return { ref, askAgain: true }
-      return { eventId: `${payment.id}:${code}`, ref, ...statusOf([payment]) }
+      if (!succeeded(code, account.testMode)) return { ref, askAgain: true }
+      return { eventId: `${payment.id}:${code}`, ref, ...statusOf([payment], account.testMode) }
     },
   }
 }
