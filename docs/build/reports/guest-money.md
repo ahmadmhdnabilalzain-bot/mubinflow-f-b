@@ -29,7 +29,7 @@ pnpm audit --prod --audit-level high   2 vulnerabilities found, 1 low and 1 mode
 
 CI runs only on `main` and on pull requests, so these are its four jobs run in this session. GitHub has not run them on this branch.
 
-A separate reviewer read the diff and found ten faults in the first version, among them ways to create money with a pass, to learn a sold card's code, to be asked for a deposit twice and to dodge a late fee. All are fixed in 3b22bdf. Most have a test; the lock when a fee is kept (finding 7), reset links and answer timing have less: the lock and the timing are not tested.
+A separate reviewer read the diff and found ten faults in the first version, among them ways to create money with a pass, to learn a sold card's code, to be asked for a deposit twice and to dodge a late fee. All are fixed in 3b22bdf. All have a test except two: the lock taken when a fee is kept, and the steady answer time of the reset request.
 
 Screens looked at with demo data, English and Arabic: gift cards, till, gift cards and passes (office), my account, forgotten password. The deposit, blocked and paused screens were checked by browser tests, not looked at by eye.
 
