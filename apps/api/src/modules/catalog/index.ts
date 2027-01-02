@@ -29,6 +29,7 @@ export {
   setItemStatus,
   updateItem,
 } from './application/items.ts'
+export { editItems } from './application/items-edit.ts'
 export { pictureService } from './application/made-pictures.ts'
 export { menuStyle } from './application/menu-style.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
