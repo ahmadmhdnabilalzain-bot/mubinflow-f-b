@@ -5,9 +5,6 @@ import { watchOrders } from './application/schedules.ts'
 import { channelsRoutes } from './http/routes.ts'
 import { channelsWebhooks } from './http/webhooks.ts'
 
-/** The only file other modules may import from channels. */
-export { type DriverCashDesk, setDriverCashDesk } from './application/drivers.ts'
-
 export const channelsModule: AppModule = {
   name: 'channels',
   routes: channelsRoutes,

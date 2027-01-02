@@ -1,0 +1,101 @@
+import type { MessageText, TextKind } from '@mubinflow/contracts'
+import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
+
+type Language = 'en' | 'ar'
+type Wording = Pick<MessageText, 'bodyEn' | 'bodyAr'>
+
+/** The wording that comes with the system. A company can reword any of it. */
+export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
+  booking_confirmed: {
+    bodyEn:
+      'Hello {name}, your table at {venue} is booked for {date} at {time}, {people} guests.\nChange or cancel: {link}',
+    bodyAr:
+      'مرحباً {name}، تم حجز طاولتكم في {venue} بتاريخ {date} الساعة {time} لعدد {people}.\nللتعديل أو الإلغاء: {link}',
+  },
+  booking_changed: {
+    bodyEn:
+      'Hello {name}, your booking at {venue} is now {date} at {time}, {people} guests.\nChange or cancel: {link}',
+    bodyAr:
+      'مرحباً {name}، أصبح حجزكم في {venue} بتاريخ {date} الساعة {time} لعدد {people}.\nللتعديل أو الإلغاء: {link}',
+  },
+  booking_cancelled: {
+    bodyEn:
+      'Hello {name}, your booking at {venue} on {date} at {time} is cancelled. We hope to see you soon.',
+    bodyAr: 'مرحباً {name}، تم إلغاء حجزكم في {venue} بتاريخ {date} الساعة {time}. نتمنى رؤيتكم قريباً.',
+  },
+  booking_reminder: {
+    bodyEn:
+      'Hello {name}, we look forward to seeing you at {venue} on {date} at {time}.\nChange or cancel: {link}',
+    bodyAr: 'مرحباً {name}، بانتظاركم في {venue} بتاريخ {date} الساعة {time}.\nللتعديل أو الإلغاء: {link}',
+  },
+  table_ready: {
+    bodyEn: 'Hello {name}, your table at {venue} is ready. Please come to the front desk.',
+    bodyAr: 'مرحباً {name}، طاولتكم في {venue} جاهزة. تفضلوا إلى الاستقبال.',
+  },
+  order_ready: {
+    bodyEn: 'Hello {name}, your order from {venue} is ready.',
+    bodyAr: 'مرحباً {name}، طلبكم من {venue} جاهز.',
+  },
+  driver_on_way: {
+    bodyEn: 'Hello {name}, your order from {venue} is on its way. Follow it here: {link}',
+    bodyAr: 'مرحباً {name}، طلبكم من {venue} في الطريق إليكم. تابعوه من هنا: {link}',
+  },
+  missed_call: {
+    bodyEn: 'Hello, this is {venue}. Sorry we missed your call. How can we help?',
+    bodyAr: 'مرحباً، معكم {venue}. نعتذر لأننا لم نتمكن من الرد على مكالمتكم. كيف نخدمكم؟',
+  },
+  sign_in_code: {
+    bodyEn: '{code} is your code for {venue}. Do not share it.',
+    bodyAr: '{code} هو رمزكم لدى {venue}. لا تشاركوه مع أحد.',
+  },
+  // Only the WhatsApp template name matters here: the words are the campaign's own.
+  campaign: { bodyEn: '{text}', bodyAr: '{text}' },
+}
+
+/**
+ * The names the texts are looked for under at Meta, once the company has had them approved. A campaign needs its own
+ * marketing template, and a code an authentication one, so those start empty.
+ */
+export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
+  booking_confirmed: 'booking_confirmed',
+  booking_changed: 'booking_changed',
+  booking_cancelled: 'booking_cancelled',
+  booking_reminder: 'booking_reminder',
+  table_ready: 'table_ready',
+  order_ready: 'order_ready',
+  driver_on_way: 'driver_on_way',
+  missed_call: 'missed_call',
+  sign_in_code: '',
+  campaign: '',
+}
+
+/** The places each text can use, for the editing screen and for checking what was typed. */
+export const PLACES: Record<TextKind, readonly string[]> = {
+  booking_confirmed: ['name', 'venue', 'date', 'time', 'people', 'link'],
+  booking_changed: ['name', 'venue', 'date', 'time', 'people', 'link'],
+  booking_cancelled: ['name', 'venue', 'date', 'time', 'people'],
+  booking_reminder: ['name', 'venue', 'date', 'time', 'people', 'link'],
+  table_ready: ['name', 'venue'],
+  order_ready: ['name', 'venue'],
+  driver_on_way: ['name', 'venue', 'link'],
+  missed_call: ['venue'],
+  sign_in_code: ['code', 'venue'],
+  campaign: ['text'],
+}
+
+const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)
+
+/** "Friday 2 January" and "19:30", as the guest reads them: UAE time, western digits. */
+export function whenFor(iso: string, language: Language): { date: string; time: string } {
+  const at = local(iso)
+  const date = new Intl.DateTimeFormat(language === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(at)
+  return { date, time: at.toISOString().slice(11, 16) }
+}
+
+/** WhatsApp template values may not hold line breaks, tabs or long runs of spaces. */
+export const templateValue = (value: string) => value.replace(/\s+/g, ' ').trim() || '-'

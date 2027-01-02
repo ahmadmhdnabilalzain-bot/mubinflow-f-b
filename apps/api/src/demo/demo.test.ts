@@ -1,7 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { complianceApi, guestsApi, identityApi, reservationsApi, stockApi } from '@mubinflow/contracts'
+import {
+  complianceApi,
+  guestsApi,
+  identityApi,
+  paymentsApi,
+  reservationsApi,
+  stockApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp } from '../../test/harness.ts'
 import { seedDemo } from './index.ts'
@@ -43,6 +50,15 @@ it('makes a restaurant with regulars, one of them missing, and bookings for toni
   expect(slipping.items.map((s) => s.name)).toContain('Yusuf Demir')
   const day = await huda.call(reservationsApi.day, { query: { date: '2027-01-01' } })
   expect(day.reservations.length).toBeGreaterThan(3)
+})
+
+it('closes a shift every day and matches card money to payouts', async () => {
+  const huda = await owner()
+  const range = { from: '2026-11-12', to: '2027-01-01' }
+  const shifts = await huda.call(paymentsApi.shifts, { query: range })
+  expect(shifts.filter((s) => s.status === 'closed').length).toBeGreaterThan(40)
+  expect(shifts.some((s) => s.countedCashFils !== s.expectedCashFils)).toBe(true)
+  expect((await huda.call(paymentsApi.settlements)).length).toBeGreaterThan(20)
 })
 
 it('leaves no job or event undone', async () => {

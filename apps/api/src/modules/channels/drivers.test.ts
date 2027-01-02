@@ -1,9 +1,11 @@
-import { channelsApi, orderingApi } from '@mubinflow/contracts'
+import { channelsApi, inboxApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { registerForVat, seedApp } from '../../../test/channels-fixture.ts'
 import { ApiError, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { deliverOutbox } from '../inbox/index.ts'
+import { testOutbox } from '../inbox/infrastructure/providers.ts'
 
 let t: TestApp
 let company: TestCompany
@@ -64,7 +66,7 @@ it('gives an order to a driver, who takes it out and delivers it', async () => {
 
   const out = (await board()).deliveries.find((d) => d.orderId === orderId)
   expect(out).toMatchObject({ state: 'out', driverName: 'Bilal Khan', toCollectFils: 4_500 })
-  const token = out?.trackingPath?.split('/').pop() as string
+  const token = out?.trackingUrl?.split('/').pop() as string
   const seen = await t.anonymous().call(channelsApi.track, { params: { token } })
   expect(seen).toMatchObject({ state: 'out', driverName: 'Bilal', driverPhone: '050 000 0000' })
   expect(JSON.stringify(seen)).not.toContain('Al Wasl')
@@ -80,6 +82,11 @@ it('gives an order to a driver, who takes it out and delivers it', async () => {
       params: { id: driver },
       body: { countedFils: 4_400, orderIds: [orderId] },
     })
+  // The cash goes into a till shift, so the person counting it in needs one.
+  await failsWith(take(), 'no_shift')
+  const shift = await company.owner.call(paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+  })
   const results = await Promise.allSettled([take(), take()])
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
   expect(results.find((r) => r.status === 'fulfilled')).toMatchObject({
@@ -87,6 +94,62 @@ it('gives an order to a driver, who takes it out and delivers it', async () => {
   })
   expect((await company.owner.call(orderingApi.order, { params: { id: orderId } })).status).toBe('closed')
   expect((await board()).drivers.find((d) => d.id === driver)?.cashToHandInFils).toBe(0)
+
+  // 45.00 went into the drawer by the books, 44.00 by the count: the shift shows the 1.00.
+  const counted = await company.owner.call(paymentsApi.countShift, {
+    params: { id: shift.id },
+    body: { notes: [{ fils: 100, count: 244 }] },
+  })
+  expect(counted).toMatchObject({ countedFils: 24_400, differenceFils: -100 })
+  const closed = await company.owner.call(paymentsApi.closeShift, {
+    params: { id: shift.id },
+    body: { toSafeFils: 0 },
+  })
+  expect(closed).toMatchObject({ expectedCashFils: 24_500, countedCashFils: 24_400 })
+  await t.drainEvents()
+  const { trialBalance } = await company.owner.call(ledgerApi.statements, {
+    query: { from: '2027-01-01', to: '2027-01-31' },
+  })
+  const balances = Object.fromEntries(trialBalance.map((r) => [r.name, r.debitFils - r.creditFils]))
+  expect(balances['Cash in the tills']).toBe(24_400)
+})
+
+it('collects to the coin and sends the guest where to follow the driver', async () => {
+  await company.owner.call(inboxApi.saveAccount, {
+    params: { branchId: company.branchId },
+    body: { channel: 'sms', provider: 'test', senderId: 'PALM' },
+  })
+  const opened = await company.owner.call(orderingApi.openOrder, {
+    body: { channel: 'own_delivery', customerName: 'Noor', phone: '050 111 2222', address: 'Villa 3' },
+  })
+  const params = { id: opened.id }
+  await company.owner.call(orderingApi.addLines, {
+    params,
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+  })
+  await company.owner.call(orderingApi.addDiscount, {
+    params,
+    body: { kind: 'amount', value: 7, reason: 'test' },
+  })
+  const mine = () => board().then((b) => b.deliveries.find((d) => d.orderId === opened.id))
+  const due = (await mine())?.toCollectFils as number
+  expect(due % 25).toBe(0)
+  await company.owner.call(channelsApi.assign, { params, body: { driverId: driver } })
+  testOutbox.length = 0
+  await company.owner.call(channelsApi.deliveryState, { params, body: { state: 'out' } })
+  await t.drainEvents()
+  await deliverOutbox(t.app.services)
+  const link = (await mine())?.trackingUrl as string
+  expect(link).toMatch(/^https?:\/\/.+\/track\/.+/)
+  expect(testOutbox.find((m) => m.to.endsWith('501112222'))?.text).toContain(link)
+
+  await company.owner.call(channelsApi.deliveryState, { params, body: { state: 'delivered' } })
+  await company.owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 24_400 } })
+  await company.owner.call(channelsApi.handInCash, {
+    params: { id: driver },
+    body: { countedFils: due, orderIds: [opened.id] },
+  })
+  expect((await company.owner.call(orderingApi.order, { params })).status).toBe('closed')
 })
 
 it('shows a driver their own deliveries only, and lets them change only those', async () => {

@@ -412,7 +412,8 @@ export const Delivery = z.object({
   assignedAt: IsoDateTime.nullable(),
   outAt: IsoDateTime.nullable(),
   deliveredAt: IsoDateTime.nullable(),
-  trackingPath: z.string().nullable(),
+  /** Where the guest follows it: a whole address that opens outside the venue. */
+  trackingUrl: z.string().nullable(),
 })
 export type Delivery = z.infer<typeof Delivery>
 

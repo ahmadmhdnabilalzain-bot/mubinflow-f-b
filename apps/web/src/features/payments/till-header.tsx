@@ -1,0 +1,30 @@
+import { Banknote, ShoppingBag } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { NavLink } from 'react-router'
+import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { useT } from '@/shared/i18n'
+import { cx } from '@/shared/lib/cx'
+
+const tab = ({ isActive }: { isActive: boolean }) =>
+  cx(
+    'flex min-h-14 min-w-14 items-center justify-center gap-2 rounded-control px-4 font-medium',
+    isActive ? 'bg-brand text-on-brand' : 'border border-line bg-surface hover:bg-sunken',
+  )
+
+/** The top of the till screens, with the two places a cashier goes between. */
+export function TillHeader({ title, children }: { title: string; children?: ReactNode }) {
+  const t = useT('payments')
+  return (
+    <PosHeader title={title} compact till={false}>
+      {children}
+      <NavLink to="/pos/till" className={tab} aria-label={t('nav.till')}>
+        <Banknote className="size-5" aria-hidden />
+        <span className="hidden md:inline">{t('nav.till')}</span>
+      </NavLink>
+      <NavLink to="/pos/counter" className={tab} aria-label={t('nav.counter')}>
+        <ShoppingBag className="size-5" aria-hidden />
+        <span className="hidden md:inline">{t('nav.counter')}</span>
+      </NavLink>
+    </PosHeader>
+  )
+}

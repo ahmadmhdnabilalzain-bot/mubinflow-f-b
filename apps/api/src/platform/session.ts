@@ -59,7 +59,8 @@ export interface SessionInfo {
   expiresAt: string
 }
 
-function tokenFrom(request: FastifyRequest, kind: SessionKind): string | undefined {
+/** The token that signs a request in as this kind, from wherever it is read. */
+export function tokenFrom(request: FastifyRequest, kind: SessionKind): string | undefined {
   if (kind === 'device') {
     const header = request.headers['x-device-token']
     if (typeof header === 'string') return header

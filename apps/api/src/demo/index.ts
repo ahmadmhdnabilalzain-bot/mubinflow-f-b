@@ -7,10 +7,13 @@ import { Crew } from './crew.ts'
 import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
+import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
+import { openForPhones } from './phones.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
+import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
 /**
@@ -44,18 +47,27 @@ export async function seedDemo(
     const venue = await DemoVenue.open(app, clock)
     const dishes = await writeMenu(venue)
     await setUpFloor(venue)
+    await openForPhones(venue)
     const team = await hireTeam(venue, today)
     await startLoyalty(venue, dishes)
+    await connectInbox(venue)
     const guests = await welcomeGuests(venue)
     say(`Palm Kitchen opens on ${first}`)
     const crew = await Crew.open(venue, team)
     const calendar = { first, today, now, crowd: options.crowd ?? 1 }
-    const house = { venue, crew, dishes }
+    const house = { venue, crew, dishes, tills: new Tills(venue, crew) }
     const storeRoom = await StoreRoom.open(house, first, today)
     const office = await Office.open(house, first, today)
-    await playDays(house, guests, calendar, (day) => [...storeRoom.plan(day), ...office.plan(day)], say)
+    await playDays(
+      house,
+      guests,
+      calendar,
+      (day) => [...house.tills.plan(day), ...storeRoom.plan(day), ...office.plan(day)],
+      say,
+    )
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
+    await talkToGuests(venue, guests, today)
     await openDeliveries(venue, today, now)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)

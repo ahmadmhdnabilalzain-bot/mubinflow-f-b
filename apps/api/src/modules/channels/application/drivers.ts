@@ -1,6 +1,6 @@
 /**
  * The restaurant's own drivers. Any order with an address can be given to one, whichever module took it. Cash taken at
- * the door is held by the driver until somebody counts it in.
+ * the door is held by the driver until somebody counts it into their own till shift.
  */
 import type {
   Delivery,
@@ -20,28 +20,14 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
-import { applyPayment, type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
+import { sendTrackingLink } from '../../inbox/index.ts'
+import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
+import { cashRounding, takePayment } from '../../payments/index.ts'
 import { documentState } from '../domain/rules.ts'
 import { stableId } from './shared.ts'
 
 type DriverRow = Selectable<DB['channels.driver']>
 type DeliveryRow = Selectable<DB['channels.delivery']>
-
-/**
- * How money a driver brings back is entered. The till may replace this with one that puts it into its drawer; as it is,
- * the check is paid in cash by the person counting it in.
- */
-export type DriverCashDesk = (
-  ctx: Ctx,
-  payment: { checkId: string; paymentId: string; amountFils: number },
-) => Promise<void>
-
-let desk: DriverCashDesk = async (ctx, { checkId, paymentId, amountFils }) => {
-  await applyPayment(ctx, checkId, { paymentId, method: 'cash', amountFils, tipFils: 0 })
-}
-export const setDriverCashDesk = (replacement: DriverCashDesk): void => {
-  desk = replacement
-}
 
 async function ownBranch(ctx: Ctx): Promise<void> {
   if (!(await runsThisBranch(ctx)))
@@ -97,10 +83,15 @@ const deliveryRows = async (ctx: Ctx) => {
     .execute()
 }
 
+/** The address a guest can open: of the cloud, also when this server is in the venue. */
+const trackingUrl = (site: string, token: string) => `${site}/track/${token}`
+
 function toDelivery(
   order: DeliveryOrder,
   row: DeliveryRow | undefined,
   names: Map<string, string>,
+  site: string,
+  inCash: (fils: number) => number,
 ): Delivery {
   const state = (row?.state ?? 'waiting') as DeliveryState
   return {
@@ -112,14 +103,14 @@ function toDelivery(
     customerName: order.customerName,
     phone: order.phone,
     address: order.address,
-    toCollectFils: state === 'delivered' ? 0 : order.openFils,
+    toCollectFils: state === 'delivered' ? 0 : inCash(order.openFils),
     cashHeldFils: row && !row.cashHandedAt ? row.cashFils : 0,
     foodReady: order.ready,
     dueAt: order.dueAt,
     assignedAt: row?.assignedAt ?? null,
     outAt: row?.outAt ?? null,
     deliveredAt: row?.deliveredAt ?? null,
-    trackingPath: row ? `/track/${row.trackingToken}` : null,
+    trackingUrl: row ? trackingUrl(site, row.trackingToken) : null,
   }
 }
 
@@ -141,8 +132,10 @@ export async function board(ctx: Ctx) {
   ]
   const byOrder = new Map(rows.map((r) => [r.orderId, r]))
   const names = new Map(drivers.map((d) => [d.id, d.name]))
+  const site = ctx.services.guestUrl()
+  const inCash = await cashRounding(ctx)
   const deliveries = orders
-    .map((o) => toDelivery(o, byOrder.get(o.id), names))
+    .map((o) => toDelivery(o, byOrder.get(o.id), names, site, inCash))
     // An order that was paid and closed without a driver was collected or served some other way.
     .filter((d) => byOrder.has(d.orderId) || open.find((o) => o.id === d.orderId)?.status === 'open')
     .filter((d) => all || (me !== null && d.driverId === me.id))
@@ -270,12 +263,24 @@ export async function setState(
       reason,
       outAt: state === 'out' ? now : row.outAt,
       deliveredAt: state === 'delivered' ? now : null,
-      // What is still open at the door is what the driver collects.
-      cashFils: state === 'delivered' ? order.openFils : 0,
+      // What is still open at the door is what the driver collects, to the coin like at the till.
+      cashFils: state === 'delivered' ? (await cashRounding(ctx))(order.openFils) : 0,
     })
     .where('id', '=', row.id)
     .execute()
-  if (state === 'out') await handOverFood(ctx, orderId)
+  if (state === 'out') {
+    await handOverFood(ctx, orderId)
+    // A delivery app speaks to its own guests, and their numbers are the app's.
+    if (order.phone && order.channel !== 'aggregator') {
+      await sendTrackingLink(ctx, {
+        phone: order.phone,
+        name: order.customerName,
+        guestId: order.guestId,
+        link: trackingUrl(ctx.services.guestUrl(), row.trackingToken),
+        key: row.id,
+      })
+    }
+  }
   if (state === 'failed') {
     await ctx.notify({
       kind: 'channels.delivery_failed',
@@ -326,15 +331,15 @@ export async function handInCash(
   const day = await today(ctx)
   for (const row of rows) {
     const [order] = await deliveryOrders(ctx, { businessDay: day, ids: [row.orderId] })
-    const amount = Math.min(order?.openFils ?? 0, row.cashFils)
     // Somebody may already have taken it at the till.
-    if (order?.checkId && amount > 0) {
-      await desk(ctx, {
-        checkId: order.checkId,
-        paymentId: await stableId(ctx, 'driver-cash', row.id),
-        amountFils: amount,
-      })
-    }
+    if (!order?.checkId || order.openFils <= 0) continue
+    // Into the shift of the person counting it in, so that their drawer count includes it.
+    await takePayment(ctx, order.checkId, {
+      paymentId: await stableId(ctx, 'driver-cash', row.id),
+      method: 'cash',
+      amountFils: Math.min(order.openFils, row.cashFils),
+      tipFils: 0,
+    })
   }
   await ctx.tx
     .updateTable('channels.delivery')

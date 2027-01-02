@@ -1,0 +1,131 @@
+import { type Attempt, paymentsApi } from '@mubinflow/contracts'
+import { TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { useAction } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import { Button, ConfirmDialog, useErrorText, useToast } from '@/shared/ui'
+
+const REFRESH = [paymentsApi.check, paymentsApi.doubts, paymentsApi.till]
+
+type Decision = 'taken' | 'not_taken' | 'apply' | 'refund'
+
+/** A payment that is not settled: what is known about it and what can be done now. */
+export function AttemptCard({ attempt, connected }: { attempt: Attempt; connected: boolean }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const options = { onError: (e: unknown) => toast('error', errorText(e)) }
+  const result = useAction(paymentsApi.cardResult, { refreshes: REFRESH })
+  const send = useAction(paymentsApi.sendToTerminal, { refreshes: REFRESH })
+  const cancel = useAction(paymentsApi.cancelOnline, { refreshes: REFRESH })
+  const resolve = useAction(paymentsApi.resolve, { refreshes: REFRESH })
+  const [confirm, setConfirm] = useState<Decision | null>(null)
+
+  const path = { params: { id: attempt.id } }
+  const total = format.money(attempt.amountFils + attempt.tipFils)
+  const doubt = attempt.state === 'in_doubt'
+  const say = (answer: 'approved' | 'declined' | 'unsure') =>
+    result.mutate({ ...path, body: { result: answer } }, options)
+
+  const kind =
+    attempt.kind === 'refund'
+      ? 'refund'
+      : attempt.received
+        ? 'received'
+        : attempt.method === 'card'
+          ? 'card'
+          : 'online'
+  const choose = (decision: Decision, label: string) => ({ decision, label })
+  const decisions =
+    kind === 'refund'
+      ? [choose('taken', t('doubt.refund_sent')), choose('refund', t('doubt.refund_again'))]
+      : kind === 'received'
+        ? [
+            ...((attempt.openFils ?? 0) >= attempt.amountFils ? [choose('apply', t('doubt.apply'))] : []),
+            choose('refund', t('doubt.give_back')),
+          ]
+        : kind === 'card'
+          ? [choose('taken', t('doubt.card_taken')), choose('not_taken', t('doubt.card_not_taken'))]
+          : [choose('not_taken', t('doubt.not_paid'))]
+  const chosen = decisions.find((d) => d.decision === confirm)?.label ?? ''
+
+  return (
+    <div
+      className={cx(
+        'grid gap-3 rounded-card border-2 p-4',
+        doubt ? 'border-warn bg-warn-soft' : 'border-info bg-info-soft',
+      )}
+      data-attempt={attempt.method}
+    >
+      <p className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">
+        <span className="flex items-center gap-2">
+          {doubt && <TriangleAlert className="size-5" aria-hidden />}
+          {doubt ? t(`doubt.title.${kind}`) : t(`waiting.${attempt.method}`)}
+        </span>
+        <span className="num">{total}</span>
+      </p>
+      <p>
+        {doubt ? t(`doubt.explain.${kind}`) : t(`waiting.explain.${attempt.method}`)}
+        {attempt.about ? ` (${t('doubt.bill', { bill: attempt.about })})` : ''}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {!doubt && attempt.method === 'card' && (
+          <>
+            {connected && (
+              <Button size="lg" busy={send.isPending} onClick={() => send.mutate(path, options)}>
+                {t('card.send')}
+              </Button>
+            )}
+            <Button size="lg" busy={result.isPending} onClick={() => say('approved')}>
+              {t('card.approved')}
+            </Button>
+            <Button size="lg" variant="secondary" onClick={() => say('declined')}>
+              {t('card.declined')}
+            </Button>
+            <Button size="lg" variant="quiet" onClick={() => say('unsure')}>
+              {t('card.unsure')}
+            </Button>
+          </>
+        )}
+        {!doubt && attempt.method === 'online' && (
+          <Button
+            size="lg"
+            variant="secondary"
+            busy={cancel.isPending}
+            onClick={() => cancel.mutate(path, options)}
+          >
+            {t('waiting.close_page')}
+          </Button>
+        )}
+        {doubt &&
+          decisions.map(({ decision, label }) => (
+            <Button key={decision} size="lg" variant="secondary" onClick={() => setConfirm(decision)}>
+              {label}
+            </Button>
+          ))}
+      </div>
+      <ConfirmDialog
+        open={confirm !== null}
+        onClose={() => setConfirm(null)}
+        title={chosen}
+        body={
+          confirm === 'refund' && attempt.method === 'card'
+            ? t('doubt.confirm_card_back', { amount: total })
+            : t('doubt.confirm', { amount: total })
+        }
+        action={chosen}
+        busy={resolve.isPending}
+        onConfirm={() => {
+          if (!confirm) return
+          resolve.mutate(
+            { ...path, body: { decision: confirm } },
+            { ...options, onSettled: () => setConfirm(null) },
+          )
+        }}
+      />
+    </div>
+  )
+}

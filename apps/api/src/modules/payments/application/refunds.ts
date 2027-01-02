@@ -1,0 +1,420 @@
+import type { PaymentMethod, RefundPreview, RefundResult, RefundView } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { balance, giveBack, issue } from '../../guests/index.ts'
+import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
+import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
+import { accountOf, gatewayFor } from './account.ts'
+import { type AttemptRow, finish } from './attempts.ts'
+import { lockDeposit, openDeposits } from './deposits.ts'
+import { lockCheckMoney, today } from './money.ts'
+import { checkOfInvoice } from './receipts.ts'
+import { requireShift } from './shift.ts'
+
+/** A payment with what of it can still go back. */
+interface Source {
+  id: string
+  method: string
+  purpose: string
+  amountFils: number
+  tipFils: number
+  leftFils: number
+  leftTipFils: number
+  referenceId: string
+  guestId: string | null
+  staffId: string | null
+  provider: string | null
+  providerRef: string | null
+  valueAccountId: string | null
+}
+
+async function sourcesWhere(ctx: Ctx, where: { checkId: string } | { paymentId: string }) {
+  const { rows } = await sql<Source>`
+    select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
+      p.provider, p.provider_ref, p.value_account_id,
+      (p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0))::int as left_fils,
+      (p.tip_fils - coalesce(r.tip, 0) - coalesce(a.tip, 0))::int as left_tip_fils
+    from payments.payment p
+    left join lateral (
+      select sum(amount_fils) as amount, sum(tip_fils) as tip from payments.refund where payment_id = p.id
+    ) r on true
+    -- Money that may already be on its way back.
+    left join lateral (
+      select sum(amount_fils) as amount, sum(tip_fils) as tip from payments.attempt
+      where kind = 'refund' and reference = p.id::text and state = 'in_doubt'
+    ) a on true
+    where p.branch_id = ${ctx.branch}
+      and ${'checkId' in where ? sql`p.check_id = ${where.checkId}` : sql`p.id = ${where.paymentId}`}
+    order by p.taken_at desc, p.id desc
+  `.execute(ctx.tx)
+  return rows
+}
+
+interface Part {
+  source: Source
+  amountFils: number
+  tipFils: number
+}
+
+/** Which payments the money goes back to: the last one first. */
+function plan(sources: Source[], totalFils: number, tips: boolean): Part[] {
+  let left = totalFils
+  const parts: Part[] = []
+  for (const source of sources) {
+    const amountFils = Math.max(0, Math.min(left, source.leftFils))
+    const tipFils = tips ? Math.max(0, source.leftTipFils) : 0
+    left -= amountFils
+    if (amountFils || tipFils) parts.push({ source, amountFils, tipFils })
+  }
+  return parts
+}
+
+export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundView> {
+  const detail = await getInvoice(ctx, invoiceId)
+  const checkId = await checkOfInvoice(ctx, invoiceId)
+  const sources = await sourcesWhere(ctx, { checkId })
+  return {
+    invoice: await receiptDocument(ctx, invoiceId),
+    checkId,
+    left: detail.left,
+    givenBackFils: sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0),
+  }
+}
+
+type Lines = { lineId: string; qty?: number | null | undefined }[] | null | undefined
+
+/** Issues the credit note and works out the money. Nothing left of the sale: all that was paid goes back. */
+async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: string, tips: boolean) {
+  const checkId = await checkOfInvoice(ctx, invoiceId)
+  const note = await issueCreditNote(ctx, { invoiceId, reason, lines })
+  const { left } = await getInvoice(ctx, invoiceId)
+  const sources = await sourcesWhere(ctx, { checkId })
+  const nothingLeft = Object.values(left).every((qty) => qty <= 0)
+  const paid = sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0)
+  const total = nothingLeft ? paid : Math.min(paid, note.totals.totalFils)
+  return { checkId, note, parts: plan(sources, total, tips) }
+}
+
+export async function refundPreview(
+  ctx: Ctx,
+  invoiceId: string,
+  lines: Lines,
+  tips: boolean,
+): Promise<RefundPreview> {
+  await lockCheckMoney(ctx, await checkOfInvoice(ctx, invoiceId))
+  // The credit note is the one place that knows the sum, so it is made and thrown away.
+  await sql`savepoint preview`.execute(ctx.tx)
+  const { parts } = await credit(ctx, invoiceId, lines, 'Preview', tips)
+  await sql`rollback to savepoint preview`.execute(ctx.tx)
+  return {
+    totalFils: parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0),
+    parts: parts.map((p) => ({
+      paymentId: p.source.id,
+      method: p.source.method as PaymentMethod,
+      amountFils: p.amountFils,
+      tipFils: p.tipFils,
+    })),
+  }
+}
+
+interface Request {
+  requestId: string
+  reason: string
+  creditNoteId: string | null
+  /** The cashier gave the money back on the stand-alone terminal. */
+  cardDone: boolean
+}
+
+async function writeRefund(
+  ctx: Ctx,
+  part: Part,
+  request: Request,
+  about: { shiftId: string | null; providerRef?: string | null },
+) {
+  const { source, amountFils, tipFils } = part
+  const id = ctx.newId()
+  const day = await today(ctx)
+  await ctx.tx
+    .insertInto('payments.refund')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      requestId: request.requestId,
+      paymentId: source.id,
+      purpose: source.purpose,
+      referenceId: source.referenceId,
+      method: source.method,
+      amountFils,
+      tipFils,
+      reason: request.reason,
+      creditNoteId: request.creditNoteId,
+      providerRef: about.providerRef ?? null,
+      shiftId: about.shiftId,
+      staffId: source.staffId,
+      staffName: ctx.actor.name,
+      approvedBy: ctx.approvedBy,
+      businessDay: day,
+      at: ctx.now.toISOString(),
+    })
+    .execute()
+  await ctx.emit('payments.refunded', {
+    refundId: id,
+    reason: request.reason,
+    paymentId: source.id,
+    purpose: source.purpose as 'check',
+    referenceId: source.referenceId,
+    method: source.method as PaymentMethod,
+    amountFils,
+    tipFils,
+    guestId: source.guestId,
+    staffId: source.staffId,
+    shiftId: about.shiftId,
+    businessDay: day,
+  })
+  await ctx.audit('payments.refunded', {
+    entity: 'payment',
+    entityId: source.id,
+    details: { method: source.method, amountFils, tipFils, reason: request.reason },
+  })
+  await ctx.live('payments', { id: source.id })
+}
+
+/** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
+async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
+  const { source, amountFils, tipFils } = part
+  if (!source.valueAccountId) return null
+  const whole = amountFils + tipFils
+  if (whole === source.amountFils + source.tipFils) {
+    await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })
+    return null
+  }
+  const account = await balance(ctx, { accountId: source.valueAccountId })
+  const { code } = await issue(ctx, {
+    kind: source.method as 'gift_card' | 'store_credit',
+    amount: whole,
+    paidFils: whole,
+    guestId: account.guestId,
+    reason,
+  })
+  return code
+}
+
+const stableId = async (ctx: Ctx, ...parts: string[]) =>
+  (await sql<{ id: string }>`select platform.stable_id(${sql.join(parts)}) as id`.execute(ctx.tx)).rows[0]
+    ?.id as string
+
+/** Asks the payment company to send money back. Null: it did not answer, or said no. */
+async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
+  const account = source.provider ? await accountOf(ctx, source.provider as 'test') : null
+  if (!account || !source.providerRef) {
+    throw invalid('online_payments_off', 'Online payment is not set up')
+  }
+  const gateway = await gatewayFor(ctx, account)
+  try {
+    const answer = await gateway.refund({ ref: source.providerRef, refundId, amountFils })
+    return answer.state === 'done' ? { ref: answer.ref } : { problem: 'refund_refused' }
+  } catch (error) {
+    if (error instanceof GatewayUnreachable) return { problem: 'gateway_unreachable' }
+    if (error instanceof GatewayRefused) return { problem: 'refund_refused' }
+    throw error
+  }
+}
+
+/** A refund the payment company did not confirm: a person looks, and asks again or ticks it off. */
+async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
+  const { source, amountFils, tipFils } = part
+  await ctx.tx
+    .insertInto('payments.attempt')
+    .values({
+      id: refundId,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      kind: 'refund',
+      method: 'online',
+      purpose: source.purpose as 'check',
+      checkId: null,
+      referenceId: request.requestId,
+      reference: source.id,
+      creditNoteId: request.creditNoteId,
+      reason: request.reason,
+      amountFils,
+      tipFils,
+      provider: source.provider as string,
+      providerRef: source.providerRef,
+      takenBy: ctx.actor.id,
+      takenByName: ctx.actor.name,
+      startedAt: ctx.now.toISOString(),
+    })
+    .onConflict((c) => c.column('id').doNothing())
+    .execute()
+  const attempt = await ctx.tx
+    .selectFrom('payments.attempt')
+    .selectAll()
+    .where('id', '=', refundId)
+    .executeTakeFirstOrThrow()
+  await finish(ctx, attempt, 'in_doubt', problem)
+}
+
+/**
+ * Gives the parts back, each the way it came. The payment company is asked last: once it has sent money, nothing
+ * after it may undo what is written down.
+ */
+async function give(ctx: Ctx, parts: Part[], request: Request) {
+  let cashFils = 0
+  let code: string | null = null
+  let inDoubt = false
+  const online = parts.filter((p) => p.source.method === 'online')
+  for (const part of parts) {
+    const { source, amountFils, tipFils } = part
+    if (source.method === 'online') continue
+    let shiftId: string | null = null
+    if (source.method === 'cash') {
+      shiftId = (await requireShift(ctx)).id
+      cashFils += amountFils + tipFils
+    } else if (source.method === 'card' && !request.cardDone) {
+      throw conflict('give_back_on_terminal', 'Give the money back on the card terminal first', {
+        amountFils: amountFils + tipFils,
+      })
+    }
+    code = (await toValue(ctx, part, request.reason)) ?? code
+    await writeRefund(ctx, part, request, { shiftId })
+  }
+  let sent = 0
+  for (const part of online) {
+    const refundId = await stableId(ctx, request.requestId, part.source.id)
+    const answer = await viaGateway(ctx, part.source, refundId, part.amountFils + part.tipFils)
+    if (answer.ref !== undefined) {
+      sent++
+      await writeRefund(ctx, part, request, { shiftId: null, providerRef: answer.ref })
+    } else if (answer.problem === 'refund_refused' && sent === 0 && !inDoubt) {
+      // Nothing has left or may have left, so the whole refund can simply be called off.
+      throw conflict('refund_refused', 'The payment company refused the refund')
+    } else {
+      inDoubt = true
+      await holdRefund(ctx, part, request, refundId, answer.problem)
+    }
+  }
+  return { cashFils, code, inDoubt }
+}
+
+async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
+  const rows = await ctx.tx
+    .selectFrom('payments.refund')
+    .select(['amountFils', 'tipFils', 'method', 'creditNoteId'])
+    .where('requestId', '=', requestId)
+    .execute()
+  const held = await ctx.tx
+    .selectFrom('payments.attempt')
+    .select(['amountFils', 'tipFils', 'creditNoteId'])
+    .where('kind', '=', 'refund')
+    .where('referenceId', '=', requestId)
+    .where('state', '=', 'in_doubt')
+    .execute()
+  const all = [...rows, ...held]
+  if (all.length === 0) return null
+  const sum = (list: { amountFils: number; tipFils: number }[]) =>
+    list.reduce((s, r) => s + r.amountFils + r.tipFils, 0)
+  return {
+    creditNoteId: all[0]?.creditNoteId ?? null,
+    totalFils: sum(all),
+    cashFils: sum(rows.filter((r) => r.method === 'cash')),
+    code: null,
+    inDoubt: held.length > 0,
+  }
+}
+
+export async function refund(
+  ctx: Ctx,
+  invoiceId: string,
+  input: {
+    refundId: string
+    lines?: Lines
+    reason: string
+    tips: boolean
+    cardDone: boolean
+  },
+): Promise<RefundResult> {
+  const checkId = await checkOfInvoice(ctx, invoiceId)
+  await lockCheckMoney(ctx, checkId)
+  const before = await done(ctx, input.refundId)
+  if (before) return before
+  const { note, parts } = await credit(ctx, invoiceId, input.lines, input.reason, input.tips)
+  const result = await give(ctx, parts, {
+    requestId: input.refundId,
+    reason: input.reason,
+    creditNoteId: note.id,
+    cardDone: input.cardDone,
+  })
+  return {
+    creditNoteId: note.id,
+    totalFils: parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0),
+    ...result,
+  }
+}
+
+export async function refundDeposit(
+  ctx: Ctx,
+  depositId: string,
+  input: { refundId: string; reason: string; cardDone: boolean },
+): Promise<void> {
+  await lockDeposit(ctx, depositId)
+  if (await done(ctx, input.refundId)) return
+  const [deposit] = await openDeposits(ctx, depositId)
+  const [source] = await sourcesWhere(ctx, { paymentId: depositId })
+  if (!deposit || !source || source.purpose !== 'deposit') throw notFound('Deposit')
+  const amountFils = Math.min(deposit.leftFils, source.leftFils)
+  if (amountFils <= 0) throw conflict('nothing_left', 'Nothing is left to give back')
+  await give(ctx, [{ source, amountFils, tipFils: 0 }], {
+    requestId: input.refundId,
+    reason: input.reason,
+    creditNoteId: null,
+    cardDone: input.cardDone,
+  })
+}
+
+/** Money that arrived and is on no bill goes back to where it came from. */
+export async function giveBackReceived(ctx: Ctx, attempt: AttemptRow): Promise<void> {
+  const [source] = await sourcesWhere(ctx, { paymentId: attempt.id })
+  if (!source) throw notFound('Payment')
+  const part = { source, amountFils: source.leftFils, tipFils: source.leftTipFils }
+  const result = await give(ctx, [part], {
+    requestId: attempt.id,
+    reason: 'Money that was on no bill',
+    creditNoteId: null,
+    // The person deciding was told to give it back first.
+    cardDone: true,
+  })
+  // A refund the company did not confirm is now its own payment in doubt.
+  await finish(ctx, attempt, 'failed', result.inDoubt ? 'giving_back' : 'given_back')
+}
+
+/** Asks the payment company again, or writes down that the money is known to have gone back. */
+export async function retryRefund(ctx: Ctx, attempt: AttemptRow, confirmed: boolean): Promise<void> {
+  const [source] = await sourcesWhere(ctx, { paymentId: attempt.reference as string })
+  if (!source) throw notFound('Payment')
+  const part = { source, amountFils: attempt.amountFils, tipFils: attempt.tipFils }
+  let providerRef: string | null = null
+  if (!confirmed) {
+    // The same refund number: a company that did send it the first time does not send it twice.
+    const answer = await viaGateway(ctx, source, attempt.id, part.amountFils + part.tipFils)
+    if (answer.ref === undefined) {
+      await finish(ctx, attempt, 'in_doubt', answer.problem)
+      return
+    }
+    providerRef = answer.ref
+  }
+  await writeRefund(
+    ctx,
+    part,
+    {
+      requestId: attempt.referenceId as string,
+      reason: attempt.reason ?? '',
+      creditNoteId: attempt.creditNoteId,
+      cardDone: true,
+    },
+    { shiftId: null, providerRef },
+  )
+  await finish(ctx, attempt, 'paid')
+}

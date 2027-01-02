@@ -1,0 +1,289 @@
+import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { useRef, useState } from 'react'
+import { api } from './api.ts'
+import { type Chosen, cartTotal, lineTotal } from './cart.ts'
+import { problemText, useText } from './text.ts'
+import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
+
+function describe(
+  menu: GuestMenu,
+  line: Chosen,
+  name: (x: { name: string; nameAr: string | null }) => string,
+) {
+  const items = new Map(menu.items.map((i) => [i.id, i]))
+  const item = items.get(line.input.menuItemId)
+  const options = (dish: typeof item, picked: Chosen['input']['options']) =>
+    (picked ?? []).flatMap((p) => {
+      const found = dish?.groups.flatMap((g) => g.options).find((o) => o.id === p.optionId)
+      return found ? [name(found)] : []
+    })
+  const parts = (line.input.choices ?? []).flatMap((c) => {
+    const dish = items.get(c.menuItemId)
+    return dish ? [name(dish), ...options(dish, c.options)] : []
+  })
+  return { title: item ? name(item) : '', details: [...options(item, line.input.options), ...parts] }
+}
+
+const localNow = (minutes: number) => {
+  const at = new Date(Date.now() + minutes * 60_000)
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+/** Pick-up or delivery, when, and for whom. Only the online shop asks. */
+function useFulfilment(shop: GuestShopInfo | null) {
+  const saved = JSON.parse(localStorage.getItem('mf.guest.me') ?? '{}') as Partial<
+    Record<'name' | 'phone' | 'address', string>
+  >
+  const [kind, setKind] = useState<'pickup' | 'delivery'>(shop?.pickup === false ? 'delivery' : 'pickup')
+  const [zone, setZone] = useState(shop?.zones[0]?.name ?? '')
+  const [form, setForm] = useState({
+    name: saved.name ?? '',
+    phone: saved.phone ?? '',
+    address: saved.address ?? '',
+  })
+  const [later, setLater] = useState('')
+  const fee = kind === 'delivery' ? (shop?.zones.find((z) => z.name === zone)?.feeFils ?? 0) : 0
+  return {
+    kind,
+    setKind,
+    zone,
+    setZone,
+    form,
+    setForm,
+    later,
+    setLater,
+    fee,
+    value(): GuestFulfilment | undefined {
+      if (!shop) return undefined
+      localStorage.setItem('mf.guest.me', JSON.stringify(form))
+      return {
+        kind,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        at: later ? new Date(later).toISOString() : null,
+        ...(kind === 'delivery' ? { zone, address: form.address.trim() } : {}),
+      }
+    },
+    ready:
+      !shop ||
+      (form.name.trim() !== '' && form.phone.trim().length >= 7 && (shop.closed !== 'hours' || later !== '')),
+  }
+}
+
+export function Cart({
+  menu,
+  cart,
+  state,
+  shop,
+  kiosk,
+  onChange,
+  onSent,
+  onClose,
+}: {
+  menu: GuestMenu
+  cart: Chosen[]
+  state: GuestState
+  shop: GuestShopInfo | null
+  kiosk: boolean
+  onChange: (cart: Chosen[]) => void
+  onSent: (sent: { orderNumber: number; waiting: boolean }) => void
+  onClose: () => void
+}) {
+  const x = useText()
+  const [note, setNote] = useState('')
+  const [name, setName] = useState(state.name ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const fulfilment = useFulfilment(shop)
+  // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
+  const key = useRef({ body: '', key: '' })
+  const total = cartTotal(menu, cart) + fulfilment.fee
+  const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
+  const charges = [
+    serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
+    municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
+    vatBp > 0 &&
+      x.t(priceBasis === 'inclusive' ? 'charge.vat_included' : 'charge.vat_added', { percent: vatBp / 100 }),
+  ].filter(Boolean)
+
+  const send = async (confirmAllergy = false) => {
+    setBusy(true)
+    setError(null)
+    const way = fulfilment.value()
+    const body = {
+      lines: cart.map((l) => (confirmAllergy ? { ...l.input, confirmAllergy: true } : l.input)),
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(name.trim() && !shop ? { name: name.trim() } : {}),
+      ...(way ? { fulfilment: way } : {}),
+      expectedFils: total,
+    }
+    const text = JSON.stringify(body)
+    if (key.current.body !== text) key.current = { body: text, key: newId() }
+    try {
+      onSent(await api.send(body, key.current.key))
+    } catch (e) {
+      setError(e)
+      setBusy(false)
+    }
+  }
+  const allergy = (error as { code?: string } | null)?.code === 'allergy'
+
+  return (
+    <Sheet
+      title={x.t('cart.title')}
+      onClose={onClose}
+      footer={
+        <div className="grid gap-2">
+          <Problem>{error ? problemText(x, error) : null}</Problem>
+          {allergy && (
+            <Button look="secondary" wide onClick={() => send(true)}>
+              {x.t('allergy_send')}
+            </Button>
+          )}
+          <Button wide disabled={busy || cart.length === 0 || !fulfilment.ready} onClick={() => send()}>
+            {x.t(shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', { amount: x.money(total) })}
+          </Button>
+        </div>
+      }
+    >
+      <div className="grid gap-4">
+        <ul className="grid gap-3">
+          {cart.map((line) => {
+            const { title, details } = describe(menu, line, x.name)
+            const change = (qty: number) =>
+              onChange(
+                qty === 0
+                  ? cart.filter((l) => l.key !== line.key)
+                  : cart.map((l) =>
+                      l.key === line.key ? { ...l, input: { ...l.input, qty: qty * 1000 } } : l,
+                    ),
+              )
+            const qty = line.input.qty / 1000
+            return (
+              <li key={line.key} className="flex items-start gap-3 border-b border-line pb-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{title}</p>
+                  {details.length > 0 && (
+                    <p className="text-sm text-ink-soft">{details.join(x.t('list_comma'))}</p>
+                  )}
+                  {line.input.note && <p className="text-sm italic">{line.input.note}</p>}
+                  <p className="num">{x.money(lineTotal(menu, line))}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('less_of', { name: title })}
+                    onClick={() => change(qty - 1)}
+                  >
+                    −
+                  </Button>
+                  <span className="num">{qty}</span>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('more_of', { name: title })}
+                    disabled={qty >= 20}
+                    onClick={() => change(qty + 1)}
+                  >
+                    +
+                  </Button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+        <Field area label={x.t('order_note')} value={note} onChange={setNote} maxLength={300} />
+        {shop ? (
+          <>
+            {shop.pickup && shop.delivery && (
+              <fieldset className="grid grid-cols-2 gap-2">
+                <legend className="mb-1 font-semibold">{x.t('way.how')}</legend>
+                {(['pickup', 'delivery'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={fulfilment.kind === k}
+                    onClick={() => fulfilment.setKind(k)}
+                    className={cx(
+                      'min-h-12 rounded-control border font-semibold',
+                      fulfilment.kind === k ? 'border-brand bg-brand text-on-brand' : 'border-line',
+                    )}
+                  >
+                    {x.t(`way.${k}`)}
+                  </button>
+                ))}
+              </fieldset>
+            )}
+            <Field
+              label={x.t('your_name')}
+              autoComplete="name"
+              value={fulfilment.form.name}
+              onChange={(v) => fulfilment.setForm({ ...fulfilment.form, name: v })}
+              maxLength={80}
+            />
+            <Field
+              label={x.t('phone')}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              ltr
+              value={fulfilment.form.phone}
+              onChange={(v) => fulfilment.setForm({ ...fulfilment.form, phone: v })}
+              maxLength={20}
+            />
+            {fulfilment.kind === 'delivery' && (
+              <>
+                <label className="grid gap-1 text-sm font-medium">
+                  {x.t('way.area')}
+                  <select
+                    value={fulfilment.zone}
+                    onChange={(e) => fulfilment.setZone(e.target.value)}
+                    className="min-h-12 rounded-control border border-line bg-surface px-2 text-base"
+                  >
+                    {shop.zones.map((z) => (
+                      <option key={z.name} value={z.name}>
+                        {x.t('way.zone', {
+                          name: x.name(z),
+                          fee: x.money(z.feeFils),
+                          min: x.money(z.minOrderFils),
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Field
+                  area
+                  label={x.t('way.address')}
+                  value={fulfilment.form.address}
+                  onChange={(v) => fulfilment.setForm({ ...fulfilment.form, address: v })}
+                  maxLength={200}
+                />
+              </>
+            )}
+            <label className="grid gap-1 text-sm font-medium">
+              {x.t('way.when')}
+              <input
+                type="datetime-local"
+                min={localNow(shop.leadMinutes)}
+                value={fulfilment.later}
+                onChange={(e) => fulfilment.setLater(e.target.value)}
+                className="min-h-12 rounded-control border border-line bg-surface px-2 text-base"
+              />
+              <span className="font-normal text-ink-soft">
+                {x.t('way.when_hint', { count: shop.leadMinutes })}
+              </span>
+            </label>
+          </>
+        ) : (
+          <Field
+            label={x.t(kiosk ? 'your_name' : 'your_name_optional')}
+            value={name}
+            onChange={setName}
+            maxLength={30}
+          />
+        )}
+        {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
+      </div>
+    </Sheet>
+  )
+}

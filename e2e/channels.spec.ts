@@ -157,7 +157,7 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
   await expectGoodPage(page)
 
   const board = await api(page.request, channelsApi.deliveries, { branchId: owner.branchId })
-  const tracking = board.deliveries[0]?.trackingPath ?? ''
+  const tracking = new URL(board.deliveries[0]?.trackingUrl ?? '').pathname
   const guest = await page.context().newPage()
   await guest.goto(tracking)
   await expect(guest.getByText('Your order is on the way')).toBeVisible()

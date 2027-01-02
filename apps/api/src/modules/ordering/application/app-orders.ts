@@ -134,6 +134,8 @@ export interface DeliveryOrder {
   id: string
   number: number
   status: 'open' | 'closed'
+  channel: string
+  guestId: string | null
   customerName: string | null
   phone: string | null
   address: string
@@ -170,6 +172,8 @@ export async function deliveryOrders(
           id: order.id,
           number: order.number,
           status: order.status as 'open' | 'closed',
+          channel: order.channel,
+          guestId: order.guestId,
           customerName: order.customerName,
           phone: order.phone,
           address: order.address as string,

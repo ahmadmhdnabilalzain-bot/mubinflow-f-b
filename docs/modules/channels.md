@@ -12,7 +12,8 @@
 - Who sells to the guest decides who the invoice is made out to. The research is not sure (docs/research/01), so each app account must be told; nothing is pre-filled.
 - Payouts: columns are matched by a person, once per app. `domain/statement.ts` compares; `statement.test.ts` is the table for an accountant. Booking emits `payments.settled`: bank, commission as agreed, its VAT, and what is disputed stays owed by the app until it pays, is accepted as a cost, or the sale is reversed with a credit note.
 - Alcohol and shisha are off app menus (`mayServe`), pictures made by AI are never sent, weighed dishes are not listed.
-- Own drivers work on any order with an address, whichever module took it. Cash at the door is held by the driver until counted in. `setDriverCashDesk` lets the till put it into its drawer; without that the check is simply paid in cash.
+- Own drivers work on any order with an address, whichever module took it. Cash at the door is rounded to the till's coin and held by the driver until someone counts it in. Counting in takes a cash payment (`takePayment` of payments) into that person's own open shift, so it is in their blind drawer count. A short handover shows as a short drawer, and the handover record names the driver.
+- When a driver leaves, a guest with a phone number gets the tracking link by WhatsApp or SMS (`sendTrackingLink` of inbox, text `driver_on_way`), where a channel is connected. Guests of delivery apps get nothing from us. Links use the address guests can open (`services.guestUrl()`), also on a venue server.
 
 ## With a server in the venue
 

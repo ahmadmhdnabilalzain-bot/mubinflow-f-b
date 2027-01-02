@@ -108,6 +108,68 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
   await touched(ctx, orderId)
 }
 
+/** What payments needs to know about a check to take money for it. Reads only. */
+export interface CheckForPayment {
+  checkId: string
+  orderId: string
+  orderNumber: number
+  checkNumber: number
+  status: 'open' | 'paid'
+  /** The check that holds everything nobody split off. */
+  rest: boolean
+  totalFils: number
+  openFils: number
+  guestId: string | null
+  waiterId: string | null
+  waiterName: string | null
+  reservationId: string | null
+  channel: string
+  tableNames: string[]
+  invoiceId: string | null
+  invoiceNumber: string | null
+  lines: { lineId: string; menuItemId: string | null; qty: number; grossFils: number }[]
+}
+
+/** One check of this branch, or nothing when it does not exist or was split again. */
+export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckForPayment | null> {
+  const found = await ctx.tx
+    .selectFrom('ordering.guestCheck as c')
+    .innerJoin('ordering.guestOrder as o', 'o.id', 'c.orderId')
+    .selectAll('o')
+    .where('c.id', '=', checkId)
+    .where('c.branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!found) return null
+  const state = await loadState(ctx, found)
+  const check = state.checks.find((c) => c.row.id === checkId)
+  if (!check) return null
+  const names = await tableNames(ctx)
+  return {
+    checkId,
+    orderId: found.id,
+    orderNumber: found.number,
+    checkNumber: check.row.number,
+    status: check.row.status === 'paid' ? 'paid' : 'open',
+    rest: check.row.rest,
+    totalFils: check.totals.totalFils,
+    openFils: found.status === 'cancelled' ? 0 : check.openFils,
+    guestId: found.guestId,
+    waiterId: found.waiterId,
+    waiterName: found.waiterName,
+    reservationId: found.reservationId,
+    channel: found.channel,
+    tableNames: names(state.tableIds),
+    invoiceId: check.row.invoiceId,
+    invoiceNumber: check.row.invoiceNumber,
+    lines: check.lines.map((l) => ({
+      lineId: l.lineId,
+      menuItemId: l.menuItemId,
+      qty: l.qty,
+      grossFils: l.grossFils,
+    })),
+  }
+}
+
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
 async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
   if (use === 'write') await assertInCharge(ctx)

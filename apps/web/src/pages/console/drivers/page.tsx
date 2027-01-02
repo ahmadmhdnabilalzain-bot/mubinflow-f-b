@@ -160,12 +160,12 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
             </Button>
           </>
         )}
-        {d.trackingPath && d.state !== 'delivered' && (
+        {d.trackingUrl && d.state !== 'delivered' && (
           <Button
             variant="secondary"
             onClick={() =>
               navigator.clipboard
-                .writeText(`${window.location.origin}${d.trackingPath}`)
+                .writeText(d.trackingUrl ?? '')
                 .then(() => toast('done', t('delivery.linked')))
                 .catch(() => {})
             }
@@ -312,6 +312,7 @@ function CashDialog({ driver, onClose }: { driver: Driver; onClose: () => void }
       open
       onClose={onClose}
       title={t('cash.title', { name: driver.name })}
+      description={t('cash.drawer')}
       footer={
         <Button
           size="lg"

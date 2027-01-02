@@ -6,6 +6,7 @@ import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
+import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
@@ -55,6 +56,7 @@ function Shell() {
           <Outlet />
         </main>
       </div>
+      <IncomingCall />
     </div>
   )
 }
