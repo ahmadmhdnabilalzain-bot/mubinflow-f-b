@@ -38,6 +38,13 @@ export interface NewJob {
 /** Puts something in the queue of a bridge. Returns its id, also when it was queued before. */
 export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
   const id = ctx.newId()
+  const to = await ctx.tx
+    .selectFrom('devices.peripheral')
+    .select(['kind', 'connection'])
+    .where('id', '=', job.peripheralId)
+    .executeTakeFirst()
+  // A practice printer has no hardware: the page counts as out at once and can be looked at on screen.
+  const practice = to?.kind === 'printer' && to.connection === 'test'
   const inserted = await ctx.tx
     .insertInto('devices.job')
     .values({
@@ -53,6 +60,7 @@ export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
       amountFils: job.amountFils ?? null,
       copy: job.copy ?? false,
       queuedAt: ctx.now.toISOString(),
+      ...(practice ? { state: 'done' as const, finishedAt: ctx.now.toISOString() } : {}),
     })
     .onConflict((c) => c.doNothing())
     .returning('id')

@@ -169,5 +169,20 @@
   "audit.removed": "removed a device",
   "audit.drawer_opened": "opened the cash drawer",
   "audit.reprinted": "printed a copy",
-  "display.practice": "PRACTICE. Nothing to pay"
+  "display.practice": "PRACTICE. Nothing to pay",
+  "paper.own_receipt": "Scan for your receipt",
+  "choice.title": "Receipt after payment",
+  "choice.intro": "Whether the receipt comes out by itself when a bill is paid.",
+  "choice.others": "Other screens",
+  "choice.always": "Print it",
+  "choice.ask": "Ask first",
+  "choice.never": "Do not print",
+  "choice.question": "Print the receipt?",
+  "choice.yes": "Print",
+  "choice.no": "No receipt",
+  "status.practice": "Practice",
+  "field.practice_hint": "Nothing is printed. The pages can be looked at on screen.",
+  "recent": "Latest pages",
+  "recent_look": "Look",
+  "labels.empty_action": "Open the menu items"
 }

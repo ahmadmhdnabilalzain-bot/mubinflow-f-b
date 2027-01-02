@@ -6,6 +6,8 @@ import { devicesRoutes } from './http/routes.ts'
 /** The only file other modules may import from devices. */
 export { countPeripherals } from './application/hardware.ts'
 export { openDrawer, printReceipt, printReport, type ReceiptRequest } from './application/printing.ts'
+/** The only file other modules may import from devices. */
+export { receiptAfterPayment } from './application/receipt-choice.ts'
 export {
   askTerminalPayment,
   cancelTerminalPayment,

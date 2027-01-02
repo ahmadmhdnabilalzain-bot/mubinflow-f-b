@@ -751,6 +751,16 @@ export const paymentsApi = {
     params: IdParams,
     response: ShiftReport,
   }),
+  printReport: endpoint({
+    method: 'POST',
+    path: '/payments/report-print',
+    summary: 'Put an X, Z or day report on the receipt printer',
+    access: 'payments.view',
+    scope: 'branch',
+    approval: true,
+    body: z.union([z.object({ shiftId: Id }), z.object({ day: IsoDate })]),
+    response: z.object({ jobIds: z.array(Id) }),
+  }),
   dayReport: endpoint({
     method: 'GET',
     path: '/payments/days/:day',

@@ -2,7 +2,7 @@ import type { Attempt, PaymentMethod, PayResult, PayView, TakePayment } from '@m
 import { roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { openDrawer, printReceipt } from '../../devices/index.ts'
+import { openDrawer, receiptAfterPayment } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { mayWorkAt } from '../../identity/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
@@ -273,7 +273,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
   const after = await foundCheck(ctx, checkId)
   // The drawer for the cash and, once the bill is paid, its receipt. Nothing happens where none is set up.
   if (cash) await openDrawer(ctx, { reason: 'cash_sale', key: input.paymentId })
-  if (after.invoiceId) await printReceipt(ctx, { invoiceId: after.invoiceId })
+  if (after.invoiceId) await receiptAfterPayment(ctx, { invoiceId: after.invoiceId })
   return {
     changeFils: tenderedFils === null ? 0 : tenderedFils - due,
     openFils: after.openFils,

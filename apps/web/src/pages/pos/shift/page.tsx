@@ -1,6 +1,7 @@
 import { orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -49,6 +50,7 @@ export default function ShiftPage() {
 
 function Closed({ shift }: { shift: ShiftSummary }) {
   const t = useT('payments')
+  const { can } = useSession()
   const format = useFormat()
   const difference = (shift.countedCashFils ?? 0) - (shift.expectedCashFils ?? 0)
   return (
@@ -62,6 +64,7 @@ function Closed({ shift }: { shift: ShiftSummary }) {
             ? t('shift.over', { amount: format.money(difference) })
             : t('shift.short', { amount: format.money(-difference) })}
       </p>
+      {can('payments.view') && <PrintReportButton of={{ shiftId: shift.id }} />}
     </div>
   )
 }
@@ -172,6 +175,7 @@ function XReport({ id }: { id: string }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4">
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+      <PrintReportButton of={{ shiftId: id }} />
     </div>
   )
 }

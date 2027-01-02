@@ -1,11 +1,14 @@
 import type { Channel, EventPayload, LabelInput, PaperReport, PrintRoute } from '@mubinflow/contracts'
+import { businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { barcodeOfItem } from '../../catalog/index.ts'
+import { getBranch } from '../../identity/index.ts'
 import {
   listStations,
   type PrintedLine,
   type PrintedTicket,
+  receiptToken,
   ticketIdsOfLines,
   ticketsForPrint,
 } from '../../ordering/index.ts'
@@ -237,13 +240,27 @@ export interface ReceiptRequest {
 
 const tillOf = (ctx: Ctx, tillId?: string | null) => tillId ?? ctx.actor.deviceId
 
-/** Puts an invoice or credit note on the receipt printer. No printer set up: the caller uses the browser's printing. */
-export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{ jobIds: string[] }> {
+const documentOf = (ctx: Ctx, request: ReceiptRequest) => {
   const id = request.invoiceId ?? request.creditNoteId
   if (!id) throw invalid('nothing_to_print', 'Say which invoice')
-  const document = request.invoiceId
-    ? await receiptDocument(ctx, request.invoiceId)
-    : await creditNoteReceipt(ctx, id)
+  return request.invoiceId ? receiptDocument(ctx, request.invoiceId) : creditNoteReceipt(ctx, id)
+}
+
+/**
+ * What a person asks to print. Whoever may only print gets the receipts of the current trading day, as a guest at the
+ * counter asks for them. Older ones are part of the books and need tax.view.
+ */
+export async function allowReceipt(ctx: Ctx, request: ReceiptRequest): Promise<void> {
+  if (ctx.can('tax.view')) return
+  const document = await documentOf(ctx, request)
+  const { closingHour } = await getBranch(ctx, ctx.branch)
+  if (document.businessDay !== businessDay(ctx.now, closingHour)) await ctx.allow('tax.view')
+}
+
+/** Puts an invoice or credit note on the receipt printer. No printer set up: the caller uses the browser's printing. */
+export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{ jobIds: string[] }> {
+  const document = await documentOf(ctx, request)
+  const id = document.id
   const found = printerForTill(await printers(ctx), 'receipt', tillOf(ctx, request.tillId))
   if (!found) return { jobIds: [] }
   await ctx.lock(`devices.receipt:${id}`)
@@ -256,7 +273,10 @@ export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{
     .where('state', '<>', 'cancelled')
     .executeTakeFirst()
   const copy = document.copy || earlier !== undefined
-  const rows = receiptRows(document, words)
+  // The guest's own copy on their phone. A credit note has no such page.
+  const link =
+    document.type === 'invoice' ? `${ctx.services.guestUrl()}/receipt/${await receiptToken(ctx, id)}` : null
+  const rows = receiptRows(document, words, link)
   const drawer = request.openDrawer === true && found.printer.drawer
   const jobIds: string[] = []
   for (let n = 0; n < found.copies; n++) {

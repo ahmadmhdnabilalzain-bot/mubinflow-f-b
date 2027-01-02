@@ -1,4 +1,5 @@
 import {
+  devicesApi,
   ledgerApi,
   orderingApi,
   type PayView,
@@ -80,6 +81,9 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
   const t = useT('payments')
   const format = useFormat()
   const print = usePrintReceipt()
+  const td = useT('devices')
+  const choice = useApi(devicesApi.receiptChoices).data?.mine
+  const [answered, setAnswered] = useState(false)
   const invoiceId = view.invoiceId
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-8 text-center" role="status">
@@ -99,8 +103,27 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         <LinkButton to="/pos/counter" size="lg">
           {t('pay.next')}
         </LinkButton>
-        {invoiceId && (
-          <Button size="lg" variant="secondary" onClick={() => void print(invoiceId)}>
+        {invoiceId && choice === 'ask' && !answered && (
+          <div className="grid gap-2 rounded-card border-2 border-brand bg-surface p-3">
+            <p className="text-lg font-semibold">{td('choice.question')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                size="lg"
+                onClick={() => {
+                  setAnswered(true)
+                  print(invoiceId)
+                }}
+              >
+                {td('choice.yes')}
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => setAnswered(true)}>
+                {td('choice.no')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {invoiceId && !(choice === 'ask' && !answered) && (
+          <Button size="lg" variant="secondary" onClick={() => print(invoiceId)}>
             {t('pay.receipt')}
           </Button>
         )}

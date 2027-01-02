@@ -36,6 +36,7 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { receiptToken } from './application/guest/receipt.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { carryIdCheck } from './application/id-check.ts'
 export {
