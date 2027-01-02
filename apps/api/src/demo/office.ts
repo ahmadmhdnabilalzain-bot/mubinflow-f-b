@@ -300,7 +300,7 @@ export class Office {
       body: {
         kind: 'pest',
         contractor: 'Gulf Pest Services',
-        visitedOn: addDays(this.#today, -9),
+        visitedOn: this.#first,
         findings: 'No signs of pests. Bait stations renewed.',
         fileIds: [],
       },
