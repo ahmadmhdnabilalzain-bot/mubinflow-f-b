@@ -690,6 +690,16 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const limits = { ...settings, screenInUse: await screenInUse(ctx) }
   const now = ctx.now.toISOString()
   const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
+  // A paid order has let its tables go, and its food still has to find them.
+  const closed = orders.filter((o) => o.status === 'closed').map((o) => o.id)
+  const seats = closed.length
+    ? await ctx.tx
+        .selectFrom('ordering.orderTable')
+        .select(['orderId', 'tableId'])
+        .where('orderId', 'in', closed)
+        .execute()
+    : []
+  const names = await tableNames(ctx)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
@@ -702,6 +712,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         channel: order.channel as Channel,
         practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
+        servedTables: names(seats.filter((s) => s.orderId === order.id).map((s) => s.tableId)),
         covers: order.covers,
         handover: order.handover as Handover | null,
         car: order.car,
