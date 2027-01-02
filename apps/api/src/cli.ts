@@ -52,6 +52,11 @@ const commands: Record<string, () => Promise<void>> = {
         `These venue servers send back what they hold when they next connect. Leave them on: ${venues.join(', ')}`,
       )
   },
+  // Asked by the update tools: a new version is never put in while a till has an open shift.
+  busy: async () => {
+    const { howBusy } = await import('./busy.ts')
+    say(JSON.stringify(await howBusy(config)))
+  },
   seed: async () => {
     await runMigrate()
     const { seedDemo } = await import('./demo/index.ts')

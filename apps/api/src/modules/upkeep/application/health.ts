@@ -1,4 +1,5 @@
 import { statfs } from 'node:fs/promises'
+import path from 'node:path'
 import type { Health, HealthCheck, VenueHealth } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
@@ -25,9 +26,12 @@ async function measureDatabase(ctx: Ctx): Promise<HealthCheck> {
   return databaseCheck(performance.now() - started, rows[0]?.size ?? 0)
 }
 
+/** The disk that holds the data folder, which need not exist before the first file is stored. */
 async function measureDisk(directory: string): Promise<HealthCheck | null> {
   const disk = await statfs(directory).catch(() => null)
-  return disk && diskCheck(disk.bavail * disk.bsize, disk.blocks * disk.bsize)
+  if (disk) return diskCheck(disk.bavail * disk.bsize, disk.blocks * disk.bsize)
+  const parent = path.dirname(directory)
+  return parent === directory ? null : measureDisk(parent)
 }
 
 async function newestRecord(ctx: Ctx): Promise<string | null> {

@@ -7,6 +7,7 @@ import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
+export { openShiftCount } from './application/busy.ts'
 export {
   type OnlinePaymentRequest,
   type OnlinePaymentStatus,
