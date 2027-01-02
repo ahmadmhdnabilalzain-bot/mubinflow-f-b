@@ -1,0 +1,100 @@
+# The product on one computer: a small server in the venue, or a machine in the cloud. install.sh writes the .env file
+# beside this one.
+name: ${MF_PROJECT:-mubinflow}
+
+x-app: &app
+  image: ${MF_IMAGE:-mubinflow}
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: &logging
+    driver: local
+    options: { max-size: 20m, max-file: "5" }
+
+x-settings: &settings
+  MF_NODE_KIND: ${MF_NODE_KIND:?Run install.sh first}
+  MF_PUBLIC_URL: ${MF_PUBLIC_URL:?Run install.sh first}
+  MF_SECRET_KEY: ${MF_SECRET_KEY:?Run install.sh first}
+  MF_DATABASE_URL: postgres://mubinflow_app:${MF_APP_PASSWORD:?Run install.sh first}@db:5432/mubinflow
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mubinflow
+      POSTGRES_PASSWORD: ${MF_ADMIN_PASSWORD:?Run install.sh first}
+      POSTGRES_DB: mubinflow
+    volumes: [db:/var/lib/postgresql/data]
+    shm_size: 256m
+    stop_grace_period: 1m
+    logging: *logging
+    healthcheck:
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, mubinflow, -d, mubinflow]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  # Brings the database to the version of the image, then stops. Only this step knows the owner's password.
+  migrate:
+    <<: *app
+    command: [node, apps/api/src/cli.ts, migrate]
+    environment:
+      <<: *settings
+      MF_ADMIN_DATABASE_URL: postgres://mubinflow:${MF_ADMIN_PASSWORD}@db:5432/mubinflow
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      <<: *settings
+      MF_CLOUD_URL: ${MF_CLOUD_URL:-}
+    volumes: [files:/data]
+    ports: ["${MF_LISTEN:-80}:4000"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  # Every night, and whenever backup.sh is run.
+  backup:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    init: true
+    command: [bash, /usr/local/bin/nightly]
+    environment:
+      PGHOST: db
+      PGUSER: mubinflow
+      PGPASSWORD: ${MF_ADMIN_PASSWORD}
+      PGDATABASE: mubinflow
+      MF_BACKUP_KEEP_DAYS: ${MF_BACKUP_KEEP_DAYS:-14}
+      # Recognises the key that belongs to a backup, without giving it away.
+      MF_KEY_MARK: ${MF_KEY_MARK:-}
+      TZ: Asia/Dubai
+    volumes:
+      - ./nightly.sh:/usr/local/bin/nightly:ro
+      - files:/data:ro
+      - ${MF_BACKUP_DIR:-./backups}:/backups
+    logging: *logging
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Only for a server with its own internet address: fetches and renews the certificate for https.
+  https:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    command: [caddy, reverse-proxy, --from, "${MF_DOMAIN:-localhost}", --to, "app:4000"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [certificates:/data]
+    logging: *logging
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  db:
+  files:
+  certificates:

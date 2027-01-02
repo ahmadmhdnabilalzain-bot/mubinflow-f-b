@@ -81,5 +81,6 @@
   "own.unsent": "Still to be sent",
   "own.none": "Nothing",
   "own.alone": "This server works on its own, without the cloud.",
-  "own.last": "Last contact"
+  "own.last": "Last contact",
+  "audit.backup_restored": "Backup put back"
 }

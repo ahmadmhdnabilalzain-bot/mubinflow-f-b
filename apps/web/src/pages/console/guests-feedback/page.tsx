@@ -1,0 +1,222 @@
+import { type Feedback, guestsApi } from '@mubinflow/contracts'
+import { Plus, Star } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useSession } from '@/entities/session'
+import { GuestSearch } from '@/features/guests/parts'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  ExportButton,
+  PageHeader,
+  PrintButton,
+  QueryView,
+  SelectField,
+  Stat,
+  Tabs,
+  TextArea,
+  useErrorText,
+} from '@/shared/ui'
+
+export default function FeedbackPage() {
+  const t = useT('guests')
+  const { can } = useSession()
+  const [show, setShow] = useState<'open' | 'all'>('open')
+  const [adding, setAdding] = useState(false)
+  const list = useApi(guestsApi.feedback, { query: { show }, live: ['guests'], keepPrevious: true })
+  const content = (
+    <QueryView query={list}>
+      {({ items }) =>
+        items.length === 0 ? (
+          <EmptyState title={t('feedback.none')} body={t('feedback.none_body')} />
+        ) : (
+          <ul className="grid gap-3">
+            {items.map((f) => (
+              <One key={f.id} feedback={f} />
+            ))}
+          </ul>
+        )
+      }
+    </QueryView>
+  )
+  return (
+    <>
+      <PageHeader
+        title={t('feedback.title')}
+        intro={t('feedback.intro')}
+        actions={
+          <>
+            {can('guests.edit') && (
+              <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)}>
+                {t('feedback.add')}
+              </Button>
+            )}
+            <ExportButton
+              fileName={t('feedback.title')}
+              rows={list.data?.items ?? []}
+              columns={[
+                { header: t('col.last'), kind: 'date', value: (f) => f.at },
+                { header: t('col.name'), value: (f) => f.guestName },
+                { header: t('feedback.rating'), kind: 'number', value: (f) => f.rating },
+                { header: t('feedback.comment'), value: (f) => f.comment, width: 50 },
+                { header: t('feedback.answer'), value: (f) => f.handledNote, width: 40 },
+              ]}
+            />
+            <PrintButton />
+          </>
+        }
+      />
+      {list.data && (
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:max-w-md">
+          <Stat label={t('feedback.average')} value={list.data.average ?? '—'} />
+          <Stat label={t('feedback.count')} value={list.data.count} />
+        </div>
+      )}
+      <Tabs
+        value={show}
+        onChange={(key) => setShow(key as 'open' | 'all')}
+        tabs={[
+          { key: 'open', label: t('feedback.open'), content },
+          { key: 'all', label: t('feedback.all'), content },
+        ]}
+      />
+      {adding && <Add onClose={() => setAdding(false)} />}
+    </>
+  )
+}
+
+function One({ feedback }: { feedback: Feedback }) {
+  const t = useT('guests')
+  const format = useFormat()
+  const errorText = useErrorText('guests')
+  const [note, setNote] = useState('')
+  const [open, setOpen] = useState(false)
+  const handle = useAction(guestsApi.handleFeedback, {
+    refreshes: [guestsApi.feedback],
+    onDone: () => setOpen(false),
+  })
+  return (
+    <li className="grid gap-2 rounded-card border border-line bg-surface p-4">
+      <p className="flex flex-wrap items-center gap-2">
+        <Badge tone={feedback.rating <= 2 ? 'warn' : 'good'}>
+          <Star className="size-3.5" aria-hidden /> {t('feedback.stars', { rating: feedback.rating })}
+        </Badge>
+        {feedback.guestId ? (
+          <Link to={`/guests/${feedback.guestId}`} className="font-semibold hover:underline">
+            {feedback.guestName}
+          </Link>
+        ) : (
+          <span className="font-semibold">{t('feedback.anonymous')}</span>
+        )}
+        <span className="text-sm text-ink-soft">{format.dateTime(feedback.at)}</span>
+      </p>
+      {feedback.comment && (
+        <p dir="auto" className="text-start">
+          {feedback.comment}
+        </p>
+      )}
+      {feedback.handledAt ? (
+        <p className="text-sm text-ink-soft">
+          {t('feedback.answered', { name: feedback.handledBy ?? '', note: feedback.handledNote ?? '' })}
+        </p>
+      ) : (
+        <div className="print:hidden">
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            {t('feedback.answer')}
+          </Button>
+        </div>
+      )}
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('feedback.answer')}
+        footer={
+          <Button
+            busy={handle.isPending}
+            disabled={note.trim().length < 3}
+            onClick={() => handle.mutate({ params: { id: feedback.id }, body: { note } })}
+          >
+            {t('common:save')}
+          </Button>
+        }
+      >
+        <TextArea label={t('feedback.answer_note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        {handle.error && (
+          <p className="text-danger" role="alert">
+            {errorText(handle.error)}
+          </p>
+        )}
+      </Dialog>
+    </li>
+  )
+}
+
+function Add({ onClose }: { onClose: () => void }) {
+  const t = useT('guests')
+  const errorText = useErrorText('guests')
+  const [rating, setRating] = useState('3')
+  const [comment, setComment] = useState('')
+  const [guest, setGuest] = useState<{ id: string; name: string } | null>(null)
+  const add = useAction(guestsApi.addFeedback, { refreshes: [guestsApi.feedback], onDone: onClose })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('feedback.add')}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('common:cancel')}
+          </Button>
+          <Button
+            busy={add.isPending}
+            onClick={() =>
+              add.mutate({
+                body: { guestId: guest?.id ?? null, rating: Number(rating), comment: comment || null },
+              })
+            }
+          >
+            {t('common:save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <SelectField
+          label={t('feedback.rating')}
+          value={rating}
+          onChange={(e) => setRating(e.target.value)}
+          options={[5, 4, 3, 2, 1].map((n) => ({
+            value: String(n),
+            label: t('feedback.stars', { rating: n }),
+          }))}
+        />
+        <TextArea
+          label={t('feedback.comment')}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+        {guest ? (
+          <p>
+            <span className="font-medium">{guest.name}</span>{' '}
+            <Button variant="quiet" size="sm" onClick={() => setGuest(null)}>
+              {t('common:delete')}
+            </Button>
+          </p>
+        ) : (
+          <GuestSearch label={t('feedback.guest')} onPick={setGuest} />
+        )}
+        {add.error && (
+          <p className="text-danger" role="alert">
+            {errorText(add.error)}
+          </p>
+        )}
+      </div>
+    </Dialog>
+  )
+}

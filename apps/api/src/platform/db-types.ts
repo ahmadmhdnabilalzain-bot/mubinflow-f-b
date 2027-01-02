@@ -646,6 +646,381 @@ export interface FloorSectionAssignment {
   rowNode: string | null
 }
 
+export interface GuestsCampaign {
+  id: string
+  companyId: string
+  name: string
+  audience: Json
+  channel: 'sms' | 'whatsapp' | 'email'
+  messageEn: string
+  messageAr: string
+  sendAt: string
+  status: 'scheduled' | 'prepared' | 'cancelled'
+  preparedAt: string | null
+  createdBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsCampaignMessage {
+  id: string
+  companyId: string
+  campaignId: string
+  guestId: string
+  channel: string
+  address: string
+  language: string
+  body: string
+  status: 'pending' | 'sent' | 'failed' | 'cancelled'
+  dueAt: string
+  sentAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsConsent {
+  id: string
+  companyId: string
+  guestId: string
+  purpose: 'allergy' | 'marketing'
+  channel: 'sms' | 'whatsapp' | 'email' | 'call' | null
+  granted: boolean
+  at: string
+  source: string
+  wording: string
+  language: string
+  recordedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsCreditFact {
+  id: string
+  companyId: string
+  creditNoteId: string
+  invoiceId: string
+  totalFils: number
+  lines: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsExpected {
+  id: string
+  companyId: string
+  branchId: string
+  reservationId: string
+  guestId: string | null
+  at: string
+  partySize: number
+  status: 'booked' | 'arrived' | 'cancelled' | 'no_show'
+  heardAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsFeedback {
+  id: string
+  companyId: string
+  branchId: string
+  guestId: string | null
+  invoiceId: string | null
+  rating: number
+  comment: string | null
+  source: string
+  at: string
+  handledNote: string | null
+  handledBy: string | null
+  handledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsForgotten {
+  id: string
+  companyId: string
+  guestId: string
+  what: 'erased' | 'merged'
+  intoId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsGuest {
+  id: string
+  companyId: string
+  regularNumber: number
+  name: string
+  nameKey: Generated<string>
+  language: Generated<'en' | 'ar'>
+  email: string | null
+  birthMonth: number | null
+  birthDay: number | null
+  birthYear: number | null
+  companyName: string | null
+  trn: string | null
+  note: string | null
+  tags: Generated<string[]>
+  avoids: Generated<string[]>
+  vip: Generated<boolean>
+  blockedReason: string | null
+  source: string
+  search: Generated<string>
+  unsubscribeToken: string
+  mergedInto: string | null
+  erasedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsHabit {
+  id: string
+  companyId: string
+  guestId: string
+  computedAt: string
+  visits: number
+  firstVisit: string | null
+  lastVisit: string | null
+  totalFils: number
+  averageFils: number
+  monthlyFils: number
+  yearFils: number
+  usualWeekday: number | null
+  usualHour: number | null
+  usualParty: number | null
+  usualBranchId: string | null
+  lunchVisits: Generated<number>
+  usualGapDays: number | null
+  regular: Generated<boolean>
+  visitDays: Generated<string[]>
+  favourites: DefaultedJson
+  favouriteItemIds: Generated<string[]>
+  channels: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsHealth {
+  id: string
+  companyId: string
+  guestId: string
+  sealed: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsInvoiceFact {
+  id: string
+  companyId: string
+  guestId: string
+  soldAtBranchId: string
+  invoiceId: string
+  orderId: string | null
+  businessDay: string
+  issuedAt: string
+  channel: string
+  covers: number | null
+  totalFils: number
+  lines: Json
+  terms: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsJoinLink {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsLoyaltyBalance {
+  id: string
+  companyId: string
+  guestId: string
+  cardId: string
+  balance: number
+  valueFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsLoyaltyEntry {
+  id: string
+  companyId: string
+  guestId: string
+  cardId: string
+  kind: 'earn' | 'reverse' | 'redeem' | 'cancel' | 'expire' | 'adjust' | 'birthday' | 'merge'
+  amount: number
+  valueFils: number
+  invoiceId: string | null
+  redemptionId: string | null
+  sourceKey: string
+  reason: string | null
+  at: string
+  expiresOn: string | null
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsPhone {
+  id: string
+  companyId: string
+  guestId: string
+  number: string
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsPresence {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  guestId: string | null
+  tableIds: Generated<string[]>
+  since: string
+  leftAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsRedemption {
+  id: string
+  companyId: string
+  guestId: string
+  rewardId: string
+  checkId: string
+  cost: number
+  status: 'active' | 'cancelled'
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsReward {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  paysWith: 'points' | 'stamps'
+  cost: number
+  gives: 'item' | 'amount'
+  menuItemIds: Generated<string[]>
+  amountFils: number | null
+  valueFils: Generated<number>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSegment {
+  id: string
+  companyId: string
+  name: string
+  rules: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSlip {
+  id: string
+  companyId: string
+  guestId: string
+  usualBranchId: string | null
+  lastVisit: string
+  detectedOn: string
+  daysSince: number
+  usualDays: number
+  action: 'called' | 'messaged' | 'noted' | 'offer' | 'dismissed' | null
+  actionNote: string | null
+  actionAt: string | null
+  actionBy: string | null
+  returnedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsValueAccount {
+  id: string
+  companyId: string
+  kind: 'gift_card' | 'store_credit' | 'pass'
+  codeHash: string
+  codeEnd: string
+  guestId: string | null
+  label: string | null
+  menuItemIds: Generated<string[]>
+  original: number
+  paidFils: number
+  expiresOn: string | null
+  issuedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsValueEntry {
+  id: string
+  companyId: string
+  accountId: string
+  kind: 'issue' | 'spend' | 'refund' | 'expire' | 'adjust'
+  amount: number
+  valueFils: number
+  sourceKey: string
+  reason: string | null
+  at: string
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityAppUser {
   id: string
   companyId: string
@@ -1685,6 +2060,28 @@ export interface DB {
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
+  'guests.campaign': GuestsCampaign
+  'guests.campaignMessage': GuestsCampaignMessage
+  'guests.consent': GuestsConsent
+  'guests.creditFact': GuestsCreditFact
+  'guests.expected': GuestsExpected
+  'guests.feedback': GuestsFeedback
+  'guests.forgotten': GuestsForgotten
+  'guests.guest': GuestsGuest
+  'guests.habit': GuestsHabit
+  'guests.health': GuestsHealth
+  'guests.invoiceFact': GuestsInvoiceFact
+  'guests.joinLink': GuestsJoinLink
+  'guests.loyaltyBalance': GuestsLoyaltyBalance
+  'guests.loyaltyEntry': GuestsLoyaltyEntry
+  'guests.phone': GuestsPhone
+  'guests.presence': GuestsPresence
+  'guests.redemption': GuestsRedemption
+  'guests.reward': GuestsReward
+  'guests.segment': GuestsSegment
+  'guests.slip': GuestsSlip
+  'guests.valueAccount': GuestsValueAccount
+  'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
