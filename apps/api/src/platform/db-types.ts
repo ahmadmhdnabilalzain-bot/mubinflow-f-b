@@ -307,6 +307,7 @@ export interface CatalogPriceRule {
   rowNode: string | null
   areaIds: string[] | null
   guestTags: Generated<string[]>
+  excludeItemIds: Generated<string[]>
 }
 
 export interface CatalogPromotion {

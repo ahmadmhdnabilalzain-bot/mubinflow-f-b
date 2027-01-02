@@ -843,5 +843,6 @@
   "branch.save_freedom": "Save {branch}",
   "errors.outside_branch_band": "Head office does not allow this price here.",
   "audit.branch_freedom_saved": "What a branch may change was set",
-  "audit.branch_item_saved": "A branch changed its own price or menu"
+  "audit.branch_item_saved": "A branch changed its own price or menu",
+  "offers.except": "Except these dishes ({count})"
 }

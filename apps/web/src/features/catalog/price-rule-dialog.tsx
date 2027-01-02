@@ -51,6 +51,7 @@ export function PriceRuleDialog({ rule, onClose }: { rule: PriceRuleRow | null; 
     itemIds: rule?.itemIds ?? [],
     sectionIds: rule?.sectionIds ?? [],
     itemTypes: rule?.itemTypes ?? [],
+    excludeItemIds: rule?.excludeItemIds ?? [],
     branchIds: rule?.branchIds ?? null,
     channels: rule?.channels ?? [],
     areaIds: rule?.areaIds ?? null,
@@ -175,6 +176,36 @@ export function PriceRuleDialog({ rule, onClose }: { rule: PriceRuleRow | null; 
                     ))}
                 </ul>
               </div>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="excludeItemIds"
+            render={({ field }) => (
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2.5 font-medium">
+                  {t('offers.except', { count: field.value?.length ?? 0 })}
+                </summary>
+                <ul className="max-h-48 overflow-y-auto rounded-control border border-line px-3 py-1">
+                  {(items.data ?? [])
+                    .filter((i) => i.status === 'active')
+                    .map((i) => (
+                      <li key={i.id}>
+                        <CheckboxField
+                          label={localName(i)}
+                          checked={field.value?.includes(i.id) ?? false}
+                          onChange={(on) =>
+                            field.onChange(
+                              on
+                                ? [...(field.value ?? []), i.id]
+                                : (field.value ?? []).filter((x) => x !== i.id),
+                            )
+                          }
+                        />
+                      </li>
+                    ))}
+                </ul>
+              </details>
             )}
           />
           {errors.itemIds && (

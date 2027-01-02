@@ -849,5 +849,6 @@
   "branch.save_freedom": "احفظ {branch}",
   "errors.outside_branch_band": "لا يسمح المكتب الرئيسي بهذا السعر هنا.",
   "audit.branch_freedom_saved": "حُدد ما يمكن للفرع تغييره",
-  "audit.branch_item_saved": "غيّر فرع سعره أو قائمته"
+  "audit.branch_item_saved": "غيّر فرع سعره أو قائمته",
+  "offers.except": "ما عدا هذه الأصناف: {count}"
 }

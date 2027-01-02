@@ -7,6 +7,7 @@ export interface PriceRule {
   nameAr: string | null
   itemIds: readonly string[]
   sectionIds: readonly string[]
+  excludeItemIds?: readonly string[]
   itemTypes: readonly string[]
   branchIds: readonly string[] | null
   channels: readonly string[]
@@ -79,6 +80,7 @@ export function priceNow(
       (r) =>
         appliesHere(r, where) &&
         appliesToOrder(r, where) &&
+        !r.excludeItemIds?.includes(item.id) &&
         (r.itemIds.includes(item.id) ||
           r.itemTypes.includes(item.type) ||
           r.sectionIds.some((s) => item.sectionIds.includes(s))),

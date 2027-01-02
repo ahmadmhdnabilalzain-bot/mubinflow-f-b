@@ -95,3 +95,29 @@ describe('a price per 100 grams', () => {
     expect(dish).toMatchObject({ priceUnit: '100g' })
   })
 })
+
+describe('a happy hour that leaves some dishes out', () => {
+  it('takes the price off the rest of the kind only', async () => {
+    await company.owner.call(catalogApi.savePriceRule, {
+      params: { id: '00000000-0000-7000-8000-00000000c0de' },
+      body: {
+        name: 'Half price drinks',
+        nameAr: 'المشروبات بنصف السعر',
+        itemIds: [],
+        sectionIds: [],
+        itemTypes: ['drink', 'food'],
+        excludeItemIds: [menu.items.lunch],
+        branchIds: null,
+        channels: [],
+        schedule: null,
+        kind: 'percent_off',
+        value: 5_000,
+        priority: 0,
+      },
+    })
+    const { items } = await company.owner.call(catalogApi.sellableMenu, { query: { channel: 'waiter' } })
+    const price = (id: string) => items.find((i) => i.id === id)?.priceFils
+    expect(price(menu.items.latte)).toBe(1_000)
+    expect(price(menu.items.lunch)).toBe(5_900)
+  })
+})

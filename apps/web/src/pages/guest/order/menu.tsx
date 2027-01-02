@@ -85,6 +85,7 @@ function Dish({
         <span className="font-semibold">{x.name(item)}</span>
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
         {contains && <span className="text-sm text-ink-soft">{contains}</span>}
+        <Sizes item={item} />
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
           <span className="font-semibold num">{priceWords(x, item)}</span>
           {item.usualPriceFils !== null && (
@@ -125,4 +126,20 @@ function priceWords(x: ReturnType<typeof useText>, item: GuestItem): string {
   return item.priceUnit === '100g'
     ? x.t('per_100g', { price: x.money(Math.round(item.priceFils / 10)) })
     : x.t('per_kg', { price: x.money(item.priceFils) })
+}
+
+/** Every size with what it costs, side by side: half and full, glass and bottle, alone and as a meal. */
+function Sizes({ item }: { item: GuestItem }) {
+  const x = useText()
+  const size = item.groups.find((g) => g.kind === 'size')
+  if (!size || size.options.length < 2 || item.priced === false || item.soldBy === 'weight') return null
+  return (
+    <span className="flex flex-wrap gap-x-3 text-sm">
+      {size.options.map((o) => (
+        <span key={o.id}>
+          {x.name(o)} <span className="num">{x.money(item.priceFils + o.priceFils)}</span>
+        </span>
+      ))}
+    </span>
+  )
 }

@@ -285,6 +285,8 @@ const ruleShape = {
   nameAr: OptionalName,
   itemIds: z.array(Id),
   sectionIds: z.array(Id),
+  /** Left out, whatever else the rule covers. */
+  excludeItemIds: z.array(Id).max(500).optional(),
   itemTypes: z.array(ItemType),
   branchIds: z.array(Id).min(1).nullable(),
   channels: z.array(Channel),
