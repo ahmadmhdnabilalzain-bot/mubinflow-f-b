@@ -199,6 +199,34 @@ describe('an order from an app', () => {
     expect(done.order.state).toBe('accepted')
   })
 
+  it('for our own driver with no address waits until somebody types it in, then reaches the drivers', async () => {
+    await arrive('A108', [margherita(menu)], { ownDelivery: true })
+    const order = await only('waiting')
+    expect(order.problems).toContain('no_address')
+    await failsWith(company.owner.call(channelsApi.accept, { params: { id: order.id } }), 'address_needed')
+    const { order: done } = await company.owner.call(channelsApi.accept, {
+      params: { id: order.id },
+      body: { address: 'Marina, tower 2' },
+    })
+    await t.drainEvents()
+    const { deliveries } = await company.owner.call(channelsApi.deliveries)
+    expect(deliveries.find((d) => d.orderId === done.orderId)?.address).toBe('Marina, tower 2')
+  })
+
+  it('typed in for our own driver needs the address', async () => {
+    await failsWith(
+      company.owner.call(channelsApi.typeOrder, {
+        body: {
+          appId: app.id,
+          code: 'T9',
+          lines: [{ menuItemId: menu.items.margherita, qty: 1, optionIds: [menu.options.Regular as string] }],
+          ownDelivery: true,
+        },
+      }),
+      'address_needed',
+    )
+  })
+
   it('that came late is not cooked by itself', async () => {
     await company.owner.call(channelsApi.saveApp, {
       params: { id: app.id },

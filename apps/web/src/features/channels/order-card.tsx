@@ -22,6 +22,8 @@ export function OrderCard({ order }: { order: AppOrder }) {
   const [asking, setAsking] = useState<'reject' | 'cancel' | null>(null)
   const [why, setWhy] = useState('')
   const [read, setRead] = useState(false)
+  const [address, setAddress] = useState('')
+  const noAddress = order.problems.includes('no_address')
   const allergy = order.problems.includes('allergy')
   const [matching, setMatching] = useState<{ sku: string; name: string } | null>(null)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
@@ -80,6 +82,9 @@ export function OrderCard({ order }: { order: AppOrder }) {
       {allergy && order.state === 'waiting' && mayAnswer && (
         <CheckboxField label={t('allergy_read')} checked={read} onChange={setRead} />
       )}
+      {noAddress && order.state === 'waiting' && mayAnswer && (
+        <TextField label={t('type.address')} value={address} onChange={(e) => setAddress(e.target.value)} />
+      )}
       {order.problems.map((p) => (
         <p key={p} className="text-sm font-medium text-warn">
           {t(`problem.${p}`)}
@@ -91,8 +96,13 @@ export function OrderCard({ order }: { order: AppOrder }) {
             <Button
               size="lg"
               busy={accept.isPending}
-              disabled={allergy && !read}
-              onClick={() => accept.mutate({ ...id, body: { allergyRead: read } }, failed)}
+              disabled={(allergy && !read) || (noAddress && address.trim().length < 5)}
+              onClick={() =>
+                accept.mutate(
+                  { ...id, body: { allergyRead: read, ...(noAddress ? { address: address.trim() } : {}) } },
+                  failed,
+                )
+              }
             >
               {t('accept')}
             </Button>

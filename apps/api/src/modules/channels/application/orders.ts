@@ -224,6 +224,7 @@ async function readLines(ctx: Ctx, app: Account, message: AppOrderMessage): Prom
   if (sum - message.discountFils !== message.totalFils) problems.add('total_differs')
   const notes = [message.note, ...lines.map((l) => l.note)]
   if (notes.some((note) => note && mentionsAllergy(note))) problems.add('allergy')
+  if (message.ownDelivery && !message.address?.trim()) problems.add('no_address')
   return { lines, problems: [...problems] }
 }
 
@@ -431,15 +432,29 @@ async function sendToKitchen(ctx: Ctx, app: Account, row: AppOrderRow): Promise<
   return updated
 }
 
-export async function accept(ctx: Ctx, id: string, allergyRead = false): Promise<{ order: AppOrder }> {
-  const { row, app } = await lockOrder(ctx, id)
+export async function accept(
+  ctx: Ctx,
+  id: string,
+  said: { allergyRead?: boolean; address?: string | undefined } = {},
+): Promise<{ order: AppOrder }> {
+  const locked = await lockOrder(ctx, id)
+  const { app } = locked
+  let { row } = locked
   if (row.state !== 'waiting') throw conflict('app_order_answered', 'Somebody already answered this order')
   if ((row.problems as AppOrderProblem[]).includes('allergy')) {
-    if (!allergyRead) throw conflict('allergy_unread', 'Read what is said about an allergy first')
+    if (!said.allergyRead) throw conflict('allergy_unread', 'Read what is said about an allergy first')
     await ctx.audit('channels.allergy_read', {
       entity: 'app_order',
       entityId: id,
       details: { code: row.code },
+    })
+  }
+  // Without an address no driver is ever offered it.
+  if (row.ownDelivery && !row.address?.trim()) {
+    if (!said.address) throw conflict('address_needed', 'Type the address from the app first')
+    row = await change(ctx, id, {
+      address: said.address,
+      problems: row.problems.filter((p) => p !== 'no_address'),
     })
   }
   return { order: toView(await sendToKitchen(ctx, app, row), app) }
@@ -655,6 +670,9 @@ export async function typeOrder(
   if (!(await runsThisBranch(ctx)))
     throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   const app = await account(ctx, input.appId)
+  if (input.ownDelivery && !input.address?.trim()) {
+    throw invalid('address_needed', 'Type the address from the app first')
+  }
   const code = orderCode(input.code)
   if (!code) throw invalid('app_code', 'Type the order number from the tablet')
   await lockCode(ctx, app.id, code)

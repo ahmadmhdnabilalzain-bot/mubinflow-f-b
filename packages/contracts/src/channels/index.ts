@@ -126,6 +126,8 @@ export const AppOrderProblem = z.enum([
   'cannot_cook',
   /** A note speaks of an allergy: a person reads it before anything is cooked. */
   'allergy',
+  /** Our own driver is to take it, and the app sent no address. */
+  'no_address',
 ])
 export type AppOrderProblem = z.infer<typeof AppOrderProblem>
 
@@ -819,7 +821,12 @@ export const channelsApi = {
     summary: 'Accept an order and send it to the kitchen',
     ...work,
     params: IdParams,
-    body: z.object({ allergyRead: z.boolean().default(false) }).default({ allergyRead: false }),
+    body: z
+      .object({
+        allergyRead: z.boolean().default(false),
+        address: z.string().trim().min(5).max(300).optional(),
+      })
+      .default({ allergyRead: false }),
     response: OrderResult,
   }),
   reject: endpoint({
