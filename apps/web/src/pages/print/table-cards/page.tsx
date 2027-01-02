@@ -137,7 +137,7 @@ function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
         <div
           key={sheet[0]?.tableId}
           // On a phone the whole sheet is shown small; paper is never scaled.
-          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white max-sm:[zoom:0.45] print:[zoom:1] print:m-0 print:break-after-page print:border-0"
+          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white max-sm:[zoom:0.45] print:[zoom:1] print:m-0 print:break-after-page print:border-0 print:last:break-after-auto"
           style={{
             width: '210mm',
             height: '296mm',

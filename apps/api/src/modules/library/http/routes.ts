@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
+import type { Services } from '../../../platform/services.ts'
 import { addDishes } from '../application/add.ts'
 import { plan, prefill, search } from '../application/dishes.ts'
 import { applyPhotos, matchPhotos, preparePhoto } from '../application/photos.ts'
@@ -21,9 +22,9 @@ export function libraryRoutes(implement: Implement): void {
 const Key = z.object({ key: z.string().regex(/^[a-z0-9_-]{1,80}$/) })
 
 /** The pictures of the library are the same for everybody and hold nothing private, so no sign-in is asked. */
-export function libraryPictureRoutes(app: FastifyInstance): void {
+export function libraryPictureRoutes(app: FastifyInstance, services: Services): void {
   app.get('/library/pictures/:key', async (request, reply) => {
-    const image = await libraryImage(Key.parse(request.params).key)
+    const image = await libraryImage(services.config.dataDir, Key.parse(request.params).key)
     if (!image) throw notFound('Picture')
     return reply
       .type(image.mime)

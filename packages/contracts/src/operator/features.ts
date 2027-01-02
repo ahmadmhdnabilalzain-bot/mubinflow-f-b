@@ -82,6 +82,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/guest',
   '/payments',
   '/public/payments',
+  // The guest's side of a payment link: whoever was sent one can pay it.
+  '/public/pay-links',
   '/tax',
   '/sync',
   '/operator',
@@ -138,7 +140,6 @@ const API_PATHS: [string, PlanFeature][] = [
 export const EVERY_PLAN_PAGES: readonly string[] = [
   // Learning the system is not something a plan withholds.
   'guide',
-  'pos/guide',
   '',
   'account',
   'approvals',
@@ -241,6 +242,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'settings/emergency',
   'setup/imports',
   'setup/old-till',
+  'setup/old-till/:day',
   'sign-up',
   'sold-out',
   'status',
@@ -284,6 +286,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/month-end', 'accounting'],
   ['pos/accounts', 'accounting'],
   ['print/asset-sale', 'accounting'],
+  ['print/bank-report', 'accounting'],
   ['print/month-report', 'accounting'],
   ['print/statement', 'accounting'],
   ['money/bank', 'accounting'],

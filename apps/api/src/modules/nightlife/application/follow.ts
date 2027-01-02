@@ -98,7 +98,7 @@ async function giveBackCredit(ctx: Ctx, orderId: string, view: Order): Promise<v
       entityId: orderId,
       details: { wristband: band.wristband, amountFils },
     })
-    await ctx.live('nightlife', { id: band.eventId })
+    await ctx.live('nightlife', { id: band.eventId ?? undefined })
   }
 }
 
@@ -129,7 +129,7 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
       .set({ shortfall: 'none' })
       .where('id', '=', booking.id)
       .execute()
-    await ctx.live('nightlife', { id: booking.eventId })
+    await ctx.live('nightlife', { id: booking.eventId ?? undefined })
     return
   }
   // Entry credit was paid for at the door, so it counts as spent.

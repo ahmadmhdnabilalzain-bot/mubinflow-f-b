@@ -68,9 +68,14 @@ function Steps({ data }: { data: MonthEnd }) {
         data.closed ? t('month.closed') : missing ? t('month.missing', { count: missing }) : t('month.ready')
       }
       actions={
-        <LinkButton variant="secondary" to={`/print/month-report/${data.month}`}>
-          {t('month.report')}
-        </LinkButton>
+        <>
+          <LinkButton variant="secondary" to="/print/bank-report">
+            {t('bank_report.open')}
+          </LinkButton>
+          <LinkButton variant="secondary" to={`/print/month-report/${data.month}`}>
+            {t('month.report')}
+          </LinkButton>
+        </>
       }
     >
       <ul className="grid gap-1">
