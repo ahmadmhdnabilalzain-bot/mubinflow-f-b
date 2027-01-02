@@ -163,22 +163,30 @@ export async function loadStates(ctx: Ctx, orders: readonly OrderRow[]): Promise
     ? await ctx.tx.selectFrom('ordering.checkPayment').selectAll().where('checkId', 'in', checkIds).execute()
     : []
 
+  // Grouped once: looked through for every order, the work grew with the square of the orders that are open.
+  const linesOf = Map.groupBy(lines, (l) => l.orderId)
+  const discountsOf = Map.groupBy(discounts, (d) => d.orderId)
+  const checksOf = Map.groupBy(checks, (c) => c.orderId)
+  const tablesOf = Map.groupBy(tables, (t) => t.orderId)
+  const itemsOf = Map.groupBy(items, (i) => i.checkId)
+  const paymentsOf = Map.groupBy(payments, (p) => p.checkId)
+
   return orders.map((order) => {
     const profile = order.feeProfile as FeeProfile
-    const own = lines.filter((l) => l.orderId === order.id)
+    const own = linesOf.get(order.id) ?? []
     const byId = new Map(own.map((l) => [l.id, l]))
     const position = new Map(own.map((l, i) => [l.id, i]))
-    const ownDiscounts = discounts.filter((d) => d.orderId === order.id && !d.removedAt)
-    const ownChecks = checks.filter((c) => c.orderId === order.id)
+    const ownDiscounts = (discountsOf.get(order.id) ?? []).filter((d) => !d.removedAt)
+    const ownChecks = checksOf.get(order.id) ?? []
     const fixed = (c: CheckRow) => !c.rest || c.status === 'paid'
-    const stored = (c: CheckRow): Share[] => items.filter((i) => i.checkId === c.id)
+    const stored = (c: CheckRow): Share[] => itemsOf.get(c.id) ?? []
     const taken = ownChecks.filter(fixed).flatMap(stored)
     const rest = openShares(priced(own), discountRules(ownDiscounts), taken)
     return {
       order,
       profile,
-      tableIds: tables
-        .filter((t) => t.orderId === order.id && (!t.releasedAt || order.status !== 'open'))
+      tableIds: (tablesOf.get(order.id) ?? [])
+        .filter((t) => !t.releasedAt || order.status !== 'open')
         .map((t) => t.tableId),
       lines: own,
       discounts: ownDiscounts,
@@ -191,7 +199,7 @@ export async function loadStates(ctx: Ctx, orders: readonly OrderRow[]): Promise
           return line ? [saleLine(line, share)] : []
         })
         const { lines: taxed, totals } = taxDocument(sale, profile, row.roundingFils)
-        const paidFils = payments.filter((p) => p.checkId === row.id).reduce((s, p) => s + p.amountFils, 0)
+        const paidFils = (paymentsOf.get(row.id) ?? []).reduce((s, p) => s + p.amountFils, 0)
         return {
           row,
           shares,
