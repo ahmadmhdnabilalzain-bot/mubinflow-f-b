@@ -80,8 +80,10 @@ The history is the demo's week copied 104 times, 8 times each week: 137,000 orde
 7.6 GB. It is made for measuring: card money is paid out and VAT returns are filed as a real venue would have, stock on
 hand stays as the demo left it.
 
-`scripts/slow.ts` calls every read of the contract as the owner, on the server. **All 215 answer within 300 ms**, the
-slowest in about 220 ms (the inbox's list and unread count). Before:
+`scripts/slow.ts` calls every read of the contract as the owner, on the server. It timed 205 of the 215: **204 answer
+within 300 ms**, the slowest of them in about 240 ms (the inbox's unread count and list). The one over is a file rather
+than a page: the journal export for a month, 495 ms for 3 MB. Not timed: 8 that open a record the history has none of
+(a payslip, a recipe, a credit note and the like) and 2 that refuse in the state the data is in. Before:
 
 | Read | Before | After |
 | --- | --- | --- |
