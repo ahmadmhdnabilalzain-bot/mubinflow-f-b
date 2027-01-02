@@ -193,6 +193,42 @@ describe('a refund the payment company does not answer', () => {
   })
 })
 
+describe('a refund of two online payments', () => {
+  it('stays on record when the first gets no answer and the second is refused', async () => {
+    const bill = await order()
+    const half = Math.floor(bill.totalFils / 2)
+    const pay = async (amountFils: number) => {
+      const started = await onlinePaid(bill.checkId, amountFils)
+      await payOnline(t, started.payUrl)
+      t.clock.advance({ minutes: 1 })
+      return started.paymentId
+    }
+    const first = await pay(half)
+    const second = await pay(bill.totalFils - half)
+    const invoiceId = (await view(bill.checkId)).invoiceId as string
+    const answers = (paymentId: string, state: 'refuses' | 'unreachable') =>
+      t.as(company, (ctx) =>
+        ctx.tx.updateTable('payments.testSession').set({ state }).where('id', '=', paymentId).execute(),
+      )
+    // The last payment is given back first.
+    await answers(second, 'unreachable')
+    await answers(first, 'refuses')
+
+    const result = await owner().call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: { refundId: id(), reason: 'Cold food' },
+    })
+
+    expect(result).toMatchObject({ inDoubt: true, totalFils: bill.totalFils })
+    expect(result.creditNoteId).toBeTruthy()
+    const doubts = await owner().call(paymentsApi.doubts)
+    expect(doubts.map((d) => d.problem).sort()).toEqual(['gateway_unreachable', 'refund_refused'])
+    const { givenBackFils, left } = await owner().call(paymentsApi.refundView, { params: { id: invoiceId } })
+    expect(givenBackFils).toBe(bill.totalFils)
+    expect(Object.values(left).every((qty) => qty === 0)).toBe(true)
+  })
+})
+
 describe('payouts', () => {
   it('books what reached the bank and the fee, and takes each payment once', async () => {
     const bill = await order()

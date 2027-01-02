@@ -288,8 +288,8 @@ async function give(ctx: Ctx, parts: Part[], request: Request) {
     if (answer.ref !== undefined) {
       sent++
       await writeRefund(ctx, part, request, { shiftId: null, providerRef: answer.ref })
-    } else if (answer.problem === 'refund_refused' && sent === 0) {
-      // Nothing has left yet, so the whole refund can simply be called off.
+    } else if (answer.problem === 'refund_refused' && sent === 0 && !inDoubt) {
+      // Nothing has left or may have left, so the whole refund can simply be called off.
       throw conflict('refund_refused', 'The payment company refused the refund')
     } else {
       inDoubt = true

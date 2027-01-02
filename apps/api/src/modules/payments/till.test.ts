@@ -4,7 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import { SYSTEM_ACTOR } from '../../platform/actor.ts'
+import type { Ctx } from '../../platform/context.ts'
 import { checkSilentCards } from './application/card.ts'
+import { takePayment } from './application/pay.ts'
+import { closeShift } from './application/shift.ts'
 import { startOnlinePayment } from './index.ts'
 
 let t: TestApp
@@ -416,5 +420,76 @@ describe('whose money', () => {
     await expect(
       pay(bill.checkId, bill.totalFils, { method: 'room_charge', detail: '412' }, waiter),
     ).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('closing a shift while cash is being taken', () => {
+  const asCashier = <T>(work: (ctx: Ctx) => Promise<T>) =>
+    t.as(company, work, { ...SYSTEM_ACTOR, kind: 'user', id: cashier.userId, name: 'Cashier' })
+
+  /** Does the work in a transaction of its own and holds it open until told to commit. */
+  async function held(work: (ctx: Ctx) => Promise<unknown>) {
+    const gate = Promise.withResolvers<void>()
+    const worked = Promise.withResolvers<void>()
+    const transaction = asCashier(async (ctx) => {
+      await work(ctx)
+      worked.resolve()
+      await gate.promise
+    })
+    await Promise.race([worked.promise, transaction])
+    return async () => {
+      gate.resolve()
+      await transaction
+    }
+  }
+
+  /** Starts something that has to wait for the transaction above, and shows that it does. */
+  async function waiting(promise: Promise<unknown>) {
+    let settled = false
+    const outcome = promise.then(
+      () => 'done',
+      (error: { code?: string }) => error.code ?? String(error),
+    )
+    void outcome.then(() => {
+      settled = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(settled).toBe(false)
+    return { outcome }
+  }
+
+  async function counted() {
+    const shift = await openShift()
+    const bill = await order()
+    await cashier.call(paymentsApi.countShift, {
+      params: { id: shift.id },
+      body: { notes: [{ fils: 10_000, count: 2 }] },
+    })
+    const cash = (ctx: Ctx) =>
+      takePayment(ctx, bill.checkId, {
+        paymentId: id(),
+        method: 'cash',
+        amountFils: bill.totalFils,
+        tipFils: 0,
+      })
+    const close = (ctx: Ctx) => closeShift(ctx, shift.id, { toSafeFils: 0 })
+    return { cash, close }
+  }
+
+  it('makes the close wait for the payment, and count again', async () => {
+    const { cash, close } = await counted()
+    const commit = await held(cash)
+    const { outcome } = await waiting(asCashier(close))
+    await commit()
+    expect(await outcome).toBe('count_again')
+  })
+
+  it('makes the payment wait for the close, and find no shift', async () => {
+    const { cash, close } = await counted()
+    const commit = await held(close)
+    const { outcome } = await waiting(asCashier(cash))
+    await commit()
+    expect(await outcome).toBe('no_shift')
+    expect(await count('payments.payment')).toBe(0)
   })
 })

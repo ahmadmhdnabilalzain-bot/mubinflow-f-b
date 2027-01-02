@@ -1,12 +1,20 @@
 import type { Ctx } from '../../../platform/context.ts'
-import { BadSignature, type GatewayStatus, GatewayUnreachable, type PaymentGateway } from './gateway.ts'
+import {
+  BadSignature,
+  GatewayRefused,
+  type GatewayStatus,
+  GatewayUnreachable,
+  type PaymentGateway,
+} from './gateway.ts'
 import { hmacHex, sameSignature } from './signature.ts'
 
 export const TEST_SIGNATURE_HEADER = 'x-test-signature'
 
 const statusOf = (row: { state: string; amountFils: number }): GatewayStatus => {
   if (row.state === 'unreachable') throw new GatewayUnreachable('The test gateway was told not to answer')
-  return { state: row.state as GatewayStatus['state'], amountFils: row.amountFils }
+  // 'refuses' was paid, and says no when asked to give it back.
+  const state = row.state === 'refuses' ? 'paid' : (row.state as GatewayStatus['state'])
+  return { state, amountFils: row.amountFils }
 }
 
 /** The message the test gateway sends about a payment, signed as a real one would be. */
@@ -57,7 +65,9 @@ export function testGateway(ctx: Ctx, payAddress: (ref: string) => string): Paym
       return statusOf(await find(ref))
     },
     async refund({ ref, refundId }) {
-      statusOf(await find(ref))
+      const row = await find(ref)
+      statusOf(row)
+      if (row.state === 'refuses') throw new GatewayRefused('The test gateway was told to refuse')
       return { state: 'done', ref: `test-${refundId}` }
     },
     readWebhook(rawBody, headers, secret) {

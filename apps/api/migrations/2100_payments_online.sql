@@ -115,7 +115,7 @@ create table payments.test_session (
   company_id uuid not null,
   branch_id uuid not null,
   amount_fils integer not null,
-  state text not null default 'pending' check (state in ('pending', 'paid', 'failed', 'unreachable')),
+  state text not null default 'pending' check (state in ('pending', 'paid', 'failed', 'unreachable', 'refuses')),
   description text not null,
   language text not null default 'en',
   success_url text not null,

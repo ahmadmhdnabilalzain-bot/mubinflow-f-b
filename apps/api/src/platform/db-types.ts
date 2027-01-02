@@ -1854,7 +1854,7 @@ export interface PaymentsTestSession {
   companyId: string
   branchId: string
   amountFils: number
-  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable'>
+  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable' | 'refuses'>
   description: string
   language: Generated<string>
   successUrl: string

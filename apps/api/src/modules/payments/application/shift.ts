@@ -38,8 +38,22 @@ export const myShift = async (ctx: Ctx): Promise<ShiftRow | undefined> =>
         .executeTakeFirst()
     : undefined
 
+/**
+ * The shift whose drawer money is about to go into or out of. The row is held until the transaction ends, so the
+ * shift is not closed over it: closing waits and sees the money, or this waits and finds the shift closed.
+ */
 export async function requireShift(ctx: Ctx): Promise<ShiftRow> {
-  const shift = await myShift(ctx)
+  const shift =
+    ctx.actor.kind === 'user'
+      ? await ctx.tx
+          .selectFrom('payments.shift')
+          .selectAll()
+          .where('branchId', '=', ctx.branch)
+          .where('userId', '=', ctx.actor.id)
+          .where('status', '=', 'open')
+          .forShare()
+          .executeTakeFirst()
+      : undefined
   if (!shift) throw conflict('no_shift', 'Open your shift first')
   return shift
 }
@@ -200,7 +214,14 @@ export async function openShift(ctx: Ctx, input: z.output<typeof OpenShiftInput>
 /** The shift, for its own person or for somebody who looks after shifts. */
 async function ownShift(ctx: Ctx, id: string): Promise<ShiftRow> {
   await lockDrawers(ctx)
-  const shift = await shiftRow(ctx, id)
+  // Held against money going into the drawer while it is counted or closed.
+  const shift = await ctx.tx
+    .selectFrom('payments.shift')
+    .selectAll()
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .forUpdate()
+    .executeTakeFirst()
   if (!shift) throw notFound('Shift')
   if (shift.userId !== ctx.actor.id) ctx.require('payments.shifts')
   if (shift.status === 'closed') throw conflict('shift_closed', 'This shift is already closed')
