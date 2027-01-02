@@ -23,6 +23,11 @@ const PLAN_NAMES: Record<string, { en: string; ar: string }> = {
   complete: { en: 'Complete plan', ar: 'الباقة الكاملة' },
   nightlife: { en: 'Nightlife pack', ar: 'باقة السهرات' },
   delivery: { en: 'Delivery apps', ar: 'تطبيقات التوصيل' },
+  hotel: { en: 'Hotel and beach pack', ar: 'باقة الفنادق والشواطئ' },
+  catering: { en: 'Catering pack', ar: 'باقة التموين' },
+  bakery: { en: 'Bakery pack', ar: 'باقة المخابز' },
+  counter: { en: 'Café and canteen pack', ar: 'باقة المقاهي والمقاصف' },
+  groups: { en: 'Groups and franchise pack', ar: 'باقة المجموعات والامتياز' },
 }
 
 const seller = (ctx: Ctx) => ctx.tx.selectFrom('operator.business').selectAll().executeTakeFirstOrThrow()

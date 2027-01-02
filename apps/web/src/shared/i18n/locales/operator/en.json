@@ -94,7 +94,7 @@
   "plan.nightlife": "Nightlife pack",
   "plan.delivery": "Delivery apps",
   "plan.start_body": "Till, table QR ordering, kitchen screens, stock and suppliers, licences and food safety.",
-  "plan.restaurant_body": "Start, plus reservations, guests and loyalty, phone and WhatsApp, staff rota.",
+  "plan.restaurant_body": "Start, plus reservations, guests and loyalty, phone and WhatsApp, staff rota and reports.",
   "plan.complete_body": "Restaurant, plus accounting, payroll and delivery apps.",
   "feature.stock": "Stock and suppliers",
   "feature.compliance": "Licences and safety",
@@ -376,5 +376,17 @@
   "invoice.record_short": "Mark paid",
   "business.books": "Our books",
   "business.books_body": "Our invoices, VAT return and accounts are kept like any company's. Choose who signs in to them on the normal sign-in page.",
-  "business.books_save": "Save sign-in"
+  "business.books_save": "Save sign-in",
+  "plan.hotel": "Hotel and beach pack",
+  "plan.catering": "Catering pack",
+  "plan.bakery": "Bakery pack",
+  "plan.counter": "Café and canteen pack",
+  "plan.groups": "Groups and franchise pack",
+  "feature.reports": "Reports",
+  "feature.buffet": "Buffets",
+  "feature.hotel": "Hotel and beach",
+  "feature.catering": "Catering and pop-ups",
+  "feature.bakery": "Bakery",
+  "feature.counter": "Café and canteen",
+  "feature.groups": "Groups and franchise"
 }

@@ -1,3 +1,4 @@
+import { ADDON_VENUES, type AddonCode } from '@mubinflow/contracts'
 import { addDays, roundDiv } from '@mubinflow/core'
 
 /** Days to pay an invoice. */
@@ -28,20 +29,28 @@ export interface ChargeLine {
   fils: number
 }
 
-/** The night-time add-on is only for places that work at night. */
-const NIGHT_VENUES = ['bar', 'lounge', 'nightclub']
-
-/** One line per branch and part of the subscription. */
+/**
+ * One line per branch and part of the subscription. An extra for one kind of venue is charged at the branches of that
+ * kind, and once when no branch is of it: a restaurant that also caters pays for catering once.
+ */
 export function chargeLines(
   price: readonly { code: string; fils: number }[],
   branches: readonly BilledBranch[],
 ): ChargeLine[] {
-  return branches.flatMap((branch) =>
-    price
-      .filter((p) => p.code !== 'nightlife' || branch.venueTypes.some((v) => NIGHT_VENUES.includes(v)))
-      .filter((p) => p.fils > 0)
-      .map((p) => ({ branch, code: p.code, fils: p.fils })),
-  )
+  return price
+    .filter((p) => p.fils > 0)
+    .flatMap((p) => {
+      const venues = ADDON_VENUES[p.code as AddonCode]
+      const matching = venues
+        ? branches.filter((b) => b.venueTypes.some((v) => venues.includes(v)))
+        : branches
+      return (matching.length > 0 ? matching : branches.slice(0, 1)).map((branch) => ({
+        branch,
+        code: p.code,
+        fils: p.fils,
+      }))
+    })
+    .sort((a, b) => branches.indexOf(a.branch) - branches.indexOf(b.branch))
 }
 
 /** The difference between two monthly prices for a number of days. */
