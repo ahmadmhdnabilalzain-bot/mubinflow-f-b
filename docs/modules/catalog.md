@@ -1,6 +1,6 @@
 # Catalog
 
-Menus, sections, items, sizes and options, set menus, prices per channel and branch, happy hour, pictures, and what is sold out. The Dish Library comes later.
+Menus, sections, items, sizes and options, set menus, prices per channel and branch, happy hour, pictures, and what is sold out. The Dish Library (`docs/modules/library.md`) copies ready dishes into it.
 
 ## How it works
 

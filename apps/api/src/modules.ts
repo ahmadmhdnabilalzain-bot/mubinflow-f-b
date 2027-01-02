@@ -8,6 +8,7 @@ import { identityModule } from './modules/identity/index.ts'
 import { inboxModule } from './modules/inbox/index.ts'
 import { insightsModule } from './modules/insights/index.ts'
 import { ledgerModule } from './modules/ledger/index.ts'
+import { libraryModule } from './modules/library/index.ts'
 import { nightlifeModule } from './modules/nightlife/index.ts'
 import { operatorModule } from './modules/operator/index.ts'
 import { orderingModule } from './modules/ordering/index.ts'
@@ -35,6 +36,7 @@ export const modules: AppModule[] = [
   stockModule,
   purchasingModule,
   ledgerModule,
+  libraryModule,
   peopleModule,
   complianceModule,
   channelsModule,

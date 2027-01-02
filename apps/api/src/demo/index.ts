@@ -10,6 +10,7 @@ import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
+import { takeFromLibrary } from './library.ts'
 import { writeMenu } from './menu.ts'
 import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
@@ -79,6 +80,8 @@ export async function seedDemo(
       say,
     )
     await announce(venue, team, door.read)
+    await takeFromLibrary(venue)
+    await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
     await holdBrunch(venue)
