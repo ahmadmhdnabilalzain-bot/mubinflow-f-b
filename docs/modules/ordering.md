@@ -208,3 +208,10 @@ Off until switched on (`/leftovers`, menu). A manager offers a dish: a lower pri
 
 The portions are the number the manager counts: stock is consumed when sold, but the system does not know how many cooked portions are left, and it has no record of use-by times for cooked food, so that time is typed in. No refund rule beyond the ordinary ones; the page says none is given unless the venue cannot hand it over.
 
+
+## Office round (E53)
+
+- Switched on in the online shop's settings; the page is `/round/<branch>`. Whoever starts it says the pick-up time, when choosing closes (the kitchen keeps its lead time after that) and who pays.
+- Each pays their own: every choice is an ordinary paid-first pick-up order, named "Sara · Ali" for the bag; unpaid ones lapse when the round closes.
+- The host pays: choices wait and become one order with the person's name as a note on every line.
+- Two links: the host's shows everything, the colleagues' only their own choice. Only the menu of the online shop (no alcohol or shisha); set meals and weighed dishes are left out. Allergies are not asked on this page: people with one order from the full shop.

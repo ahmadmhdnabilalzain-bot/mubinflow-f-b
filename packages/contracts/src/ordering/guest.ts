@@ -78,6 +78,8 @@ export type ShopZone = z.infer<typeof ShopZone>
 
 export const ShopSettings = z.object({
   enabled: z.boolean().default(false),
+  /** A group can order together over one link, for one pick-up. */
+  rounds: z.boolean().default(false),
   pickup: z.boolean().default(true),
   delivery: z.boolean().default(false),
   zones: z.array(ShopZone).max(40).default([]),

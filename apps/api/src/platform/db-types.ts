@@ -4416,6 +4416,38 @@ export interface OrderingReceiptSend {
   rowNode: string | null
 }
 
+export interface OrderingRound {
+  id: string
+  companyId: string
+  branchId: string
+  hostName: string
+  hostPhone: string
+  pickupAt: string
+  closesAt: string
+  pays: 'each' | 'host'
+  language: 'en' | 'ar'
+  orderId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingRoundPick {
+  id: string
+  companyId: string
+  branchId: string
+  roundId: string
+  name: string
+  lines: Json
+  orderId: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingShop {
   id: string
   companyId: string
@@ -8251,6 +8283,8 @@ export interface DB {
   'ordering.reason': OrderingReason
   'ordering.receiptEmail': OrderingReceiptEmail
   'ordering.receiptSend': OrderingReceiptSend
+  'ordering.round': OrderingRound
+  'ordering.roundPick': OrderingRoundPick
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.surplus': OrderingSurplus

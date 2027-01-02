@@ -70,6 +70,7 @@ export { cashRounding } from './application/settings.ts'
 /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
 export { guardShiftClose, useDrawer } from './application/shift.ts'
 export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
+export { sameSignature } from './infrastructure/signature.ts'
 
 /** A bill somebody is paying stays as it is until the money has arrived or the payment is stopped. */
 const holdSplit = () =>

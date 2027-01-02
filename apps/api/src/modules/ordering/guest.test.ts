@@ -924,6 +924,7 @@ describe('the limits hold', () => {
 describe('the online shop', () => {
   const shop: ShopSettings = {
     enabled: true,
+    rounds: false,
     pickup: true,
     delivery: true,
     zones: [

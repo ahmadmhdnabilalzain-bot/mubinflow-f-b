@@ -310,6 +310,26 @@ function Shop({ current }: { current: ShopState }) {
               onChange={(coverFileId) => set({ coverFileId })}
             />
             <Toggle label={t('guests.pickup')} checked={form.pickup} onChange={(pickup) => set({ pickup })} />
+            {form.pickup && (
+              <>
+                <Toggle
+                  label={t('guests.rounds')}
+                  checked={form.rounds}
+                  onChange={(rounds) => set({ rounds })}
+                />
+                {form.rounds && current.rounds && (
+                  <a
+                    className="text-brand underline"
+                    href={url.replace('/order/', '/round/')}
+                    target="_blank"
+                    rel="noreferrer"
+                    dir="ltr"
+                  >
+                    {url.replace('/order/', '/round/')}
+                  </a>
+                )}
+              </>
+            )}
             <Toggle
               label={t('guests.delivery')}
               checked={form.delivery}
