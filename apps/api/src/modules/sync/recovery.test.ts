@@ -109,6 +109,8 @@ describe('restoring the cloud while a venue is live', () => {
     const sold = await invoiceNumbers(venue, company)
     expect(sold).toHaveLength(3)
 
+    // The cloud can only get back what the venue had received before the backup was put back.
+    await until('the menu in the venue', async () => (await menus(venue)).includes('After the backup'))
     await restore()
     await until(
       'the cloud to have every sale again',
