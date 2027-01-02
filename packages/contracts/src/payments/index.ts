@@ -1,3 +1,5 @@
+export * from './treats.ts'
+
 import { z } from 'zod'
 import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
