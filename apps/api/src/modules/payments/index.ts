@@ -1,5 +1,6 @@
 import type { Ctx } from '../../platform/context.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { remindDeposits } from './application/bank-slips.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
@@ -55,5 +56,8 @@ export const paymentsModule: AppModule = {
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
   ],
-  schedules: [{ name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments }],
+  schedules: [
+    { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },
+    { name: 'payments.deposit_slips', every: { day: '10:00' }, each: 'branch', run: remindDeposits },
+  ],
 }

@@ -3734,6 +3734,23 @@ export interface PaymentsAttempt {
   rowNode: string | null
 }
 
+export interface PaymentsBankDepositSlip {
+  id: string
+  companyId: string
+  branchId: string
+  movementId: string
+  slipNumber: string
+  bankedFils: number
+  fileId: string | null
+  confirmedBy: string | null
+  confirmedByName: string
+  confirmedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsCashMovement {
   id: string
   companyId: string
@@ -6704,6 +6721,7 @@ export interface DB {
   'ordering.visitRating': OrderingVisitRating
   'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
+  'payments.bankDepositSlip': PaymentsBankDepositSlip
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
   'payments.gateway': PaymentsGateway
