@@ -449,5 +449,9 @@
   "bar.unconfirmed_note": "The code was typed in by hand. Check on the card terminal that the money is held.",
   "bar.keep_open": "Carry over",
   "bar.give_up": "Write off the tab",
-  "bar.covers": "Guests"
+  "bar.covers": "Guests",
+  "report.open_tabs": "Tabs still open",
+  "report.open_tab": "Tab",
+  "report.open_owed": "Still to pay",
+  "report.open_held": "Held on card"
 }

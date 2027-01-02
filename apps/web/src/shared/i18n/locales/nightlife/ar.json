@@ -452,5 +452,9 @@
   "bar.unconfirmed_note": "أُدخل الرمز يدوياً. تأكد على جهاز الدفع من أن المبلغ محجوز.",
   "bar.keep_open": "أبقِه مفتوحاً",
   "bar.give_up": "اشطب الحساب",
-  "bar.covers": "عدد الضيوف"
+  "bar.covers": "عدد الضيوف",
+  "report.open_tabs": "حسابات ما زالت مفتوحة",
+  "report.open_tab": "الحساب",
+  "report.open_owed": "المتبقي للدفع",
+  "report.open_held": "محجوز على البطاقة"
 }
