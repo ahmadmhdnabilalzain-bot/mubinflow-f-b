@@ -148,6 +148,9 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 53 | The limit on past reports did not hold for reads that name the dates in the address itself | Medium | |
 | 54 | A hotel package's limit per bill counted again for every charge of the same bill | Medium | `segments/hotel` |
 | 55 | Looking up a buyer's details for a value sale was not written down | Low | |
+| 56 | A discount code typed on an order was not written down, and did not mark a bill changed after printing | Medium | `test/offer-to-bill` |
+| 57 | Cancelled and unpaid orders went on using up a capped offer, so anybody could empty a coupon | Medium | `test/offer-to-bill` |
+| 58 | A restore that failed half way could leave unpacked private files in the backup folder | Low | |
 
 ## Open
 
@@ -181,6 +184,10 @@ Decisions for the owner, and work for other packages.
   reason shown under them come from the request itself, and the yes holds for that request only.
 - The limit on past reports covers the period of a report, not every list that pages back through old sales.
 - One person who may confirm bank deposits can also record the one they confirm.
+
+- A waiter may type a discount code also after the bill was printed. It is written down and marks the bill changed; no
+  manager is asked.
+- A hotel package's hours are checked against when the table was opened, not when each dish was ordered.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

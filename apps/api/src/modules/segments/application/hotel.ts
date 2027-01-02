@@ -209,13 +209,8 @@ async function coveredOf(
     .reduce((s, l) => s + l.amountFils, 0)
   if (all === 0) return 0
   // What the package already paid on this bill counts against the covered part.
-  const paidByPackage = await ctx.tx
-    .selectFrom('segments.roomPosting')
-    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
-    .where('checkId', '=', check.checkId)
-    .where('kind', '=', 'package')
-    .executeTakeFirstOrThrow()
-  const covered = Math.round((check.totalFils * (all - left)) / all) - paidByPackage.fils
+  const covered =
+    Math.round((check.totalFils * (all - left)) / all) - (await paidByPackage(ctx, check.checkId))
   return Math.max(0, Math.min(covered, check.openFils))
 }
 

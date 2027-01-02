@@ -33,6 +33,8 @@ if [ "$(in_backup psql -qtAd mubinflow_restore -c "select count(*) from platform
 ./install.sh --cloud <address of the cloud> and connect it there under Settings, Venue servers: "The computer is lost or broken".'
 fi
 in_backup psql -qd postgres -c 'drop database mubinflow with (force)' -c 'alter database mubinflow_restore rename to mubinflow'
+# The unpacked files are readable, so they go even when copying them fails.
+trap 'in_backup rm -rf /backups/restore-files' EXIT
 in_backup bash /usr/local/bin/nightly unpack
 docker compose run --rm --no-deps -T --user root --cap-add CHOWN --cap-add DAC_OVERRIDE \
   -v "$(realpath "$MF_BACKUP_DIR")/restore-files:/from:ro" --entrypoint sh app \

@@ -358,6 +358,7 @@
   "audit.fired": "أطلق مرحلة مؤجلة",
   "audit.recalled": "أرجع طلباً في المطبخ",
   "audit.line_cancelled": "ألغى صنفاً",
+  "audit.code_added": "أدخل رمز خصم",
   "audit.discount_given": "أعطى خصماً",
   "audit.discount_removed": "أزال خصماً",
   "audit.tables_changed": "غيّر الطاولة",
