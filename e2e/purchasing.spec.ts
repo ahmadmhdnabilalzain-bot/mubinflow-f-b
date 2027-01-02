@@ -210,6 +210,44 @@ test('a delivery photo can be seen again, and a suggestion says why that supplie
   await expectGoodPage(page)
 })
 
+test('a store keeper receives a substitute against the ordered line', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, thigh, supplierId] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+  for (const [id, name] of [
+    [breast, 'Chicken'],
+    [thigh, 'Chicken thigh'],
+  ] as const) {
+    await api(page.request, stockApi.saveIngredient, { branchId, params: { id }, body: { ...chicken, name } })
+  }
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 1_000 },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: /Order 1/ }).click()
+  await page.getByRole('button', { name: 'Something else came instead' }).click()
+  await page.getByLabel('Ingredient').selectOption({ label: 'Chicken thigh' })
+  await expect(page.getByText(/Instead of Chicken\./)).toBeVisible()
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Batch number').fill('T-1')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(page.getByText('No bill yet')).toBeVisible()
+  await page.goto('/purchasing/orders')
+  await expect(page.getByText('Chicken thigh came instead')).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)

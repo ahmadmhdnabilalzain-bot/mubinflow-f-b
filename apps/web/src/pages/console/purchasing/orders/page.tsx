@@ -261,6 +261,11 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
             <bdi className="num">
               {t('orders.packs', { count: format.number(l.packs / 1_000), pack: l.packName })}
             </bdi>
+            {[...new Map(l.substitutes.map((x) => [x.name, x])).values()].map((x) => (
+              <span key={x.name} className="w-full text-sm text-warn">
+                {t('orders.came_instead', { name: name(x) })}
+              </span>
+            ))}
           </li>
         ))}
       </ul>

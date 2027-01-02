@@ -294,5 +294,9 @@
   "orders.why.cheapest": "Cheapest of {count} suppliers. {next} asks {percent}% more.",
   "orders.why.same": "Same price at {count} suppliers",
   "approval.bill_above": "Bills above the ordered price by more than (%)",
-  "approval.bill_hint": "Leave empty to only show the difference on the bill."
+  "approval.bill_hint": "Leave empty to only show the difference on the bill.",
+  "receive.something_else": "Something else came instead",
+  "receive.instead_of": "Instead of {name}. Choose what came, and check the pack and price.",
+  "orders.came_instead": "{name} came instead",
+  "errors.substitute_unit": "{name} is not measured the same way as what was ordered."
 }
