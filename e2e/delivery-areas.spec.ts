@@ -39,7 +39,7 @@ test('the owner draws an area and a guest inside it is reached by their location
   await expect(page.getByText('4 corners')).toBeVisible()
   await expectGoodPage(page)
   await look(page, 'en-desktop-areas')
-  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.getByRole('button', { name: 'Save', exact: true }).last().click()
   await expect(page.getByRole('img', { name: 'QR code of your online shop' })).toBeVisible()
   const saved = await api(page.request, guestOrderingApi.getShop, { branchId: company.branchId })
   expect(saved.zones[0]?.outline).toHaveLength(4)

@@ -339,7 +339,7 @@ function Ramadan({ settings }: { settings: ServingSettings }) {
         )}
         <div>
           <Button type="submit" busy={save.isPending}>
-            {t('serving.save')}
+            {t('ramadan.save')}
           </Button>
         </div>
       </form>

@@ -651,5 +651,6 @@
   "serving.pickup_hint": "يحدد ذلك ترخيصك. لا يُسمح أبداً بالتوصيل أو السفري. ولا يعرض المتجر الإلكتروني الكحول في أي حال.",
   "serving.pickup_unasked": "لم تتم الإجابة (مسموح في طلبات الهاتف)",
   "serving.pickup_allow": "مسموح",
-  "serving.pickup_block": "غير مسموح"
+  "serving.pickup_block": "غير مسموح",
+  "ramadan.save": "حفظ تواريخ رمضان"
 }

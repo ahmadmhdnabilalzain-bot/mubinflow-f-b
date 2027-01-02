@@ -108,7 +108,7 @@ function Notice({ current }: { current: ConsumerNotice }) {
         </div>
         <div>
           <Button type="submit" busy={save.isPending}>
-            {t('common:save')}
+            {t('notice.save')}
           </Button>
         </div>
       </form>

@@ -607,5 +607,6 @@
   "serving.pickup_hint": "Your licence decides. Delivery and takeaway are never allowed. The online shop does not show alcohol either way.",
   "serving.pickup_unasked": "Not answered (allowed on phone orders)",
   "serving.pickup_allow": "Allowed",
-  "serving.pickup_block": "Not allowed"
+  "serving.pickup_block": "Not allowed",
+  "ramadan.save": "Save Ramadan dates"
 }

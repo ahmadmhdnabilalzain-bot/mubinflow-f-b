@@ -89,7 +89,7 @@ test('an online order paid first, then the receipt, the rating and the manager',
   await page.getByRole('switch', { name: 'Take orders online' }).click()
   await page.getByRole('switch', { name: 'Pick-up: paid before the kitchen starts' }).click()
   await expectGoodPage(page)
-  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.getByRole('button', { name: 'Save', exact: true }).last().click()
   await expect(page.getByRole('img', { name: 'QR code of your online shop' })).toBeVisible()
 
   const guest = await phone(browser, errors)
