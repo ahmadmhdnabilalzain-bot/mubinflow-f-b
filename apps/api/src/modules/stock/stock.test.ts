@@ -1,6 +1,6 @@
 import { stockApi as api, purchasingApi as buy, type EventPayload, identityApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { allergensOf, expectedCost } from './index.ts'
 
@@ -446,6 +446,29 @@ describe('counting, waste, preparation and transfers', () => {
     expect(there.find((r) => r.id === w.beef)?.onHandQty).toBe(1_900_000)
     const values = (await events(w.company, 'stock.value_changed')).map((e) => Number(e.valueFils))
     expect(values.sort((a, b) => a - b)).toEqual([-8_000, 7_600])
+  })
+
+  it('keeps the reason and pictures of goods a branch refuses, and tells the sender', async () => {
+    const { owner } = w.company
+    const other = await owner.call(identityApi.createBranch, {
+      body: { name: 'Marina', emirate: 'DXB', venueTypes: ['restaurant'] },
+    })
+    const there = new Client(t.app, { ...w.company, token: owner.token, branchId: other.id })
+    const { id } = await owner.call(api.createTransfer, {
+      body: { direction: 'send', otherBranchId: other.id, lines: [{ ingredientId: w.beef, qty: 2_000_000 }] },
+    })
+    await there.call(api.moveTransfer, {
+      params: { id },
+      body: { action: 'cancel', reason: 'Warm and smells', photoFileIds: [] },
+    })
+    await t.drainEvents()
+    const [transfer] = await owner.call(api.transfers)
+    expect(transfer).toMatchObject({ status: 'cancelled', refusal: { reason: 'Warm and smells' } })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(10_000_000)
+    const told = await owner.call(identityApi.listNotifications, { query: {} })
+    expect(told.items.filter((n) => n.kind === 'stock.transfer_refused')).toMatchObject([
+      { params: { branch: 'Marina', reason: 'Warm and smells' } },
+    ])
   })
 
   it('tells the allergens of a dish from its recipe, also what is inside prepared items', async () => {

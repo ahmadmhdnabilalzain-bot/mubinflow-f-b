@@ -17,7 +17,7 @@
 - Counting, waste, preparation, receiving and recipes work at the venue without a connection.
 - Bill prices (`stock.price`) reach every server. Movements, counts and logs stay with their branch.
 - The weighted average is worked out only in the cloud (or by a venue that has no cloud). A venue uses the last one it got. `stock.averaged` notes which prices are in it.
-- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent.
+- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent. The branch that refuses all or some of the goods gives a reason and pictures (`stock.transfer_refusal`, only added), and the sender is told.
 - Changing how dishes are costed is done in the cloud.
 - Each branch warns about its own expiring batches.
 

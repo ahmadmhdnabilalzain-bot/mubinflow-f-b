@@ -40,7 +40,10 @@ export function stockRoutes(implement: Implement): void {
   implement(api.transfers, (ctx) => transfers.listTransfers(ctx))
   implement(api.createTransfer, (ctx, { body }) => transfers.createTransfer(ctx, body))
   implement(api.moveTransfer, (ctx, { params, body }) =>
-    transfers.moveTransfer(ctx, params.id, body.action, body.lines),
+    transfers.moveTransfer(ctx, params.id, body.action, body.lines, {
+      reason: body.reason,
+      photoFileIds: body.photoFileIds,
+    }),
   )
 
   implement(api.variance, (ctx, { query }) => variance(ctx, query))

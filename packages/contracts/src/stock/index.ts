@@ -405,6 +405,10 @@ export const Transfer = z.object({
       receivedQty: z.int().nullable(),
     }),
   ),
+  /** What the receiving branch did not take, and why. */
+  refusal: z
+    .object({ reason: z.string(), photoFileIds: z.array(Id), byName: z.string().nullable() })
+    .nullable(),
 })
 export type Transfer = z.infer<typeof Transfer>
 
@@ -706,6 +710,9 @@ export const stockApi = {
     body: z.object({
       action: z.enum(['send', 'receive', 'cancel']),
       lines: z.array(z.object({ ingredientId: Id, qty: Qty })).default([]),
+      /** The receiving branch says why it refuses goods, or takes fewer. */
+      reason: OptionalText,
+      photoFileIds: z.array(Id).max(6).default([]),
     }),
     response: Ok,
   }),

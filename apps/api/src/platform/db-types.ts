@@ -3308,6 +3308,20 @@ export interface StockTransferLine {
   rowNode: string | null
 }
 
+export interface StockTransferRefusal {
+  id: string
+  companyId: string
+  transferId: string
+  refusedBranchId: string
+  reason: string
+  photoFileIds: Generated<string[]>
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxCashPayment {
   id: string
   companyId: string
@@ -3754,6 +3768,7 @@ export interface DB {
   'stock.saleVoid': StockSaleVoid
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
+  'stock.transferRefusal': StockTransferRefusal
   'tax.cashPayment': TaxCashPayment
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine
