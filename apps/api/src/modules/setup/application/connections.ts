@@ -5,6 +5,13 @@ import {
   type VenueConnectionState,
 } from '@mubinflow/contracts'
 import { sql } from 'kysely'
+import {
+  aiProblem,
+  aiSettings,
+  saveAiSettings,
+  saveOwnKey,
+  spentThisMonth,
+} from '../../../platform/ai/account.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { mailAccount, mailMissing, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
@@ -27,6 +34,7 @@ const SAVED_AS: Partial<Record<ConnectionKey, { action: string; channel?: string
   sms: { action: 'inbox.account_saved', channel: 'sms' },
   phone: { action: 'inbox.line_added' },
   delivery_apps: { action: 'channels.app_saved' },
+  ai: { action: 'ai.settings_saved' },
 }
 
 type State = Pick<VenueConnection, 'state' | 'notes' | 'name'> &
@@ -78,13 +86,19 @@ async function peripherals(ctx: Ctx, kind: 'printer' | 'terminal'): Promise<Stat
   }
 }
 
+const NAMED_FIELDS = new Set(['provider', 'phoneNumberId', 'accessToken', 'appSecret', 'senderId'])
+
 async function messaging(ctx: Ctx, channel: 'whatsapp' | 'sms', checked: boolean): Promise<State> {
   const account = (await listAccounts(ctx, ctx.branch)).items.find((a) => a.channel === channel)
   if (!account) return { ...none(), canCheck: false }
   const practice = account.provider === 'test'
   return {
     state: stateFrom(account.missing.length > 0, !practice && checked),
-    notes: [...account.missing.map((m) => `missing_${m}`), ...(practice ? ['practice_only'] : [])],
+    notes: [
+      // Each company asks for other things: those without words of their own are "keys".
+      ...new Set(account.missing.map((m) => (NAMED_FIELDS.has(m) ? `missing_${m}` : 'missing_keys'))),
+      ...(practice ? ['practice_only'] : []),
+    ],
     name: account.phoneNumberId || account.senderId || account.provider,
     canCheck: channel === 'whatsapp' && !practice && account.missing.length === 0,
     canDisconnect: true,
@@ -138,9 +152,22 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     const missing = mailMissing(account)
     return {
       state: stateFrom(missing, !practice && checked),
-      notes: practice ? ['practice_only'] : [],
+      notes: [...(missing ? ['missing_keys'] : []), ...(practice ? ['practice_only'] : [])],
       name: account.fromAddress,
       canCheck: !missing,
+      canDisconnect: true,
+    }
+  },
+  // A language model has nothing harmless to ask: it counts as tried once it has answered this month.
+  async ai(ctx) {
+    const settings = await aiSettings(ctx)
+    if (!settings.provider) return none()
+    const problem = await aiProblem(ctx)
+    const answered = (await spentThisMonth(ctx)).uses.length > 0
+    return {
+      state: stateFrom(problem !== null, answered),
+      notes: [...(problem ? [problem] : []), ...(settings.keySource === 'seller' ? ['seller_key'] : [])],
+      name: settings.provider,
       canDisconnect: true,
     }
   },
@@ -258,6 +285,11 @@ export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
   } else if (key === 'email') {
     ctx.require('identity.manage_company')
     await removeMailAccount(ctx)
+  } else if (key === 'ai') {
+    ctx.require('ai.manage')
+    const settings = await aiSettings(ctx)
+    if (settings.provider && settings.keySource === 'own') await saveOwnKey(ctx, settings.provider, null)
+    await saveAiSettings(ctx, { ...settings, provider: null })
   } else throw invalid('nothing_to_disconnect', 'Nothing is connected here')
   await ctx.tx
     .deleteFrom('setup.connectionCheck')

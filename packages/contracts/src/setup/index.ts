@@ -239,6 +239,7 @@ export const CONNECTION_KEYS = [
   'phone',
   'delivery_apps',
   'email',
+  'ai',
   'einvoice',
   'pictures',
 ] as const

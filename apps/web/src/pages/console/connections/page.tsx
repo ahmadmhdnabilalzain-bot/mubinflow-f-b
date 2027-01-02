@@ -27,6 +27,7 @@ const FORMS: Record<VenueConnection['key'], string> = {
   delivery_apps: '/delivery-apps',
   email: '/purchasing/orders',
   einvoice: '/money/e-invoicing',
+  ai: '/settings/ai',
   pictures: '/menu/items',
 }
 const TONE = {
@@ -40,7 +41,7 @@ const TONE = {
 export default function ConnectionsPage() {
   const t = useT('connections')
   const connections = useApi(setupApi.connections, {
-    live: ['setup', 'inbox', 'devices', 'payments', 'channels'],
+    live: ['setup', 'inbox', 'devices', 'payments', 'channels', 'ai'],
   })
   return (
     <>
