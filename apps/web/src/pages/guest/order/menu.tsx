@@ -1,7 +1,7 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
 import type { ReactNode } from 'react'
-import { fileUrl } from '@/shared/api'
+import { fileUrl } from '@/shared/api/client'
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
