@@ -114,9 +114,6 @@ Decisions for the owner, and work for other packages.
 
 **Data**
 - Incident reports, including illness and a guest's phone number, are not encrypted in the database.
-- Photos on waste entries and task lists are not protected; anybody of the Company with the address can open them.
-- Any signed-in person can read the list of accounts. A manager of one Branch can mark another Branch's feedback as handled,
-  and reads correction requests of shared staff from other Branches. A tip can be booked to any id.
 
 **Outside systems**
 - No payment, messaging or phone integration has been tried against the real service. 3CX proves itself with a fixed secret and

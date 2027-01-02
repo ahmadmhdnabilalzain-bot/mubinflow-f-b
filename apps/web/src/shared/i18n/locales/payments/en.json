@@ -337,5 +337,6 @@
   "errors.nothing_to_discount": "There is nothing to discount yet.",
   "errors.order_closed": "This order is closed.",
   "errors.empty_check": "There is nothing on this bill.",
-  "errors.check_changed": "The bill changed. Look at it again."
+  "errors.check_changed": "The bill changed. Look at it again.",
+  "errors.tip_person": "Choose somebody who works in this branch for the tip."
 }

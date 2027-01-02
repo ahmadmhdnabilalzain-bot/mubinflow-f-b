@@ -42,7 +42,14 @@ export async function addFeedback(
   await ctx.live('guests', { branchId: null })
 }
 
+/** The branches whose feedback this person looks after, or null for all of them. */
+function branchesSeen(ctx: Ctx): string[] | null {
+  if (ctx.actor.kind === 'system' || ctx.actor.everywhere.has('guests.view')) return null
+  return [...ctx.actor.byBranch].filter(([, held]) => held.has('guests.view')).map(([id]) => id)
+}
+
 export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
+  const seen = branchesSeen(ctx)
   let query = ctx.tx
     .selectFrom('guests.feedback as f')
     .leftJoin('guests.guest as g', 'g.id', 'f.guestId')
@@ -64,13 +71,15 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
     .limit(200)
   // Open: poor ratings nobody has answered yet.
   if (show === 'open') query = query.where('f.handledAt', 'is', null).where('f.rating', '<=', 3)
+  if (seen) query = query.where('f.branchId', 'in', seen)
   const items = (await query.execute()) as Feedback[]
-  const stats = await ctx.tx
+  let figures = ctx.tx
     .selectFrom('guests.feedback')
     .select([sql<string | null>`avg(rating)`.as('average'), sql<number>`count(*)::int`.as('count')])
     .where('companyId', '=', ctx.companyId)
     .where('at', '>', new Date(ctx.now.getTime() - 90 * 86_400_000).toISOString())
-    .executeTakeFirstOrThrow()
+  if (seen) figures = figures.where('branchId', 'in', seen)
+  const stats = await figures.executeTakeFirstOrThrow()
   return {
     items,
     average: stats.average === null ? null : Math.round(Number(stats.average) * 10) / 10,
@@ -79,12 +88,13 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
 }
 
 export async function handleFeedback(ctx: Ctx, id: string, note: string): Promise<void> {
-  const row = await ctx.tx
+  const seen = branchesSeen(ctx)
+  let update = ctx.tx
     .updateTable('guests.feedback')
     .set({ handledNote: note, handledBy: ctx.actor.name, handledAt: ctx.now.toISOString() })
     .where('id', '=', id)
-    .returning('id')
-    .executeTakeFirst()
+  if (seen) update = update.where('branchId', 'in', seen)
+  const row = await update.returning('id').executeTakeFirst()
   if (!row) throw notFound('Feedback')
   await ctx.audit('guests.feedback_handled', { entity: 'feedback', entityId: id })
   await ctx.live('guests', { branchId: null })

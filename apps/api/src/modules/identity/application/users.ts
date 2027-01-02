@@ -61,6 +61,20 @@ export async function listNames(
   }))
 }
 
+/** Whether this is a colleague who can be named for work in the branch, such as for a tip. */
+export async function mayWorkAt(ctx: Ctx, userId: string, branchId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('identity.appUser as u')
+    .innerJoin('identity.userRole as r', 'r.userId', 'u.id')
+    .select('u.id')
+    .where('u.id', '=', userId)
+    .where('u.status', '=', 'active')
+    .where('u.deletedAt', 'is', null)
+    .where((eb) => eb.or([eb('r.branchId', 'is', null), eb('r.branchId', '=', branchId)]))
+    .executeTakeFirst()
+  return row !== undefined
+}
+
 async function getUser(ctx: Ctx, id: string): Promise<User> {
   const [user] = await listUsers(ctx, id)
   if (!user) throw notFound('Person')

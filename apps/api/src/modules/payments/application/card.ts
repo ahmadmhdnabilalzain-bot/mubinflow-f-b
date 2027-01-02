@@ -5,7 +5,7 @@ import { checkForPayment } from '../../ordering/index.ts'
 import { cardTerminal } from '../infrastructure/terminal.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
-import { takable } from './pay.ts'
+import { requireTipPerson, takable } from './pay.ts'
 import { tillSettings } from './settings.ts'
 import { myShift } from './shift.ts'
 
@@ -45,6 +45,7 @@ export async function startCard(
     return resultOf(ctx, before.id)
   }
   const check = await takable(ctx, checkId, input.amountFils)
+  await requireTipPerson(ctx, input.tipFor)
   const { terminal } = await tillSettings(ctx)
   const shift = await myShift(ctx)
   await ctx.tx
