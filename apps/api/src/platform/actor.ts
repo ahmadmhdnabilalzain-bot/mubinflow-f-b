@@ -35,6 +35,8 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'tax.manage_settings',
   'tax.file_returns',
   'tax.manage_einvoicing',
+  'insights.manage_alerts',
+  'nightlife.reports',
 ])
 
 /** Company setting: whoever holds an office right must sign in with two steps. */
