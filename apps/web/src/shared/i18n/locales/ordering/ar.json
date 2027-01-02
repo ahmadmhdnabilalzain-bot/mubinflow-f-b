@@ -1188,5 +1188,18 @@
   "notice.fee_refund_late": "الطلب {order}: كان يجب رد الرسم يوم {day}.",
   "audit.fee_refund_saved": "سجّل رسماً مطلوباً استرداده",
   "errors.date_ahead": "هذا التاريخ لم يأتِ بعد.",
-  "errors.no_discounts": "‏{about} لا يشمله أي خصم."
+  "errors.no_discounts": "‏{about} لا يشمله أي خصم.",
+  "kept.title": "محفوظ على هذا الجهاز. يُرسل عند عودة الاتصال",
+  "kept.sent_later": "محفوظ على هذا الجهاز. يُرسل عند عودة الاتصال",
+  "kept.cash": "{amount} نقداً للطلب {number}",
+  "kept.change": "الباقي {amount}",
+  "kept.order_zero": "طلب {name}: لا بنود، لم يصل المطبخ بعد",
+  "kept.order_one": "طلب {name}: بند واحد لم يصل المطبخ بعد",
+  "kept.order_two": "طلب {name}: بندان لم يصلا المطبخ بعد",
+  "kept.order_few": "طلب {name}: {count} بنود لم تصل المطبخ بعد",
+  "kept.order_many": "طلب {name}: {count} بنداً لم يصل المطبخ بعد",
+  "kept.order_other": "طلب {name}: {count} بند لم يصل المطبخ بعد",
+  "kept.refused": "لم يُقبل:",
+  "kept.put_back": "أعده إلى الطلب",
+  "kept.seen": "اطّلعت عليه"
 }

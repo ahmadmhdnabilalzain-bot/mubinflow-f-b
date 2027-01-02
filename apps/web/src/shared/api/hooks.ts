@@ -64,7 +64,7 @@ export function useAction<E extends Endpoint>(
      */
     once?: true | { id: string }
     /**
-     * With `once`, for what is counted by the tap, such as a drink poured or a person let in: a tap while the last
+     * With `once`, for what is counted by the tap, such as a drink poured: a tap while the last
      * one is still on its way is another one. Only after a lost answer does the next tap repeat it.
      */
     perTap?: boolean

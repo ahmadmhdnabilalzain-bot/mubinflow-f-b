@@ -1164,5 +1164,15 @@
   "notice.fee_refund_late": "Order {order}: the fee was due back on {day}.",
   "audit.fee_refund_saved": "Recorded a fee asked back",
   "errors.date_ahead": "This date has not come yet.",
-  "errors.no_discounts": "{about} takes no discounts."
+  "errors.no_discounts": "{about} takes no discounts.",
+  "kept.title": "Kept on this device. It will be sent when the connection is back",
+  "kept.sent_later": "Kept on this device. It will be sent when the connection is back",
+  "kept.cash": "{amount} cash for order {number}",
+  "kept.change": "{amount} change",
+  "kept.order_zero": "Order for {name}: {count} lines, not at the kitchen yet",
+  "kept.order_one": "Order for {name}: 1 line, not at the kitchen yet",
+  "kept.order_other": "Order for {name}: {count} lines, not at the kitchen yet",
+  "kept.refused": "Not accepted:",
+  "kept.put_back": "Put back in the order",
+  "kept.seen": "I have seen it"
 }

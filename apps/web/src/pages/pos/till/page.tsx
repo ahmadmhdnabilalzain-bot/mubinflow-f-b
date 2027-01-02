@@ -112,8 +112,12 @@ export default function TillPage() {
                 {t('till.open_bills')}
               </h2>
               <QueryView query={board}>
-                {({ orders }) =>
-                  orders.length === 0 ? (
+                {({ orders: board }) => {
+                  // The floor shows every order. Here only what money still has to be taken for, and how much.
+                  const orders = board.flatMap((o) =>
+                    o.toPayFils === null ? [] : [{ ...o, toPayFils: o.toPayFils }],
+                  )
+                  return orders.length === 0 ? (
                     <EmptyState title={t('till.no_bills')} body={t('till.no_bills_hint')} />
                   ) : (
                     <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
@@ -132,13 +136,13 @@ export default function TillPage() {
                                 ? t('till.bill_asked')
                                 : (order.customerName ?? ordering(`channel.${order.channel}`))}
                             </span>
-                            <span className="font-medium num">{format.money(order.totalFils)}</span>
+                            <span className="font-medium num">{format.money(order.toPayFils)}</span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   )
-                }
+                }}
               </QueryView>
             </section>
           )}

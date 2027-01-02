@@ -857,5 +857,8 @@
   "pay.line_down": "The line is down, so this balance may be older. Until it is back one card may pay up to {amount}.",
   "till_settings.offline_card": "Most one card may pay while cut off",
   "till_settings.offline_card_hint": "Gift cards and store credit on a venue server without internet. 0 takes none.",
-  "errors.offline_card_limit": "The line is down: this card may not pay that much until it is back."
+  "errors.offline_card_limit": "The line is down: this card may not pay that much until it is back.",
+  "shift.unpaid": "Bills still unpaid",
+  "shift.unpaid_seen": "I have seen them",
+  "errors.cannot_take_over": "This person takes no money in this branch."
 }
