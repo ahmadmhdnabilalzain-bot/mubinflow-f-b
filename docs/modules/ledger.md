@@ -79,3 +79,7 @@
   pending ones first. `select ledger.recount_months()` works it out again.
 - Profit figures are read as one sum per day and kind; costs that cover a month are read one by one, as before.
 - Queries over lines and entries name the company, or PostgreSQL does not use their indexes (`docs/PERFORMANCE.md`).
+
+## Renewals in the cash forecast
+
+Licences and permits that run out in the 13 weeks (`licenceRenewals` in compliance) and the staff's papers and flight tickets (`staffRenewals` in people, by date and kind, no names) are listed under the forecast. Those with a cost are taken out of their week; those without are listed and not counted. Licence costs are typed there (a setting per branch, `compliance.renewal_costs`, needs `compliance.manage`); staff prices on Team, Cost ahead. A fee also entered as a bill or repeating cost would be counted twice.

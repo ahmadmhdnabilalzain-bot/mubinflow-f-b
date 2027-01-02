@@ -802,5 +802,21 @@
   "people.total": "المجموع",
   "people.not_an_invoice": "قائمة بالفواتير الضريبية الصادرة سابقاً، وليست فاتورة ضريبية بذاتها.",
   "errors.person_required": "حدّد من يوقّع عن هذه الشركة.",
-  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر."
+  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر.",
+  "cash.kind_renewals": "التراخيص والتأشيرات والتصاريح",
+  "cash.renewals": "التجديدات خلال 13 أسبوعاً",
+  "cash.renewals_intro": "ما له تكلفة يُخصم من أسبوعه. أدخل التكلفة حيث تنقص.",
+  "cash.renewals_none": "لا شيء ينتهي خلال هذه الأسابيع.",
+  "cash.renewal_cost": "تكلفة {name}",
+  "cash.renewal_missing": "لم تُدخل التكلفة: غير محسوبة",
+  "cash.renewal_staff": "{name}، موظفون: {count}",
+  "cash.renewal_prices": "أدخل أسعار الموظفين",
+  "cash.renewal_save": "احفظ التكلفة",
+  "cash.renewal_kind.visa": "التأشيرات",
+  "cash.renewal_kind.labour_card": "بطاقات العمل",
+  "cash.renewal_kind.emirates_id": "الهويات الإماراتية",
+  "cash.renewal_kind.health_card": "البطاقات الصحية",
+  "cash.renewal_kind.health_insurance": "التأمين الصحي",
+  "cash.renewal_kind.food_training": "تدريب سلامة الغذاء",
+  "cash.renewal_kind.ticket": "تذاكر الطيران"
 }

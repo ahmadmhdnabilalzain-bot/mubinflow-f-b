@@ -179,7 +179,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
 | E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
 | E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | idea |
-| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | idea |
+| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | done (claude/x-team): on `/money/cash-flow` |
 
 ## Nights, beach and events
 

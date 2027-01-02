@@ -1,4 +1,5 @@
 import { ledgerApi } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
@@ -32,6 +33,7 @@ import {
 } from '../application/planning.ts'
 import { answerQuestion, askAboutEntry, entryQuestions } from '../application/questions.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
+import { renewalRows } from '../application/renewals.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
 import { reverseEntry } from '../application/reverse-entry.ts'
 import { listVatPayments, recordVatPayment } from '../application/vat-payment.ts'
@@ -133,6 +135,7 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
 
+  implement(ledgerApi.renewals, (ctx) => renewalRows(ctx, localDate(ctx.now)))
   implement(ledgerApi.cashForecast, (ctx, { query }) => cashForecast(ctx, query))
   implement(ledgerApi.settings, (ctx) => ledgerSettings(ctx))
   implement(ledgerApi.saveSettings, (ctx, { body }) => saveLedgerSettings(ctx, body))

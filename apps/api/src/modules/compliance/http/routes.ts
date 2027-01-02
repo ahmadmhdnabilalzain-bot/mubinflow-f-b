@@ -34,6 +34,7 @@ import {
   updateItem,
 } from '../application/items.ts'
 import { addOilCollection, oilCollections } from '../application/oil.ts'
+import { saveRenewalCost } from '../application/renewals.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
 import {
   batchContacts,
@@ -55,6 +56,9 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.addItem, (ctx, { body }) => addItem(ctx, body))
   implement(complianceApi.item, (ctx, { params }) => itemDetail(ctx, params.id))
   implement(complianceApi.updateItem, (ctx, { params, body }) => updateItem(ctx, params.id, body))
+  implement(complianceApi.saveRenewalCost, (ctx, { params, body }) =>
+    saveRenewalCost(ctx, params.id, body.costFils),
+  )
   implement(complianceApi.addRecord, (ctx, { params, body }) => addRecord(ctx, params.id, body))
   implement(complianceApi.setStep, (ctx, { params, body }) => setStep(ctx, params.id, body))
 
