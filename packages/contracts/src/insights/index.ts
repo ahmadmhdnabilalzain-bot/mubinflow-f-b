@@ -398,6 +398,42 @@ export const SeatsAnswer = z.object({
 })
 export type SeatsAnswer = z.infer<typeof SeatsAnswer>
 
+export const TOWN_KINDS = ['match', 'concert', 'school_holiday', 'long_weekend', 'other'] as const
+export type TownKind = (typeof TOWN_KINDS)[number]
+
+export const TownEventInput = z.object({
+  kind: z.enum(TOWN_KINDS),
+  title: z.string().trim().min(2).max(80),
+  from: IsoDate,
+  to: IsoDate,
+  /** Null: every branch. */
+  branchId: Id.nullable(),
+})
+export type TownEventInput = z.infer<typeof TownEventInput>
+
+/** Rows of a sheet as they are written: the server reads the dates and says which row is wrong. */
+export const TownImport = z.object({
+  rows: z
+    .array(
+      z.object({
+        title: z.string().max(200),
+        from: z.string().max(40),
+        to: z.string().max(40).optional(),
+        kind: z.string().max(60).optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
+})
+export type TownImport = z.infer<typeof TownImport>
+
+export const TownEvent = TownEventInput.extend({
+  id: Id,
+  /** What it did before (coming events) or what it did (past ones), against an ordinary day. */
+  effect: z.object({ liftBp: z.int(), days: z.int(), from: z.enum(['same', 'kind']) }).nullable(),
+})
+export type TownEvent = z.infer<typeof TownEvent>
+
 export const TODAY_KINDS = [
   'raise_price',
   'take_off',
@@ -535,6 +571,8 @@ export const SalesForecast = z.object({
       bookedValueFils: z.int().nullable(),
       /** What catering clients agreed to pay for their events that day. */
       eventsFils: z.int(),
+      /** What is on in town that day, and what it did before. The figures above already include it. */
+      town: z.object({ titles: z.array(z.string()), liftBp: z.int().nullable() }),
     }),
   ),
   /** One guest's usual spend without VAT, over the last four weeks. */
@@ -629,6 +667,7 @@ export const DemandForecast = z.object({
   bookingBp: z.int(),
   /** Null until last year is known. */
   seasonBp: z.int().nullable(),
+  town: z.object({ titles: z.array(z.string()), liftBp: z.int().nullable() }),
   dishes: z.array(DemandDish),
   /** How far off the same method was over the last days that traded. */
   miss: z.object({ days: z.int(), bp: z.int().nullable() }),
@@ -1133,6 +1172,40 @@ export const insightsApi = {
     access: 'insights.view',
     query: z.object({ from: IsoDate, to: IsoDate, branchId: Id }),
     response: SeatsAnswer,
+  }),
+  townEvents: endpoint({
+    method: 'GET',
+    path: '/insights/town',
+    summary: 'What is on in town, with what it did before',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: z.array(TownEvent),
+  }),
+  saveTownEvent: endpoint({
+    method: 'PUT',
+    path: '/insights/town/:id',
+    summary: 'Write down something that is on in town',
+    access: 'insights.plan',
+    params: IdParams,
+    body: TownEventInput,
+    response: Ok,
+  }),
+  removeTownEvent: endpoint({
+    method: 'DELETE',
+    path: '/insights/town/:id',
+    summary: 'Take an event off the list',
+    access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
+  }),
+  importTownEvents: endpoint({
+    method: 'POST',
+    path: '/insights/town/import',
+    summary: 'Bring in a list of events from a sheet',
+    access: 'insights.plan',
+    wholeCompany: true,
+    body: TownImport,
+    response: z.object({ saved: z.int() }),
   }),
   forecast: endpoint({
     method: 'GET',

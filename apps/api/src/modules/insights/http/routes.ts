@@ -22,6 +22,7 @@ import { seats } from '../application/seats.ts'
 import { dismiss, raisePrice, suggestedActions, takeOff } from '../application/suggestions.ts'
 import { summaries } from '../application/summary.ts'
 import { putOffToday, todayThree } from '../application/three.ts'
+import { importTown, removeTown, saveTown, townEvents } from '../application/town.ts'
 import { keepTrial, priceTrials, startTrial, stopTrial } from '../application/trials.ts'
 import { heartbeat } from '../application/watch.ts'
 import { whatIf } from '../application/what-if.ts'
@@ -62,6 +63,16 @@ export function insightsRoutes(implement: Implement): void {
     return ok
   })
   implement(insightsApi.seats, (ctx, { query }) => seats(ctx, query))
+  implement(insightsApi.townEvents, (ctx, { query }) => townEvents(ctx, query.branchId))
+  implement(insightsApi.saveTownEvent, async (ctx, { params, body }) => {
+    await saveTown(ctx, params.id, body)
+    return ok
+  })
+  implement(insightsApi.removeTownEvent, async (ctx, { params }) => {
+    await removeTown(ctx, params.id)
+    return ok
+  })
+  implement(insightsApi.importTownEvents, (ctx, { body }) => importTown(ctx, body))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))

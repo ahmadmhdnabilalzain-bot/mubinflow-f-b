@@ -17,6 +17,7 @@ import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SeatsView } from './seats-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
+import { TownView } from './town-view.tsx'
 import { TrialsView } from './trials-view.tsx'
 import { WhatIfView } from './what-if-view.tsx'
 
@@ -24,7 +25,7 @@ const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
   menu: ['items', 'sections', 'brands', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['ask', 'forecast', 'dishes', 'prep', 'lost', 'what_if', 'plans', 'actions', 'summaries'],
+  ahead: ['ask', 'forecast', 'town', 'dishes', 'prep', 'lost', 'what_if', 'plans', 'actions', 'summaries'],
   better: ['changes', 'trials', 'seats'],
 } as const
 
@@ -92,6 +93,8 @@ export function ReportsPage() {
         <ChangesView />
       ) : current === 'trials' ? (
         <TrialsView />
+      ) : current === 'town' ? (
+        <TownView />
       ) : current === 'seats' ? (
         <SeatsView />
       ) : (

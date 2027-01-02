@@ -164,3 +164,35 @@ test('an owner sees what each seat earns, table by table', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'حسب الطاولة' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('an owner writes down a match and brings in a sheet of events', async ({ page }) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/town')
+  await page.getByRole('button', { name: 'Write down an event' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('City derby')
+  await dialog.getByRole('button', { name: 'Save the event' }).click()
+  await expect(page.getByRole('heading', { name: 'City derby' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('button', { name: 'Bring in a sheet' }).click()
+  await page
+    .getByRole('dialog')
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'events.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Event,Date,Type\nSpring break,22/03/2027,School holiday\n'),
+    })
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Import/ })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Spring break' })).toBeVisible()
+
+  await useArabic(page)
+  await page.goto('/reports/town')
+  await expect(page.getByRole('heading', { name: 'City derby' })).toBeVisible()
+  await expectGoodPage(page)
+})

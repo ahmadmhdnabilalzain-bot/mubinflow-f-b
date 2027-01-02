@@ -2879,6 +2879,21 @@ export interface InsightsTender {
   rowNode: string | null
 }
 
+export interface InsightsTownEvent {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'match' | 'concert' | 'school_holiday' | 'long_weekend' | 'other'
+  title: string
+  fromDay: string
+  toDay: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsVoid {
   id: string
   companyId: string
@@ -8244,6 +8259,7 @@ export interface DB {
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
   'insights.tender': InsightsTender
+  'insights.townEvent': InsightsTownEvent
   'insights.void': InsightsVoid
   'integrations.apiKey': IntegrationsApiKey
   'integrations.apiOrder': IntegrationsApiOrder
