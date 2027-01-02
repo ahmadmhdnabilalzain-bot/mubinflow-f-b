@@ -514,7 +514,11 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   const after = await update(ctx, id, values)
 
   if (input.action === 'arrive' || (input.action === 'seat' && !row.arrivedAt)) {
-    await ctx.emit('reservations.arrived', { ...toEvent(after), orderId: after.orderId })
+    await ctx.emit('reservations.arrived', {
+      ...toEvent(after),
+      orderId: after.orderId,
+      durationMinutes: after.durationMinutes,
+    })
   } else if (input.action === 'seat' && after.tableIds.join() !== row.tableIds.join()) {
     await ctx.emit('reservations.changed', toEvent(after))
   }
@@ -639,7 +643,11 @@ export async function walkIn(ctx: Ctx, input: PartyInput): Promise<Reservation> 
   const tableIds = await place(ctx, { ...want, minutes: input.tableIds?.length ? 1 : duration })
   await refuseIfOccupied(ctx, tableIds, ctx.newId())
   const row = await insertNow(ctx, input, { status: 'seated', tableIds, quotedMinutes: null, duration })
-  await ctx.emit('reservations.arrived', { ...toEvent(row), orderId: null })
+  await ctx.emit('reservations.arrived', {
+    ...toEvent(row),
+    orderId: null,
+    durationMinutes: row.durationMinutes,
+  })
   await changed(ctx, row.id)
   return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }

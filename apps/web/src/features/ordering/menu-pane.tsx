@@ -32,11 +32,14 @@ export function MenuPane({
   const localName = useLocalName()
   const format = useFormat()
   const popular = useApi(orderingApi.popularItems)
+  const settings = useApi(orderingApi.settings)
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
 
   const sections = menu.menus.flatMap((m) => m.sections).filter((s) => s.itemIds.length > 0)
-  const favourites = (popular.data ?? []).filter((id) => items.has(id))
+  // What the venue chose comes first, then what sells most.
+  const picked = settings.data?.favouriteItemIds ?? []
+  const favourites = [...new Set([...picked, ...(popular.data ?? [])])].filter((id) => items.has(id))
   const current = chosen ?? (favourites.length ? POPULAR : sections[0]?.id)
   const needle = fold(search.trim())
   const ids = needle
@@ -72,7 +75,7 @@ export function MenuPane({
           <legend className="sr-only">{t('menu.sections')}</legend>
           {favourites.length > 0 && (
             <Chip on={current === POPULAR} onClick={() => setChosen(POPULAR)}>
-              {t('menu.popular')}
+              {t(picked.some((id) => items.has(id)) ? 'menu.favourites' : 'menu.popular')}
             </Chip>
           )}
           {sections.map((s) => (

@@ -117,6 +117,7 @@ export const OrderChanges = z.object({
   car: OptionalText,
   /** The car has arrived. */
   carHere: z.boolean().optional(),
+  leaveBy: IsoDateTime.nullable().optional(),
 })
 
 export const LineState = z.enum(['draft', 'pending', 'sent', 'removed', 'cancelled'])
@@ -242,6 +243,8 @@ export const Order = z.object({
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
+  /** When the table has to be free again. */
+  leaveBy: IsoDateTime.nullable(),
   carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   phone: z.string().nullable(),
@@ -285,6 +288,8 @@ export const OrderSummary = z.object({
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
+  /** When the table has to be free again. */
+  leaveBy: IsoDateTime.nullable(),
   carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   waiterName: z.string().nullable(),
@@ -292,7 +297,7 @@ export const OrderSummary = z.object({
   /** Guest orders that wait for staff to accept them. */
   pending: z.int(),
   /** What the table has waited too long for. */
-  waiting: z.enum(['food', 'bill']).nullable(),
+  waiting: z.enum(['food', 'bill', 'order']).nullable(),
   /** Food is waiting longer than it should. */
   late: z.boolean(),
   overTime: z.boolean(),
@@ -396,6 +401,14 @@ export const OrderingSettings = z.object({
   /** Offer takeaway handed to a car at the kerb, or through a drive-thru window. */
   curbside: z.boolean().default(false),
   driveThru: z.boolean().default(false),
+  /** A table that sat this long without ordering is pointed out. 0 switches it off. */
+  orderWaitMinutes: z.int().min(0).max(240).default(15),
+  /** With this many tickets being made, online orders are promised as on a busy day. 0 switches it off. */
+  busyTickets: z.int().min(0).max(500).default(0),
+  /** A screen that staff share signs the person out after this long untouched. 0 switches it off. */
+  lockAfterMinutes: z.int().min(0).max(240).default(0),
+  /** Dishes the venue puts first on the order screen. */
+  favouriteItemIds: z.array(Id).max(24).default([]),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
 })

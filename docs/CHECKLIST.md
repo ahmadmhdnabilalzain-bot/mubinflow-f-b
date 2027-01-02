@@ -61,19 +61,19 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.1.1 | M | Order types | done | web:pages/pos/tables; contracts shared/fields CHANNELS; o.test 227 (pre-order); api:ordering/guest.test.ts 656; api:ordering/handover.test.ts; e2e/ordering "a curbside order shows the car" | Curbside and drive-thru are a takeaway with a car, switched on in the order rules. Staff enter them; guests cannot choose them on their phone |
-| 7.1.2 | M | Product grid, search, favourites, barcode | partly | web:features/ordering/menu-pane.tsx; features/devices/use-scanner.ts; e2e/devices.spec.ts "a weight label is printed and read back by the scanner on the order" | Scanning works as a keyboard. "Popular" is automatic; staff cannot pick favourites, even in the branch |
+| 7.1.2 | M | Product grid, search, favourites, barcode | done | console/order-rules "Favourites on the order screen"; e2e/ordering "favourites come first"; features/devices/use-scanner.ts; e2e/devices "a weight label is printed and read back" | Favourites are the branch's, not each person's |
 | 7.1.3 | M | Modifiers | done | web:features/ordering/item-sheet.tsx; api:ordering/nested-options.test.ts (options inside options, one level; on the side); packages/core/test/options.test.ts; e2e/ordering "an option asks its own question at the till" | One level of nesting. Delivery apps send no inner answers |
 | 7.1.4 | M | Kitchen notes, allergy as separate flag | done | item-sheet note; order allergies; o.test 289; e2e/ordering.spec.ts (waiter test) | See faults 2-4 |
 | 7.1.5 | M | Combos with choices, upcharges, modifiers inside | done | item-sheet comboSteps; api:catalog/selling.test.ts 46; o.test 159 | |
-| 7.1.6 | M | Open price and sale by weight | partly | item-sheet (grams, MoneyField); selling.test.ts 32; e2e ordering (350 g). On claude/segments: pos/weigh; bakery.test "sells by weight, typed or from the scale" | Open price has no test. Scale is on claude/devices; the weigh screen has a practice scale only |
-| 7.1.7 | M | Hold, park, recall; reorder last order | partly | web:features/ordering/basket.ts (localStorage); tables page tiles | Unsent items stay on the device they were typed on; other screens show whose and how many (ordering/unsent.test.ts; e2e/ordering.spec.ts). Counter has one basket, no park. No "guest's last order" |
-| 7.1.8 | M | 86 from till or kitchen, syncs to QR, web, apps | partly | web:pages/pos/sold-out; guest.test.ts:256; channels/two-servers.test.ts:72 "tells the apps what the venue sold out" | Apps reached is the pretend one only. No way to sold-out from a paired kitchen or waiter screen (fault 8) |
-| 7.1.9 | M | Countdown stock | partly | catalog takePortions; o.test 868; sold-out page shows "n left"; e2e/catalog.spec.ts 144 | Order screen, counter and guest page never show the portions left |
+| 7.1.6 | M | Open price and sale by weight | done | item-sheet (grams, price); api:ordering/floor-service.test.ts; catalog/selling.test.ts 32; e2e/ordering (350 g); devices ScaleButton | Waits for a real scale to try it on |
+| 7.1.7 | M | Hold, park, recall; reorder last order | done | e2e/ordering "a table order is saved without sending" and "a counter sale is held and picked up again"; api:ordering/floor-service.test.ts (a regular's usual); ordering/unsent.test.ts | Typed and neither saved nor sent stays on that device, and other screens say whose and how many |
+| 7.1.8 | M | 86 from till or kitchen, syncs to QR, web, apps | partly | web:pages/pos/sold-out, also from the kitchen screen's top bar (e2e/ordering); guest.test.ts:256; channels/two-servers.test.ts:72 | Waits for accounts with the delivery apps: only the practice app has been told |
+| 7.1.9 | M | Countdown stock | done | catalog takePortions; portions left on the order screen (web:features/ordering/menu-pane.tsx); e2e/ordering "portions left show" | - |
 | 7.1.10 | M | Correct unsent item without a void | done | basket edit/remove; o.test 372 | Server-side drafts can only be removed, not edited (`changeLine` has no screen) |
 | 7.1.11 | M | Future orders with deposit and release time | done | "Wanted at" and release lead time (order rules); a deposit tied to the order: api:ordering/order-deposit.test.ts, e2e/ordering "a deposit is taken for an order"; bakery advance orders (bakery.test) | Staff take the deposit; a guest's phone pays the whole bill instead. A cancelled order's deposit stays on /pos/deposits until given back |
 | 7.1.12 | S | Guest count and source | done | order-dialogs DetailsForm covers; channel on every order; o.test 766; guest.test.ts 656 | Covers not asked when seating |
 | 7.1.13 | S | Training mode | done | web:pages/pos/practice; ordering/practice.test.ts; test/practice-evening.test.ts; e2e/setup.spec.ts, e2e/opening.spec.ts | |
-| 7.1.14 | S | Fast user switch PIN, card, fingerprint | partly | pos-header "Switch person"; web:pages/public/device; api:identity/identity.test.ts 152 | PIN only. No card or fingerprint, no auto-lock (PIN session lasts 16 h) |
+| 7.1.14 | S | Fast user switch PIN, card, fingerprint | partly | pos-header "Switch person"; a shared screen signs out when left (Order rules; e2e/ordering "a left screen signs out"); identity.test.ts 152 | Card and fingerprint wait for reader hardware |
 | 7.1.15 | S | Upsell prompts | missing | - | Nothing |
 | 7.1.16 | S | Repeat round | done | order-dialogs "Repeat the last round"; o.test 636 | See fault 7 |
 | 7.1.17 | D | Voice or natural language entry | missing | - | Nothing |
@@ -83,18 +83,18 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.2.1 | M | Floor-plan editor, many areas | done | web:pages/console/floor, widgets/floor-plan; api:floor/floor.test.ts 47; e2e/floor.spec.ts 8 | |
-| 7.2.2 | M | Live table states | partly | web:pages/pos/tables LOOKS; ordering orders.ts board(); o.test 239 | Has free, seated, ordered, food ready, bill asked. No mains out, paid, needs cleaning |
+| 7.2.2 | M | Live table states | done | web:pages/pos/tables (free, seated, ordered, food ready, served, bill asked, to clear); api:ordering/floor-service.test.ts | "Paid" shows as "to clear" |
 | 7.2.3 | M | Seat numbers on items | done | order-screen seat select; o.test 484 (split by seat) | Optional; guest phones set none |
-| 7.2.4 | M | Courses: hold, fire, timer, rush, fire all | partly | order-screen footer; o.test 201 | No timer or "fire all" button (API only). Starters cannot be held. Cannot rush a sent order |
-| 7.2.5 | M | Transfer table, items, seat, server; merge, unmerge | partly | order-dialogs Tables/Move/Waiter forms; o.test 604, 616, 636 | A sent item's seat number cannot change. Merging loses the table's allergies (fault 2) |
+| 7.2.4 | M | Courses: hold, fire, timer, rush, fire all | done | order-screen hold, fire, fire in 10 minutes, fire all, rush; api:ordering/floor-service.test.ts; e2e/ordering "held courses are fired and rushed" | - |
+| 7.2.5 | M | Transfer table, items, seat, server; merge, unmerge | done | order-dialogs Tables/Move/Waiter; a sent dish's seat can be changed; allergies travel with a merge; api:ordering/allergies.test.ts, floor-service.test.ts | - |
 | 7.2.6 | M | Move items to an empty table | done | MoveForm; orders.ts moveLines; o.test 616 | |
-| 7.2.7 | M | Table lock | partly | orders.ts ctx.lock per table; o.test 95 | No "in use" lock or version check; a stale dialog overwrites another's changes (fault 3) |
+| 7.2.7 | M | Table lock | done | ctx.lock per table; a note that is behind is refused and allergies are only added or removed by name; api:ordering/allergies.test.ts | No "somebody is in this table" sign |
 | 7.2.8 | M | Handheld waiter app | done | responsive web + manifest; e2e/ordering.spec.ts:42 (390 px); public/sw.js, e2e/devices.spec.ts:207 | Without a connection it keeps the open order but cannot send it |
-| 7.2.9 | S | Sections, waiter assignment, covers, turn times | partly | web:pages/console/sections; floor.test.ts 138; e2e/floor.spec.ts | Till ignores sections (no "my tables"). No turn-time report |
-| 7.2.10 | S | Call-waiter and bill alerts to handhelds | partly | web:features/ordering/guest-desk.tsx; guest.test.ts 403 | Shown only on the Tables page. No bell, sound or push on POS screens |
-| 7.2.11 | S | Service charge per area or party size | partly | api:tax/application/fee-profile.ts (per channel); api:tax/tax.test.ts 66 | No rule by area or party size |
-| 7.2.12 | S | Table time limits | partly | Order rules "Mark long stays"; tile "Long stay"; buffet parties timed on console/buffet (segments/counter.test.ts:46; e2e/segments.spec.ts:206) | One branch-wide number on the till; no per-table or booking limit; long-stay mark has no test |
-| 7.2.13 | D | Pace alerts | partly | tile "Food is late", "Waiting for food", "Waiting for the bill"; alerts after the minutes set in Order rules; api:ordering/waiting.test.ts | Nothing for a table not yet ordered. The food alert needs the kitchen screen to be in use |
+| 7.2.9 | S | Sections, waiter assignment, covers, turn times | done | console/sections; "My tables" on the till; covers; average table time in the reservations report; floor.test.ts 138 | - |
+| 7.2.10 | S | Call-waiter and bill alerts to handhelds | done | call bell with sound on every till screen; push to phones with its own words and switch; api:ordering/busy-floor.test.ts; guest.test.ts 403 | Push needs https; not tried on a real phone |
+| 7.2.11 | S | Service charge per area or party size | partly | api:tax/application/fee-profile.ts (per channel); tax.test.ts 66 | Waits for a lawyer's answer on who may charge it at all (research 01, 3.4) before rules by area or party size |
+| 7.2.12 | S | Table time limits | done | Order rules "Mark long stays"; "Table needed again at" per table, taken from the booking; api:ordering/busy-floor.test.ts | - |
+| 7.2.13 | D | Pace alerts | done | alerts for a table that has not ordered, waits for food or for its bill; api:ordering/waiting.test.ts, busy-floor.test.ts | The food alert needs the kitchen screen to be in use |
 
 ## 7.3 Bills, payments and tips
 
@@ -159,15 +159,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.6.1 | M | KDS stations, bump, recall, timers, colour ageing | done | web:pages/pos/kitchen, ticket-card.tsx; o.test 159, 239, 266; e2e ordering | Colour changes only at "preparing" and "late". See fault 1 |
 | 7.6.2 | M | Printer routing | done | devices.test "sends each dish to the printer of its area, once"; test/from-till-to-paper.test | By station, area, order type, till; not by single item or category. Never on real hardware |
 | 7.6.3 | M | Backup printer, failed-print alert | done | devices.test (spare printer, problem list); e2e/devices.spec "a printer that fails is shown on the till, and the page prints when it is back" | Never on real hardware |
-| 7.6.4 | M | Expeditor with all-day counts | partly | kitchen page "All stations", "All day"; kitchen.ts kitchenBoard | No test of all-day counts. Ready food leaves the pass view at once |
+| 7.6.4 | M | Expeditor with all-day counts | done | kitchen "All stations", "All day", ready to hand out; api:ordering/floor-service.test.ts | - |
 | 7.6.5 | M | Modifier and cancellation tickets | done | devices.test (change and cancellation slips); KDS "Cancelled" (e2e ordering) | Never on real hardware |
 | 7.6.6 | M | Mixed printer and KDS; Arabic on both | done | devices domain test (Arabic drawn as pictures); KDS e2e ordering | Never on real hardware: letter shapes seen on screen only |
 | 7.6.7 | S | Order-ready screen, pickup shelf | done | web:pages/guest/pickup; o.test 956; e2e ordering (stations test) | |
-| 7.6.8 | S | Prep targets, throttling | partly | dish prep minutes (ordering.test.ts:266); "busy kitchen" tap on pos/tables (guest-desk.tsx); guest.test.ts:1037 | Slowing is set by hand, nothing automatic; online and pick-up only |
+| 7.6.8 | S | Prep targets, throttling | partly | dish prep minutes; "busy kitchen" by hand or from a set number of tickets (Order rules); api:ordering/busy-floor.test.ts | Delivery apps are slowed by hand; automatic waits for their accounts |
 | 7.6.9 | S | Recipe and plating card on KDS | missing | recipes exist in stock only | Nothing on the kitchen screen |
 | 7.6.10 | S | Sync cooking | missing | - | Nothing |
 | 7.6.11 | S | Packaging check and bag label | partly | pos/packing (cloud kitchens); segments/counter.test.ts:128; e2e/segments.spec.ts:235 | No bag label printed; cloud-kitchen pack only |
-| 7.6.12 | D | Allergy ticket needs chef acknowledgement | partly | ticket-card "I saw the allergy, start"; e2e ordering | Not enforced or recorded as such (fault 4) |
+| 7.6.12 | D | Allergy ticket needs chef acknowledgement | done | the ticket does not move until the allergy is seen, and who saw it is kept; api:ordering/allergies.test.ts; e2e/ordering | - |
 
 ## 7.7 QR ordering and payment at the table
 

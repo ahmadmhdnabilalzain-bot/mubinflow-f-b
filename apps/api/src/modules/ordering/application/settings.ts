@@ -11,6 +11,10 @@ const DEFAULTS: OrderingSettings = {
   serveWaitMinutes: 30,
   curbside: false,
   driveThru: false,
+  orderWaitMinutes: 15,
+  busyTickets: 0,
+  lockAfterMinutes: 0,
+  favouriteItemIds: [],
   billWaitMinutes: 10,
 }
 const KEY = 'ordering.settings'

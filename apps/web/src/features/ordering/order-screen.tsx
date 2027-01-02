@@ -158,6 +158,17 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const refreshes = [orderingApi.order, orderingApi.board]
   const add = useAction(orderingApi.addLines, { refreshes, onDone: sent })
   const send = useAction(orderingApi.send, { refreshes, onDone: sent })
+  // Kept on the order without going to the kitchen, so that any screen can send it.
+  const park = useAction(orderingApi.addLines, {
+    refreshes,
+    onDone: () => {
+      basket.clear()
+      nothingHeld()
+      setLast(null)
+      toast('done', t('common:saved'))
+      if (order.tableIds.length > 0) navigate('/pos')
+    },
+  })
   // The same basket sent twice, after a lost connection, is taken once.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new key for each new content
   const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
@@ -566,6 +577,23 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                 <Chip on={rush} tone="danger" onClick={() => setRush(!rush)}>
                   {t('ticket.rush')}
                 </Chip>
+              )}
+              {basket.lines.length > 0 && (
+                <Button
+                  size="lg"
+                  variant="quiet"
+                  busy={park.isPending}
+                  onClick={() =>
+                    park.mutate(
+                      { params: { id: order.id }, body: { lines: basket.lines.map(toRequest), send: false } },
+                      {
+                        onError: (e) => setRefusal({ text: refusalText(e), lines: basket.lines }),
+                      },
+                    )
+                  }
+                >
+                  {t('ticket.save_unsent')}
+                </Button>
               )}
               <Button
                 size="lg"

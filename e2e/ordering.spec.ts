@@ -694,3 +694,37 @@ test('a deposit is taken for an order and shown on it', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Take a deposit' }).click()
   await expect(page.getByText(/Deposit held: .*25\.00/)).toBeVisible()
 })
+
+test('a table order is saved without sending, favourites come first and a left screen signs out', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  const menu = await api(page.request, catalogApi.sellableMenu, {
+    query: { channel: 'waiter' },
+    branchId: company.branchId,
+  })
+  const latte = menu.items.find((i) => i.name === 'Latte')
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, lockAfterMinutes: 2, favouriteItemIds: [latte?.id ?? ''] },
+    branchId: company.branchId,
+  })
+  const phone = await staffScreen(page, browser, company.branchId)
+  await phone.clock.install()
+  await phone.goto('/pos')
+  await table(phone, 'T1').click()
+  await expect(phone.getByRole('button', { name: 'Favourites' })).toBeVisible()
+  await menuItem(phone, 'Latte').click()
+  await phone.getByRole('button', { name: 'Save without sending' }).click()
+  await expect(table(phone, 'T1')).toBeVisible()
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  expect(order.lines.map((l) => [l.name, l.state])).toEqual([['Latte', 'draft']])
+
+  await phone.clock.fastForward('03:00')
+  await expect(phone.getByRole('button', { name: 'Sara' })).toBeVisible()
+})

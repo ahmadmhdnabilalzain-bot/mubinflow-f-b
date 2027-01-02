@@ -403,6 +403,13 @@ function FindGuest({ order, onDone }: { order: Order; onDone: () => void }) {
   )
 }
 
+/** A time as a date and time field wants it, on this screen's own clock. */
+const localTime = (iso: string | null): string => {
+  if (!iso) return ''
+  const at = new Date(iso)
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const t = useT('ordering')
   const { can } = useSession()
@@ -414,6 +421,7 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const [covers, setCovers] = useState(order.covers ?? 0)
   const [note, setNote] = useState(order.note ?? '')
   const [name, setName] = useState(order.customerName ?? '')
+  const [leaveBy, setLeaveBy] = useState(localTime(order.leaveBy))
   const [added, setAdded] = useState<Allergen[]>([])
   const [removed, setRemoved] = useState<Allergen[]>([])
   const allergies = [...new Set([...order.allergies, ...added])].filter((a) => !removed.includes(a))
@@ -444,6 +452,14 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
         ))}
       </fieldset>
       <TextField label={t('customer.name')} value={name} onChange={(e) => setName(e.target.value)} />
+      {order.tableIds.length > 0 && (
+        <TextField
+          label={t('customer.leave_by')}
+          type="datetime-local"
+          value={leaveBy}
+          onChange={(e) => setLeaveBy(e.target.value)}
+        />
+      )}
       <TextArea
         label={t('details.note')}
         value={note}
@@ -460,6 +476,9 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
               body: {
                 ...(covers !== (opened.covers ?? 0) ? { covers: covers || null } : {}),
                 ...(name !== (opened.customerName ?? '') ? { customerName: name || null } : {}),
+                ...(leaveBy !== localTime(opened.leaveBy)
+                  ? { leaveBy: leaveBy ? new Date(leaveBy).toISOString() : null }
+                  : {}),
                 ...(note !== (opened.note ?? '') ? { note: note || null, noteWas: opened.note } : {}),
                 allergies: added,
                 removeAllergies: removed,

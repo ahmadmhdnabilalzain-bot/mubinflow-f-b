@@ -3070,6 +3070,7 @@ export interface OrderingGuestOrder {
   unproven: Generated<boolean>
   practice: Generated<boolean>
   trainingId: string | null
+  leaveBy: string | null
 }
 
 export interface OrderingGuestVisit {

@@ -20,6 +20,7 @@ import { cx } from '@/shared/lib/cx'
 import { hasTables } from '@/shared/lib/route'
 import { HelpButton, IconButton } from '@/shared/ui'
 import { CallBell } from './call-bell.tsx'
+import { useIdleLock } from './use-idle-lock.ts'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -49,6 +50,7 @@ export function PosHeader({
     hasNightlife && branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
+  useIdleLock()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
   const switchLanguage = () => {
     const next = lang === 'ar' ? 'en' : 'ar'
