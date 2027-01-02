@@ -1,6 +1,8 @@
 import { guestsApi, type TodayGuest } from '@mubinflow/contracts'
 import { Link } from 'react-router'
+import { Family } from '@/features/guests/family'
 import { Names, Needs } from '@/features/guests/parts'
+import { Owed } from '@/features/guests/promises'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -68,6 +70,8 @@ function Row({ guest }: { guest: TodayGuest }) {
           .join(' · ')}
       </p>
       <Needs allergies={guest.allergies} avoids={guest.avoids} />
+      <Family kids={guest.children} />
+      <Owed promises={guest.promises} size="sm" />
       {guest.usual.length > 0 && (
         <p className="text-sm">
           {t('today.usually', { items: '' })}

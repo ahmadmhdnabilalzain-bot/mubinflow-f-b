@@ -14,7 +14,7 @@ export const guestsEvents = {
   /** One question to a guest, for the inbox to send. `link` opens the page where they answer it. */
   'guests.question_for_guest': z.object({
     guestId: Id,
-    kind: z.enum(['complaint_followup']),
+    kind: z.enum(['complaint_followup', 'why_left']),
     link: z.string(),
     key: z.string(),
   }),

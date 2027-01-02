@@ -17,6 +17,7 @@ import {
   paged,
 } from '../shared/fields.ts'
 import { Allergen, ItemType, PrepArea } from '../shared/food.ts'
+import { CookLanguage } from '../stock/index.ts'
 import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.ts'
 import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 
@@ -368,8 +369,11 @@ export const SplitInput = z.discriminatedUnion('by', [
   z.object({ by: z.literal('even'), ways: z.int().min(2).max(50) }),
   /** What each person pays, adding up to what is still open. */
   z.object({ by: z.literal('amount'), amounts: z.array(z.int().min(1)).min(2).max(50) }),
-  /** What share of what is still open each person pays, in whole percent, together 100. */
-  z.object({ by: z.literal('percent'), percents: z.array(z.int().min(1).max(99)).min(2).max(20) }),
+  /** What share of what is still open each person pays, in percent with up to two decimals, together 100. */
+  z.object({
+    by: z.literal('percent'),
+    percents: z.array(z.number().min(0.01).max(99.99).multipleOf(0.01)).min(2).max(20),
+  }),
   /** Lines per check. A line listed on several checks is shared between them. The rest stays together. */
   z.object({ by: z.literal('items'), checks: z.array(z.array(Id).min(1).max(300)).min(1).max(50) }),
 ])
@@ -403,6 +407,8 @@ export const Bill = z.object({
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
   paidFils: z.int(),
+  /** The branch's minimum charge per guest, which the bill has to say too. Null: there is none. */
+  minimumChargeFils: z.int().nullable().default(null),
   /** What the code on this bill opens for paying it from the guest's phone. Null: no code. */
   payUrl: z.string().nullable().default(null),
 })
@@ -426,6 +432,8 @@ export const Station = z.object({
   areas: z.array(PrepArea),
   printer: z.string().nullable(),
   backupPrinter: z.string().nullable(),
+  /** Every dish with pork is made here, apart from the rest. */
+  takesPork: z.boolean().optional(),
 })
 export type Station = z.infer<typeof Station>
 export const StationInput = z.object({
@@ -434,6 +442,7 @@ export const StationInput = z.object({
   areas: z.array(PrepArea).max(10).default([]),
   printer: OptionalText,
   backupPrinter: OptionalText,
+  takesPork: z.boolean().optional(),
   archived: z.boolean().default(false),
 })
 export type StationInput = z.infer<typeof StationInput>
@@ -482,6 +491,10 @@ export const OrderingSettings = z.object({
   popularThisHour: z.boolean().default(false),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
+  /** Dishes marked for children are cooked first, on a ticket of their own. */
+  childrenFirst: z.boolean().default(true),
+  /** The other food sent with them to the same table reaches the kitchen this much later. 0: no wait. */
+  childrenHeadStartMinutes: z.int().min(0).max(20).default(5),
   /** The kitchen screen opens a recipe card for each dish. */
   recipeCards: z.boolean().default(false),
   /** The kitchen screen says when to start each dish of a ticket, so that they are ready together. */
@@ -554,6 +567,8 @@ export const Ticket = z.object({
   /** When a pre-order is wanted. */
   dueAt: IsoDateTime.nullable(),
   rush: z.boolean(),
+  /** A child's food: made first. */
+  forChildren: z.boolean().default(false),
   /** To be on the table as the fast is broken. */
   atMaghrib: z.boolean().default(false),
   /** Cooked a second time because it came back. */
@@ -590,6 +605,10 @@ export const RecipeCard = z.object({
   leaveOut: z.array(z.string()),
   note: z.string().nullable(),
   allergens: z.array(Allergen),
+  /** Photos of how the plate should look when it leaves the kitchen. */
+  platePhotoIds: z.array(Id),
+  /** The language of the steps shown, when somebody wrote them in the cook's. Null: as the recipe has them. */
+  stepsLanguage: CookLanguage.nullable(),
   /** Empty when nobody has written a recipe. */
   ingredients: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
@@ -1215,6 +1234,8 @@ export const orderingApi = {
     ...branch,
     access: 'ordering.run_kitchen',
     params: IdParams,
+    /** The language the cook reads: steps written in it are given instead of the recipe's own. */
+    query: z.object({ language: CookLanguage.optional() }),
     response: RecipeCard,
   }),
   bumpTicket: endpoint({

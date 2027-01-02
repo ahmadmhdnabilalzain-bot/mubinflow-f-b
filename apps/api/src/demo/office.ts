@@ -348,6 +348,17 @@ export class Office {
         body: { kind, name, location: 'Kitchen' },
       })
     }
+    // The plan as somebody started it, not yet judged and signed, and one contractor who came.
+    await this.#owner.call(complianceApi.startHaccp, { body: { language: 'en' } })
+    await this.#owner.call(complianceApi.addContractorVisit, {
+      body: {
+        kind: 'pest',
+        contractor: 'Gulf Pest Services',
+        visitedOn: this.#first,
+        findings: 'No signs of pests. Bait stations renewed.',
+        fileIds: [],
+      },
+    })
   }
 
   plan(day: string): Moment[] {

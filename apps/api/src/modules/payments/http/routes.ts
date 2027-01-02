@@ -14,7 +14,7 @@ import {
   listChargebacks,
   recordChargeback,
 } from '../application/chargebacks.ts'
-import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
+import { depositList, depositsToReturn, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
 import { feeCheck, feeRules, removeFeeRule, saveFeeClaim, saveFeeRule } from '../application/fee-check.ts'
 import {
@@ -112,6 +112,7 @@ export function paymentsRoutes(register: Implement): void {
     return {
       shift: shift ? summaryOf(shift) : null,
       doubts: Number(await countDoubts(ctx)),
+      depositsToReturn: await depositsToReturn(ctx),
       settings: await tillSettings(ctx),
       foreignHeld: shift ? (await foreignTaken(ctx, shift.id)).map((x) => x.currency) : [],
       onlineEnabled: !!(await activeAccount(ctx)),
@@ -189,7 +190,7 @@ export function paymentsRoutes(register: Implement): void {
     await takeDeposit(ctx, body)
     return ok
   })
-  implement(api.deposits, async (ctx) => (await openDeposits(ctx)).map((d) => depositView(d)))
+  implement(api.deposits, async (ctx) => depositList(ctx, await openDeposits(ctx)))
   implement(api.refundDeposit, async (ctx, { params, body }) => {
     await refundDeposit(ctx, params.id, body)
     return ok

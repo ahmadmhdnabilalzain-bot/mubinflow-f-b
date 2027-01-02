@@ -22,6 +22,7 @@ import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
+import { DepositChoice } from '@/features/payments/deposit-choice.tsx'
 import { FairSplitDialog } from '@/features/payments/fair-split-dialog.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { HeldDeposit } from '@/features/payments/held-deposit.tsx'
@@ -212,6 +213,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
       <h2 className="text-2xl font-semibold">{t('pay.paid')}</h2>
       {view.practice && <p className="font-semibold">{t('pay.practice_done')}</p>}
       <Change view={view} done={done} />
+      <DepositLeftOver view={view} />
       <p className="text-ink-soft">
         {format.money(view.totalFils)}
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
@@ -249,6 +251,22 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
           {t('pay.back')}
         </LinkButton>
       </div>
+    </div>
+  )
+}
+
+/** The bill took less than was held for it: the rest is the guest's, and somebody has to hand it over. */
+function DepositLeftOver({ view }: { view: PayView }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const fils = view.deposits.filter((d) => d.matches && d.toReturn).reduce((sum, d) => sum + d.leftFils, 0)
+  if (fils <= 0) return null
+  return (
+    <div className="grid w-full gap-2 rounded-card border-2 border-warn bg-warn-soft p-3" role="alert">
+      <p className="text-lg font-semibold">{t('deposit.left_over', { amount: format.money(fils) })}</p>
+      <LinkButton to="/pos/deposits" size="lg">
+        {t('deposit.give_back')}
+      </LinkButton>
     </div>
   )
 }
@@ -888,15 +906,12 @@ function OtherMethod({
         {method === 'deposit' && (
           <>
             {tipFils > 0 && <p role="alert">{t('errors.no_tip_from_deposit')}</p>}
-            {view.deposits.map((deposit) => (
-              <div key={deposit.id} className="grid gap-1">
-                <p>
-                  {deposit.detail ?? t('pay.deposit_of_booking')} ·{' '}
-                  <span className="num">{format.money(deposit.leftFils)}</span>
-                </p>
-                {button(Math.min(part, deposit.leftFils), { depositId: deposit.id }, undefined, tipFils > 0)}
-              </div>
-            ))}
+            <DepositChoice
+              deposits={view.deposits}
+              render={(deposit) =>
+                button(Math.min(part, deposit.leftFils), { depositId: deposit.id }, undefined, tipFils > 0)
+              }
+            />
           </>
         )}
         {method === 'house_account' && !choose && !accounts.isLoading && (

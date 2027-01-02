@@ -1,4 +1,4 @@
-import { BookingRules, iftarApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
+import { BookingRules, paymentsApi, reservationsApi } from '@mubinflow/contracts'
 import { localDate, localTime } from '@mubinflow/core'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -25,11 +25,11 @@ test('a guest orders for Maghrib, the kitchen counts down and a waiter puts it o
   // The owner switches it on and types the official time.
   await page.goto('/settings/order-rules')
   await page.getByRole('switch', { name: /as the fast is broken/ }).click()
+  await page.getByLabel('Minutes to carry the food out').fill('30')
   await page.getByRole('button', { name: 'Official times' }).click()
-  await api(page.request, iftarApi.saveIftar, {
-    body: { enabled: true, place: null, runMinutes: 30, official: { [date]: time } },
-    branchId,
-  })
+  await page.getByLabel(`Official Maghrib on ${date}`).fill(time)
+  await page.getByRole('button', { name: 'Apply to iftar' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Official times' }).click()
   await expect(page.getByLabel(`Official Maghrib on ${date}`)).toHaveValue(time)

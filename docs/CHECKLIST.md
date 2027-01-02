@@ -51,7 +51,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 41 | 29 | 12 | 0 | 0 |
+| Customer requests (PLAN section 2) | 42 | 30 | 12 | 0 | 0 |
 | Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
@@ -525,6 +525,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 39 | Birthday or other occasion booked, paid extras, task list for staff (E8) | done | booking rules occasionTasks, application/occasion.ts, features/reservations/occasion-tasks.tsx | Yes: occasion.test; e2e/venue-booking | Flowers and music are paid ahead only if the venue makes them menu items |
 | 40 | Surplus food sold cheaper for pick-up near closing (second sweep 38) | done | ordering/application/surplus.ts, /leftovers, /leftovers/<branch> | Yes: surplus.test; e2e/leftovers | Use-by and portions are typed by staff; not linked from the venue's public page yet; giving to a food bank is not logged |
 | 41 | Large group or private event asked for from the booking page; quotation; deposit paid online | done | segments/application/private-requests.ts, /events/<branch>, quote page pay | Yes: private-requests.test; e2e/private-request | Online payment only tried with the practice gateway |
+| 42 | Online booking while the venue's server is offline: a request answered by a set time, not an overbooking (272) | done | reservations/application/requests.ts, host screen, guest pages | Yes: two-servers.test; e2e/venue-booking (screens with a shaped answer) | Never tried with a real venue line down; the decline uses the ordinary cancellation message |
 
 ## Authorities (PLAN section 3)
 

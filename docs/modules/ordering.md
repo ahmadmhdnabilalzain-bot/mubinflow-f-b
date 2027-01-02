@@ -49,6 +49,12 @@ Off until switched on (Settings, Order rules). A guest who orders ahead of a boo
 - For the Ramadan switch (E34): `saveIftar`, `readIftar` and `iftarAt` are exported from the module.
 - Open: only orders paid ahead with a booking. Walk-ins and the online shop's pick-up are not offered it. Calculated times were checked against published tables for Dubai only, to two minutes.
 
+## Children first (E46)
+
+A dish marked "A children's dish" on the menu (`catalog.item.for_children`) goes to the kitchen on a ticket of its own, marked "Children first" and ahead of the queue. At a table, the other food sent with it is held for 5 minutes (Settings, Order rules: 0 to 20) and then fires by itself; drinks never wait, a takeaway is not split in time, and "Fire" releases it sooner. On the guest's phone a button shows only those dishes, as large pictures (`children-menu.tsx`, loaded when opened). On by default: it does nothing until a dish is marked.
+
+Open: food sent to the kitchen in a later round is not held back for the children; the waiter's order screen has no picture view of its own.
+
 ## Guests' phones
 
 | Part | Rule |

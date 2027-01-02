@@ -322,6 +322,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A client paid for an event online',
     ar: 'عميل دفع لمناسبة عبر الإنترنت',
   },
+  'reservations.request': {
+    permission: 'reservations.manage',
+    en: 'A booking waits for your yes',
+    ar: 'حجز ينتظر موافقتكم',
+  },
   'reservations.occasion': {
     permission: 'reservations.manage',
     en: 'A guest booked for an occasion',

@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { columnLabel, guessColumns } from '@/features/catalog/columns'
 import { MenuReadingCard } from '@/features/catalog/menu-reading'
+import { WaitingDishes } from '@/features/catalog/waiting-dishes.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -77,6 +78,7 @@ export default function MenuImportPage() {
       </Link>
       <PageHeader title={t('import.title')} intro={t('import.intro')} />
       <div className="grid gap-5">
+        <WaitingDishes />
         <Card title={t('import.file_step')}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
             <div className="grid min-w-0 content-start gap-1.5">
@@ -209,8 +211,8 @@ export default function MenuImportPage() {
                   key: 'action',
                   header: t('import.what'),
                   cell: (r) => (
-                    <Badge tone={r.action === 'skip' ? 'warn' : 'good'}>
-                      {t(`import.action.${r.action}`)}
+                    <Badge tone={r.action === 'skip' || r.waiting ? 'warn' : 'good'}>
+                      {t(r.waiting ? 'waiting.row' : `import.action.${r.action}`)}
                     </Badge>
                   ),
                 },

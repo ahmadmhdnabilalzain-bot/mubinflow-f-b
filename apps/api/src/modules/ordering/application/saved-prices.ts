@@ -7,7 +7,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict } from '../../../platform/errors.ts'
 import { lineAmount, resolveLines } from '../../catalog/index.ts'
 import { asInput, requestOf } from './lines.ts'
-import { areaOf, guestOf, markChanged, tableIdsOf } from './shared.ts'
+import { areaOf, guestOf, markChanged, tableIdsOf, wantedLater } from './shared.ts'
 import { type LineRow, loadState, type OrderRow, resetSplit } from './state.ts'
 
 interface Moved {
@@ -28,6 +28,7 @@ export async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly Line
   if (held.length === 0) return []
   const who = {
     channel: order.channel as Channel,
+    at: wantedLater(ctx, order),
     areaId: await areaOf(ctx, await tableIdsOf(ctx, order.id)),
     guestTags: (await guestOf(ctx, order))?.tags,
   }

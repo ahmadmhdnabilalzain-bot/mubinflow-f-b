@@ -348,5 +348,11 @@
   "setting.tax.einvoicing": "الفوترة الإلكترونية",
   "setting.tax.group": "المجموعة الضريبية",
   "setting.tax.intercompany": "البيع بين شركاتكم",
-  "setting.tax.refund_claims": "مطالبات استرداد الضريبة"
+  "setting.tax.refund_claims": "مطالبات استرداد الضريبة",
+  "branch.zone": "المنطقة",
+  "branch.zone_hint": "لمركز دبي المالي العالمي وسوق أبوظبي العالمي قواعدهما الخاصة في الرسوم والبيانات الشخصية.",
+  "branch.zone.mainland": "البر الرئيسي",
+  "branch.zone.difc": "مركز دبي المالي العالمي",
+  "branch.zone.adgm": "سوق أبوظبي العالمي",
+  "branch.zone.free_zone": "منطقة حرة أخرى"
 }

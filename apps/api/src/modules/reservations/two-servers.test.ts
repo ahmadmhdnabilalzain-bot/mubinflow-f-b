@@ -282,3 +282,89 @@ describe('picking a table with a server in the venue', () => {
     })
   })
 })
+
+describe('an online booking while the venue cannot be reached', () => {
+  const clocks = (iso: string) => {
+    servers.cloud.clock.set(iso)
+    servers.venue.clock.set(iso)
+  }
+  const TODAY = '2027-01-01'
+  /** One test machine books for everybody: without this the limit for one address would ask for a code. */
+  const newGuest = () =>
+    servers.cloud.as(servers.company, (ctx) =>
+      ctx.tx.updateTable('reservations.reservation').set({ madeFrom: null }).execute(),
+    )
+  const onTheDay = async (time: string, name: string, phone: string, date = TODAY) => {
+    await newGuest()
+    return servers.cloud.anonymous().call(api.onlineBook, {
+      params: { branchId: servers.company.branchId },
+      body: { ...party(time, name), date, phone, language: 'en', requestKey: crypto.randomUUID() },
+    })
+  }
+  const ask = async (time: string, name: string, phone: string) => {
+    const made = await onTheDay(time, name, phone)
+    const mine = () => servers.cloud.anonymous().call(api.myBooking, { params: { token: made.token } })
+    return { ...made, mine }
+  }
+  const answer = async (name: string, yes: boolean) =>
+    servers.company.owner.call(api.confirmRequest, {
+      params: { id: (await inCloud(name)).id },
+      body: { yes },
+    })
+  const everyMinute = async () => {
+    await servers.cloud.app.worker.runDueSchedules()
+    await servers.cloud.drainEvents()
+  }
+
+  it('is taken as a request, answered by a fixed time, and confirmed by the venue when the line is back', async () => {
+    // The venue is heard from at 12:00 in Dubai, and then not for eleven minutes.
+    clocks('2027-01-01T08:00:00Z')
+    const { rules } = await servers.company.owner.call(api.getRules)
+    await servers.company.owner.call(api.saveRules, { body: rules })
+    await servers.settled()
+    await servers.unplug()
+    clocks('2027-01-01T08:11:00Z')
+    const waits = await ask('15:00', 'Request one', '0502000001')
+    expect(waits.booking).toMatchObject({
+      status: 'booked',
+      confirmBy: '2027-01-01T08:26:00.000Z',
+      canPay: false,
+    })
+    const unanswered = await ask('17:00', 'Request two', '0502000002')
+    await answer('Request one', true)
+    expect(await waits.mine()).toMatchObject({ confirmBy: null })
+    expect((await inCloud('Request one')).blind).toBe(true)
+
+    clocks('2027-01-01T08:27:00Z')
+    await everyMinute()
+    expect(await unanswered.mine()).toMatchObject({ status: 'cancelled', declined: true })
+
+    const third = await ask('19:00', 'Request three', '0502000003')
+    expect(third.booking.confirmBy).toBeTruthy()
+    await servers.cable.plugIn()
+    await servers.settled()
+    await servers.venue.drainEvents()
+    await servers.settled()
+    // The venue had a table for them, so it said yes by itself.
+    expect(await third.mine()).toMatchObject({ status: 'booked', confirmBy: null })
+    const here = (await host.call(api.day, { query: { date: TODAY } })).reservations
+    expect(here.find((r) => r.name === 'Request one')?.blind).toBe(true)
+  })
+
+  it('confirms at once for a day far enough ahead, or where the venue chose always to confirm', async () => {
+    const { rules } = await servers.company.owner.call(api.getRules)
+    await servers.company.owner.call(api.saveRules, { body: { ...rules, whenCutOff: 'confirm' } })
+    await servers.settled()
+    await servers.unplug()
+    clocks('2027-01-01T08:50:00Z')
+    const later = await onTheDay('20:00', 'Later', '0502000004', '2027-01-05')
+    expect(later.booking.confirmBy).toBeNull()
+    const now = await ask('21:00', 'Blind one', '0502000005')
+    expect(now.booking.confirmBy).toBeNull()
+    expect((await inCloud('Later')).blind).toBe(false)
+    expect((await inCloud('Blind one')).blind).toBe(true)
+    servers.cable.plugIn()
+    await servers.settled()
+    await servers.company.owner.call(api.saveRules, { body: rules })
+  })
+})

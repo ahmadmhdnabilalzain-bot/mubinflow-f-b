@@ -8,6 +8,7 @@ import { getRow, settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
 import { WITHOUT_THE_PERSON } from './forgotten.ts'
+import { settleRequest } from './requests.ts'
 import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
@@ -68,7 +69,10 @@ export const listeners: EventHandler[] = [
     for (const [branchId, rows] of Map.groupBy(arrived, (r) => r.branchId)) {
       const branch = ctx.inBranch(branchId)
       if (!(await runsThisBranch(branch))) continue
-      for (const { id } of rows) await settleArrival(branch, id)
+      for (const { id } of rows) {
+        await settleArrival(branch, id)
+        await settleRequest(branch, id)
+      }
     }
   }),
 

@@ -7,7 +7,7 @@ import type {
   RecallContact,
 } from '@mubinflow/contracts'
 import { addDays, businessDay, localDate } from '@mubinflow/core'
-import { deliveryLimits, outside } from '@mubinflow/uae-rules'
+import { deliveryLimits, outside, RECALL_AUTHORITY } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
 import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
@@ -230,6 +230,7 @@ export async function batchDetail(ctx: Ctx, id: string): Promise<BatchDetail> {
     days,
     orderIds: [...new Set(lines.map((l) => l.orderId))].slice(0, 1000),
     elsewhere: await toBatches(ctx, others),
+    authority: RECALL_AUTHORITY[(await getBranch(ctx, batch.branchId)).emirate],
     recall: recall
       ? {
           reason: recall.reason,

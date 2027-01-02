@@ -37,6 +37,7 @@ import {
   onlineWant,
   venue,
 } from '../application/public.ts'
+import { confirmRequest } from '../application/requests.ts'
 import { getRules, saveRules } from '../application/rules.ts'
 
 export function reservationsRoutes(implement: Implement): void {
@@ -55,6 +56,7 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.change, (ctx, { params, body }) => change(ctx, params.id, body))
   implement(api.occasionList, (ctx, { params }) => occasionList(ctx, params.id))
   implement(api.occasionTick, (ctx, { params, body }) => tickTask(ctx, params.id, body.task, body.done))
+  implement(api.confirmRequest, (ctx, { params, body }) => confirmRequest(ctx, params.id, body.yes))
   implement(api.setStatus, (ctx, { params, body }) => setStatus(ctx, params.id, body))
   implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))

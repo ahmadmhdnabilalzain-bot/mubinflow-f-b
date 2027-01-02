@@ -6,7 +6,7 @@ import {
   type PurchaseOrder,
 } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
-import { supplierLicence } from '@mubinflow/uae-rules'
+import { supplierApprovalBlocks, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -14,6 +14,7 @@ import { askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { bannedGoods } from './banned.ts'
 import { preferences } from './preferences.ts'
 import { sendsOf } from './sending.ts'
 import { getSupplier, listSuppliers } from './suppliers.ts'
@@ -186,6 +187,17 @@ export async function createOrder(
   const { emirate } = await getBranch(ctx)
   const licence = supplierLicence(supplier.licenceExpiresOn, emirate, localDate(ctx.now))
   const mayApprove = !unattended && ctx.can('purchasing.approve_order')
+  const unapproved = supplierApprovalBlocks(supplier.approval, emirate, localDate(ctx.now))
+  if (unapproved && mayApprove && !input.licenceOverride) {
+    throw invalid('supplier_not_approved', `${supplier.name} is not an approved supplier`, {
+      name: supplier.name,
+    })
+  }
+  const [banned] = bannedGoods([...ingredients.values()], emirate, localDate(ctx.now))
+  // A banned single-use item is bought only when somebody who may approve orders says why.
+  if (banned && mayApprove && !input.bannedOverride) {
+    throw invalid('banned_single_use', `${banned.name} is banned here`, { name: banned.name })
+  }
   // Where a lapsed licence blocks, only somebody who may approve orders buys anyway, and says why.
   if (licence.blocks && mayApprove && !input.licenceOverride) {
     throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {
@@ -193,7 +205,7 @@ export async function createOrder(
     })
   }
   const waits =
-    (licence.blocks && !mayApprove) ||
+    ((licence.blocks || unapproved || !!banned) && !mayApprove) ||
     (approvalAboveFils !== null && totalFils > approvalAboveFils && !mayApprove)
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
@@ -210,6 +222,7 @@ export async function createOrder(
       expectedOn: input.expectedOn ?? null,
       note: input.note ?? null,
       totalFils,
+      bannedApprovedBy: banned && mayApprove ? ctx.actor.id : null,
       sendingKey: input.sendingKey ?? null,
       sentByName: input.sendingKey ? ctx.actor.name : null,
     })
@@ -248,6 +261,10 @@ export async function createOrder(
       number,
       totalFils,
       ...(licence.lapsed ? { licenceLapsed: true, reason: input.licenceOverride ?? null } : {}),
+      ...(supplier.approval === 'approved'
+        ? {}
+        : { approval: supplier.approval, reason: input.licenceOverride ?? null }),
+      ...(banned ? { bannedItem: banned.name, bannedReason: input.bannedOverride ?? null } : {}),
     },
   })
   await ctx.live('purchasing')
@@ -281,7 +298,8 @@ export async function moveOrder(
     .updateTable('purchasing.order')
     .set(
       action === 'approve'
-        ? { status: 'approved', approvedBy: ctx.actor.id }
+        ? // Approving an order that was held allows whatever it holds, banned items included.
+          { status: 'approved', approvedBy: ctx.actor.id, bannedApprovedBy: ctx.actor.id }
         : { status: action === 'sent' ? 'sent' : action === 'close' ? 'received' : 'cancelled' },
     )
     .where('id', '=', id)

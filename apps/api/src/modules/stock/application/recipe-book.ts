@@ -1,4 +1,4 @@
-import type { BookEntry, BookPage } from '@mubinflow/contracts'
+import type { BookEntry, BookPage, CookLanguage } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
@@ -22,6 +22,85 @@ export async function recipeBook(ctx: Ctx): Promise<BookEntry[]> {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** One step a line. */
+export const stepLines = (text: string | null) =>
+  (text ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+/**
+ * What a cook needs beside the amounts to plate a dish: the photos of it as it should look, and the steps in their
+ * own language where somebody wrote them for the recipe as it is now. Steps of an older recipe are never shown.
+ */
+export async function plateGuide(
+  ctx: Ctx,
+  menuItemId: string,
+  method: string | null,
+  language: CookLanguage | undefined,
+): Promise<{ photoIds: string[]; steps: string[]; stepsLanguage: CookLanguage | null }> {
+  const photoIds = ctx.can('stock.recipe_book')
+    ? (
+        await ctx.tx
+          .selectFrom('stock.recipePhoto')
+          .select('fileId')
+          .where('menuItemId', '=', menuItemId)
+          .orderBy('id')
+          .execute()
+      ).map((p) => p.fileId)
+    : []
+  const written = language
+    ? await ctx.tx
+        .selectFrom('stock.recipeSteps')
+        .select(['text', 'source'])
+        .where('menuItemId', '=', menuItemId)
+        .where('language', '=', language)
+        .executeTakeFirst()
+    : undefined
+  return written && written.source === (method ?? '')
+    ? { photoIds, steps: stepLines(written.text), stepsLanguage: language ?? null }
+    : { photoIds, steps: stepLines(method), stepsLanguage: null }
+}
+
+export async function saveRecipeSteps(
+  ctx: Ctx,
+  menuItemId: string,
+  language: CookLanguage,
+  text: string,
+): Promise<BookPage> {
+  await ctx.lock('stock.recipes')
+  await recipeBookPage(ctx, menuItemId)
+  await assertUnlocked(ctx, menuItemId)
+  const { method } = await recipeAsOrdered(ctx, { menuItemId, qty: 1_000, options: [] })
+  if (!text.trim()) {
+    await ctx.tx
+      .deleteFrom('stock.recipeSteps')
+      .where('menuItemId', '=', menuItemId)
+      .where('language', '=', language)
+      .execute()
+  } else {
+    const written = { text: text.trim(), source: method ?? '', byName: ctx.actor.name }
+    await ctx.tx
+      .insertInto('stock.recipeSteps')
+      .values({
+        id: sql<string>`platform.stable_id('stock.recipe_steps', ${ctx.companyId}::text, ${menuItemId}::text, ${language}::text)`,
+        companyId: ctx.companyId,
+        menuItemId,
+        language,
+        ...written,
+      })
+      .onConflict((c) => c.column('id').doUpdateSet(written))
+      .execute()
+  }
+  await ctx.audit('stock.recipe_steps_written', {
+    entity: 'recipe',
+    entityId: menuItemId,
+    details: { language },
+  })
+  await ctx.live('stock', { branchId: null })
+  return recipeBookPage(ctx, menuItemId)
+}
+
 export async function recipeBookPage(ctx: Ctx, menuItemId: string): Promise<BookPage> {
   const entry = (await recipeBook(ctx)).find((e) => e.menuItemId === menuItemId)
   if (!entry) throw notFound('Recipe')
@@ -33,13 +112,21 @@ export async function recipeBookPage(ctx: Ctx, menuItemId: string): Promise<Book
     .where('menuItemId', '=', menuItemId)
     .orderBy('id')
     .execute()
+  const translations = await ctx.tx
+    .selectFrom('stock.recipeSteps')
+    .select(['language', 'text', 'source'])
+    .where('menuItemId', '=', menuItemId)
+    .orderBy('language')
+    .execute()
   return {
     ...entry,
     ingredients: recipe.ingredients,
-    steps: (recipe.method ?? '')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    steps: stepLines(recipe.method),
+    translations: translations.map((t) => ({
+      language: t.language as CookLanguage,
+      text: t.text,
+      stale: t.source !== (recipe.method ?? ''),
+    })),
     photos,
     approvedBy: approval?.approvedBy ?? null,
     approvedAt: approval?.approvedAt ?? null,
