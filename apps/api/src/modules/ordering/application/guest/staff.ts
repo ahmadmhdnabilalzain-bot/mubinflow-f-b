@@ -38,7 +38,7 @@ export async function enterTableCode(
     .selectFrom('ordering.guestVisit')
     .select((eb) => eb.fn.sum<number>('codeTries').as('tries'))
     .where('branchId', '=', ctx.branch)
-    .where('startedAt', '>', new Date(ctx.now.getTime() - 24 * 3_600_000).toISOString())
+    .where('startedAt', '>', new Date(ctx.now.getTime() - LIMITS.codeBranchHours * 3_600_000).toISOString())
     .executeTakeFirstOrThrow()
   if (
     visit.codeTries >= LIMITS.codeTries ||

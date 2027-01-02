@@ -709,7 +709,6 @@ export const guestsApi = {
     path: '/guests/credit',
     summary: 'Issue a gift card, pass or store credit. The code is shown once',
     access: 'guests.credit',
-    wholeCompany: true,
     secret: true,
     body: IssueValue,
     response: z.object({ id: Id, code: z.string() }),

@@ -23,8 +23,12 @@ export const LIMITS = {
   /** Wrong codes: per visit, and per table per day. */
   codeTries: 5,
   codeTriesPerTable: 40,
-  /** The code is the same for every table, so wrong ones are counted for the whole branch as well. */
-  codeTriesPerBranch: 100,
+  /**
+   * The code is the same for every table, so wrong ones are counted for the whole branch as well. Over a few hours
+   * only: somebody guessing on purpose must not shut every guest out for the day.
+   */
+  codeTriesPerBranch: 50,
+  codeBranchHours: 3,
   /** Messages with a code to one number in an hour. */
   codesPerHour: 3,
   /** Messages cost the venue money: all guests of a branch together in an hour. */

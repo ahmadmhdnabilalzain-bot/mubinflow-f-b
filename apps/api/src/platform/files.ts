@@ -127,6 +127,12 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
   return { id, mime }
 }
 
+/** Whether the record of a file is here. It may still be on its way from the other server. */
+export async function hasFile(ctx: Ctx, id: string): Promise<boolean> {
+  const row = await ctx.tx.selectFrom('platform.file').select('id').where('id', '=', id).executeTakeFirst()
+  return row !== undefined
+}
+
 /**
  * Lets only people with this permission open a file. Call it when a record takes in an uploaded file that is nobody else's
  * business. A file that belongs to another kind of record already is refused. So is a published picture, and a file
@@ -134,16 +140,16 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
  */
 export async function protectFile(ctx: Ctx, id: string, permission: Permission): Promise<void> {
   const file = await ctx.tx
-    .updateTable('platform.file')
-    .set({ permission, isPublic: false })
+    .selectFrom('platform.file')
+    .select(['permission', 'isPublic', 'uploadedBy'])
     .where('id', '=', id)
-    .where((eb) => eb.or([eb('permission', 'is', null), eb('permission', '=', permission)]))
-    .where('isPublic', '=', false)
-    // Records of the system itself, such as media from a messaging provider, have no uploader.
-    .$if(ctx.actor.kind !== 'system', (q) =>
-      q.where((eb) => eb.or([eb('uploadedBy', 'is', null), eb('uploadedBy', '=', ctx.actor.id)])),
-    )
-    .returning('id')
+    .forUpdate()
     .executeTakeFirst()
-  if (!file) throw notFound('File')
+  // Saving the same record again, possibly by a colleague, sends the same file.
+  if (file?.permission === permission) return
+  const mine =
+    // Records of the system itself, such as media from a messaging provider, have no uploader.
+    ctx.actor.kind === 'system' || file?.uploadedBy === null || file?.uploadedBy === ctx.actor.id
+  if (!file || file.permission !== null || file.isPublic || !mine) throw notFound('File')
+  await ctx.tx.updateTable('platform.file').set({ permission }).where('id', '=', id).execute()
 }

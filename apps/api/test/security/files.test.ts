@@ -85,6 +85,10 @@ describe('a private record that takes in a file', () => {
         actorFor('11111111-1111-4111-8111-111111111111'),
       ),
     ).resolves.toBeUndefined()
+    // A colleague who saves the record again sends the same file along.
+    await expect(
+      t.as(company, (ctx) => protectFile(ctx, colleagues, 'people.approve_leave'), other),
+    ).resolves.toBeUndefined()
   })
 })
 

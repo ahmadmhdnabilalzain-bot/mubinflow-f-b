@@ -107,6 +107,8 @@ async function readShopOrder(ctx: Ctx, fulfilment: Send['fulfilment']): Promise<
     .select((eb) => eb.fn.countAll<number>().as('count'))
     .where('branchId', '=', ctx.branch)
     .where('channel', '=', 'web')
+    // What staff threw out as made up no longer counts against real guests.
+    .where('status', '<>', 'cancelled')
     .where('openedAt', '>', new Date(ctx.now.getTime() - 3_600_000).toISOString())
     .executeTakeFirstOrThrow()
   if (Number(hour.count) >= LIMITS.shopOrdersPerHour) {

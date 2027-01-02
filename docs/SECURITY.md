@@ -99,12 +99,15 @@ Decisions for the owner, and work for other packages.
 - Two-step sign-in is not required of owners and managers, although the architecture says it should be.
 - There is no password reset. An owner who forgets the password needs somebody with database access.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
-- Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose.
+- Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
+  PIN set in the cloud does not lift the day's lock on a venue server.
+- Rights held in one Branch are refused for what all Branches share, but some screens still show the button.
 
 **Guests**
 - Joining by a code records marketing consent for a number nobody proved to be theirs. Confirm by message before marketing to it.
 - The phone number of an online order is not proven. The limits bound the harm but a determined stranger can still
-  make staff look at made-up orders, or use up the hour's allowance.
+  make staff look at made-up orders, use up the hour's allowance until staff cancel them, or block the code of the day for
+  a few hours.
 
 **Data**
 - Incident reports, including illness and a guest's phone number, are not encrypted in the database.
