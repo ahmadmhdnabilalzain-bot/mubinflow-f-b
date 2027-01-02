@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { TableBottles } from '@/features/nightlife/packages.tsx'
 import { SpendBar } from '@/features/nightlife/spend-bar.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -108,6 +109,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
           {b.status !== 'booked' && <SpendBar spent={b.spentFils} minimum={b.minSpendFils} />}
         </>
       )}
+      {b?.status === 'seated' && b.orderId && <TableBottles orderId={b.orderId} guestName={b.name} />}
       <div className="flex flex-wrap gap-2">
         {!b && (
           <Button size="lg" onClick={() => setBooking(true)}>

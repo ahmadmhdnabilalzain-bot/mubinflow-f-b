@@ -377,5 +377,14 @@
   "audit.debtor_told": "Told a debtor of a write-off",
   "errors.no_shift": "Open your shift first",
   "settings.require_id": "The door must log an ID before letting anyone in",
-  "errors.id_required": "Choose the ID you saw before letting them in"
+  "errors.id_required": "Choose the ID you saw before letting them in",
+  "packages.title": "Bottle service",
+  "packages.hint": "Choose the set menus that are bottle packages. They then appear on the bar and VIP screens.",
+  "packages.make": "Make a set menu with a bottle and mixers",
+  "packages.add": "Add and send",
+  "packages.more": "One more {name}",
+  "packages.less": "One less {name}",
+  "packages.keep": "Keep the rest of {name}",
+  "packages.kept": "Bottle kept",
+  "errors.not_a_package": "This is not one of your bottle packages"
 }

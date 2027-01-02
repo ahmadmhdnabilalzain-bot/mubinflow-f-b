@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   CheckboxField,
+  ChipGroup,
   ExportButton,
   LinkButton,
   MoneyField,
@@ -48,6 +49,7 @@ function Form({ view }: { view: NightSettingsView }) {
     onDone: () => toast('done', t('common:saved')),
   })
   const priced = (menu.data?.items ?? []).filter((i) => i.soldBy === 'open')
+  const sets = (menu.data?.items ?? []).filter((i) => i.comboSteps.length > 0)
   const items = [
     { value: '', label: t('settings.no_item') },
     ...priced.map((i) => ({ value: i.id, label: localName(i) })),
@@ -124,6 +126,25 @@ function Form({ view }: { view: NightSettingsView }) {
               ...(view.testHoldAvailable ? [{ value: 'test', label: t('settings.hold.test') }] : []),
             ]}
           />
+        </div>
+      </Card>
+      <Card title={t('packages.title')}>
+        <div className="grid gap-2">
+          <p className="text-sm text-ink-soft">{t('packages.hint')}</p>
+          {sets.length === 0 ? (
+            <div>
+              <LinkButton variant="secondary" to="/menu/items">
+                {t('packages.make')}
+              </LinkButton>
+            </div>
+          ) : (
+            <ChipGroup
+              label={t('packages.title')}
+              options={sets.map((i) => ({ value: i.id, label: localName(i) }))}
+              value={settings.packageItemIds}
+              onChange={(packageItemIds) => set({ packageItemIds })}
+            />
+          )}
         </div>
       </Card>
       <Card title={t('settings.comps')}>

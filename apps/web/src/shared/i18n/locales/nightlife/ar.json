@@ -377,5 +377,14 @@
   "audit.debtor_told": "أبلغ مديناً بالشطب",
   "errors.no_shift": "افتح ورديتك أولاً",
   "settings.require_id": "يجب تسجيل الهوية عند الباب قبل إدخال أي شخص",
-  "errors.id_required": "اختر الهوية التي رأيتها قبل إدخالهم"
+  "errors.id_required": "اختر الهوية التي رأيتها قبل إدخالهم",
+  "packages.title": "خدمة الزجاجات",
+  "packages.hint": "اختر قوائم الوجبات التي تمثل باقات الزجاجات، لتظهر على شاشتي البار وكبار الشخصيات.",
+  "packages.make": "أنشئ قائمة وجبة تضم زجاجة ومشروبات الخلط",
+  "packages.add": "أضف وأرسل",
+  "packages.more": "{name}: إضافة واحد",
+  "packages.less": "{name}: إنقاص واحد",
+  "packages.keep": "احفظ الباقي من {name}",
+  "packages.kept": "حُفظت الزجاجة",
+  "errors.not_a_package": "ليست هذه من باقات الزجاجات"
 }

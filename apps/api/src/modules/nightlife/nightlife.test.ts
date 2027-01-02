@@ -1,4 +1,12 @@
-import { catalogApi, complianceApi, floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  complianceApi,
+  floorApi,
+  nightlifeApi,
+  orderingApi,
+  stockApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
@@ -351,6 +359,115 @@ describe('VIP tables', () => {
     expect((await c.owner.call(nightlifeApi.vipBoard, {})).tables[0]?.booking?.status).toBe('closed')
     const { invoices } = { invoices: (await c.owner.call(taxApi.listInvoices, { query: {} })).items }
     expect(invoices).toHaveLength(1)
+  })
+})
+
+describe('bottle service', () => {
+  it('sells a package in one go with its mixers, takes stock per bottle and counts it to the minimum', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const gin = crypto.randomUUID()
+    const tonic = crypto.randomUUID()
+    for (const [ingredientId, name] of [
+      [gin, 'Gin bottle'],
+      [tonic, 'Tonic can'],
+    ] as const) {
+      await c.owner.call(stockApi.saveIngredient, {
+        params: { id: ingredientId },
+        body: { name, category: 'drinks', baseUnit: 'pc' },
+      })
+    }
+    const recipe = (itemId: string, ingredientId: string) =>
+      c.owner.call(stockApi.saveRecipe, {
+        params: { kind: 'item', id: itemId },
+        body: { outputQty: 1_000, lines: [{ ingredientId, qty: 1_000 }] },
+      })
+    await recipe(c.menu.items.bottle, gin)
+    await recipe(c.menu.items.latte, tonic)
+
+    const brandId = c.menu.brandId
+    const { id: packageId } = await c.owner.call(catalogApi.createItem, {
+      body: {
+        brandId,
+        name: 'Gin service',
+        nameAr: 'خدمة الجن',
+        type: 'alcohol',
+        soldBy: 'portion',
+        priceFils: 90_000,
+        vatCategory: 'S',
+        prepArea: 'bar',
+        picture: null,
+        allergens: [],
+        allergensConfirmed: true,
+        diets: [],
+        tags: [],
+        containsAlcohol: true,
+        containsPork: false,
+        minAge: 21,
+        calories: null,
+        prepMinutes: null,
+        barcode: null,
+        sku: null,
+        notInBranches: [],
+        groupIds: [],
+        comboSteps: [
+          {
+            id: crypto.randomUUID(),
+            name: 'Bottle',
+            min: 1,
+            max: 1,
+            choices: [{ itemId: c.menu.items.bottle, surchargeFils: 0 }],
+          },
+          {
+            id: crypto.randomUUID(),
+            name: 'Mixers',
+            min: 0,
+            max: 6,
+            choices: [{ itemId: c.menu.items.latte, surchargeFils: 500 }],
+          },
+        ],
+        sectionId: c.menu.sectionId,
+      },
+    })
+    const sold = await c.owner.call(catalogApi.sellableMenu, { query: { channel: 'counter' } })
+    const steps = sold.items.find((i) => i.id === packageId)?.comboSteps ?? []
+    const choose = (mixers: number) => [
+      { stepId: steps[0]?.id as string, menuItemId: c.menu.items.bottle },
+      ...Array.from({ length: mixers }, () => ({
+        stepId: steps[1]?.id as string,
+        menuItemId: c.menu.items.latte,
+      })),
+    ]
+
+    const table = c.tables[0] as string
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id },
+      body: { prices: [{ tableId: table, minSpendFils: 100_000, perPerson: false }] },
+    })
+    const booking = await c.owner.call(nightlifeApi.bookTable, {
+      body: { eventId: id, tableId: table, name: 'Rana', covers: 4 },
+    })
+    const { orderId } = await c.owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+    const sell = () =>
+      c.owner.call(nightlifeApi.sellPackage, {
+        params: { id: orderId },
+        body: { menuItemId: packageId, choices: choose(3) },
+      })
+    // Only what the owner marked as a package.
+    await expect(sell()).rejects.toMatchObject({ code: 'not_a_package' })
+    await setUpNights(c.company, c.menu.items, { packageItemIds: [packageId] })
+    await sell()
+    await t.drainEvents()
+
+    const order = await c.owner.call(orderingApi.order, { params: { id: orderId } })
+    expect(order.lines).toMatchObject([{ amountFils: 91_500 }])
+    expect(await c.owner.call(nightlifeApi.spendMeter, { params: { id: orderId } })).toMatchObject({
+      spentFils: 91_500,
+      remainingFils: 8_500,
+    })
+    const stock = await c.owner.call(stockApi.list)
+    expect(stock.find((s) => s.id === gin)?.onHandQty).toBe(-1_000)
+    expect(stock.find((s) => s.id === tonic)?.onHandQty).toBe(-3_000)
   })
 })
 

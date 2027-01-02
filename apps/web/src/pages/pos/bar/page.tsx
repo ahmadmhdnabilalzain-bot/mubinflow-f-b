@@ -11,6 +11,7 @@ import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -305,6 +306,8 @@ function OpenTab({ tab }: { tab: Tab }) {
         )}
       </section>
 
+      {open && <BottlePackages orderId={tab.orderId} />}
+      {order.data && <KeepBottles order={order.data} guestName={tab.name} />}
       {open && (
         <Drinks
           onPick={(id, name) =>

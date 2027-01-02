@@ -4,6 +4,7 @@ import * as cloak from '../application/cloakroom.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
+import { sellPackage } from '../application/packages.ts'
 import { debtorTold, reliefList } from '../application/relief.ts'
 import { nightReport } from '../application/report.ts'
 import { saveSettings, settingsView } from '../application/settings.ts'
@@ -83,6 +84,7 @@ export function nightlifeRoutes(implement: Implement): void {
   implement(api.storeBottle, (ctx, { body }) => done(cloak.storeBottle(ctx, body)))
   implement(api.closeBottle, (ctx, { params, body }) => done(cloak.closeBottle(ctx, params.id, body.state)))
 
+  implement(api.sellPackage, (ctx, { params, body }) => done(sellPackage(ctx, params.id, body)))
   implement(api.compLeft, (ctx) => compLeft(ctx))
   implement(api.giveComp, (ctx, { body }) => done(giveComp(ctx, body)))
   implement(api.issueTokens, (ctx, { body }) => issueTokens(ctx, body))

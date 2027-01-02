@@ -24,6 +24,8 @@ export const NightSettings = z.object({
   coalEveryMinutes: z.int().min(5).max(120).default(20),
   sessionMinutes: z.int().min(15).max(600).default(90),
   bottleDays: z.int().min(1).max(365).default(30),
+  /** Set menus sold as bottle service: a bottle with its mixers, in one tap at the bar and at VIP tables. */
+  packageItemIds: z.array(Id).max(60).default([]),
   flavours: z.array(Name).max(100).default([]),
   /** Ras Al Khaimah only: the owner says the lower age of 18 applies. Uncertain in law. */
   rakAge18: z.boolean().default(false),
@@ -299,6 +301,13 @@ export const ReliefItem = z.object({
   ready: z.boolean(),
 })
 export type ReliefItem = z.infer<typeof ReliefItem>
+
+export const PackageInput = z.object({
+  menuItemId: Id,
+  /** The mixers and anything else the package lets the guest choose. */
+  choices: z.array(z.object({ stepId: Id, menuItemId: Id })).max(40),
+})
+export type PackageInput = z.infer<typeof PackageInput>
 
 export const ShishaStart = z.object({
   label: Name,
@@ -862,6 +871,16 @@ export const nightlifeApi = {
     ...floor,
     params: IdParams,
     body: BottleClose,
+    response: Ok,
+  }),
+
+  sellPackage: endpoint({
+    method: 'POST',
+    path: '/nightlife/orders/:id/package',
+    summary: 'Add a bottle package with its mixers to a tab or table and send it',
+    ...bar,
+    params: IdParams,
+    body: PackageInput,
     response: Ok,
   }),
 
