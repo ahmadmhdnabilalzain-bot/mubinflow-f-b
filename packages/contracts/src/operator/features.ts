@@ -89,6 +89,7 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  '/public/treats',
   // The venue's own front door for guests. What a plan leaves out is not offered on it.
   '/public-page',
   '/public-page-settings',
