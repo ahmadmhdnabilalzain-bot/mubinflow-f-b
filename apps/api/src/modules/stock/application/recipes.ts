@@ -354,3 +354,24 @@ export async function alertPriceRises(ctx: Ctx, before: readonly DishCost[], bil
     })
   }
 }
+
+/**
+ * Every ingredient each dish with a recipe can contain, prepared ones opened up and extras included. A recall
+ * uses it to leave out the dishes that cannot have had a batch. A dish that is not in the map has no recipe, so
+ * nothing can be said about it.
+ */
+export async function ingredientsOfDishes(ctx: Ctx): Promise<Map<string, ReadonlySet<string>>> {
+  const book = await loadBook(ctx)
+  const result = new Map<string, ReadonlySet<string>>()
+  for (const item of await itemIndex(ctx)) {
+    const base = book.recipe('item', item.id)
+    if (!base) continue
+    const found = allIngredients(book, base.lines)
+    for (const option of item.options) {
+      const extra = book.recipe('option', option.id)
+      if (extra) allIngredients(book, extra.lines, found)
+    }
+    result.set(item.id, found)
+  }
+  return result
+}

@@ -20,6 +20,7 @@ import { overdue } from '../domain/waiting.ts'
 import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
+import { checkArea } from './serving.ts'
 import { readSettings } from './settings.ts'
 import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched, unseenNews } from './shared.ts'
 import {
@@ -281,6 +282,8 @@ export async function attachFound(ctx: Ctx, orderId: string, guestId: string): P
   if (order.guestId) throw conflict('has_guest', 'This order already has a guest')
   if (!(await guestForOrder(ctx, guestId))) throw notFound('Guest')
   await attachGuest(ctx, order, guestId)
+  // The guest on a bill earns its points and cashback: who put them there is written down.
+  await ctx.audit('ordering.guest_attached', { entity: 'order', entityId: orderId, details: { guestId } })
   await touched(ctx, orderId)
 }
 
@@ -314,6 +317,11 @@ export async function setTables(ctx: Ctx, orderId: string, wanted: readonly stri
   const before = await tableIdsOf(ctx, orderId)
   await lockTables(ctx, [...new Set([...before, ...tableIds])])
   const order = await lockOpenOrder(ctx, orderId)
+  await checkArea(
+    ctx,
+    tableIds,
+    (await loadState(ctx, order)).lines.filter((l) => l.state !== 'removed' && l.state !== 'cancelled'),
+  )
   const added = tableIds.filter((id) => !before.includes(id))
   const removed = before.filter((id) => !tableIds.includes(id))
   let sitting = added.length > 0 ? await openOn(ctx, added) : []
@@ -429,6 +437,7 @@ export async function moveLines(
   const lines = movable.filter((l) => input.lineIds.includes(l.id))
   if (lines.length !== new Set(input.lineIds).size) throw notFound('Item')
   assertUnpaid(fromState, input.lineIds)
+  await checkArea(ctx, await tableIdsOf(ctx, to.id), lines)
   const everything = lines.length === movable.length && !hasPayments(fromState)
   await carryAllergies(ctx, from, to, lines, toState.lines, input.confirmAllergy ?? false)
   await resetSplit(ctx, fromState)

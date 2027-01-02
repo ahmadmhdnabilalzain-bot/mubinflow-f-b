@@ -429,7 +429,15 @@ export const BatchDetail = Batch.extend({
     z.object({
       businessDay: IsoDate,
       orders: z.number(),
-      items: z.array(z.object({ menuItemId: Id.nullable(), name: Text.nullable(), qty: z.number() })),
+      items: z.array(
+        z.object({
+          menuItemId: Id.nullable(),
+          name: Text.nullable(),
+          qty: z.number(),
+          /** The dish has no recipe, so it cannot be ruled out. */
+          noRecipe: z.boolean().optional(),
+        }),
+      ),
     }),
   ),
   orderIds: z.array(Id),
@@ -454,6 +462,16 @@ export const BatchDetail = Batch.extend({
     .nullable(),
 })
 export type BatchDetail = z.infer<typeof BatchDetail>
+
+/** A guest who was served while the batch was in use. */
+export const RecallContact = z.object({
+  guestId: Id,
+  name: z.string(),
+  phone: z.string().nullable(),
+  language: z.enum(['en', 'ar']),
+  lastOn: IsoDate,
+})
+export type RecallContact = z.infer<typeof RecallContact>
 
 export const DayTrace = z.object({
   items: z.array(z.object({ menuItemId: Id, name: Text, qty: z.number() })),
@@ -610,6 +628,8 @@ export const ServingSettings = z.object({
   dryDays: z.array(IsoDate).max(100).default([]),
   /** Where it may be served, as the licence says. */
   alcoholAreas: z.string().max(500).default(''),
+  /** Alcohol only at tables of areas marked as covered by the licence. */
+  alcoholLicensedAreasOnly: z.boolean().default(false),
   /** A special licence allows shisha outside 10:00 to midnight. */
   shishaSpecialHours: z.boolean().default(false),
   shishaFrom: Hhmm.nullable().default(null),
@@ -911,6 +931,15 @@ export const complianceApi = {
     ...branch,
     params: IdParams,
     response: BatchDetail,
+  }),
+  batchContacts: endpoint({
+    method: 'GET',
+    path: '/compliance/batches/:id/contacts',
+    summary: 'The known guests who may have eaten from a batch, to tell them',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    response: z.array(RecallContact),
   }),
   traceDay: endpoint({
     method: 'GET',

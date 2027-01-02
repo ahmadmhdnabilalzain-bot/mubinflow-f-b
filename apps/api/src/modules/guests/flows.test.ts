@@ -232,6 +232,43 @@ describe('habits and loyalty', () => {
     t.clock.set('2027-01-01T08:00:00Z')
   })
 
+  it('never goes below nothing when a drink is refunded after its stamp was used', async () => {
+    const c = await t.company()
+    const stampCard = crypto.randomUUID()
+    await c.owner.call(guestsApi.saveLoyaltySettings, {
+      body: { pointsPerAed: 1, pointValueFils: 5, expiryMonths: 0, birthdayPoints: 0, tiers: [] },
+    })
+    await c.owner.call(guestsApi.saveReward, {
+      params: { id: stampCard },
+      body: {
+        name: '3rd coffee free',
+        paysWith: 'stamps',
+        cost: 2,
+        gives: 'item',
+        menuItemIds: [coffee],
+        valueFils: 2_000,
+      },
+    })
+    const guest = await addGuest(c, 'Noor', '0504440009')
+    const first = await sell(c, guest.id, [{ ...COFFEE, qty: 2 }])
+    await t.as(c, (ctx) =>
+      redeem(ctx, { guestId: guest.id, rewardId: stampCard, checkId: crypto.randomUUID() }),
+    )
+    const note = await refund(c, first)
+    await t.drainEvents()
+    // Told twice, forgiven once.
+    await t.as(c, (ctx) => ctx.emit('tax.credit_note_issued', note))
+    await t.drainEvents()
+
+    const state = await t.as(c, (ctx) => loyaltyFor(ctx, guest.id))
+    expect(state.stamps[0]?.have).toBe(0)
+    expect(state.points).toBe(0)
+    expect(await t.as(c, loyaltyLiability)).toMatchObject({ pointsFils: 0, stampsFils: 0, totalFils: 0 })
+    // The next drink counts from nothing.
+    await sell(c, guest.id, [COFFEE])
+    expect((await t.as(c, (ctx) => loyaltyFor(ctx, guest.id))).stamps[0]?.have).toBe(1)
+  })
+
   it('gets the same answer when the credit note is handled before its invoice', async () => {
     const c = await t.company()
     await c.owner.call(guestsApi.saveLoyaltySettings, {

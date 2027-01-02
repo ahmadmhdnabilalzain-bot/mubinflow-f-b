@@ -107,5 +107,6 @@
   "audit.table_saved": "Changed a table",
   "audit.table_removed": "Removed a table",
   "audit.code_replaced": "Made a new table code",
-  "audit.section_assigned": "Gave a section to a waiter"
+  "audit.section_assigned": "Gave a section to a waiter",
+  "area.licensed": "Covered by the liquor licence"
 }

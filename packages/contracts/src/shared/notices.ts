@@ -151,6 +151,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'An e-invoice was refused',
     ar: 'رُفضت فاتورة إلكترونية',
   },
+  'payments.deposit_unconfirmed': {
+    permission: 'payments.settle',
+    en: 'A bank deposit without its slip',
+    ar: 'إيداع بنكي بلا قسيمة',
+  },
+  'payments.deposit_differs': {
+    permission: 'payments.settle',
+    en: 'The bank got another amount',
+    ar: 'المبلغ المودع مختلف',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',

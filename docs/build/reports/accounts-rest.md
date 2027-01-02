@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/accounts-rest`, with `claude/stage-4` at `4199c6a4` merged in. The last commit of the branch is the one that holds this report.
+`claude/accounts-rest`, level with `claude/stage-5` at `2015caf9` (which holds all of this work). The last commit of the branch is the one that holds this report.
 
 ## 2. What a user can now do
 
@@ -15,16 +15,16 @@
 
 ## 3. Proof
 
-Run on the merge of `4199c6a4`. The commit after it changes only this report.
+Run on `2015caf9`. The commit after it changes only this report.
 
 ```
 pnpm lint              exit 0
 pnpm typecheck         exit 0
 pnpm db:types          exit 0, no diff
-npx vitest run         Test Files  263 passed (263)
-                            Tests  2325 passed (2325)
+npx vitest run         Test Files  328 passed (328)
+                            Tests  2640 passed (2640)
 pnpm build             exit 0
-pnpm e2e --trace off   197 passed (11.7m)
+pnpm e2e --trace off   263 passed (16.1m)
 ```
 
 Screens looked at with demo data: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs (before `stage-4`), and the supplier bill form with the new VAT choice, English and Arabic, desktop and phone (after it).
@@ -61,6 +61,8 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 - The VAT page says that box 2 and the questions after box 14 ("box 15") are for a tax agent. The official guide could not be opened.
 
 - Audit 3, round two: the VAT page's note was already corrected (31); a filed return's payment or refund is recorded on it (32); goods taken in with a late bill are booked on the bill's date (33).
+
+- Open with several companies: a payment on an account is placed on the oldest invoices whichever company made them, and the entry for a second company's VAT payment is booked in the first company's books.
 
 ## 4. Not done
 

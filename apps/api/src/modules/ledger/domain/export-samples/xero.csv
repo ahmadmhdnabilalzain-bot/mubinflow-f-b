@@ -1,0 +1,6 @@
+*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount
+J1 sale - B1-000001,05/03/2027,sale - B1-000001,1100,No VAT,105.00
+J1 sale - B1-000001,05/03/2027,sale - B1-000001,4000,No VAT,-100.00
+J1 sale - B1-000001,05/03/2027,sale - B1-000001,2200,No VAT,-5.00
+"J2 expense - Gas, March",31/03/2027,"expense - Gas, March",6400,No VAT,1250.50
+"J2 expense - Gas, March",31/03/2027,"expense - Gas, March",1100,No VAT,-1250.50

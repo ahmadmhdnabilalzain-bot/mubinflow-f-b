@@ -350,6 +350,10 @@
   "audit.cash_handed": "Took cash from a driver",
   "audit.driver_saved": "Saved a driver",
   "setup.other_app": "Another app",
+  "document.rider_permit": "Rider permit",
+  "drivers.permit_needed": "Riders need a rider permit",
+  "drivers.permit_hint": "The law asks for one from 1 January 2027: without it in date, no order can be given to the rider. Switch off only if your drivers use cars.",
+  "errors.driver_permit_missing": "This rider has no permit written down. Add its expiry date first",
   "courier.problem.billed_before": "Invoiced before",
   "courier.problem.amount": "The amount differs",
   "courier.problem.unknown": "We did not book this",
@@ -415,7 +419,6 @@
   "delivery.taken_by": "Taken by {name}",
   "delivery.picture": "See the picture",
   "drivers.pay": "Pay and proof",
-  "document.permit": "Delivery permit",
   "float.title": "Change carried",
   "float.give": "Give change",
   "float.to": "Change for {name}",
@@ -431,9 +434,10 @@
   "pay.hours": "Hours",
   "pay.total": "To pay",
   "pay.none": "No trips or hours in these days",
-  "errors.driver_permit_expired": "This driver’s permit or registration has run out",
+  "errors.driver_permit_expired": "This rider’s permit has run out",
   "errors.delivery_proof": "Write who took it, or take a picture",
   "audit.driver_duty": "Driver started or ended work",
   "audit.float_given": "Gave a driver change",
-  "audit.proof_set": "Delivery proof rule changed"
+  "audit.proof_set": "Delivery proof rule changed",
+  "errors.driver_registration_expired": "The vehicle registration of this driver has run out"
 }
