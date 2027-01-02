@@ -4,6 +4,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { sellableMenu } from '../../catalog/index.ts'
+import { openRemarks } from '../../compliance/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
 import { lateTickets, openOrders } from '../../ordering/index.ts'
@@ -105,6 +106,11 @@ async function attention(ctx: Ctx, branchIds: string[], day: string): Promise<At
     items.push({ kind, severity, link, params })
   }
   const today = { from: day, to: day, branchIds }
+
+  const mayRead = branchIds.filter((id) => ctx.inBranch(id).can('compliance.view'))
+  const remarks = mayRead.length > 0 ? await openRemarks(ctx, mayRead) : null
+  if (remarks?.open && rules.get('open_remarks')?.enabled !== false)
+    add('open_remarks', { count: remarks.open, overdue: remarks.overdue })
 
   const { rows: voids } = await sql<{ value: string; after: string; afterValue: string }>`
     select coalesce(sum(value_fils), 0) as value, count(*) filter (where after_bill) as after,

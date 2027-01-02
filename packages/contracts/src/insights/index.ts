@@ -207,6 +207,7 @@ export const ALERT_KINDS = [
   'low_stock',
   'device_offline',
   'server_offline',
+  'open_remarks',
 ] as const
 export const AlertKind = z.enum(ALERT_KINDS)
 export type AlertKind = z.infer<typeof AlertKind>

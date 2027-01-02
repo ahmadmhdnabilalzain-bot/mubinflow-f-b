@@ -882,5 +882,9 @@
   "compare.metric.discounts": "الخصومات",
   "compare.metric.cancelled": "الأصناف الملغاة",
   "audit.comparison_joined": "الموافقة على المقارنة مع منشآت مشابهة",
-  "audit.comparison_left": "إيقاف المقارنة مع منشآت مشابهة"
+  "audit.comparison_left": "إيقاف المقارنة مع منشآت مشابهة",
+  "attention.open_remarks": "ملاحظات تفتيش لم تُعالج: {count}، متأخرة: {overdue}",
+  "alerts.open_remarks": "ملاحظات التفتيش المفتوحة",
+  "alerts.open_remarks_hint": "تظهر في الصفحة الرئيسية ما دامت ملاحظة المفتش لم تُعالج.",
+  "notice.open_remarks": "ملاحظات تفتيش لم تُعالج: {count}."
 }

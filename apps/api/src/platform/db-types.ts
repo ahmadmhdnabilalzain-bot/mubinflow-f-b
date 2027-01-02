@@ -1448,6 +1448,22 @@ export interface ComplianceRenewalStep {
   rowNode: string | null
 }
 
+export interface ComplianceReportMark {
+  id: string
+  companyId: string
+  branchId: string | null
+  reportKey: string
+  period: string
+  done: boolean
+  turn: number
+  markedByName: string
+  markedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceSafetyLog {
   id: string
   companyId: string
@@ -1535,6 +1551,7 @@ export interface ComplianceViolation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  assigneeName: string | null
 }
 
 export interface ComplianceVisit {
@@ -1555,6 +1572,7 @@ export interface ComplianceVisit {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reportText: string | null
 }
 
 export interface ComplianceWallCheck {
@@ -9082,6 +9100,7 @@ export interface DB {
   'compliance.recall': ComplianceRecall
   'compliance.recallAction': ComplianceRecallAction
   'compliance.renewalStep': ComplianceRenewalStep
+  'compliance.reportMark': ComplianceReportMark
   'compliance.safetyLog': ComplianceSafetyLog
   'compliance.sentLine': ComplianceSentLine
   'compliance.sortedWaste': ComplianceSortedWaste

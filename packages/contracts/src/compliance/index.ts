@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
+import { REPORT_GROUPS } from './report-shelf.ts'
 
 /** Public contract of the compliance module: endpoints, schemas and types. */
 
@@ -654,6 +655,8 @@ export const ViolationInput = z.object({
   deadline: IsoDate.nullish(),
   fineFils: PositiveFils.default(0),
   photoIds: Files,
+  /** Who will put it right. */
+  assigneeName: OptionalText,
 })
 export const VisitInput = z.object({
   visitedOn: IsoDate,
@@ -664,6 +667,8 @@ export const VisitInput = z.object({
   grade: OptionalText,
   note: OptionalText,
   fileIds: Files,
+  /** The words of the paper, typed or read from a photo, so that it can be found again. */
+  reportText: z.string().trim().max(40_000).nullish(),
   violations: z.array(ViolationInput).max(50).default([]),
 })
 export type VisitInput = z.input<typeof VisitInput>
@@ -681,11 +686,14 @@ export const Violation = z.object({
   closedByName: z.string().nullable(),
   closedAt: IsoDateTime.nullable(),
   proofIds: z.array(Id),
+  assigneeName: z.string().nullable(),
 })
 export type Violation = z.infer<typeof Violation>
 
 export const Visit = z.object({
   id: Id,
+  branchId: Id,
+  reportText: z.string().nullable(),
   visitedOn: IsoDate,
   authority: z.string(),
   inspector: z.string().nullable(),
@@ -698,6 +706,62 @@ export const Visit = z.object({
   violations: z.array(Violation),
 })
 export type Visit = z.infer<typeof Visit>
+
+export const VisitSearch = z.object({
+  /** Looked for in the words of the paper, the note, the inspector and the remarks. */
+  text: z.string().trim().max(200).optional(),
+  authority: z.string().trim().max(200).optional(),
+  from: IsoDate.optional(),
+  to: IsoDate.optional(),
+  /** Every branch the person may see, not only this one. */
+  everyBranch: z.enum(['yes']).optional(),
+})
+
+export const ViolationPlan = z.object({
+  assigneeName: OptionalText,
+  deadline: IsoDate.nullish(),
+})
+
+/** What a model made of a photo of the paper. A person checks it before anything is saved. */
+export const ReportRead = z.object({
+  text: z.string(),
+  authority: z.string(),
+  visitedOn: IsoDate.nullable(),
+  grade: z.string(),
+  score: z.number().nullable(),
+  remarks: z.array(
+    z.object({
+      text: z.string(),
+      severity: z.enum(['minor', 'major', 'critical']),
+      deadline: IsoDate.nullable(),
+    }),
+  ),
+})
+export type ReportRead = z.infer<typeof ReportRead>
+
+export const ShelfRow = z.object({
+  key: z.string(),
+  group: z.enum(REPORT_GROUPS),
+  page: z.string(),
+  goes: z.enum(['by_hand', 'shown', 'provider']),
+  /** The month, year end or tax period this is about. Null: there is no period. */
+  period: z.string().nullable(),
+  dueOn: IsoDate.nullable(),
+  status: z.enum(['done', 'due', 'late', 'no_date', 'when_asked']),
+  /** Whether the person may tick it done here. */
+  canMark: z.boolean(),
+  doneByName: z.string().nullable(),
+})
+export type ShelfRow = z.infer<typeof ShelfRow>
+
+export const ReportMark = z.object({ period: z.string().min(1).max(40), done: z.boolean() })
+
+export const ReportReading = z.object({
+  id: Id,
+  status: z.enum(['waiting', 'working', 'done', 'failed']),
+  problem: z.string().nullable(),
+  result: ReportRead.nullable(),
+})
 
 export const CloseViolationInput = z.object({
   note: z.string().trim().min(1).max(1000),
@@ -1641,7 +1705,55 @@ export const complianceApi = {
     summary: 'Inspection visits and violations',
     access: View,
     ...branch,
+    query: VisitSearch,
     response: z.array(Visit),
+  }),
+  reportShelf: endpoint({
+    method: 'GET',
+    path: '/compliance/reports',
+    summary: 'Every ready-made report, when it is due and whether it is done',
+    access: View,
+    ...branch,
+    response: z.array(ShelfRow),
+  }),
+  markReport: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/compliance/reports/:key',
+    summary: 'Tick this period’s report as done, or take the tick back',
+    access: View,
+    ...branch,
+    params: z.object({ key: z.string().max(40) }),
+    body: ReportMark,
+    response: Ok,
+  }),
+  planViolation: endpoint({
+    method: 'PUT',
+    path: '/compliance/violations/:id/plan',
+    summary: 'Say who puts a remark right, and by when',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: ViolationPlan,
+    response: Ok,
+  }),
+  readReport: endpoint({
+    method: 'POST',
+    path: '/compliance/report-reading',
+    summary: 'Read a photo or PDF of an inspection report',
+    access: Manage,
+    ...branch,
+    body: z.object({ fileId: Id }),
+    response: z.object({ id: Id }),
+  }),
+  reportReading: endpoint({
+    method: 'GET',
+    path: '/compliance/report-reading/:id',
+    summary: 'What was read from an inspection report',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    response: ReportReading,
   }),
   addVisit: endpoint({
     method: 'POST',
@@ -1699,3 +1811,5 @@ export const complianceApi = {
     response: Ok,
   }),
 }
+
+export * from './report-shelf.ts'

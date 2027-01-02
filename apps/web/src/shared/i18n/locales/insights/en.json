@@ -882,5 +882,9 @@
   "compare.metric.discounts": "Discounts",
   "compare.metric.cancelled": "Cancelled items",
   "audit.comparison_joined": "Agreed to compare with similar venues",
-  "audit.comparison_left": "Stopped comparing with similar venues"
+  "audit.comparison_left": "Stopped comparing with similar venues",
+  "attention.open_remarks": "Inspection remarks still open: {count}, overdue: {overdue}",
+  "alerts.open_remarks": "Open inspection remarks",
+  "alerts.open_remarks_hint": "Shown on the home page while an inspector’s remark is not put right.",
+  "notice.open_remarks": "Inspection remarks still open: {count}."
 }
