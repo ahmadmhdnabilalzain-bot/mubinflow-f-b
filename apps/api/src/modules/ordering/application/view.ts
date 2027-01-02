@@ -106,6 +106,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
           }
       return {
         id: l.id,
+        key: l.clientKey,
         menuItemId: l.menuItemId,
         name: l.name,
         nameAr: l.nameAr,

@@ -501,6 +501,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       stationNameAr: station?.nameAr ?? null,
       course: ticket.course,
       state: ticket.state,
+      dueAt: order.dueAt,
       rush: ticket.rush,
       recalled: ticket.recalled,
       allergies: warnings,
@@ -541,12 +542,26 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const stations = await listStations(ctx)
   const first = stations[0]?.id
   const since = new Date(ctx.now.getTime() - 18 * 3_600_000).toISOString()
+  const ahead = new Date(ctx.now.getTime() + 18 * 3_600_000).toISOString()
   const recent = new Date(ctx.now.getTime() - 30 * 60_000).toISOString()
   let query = ctx.tx
     .selectFrom('ordering.ticket')
     .select(['id', 'state'])
     .where('branchId', '=', ctx.branch)
-    .where('sentAt', '>', since)
+    // Age counts from when the kitchen got it, so a pre-order sent days ago is there when it is cooked.
+    // One that waits shows up on its day.
+    .where((eb) =>
+      eb.or([
+        eb.and([eb('state', '<>', 'held'), eb(eb.fn.coalesce('firedAt', 'sentAt'), '>', since)]),
+        eb.and([
+          eb('state', '=', 'held'),
+          eb.or([
+            eb('releaseAt', '<', ahead),
+            eb.and([eb('releaseAt', 'is', null), eb('sentAt', '>', since)]),
+          ]),
+        ]),
+      ]),
+    )
     .where((eb) => eb.or([eb('state', '<>', 'served'), eb('servedAt', '>', recent)]))
   if (stationId) {
     // Tickets sent before any station existed belong to the first one.
@@ -602,7 +617,16 @@ export async function pickupBoard(ctx: Ctx): Promise<{ preparing: number[]; read
     .innerJoin('ordering.guestOrder as o', 'o.id', 't.orderId')
     .select(['o.number', 't.state', 't.readyAt'])
     .where('o.branchId', '=', ctx.branch)
-    .where('o.businessDay', '=', businessDay(ctx.now, branch.closingHour))
+    // Today's orders, and pre-orders taken earlier that are being cooked now.
+    .where((eb) =>
+      eb.or([
+        eb('o.businessDay', '=', businessDay(ctx.now, branch.closingHour)),
+        eb.and([
+          eb('o.dueAt', 'is not', null),
+          eb('t.firedAt', '>', new Date(ctx.now.getTime() - 12 * 3_600_000).toISOString()),
+        ]),
+      ]),
+    )
     .where('o.status', '<>', 'cancelled')
     .where('t.state', 'in', ['new', 'preparing', 'ready'])
     .where((eb) =>

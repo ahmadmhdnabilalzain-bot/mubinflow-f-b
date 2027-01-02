@@ -121,6 +121,7 @@ export async function priceLines(
       ? [
           {
             index: i,
+            key: inputs[i]?.key,
             menuItemId: line.item.id,
             name: line.item.name,
             nameAr: line.item.nameAr,
@@ -139,6 +140,7 @@ export async function priceLines(
     const ages = dishes.flatMap((d) => d.item.minAge ?? (d.item.containsAlcohol ? 21 : []))
     const found = conflicts[i] ?? []
     return {
+      ...(input.key ? { clientKey: input.key } : {}),
       menuItemId: line.item.id,
       name: line.item.name,
       nameAr: line.item.nameAr,
@@ -214,6 +216,27 @@ export async function logAllergyConfirmations(
   }
 }
 
+/**
+ * Leaves out what was already taken from this till, when a basket is sent again because the answer was lost.
+ * Only the quantity tapped since is new.
+ */
+export async function notYetTaken(ctx: Ctx, lines: readonly LineInput[]): Promise<LineInput[]> {
+  const keys = lines.flatMap((l) => l.key ?? [])
+  if (keys.length === 0) return [...lines]
+  const taken = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select((eb) => ['clientKey', eb.fn.sum<number>('qty').as('qty')])
+    .where('branchId', '=', ctx.branch)
+    .where('clientKey', 'in', keys)
+    .groupBy('clientKey')
+    .execute()
+  const have = new Map(taken.map((row) => [row.clientKey, Number(row.qty)]))
+  return lines.flatMap((line) => {
+    const left = line.qty - (line.key ? (have.get(line.key) ?? 0) : 0)
+    return left > 0 ? [{ ...line, qty: left }] : []
+  })
+}
+
 /** Puts priced lines on an order as unsent, or waiting for staff. Returns their ids. */
 export async function insertLines(
   ctx: Ctx,
@@ -253,6 +276,13 @@ export async function insertLines(
     ).map(portionsOf),
   )
   await ensureRestCheck(ctx, order.id)
+  await markChanged(ctx, order)
+  // A table that ordered more is not waiting to pay.
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ billAskedAt: null })
+    .where('id', '=', order.id)
+    .execute()
   await logAllergyConfirmations(ctx, order, lines, loggedBy)
   return rows.map((r) => r.id)
 }

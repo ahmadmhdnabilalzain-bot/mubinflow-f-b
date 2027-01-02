@@ -28,6 +28,8 @@ export const ChosenOptionInput = z.object({ optionId: Id, qty: z.int().min(1).ma
 
 /** What a screen or phone may ask for. Prices are never accepted, except for open-price items. */
 export const OrderLineInput = z.object({
+  /** The till's own id of a tapped item. Sent again, it adds only what was not taken the first time. */
+  key: Id.optional(),
   menuItemId: Id,
   /** Thousandths: 1000 is one portion. Grams x 1000 when sold by weight. */
   qty: z.int().min(1).max(100_000_000),
@@ -126,6 +128,8 @@ export const LineOption = z.object({
 
 export const OrderLine = z.object({
   id: Id,
+  /** The till's own id of the tap that made this line, so the till can drop what it no longer has to send. */
+  key: Id.nullable(),
   menuItemId: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -371,6 +375,8 @@ export const Ticket = z.object({
   stationNameAr: z.string().nullable(),
   course: Course,
   state: KitchenState,
+  /** When a pre-order is wanted. */
+  dueAt: IsoDateTime.nullable(),
   rush: z.boolean(),
   recalled: z.boolean(),
   /** Every allergy known for the order, shown on top of the ticket. */
@@ -412,6 +418,7 @@ export const HistoryRow = z.object({
   waiterName: z.string().nullable(),
   totalFils: z.int(),
   discountFils: z.int(),
+  dueAt: IsoDateTime.nullable(),
   cancelledLines: z.int(),
   changedAfterBill: z.boolean(),
 })

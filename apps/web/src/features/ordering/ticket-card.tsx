@@ -1,6 +1,6 @@
 import type { Ticket } from '@mubinflow/contracts'
 import { Check, TriangleAlert, Zap } from 'lucide-react'
-import { minutesSince, useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
+import { minutesSince, useDueText, useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 
@@ -23,6 +23,7 @@ export function TicketCard({
   const t = useT('ordering')
   const localName = useLocalName()
   const words = useFoodWords()
+  const dueText = useDueText()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
   const late = Boolean(ticket.dueBy && ticket.state !== 'held' && Date.parse(ticket.dueBy) < now)
@@ -66,6 +67,7 @@ export function TicketCard({
               ` · ${localName({ name: ticket.stationName, nameAr: ticket.stationNameAr })}`}
             {ticket.waiterName && ` · ${ticket.waiterName}`}
           </p>
+          {ticket.dueAt && <p className="font-semibold">{dueText(ticket.dueAt)}</p>}
         </div>
         <div className="text-end">
           {ticket.firedAt ? (

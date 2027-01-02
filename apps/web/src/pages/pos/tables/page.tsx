@@ -2,7 +2,7 @@ import { type Channel, type FloorTable, floorApi, type OrderSummary, orderingApi
 import { Bell, Clock, Flame, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { minutesSince, useNow } from '@/entities/order'
+import { minutesSince, useDueText, useNow } from '@/entities/order'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -142,6 +142,7 @@ function Tile({
 }) {
   const t = useT('ordering')
   const format = useFormat()
+  const dueText = useDueText()
   const now = useNow(30_000)
   return (
     <button
@@ -172,6 +173,7 @@ function Tile({
             </span>
             <span className="num">{format.amount(order.totalFils)}</span>
           </span>
+          {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />

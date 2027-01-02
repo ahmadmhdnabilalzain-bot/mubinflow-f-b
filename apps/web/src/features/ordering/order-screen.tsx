@@ -8,9 +8,9 @@ import {
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Ellipsis, ReceiptText, Send, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useFoodWords } from '@/entities/order'
+import { useDueText, useFoodWords } from '@/entities/order'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -23,6 +23,7 @@ import {
   estimate,
   needsChoice,
   newLine,
+  stillToSend,
   toRequest,
   useBasket,
 } from './basket.ts'
@@ -49,6 +50,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
+  const dueText = useDueText()
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const navigate = useNavigate()
@@ -79,6 +81,9 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   )
   const seats = Math.max(order.covers ?? 4, 4)
   const open = order.status === 'open'
+
+  // What the server already has leaves the basket: the answer to a send can be lost while the send itself arrived.
+  useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
 
   const put = (next: BasketLine) => setLast(basket.add(next))
   /** Adds at once, unless the guest is allergic to something in it. */
@@ -125,7 +130,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           one,
         ])
         setLast(one.key)
-      } else basket.replace(lastLine.key, next)
+      } else setLast(basket.replace(lastLine.key, next))
     }
     // A change that brings in an allergen is confirmed like a new item.
     const before = conflictsOf(lastLine, items, allergies)
@@ -153,8 +158,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   /** `hits` are the dishes the person just said yes to. */
   const submit = (hits?: AllergyHit[]) => {
     const lines = hits
-      ? basket.lines.map((l, index) => {
-          const hit = hits.find((h) => h.index === index)
+      ? basket.lines.map((l) => {
+          const hit = hits.find((h) => h.key === l.key)
           return hit ? { ...l, confirmAllergy: true, sawAllergens: hit.allergens } : l
         })
       : basket.lines
@@ -255,6 +260,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           {t('allergy.table', { allergens: words.allergens(allergies) })}
         </p>
       )}
+      {order.dueAt && <p className="border-b border-line px-4 py-1 font-semibold">{dueText(order.dueAt)}</p>}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
           {order.guest.name}

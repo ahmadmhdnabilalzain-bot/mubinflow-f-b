@@ -176,6 +176,46 @@ test('an allergy survives two screens, a move to another table and the kitchen',
   await expect(first.getByRole('button', { name: /Latte/ })).toBeEnabled()
 })
 
+test('a lost answer does not order twice, and a pre-order shows when it is wanted', async ({ page }) => {
+  const { company, tables } = await venue(page)
+  const branchId = company.branchId
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await menuItem(page, 'Latte').click()
+
+  // The server takes the order, but the answer never arrives. The screen is reloaded and sent again.
+  await page.route('**/ordering/orders/*/lines', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await send(page).click()
+  await expect
+    .poll(async () => (await api(page.request, orderingApi.board, { branchId })).orders[0]?.state)
+    .toBe('ordered')
+  await page.unroute('**/ordering/orders/*/lines')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await menuItem(page, 'Mojito').click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  const order = (await api(page.request, orderingApi.board, { branchId })).orders.find((o) =>
+    o.tableIds.includes(tables.T1 ?? ''),
+  )
+  const detail = await api(page.request, orderingApi.order, { params: { id: order?.id ?? '' }, branchId })
+  expect(detail.lines.map((l) => l.name)).toEqual(['Latte', 'Mojito'])
+
+  await page.getByRole('button', { name: 'Phone order' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Mona')
+  const tomorrow = new Date(Date.now() + 30 * 3_600_000).toISOString().slice(0, 16)
+  await page.getByLabel('Wanted at').fill(tomorrow)
+  await page.getByRole('button', { name: 'Start the order' }).click()
+  await expect(page.getByText(/^Wanted at /)).toBeVisible()
+  await page.goto('/pos')
+  await expect(page.getByRole('button', { name: /Mona/ })).toContainText('Wanted at')
+})
+
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
   await page.setViewportSize(PHONE)

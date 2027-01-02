@@ -2,8 +2,8 @@ import type { BodyOf, orderingApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { sendLines } from './kitchen.ts'
-import { confirmAllergies, insertLines, linesById, priceLines } from './lines.ts'
-import { allergiesOf, markChanged, takeOn, touched } from './shared.ts'
+import { confirmAllergies, insertLines, linesById, notYetTaken, priceLines } from './lines.ts'
+import { allergiesOf, takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
 
 const unsentLines = (ctx: Ctx, order: OrderRow) =>
@@ -43,16 +43,14 @@ export async function addLines(
 ): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   if (!order) throw notFound('Order')
-  const { lines } = await priceLines(ctx, order, input.lines)
-  const added = await insertLines(ctx, order, lines, 'draft')
-  await markChanged(ctx, order)
-  await takeOn(ctx, order)
-  // A table that ordered more is not waiting to pay.
-  await ctx.tx
-    .updateTable('ordering.guestOrder')
-    .set({ billAskedAt: null })
-    .where('id', '=', orderId)
-    .execute()
+  // Read under the order's lock, so two copies of one request cannot both find nothing taken.
+  const fresh = await notYetTaken(ctx, input.lines)
+  let added: string[] = []
+  if (fresh.length > 0) {
+    const { lines } = await priceLines(ctx, order, fresh)
+    added = await insertLines(ctx, order, lines, 'draft')
+    await takeOn(ctx, order)
+  }
   if (input.send) {
     const waiting = (await unsentLines(ctx, order)).map((d) => d.id).filter((id) => !added.includes(id))
     await checkAgain(ctx, order, waiting, input.confirmAllergy)

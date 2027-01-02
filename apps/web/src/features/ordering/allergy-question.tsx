@@ -4,9 +4,9 @@ import { useFoodWords } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog } from '@/shared/ui'
 
-/** A dish the server stopped on: by its place in what was just added, or by its line on the order. */
+/** A dish the server stopped on: by the key of what was just added, or by its line on the order. */
 export interface AllergyHit {
-  index?: number
+  key?: string
   lineId?: string
   name: string
   nameAr: string | null
@@ -58,7 +58,7 @@ export function useAllergyQuestion(goOn?: string) {
     >
       <ul className="grid gap-2 text-lg font-semibold text-danger">
         {question.hits.map((hit, i) => (
-          <li key={hit.lineId ?? hit.index ?? i}>
+          <li key={hit.lineId ?? hit.key ?? i}>
             {localName(hit)}: {words.allergens(hit.allergens)}
           </li>
         ))}
