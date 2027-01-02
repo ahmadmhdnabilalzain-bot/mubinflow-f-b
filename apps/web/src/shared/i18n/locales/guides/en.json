@@ -140,5 +140,15 @@
   "manager.feedback.title": "Follow up a complaint",
   "manager.feedback.body": "What guests said after a visit, and what was done about it.",
   "manager.checks.title": "Do the checks",
-  "manager.checks.body": "Fridge temperatures and cleaning, signed by name for the inspector."
+  "manager.checks.body": "Fridge temperatures and cleaning, signed by name for the inspector.",
+  "guest.book_body": "Pick a day, a time and a table. The booking appears in your diary at once.",
+  "guest.wait": "Join the queue",
+  "guest.wait_body": "With every table taken, the guest leaves a number and is told when one is free.",
+  "guest.beach": "Book a sunbed",
+  "guest.beach_body": "Choose the day and the place on the beach.",
+  "guest.events": "See the nights ahead",
+  "guest.events_body": "What is on, and a way to get on the list or buy a ticket.",
+  "guest.shop": "Order online",
+  "guest.shop_body": "Your own shop: no commission. The order arrives on the kitchen screen.",
+  "guest.gift_body": "Bought for somebody, paid online, used at your till."
 }
