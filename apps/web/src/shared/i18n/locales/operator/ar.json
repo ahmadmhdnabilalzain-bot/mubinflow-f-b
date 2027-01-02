@@ -524,5 +524,14 @@
   "rules.area.staff": "أوراق الموظفين",
   "rules.area.payroll": "الرواتب",
   "rules.area.privacy": "خصوصية بيانات الضيوف",
-  "rules.area.bookings": "شروط الحجز"
+  "rules.area.bookings": "شروط الحجز",
+  "problem.help_asked": "طُلب الدعم",
+  "problem.help_asked_do": "فتح العميل حسابه للدعم. اقرأ السبب واطّلع على الحساب.",
+  "problem.leaving": "سيغادر",
+  "problem.leaving_do": "اتصل بالعميل قبل يوم الإغلاق وذكّره بتنزيل بياناته.",
+  "problem.update_failed": "الإصدار الجديد لم يعمل",
+  "problem.update_failed_do": "الإصدار السابق يعمل ولم يضع شيء. أبلغ فريق التطوير قبل المحاولة التالية.",
+  "customer.leaving_on": "يُغلق في {date}",
+  "customer.closed_on": "أُغلق في {date}",
+  "customer.support_reason": "السبب: {reason}"
 }

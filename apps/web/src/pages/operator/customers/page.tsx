@@ -42,7 +42,9 @@ export default function CustomersPage() {
     </Button>
   )
   const standing = (c: CustomerSummary) =>
-    c.level !== 'full' ? (
+    c.closedOn ? (
+      <Badge>{t('customer.closed_on', { date: format.date(c.closedOn) })}</Badge>
+    ) : c.level !== 'full' ? (
       <Badge tone="danger">{t(`level.${c.level}`)}</Badge>
     ) : c.status === 'trial' ? (
       <Badge tone="info">{t('customers.trial')}</Badge>

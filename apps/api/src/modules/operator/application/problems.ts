@@ -1,6 +1,8 @@
 import type { Problem } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { updateTakenBack } from '../../upkeep/index.ts'
 import type { Account } from './account.ts'
+import { activeGrant } from './support.ts'
 
 const HOUR = 3_600_000
 const SILENT_HOURS = 1
@@ -81,6 +83,7 @@ export async function problems(
     if (server.lastError) add('server_error')
     if (Math.abs(server.clockSkewMs ?? 0) > CLOCK_MINUTES * 60_000) add('server_clock')
     if (ours && server.version && server.version !== ours) add('server_old')
+    if (await updateTakenBack(ctx, server.branchId)) add('update_failed')
     if (server.lastBackupOk === false) add('backup_failed')
     else if (
       older(server.pairedAt, BACKUP_DAYS * 24 * HOUR) &&
@@ -90,6 +93,7 @@ export async function problems(
     }
   }
   const any = (code: Problem['code']) => found.push({ code, branchName: null })
+  if (await activeGrant(ctx)) any('help_asked')
   const dayAgo = new Date(now - 24 * HOUR).toISOString()
   const failedJob = await ctx.tx
     .selectFrom('platform.jobRun')
@@ -114,7 +118,11 @@ export async function problems(
     .executeTakeFirst()
   if (clash) any('changes_clashed')
   if (account?.reason === 'payment_late') any('payment_late')
-  if (account?.warnings.some((w) => w.code === 'trial_ends' || w.code === 'limited_soon')) any('trial_ending')
+  // "Limited soon" is also said of a late payment, which has a line of its own above.
+  const onTrial = account?.reason === 'trial' || account?.reason === 'trial_ended'
+  if (onTrial && account.warnings.some((w) => w.code === 'trial_ends' || w.code === 'limited_soon')) {
+    any('trial_ending')
+  }
   if (account && account.level !== 'full' && account.level !== 'paused') any('account_limited')
   return found
 }

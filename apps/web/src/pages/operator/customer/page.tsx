@@ -73,6 +73,13 @@ function Customer({ customer: c }: { customer: CustomerDetail }) {
           intro={[c.legalName, c.ownerName, c.ownerEmail, c.ownerPhone].filter(Boolean).join(' · ')}
         />
       </div>
+      {(c.closingOn || c.closedOn) && (
+        <p className="font-medium" role="status">
+          {c.closedOn
+            ? t('customer.closed_on', { date: format.date(c.closedOn) })
+            : t('customer.leaving_on', { date: format.date(c.closingOn ?? '') })}
+        </p>
+      )}
       {c.problems.length > 0 && (
         <Card title={t('customers.problems')}>
           <ul className="grid gap-2">
@@ -243,6 +250,11 @@ function Customer({ customer: c }: { customer: CustomerDetail }) {
                 ? t('customer.support_open', { date: format.dateTime(c.supportUntil) })
                 : t('customer.support_closed')}
             </p>
+            {c.supportReason && (
+              <p dir="auto" className="text-start text-ink-soft">
+                {t('customer.support_reason', { reason: c.supportReason })}
+              </p>
+            )}
             <Button
               disabled={!c.supportUntil}
               busy={enter.isPending}

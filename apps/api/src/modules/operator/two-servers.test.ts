@@ -171,4 +171,31 @@ describe('a venue server and the account', () => {
       .execute(async (tx) => tx.selectFrom('operator.staff').selectAll().execute())
     expect(staff).toEqual([])
   })
+
+  it('tells the seller when a new version did not start on the venue’s computer', async () => {
+    const note = async (ok: boolean, detail: string) => {
+      venue.clock.advance({ minutes: 1 })
+      await venue.as(company, (ctx) =>
+        ctx.tx
+          .insertInto('upkeep.run')
+          .values({
+            id: ctx.newId(),
+            companyId: ctx.companyId,
+            branchId: company.branchId,
+            kind: 'update',
+            ok,
+            at: ctx.now.toISOString(),
+            detail,
+          })
+          .execute(),
+      )
+      await servers.settled()
+      const list = await seller.call(customersApi.listCustomers)
+      return list.find((c) => c.id === company.companyId)?.problems.filter((p) => p.code === 'update_failed')
+    }
+    expect(await note(false, 'taken_back:3.0.0')).toMatchObject([{ branchName: 'Main' }])
+    expect(await note(true, 'installed:3.0.1')).toEqual([])
+    // A version that could not be fetched yet is tried again the next night: nothing for the seller to do.
+    expect(await note(false, 'not_fetched:offline')).toEqual([])
+  })
 })

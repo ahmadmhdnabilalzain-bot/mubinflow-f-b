@@ -53,6 +53,10 @@ Changes apply when a business day starts, never during service, and are announce
 - Licence: signed with Ed25519, good for 90 days, renewed daily while connected. An old one warns from day 30 offline and limits the office after day 120. It never stops selling.
 - Closing an account forgets guests and removes logins. Invoices, books, stock and pay records stay.
 
+## What needs attention
+
+Besides servers, backups and money, the list says when a customer has asked support in (with the reason on its page), is leaving (with the day), or when a new version did not start on a venue's computer (read from the update results the venue sends, through `upkeep`). A closed account shows the day it closed and asks for nothing.
+
 ## Open
 
 - Deleting what was kept once the legal years have passed is not automated.

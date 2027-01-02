@@ -524,5 +524,14 @@
   "rules.area.staff": "Staff papers",
   "rules.area.payroll": "Payroll",
   "rules.area.privacy": "Guest data privacy",
-  "rules.area.bookings": "Booking terms"
+  "rules.area.bookings": "Booking terms",
+  "problem.help_asked": "Support asked in",
+  "problem.help_asked_do": "The customer has opened the account to support. Read why, and look.",
+  "problem.leaving": "Leaving",
+  "problem.leaving_do": "Call the customer before the day and remind them to download their data.",
+  "problem.update_failed": "New version did not start",
+  "problem.update_failed_do": "The version before runs and nothing was lost. Pass it to development before they try again.",
+  "customer.leaving_on": "Closes on {date}",
+  "customer.closed_on": "Closed on {date}",
+  "customer.support_reason": "Why: {reason}"
 }

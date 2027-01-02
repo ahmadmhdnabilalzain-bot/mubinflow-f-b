@@ -8,6 +8,7 @@ import type {
   PlanPrice,
   RestoreDrills,
 } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
 import type { Database } from '../../../platform/db.ts'
 import { drills } from '../../../platform/drills.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
@@ -49,6 +50,11 @@ async function look(
       .where('cancelledAt', 'is', null)
       .executeTakeFirst()
     const names = new Map(branches.map((b) => [b.id, b.name]))
+    const closure = await ctx.tx
+      .selectFrom('operator.closure')
+      .select(['closeOn', 'closedAt'])
+      .executeTakeFirst()
+    const closedOn = closure?.closedAt ? localDate(new Date(closure.closedAt)) : null
     const summary: CustomerSummary = {
       id: company.id,
       name: about.name,
@@ -65,7 +71,15 @@ async function look(
           .sort()
           .at(-1) ?? null,
       owedFils: Number(owed?.total ?? 0),
-      problems: await problems(ctx, venues, names, account),
+      closingOn: closedOn ? null : (closure?.closeOn ?? null),
+      closedOn,
+      // A closed account needs nobody: its server is gone and nothing will be paid or chosen.
+      problems: closedOn
+        ? []
+        : [
+            ...(closure ? [{ code: 'leaving' as const, branchName: null }] : []),
+            ...(await problems(ctx, venues, names, account)),
+          ],
     }
     return { summary, about, branches, venues, sales }
   })
@@ -128,6 +142,7 @@ export async function customer(staff: StaffCtx, id: string): Promise<CustomerDet
     owner: await ownerOf(ctx),
     subscription: await subscriptions.viewSubscription(ctx),
   }))
+  const grant = await staff.inCompany(id, (ctx) => activeGrant(ctx))
   const history = await staff.tx
     .selectFrom('operator.log')
     .select(['at', 'staffName', 'action'])
@@ -166,7 +181,8 @@ export async function customer(staff: StaffCtx, id: string): Promise<CustomerDet
     }),
     subscription: more.subscription,
     charges: more.subscription.charges,
-    supportUntil: await staff.inCompany(id, async (ctx) => (await activeGrant(ctx))?.expiresAt ?? null),
+    supportUntil: grant?.expiresAt ?? null,
+    supportReason: grant?.reason ?? null,
     history,
   }
 }

@@ -6,6 +6,7 @@ import { watch } from './application/watch.ts'
 import { upkeepRoutes } from './http/routes.ts'
 
 export { addHealthCheck, type ExtraCheck } from '../../platform/health-checks.ts'
+export { updateTakenBack } from './application/updates.ts'
 
 /** The only file other modules may import from upkeep. */
 

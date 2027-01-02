@@ -44,6 +44,9 @@ export const PROBLEM_CODES = [
   'payment_late',
   'trial_ending',
   'account_limited',
+  'help_asked',
+  'leaving',
+  'update_failed',
 ] as const
 export const ProblemCode = z.enum(PROBLEM_CODES)
 export const Problem = z.object({ code: ProblemCode, branchName: z.string().nullable() })
@@ -62,6 +65,10 @@ export const CustomerSummary = z.object({
   branches: z.int(),
   lastActiveAt: IsoDateTime.nullable(),
   owedFils: z.int(),
+  /** The day the customer asked to leave on, while the account is still open. */
+  closingOn: IsoDate.nullable(),
+  /** The day the account closed. Nothing more is to be done for it. */
+  closedOn: IsoDate.nullable(),
   problems: z.array(Problem),
 })
 export type CustomerSummary = z.infer<typeof CustomerSummary>
@@ -97,6 +104,8 @@ export const CustomerDetail = CustomerSummary.extend({
   subscription: Subscription,
   charges: z.array(Charge),
   /** Until when the customer lets support look. */
+  /** What the customer wrote when asking support in. */
+  supportReason: z.string().nullable(),
   supportUntil: IsoDateTime.nullable(),
   history: z.array(z.object({ at: IsoDateTime, staffName: z.string(), action: z.string() })),
 })
