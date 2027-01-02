@@ -1,0 +1,104 @@
+# Report: stock and suppliers, the rest (`supply-rest`)
+
+## 1. Branch and last commit
+
+`claude/supply-rest`, code at `2b84554` (`claude/stage-2` at `01e52dd` merged in). Only this report comes after it.
+
+## 2. What a user can now do
+
+- Send a purchase order by email or WhatsApp with one tap and see what happened to it: sent, delivered, read, opened, confirmed. The supplier confirms from a link. Without any connection, "Open in WhatsApp" opens a ready message on the person's own phone.
+- Photograph a supplier bill or pick a PDF, check what was read beside the paper, and save it. Lines are joined to ingredients and deliveries, corrections are remembered per supplier, totals that do not add up are shown and left to the person.
+- Receive perishable food with no batch code or date and still be able to recall it. Expired goods need a written reason.
+- Refuse all or part of a transfer with a reason and pictures; the sending branch is told and sees them.
+- Get one low-stock message per branch at 09:00 with everything to order, instead of one per ingredient.
+- Decide, on one screen, between two versions of a recipe or ingredient changed on both servers, and join two ingredients that are one.
+- Buy equipment on a supplier bill and have it written off month by month; a credit reduces what is left.
+- Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest, and the order page says why.
+- The weighted average no longer depends on whether the bill or the delivery reaches the cloud first. Rule and examples: `stock/average.test.ts`.
+
+## 3. Proof
+
+Run on `2b84554`:
+
+```
+$ pnpm lint
+Checked 1015 files in 589ms. No fixes applied.
+
+$ pnpm typecheck
+tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .
+exit 0
+
+$ pnpm db:types        (git status afterwards: no change)
+Database is up to date
+Wrote apps/api/src/platform/db-types.ts
+
+$ npx vitest run
+ Test Files  95 passed (95)
+      Tests  836 passed (836)
+
+$ pnpm build
+✓ built in 733ms
+
+$ pnpm e2e --trace off
+  84 passed (5.1m)
+```
+
+Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
+
+Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone. That found the blank bill preview, since fixed.
+
+## 4. Not done
+
+Never tried against the real service:
+
+- The Claude API bill reader. It is tested against a stand-in that answers in the API's shape. It needs a key, and `claude-opus-5-6` needs 30-day data retention on that organisation.
+- The email sender. It posts a generic `{from, fromName, to, subject, text}`; a named provider may need a few lines in `infrastructure/email.ts`.
+- The WhatsApp template for suppliers, which Meta has to approve first.
+
+Open in checklist 7.14 to 7.16:
+
+| Item | What is missing | Why |
+| --- | --- | --- |
+| 7.14.3 (M) | Low-stock alert by push, email or WhatsApp: it is in the app only | No push service; not in the brief |
+| 7.15.5 (M) | Recipe changes dated ahead, and a screen of old versions | Not in the brief; needs costing by date |
+| 7.16.3 (M) | A separate purchase request; a price mismatch is shown but blocks nothing | Blocking is an owner decision, see section 6 |
+| 7.16.4 (M) | A substituted item is not linked to the line it replaces | Not built |
+| 7.16.5 (M) | Ageing buckets and due reminders | Belongs to `ledger` |
+| 7.14.10, 11, 13, 14 | Weighing open bottles, negative-stock policy, returnables, smallware and breakage | Not built |
+| 7.15.10, 12 | Substitute ingredients, recipe book with photos for cooks | Not built |
+| 7.16.6, 9, 10 | Standing orders, comparing quotes and preferred supplier, rebates and consignment | Not built |
+| 7.16.12 | Supplier e-invoices into stock and payables | Not built; the bill draft would be the place to put them |
+| D items | Forecast, what-if simulator, supplier portal | Not built |
+
+Other limits:
+
+- Email delivery reports are not read. Arrival is known when the supplier opens or confirms the link.
+- A supplier who answers on WhatsApp lands in the inbox like a guest. If chat booking is on, it may try to help them.
+- After two ingredients are joined, the weighted average of the keeper does not take in bills still filed under the old one.
+- Joining cannot be undone.
+- `demo.test.ts` took 62 s run alone on this machine, above the "under a minute" of the build notes. The buying story added here is a few requests; I did not time it without them.
+
+## 5. Changes outside `stock` and `purchasing`
+
+| Where | Change |
+| --- | --- |
+| `inbox/application/outbox.ts`, `index.ts` | New exports: `canMessageSupplier(ctx): Promise<boolean>`, `sendSupplierMessage(ctx, { phone, name, text, dedupeKey, template? }): Promise<string \| null>`, `messageStates(ctx, ids): Promise<Map<id, { status, problem }>>`. Text `kind.supplier_order` |
+| `ledger/application/assets.ts`, `index.ts` | Handlers `ledger.assets` and `ledger.asset_credit`. No ledger migration |
+| `contracts` events | `purchasing.bill_posted` lines: optional `writeOffMonths`. `supplier_credit_posted` lines: optional `billLine`. New `stock.ingredients_joined { fromId, toId }` |
+| `packages/core` | `totalsGap(lines, printed)` and type `PrintedTotals` |
+| `apps/api/src/app.ts` | Content security policy: `frame-src 'self' blob:`, so a PDF bill can be shown beside its form |
+| `apps/api/src/demo` | `supply.ts`: one confirmed order and one bill waiting to be checked |
+| `apps/api/test/recall.test.ts` | Asserts the morning list instead of the old instant alert, which the brief replaced |
+
+New exports of my modules: `deliverOrderEmails(services)`, `readWaitingBills(services)` from `purchasing/index.ts`.
+
+Migrations: 1302, 1303, 1304, 1351, 1352, 1353.
+
+No new dependencies. The Claude reader therefore calls the API over plain HTTPS and not through the SDK.
+
+## 6. For the lead to decide
+
+- **Behaviour changed:** the instant low-stock alert is gone, also when a recall blocks the only batch. Dishes still go off the menu at once. If a recall should alert immediately, that is a small addition.
+- Should a bill above the ordered price need a manager before it is saved? Today it is only shown.
+- Which email provider to use, so that its exact format can be added.
+- `docs/CHECKLIST.md` was left as it is. Its rows for 7.14.4, 7.14.6, 7.16.4, 7.16.6, 7.16.7 and 7.16.8, and audit faults C1 to C5, are out of date once this is merged.

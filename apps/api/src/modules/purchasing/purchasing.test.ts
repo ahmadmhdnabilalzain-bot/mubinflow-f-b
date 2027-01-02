@@ -85,6 +85,59 @@ describe('ordering', () => {
 })
 
 describe('receiving', () => {
+  it('lets a short order be closed, so that the rest is suggested again', async () => {
+    await company.owner.call(stockApi.saveLevel, {
+      params: { id: chicken },
+      body: { reorderQty: 30_000_000 },
+    })
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        lines: [received({ orderLineId: order.lines[0]?.id, packs: 1_000 })],
+      },
+    })
+    await t.drainEvents()
+    // 10 kg came and 10 kg more are expected: the order is still on the way.
+    const packs = async () => (await company.owner.call(api.suggestions))[0]?.lines[0]?.packs ?? 0
+    const whileOpen = await packs()
+    await company.owner.call(api.moveOrder, { params: { id: order.id }, body: { action: 'close' } })
+    expect(await packs()).toBeGreaterThan(whileOpen)
+  })
+
+  it('asks why goods past their date were taken', async () => {
+    const body = { supplierId: supplier, lines: [received({ expiresOn: '2026-12-31' })] }
+    await expect(company.owner.call(api.receive, { body })).rejects.toMatchObject({ code: 'already_expired' })
+    await company.owner.call(api.receive, { body: { ...body, note: 'Agreed, for use today' } })
+  })
+
+  it('suggests the cheapest supplier, not the one who quoted last', async () => {
+    await company.owner.call(stockApi.saveLevel, { params: { id: chicken }, body: { reorderQty: 5_000_000 } })
+    const dear = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, { params: { id: dear }, body: { name: 'Dear Foods' } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    t.clock.advance({ minutes: 1 })
+    await company.owner.call(api.savePrice, {
+      params: { id: dear },
+      body: { ingredientId: chicken, packName: 'Bag 5 kg', packQty: 5_000_000, priceFils: 12_000 },
+    })
+    const [group] = await company.owner.call(api.suggestions)
+    expect(group?.supplier?.name).toBe('Emirates Poultry')
+    // AED 18 for 10 kg against AED 12 for 5 kg: a third dearer by the kilo.
+    expect(group?.lines[0]?.why).toEqual({
+      suppliers: 2,
+      nextName: 'Dear Foods',
+      nextNameAr: null,
+      nextMorePercent: 33,
+    })
+  })
+
   it('insists on a temperature, and on a reason for warm or refused goods', async () => {
     const receive = (lines: object[], extra: object = {}) =>
       company.owner.call(api.receive, { body: { supplierId: supplier, lines, ...extra } as never })
@@ -98,6 +151,34 @@ describe('receiving', () => {
     ])
     await t.drainEvents()
     expect((await stockRow(chicken)).onHandQty).toBe(0)
+  })
+
+  it('keeps a delivery of cold food apart even when the pack carries no date or number', async () => {
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        lines: [
+          line({ temperatureTenthC: 30 }),
+          {
+            ingredientId: cups,
+            packName: 'pc',
+            packQty: 1_000,
+            packs: 5_000,
+            priceFils: 10,
+          },
+        ],
+      },
+    })
+    await t.drainEvents()
+    const detail = await company.owner.call(stockApi.detail, { params: { id: chicken } })
+    expect(detail.batches).toMatchObject([{ code: expect.stringMatching(/^D\d+-1$/), expiresOn: null }])
+    // Cups cannot spoil, so nothing is kept apart for them.
+    expect((await company.owner.call(stockApi.detail, { params: { id: cups } })).batches).toEqual([])
+    const { ingredients } = await company.owner.call(api.ingredients)
+    expect(ingredients.map((i) => [i.name, i.traceable])).toEqual([
+      ['Chicken', true],
+      ['Plastic cup', false],
+    ])
   })
 
   it('puts goods into stock with their batch and moves the order along', async () => {

@@ -7,7 +7,7 @@ import {
   type StockImportRow,
   type StockRow,
 } from '@mubinflow/contracts'
-import { addDays, baseUnitOf, costOf, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
+import { addDays, baseUnitOf, costOf, localDate, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -17,6 +17,7 @@ import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { mergedInto } from './merged.ts'
 import { announceLow, defaultPlace, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
 
@@ -107,7 +108,9 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
 
 /** What the branch has of each ingredient, with level, cost and anything that needs attention. */
 export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<StockRow[]> {
-  const ingredients = await ingredientIndex(ctx, ids)
+  // A joined ingredient lives on under its keeper. It is listed only when somebody asks for it by name.
+  const joined = ids ? new Map<string, string>() : await mergedInto(ctx)
+  const ingredients = (await ingredientIndex(ctx, ids)).filter((i) => !joined.has(i.id))
   if (ingredients.length === 0) return []
   const levels = await ctx.tx
     .selectFrom('stock.level as l')
@@ -180,6 +183,33 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
     const unit = book.unit(ingredientId)
     return sum + (unit.missing.length === 0 ? microToFils(costOf(Number(qty), unit.cost)) : 0)
   }, 0)
+}
+
+const NAMED = 5
+
+/**
+ * Once each morning, when there is still time to order: one message for the branch with everything under its level.
+ * Names the ones that have run out first, then the ones furthest under.
+ */
+export async function alertLow(ctx: Ctx): Promise<void> {
+  const low = (await stockList(ctx)).filter((s) => s.status === 'active' && s.low)
+  if (low.length === 0) return
+  const left = (s: StockRow) => Math.max(0, s.onHandQty - s.blockedQty) / (s.reorderQty || 1)
+  low.sort((a, b) => left(a) - left(b) || a.name.localeCompare(b.name))
+  const more = low.length > NAMED ? ` +${low.length - NAMED}` : ''
+  const first = low.slice(0, NAMED)
+  await ctx.notify({
+    kind: 'stock.low_list',
+    severity: 'warning',
+    params: {
+      count: low.length,
+      names: first.map((s) => s.name).join(', ') + more,
+      namesAr: first.map((s) => s.nameAr ?? s.name).join('، ') + more,
+    },
+    link: '/stock?show=low',
+    permission: 'stock.manage',
+    dedupeKey: `stock.low_list:${ctx.branch}:${localDate(ctx.now)}`,
+  })
 }
 
 /** Menu items whose own recipe leads to this ingredient. */
@@ -314,7 +344,7 @@ export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<
     })
     .onConflict((c) => c.columns(['branchId', 'ingredientId']).doUpdateSet(values))
     .execute()
-  // Raising the level above what is there is a crossing too: the owner should hear about it now.
+  // Raising the level above what is there is a crossing too.
   const { qty: now } = await usable(ctx, ingredientId, await blockedStock(ctx))
   const was = old?.reorderQty ?? null
   if (input.reorderQty !== null && now < input.reorderQty && (was === null || now >= was)) {

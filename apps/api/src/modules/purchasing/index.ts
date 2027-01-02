@@ -1,13 +1,21 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { onSupplierPaid } from './application/bills.ts'
-import { alertLicences } from './application/suppliers.ts'
+import { readWaitingBills } from './application/drafts.ts'
+import { startOrderEmails } from './application/sending.ts'
+import { alertLicences, onIngredientsJoined } from './application/suppliers.ts'
 import { purchasingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from purchasing. */
+export { readWaitingBills } from './application/drafts.ts'
+export { deliverOrderEmails } from './application/sending.ts'
 export const purchasingModule: AppModule = {
   name: 'purchasing',
   routes: purchasingRoutes,
-  handlers: [on('ledger.supplier_paid', 'purchasing.mark_paid', (ctx, event) => onSupplierPaid(ctx, event))],
+  handlers: [
+    on('stock.ingredients_joined', 'purchasing.follow_join', (ctx, event) => onIngredientsJoined(ctx, event)),
+    on('ledger.supplier_paid', 'purchasing.mark_paid', (ctx, event) => onSupplierPaid(ctx, event)),
+  ],
   // Also on a venue server, so it warns when the line is down. The shared key makes the two warnings one in the cloud.
+  start: async (services) => startOrderEmails(services, readWaitingBills),
   schedules: [{ name: 'purchasing.licences', every: { day: '07:00' }, each: 'server', run: alertLicences }],
 }

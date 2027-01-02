@@ -13,6 +13,7 @@ import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { writeUpTheWeek } from './reports.ts'
 import { StoreRoom } from './storeroom.ts'
+import { buyingToday } from './supply.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
@@ -69,6 +70,7 @@ export async function seedDemo(
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await buyingToday(venue, today)
     await venue.settle()
     await writeUpTheWeek(venue, today)
     await holdTonight(venue, now)

@@ -6,6 +6,7 @@ import {
   guestsApi,
   identityApi,
   paymentsApi,
+  purchasingApi,
   reservationsApi,
   stockApi,
 } from '@mubinflow/contracts'
@@ -68,6 +69,13 @@ it('leaves no job or event undone', async () => {
       (select count(*)::int from platform.job_run where status <> 'done') as jobs; commit`)
     .then((r) => (r as unknown as { rows: { events: number; jobs: number }[] }[])[2] ?? { rows: [] })
   expect(rows).toEqual([{ events: 0, jobs: 0 }])
+})
+
+it('shows an order its supplier confirmed and a bill waiting to be checked', async () => {
+  const huda = await owner()
+  const orders = await huda.call(purchasingApi.orders)
+  expect(orders.some((o) => o.sends.some((send) => send.confirmedAt !== null))).toBe(true)
+  expect(await huda.call(purchasingApi.billDrafts)).toMatchObject([{ status: 'ready', number: 'PB-9001' }])
 })
 
 it('keeps its store room and its safety book in order', async () => {

@@ -1,11 +1,12 @@
 import type { MovementKind } from '@mubinflow/contracts'
-import { businessDay, costOf, readableQty, type UnitCostMicro } from '@mubinflow/core'
+import { businessDay, costOf, type UnitCostMicro } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { mergedInto } from './merged.ts'
 
 export interface Move {
   ingredientId: string
@@ -89,7 +90,13 @@ const USES: ReadonlySet<MovementKind> = new Set(['sale', 'staff_meal', 'producti
 
 /** The one way stock changes: writes movements, then raises the alerts for levels that were crossed. */
 export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void> {
-  const real = moves.filter((m) => m.qty !== 0)
+  // Something still coming in or going out under a joined name belongs to the ingredient that stayed.
+  const merged = await mergedInto(ctx)
+  const real = moves
+    .filter((m) => m.qty !== 0)
+    .map((m) =>
+      m.kind === 'join' ? m : { ...m, ingredientId: merged.get(m.ingredientId) ?? m.ingredientId },
+    )
   if (real.length === 0) return
   const branchId = ctx.branch
   await lockStock(
@@ -217,28 +224,12 @@ export async function alertCrossings(
   }
 }
 
+/** Other modules hear of it at once. People get one message for the whole branch in the morning (`alertLow`). */
 export async function announceLow(ctx: Ctx, ingredientId: string, now: number, reorderQty: number) {
   const ingredient = await ctx.tx
     .selectFrom('stock.ingredient')
-    .select(['name', 'nameAr', 'baseUnit'])
+    .select('name')
     .where('id', '=', ingredientId)
     .executeTakeFirstOrThrow()
   await ctx.emit('stock.low', { ingredientId, name: ingredient.name, onHandQty: now, reorderQty })
-  const text = (qty: number) => {
-    const { value, unit } = readableQty(qty, ingredient.baseUnit as 'g' | 'ml' | 'pc')
-    return `${Math.round(value * 1_000) / 1_000} ${unit === 'pc' ? '×' : unit}`
-  }
-  await ctx.notify({
-    kind: 'stock.low',
-    severity: 'warning',
-    params: {
-      name: ingredient.name,
-      nameAr: ingredient.nameAr ?? ingredient.name,
-      onHand: text(now),
-      level: text(reorderQty),
-    },
-    link: `/stock?item=${ingredientId}`,
-    permission: 'stock.manage',
-    dedupeKey: `stock.low:${ctx.branch}:${ingredientId}:${ctx.now.toISOString()}`,
-  })
 }

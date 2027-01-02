@@ -6,6 +6,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { needsBatch, ownBatchCode } from '../domain/batches.ts'
 import { listOrders } from './orders.ts'
 import { getSupplier } from './suppliers.ts'
 
@@ -47,6 +48,11 @@ export async function receive(
         name: ingredient.name,
       })
     if (line.refusedPacks > 0 && !line.refuseReason) throw invalid('refuse_reason', 'Say why it was refused')
+    if (line.packs > 0 && line.expiresOn && line.expiresOn < day && !input.note) {
+      throw invalid('already_expired', `${ingredient.name} is past its date. Refuse it, or write why`, {
+        name: ingredient.name,
+      })
+    }
     if (options.checkTemperature && line.packs > 0 && ingredient.storage !== 'ambient') {
       if (line.temperatureTenthC === null || line.temperatureTenthC === undefined) {
         throw invalid('temperature_needed', `${ingredient.name}: measure the temperature`, {
@@ -68,6 +74,11 @@ export async function receive(
     }
   })
   const id = ctx.newId()
+  const number = await ctx.nextNumber('purchasing.receipt')
+  for (const [i, line] of lines.entries()) {
+    if (line.packs === 0 || line.batchCode || line.expiresOn || !needsBatch(line.ingredient)) continue
+    line.batchCode = ownBatchCode(number, i)
+  }
   const valueFils = lines.reduce((s, l) => s + l.valueFils, 0)
   await ctx.tx
     .insertInto('purchasing.receipt')
@@ -76,7 +87,7 @@ export async function receive(
       companyId: ctx.companyId,
       createdAt: ctx.now.toISOString(),
       branchId: ctx.branch,
-      number: await ctx.nextNumber('purchasing.receipt'),
+      number,
       supplierId: input.supplierId,
       orderId: input.orderId ?? null,
       reference: input.reference ?? null,
