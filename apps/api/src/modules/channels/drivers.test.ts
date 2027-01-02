@@ -124,8 +124,8 @@ it('warns about papers that ran out or soon will, once', async () => {
     ctx.tx
       .selectFrom('platform.notification')
       .select('kind')
-      .where('kind', 'like', 'channels.document%')
+      .where('kind', 'like', 'channels.%_expir%')
       .execute(),
   )
-  expect(notices).toEqual([{ kind: 'channels.document_expired' }])
+  expect(notices).toEqual([{ kind: 'channels.licence_expired' }])
 })

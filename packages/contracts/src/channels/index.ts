@@ -438,6 +438,7 @@ export type Tracking = z.infer<typeof Tracking>
 const branch = { scope: 'branch' } as const
 const work = { ...branch, access: 'channels.work_orders' } as const
 const manage = { ...branch, access: 'channels.manage' } as const
+const view = { ...branch, access: 'channels.view' } as const
 const money = { access: 'channels.money', only: 'cloud' } as const
 const OrderResult = z.object({ order: AppOrder })
 
@@ -446,8 +447,7 @@ export const channelsApi = {
     method: 'GET',
     path: '/channels/apps',
     summary: 'The delivery apps of this branch',
-    ...branch,
-    access: 'channels.work_orders',
+    ...view,
     response: z.object({
       apps: z.array(DeliveryAppAccount),
       kinds: z.array(AppKind),
@@ -485,7 +485,7 @@ export const channelsApi = {
     method: 'GET',
     path: '/channels/apps/:id/menu',
     summary: 'The menu as it stands on one app',
-    ...work,
+    ...view,
     params: IdParams,
     response: AppMenu,
   }),
@@ -528,7 +528,7 @@ export const channelsApi = {
     method: 'GET',
     path: '/channels/orders',
     summary: 'Orders from delivery apps: waiting, being made, and lately finished',
-    ...work,
+    ...view,
     response: OrderQueue,
   }),
   typeOrder: endpoint({

@@ -36,7 +36,6 @@ const books = async () => {
   const { trialBalance } = await company.owner.call(ledgerApi.statements, {
     query: { from: '2027-01-01', to: '2027-01-31' },
   })
-  if (process.env.SHOW_BOOKS) console.log(trialBalance.map((a) => `${a.name} ${a.debitFils - a.creditFils}`))
   return Object.fromEntries(trialBalance.map((a) => [a.name, a.debitFils - a.creditFils]))
 }
 

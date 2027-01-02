@@ -2,6 +2,11 @@ import type { PermissionDefs } from '../shared/permission.ts'
 
 /** What people can be allowed to do in this module. Names start with "channels.". */
 export const channelsPermissions = {
+  'channels.view': {
+    en: 'See delivery apps and their orders',
+    ar: 'عرض تطبيقات التوصيل وطلباتها',
+    roles: ['manager', 'cashier', 'waiter', 'kitchen', 'host', 'accountant'],
+  },
   'channels.work_orders': {
     en: 'Answer delivery app orders and type them in',
     ar: 'الرد على طلبات تطبيقات التوصيل وإدخالها',

@@ -532,7 +532,7 @@ export async function onOrderCancelled(ctx: Ctx, orderId: string): Promise<void>
     .selectAll()
     .where('orderId', '=', orderId)
     .executeTakeFirst()
-  if (!row || row.state !== 'accepted') return
+  if (row?.state !== 'accepted') return
   const app = await account(ctx, row.appId)
   await change(ctx, row.id, { state: 'cancelled', reason: 'staff', closedAt: ctx.now.toISOString() })
   if (row.source === 'app') await queueReply(ctx, app, 'reject', row.id, { reason: 'other' }, row.ref)

@@ -425,11 +425,11 @@ export async function checkDocuments(ctx: Ctx): Promise<void> {
     ] as const) {
       for (const document of documents) {
         await ctx.notify({
-          kind: `channels.document_${kind}`,
+          kind: `channels.${document}_${kind}`,
           severity: kind === 'expired' ? 'critical' : 'warning',
           branchId: row.branchId,
           permission: 'channels.manage',
-          params: { name: row.name, document, date: expiresOf(row)[document] ?? '' },
+          params: { name: row.name, date: expiresOf(row)[document] ?? '' },
           link: '/drivers',
           dedupeKey: `channels.doc:${row.id}:${document}:${expiresOf(row)[document]}:${kind}`,
         })
