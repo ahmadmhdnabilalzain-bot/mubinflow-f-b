@@ -36,7 +36,10 @@ export interface App {
 
 const systemClock: Clock = { now: () => new Date() }
 
-export async function buildApp(config: Config, options: { clock?: Clock } = {}): Promise<App> {
+export async function buildApp(
+  config: Config,
+  options: { clock?: Clock; prepareStatements?: boolean } = {},
+): Promise<App> {
   const http = Fastify({
     logger:
       config.logLevel === 'silent'
@@ -57,7 +60,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     bodyLimit: 2 * 1024 * 1024,
     genReqId: () => crypto.randomUUID(),
   })
-  const { db, pool } = createDatabase(config.databaseUrl)
+  const { db, pool } = createDatabase(config.databaseUrl, 20, { prepare: options.prepareStatements ?? false })
   const { db: side } = createDatabase(config.databaseUrl, 4)
   const handlers = modules.flatMap((m) => m.handlers ?? [])
   const schedules = modules.flatMap((m) => m.schedules ?? [])

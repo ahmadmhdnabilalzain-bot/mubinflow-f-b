@@ -35,20 +35,20 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16 Purchasing and suppliers | 13 | 7 | 3 | 3 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 5 | 2 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 6 | 6 | 0 | 2 |
-| 7.19 Staff, rota and payroll | 11 | 7 | 2 | 1 | 1 |
+| 7.19 Staff, rota and payroll | 11 | 10 | 1 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 4 | 1 | 0 |
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 117 | 112 | 38 | 31 |
+| **Total** | 298 | 120 | 111 | 37 | 30 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 58 | 48 | 1 | 15 |
-| Should | 148 | 56 | 56 | 21 | 15 |
-| Differentiator | 28 | 3 | 8 | 16 | 1 |
+| Should | 148 | 58 | 55 | 21 | 14 |
+| Differentiator | 28 | 4 | 8 | 15 | 1 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -374,16 +374,16 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.19.1 | M | Staff records, roles, PINs, documents | done | api:people/people.test.ts:60, 103; e2e/people.spec.ts:47, 80; /team/staff, /settings/people | - |
-| 7.19.2 | M | Clock in/out, breaks, late and absence | done | people.test.ts:303, 349; domain/pay.test.ts:249; e2e:80; /clock, /team/attendance | Late and absent statuses are shown but no test asserts them |
+| 7.19.2 | M | Clock in/out, breaks, late and absence | done | people.test.ts (clocking; "late, absent and commission"); domain/pay.test.ts; e2e/people.spec.ts (break and clock-out, venue without internet); /clock, /team/attendance | - |
 | 7.19.3 | S | Rota with labour-cost target, swaps, leave | done | people.test.ts:235, 378; e2e:80, 135; /team/rota | Target line itself untested |
 | 7.19.4 | S | Payroll with WPS file, allowances, deductions, advances, overtime, end of service | done | people.test.ts:406, 519; domain/pay.test.ts; e2e:157; /team/payroll | WPS layout not tried with a bank |
 | 7.19.5 | S | Expiry reminders: visa, labour card, EID, health card, training | done | people.test.ts:214; application/reminders.ts; DOCUMENT_KINDS | - |
-| 7.19.6 | S | Service charge and tips into payroll | done | people.test.ts:549; domain/share.ts; pay.test.ts:334 | Late hours do not change the sharing |
+| 7.19.6 | S | Service charge and tips into payroll | done | people.test.ts ("follows hours until the month is locked"); domain/share.ts | Late hours of a locked month count in the next month's sharing |
 | 7.19.7 | S | Staff app: rota, payslip, leave, announcements, several languages | partly | web:pages/pos/my; e2e:80, 135, 157 | No announcements; Arabic and English only. On claude/people-rest: announcements typed in up to 9 languages, with who read them (announcements.test.ts); screens still Arabic and English |
 | 7.19.8 | S | Staff meal, breakage, uniform deductions within limits | done | domain/pay.test.ts:188; ledger.test.ts:488; web:pages/console/team/payroll/extras.tsx | Limits marked "not in docs/research" (labour.ts) |
-| 7.19.9 | S | Sales and upsell performance, commission | partly | people.test.ts:549; /team/performance; payroll.ts:208 (commission) | No upsell measure; commission has no test |
-| 7.19.10 | S | Training records and digital checklists | being built | people.test.ts:593; e2e:193; /team/tasks; on branch claude/people-rest: /team/training, apps/api/test/staff-to-compliance.test.ts | Not yet joined. No browser test |
-| 7.19.11 | D | Rota suggestion from forecast covers | missing | rota shows expected sales (rota.ts:150) and typed staffing needs | No suggestion; nothing uses covers |
+| 7.19.9 | S | Sales and upsell performance, commission | done | people.test.ts (commission, sales per person); /team/performance (sales per hour, average bill) | - |
+| 7.19.10 | S | Training records and digital checklists | done | apps/api/test/staff-to-compliance.test.ts; e2e/people.spec.ts (training, checklists); /team/training, /team/tasks | - |
+| 7.19.11 | D | Rota suggestion from forecast covers | done | people/suggest.test.ts, domain/suggest.test.ts; e2e/people.spec.ts; /team/rota | Follows guests for waiters and cooks only; other jobs follow typed staffing needs |
 
 ## 7.20 Compliance and food safety hooks
 

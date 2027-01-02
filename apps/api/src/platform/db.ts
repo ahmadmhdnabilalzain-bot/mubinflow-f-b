@@ -16,20 +16,60 @@ pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (v) => new Date(v).toISOSt
 export type Database = Kysely<DB>
 export type Tx = Transaction<DB>
 
-export function createDatabase(url: string, max = 20): { db: Database; pool: pg.Pool } {
+export function createDatabase(
+  url: string,
+  max = 20,
+  options: { prepare?: boolean } = {},
+): { db: Database; pool: pg.Pool } {
   // Waiting for ever would turn a shortage of connections into a server that never answers again.
   const pool = new pg.Pool({ connectionString: url, max, connectionTimeoutMillis: 10_000 })
   // A connection can be cut at any moment, when the database restarts or is restored. The pool throws it away and the
   // query on it fails. Without listeners the error would also stop the whole server.
-  pool.on('connect', (client) =>
-    client.on('error', (error) => process.stderr.write(`Database connection lost: ${error.message}\n`)),
-  )
+  pool.on('connect', (client) => {
+    client.on('error', (error) => process.stderr.write(`Database connection lost: ${error.message}\n`))
+    if (options.prepare) prepareOnce(client)
+  })
   pool.on('error', () => undefined)
   const db = new Kysely<DB>({
     dialect: new PostgresDialect({ pool }),
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true }), new EmptyListsPlugin()],
   })
   return { db, pool }
+}
+
+/** A statement with more values than this is usually a list of varying length, which would be a new one each time. */
+const PREPARED_VALUES = 24
+const PREPARED_STATEMENTS = 600
+const statementNames = new Map<string, string>()
+
+/** The same name for the same text, or none once there are too many to keep. */
+function statementName(text: string): string | undefined {
+  let name = statementNames.get(text)
+  if (!name && statementNames.size < PREPARED_STATEMENTS) {
+    name = `mf_${statementNames.size}`
+    statementNames.set(text, name)
+  }
+  return name
+}
+
+/**
+ * Lets PostgreSQL parse and plan a statement once per connection instead of every time. Only for work that runs the
+ * same few statements very often on a database nobody else is changing, such as making the demo.
+ */
+function prepareOnce(client: pg.PoolClient): void {
+  const query = client.query.bind(client) as (...args: unknown[]) => unknown
+  client.query = ((text: unknown, values: unknown, ...rest: unknown[]) => {
+    if (
+      typeof text === 'string' &&
+      Array.isArray(values) &&
+      values.length > 0 &&
+      values.length <= PREPARED_VALUES
+    ) {
+      const name = statementName(text)
+      if (name) return query({ name, text, values }, ...rest)
+    }
+    return query(text, values, ...rest)
+  }) as typeof client.query
 }
 
 /** Runs work that can only see one company's rows. */
