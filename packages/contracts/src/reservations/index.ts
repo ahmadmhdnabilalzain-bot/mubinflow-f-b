@@ -511,12 +511,12 @@ export type GuestPicture = z.infer<typeof GuestPicture>
 
 /** What a guest sees of their own booking, through their private link. */
 export const GuestBooking = z.object({
+  highChairs: z.int().default(0),
+  needs: z.array(GuestNeed).default([]),
   /** Not confirmed yet: the venue answers by this time. */
   confirmBy: IsoDateTime.nullable().default(null),
   /** The venue could not confirm the request. */
   declined: z.boolean().default(false),
-  highChairs: z.int().default(0),
-  needs: z.array(GuestNeed).default([]),
   /** Money for food paid ahead that is going back, as the payment company has it. */
   refund: z
     .object({ fils: z.int(), state: z.enum(['sending', 'sent', 'problem']), sentAt: IsoDateTime.nullable() })

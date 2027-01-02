@@ -8,6 +8,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { getFloorPlan } from '../../floor/index.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
+import { referenceTaken } from '../../payments/index.ts'
 import { saveEvent } from './catering.ts'
 import { tradingDay } from './venue.ts'
 
@@ -83,8 +84,15 @@ export function askPrivate(ctx: PublicCtx, branchId: string, input: BodyOf<typeo
       .where('phone', '=', phone)
       .where('status', '=', 'inquiry')
       .execute()
-    // Sent twice is asked once.
-    if (before.some((e) => e.id === input.requestKey)) return { ok: true as const }
+    // Sent twice is asked once. What the team has since made of it is not the sender's to write over.
+    const sent = await c.tx
+      .selectFrom('segments.event')
+      .select('id')
+      .where('id', '=', input.requestKey)
+      .executeTakeFirst()
+    if (sent) return { ok: true as const }
+    // The key becomes the event's id, and money is found by that: it may not be one already paid under.
+    if (await referenceTaken(c, input.requestKey)) throw conflict('request_used', 'Send your request again')
     if (before.length >= MOST_UNANSWERED) {
       throw conflict('too_many_requests', 'We already have your requests and will call you')
     }

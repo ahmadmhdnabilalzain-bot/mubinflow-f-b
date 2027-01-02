@@ -100,6 +100,19 @@ export interface Comparison {
   paidUp: string[]
 }
 
+/** A row that says again exactly what an earlier one said about a sale: the order is listed twice. */
+const sale = (row: Row) => row.netFils > 0 || row.commissionFils > 0
+const signature = (row: Row) =>
+  [
+    row.netFils,
+    row.grossFils,
+    row.commissionFils,
+    row.commissionVatFils,
+    row.promotionFils,
+    row.refundFils,
+    row.otherFeesFils,
+  ].join('|')
+
 /** The delivery app's VAT on its commission, at the rate of the order's day. */
 const vatOn = (fils: Fils, day: string) => applyRate(fils, vatRateOn(day))
 
@@ -166,9 +179,24 @@ export function compare(
   const paidUp: string[] = []
   // An app may split one order over several rows, such as the sale and a later charge.
   const merged = new Map<string, Row>()
+  const said = new Set<string>()
   for (const [i, row] of rows.entries()) {
     const order = byRef.get(row.ref)
     const key = order ? order.id : row.ref || `row ${i}`
+    // Listed twice: counted once, and shown to whoever reads the statement.
+    if (sale(row) && said.has(`${key}|${signature(row)}`)) {
+      findings.push({
+        kind: 'listed_twice',
+        ref: order?.code ?? (row.ref || null),
+        orderId: order?.id ?? null,
+        day: order?.day ?? null,
+        expectedFils: row.netFils,
+        actualFils: row.netFils * 2,
+        claimFils: 0,
+      })
+      continue
+    }
+    said.add(`${key}|${signature(row)}`)
     const before = merged.get(key)
     if (!before) merged.set(key, { ...row })
     else {
@@ -190,8 +218,15 @@ export function compare(
   for (const [key, row] of merged) {
     const order = byRef.get(row.ref) ?? byRef.get(key)
     if (!order) {
-      // A charge or a payment for something we do not know. The money moved, so it is booked; it is also questioned.
-      lines.push({ ref: row.ref, orderId: null, netFils: row.netFils, feeFils: 0, feeVatFils: 0 })
+      // A charge or a payment for something we do not know. A charge is booked and claimed back; a payment clears
+      // no sale of ours. Both are questioned.
+      lines.push({
+        ref: row.ref,
+        orderId: null,
+        netFils: Math.min(0, row.netFils),
+        feeFils: 0,
+        feeVatFils: 0,
+      })
       findings.push({
         kind: 'not_ours',
         ref: row.ref || null,
@@ -207,12 +242,19 @@ export function compare(
     if (order.settledFils !== 0) {
       const owed = order.totalFils - order.settledFils
       if (owed > TOLERANCE_FILS && row.netFils > 0 && row.commissionFils === 0) {
-        lines.push({ ref: order.code, orderId: order.id, netFils: row.netFils, feeFils: 0, feeVatFils: 0 })
+        const netFils = Math.min(row.netFils, owed)
+        lines.push({ ref: order.code, orderId: order.id, netFils, feeFils: 0, feeVatFils: 0 })
         if (row.netFils >= owed - TOLERANCE_FILS) paidUp.push(order.id)
         continue
       }
-      // Already settled: whatever this row moves is booked as money and questioned.
-      lines.push({ ref: order.code, orderId: order.id, netFils: row.netFils, feeFils: 0, feeVatFils: 0 })
+      // Already settled: money paid again does not clear the order again. What is taken back is owed to us.
+      lines.push({
+        ref: order.code,
+        orderId: order.id,
+        netFils: Math.min(0, row.netFils),
+        feeFils: 0,
+        feeVatFils: 0,
+      })
       findings.push({
         kind: 'paid_twice',
         ref: order.code,

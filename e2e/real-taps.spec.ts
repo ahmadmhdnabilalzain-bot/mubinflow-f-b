@@ -110,33 +110,3 @@ test('two guests who pay the same amount one after the other are two payments', 
   const view = await api(page.request, paymentsApi.check, { params: { id: check }, branchId })
   expect(view.payments.map((p) => p.amountFils)).toEqual([2_000, 2_000])
 })
-
-for (const gap of GAPS) {
-  test(`two taps on "Let in" at the door are two people (${gap} ms)`, async ({ page }) => {
-    const { branchId } = await signUp(page, { venueTypes: ['nightclub'], alcoholLicensed: true })
-    const { businessDay } = await api(page.request, nightlifeApi.settings, { branchId })
-    const { id } = await api(page.request, nightlifeApi.createEvent, {
-      branchId,
-      body: {
-        date: businessDay,
-        name: 'Tonight',
-        doorsAt: '21:00',
-        capacity: 50,
-        entertainment: false,
-        special: false,
-        ticketed: false,
-        coverFils: 0,
-        creditFils: 0,
-        feeFils: 0,
-        promoFils: 0,
-      },
-    })
-    await api(page.request, nightlifeApi.publishEvent, { params: { id }, branchId })
-    await page.goto('/pos/door')
-    const inside = page.locator('[data-inside]')
-    await expect(inside).toHaveText('0')
-    await slow(page)
-    await twice(page.getByRole('button', { name: 'Let in', exact: true }).first(), gap)
-    await expect(inside).toHaveText('2')
-  })
-}

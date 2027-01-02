@@ -851,6 +851,8 @@
   "errors.date_in_future": "The date cannot be in the future.",
   "errors.unknown_person": "Choose a person who works here.",
   "partners.ahead": "Taken beyond their share",
+  "profit.group_cash": "Cash short in the drawers",
+  "profit.group_cash_over": "Cash over in the drawers",
   "cash.kind_renewals": "Licences, visas, permits and flight tickets",
   "cash.renewals": "Renewals in these 13 weeks",
   "cash.renewals_intro": "What has a cost is taken out of the week it falls in. Enter the cost where it is missing.",

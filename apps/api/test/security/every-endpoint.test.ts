@@ -347,6 +347,13 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   'the use case checks the branch of the person or record': [
     'POST /operator/rules-for-me/:id/read',
     'POST /insights/cameras/open',
+    // Each checks the right in the branch of the entry, or in all branches for one that is for all.
+    'PUT /insights/changes/:id',
+    'DELETE /insights/changes/:id',
+    'PUT /insights/town/:id',
+    'DELETE /insights/town/:id',
+    'PUT /insights/neighbours/:id',
+    'DELETE /insights/neighbours/:id',
     'POST /guests/feedback/:id/charge',
     'POST /guests/feedback/:id/draft',
     'POST /guests/feedback/:id/reply',

@@ -51,6 +51,23 @@ async function venue() {
 }
 
 describe('a private event asked for online', () => {
+  it('is not rewritten by sending it again once the team has it', async () => {
+    const v = await venue()
+    const requestKey = id()
+    await v.ask({ requestKey })
+    await v.owner.call(privateEventsApi.addQuote, {
+      params: { id: requestKey },
+      body: {
+        id: id(),
+        guests: 40,
+        depositBp: 5_000,
+        lines: [{ id: id(), kind: 'per_head', name: 'Dinner', unitFils: 10_000 }],
+      },
+    })
+    await v.ask({ requestKey, guests: 200, name: 'Other', email: 'other@example.com', phone: '0509999999' })
+    expect(await v.events()).toMatchObject([{ status: 'quoted', guests: 40, clientName: 'Maha' }])
+  })
+
   it('arrives as an enquiry once, is quoted, and its deposit paid online is invoiced', async () => {
     const v = await venue()
     const [terrace] = (await v.owner.call(floorApi.getPlan)).areas

@@ -1,4 +1,5 @@
 {
+  "errors.treat_changed": "غيّرتم اختياركم. أرسلوه مرة أخرى.",
   "errors.card_on_hold": "هذه البطاقة موقوفة: شركة البطاقات تسترد مبلغها",
   "errors.not_that_much_here": "لم يستلم هذا الفرع هذا المبلغ لهذا الحساب. أعده في الفرع الذي استلمه.",
   "errors.use_room_charge": "استخدم «التحميل على الغرفة» ليصل القيد إلى الفندق.",
@@ -852,5 +853,26 @@
   "deposit.use_other_title": "استخدام عربون طرف آخر؟",
   "deposit.use_other": "استُلم هذا العربون من {name} وليس لهذه الفاتورة. استخدمه هنا فقط إذا كان صاحبه يدفع هذه الفاتورة.",
   "deposit.use_it": "استخدم عربونه",
-  "deposit.none_found": "لا يوجد عربون بهذا الاسم"
+  "deposit.none_found": "لا يوجد عربون بهذا الاسم",
+  "pay.line_down": "الاتصال منقطع، وقد يكون هذا الرصيد قديماً. إلى أن يعود، لا تدفع البطاقة الواحدة أكثر من {amount}.",
+  "till_settings.offline_card": "أقصى ما تدفعه البطاقة أثناء الانقطاع",
+  "till_settings.offline_card_hint": "بطاقات الهدايا ورصيد المتجر على خادم الفرع دون إنترنت. صفر يعني لا شيء.",
+  "errors.offline_card_limit": "الاتصال منقطع: لا يمكن لهذه البطاقة دفع هذا المبلغ إلى أن يعود.",
+  "shift.unpaid": "حسابات لم تُدفع بعد",
+  "shift.unpaid_seen": "اطّلعت عليها",
+  "errors.cannot_take_over": "هذا الشخص لا يستلم أموالاً في هذا الفرع.",
+  "deposit.set_aside": "عدم خصم العربون",
+  "deposit.set_aside_title": "ما مصير العربون {amount}؟",
+  "deposit.keep": "يُحتفظ به لزيارة قادمة",
+  "deposit.give_now": "يُرد إلى الضيف",
+  "deposit.reason": "ما السبب؟",
+  "deposit.kept_note": "العربون محفوظ لوقت لاحق، وتجده في الصندوق › العرابين.",
+  "deposit.give_note": "المبلغ الواجب رده: {amount}",
+  "deposit.over": "يزيد العربون على هذه الفاتورة بمبلغ {amount}. ما مصيره؟",
+  "deposit.give_this_back": "يجب رده",
+  "deposit.comes_off": "يُخصم تلقائياً عند دفع الباقي",
+  "errors.deposit_unanswered": "حدّد أولاً مصير العربون المحتجز لهذا الطلب.",
+  "errors.deposit_covers_bill": "العربون يغطي هذه الفاتورة بالكامل.",
+  "audit.deposit_answered": "تحديد مصير عربون",
+  "deposit.what_happens": "ما مصيره؟"
 }

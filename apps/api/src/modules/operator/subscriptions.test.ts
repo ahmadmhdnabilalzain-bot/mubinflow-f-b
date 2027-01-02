@@ -2,6 +2,7 @@ import {
   customersApi,
   identityApi,
   orderingApi,
+  peopleApi,
   purchasingApi,
   reservationsApi,
   stockApi,
@@ -164,6 +165,25 @@ describe('plans', () => {
     await expect(
       t.anonymous().call(reservationsApi.venue, { params: { branchId: company.branchId } }),
     ).rejects.toMatchObject({ code: 'not_in_plan' })
+    // A page that names no branch in its address follows the plan too.
+    const opening = crypto.randomUUID()
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .insertInto('people.opening')
+        .values({
+          id: opening,
+          companyId: ctx.companyId,
+          branchId: company.branchId,
+          title: 'Waiter',
+          job: 'waiter',
+          about: '',
+          open: true,
+        })
+        .execute(),
+    )
+    await expect(t.anonymous().call(peopleApi.jobPage, { params: { id: opening } })).rejects.toMatchObject({
+      code: 'not_in_plan',
+    })
     // Selling, and what the law asks, are in every plan.
     await expect(open(company, 'T1')).resolves.toBeDefined()
 

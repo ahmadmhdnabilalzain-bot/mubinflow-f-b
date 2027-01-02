@@ -4,6 +4,7 @@ import { SessionProvider, useSession } from '@/entities/session'
 import { GuidePanel } from '@/features/guides/guide-panel.tsx'
 import { useRestart } from '@/features/identity/use-restart.ts'
 import { Heartbeat } from '@/features/insights/heartbeat'
+import { KeptList } from '@/features/kept/kept-list.tsx'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { useHoldStaffLanguage } from '@/shared/i18n'
 import { AccountBanner } from '@/widgets/account-banner'
@@ -42,6 +43,7 @@ function Screen() {
       <AccountBanner />
       <PausedBanner />
       <PracticeBanner />
+      <KeptList />
       <GuidePanel />
       {has('delivery') && <AppOrdersAlert />}
       <PrintProblems />

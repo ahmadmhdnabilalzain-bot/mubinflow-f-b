@@ -125,6 +125,10 @@ A manager names a prize and the days, on sales without VAT or on portions of cho
 - Estimates are marked. Break even: the sales whose margin covers the whole day's wages and running costs.
 - The one hint: who could stop at the end of their normal day instead of running into extra time until the usual last hour of sales. Salaried time already paid is never called a saving. Nothing is done by itself.
 
+## Energy and water (E67)
+
+`/energy`. A UAE bill is a total for a month and shows no hours, so the page never pretends it does. Read in what a bill says (days, units, amount without VAT), from a supplier bill charged to Utilities in purchasing or typed from the paper. Read the meter when locking up and again when opening: from those pairs (2 to 36 hours apart, last 90 days) it works out what runs while the venue is shut, and gives the rest of the bill to the open hours. Each hour of an average day is shown with the sales of the bill's own days. Without readings the bill is spread evenly and the page says so. Nothing is booked: the money is in the books from the purchasing bill. Reading meters needs `insights.meter` (cashiers and kitchen too, who see no money). Open: smart meters are not connected; district cooling billed by demand is treated like the others.
+
 ## Worth a look (E74)
 
 `application/exceptions.ts` reads what the signals already noted: cancellations after the bill, drawers opened without a sale (`payments.drawer_opened`), three or more discounted bills by one person for one guest, and refunds with no guest. Facts with links, never a judgement; right `insights.review_exceptions`; the person’s side is written beside a fact by whoever has the right. Drawer openings are noted from this change on.

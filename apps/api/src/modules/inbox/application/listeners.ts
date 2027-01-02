@@ -38,8 +38,9 @@ async function note(ctx: Ctx, r: Booking, status: 'booked' | 'arrived' | 'cancel
 }
 
 const MINUTE = 60_000
+const MOVES_TOLD_PER_DAY = 3
 
-async function tell(ctx: Ctx, r: Booking, kind: Kind, dedupeKey: string, expiresAt: Date) {
+async function tell(ctx: Ctx, r: Booking, kind: Kind, dedupeKey: string, expiresAt: Date, perDay?: number) {
   if (!r.phone || expiresAt.getTime() <= ctx.now.getTime()) return
   const link =
     kind === 'booking_cancelled' || kind === 'table_ready' ? '' : await manageLink(ctx, r.reservationId)
@@ -52,6 +53,7 @@ async function tell(ctx: Ctx, r: Booking, kind: Kind, dedupeKey: string, expires
     values: { ...whenFor(r.at, r.language), people: String(r.partySize), link },
     dedupeKey,
     expiresAt,
+    perDay,
   })
 }
 
@@ -119,6 +121,8 @@ export const listeners: EventHandler[] = [
       'booking_changed',
       `changed:${r.reservationId}:${r.at}:${r.partySize}${about}`,
       startsAt(r),
+      // A guest can move a booking as often as they like, and each move would be paid for. Words of the venue go.
+      r.message ? undefined : MOVES_TOLD_PER_DAY,
     )
   }),
   on('reservations.cancelled', 'inbox.tell_cancellation', async (ctx, r, event) => {

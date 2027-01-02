@@ -1,7 +1,7 @@
 import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
-import { billsInDoubt, depositLeftFor, moneyWaiting } from '../../payments/index.ts'
+import { billsInDoubt, depositLeftFor, depositUnansweredFils, moneyWaiting } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { billLines } from './lines-of-check.ts'
@@ -167,6 +167,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     changedAfterBill: row.changedAfterBill,
     idCheckedAge: row.idCheckedAge,
     depositFils,
+    depositUnansweredFils: depositFils > 0 ? await depositUnansweredFils(ctx, orderId) : 0,
     leaveBy: row.leaveBy,
     guestNewsAt: unseenNews(row),
     lines,

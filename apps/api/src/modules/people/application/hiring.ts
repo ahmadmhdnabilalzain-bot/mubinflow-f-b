@@ -2,7 +2,7 @@
  * Hiring, kept light: an opening with a link, a short form, a list, and one press to make somebody staff. What an
  * applicant typed is sealed, never copied to a venue server, and deleted after the company's chosen time.
  */
-import { type BodyOf, type Hiring, type Job, type peopleApi, StaffInput } from '@mubinflow/contracts'
+import { type BodyOf, type Hiring, type Job, peopleApi, StaffInput } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
@@ -176,6 +176,12 @@ async function atOpening<T>(
       .executeTakeFirst(),
   )
   if (!found) throw notFound('Page')
+  // The address names no branch, so the company's plan is asked here.
+  await ctx.services.entitlement?.({
+    endpoint: peopleApi.jobPage,
+    companyId: found.companyId,
+    closingHour: null,
+  })
   const actor = { ...SYSTEM_ACTOR, name: 'Job page' }
   return runAs(ctx.services, { companyId: found.companyId, branchId: found.branchId, actor }, (inside) =>
     work(inside, found),
@@ -199,13 +205,20 @@ export const apply = (ctx: PublicCtx, id: string, input: BodyOf<typeof peopleApi
   atOpening(ctx, id, async (inside) => {
     if (input.website) return { ok: true as const }
     await inside.lock(`people.opening:${id}`)
-    // The same name sent again today replaces what was sent, so a double press is one application.
-    await inside.tx
-      .deleteFrom('people.applicant')
+    // Sent again today with the same name and number it replaces, so a double press is one application. The
+    // number has to match too: a name alone is something anybody can type.
+    const today = await inside.tx
+      .selectFrom('people.applicant')
+      .select(['id', 'sealedPhone'])
       .where('openingId', '=', id)
       .where('name', '=', input.name)
       .where('at', '>', new Date(inside.now.getTime() - 86_400_000).toISOString())
       .execute()
+    const phones = await inside.unseal(today.map((sent) => sent.sealedPhone))
+    for (const [i, sent] of today.entries()) {
+      if (phones[i] !== input.phone) continue
+      await inside.tx.deleteFrom('people.applicant').where('id', '=', sent.id).execute()
+    }
     await inside.tx
       .insertInto('people.applicant')
       .values({

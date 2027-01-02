@@ -1449,6 +1449,22 @@ export interface ComplianceRenewalStep {
   rowNode: string | null
 }
 
+export interface ComplianceReportMark {
+  id: string
+  companyId: string
+  branchId: string | null
+  reportKey: string
+  period: string
+  done: boolean
+  turn: number
+  markedByName: string
+  markedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceSafetyLog {
   id: string
   companyId: string
@@ -1536,6 +1552,7 @@ export interface ComplianceViolation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  assigneeName: string | null
 }
 
 export interface ComplianceVisit {
@@ -1556,6 +1573,7 @@ export interface ComplianceVisit {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reportText: string | null
 }
 
 export interface ComplianceWallCheck {
@@ -3167,6 +3185,22 @@ export interface InsightsDrawerOpen {
   rowNode: string | null
 }
 
+export interface InsightsEnergyBill {
+  id: string
+  companyId: string
+  branchId: string
+  utility: 'electricity' | 'water' | 'gas' | 'cooling'
+  periodFrom: string
+  periodTo: string
+  unitsMilli: number
+  costFils: number
+  purchasingBillId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsIngredientPrice {
   id: string
   companyId: string
@@ -3174,6 +3208,21 @@ export interface InsightsIngredientPrice {
   billId: string
   date: string
   unitPriceMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsMeterReading {
+  id: string
+  companyId: string
+  branchId: string
+  utility: 'electricity' | 'water' | 'gas' | 'cooling'
+  at: string
+  valueMilli: number
+  moment: 'closing' | 'opening'
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4876,6 +4925,30 @@ export interface OrderingFeeRefund {
   rowNode: string | null
 }
 
+export interface OrderingFoundItem {
+  id: string
+  companyId: string
+  branchId: string
+  what: string
+  foundAt: string
+  businessDay: string
+  foundBy: string
+  tableId: string | null
+  place: string | null
+  photoFileId: string | null
+  status: Generated<'kept' | 'returned' | 'disposed'>
+  askedAt: string | null
+  askedBy: string | null
+  askedOrderId: string | null
+  note: string | null
+  closedAt: string | null
+  closedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -5335,6 +5408,22 @@ export interface OrderingWebAddress {
   rowNode: string | null
 }
 
+export interface PaymentsAppMoney {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'payment' | 'refund'
+  at: string
+  businessDay: string
+  amountFils: number
+  appName: string
+  about: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsAttempt {
   id: string
   companyId: string
@@ -5415,6 +5504,23 @@ export interface PaymentsChargeback {
   note: string | null
   fileIds: Generated<string[]>
   recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsDepositAnswer {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  depositId: string
+  useOnBill: boolean
+  choice: 'keep' | 'give_back'
+  reason: string
+  byName: string | null
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7400,6 +7506,7 @@ export interface ReservationsPhoneCode {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  abroad: Generated<boolean>
 }
 
 export interface ReservationsReminder {
@@ -9066,6 +9173,7 @@ export interface DB {
   'compliance.recall': ComplianceRecall
   'compliance.recallAction': ComplianceRecallAction
   'compliance.renewalStep': ComplianceRenewalStep
+  'compliance.reportMark': ComplianceReportMark
   'compliance.safetyLog': ComplianceSafetyLog
   'compliance.sentLine': ComplianceSentLine
   'compliance.sortedWaste': ComplianceSortedWaste
@@ -9168,7 +9276,9 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.drawerOpen': InsightsDrawerOpen
+  'insights.energyBill': InsightsEnergyBill
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.meterReading': InsightsMeterReading
   'insights.neighbourPrice': InsightsNeighbourPrice
   'insights.outage': InsightsOutage
   'insights.priceTrial': InsightsPriceTrial
@@ -9273,6 +9383,7 @@ export interface DB {
   'ordering.fairPayment': OrderingFairPayment
   'ordering.fairSplit': OrderingFairSplit
   'ordering.feeRefund': OrderingFeeRefund
+  'ordering.foundItem': OrderingFoundItem
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
@@ -9296,9 +9407,11 @@ export interface DB {
   'ordering.unsentBasket': OrderingUnsentBasket
   'ordering.visitRating': OrderingVisitRating
   'ordering.webAddress': OrderingWebAddress
+  'payments.appMoney': PaymentsAppMoney
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositAnswer': PaymentsDepositAnswer
   'payments.depositInvoice': PaymentsDepositInvoice
   'payments.depositSlip': PaymentsDepositSlip
   'payments.feeClaim': PaymentsFeeClaim

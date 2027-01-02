@@ -1,4 +1,4 @@
-import { comparisonApi, insightsApi } from '@mubinflow/contracts'
+import { comparisonApi, energyApi, insightsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
@@ -10,6 +10,7 @@ import { agreeToCompare, comparison } from '../application/comparison.ts'
 import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
+import { energyBoard, readMeter, saveEnergyBill } from '../application/energy.ts'
 import { addSide, exceptions } from '../application/exceptions.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
@@ -175,4 +176,7 @@ export function insightsRoutes(implement: Implement): void {
     return ok
   })
   implement(insightsApi.rebuild, (ctx, { body }) => rebuild(ctx, body))
+  implement(energyApi.board, (ctx) => energyBoard(ctx))
+  implement(energyApi.saveBill, (ctx, { params, body }) => saveEnergyBill(ctx, params.id, body))
+  implement(energyApi.readMeter, (ctx, { params, body }) => readMeter(ctx, params.id, body))
 }

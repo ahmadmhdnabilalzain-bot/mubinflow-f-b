@@ -52,6 +52,8 @@ import {
   saveRating,
 } from '../application/records-book.ts'
 import { saveRenewalCost } from '../application/renewals.ts'
+import { readReport, reportReading } from '../application/report-reading.ts'
+import { markReport, reportShelf } from '../application/report-shelf.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
 import { addSortedWaste, sortedWaste } from '../application/sorting.ts'
 import {
@@ -62,7 +64,7 @@ import {
   recallAction,
   traceDay,
 } from '../application/trace.ts'
-import { addVisit, closeViolation, listVisits } from '../application/visits.ts'
+import { addVisit, closeViolation, listVisits, planViolation } from '../application/visits.ts'
 import { addToWall, checkWall, needOnWall, wall } from '../application/wall.ts'
 
 const ok = { ok: true as const }
@@ -144,7 +146,12 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.sortedWaste, (ctx, { query }) => sortedWaste(ctx, query))
   implement(complianceApi.addSortedWaste, (ctx, { body }) => addSortedWaste(ctx, body))
   implement(complianceApi.alcoholReport, (ctx, { query }) => alcoholReport(ctx, query))
-  implement(complianceApi.visits, (ctx) => listVisits(ctx))
+  implement(complianceApi.visits, (ctx, { query }) => listVisits(ctx, query))
+  implement(complianceApi.reportShelf, (ctx) => reportShelf(ctx))
+  implement(complianceApi.markReport, (ctx, { params, body }) => markReport(ctx, params.key, body))
+  implement(complianceApi.planViolation, (ctx, { params, body }) => planViolation(ctx, params.id, body))
+  implement(complianceApi.readReport, (ctx, { body }) => readReport(ctx, body.fileId))
+  implement(complianceApi.reportReading, (ctx, { params }) => reportReading(ctx, params.id))
   implement(complianceApi.addVisit, (ctx, { body }) => addVisit(ctx, body))
   implement(complianceApi.closeViolation, (ctx, { params, body }) => closeViolation(ctx, params.id, body))
   implement(complianceApi.inspection, (ctx, { query }) => inspection(ctx, query))

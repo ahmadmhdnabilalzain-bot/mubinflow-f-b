@@ -34,6 +34,7 @@ export { setUpCompliance, storedAnswers } from './application/setup.ts'
 export { type Attention, complianceStatus, eventPermitNumbers, eventReadiness } from './application/status.ts'
 export { blockedStock } from './application/trace.ts'
 export { vehiclePermitCheck } from './application/vehicles.ts'
+export { openRemarks } from './application/visits.ts'
 
 export const complianceModule: AppModule = {
   name: 'compliance',

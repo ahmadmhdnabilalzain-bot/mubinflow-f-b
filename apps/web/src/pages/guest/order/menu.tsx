@@ -344,7 +344,10 @@ function Dish({
           ))}
           {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
           <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
-            <span className="font-semibold num">{priceWords(x, item, price)}</span>
+            {/* The sizes above say the prices. With an offer the line stays, to show what it was. */}
+            {(!listsSizes(item) || item.usualPriceFils !== null) && (
+              <span className="font-semibold num">{priceWords(x, item, price)}</span>
+            )}
             {item.priced !== false && item.soldBy !== 'weight' && approx(item.priceFils) && (
               <bdi className="text-sm text-ink-soft num">{approx(item.priceFils)}</bdi>
             )}
@@ -465,11 +468,16 @@ function priceWords(x: ReturnType<typeof useText>, item: GuestItem, price: (fils
     : x.t('per_kg', { price: price(item.priceFils) })
 }
 
+const listsSizes = (item: GuestItem): boolean =>
+  (item.groups.find((g) => g.kind === 'size')?.options.length ?? 0) > 1 &&
+  item.priced !== false &&
+  item.soldBy !== 'weight'
+
 /** Every size with what it costs, side by side: half and full, glass and bottle, alone and as a meal. */
 function Sizes({ item, price }: { item: GuestItem; price: (fils: number) => string }) {
   const x = useText()
   const size = item.groups.find((g) => g.kind === 'size')
-  if (!size || size.options.length < 2 || item.priced === false || item.soldBy === 'weight') return null
+  if (!size || !listsSizes(item)) return null
   return (
     <span className="flex flex-wrap gap-x-3 text-sm">
       {size.options.map((o) => (
