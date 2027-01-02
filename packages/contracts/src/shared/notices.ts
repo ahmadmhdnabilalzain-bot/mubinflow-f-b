@@ -59,6 +59,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   },
   'stock.low': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
   'stock.low_several': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
+  'stock.cold_risk': {
+    permission: 'stock.view_cost',
+    en: 'Stock in a fridge that is too warm',
+    ar: 'مخزون في ثلاجة حرارتها مرتفعة',
+  },
   'stock.low_list': { permission: 'stock.manage', en: 'What to order this morning', ar: 'قائمة الطلب صباحاً' },
   'stock.expiring': {
     permission: 'stock.manage',

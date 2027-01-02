@@ -821,6 +821,43 @@ test('an offer on the order reaches the bill, and so does a coupon', async ({ pa
   expect(order.totals.discountFils).toBe(price + Math.round(price / 10))
 })
 
+test('a slow answer to one split does not take away the next one being chosen', async ({ page }) => {
+  const company = await signUp(page)
+  const { menu, tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await page.route(`**/orders/${opened.id}/split`, async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  const answered = page.waitForResponse((r) => r.url().endsWith('/split'))
+  await dialog.getByRole('button', { name: 'By percent', exact: true }).click()
+  await dialog.getByLabel('Person 1 pays, %').fill('50')
+  await dialog.getByRole('button', { name: 'Split', exact: true }).click()
+  await dialog.getByRole('button', { name: 'By item', exact: true }).click()
+  answer()
+  await answered
+  // The two new bills show that the answer has arrived.
+  await expect(dialog.getByRole('button', { name: 'One bill again', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('group', { name: 'Separate bill 1' })).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`a bill is split by percent, between several people and with a shared dish (${lang})`, async ({
     page,
