@@ -6,6 +6,7 @@ import { couponByCode } from '../../catalog/index.ts'
 import { sayAllergies } from '../application/guest/allergies.ts'
 import { askForOffers, stopOffers } from '../application/guest/app.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
+import { feeRefunds, saveFeeRefund } from '../application/guest/fee-refunds.ts'
 import { kioskBill, kioskCard } from '../application/guest/kiosk.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
@@ -95,6 +96,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.saveSettings, (ctx, { body }) => saveGuestSettings(ctx, body))
   implement(api.getConsumerNotice, consumerNotice)
   implement(api.saveConsumerNotice, (ctx, { body }) => saveConsumerNotice(ctx, body))
+  implement(api.feeRefunds, (ctx) => feeRefunds(ctx))
+  implement(api.saveFeeRefund, (ctx, { params, body }) => saveFeeRefund(ctx, params.id, body))
   implement(api.getShop, shopState)
   implement(api.saveShop, (ctx, { body }) => saveShop(ctx, body))
   implement(api.pauseGuests, (ctx, { body }) => pauseGuests(ctx, body.place, body.paused))

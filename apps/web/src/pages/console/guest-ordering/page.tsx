@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { renderSVG } from 'uqr'
 import { useSession } from '@/entities/session'
 import { CardWarning } from '@/features/ordering/card-warning.tsx'
+import { FeeRefunds } from '@/features/ordering/fee-refunds.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -52,6 +53,7 @@ export default function GuestOrderingPage() {
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
         <QueryView query={notice}>{(data) => <Notice current={data} />}</QueryView>
+        <FeeRefunds />
         <OwnAddress />
         <Card title={t('guests.kiosk')}>
           <p>{t('guests.kiosk_how')}</p>

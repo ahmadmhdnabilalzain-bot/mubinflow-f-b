@@ -1,4 +1,5 @@
 export * from './bad-debt.ts'
+export * from './consumer.ts'
 export * from './fees.ts'
 export * from './holidays.ts'
 export * from './labour.ts'

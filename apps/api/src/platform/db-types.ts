@@ -4064,6 +4064,28 @@ export interface OrderingDiscount {
   rowNode: string | null
 }
 
+export interface OrderingFeeRefund {
+  id: string
+  companyId: string
+  branchId: string
+  orderRef: string
+  guestName: string
+  contact: string | null
+  what: string
+  amountFils: number
+  askedOn: string
+  dueOn: string
+  state: 'open' | 'refunded' | 'declined'
+  settledOn: string | null
+  outcome: string | null
+  loggedBy: string
+  loggedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -8097,6 +8119,7 @@ export interface DB {
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
+  'ordering.feeRefund': OrderingFeeRefund
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
