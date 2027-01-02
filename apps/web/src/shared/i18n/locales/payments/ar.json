@@ -831,5 +831,22 @@
   "fair.add": "أضف شخصاً",
   "fair.confirm": "هذه هي الطاولة",
   "fair.who_had": "من شارك في ماذا؟",
-  "errors.tip_refunded": "أُعيد مبلغ هذه الفاتورة، ولا يمكن إضافة إكرامية."
+  "errors.tip_refunded": "أُعيد مبلغ هذه الفاتورة، ولا يمكن إضافة إكرامية.",
+  "report.paid_before": "مدفوع من مبالغ استُلمت سابقاً",
+  "list.total_hint": "المال الذي دخل. لا يُحتسب مرة أخرى استخدام العربون أو بطاقة الهدية أو الرصيد، ولا الفواتير على الحساب.",
+  "deposit.left_over": "بقي {amount} من العربون. أعده إلى الضيف.",
+  "deposit.bill_paid": "الفاتورة مدفوعة: أعد هذا المبلغ",
+  "deposit.to_return_zero": "{count} عرابين يجب ردها",
+  "deposit.to_return_one": "عربون واحد يجب رده",
+  "deposit.to_return_two": "عربونان يجب ردهما",
+  "deposit.to_return_few": "{count} عرابين يجب ردها",
+  "deposit.to_return_many": "{count} عرابين يجب ردها",
+  "deposit.to_return_other": "{count} عرابين يجب ردها",
+  "deposit.booking_of": "حجز {name}، {time}",
+  "deposit.others": "عربون حجز آخر",
+  "deposit.search": "الاسم على العربون",
+  "deposit.use_other_title": "استخدام عربون طرف آخر؟",
+  "deposit.use_other": "استُلم هذا العربون من {name} وليس لهذه الفاتورة. استخدمه هنا فقط إذا كان صاحبه يدفع هذه الفاتورة.",
+  "deposit.use_it": "استخدم عربونه",
+  "deposit.none_found": "لا يوجد عربون بهذا الاسم"
 }
