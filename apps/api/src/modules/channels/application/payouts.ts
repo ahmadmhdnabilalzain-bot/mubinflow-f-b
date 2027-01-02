@@ -277,15 +277,18 @@ export async function readStatement(
       .execute()
   }
   const findings = [...result.findings]
-  if (input.receivedFils !== null && input.receivedFils !== undefined && input.receivedFils !== net) {
+  // What the statement is worth with every order counted once.
+  const counted = result.lines.reduce((s, l) => s + l.netFils, 0)
+  const received = input.receivedFils ?? null
+  if (received !== null && received !== counted && received !== net) {
     findings.push({
       kind: 'bank_differs',
       ref: null,
       orderId: null,
       day: null,
-      expectedFils: net,
-      actualFils: input.receivedFils,
-      claimFils: Math.max(0, net - input.receivedFils),
+      expectedFils: counted,
+      actualFils: received,
+      claimFils: Math.max(0, counted - received),
     })
   }
   for (const f of findings) {
@@ -373,14 +376,16 @@ export async function bookStatement(ctx: Ctx, id: string): Promise<StatementDeta
     .selectAll()
     .where('statementId', '=', id)
     .execute()
-  const net = row.receivedFils === null ? Number(row.netFils) : Number(row.receivedFils)
+  const counted = lines.reduce((s, l) => s + l.netFils, 0)
+  const net = row.receivedFils === null ? counted : Number(row.receivedFils)
   const fee = lines.reduce((s, l) => s + l.feeFils, 0)
   const feeVat = lines.reduce((s, l) => s + l.feeVatFils, 0)
   await ctx.emit('payments.settled', {
     settlementId: id,
     provider: await appName(ctx, row.appId),
     date: row.paidOn,
-    grossFils: net + fee + feeVat,
+    // Only what clears our sales comes off what the app owes. Money above that shows as not adding up.
+    grossFils: Math.min(net, counted) + fee + feeVat,
     feeFils: fee,
     feeVatFils: feeVat,
     netFils: net,

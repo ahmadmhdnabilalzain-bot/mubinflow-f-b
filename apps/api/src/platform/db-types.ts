@@ -5334,6 +5334,22 @@ export interface OrderingWebAddress {
   rowNode: string | null
 }
 
+export interface PaymentsAppMoney {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'payment' | 'refund'
+  at: string
+  businessDay: string
+  amountFils: number
+  appName: string
+  about: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsAttempt {
   id: string
   companyId: string
@@ -9295,6 +9311,7 @@ export interface DB {
   'ordering.unsentBasket': OrderingUnsentBasket
   'ordering.visitRating': OrderingVisitRating
   'ordering.webAddress': OrderingWebAddress
+  'payments.appMoney': PaymentsAppMoney
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback

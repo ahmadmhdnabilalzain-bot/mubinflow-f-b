@@ -17,6 +17,8 @@ const queryClient = new QueryClient({
       retry: (count, error) =>
         !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 3,
     },
+    // Without a connection a button says so at once. Held back until the line returns, it only spins.
+    mutations: { networkMode: 'always' },
   },
 })
 
