@@ -1,8 +1,9 @@
-import { type Feedback, guestsApi } from '@mubinflow/contracts'
-import { Plus, Star } from 'lucide-react'
+import { complaintsApi, type Feedback, guestsApi } from '@mubinflow/contracts'
+import { Plus, Settings2, Star } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { ComplaintFigures, ComplaintLine, ComplaintSettingsDialog } from '@/features/guests/complaint'
 import { GuestSearch } from '@/features/guests/parts'
 import { ReviewAccountPanel } from '@/features/guests/review-account'
 import { ReviewReply } from '@/features/guests/review-reply'
@@ -12,6 +13,7 @@ import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
   Button,
+  CheckboxField,
   Dialog,
   EmptyState,
   ExportButton,
@@ -31,6 +33,7 @@ export default function FeedbackPage() {
   const { can } = useSession()
   const [show, setShow] = useState<'open' | 'all'>('open')
   const [adding, setAdding] = useState(false)
+  const [deadlines, setDeadlines] = useState(false)
   const list = useApi(guestsApi.feedback, { query: { show }, live: ['guests'], keepPrevious: true })
   const content = (
     <QueryView query={list}>
@@ -72,6 +75,15 @@ export default function FeedbackPage() {
               ]}
             />
             <PrintButton />
+            {can('guests.block') && (
+              <Button
+                variant="secondary"
+                icon={<Settings2 className="size-4" aria-hidden />}
+                onClick={() => setDeadlines(true)}
+              >
+                {t('complaint.deadlines')}
+              </Button>
+            )}
           </>
         }
       />
@@ -81,6 +93,7 @@ export default function FeedbackPage() {
           <Stat label={t('feedback.count')} value={list.data.count} />
         </div>
       )}
+      <ComplaintFigures />
       <ReviewAccountPanel />
       <Tabs
         value={show}
@@ -91,6 +104,7 @@ export default function FeedbackPage() {
         ]}
       />
       {adding && <Add onClose={() => setAdding(false)} />}
+      {deadlines && <ComplaintSettingsDialog onClose={() => setDeadlines(false)} />}
     </>
   )
 }
@@ -101,10 +115,12 @@ function One({ feedback }: { feedback: Feedback }) {
   const errorText = useErrorText('guests')
   const [note, setNote] = useState('')
   const [offer, setOffer] = useState<number | null>(null)
+  const [cost, setCost] = useState<number | null>(null)
+  const [askOk, setAskOk] = useState(false)
   const { can } = useSession()
   const [open, setOpen] = useState(false)
   const handle = useAction(guestsApi.handleFeedback, {
-    refreshes: [guestsApi.feedback],
+    refreshes: [guestsApi.feedback, complaintsApi.figures],
     onDone: () => setOpen(false),
   })
   return (
@@ -130,6 +146,7 @@ function One({ feedback }: { feedback: Feedback }) {
           {feedback.comment}
         </p>
       )}
+      <ComplaintLine feedback={feedback} />
       {feedback.offerFils !== null && (
         <p className="text-sm font-medium">
           {t('feedback.offered', { amount: format.money(feedback.offerFils) })}
@@ -159,7 +176,12 @@ function One({ feedback }: { feedback: Feedback }) {
             onClick={() =>
               handle.mutate({
                 params: { id: feedback.id },
-                body: { note, ...(offer ? { offerFils: offer } : {}) },
+                body: {
+                  note,
+                  ...(offer ? { offerFils: offer } : {}),
+                  ...(cost === null ? {} : { costFils: cost }),
+                  ...(askOk ? { askOk } : {}),
+                },
               })
             }
           >
@@ -168,6 +190,17 @@ function One({ feedback }: { feedback: Feedback }) {
         }
       >
         <TextArea label={t('feedback.answer_note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        {feedback.complaint && (
+          <div className="mt-3 grid gap-1">
+            <MoneyField label={t('complaint.other_cost')} value={cost} onChange={setCost} />
+            <p className="text-sm text-ink-soft">{t('complaint.other_cost_note')}</p>
+          </div>
+        )}
+        {feedback.complaint && feedback.canAsk && (
+          <div className="mt-3">
+            <CheckboxField label={t('complaint.ask_ok')} checked={askOk} onChange={setAskOk} />
+          </div>
+        )}
         {feedback.guestId && can('guests.credit') && (
           <div className="mt-3 grid gap-1">
             <MoneyField label={t('feedback.offer')} value={offer} onChange={setOffer} />
