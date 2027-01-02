@@ -74,7 +74,8 @@ export async function summarise(ctx: Ctx, day: string): Promise<void> {
   if (!inserted) return
   await ctx.notify({
     kind: figures.profitFils === null ? 'insights.summary' : 'insights.summary_profit',
-    permission: 'insights.view',
+    // A summary with profit in it goes only to people who may see the books.
+    permission: figures.profitFils === null ? 'insights.view' : 'ledger.view',
     branchId: ctx.branch,
     link: '/reports/summaries',
     dedupeKey: `insights.summary:${ctx.branch}:${day}`,
@@ -102,6 +103,7 @@ export async function summaries(ctx: Ctx, branchIds: string[]): Promise<DaySumma
   return rows.map((r) =>
     Schema.parse({
       ...(r.figures as object),
+      ...(ctx.inBranch(r.branchId).can('ledger.view') ? {} : { profitFils: null }),
       branchId: r.branchId,
       businessDay: r.businessDay,
       createdAt: r.madeAt,

@@ -2,7 +2,7 @@ import type { InsightColumn, InsightQuery, InsightReport, ReportKind } from '@mu
 import { addDays, daysBetween } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import { forbidden } from '../../../platform/errors.ts'
+import { forbidden, invalid } from '../../../platform/errors.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
@@ -502,7 +502,8 @@ const profitChannels: Builder = async (ctx, options) => {
 
 const branches: Builder = async (ctx, { scope, seeCost }) => {
   const names = new Map((await branchesFor(ctx, 'insights.view')).map((b) => [b.id, b]))
-  const withProfit = seeCost && (await runsCompanyWork(ctx))
+  const seesBooks = scope.branchIds.every((id) => ctx.inBranch(id).can('ledger.view'))
+  const withProfit = seeCost && seesBooks && (await runsCompanyWork(ctx))
   const sales = await salesBy(ctx, scope, sql`s.branch_id`)
   const cost = new Map(
     (
@@ -591,6 +592,7 @@ const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
 const LISTS: readonly ReportKind[] = ['voids', 'discounts', 'refunds']
 
 export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): Promise<InsightReport> {
+  if (input.to < input.from) throw invalid('bad_period', 'The period ends before it starts')
   const allowed = await branchesFor(ctx, 'insights.view', input.branchId)
   const seeCost = allowed.every((b) => ctx.inBranch(b.id).can('stock.view_cost'))
   if (NEEDS_COST.includes(kind) && !seeCost) throw forbidden('stock.view_cost')

@@ -3,6 +3,7 @@ import { addDays } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
+import { listBranches } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
 import { lateTickets, openOrders } from '../../ordering/index.ts'
 import { openDrawers } from '../../payments/index.ts'
@@ -34,8 +35,16 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
     allowed.every((b) => ctx.inBranch(b.id).can(permission))
   let profit: OwnerHome['profit'] = null
   if (may('ledger.view') && (await runsCompanyWork(ctx))) {
-    const figures = await profitNowFigures(ctx, { from: day, to: day, ...(branchId ? { branchId } : {}) })
-    profit = { netFils: figures.leftFils, staffEstimated: figures.staffEstimated }
+    // The whole company, with what belongs to no branch, only for somebody who sees every branch.
+    const whole = !branchId && allowed.length === (await listBranches(ctx)).length
+    const figures = []
+    for (const id of whole ? [undefined] : branchIds) {
+      figures.push(await profitNowFigures(ctx, { from: day, to: day, ...(id ? { branchId: id } : {}) }))
+    }
+    profit = {
+      netFils: figures.reduce((sum, f) => sum + f.leftFils, 0),
+      staffEstimated: figures.some((f) => f.staffEstimated),
+    }
   }
 
   const hours = await sql<{ hour: number; today: string; before: string }>`

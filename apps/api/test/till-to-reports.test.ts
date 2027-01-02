@@ -12,7 +12,7 @@ import {
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedTables } from './floor-fixture.ts'
-import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from './harness.ts'
 import { type SeededMenu, seedMenu } from './menu-fixture.ts'
 import { counterOrder, giveTrn } from './payments-fixture.ts'
 
@@ -321,6 +321,51 @@ describe('who may see what', () => {
         query: { from: DAY, to: DAY, branchId: company.branchId },
       }),
     ).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('keeps costs and profit from somebody who may only see sales', async () => {
+    const role = await company.owner.call(identityApi.saveRole, {
+      params: { id: id() },
+      body: { name: 'Floor lead', permissions: ['insights.view'] },
+    })
+    const created = await company.owner.call(identityApi.createUser, {
+      body: {
+        name: 'Lead',
+        email: 'lead@example.com',
+        password: 'correct horse battery',
+        roles: [{ branchId: null, builtinRole: null, roleId: role.id }],
+      },
+    })
+    expect(created.id).toBeTruthy()
+    const login = await t.anonymous().call(identityApi.login, {
+      body: { email: 'lead@example.com', password: 'correct horse battery' },
+    })
+    if (login.next !== 'done') throw new Error('Sign-in did not finish')
+    const lead = new Client(t.app, {
+      token: login.token,
+      branchId: company.branchId,
+      companyId: company.companyId,
+    })
+    const ask = (report: ReportKind) =>
+      lead.call(insightsApi.report, { params: { report }, query: { from: DAY, to: DAY } })
+    await expect(ask('profit_dishes')).rejects.toMatchObject({ status: 403 })
+    const items = await ask('items')
+    expect(items.columns.map((c) => c.key)).not.toContain('profit_after_cost')
+    const branches = await ask('branches')
+    expect(branches.columns.map((c) => c.key)).not.toContain('net_profit')
+    expect(branches.columns.map((c) => c.key)).not.toContain('food_cost')
+    const home = await lead.call(insightsApi.home, { query: {} })
+    expect(home.profit).toBeNull()
+    expect(home.drawers).toBeNull()
+  })
+
+  it('refuses a period that ends before it starts', async () => {
+    await expect(
+      company.owner.call(insightsApi.report, {
+        params: { report: 'days' },
+        query: { from: DAY, to: '2026-01-01' },
+      }),
+    ).rejects.toMatchObject({ code: 'bad_period' })
   })
 
   it('keeps another company out', async () => {
