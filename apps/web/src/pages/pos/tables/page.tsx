@@ -309,6 +309,8 @@ function CustomerDialog({
   const [form, setForm] = useState({ customerName: '', phone: '', address: '', time: '', car: '' })
   const open = useAction(orderingApi.openOrder, {
     refreshes: [orderingApi.board],
+    // A second press before the button greys out must not start a second order.
+    once: true,
     onDone: (order) => navigate(`/pos/order/${order.id}`),
   })
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>

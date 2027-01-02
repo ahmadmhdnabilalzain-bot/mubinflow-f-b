@@ -105,6 +105,7 @@ export {
 export { openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
+export { preOrders } from './application/pre-orders.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { onOrderChanged } from './application/shared.ts'

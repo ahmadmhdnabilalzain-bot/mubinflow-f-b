@@ -43,11 +43,19 @@ export async function sellableMenu(
     brandId?: string | undefined
     areaId?: string | undefined
     guestTags?: readonly string[] | string | undefined
+    /** When the order is wanted, if that is later: menus and offers of that hour apply. */
+    at?: Date | undefined
   },
 ): Promise<SellableMenu> {
   const { tx } = ctx
   const guestTags = typeof input.guestTags === 'string' ? input.guestTags.split(',') : input.guestTags
-  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now, areaId: input.areaId, guestTags }
+  const where = {
+    branchId: ctx.branch,
+    channel: input.channel,
+    at: input.at ?? ctx.now,
+    areaId: input.areaId,
+    guestTags,
+  }
   const menus = (await tx.selectFrom('catalog.menu').selectAll().where('status', '=', 'live').execute())
     .filter((m) => !input.brandId || m.brandId === input.brandId)
     .filter((m) => appliesHere({ ...m, schedule: m.schedule as WeeklySchedule | null }, where))

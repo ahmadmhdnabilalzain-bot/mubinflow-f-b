@@ -155,6 +155,10 @@ export function Cart({
   // What the server compares with, so that a changed price is shown before it is sent.
   const goods = cartTotal(menu, cart) + fulfilment.fee
   const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
+  // A time asked for can have its own price: the server says it, and the next tap agrees to it.
+  const asked = JSON.stringify([cart.map((l) => l.input), fulfilment.value()])
+  const [told, setTold] = useState<{ asked: string; fils: number } | null>(null)
+  const agreed = told?.asked === asked ? told.fils : null
   const payFirst = shop?.payFirst[fulfilment.kind] ?? false
   const charges = notices(state.charges).map(([key, values]) => x.t(key, values))
 
@@ -172,7 +176,7 @@ export function Cart({
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
       ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
-      expectedFils: goods,
+      expectedFils: agreed ?? goods,
       // One yes covers allergies picked from the list and an allergy written in a note.
       ...(allergies.length || (aboutHealth && healthConsent) ? { allergyConsent: true as const } : {}),
       ...(allergies.length ? { allergies: [...allergies] } : {}),
@@ -185,7 +189,11 @@ export function Cart({
       setError(e)
       setBusy(false)
       if ((e as { code?: string }).code === 'already_sent') onPartly()
-      if ((e as { code?: string }).code === 'price_changed') onStale()
+      if ((e as { code?: string }).code === 'price_changed') {
+        const fils = (e as { details?: { fils?: number } }).details?.fils
+        if (fils !== undefined) setTold({ asked, fils })
+        onStale()
+      }
       // The next time with room is put in the box, so that one more tap takes it.
       const full = e as { code?: string; details?: { at?: string } }
       if (full.code === 'slot_full' && full.details?.at)
@@ -201,6 +209,7 @@ export function Cart({
       footer={
         <div className="grid gap-2">
           <Problem>{error ? problemText(x, error) : null}</Problem>
+          {agreed !== null && <p role="status">{x.t('price_for_time', { amount: x.money(agreed) })}</p>}
           {allergy && (
             <Button look="secondary" wide onClick={() => send(true)}>
               {x.t('allergy_send')}

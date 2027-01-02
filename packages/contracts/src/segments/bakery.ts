@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, Name, Ok, OptionalText } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 
 /** Bakery and sweets: sale by weight, orders for a later day and the price at the end of the day. */
 
@@ -11,6 +11,18 @@ export const CakeLine = z.object({
   /** Thousandths of a portion, or grams x 1000 for things sold by weight. */
   qty: z.int(),
   byWeight: z.boolean(),
+  /** Size, flavour and extras, as the menu asks for them. */
+  options: z
+    .array(
+      z.object({
+        optionId: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        qty: z.int(),
+        priceFils: z.int(),
+      }),
+    )
+    .default([]),
 })
 export type CakeLine = z.infer<typeof CakeLine>
 
@@ -42,7 +54,16 @@ export const CakeOrderInput = z.object({
   name: Name,
   phone: OptionalText,
   lines: z
-    .array(z.object({ menuItemId: Id, qty: z.int().min(1).max(100_000_000) }))
+    .array(
+      z.object({
+        menuItemId: Id,
+        qty: z.int().min(1).max(100_000_000),
+        options: z
+          .array(z.object({ optionId: Id, qty: z.int().min(1).max(20) }))
+          .max(30)
+          .default([]),
+      }),
+    )
     .min(1)
     .max(30),
   designNote: z.string().trim().max(1000).nullish(),
@@ -60,9 +81,21 @@ export const ProductionRow = z.object({
   qty: z.int(),
   byWeight: z.boolean(),
   /** One line per order that wants something special. */
-  notes: z.array(z.object({ orderNumber: z.int(), note: z.string() })),
+  notes: z.array(z.object({ orderNumber: z.int(), note: z.string(), online: z.boolean().default(false) })),
 })
 export type ProductionRow = z.infer<typeof ProductionRow>
+
+/** Ordered by a guest by phone or on the web for a later day: the baker makes it too. */
+export const PreOrder = z.object({
+  orderId: Id,
+  number: z.int(),
+  name: z.string().nullable(),
+  phone: z.string().nullable(),
+  dueAt: IsoDateTime,
+  note: z.string().nullable(),
+  lines: z.array(CakeLine),
+})
+export type PreOrder = z.infer<typeof PreOrder>
 
 export const Markdown = z.object({
   on: z.boolean(),
@@ -123,6 +156,14 @@ export const bakeryApi = {
     scope: 'branch',
     query: z.object({ day: IsoDate }),
     response: z.array(ProductionRow),
+  }),
+  online: endpoint({
+    method: 'GET',
+    path: '/segments/bakery/online',
+    summary: 'Orders by phone and web for today and later',
+    access: 'segments.bakery',
+    scope: 'branch',
+    response: z.array(PreOrder),
   }),
   weighAndSell: endpoint({
     method: 'POST',

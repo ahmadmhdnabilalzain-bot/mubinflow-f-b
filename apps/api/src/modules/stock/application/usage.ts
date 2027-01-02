@@ -107,8 +107,11 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
       byWeight: item.soldBy === 'weight',
       options: [],
     })
-    if (!usable) throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
-    parts = fromStock(book, usable)
+    // Unsold bread is still written down where nobody has written a recipe: the count, and no stock to take.
+    if (!usable && input.kind !== 'waste') {
+      throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
+    }
+    parts = usable ? fromStock(book, usable) : new Map()
   }
   await requireInStock(
     ctx,

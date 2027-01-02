@@ -1,6 +1,8 @@
 import { bakeryApi, type CakeOrder, catalogApi, type SellableItem } from '@mubinflow/contracts'
 import { addDays, type Fils, newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
+import { defaultOptions } from '@/features/ordering/basket.ts'
+import { complete, Options } from '@/features/ordering/item-sheet.tsx'
 import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -20,6 +22,8 @@ interface Line {
   menuItemId: string
   /** Pieces, or grams for things sold by weight. */
   amount: number | null
+  /** What the menu asks: a size, a flavour. Null until touched: the menu's own defaults. */
+  options: { optionId: string; qty: number }[] | null
 }
 
 /** Takes an order for a later day, or changes one that is not made yet. */
@@ -37,7 +41,13 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
   const [who, setWho] = useState(start?.name ?? '')
   const [phone, setPhone] = useState(start?.phone ?? '')
   const [lines, setLines] = useState<Line[]>(
-    () => start?.lines.map((l) => ({ key: newId(), menuItemId: l.menuItemId, amount: l.qty / 1_000 })) ?? [],
+    () =>
+      start?.lines.map((l) => ({
+        key: newId(),
+        menuItemId: l.menuItemId,
+        amount: l.qty / 1_000,
+        options: l.options.length ? l.options.map((o) => ({ optionId: o.optionId, qty: o.qty })) : null,
+      })) ?? [],
   )
   const [note, setNote] = useState(start?.designNote ?? '')
   const [photo, setPhoto] = useState(start?.photoFileId ?? null)
@@ -46,6 +56,7 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
   const [method, setMethod] = useState<'cash' | 'card'>('cash')
   const save = useAction(bakeryApi.takeOrder, {
     refreshes: [bakeryApi.orders, bakeryApi.production],
+    once: true,
     onDone: onClose,
   })
 
@@ -61,6 +72,10 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
       setUploading(false)
     }
   }
+  const chosen = (l: Line) => {
+    const item = items.get(l.menuItemId)
+    return l.options ?? (item ? defaultOptions(item) : [])
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     save.mutate(
@@ -71,7 +86,11 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
           dueTime,
           name: who,
           phone,
-          lines: lines.map((l) => ({ menuItemId: l.menuItemId, qty: (l.amount ?? 0) * 1_000 })),
+          lines: lines.map((l) => ({
+            menuItemId: l.menuItemId,
+            qty: (l.amount ?? 0) * 1_000,
+            options: chosen(l),
+          })),
           designNote: note,
           photoFileId: photo,
           deposit: deposit ? { paymentId, method, amountFils: deposit } : null,
@@ -80,7 +99,11 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
       { onError: (e) => toast('error', errorText(e)) },
     )
   }
-  const ready = who.trim() && lines.length > 0 && lines.every((l) => l.amount)
+  const answered = lines.every((l) => {
+    const item = items.get(l.menuItemId)
+    return !item || complete(item, chosen(l))
+  })
+  const ready = who.trim() && lines.length > 0 && lines.every((l) => l.amount) && answered
   return (
     <Dialog open onClose={onClose} title={t(start ? 'bakery.edit_order' : 'bakery.new_order')} kind="panel">
       <form onSubmit={submit} className="grid gap-3">
@@ -111,14 +134,14 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
           label={t('bakery.add_item')}
           value=""
           onChange={(menuItemId) =>
-            menuItemId && setLines((all) => [...all, { key: newId(), menuItemId, amount: 1 }])
+            menuItemId && setLines((all) => [...all, { key: newId(), menuItemId, amount: 1, options: null }])
           }
         />
         {lines.map((l, i) => {
           const item = items.get(l.menuItemId)
           return (
-            <div key={l.key} className="flex items-end gap-2">
-              <div className="flex-1">
+            <div key={l.key} className="flex flex-wrap items-end gap-2">
+              <div className="min-w-48 flex-1">
                 <CountField
                   label={`${item ? name(item) : '…'} (${t(item?.soldBy === 'weight' ? 'bakery.in_grams' : 'bakery.pieces')})`}
                   value={l.amount}
@@ -130,6 +153,17 @@ export function CakeForm({ start, onClose }: { start: CakeOrder | null; onClose:
               <Button variant="quiet" onClick={() => setLines((all) => all.filter((_, j) => j !== i))}>
                 {t('catering.remove_line')}
               </Button>
+              {item && item.groups.length > 0 && (
+                <div className="grid w-full gap-3 rounded-card border border-line p-3">
+                  <Options
+                    item={item}
+                    chosen={chosen(l)}
+                    onChange={(options) =>
+                      setLines((all) => all.map((x, j) => (j === i ? { ...x, options } : x)))
+                    }
+                  />
+                </div>
+              )}
             </div>
           )
         })}

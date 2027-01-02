@@ -58,6 +58,7 @@ export function segmentsRoutes(register: Implement): void {
   implement(bakeryApi.takeOrder, (ctx, { params, body }) => bakery.takeCakeOrder(ctx, params.id, body))
   implement(bakeryApi.setStatus, (ctx, { params, body }) => bakery.setCakeStatus(ctx, params.id, body))
   implement(bakeryApi.collect, (ctx, { params }) => bakery.collect(ctx, params.id))
+  implement(bakeryApi.online, (ctx) => bakery.onlineOrders(ctx))
   implement(bakeryApi.production, (ctx, { query }) => bakery.production(ctx, query.day))
   implement(bakeryApi.weighAndSell, (ctx, { body }) => bakery.weighAndSell(ctx, body))
   implement(bakeryApi.scale, (ctx) => bakery.readScale(ctx))

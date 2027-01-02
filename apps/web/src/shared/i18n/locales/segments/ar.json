@@ -709,5 +709,16 @@
   "errors.requests_closed": "لا نستقبل الطلبات حاليًا.",
   "errors.too_many_requests": "وصلتنا طلباتك وسنتصل بك.",
   "errors.nothing_to_pay": "لا يوجد ما يُدفع الآن.",
-  "audit.private_page_saved": "غيّر استقبال طلبات المناسبات الخاصة"
+  "audit.private_page_saved": "غيّر استقبال طلبات المناسبات الخاصة",
+  "errors.deposit_over_price": "العربون أكبر من قيمة الطلب.",
+  "errors.too_few_options": "اختاروا الحجم أو الإضافة لكل صنف.",
+  "errors.too_many_options": "الإضافات المختارة لأحد الأصناف أكثر من المسموح.",
+  "errors.sold_out": "أحد الأصناف نفد.",
+  "errors.not_sold_here": "أحد الأصناف لا يُباع هنا.",
+  "bakery.call_off_title": "إلغاء الطلب {number}؟",
+  "bakery.call_off_body": "لن يُحضَّر طلب {name}.",
+  "bakery.call_off_owed": "دُفع عربون بقيمة {amount} وهو مستحق لـ{name}. أعيدوه من صفحة العرابين.",
+  "bakery.online": "طلبات الهاتف والإنترنت",
+  "bakery.online_short": "إلكتروني {number}",
+  "notice.deposit_owed": "أُلغي الطلب {number}: مبلغ {amount} مستحق لـ{name}."
 }
