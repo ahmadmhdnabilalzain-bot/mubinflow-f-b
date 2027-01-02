@@ -137,7 +137,12 @@ function History() {
   })
   // Only the newest change of a dish can be undone: anything older has been written over since.
   const latest = new Set([
-    ...new Map((history.data ?? []).toReversed().map((r) => [r.itemId, r.id])).values(),
+    ...new Map(
+      (history.data ?? [])
+        .toReversed()
+        .filter((r) => !r.where && !r.optionName)
+        .map((r) => [r.itemId, r.id]),
+    ).values(),
   ])
   const undo = (r: PriceChangeRow) => {
     if (r.oldFils === null) return
@@ -150,6 +155,9 @@ function History() {
     })
   }
   const name = (r: PriceChangeRow) => (r.optionName ? `${r.itemName}: ${r.optionName}` : r.itemName)
+  const where = useWhere()
+  const who = (r: PriceChangeRow) =>
+    r.source === 'planned' ? t('history.planned_by', { name: r.byName }) : r.byName
   return (
     <QueryView query={history}>
       {(rows) =>
@@ -171,7 +179,8 @@ function History() {
                   { header: t('field.item'), value: name },
                   { header: t('bulk.old'), kind: 'money', value: (r) => r.oldFils },
                   { header: t('bulk.new'), kind: 'money', value: (r) => r.newFils },
-                  { header: t('history.who'), value: (r) => r.byName },
+                  { header: t('history.where'), value: where },
+                  { header: t('history.who'), value: who },
                   { header: t('history.how'), value: (r) => t(`history.source.${r.source}`) },
                 ]}
               />
@@ -188,9 +197,10 @@ function History() {
                   cell: (r) => (
                     <>
                       {name(r)}
+                      <span className="block text-sm text-ink-soft">{where(r)}</span>
                       {/* A narrow screen has no room for these columns, and who changed what still matters. */}
                       <span className="block text-sm text-ink-soft md:hidden">
-                        {r.byName} · {format.dateTime(r.at)}
+                        {who(r)} · {format.dateTime(r.at)}
                       </span>
                     </>
                   ),
@@ -208,14 +218,14 @@ function History() {
                   optional: true,
                   cell: (r) => format.dateTime(r.at),
                 },
-                { key: 'who', header: t('history.who'), optional: true, cell: (r) => r.byName },
+                { key: 'who', header: t('history.who'), optional: true, cell: who },
                 ...(can('catalog.manage_prices')
                   ? [
                       {
                         key: 'undo',
                         header: '',
                         cell: (r: PriceChangeRow) =>
-                          latest.has(r.id) && r.oldFils !== null && !r.optionName ? (
+                          latest.has(r.id) && r.oldFils !== null ? (
                             <Button
                               variant="quiet"
                               busy={putBack.isPending}
@@ -238,4 +248,27 @@ function History() {
       }
     </QueryView>
   )
+}
+
+/** Where a price holds. Empty for the usual price of a dish, which holds wherever nothing else says so. */
+function useWhere() {
+  const t = useT('catalog')
+  const localName = useLocalName()
+  const { me } = useSession()
+  return (r: PriceChangeRow): string => {
+    const at = r.where
+    if (!at) return ''
+    if (at.surcharge) return t('history.in_set')
+    const branch = me.branches.find((b) => b.id === at.branchId)
+    return [
+      at.offer,
+      branch ? localName(branch) : t('history.all_branches'),
+      ...(at.channels ?? []).map((c) => t(`channel.${c}`)),
+      at.areaIds && t('history.some_areas'),
+      at.guestTags?.length ? t('history.groups', { groups: at.guestTags.join(', ') }) : null,
+      at.timed && t('history.timed'),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
 }

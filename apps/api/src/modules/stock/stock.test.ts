@@ -915,3 +915,22 @@ describe('plates on the scale', () => {
     expect(report.dishes).toMatchObject([{ ingredient: 'Beef mince', plates: 10, costFils: 800 }])
   })
 })
+
+describe('waste sent again after its answer was lost', () => {
+  it('is booked once, and says what was recorded', async () => {
+    const owner = w.company.owner
+    const before = (await row(w.company, w.beef)).onHandQty
+    const waste = {
+      sendingKey: crypto.randomUUID(),
+      kind: 'waste' as const,
+      ingredientId: w.beef,
+      qty: 500_000,
+      reason: 'spoiled' as const,
+    }
+    expect((await owner.call(api.recordUsage, { body: waste })).already).toBeUndefined()
+    const again = await owner.call(api.recordUsage, { body: waste })
+    expect(again.already).toMatchObject({ name: 'Beef mince', qty: 500_000, baseUnit: 'g' })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(before - 500_000)
+    expect((await owner.call(api.log)).filter((e) => e.kind === 'waste')).toHaveLength(1)
+  })
+})

@@ -1,11 +1,19 @@
-import { PageSource, type PageStep, type PublicPage, publicPageApi } from '@mubinflow/contracts'
+import {
+  PageSource,
+  type PageStep,
+  type PublicPage,
+  publicPageApi,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { Bike, type LucideIcon, MessageCircle, Phone, ShoppingBag, UtensilsCrossed } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
+import { rememberedBookings } from '@/entities/guest-visit'
 import { GuestShell } from '@/features/reservations/guest-shell'
 import { useApi } from '@/shared/api'
 import { call, fileUrl } from '@/shared/api/client'
 import { useI18n, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { BrandArea, EmptyState, Loading } from '@/shared/ui'
 
 export default function VenuePage() {
@@ -94,6 +102,7 @@ function Venue({ page, onChoose }: { page: PublicPage; onChoose: (step: PageStep
         ))}
         {offered.length === 0 && <EmptyState title={t('guest.nothing')} />}
       </nav>
+      <YourBookings branchId={page.branchId} />
       <div className="mt-4 flex flex-wrap justify-center gap-3">
         {page.whatsapp && (
           <Contact href={`https://wa.me/${page.whatsapp}`} icon={MessageCircle} label={t('guest.chat')} />
@@ -108,6 +117,44 @@ function Venue({ page, onChoose }: { page: PublicPage; onChoose: (step: PageStep
         </p>
       )}
     </BrandArea>
+  )
+}
+
+/** Bookings made in this browser, each with the guest's own page. Nothing made elsewhere shows without a code. */
+function YourBookings({ branchId }: { branchId: string }) {
+  const t = useT('publicpage')
+  const [bookings] = useState(() => rememberedBookings().filter((b) => b.branchId === branchId))
+  if (bookings.length === 0) return null
+  return (
+    <section aria-label={t('guest.yours')} className="mt-6">
+      <h2 className="mb-2 font-semibold">{t('guest.yours')}</h2>
+      <ul className="grid gap-2">
+        {bookings.map((b) => (
+          <Booking key={b.manageToken} token={b.manageToken} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Booking({ token }: { token: string }) {
+  const t = useT('publicpage')
+  const tr = useT('reservations')
+  const format = useFormat()
+  const booking = useApi(reservationsApi.myBooking, { params: { token } })
+  // A booking that is gone is simply not listed.
+  if (!booking.data) return null
+  const { at, partySize, status } = booking.data
+  return (
+    <li>
+      <a
+        href={`/book/manage/${token}`}
+        className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3"
+      >
+        <span>{t('guest.booking', { date: format.date(at), time: format.time(at), people: partySize })}</span>
+        <span className="text-ink-soft">{tr(`status.${status}`)}</span>
+      </a>
+    </li>
   )
 }
 

@@ -1,5 +1,5 @@
 import type { PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { formatAed, localDate, priceAtPack } from '@mubinflow/core'
 import { receivingLimit } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -52,6 +52,7 @@ export async function receive(
   if (before) return before
   const supplier = await getSupplier(ctx, input.supplierId)
   let orderLines = new Map<string, PurchaseOrder['lines'][number]>()
+  let orderNumber = 0
   if (input.orderId) {
     const order = await ctx.tx
       .selectFrom('purchasing.order')
@@ -66,6 +67,7 @@ export async function receive(
     }
     const [found] = await listOrders(ctx, input.orderId)
     orderLines = new Map(found?.lines.map((l) => [l.id, l]))
+    orderNumber = found?.number ?? 0
   }
   const asked = [...input.lines, ...orderLines.values()].map((l) => l.ingredientId)
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(asked)])).map((i) => [i.id, i]))
@@ -218,6 +220,24 @@ export async function receive(
         baseUnit: l.ingredient.baseUnit,
         storage: l.ingredient.storage,
       })),
+    })
+  }
+  const unlikeOrder = lines.flatMap((l) => {
+    const ordered = l.orderLineId ? orderLines.get(l.orderLineId) : undefined
+    if (!ordered || l.packs === 0) return []
+    const was = priceAtPack(ordered, l.packQty)
+    return was === l.priceFils
+      ? []
+      : [`${l.ingredient.name} AED ${formatAed(was)} → AED ${formatAed(l.priceFils)}`]
+  })
+  if (unlikeOrder.length > 0) {
+    await ctx.notify({
+      kind: 'purchasing.price_differs',
+      params: { number: orderNumber, supplier: supplier.name, prices: unlikeOrder.join(', ') },
+      link: '/purchasing/receive',
+      permission: 'purchasing.approve_order',
+      branchId: ctx.branch,
+      dedupeKey: `purchasing.price_differs:${id}`,
     })
   }
   await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })
