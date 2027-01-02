@@ -132,16 +132,18 @@ export function PosHeader({
             <GraduationCap className="size-5" aria-hidden />
           </Link>
         )}
-        {can('ordering.take_orders') && (me.device?.kind === 'till' || me.device?.kind === 'waiter') && (
-          <Link
-            to="/pos/take-over"
-            aria-label={t('takeOver.title')}
-            title={t('takeOver.title')}
-            className={cx(tab({ isActive: false }), folded && 'max-sm:hidden')}
-          >
-            <ArrowLeftRight className="size-5" aria-hidden />
-          </Link>
-        )}
+        {/* On a phone too: any phone can stand in for a till that broke. */}
+        {can('ordering.take_orders') &&
+          (!me.device || me.device.kind === 'till' || me.device.kind === 'waiter') && (
+            <Link
+              to="/pos/take-over"
+              aria-label={t('takeOver.title')}
+              title={t('takeOver.title')}
+              className={cx(tab({ isActive: false }), folded && 'max-sm:hidden')}
+            >
+              <ArrowLeftRight className="size-5" aria-hidden />
+            </Link>
+          )}
         {!me.device && (
           <Link
             to="/"

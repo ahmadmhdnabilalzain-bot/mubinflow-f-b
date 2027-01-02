@@ -194,5 +194,5 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E98 | Fire drill for the system: ten minutes of practice without internet or without the card machine | Nobody panics on the real day | idea |
-| E99 | Any phone becomes the spare till in a minute, and stops being one when the till is back | Never closed by a broken screen | idea |
+| E99 | Any phone becomes the spare till in a minute, and stops being one when the till is back | Never closed by a broken screen | built (pay-venue): manager's PIN, printers, drawer and baskets move and come back; not yet on main |
 | E100 | Take it back: any setting changed in the last day can be undone, with who changed what | Nobody is afraid to touch it | idea |

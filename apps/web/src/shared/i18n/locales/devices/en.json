@@ -250,5 +250,21 @@
   "audit.menu_board_saved": "Menu board saved",
   "audit.menu_board_removed": "Menu board removed",
   "errors.not_a_menu_screen": "Choose screens that are connected as menu boards.",
-  "errors.tip_not_asked": "No tip is being asked for"
+  "errors.tip_not_asked": "No tip is being asked for",
+  "spare.title": "Make this phone the spare till",
+  "spare.intro": "A till broke? This phone takes its place in a minute, with its printers and drawer. When the till is back, give them back here.",
+  "spare.make": "Make this the spare till",
+  "spare.which": "Which till is it standing in for?",
+  "spare.one_more": "None: one more till",
+  "spare.pin": "A manager’s PIN",
+  "spare.open": "Standing in now",
+  "spare.has": "Has: {list}",
+  "spare.back": "The till is back",
+  "spare.stop": "Stop using it as a till",
+  "errors.spare_pin": "A manager has to type their PIN.",
+  "errors.spare_already": "Another screen stands in for this till already.",
+  "errors.spare_on_a_till": "This screen is set up already. Take the till over instead.",
+  "audit.spare_started": "A screen stood in for a till",
+  "audit.spare_ended": "A spare till was given back",
+  "notice.spare_started": "{who} let {by} make a spare till (for: {device})"
 }

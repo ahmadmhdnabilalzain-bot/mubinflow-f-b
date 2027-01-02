@@ -1,6 +1,7 @@
 import { devicesApi, orderingApi, type ReplaceableDevice } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { BecomeSpare, OpenSpares } from '@/features/devices/spare.tsx'
 import { keepTaken } from '@/features/ordering/basket.ts'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { holder } from '@/features/ordering/unsent.tsx'
@@ -59,6 +60,8 @@ export default function TakeOverPage() {
       <PosHeader title={t('takeOver.title')} />
       <main className="mx-auto grid max-w-2xl gap-4 p-4">
         <p className="text-ink-soft">{t('takeOver.intro')}</p>
+        <BecomeSpare />
+        <OpenSpares />
         {!onScreen && <p className="font-medium">{t('takeOver.not_here')}</p>}
         {done && (
           <section role="status" className="grid gap-3 rounded-card border border-line bg-brand-soft p-4">

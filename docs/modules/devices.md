@@ -97,3 +97,13 @@ Bag labels of takeaway and delivery orders are printed when ordering says a bag 
 - Calories show only where the law asks (`menuRules`: Abu Dhabi from 1 June 2027).
 - A television hung upright that still sends a wide picture is turned a quarter by the page.
 - Open: tried in a browser only, never on a television or stick; the look is plain until the design phase.
+
+## A phone as the spare till (E99)
+
+On Take over a broken till (`/pos/take-over`), a signed-in phone or a waiter's tablet becomes a till by a manager's
+PIN: no pairing code (`identity/application/spare-screen.ts`). The broken till's printer routes, drawer, terminal and
+unsent baskets come to it, and it is written in `devices.spare`. Unlike taking a till over, the broken one is not
+signed out, so this is for a till that is coming back; a lost or stolen one is taken over instead. "The till is back",
+again by a manager's PIN, returns what was moved and signs the phone out as a till. The cash shift belongs to the
+person and carries on. A customer display and a USB printer on the broken computer are still moved by hand.
+

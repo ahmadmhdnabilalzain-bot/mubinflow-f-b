@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { devicesApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { type FakePrinter, fakePrinter, readPage } from '../apps/bridge/test/fake-printer.ts'
@@ -515,3 +516,55 @@ test('a label with the price in it sells at that price, once the venue says whic
   await expect(page.getByLabel('ملصقات السعر تبدأ بـ')).toHaveValue('22')
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a phone becomes the spare till by a manager's PIN, and stops when the till is back (${lang})`, async ({
+    page,
+  }) => {
+    const { company } = await venue(page)
+    const { branchId } = company
+    await api(page.request, identityApi.createUser, {
+      body: {
+        name: 'Omar',
+        pin: '9753',
+        language: 'en',
+        roles: [{ branchId, builtinRole: 'manager', roleId: null }],
+      },
+    })
+    const { pairingCode } = await api(page.request, identityApi.createDevice, {
+      body: { name: 'Front till', kind: 'till' },
+      branchId,
+    })
+    await api(page.request, identityApi.pairDevice, { body: { code: pairingCode } })
+    // The person in the office keeps their own session: only the till's cookie is put aside.
+    await page.context().clearCookies({ name: 'mf_device' })
+
+    const read = (name: string) =>
+      JSON.parse(readFileSync(`apps/web/src/shared/i18n/locales/${name}/${lang}.json`, 'utf8')) as Record<
+        string,
+        string
+      >
+    const words = read('devices')
+    const say = (key: string) => words[key] as string
+    const type = async (pin: string) => {
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await page.keyboard.type(pin)
+      await page.keyboard.press('Enter')
+    }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize(PHONE)
+    await page.goto('/pos/take-over')
+    await page.getByRole('button', { name: say('spare.make') }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Front till' }).click()
+    await expectGoodPage(page)
+    await type('9753')
+    await expect(page).toHaveURL(/\/pos\/till$/)
+
+    await page.goto('/pos/take-over')
+    await expect(page.getByText('Spare for Front till')).toBeVisible()
+    await expectGoodPage(page)
+    await page.getByRole('button', { name: say('spare.back') }).click()
+    await type('9753')
+    await expect(page).not.toHaveURL(/take-over/)
+  })
+}
