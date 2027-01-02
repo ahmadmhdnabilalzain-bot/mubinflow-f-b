@@ -7,6 +7,7 @@ import * as closing from '../application/closing.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
+import { lastCallBoard, tellLastCall } from '../application/last-call.ts'
 import * as minimum from '../application/minimum.ts'
 import { sellPackage } from '../application/packages.ts'
 import { debtorTold, reliefList } from '../application/relief.ts'
@@ -82,6 +83,8 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.tillShortfall, (ctx, { params, body }) => minimum.tillShortfall(ctx, params.id, body))
   implement(api.spendMeter, (ctx, { params }) => vip.spendMeter(ctx, params.id))
 
+  implement(api.lastCall, (ctx) => lastCallBoard(ctx))
+  implement(api.lastCallTold, (ctx, { params }) => done(tellLastCall(ctx, params.id)))
   implement(api.tabs, (ctx) => tabs.listTabs(ctx))
   implement(api.openTab, (ctx, { body }) => tabs.openTab(ctx, body))
   implement(api.moveTab, (ctx, { params, body }) =>

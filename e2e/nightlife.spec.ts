@@ -1,4 +1,11 @@
-import { catalogApi, nightlifeApi, orderingApi, paymentsApi, valetApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  complianceApi,
+  nightlifeApi,
+  orderingApi,
+  paymentsApi,
+  valetApi,
+} from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockNightVenue } from './support/night.ts'
 
@@ -573,5 +580,38 @@ for (const gap of [0, 80, 200]) {
     await page.getByRole('button', { name: 'Take the car in' }).click()
     await expect(page.getByText('already here').first()).toBeVisible()
     expect(await api(page.request, valetApi.list, { branchId })).toHaveLength(1)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`last orders: the floor is shown who is still to be told (${lang})`, async ({ page }) => {
+    const company = await signUp(page, CLUB)
+    const { branchId } = company
+    await stockNightVenue(company)
+    // Ten minutes from now on the clock of the venue.
+    const clock = (minutes: number) =>
+      new Date(Date.now() + (4 * 60 + minutes) * 60_000).toISOString().slice(11, 16)
+    const { settings } = await api(page.request, complianceApi.serving, { branchId })
+    await api(page.request, complianceApi.saveServing, {
+      body: { ...settings, alcoholFrom: clock(-120), alcoholTo: clock(10) },
+      branchId,
+    })
+    await api(page.request, nightlifeApi.openTab, { body: { name: 'Samir' }, branchId })
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/bar')
+    const panel = page.getByRole('region', { name: lang === 'ar' ? 'الطلب الأخير' : 'Last orders' })
+    await expect(panel).toContainText(clock(10).slice(0, 2))
+    await expectGoodPage(page)
+    await panel.getByRole('button', { name: /Samir/ }).click()
+    await expect(panel).toContainText(lang === 'ar' ? 'أُبلغت كل الطاولات' : 'Every table has been told')
+
+    await page.goto('/settings/nightlife')
+    await expect(
+      page.getByLabel(
+        lang === 'ar'
+          ? 'كم دقيقة قبل الإغلاق يُعلن الطلب الأخير'
+          : 'Minutes before closing to call last orders',
+      ),
+    ).toHaveValue('30')
   })
 }

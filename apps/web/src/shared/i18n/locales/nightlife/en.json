@@ -1,4 +1,13 @@
 {
+  "settings.last_call": "Minutes before closing to call last orders",
+  "settings.last_call_hint": "The last hour for alcohol is typed under Compliance. 0: nobody is told.",
+  "notice.last_call": "Last orders: the bar closes at {time}",
+  "last_call.title": "Last orders",
+  "last_call.left_one": "Last orders: {count} minute left, the bar closes at {time}",
+  "last_call.left_other": "Last orders: {count} minutes left, the bar closes at {time}",
+  "last_call.told": "Told {where}",
+  "last_call.all_told": "Every table has been told",
+  "last_call.closed": "The bar is closed for alcohol",
   "nav.night": "Night",
   "nav.screens": "Night screens",
   "nav.door": "Door",

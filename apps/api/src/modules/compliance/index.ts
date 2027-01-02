@@ -19,6 +19,7 @@ export { type ColdUnitOut, coldUnitsOut } from './application/cold.ts'
 export {
   addIdCheck,
   addIdCheck as recordIdCheck,
+  alcoholHours,
   alcoholOnlyInLicensedArea,
   mayServe,
   porkStatusHere,

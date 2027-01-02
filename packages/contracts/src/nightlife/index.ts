@@ -47,6 +47,8 @@ export const NightSettings = z.object({
   walkOutVatRelief: z.boolean().default(false),
   /** People the licence allows inside at once. Zero: only each night's own number holds. */
   licensedInside: z.int().min(0).max(100_000).default(0),
+  /** How long before the licence's last hour the floor is told to call last orders. 0: nobody is told. */
+  lastCallMinutes: z.int().min(0).max(120).default(30),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -558,6 +560,18 @@ export const NightReport = z.object({
 })
 export type NightReport = z.infer<typeof NightReport>
 
+/** Null where the licence names no last hour. */
+export const LastCallBoard = z
+  .object({
+    state: z.enum(['serving', 'last_call', 'closed']),
+    closesAt: z.string(),
+    minutesLeft: z.int(),
+    /** The bills to tell, once last orders have begun. */
+    bills: z.array(z.object({ orderId: Id, where: z.string(), toldBy: z.string().nullable() })),
+  })
+  .nullable()
+export type LastCallBoard = z.infer<typeof LastCallBoard>
+
 const branch = { scope: 'branch' } as const
 const manage = { access: 'nightlife.manage', ...branch } as const
 const door = { access: 'nightlife.door', ...branch } as const
@@ -837,6 +851,21 @@ export const nightlifeApi = {
     response: SpendMeter,
   }),
 
+  lastCall: endpoint({
+    method: 'GET',
+    path: '/nightlife/last-call',
+    summary: 'How long the bar may still serve, and who is still to be told',
+    ...bar,
+    response: LastCallBoard,
+  }),
+  lastCallTold: endpoint({
+    method: 'POST',
+    path: '/nightlife/last-call/:id/told',
+    summary: 'Say that a table was told about last orders',
+    ...bar,
+    params: IdParams,
+    response: Ok,
+  }),
   tabs: endpoint({
     method: 'GET',
     path: '/nightlife/tabs',

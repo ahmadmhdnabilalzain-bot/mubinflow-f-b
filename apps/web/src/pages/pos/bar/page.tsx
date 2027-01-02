@@ -12,6 +12,7 @@ import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BottleRuns } from '@/features/nightlife/bottle-runs.tsx'
+import { LastCall } from '@/features/nightlife/last-call.tsx'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
@@ -61,6 +62,7 @@ export default function BarPage() {
         </IconButton>
       </NightHeader>
       <ScreenBody className="p-3 sm:p-4">
+        <LastCall />
         <PendingTerminalTasks />
         <BottleRuns />
         <QueryView query={tabs}>

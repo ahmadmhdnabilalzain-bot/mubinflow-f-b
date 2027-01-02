@@ -92,6 +92,12 @@ export async function mayServe(
   return { allowed: true, reason: null, minAge }
 }
 
+/** The hours alcohol may be served in this branch, as typed from the licence. */
+export async function alcoholHours(ctx: Ctx): Promise<{ from: string | null; to: string | null }> {
+  const { alcoholFrom: from, alcoholTo: to } = await settingsOf(ctx)
+  return { from, to }
+}
+
 /** Whether the owner says the liquor licence covers only the areas marked for it. */
 export const alcoholOnlyInLicensedArea = async (ctx: Ctx) => (await settingsOf(ctx)).alcoholLicensedAreasOnly
 

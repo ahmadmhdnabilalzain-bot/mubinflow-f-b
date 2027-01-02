@@ -401,6 +401,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   },
   'compliance.fine_due': { permission: 'compliance.manage', en: 'A fine is due', ar: 'موعد غرامة يقترب' },
   'compliance.fine_late': { permission: 'compliance.manage', en: 'A fine is late', ar: 'غرامة تأخر سدادها' },
+  'nightlife.last_call': {
+    permission: 'nightlife.floor',
+    en: 'Time to call last orders',
+    ar: 'حان وقت الطلب الأخير',
+  },
   'nightlife.coal': { permission: 'nightlife.floor', en: 'Shisha needs coal', ar: 'الشيشة تحتاج فحماً' },
   'nightlife.session_over': {
     permission: 'nightlife.floor',

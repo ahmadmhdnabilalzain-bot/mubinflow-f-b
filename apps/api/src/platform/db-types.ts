@@ -3765,6 +3765,20 @@ export interface NightlifeEvent {
   online: Generated<boolean>
 }
 
+export interface NightlifeLastCallTold {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  toldAt: string
+  toldByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeListEntry {
   id: string
   companyId: string
@@ -8621,6 +8635,7 @@ export interface DB {
   'nightlife.creditUse': NightlifeCreditUse
   'nightlife.doorBill': NightlifeDoorBill
   'nightlife.event': NightlifeEvent
+  'nightlife.lastCallTold': NightlifeLastCallTold
   'nightlife.listEntry': NightlifeListEntry
   'nightlife.lostItem': NightlifeLostItem
   'nightlife.nightSale': NightlifeNightSale
