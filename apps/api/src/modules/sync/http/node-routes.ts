@@ -1,4 +1,4 @@
-import { PairRequest, PushRequest, ServerHello } from '@mubinflow/contracts'
+import { PairRequest, PushRequest, RecoveredRequest, RecoverRequest, ServerHello } from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { notFound } from '../../../platform/errors.ts'
@@ -15,6 +15,8 @@ import {
   pair,
   pull,
   push,
+  recover,
+  recovered,
   tablesOf,
   venuePeer,
 } from '../application/serve-venue.ts'
@@ -49,6 +51,12 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
   })
   app.post('/sync/node/push', { bodyLimit: PUSH_LIMIT }, async (request) =>
     push(services, await syncTables(), await peerOf(request), PushRequest.parse(request.body)),
+  )
+  app.post('/sync/node/recover', { bodyLimit: PUSH_LIMIT }, async (request) =>
+    recover(services, await syncTables(), await peerOf(request), RecoverRequest.parse(request.body)),
+  )
+  app.post('/sync/node/recovered', async (request) =>
+    recovered(services, await peerOf(request), RecoveredRequest.parse(request.body).recover),
   )
   app.post('/sync/node/live', async (request) => goLive(services, await peerOf(request)))
 

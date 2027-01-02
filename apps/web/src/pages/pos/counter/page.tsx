@@ -10,6 +10,7 @@ import {
 import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { type AllergyHit, useAllergyQuestion } from '@/features/ordering/allergy-question.tsx'
@@ -26,6 +27,7 @@ import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -91,6 +93,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   }
   const id = useIdQuestion(null)
   const question = useAllergyQuestion()
+  const [cupName, setCupName] = useState('')
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -120,6 +123,9 @@ function Counter({ menu }: { menu: SellableMenu }) {
       if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
       const path = { params: { id: opened.current as string } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      // Before it is sent, so that the cup labels are made with it.
+      if (cupName.trim())
+        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines: basket.lines.map(toRequest), send: false },
@@ -128,6 +134,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
         basket.clear()
         remember(null)
         setGuest(null)
+        setCupName('')
         toast('done', t('counter.held', { number: order.number }))
       }
       // A held sale may be paid without being sent again, so the ID is asked for now.
@@ -155,12 +162,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
       if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
       const path = { params: { id: opened.current as string } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      // Before it is sent, so that the cup labels are made with it.
+      if (cupName.trim())
+        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
       })
       basket.clear()
       remember(null)
+      setCupName('')
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
@@ -216,6 +227,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
               <span>{t('counter.total')}</span>
               <span className="num">{format.money(total)}</span>
             </p>
+            <CupName value={cupName} onChange={setCupName} />
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>
@@ -308,7 +320,8 @@ function GuestBar({
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
-  if (!can('guests.find')) return null
+  const has = useHasFeature()
+  if (!can('guests.find') || !has('guests')) return null
   if (!guest) {
     return (
       <div className="p-2">

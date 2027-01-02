@@ -1,11 +1,14 @@
+import { featureOfPage } from '@mubinflow/contracts'
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
-import type { PageRoute } from '@/shared/lib/route'
+import { fitsVenue, type PageRoute } from '@/shared/lib/route'
 import { EmptyState, LinkButton, Loading } from '@/shared/ui'
 import { ConsoleLayout } from './layouts/console-layout.tsx'
+import { OperatorLayout } from './layouts/operator-layout.tsx'
 import { PosLayout } from './layouts/pos-layout.tsx'
 import { PrintLayout } from './layouts/print-layout.tsx'
 import { PublicLayout } from './layouts/public-layout.tsx'
@@ -24,6 +27,15 @@ function Allowed({
   return useSession().can(permission) ? children : <EmptyState title={t('errors.forbidden')} />
 }
 
+/** A pack's page says so in a branch it is not made for. */
+function ForVenue({ route, children }: { route: PageRoute; children: ReactNode }) {
+  const t = useT('common')
+  const { branch, me } = useSession()
+  if (fitsVenue(route, branch, me.branches.length)) return children
+  if (route.elsewhere) return <Navigate to={route.elsewhere} replace />
+  return <EmptyState title={t('errors.pack_off')} />
+}
+
 /** On a venue's own server, a page about the whole company sends people to the cloud. */
 function InTheCloud({ path, children }: { path: string; children: ReactNode }) {
   const t = useT('common')
@@ -38,6 +50,24 @@ function InTheCloud({ path, children }: { path: string; children: ReactNode }) {
   )
 }
 
+/** A page of something the plan does not include says so, and who can change it. */
+function InPlan({ path, children }: { path: string; children: ReactNode }) {
+  const t = useT('common')
+  const has = useHasFeature()
+  const { can } = useSession()
+  if (has(featureOfPage(path))) return children
+  return (
+    <EmptyState
+      title={t('errors.not_in_plan')}
+      action={
+        can('operator.manage_subscription') && (
+          <LinkButton to="/settings/subscription">{t('plan.see')}</LinkButton>
+        )
+      }
+    />
+  )
+}
+
 function toRoute(route: PageRoute): RouteObject {
   const Page: ComponentType = lazy(route.page)
   const loaded = (
@@ -45,7 +75,10 @@ function toRoute(route: PageRoute): RouteObject {
       <Page />
     </Suspense>
   )
-  const page = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
+  const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
+  const planned = featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
+  const page =
+    route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed permission={route.permission}>{page}</Allowed> : page,
@@ -69,6 +102,6 @@ export const router = createBrowserRouter([
   { element: <PrintLayout />, children: inArea('print') },
   { element: <PublicLayout />, children: inArea('public') },
   ...inArea('guest'),
-  ...inArea('operator'),
+  { element: <OperatorLayout />, children: inArea('operator') },
   { path: '*', element: <NotFound /> },
 ])

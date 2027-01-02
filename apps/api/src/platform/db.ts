@@ -19,6 +19,12 @@ export type Tx = Transaction<DB>
 export function createDatabase(url: string, max = 20): { db: Database; pool: pg.Pool } {
   // Waiting for ever would turn a shortage of connections into a server that never answers again.
   const pool = new pg.Pool({ connectionString: url, max, connectionTimeoutMillis: 10_000 })
+  // A connection can be cut at any moment, when the database restarts or is restored. The pool throws it away and the
+  // query on it fails. Without listeners the error would also stop the whole server.
+  pool.on('connect', (client) =>
+    client.on('error', (error) => process.stderr.write(`Database connection lost: ${error.message}\n`)),
+  )
+  pool.on('error', () => undefined)
   const db = new Kysely<DB>({
     dialect: new PostgresDialect({ pool }),
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true }), new EmptyListsPlugin()],

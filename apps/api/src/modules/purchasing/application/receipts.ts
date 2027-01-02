@@ -7,6 +7,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { needsBatch, ownBatchCode } from '../domain/batches.ts'
 import { listOrders } from './orders.ts'
 import { getSupplier } from './suppliers.ts'
 
@@ -19,7 +20,8 @@ export async function receive(
   options: { checkTemperature: boolean } = { checkTemperature: true },
 ) {
   const supplier = await getSupplier(ctx, input.supplierId)
-  let orderLines = new Set<string>()
+  /** The ingredient of each line of the order. */
+  let orderLines = new Map<string, string>()
   if (input.orderId) {
     const order = await ctx.tx
       .selectFrom('purchasing.order')
@@ -33,21 +35,32 @@ export async function receive(
       throw conflict('order_state', 'This order is not waiting for a delivery')
     }
     const [found] = await listOrders(ctx, input.orderId)
-    orderLines = new Set(found?.lines.map((l) => l.id))
+    orderLines = new Map(found?.lines.map((l) => [l.id, l.ingredientId]))
   }
-  const ingredients = new Map(
-    (await ingredientIndex(ctx, [...new Set(input.lines.map((l) => l.ingredientId))])).map((i) => [i.id, i]),
-  )
+  const asked = [...input.lines.map((l) => l.ingredientId), ...orderLines.values()]
+  const ingredients = new Map((await ingredientIndex(ctx, [...new Set(asked)])).map((i) => [i.id, i]))
   const day = localDate(ctx.now)
   const lines = input.lines.map((line) => {
     const ingredient = ingredients.get(line.ingredientId)
     if (!ingredient) throw notFound('Ingredient')
-    if (line.orderLineId && !orderLines.has(line.orderLineId)) throw notFound('Order line')
+    const ordered = line.orderLineId ? orderLines.get(line.orderLineId) : undefined
+    if (line.orderLineId && !ordered) throw notFound('Order line')
+    // A substitute counts towards the ordered line, so it has to be measured the same way.
+    if (ordered && ingredients.get(ordered)?.baseUnit !== ingredient.baseUnit) {
+      throw invalid('substitute_unit', `${ingredient.name} is not measured like what was ordered`, {
+        name: ingredient.name,
+      })
+    }
     if (line.packs === 0 && line.refusedPacks === 0)
       throw invalid('nothing_received', `${ingredient.name}: enter how much arrived`, {
         name: ingredient.name,
       })
     if (line.refusedPacks > 0 && !line.refuseReason) throw invalid('refuse_reason', 'Say why it was refused')
+    if (line.packs > 0 && line.expiresOn && line.expiresOn < day && !input.note) {
+      throw invalid('already_expired', `${ingredient.name} is past its date. Refuse it, or write why`, {
+        name: ingredient.name,
+      })
+    }
     if (options.checkTemperature && line.packs > 0 && ingredient.storage !== 'ambient') {
       if (line.temperatureTenthC === null || line.temperatureTenthC === undefined) {
         throw invalid('temperature_needed', `${ingredient.name}: measure the temperature`, {
@@ -74,6 +87,11 @@ export async function receive(
     await protectFile(ctx, input.photoFileId, 'purchasing.view')
   }
   const id = ctx.newId()
+  const number = await ctx.nextNumber('purchasing.receipt')
+  for (const [i, line] of lines.entries()) {
+    if (line.packs === 0 || line.batchCode || line.expiresOn || !needsBatch(line.ingredient)) continue
+    line.batchCode = ownBatchCode(number, i)
+  }
   const valueFils = lines.reduce((s, l) => s + l.valueFils, 0)
   await ctx.tx
     .insertInto('purchasing.receipt')
@@ -82,7 +100,7 @@ export async function receive(
       companyId: ctx.companyId,
       createdAt: ctx.now.toISOString(),
       branchId: ctx.branch,
-      number: await ctx.nextNumber('purchasing.receipt'),
+      number,
       supplierId: input.supplierId,
       orderId: input.orderId ?? null,
       reference: input.reference ?? null,
@@ -185,8 +203,14 @@ export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {
   const lines = await ctx.tx
     .selectFrom('purchasing.receiptLine as l')
     .leftJoin('purchasing.billLine as b', 'b.receiptLineId', 'l.id')
+    .leftJoin('purchasing.orderLine as o', 'o.id', 'l.orderLineId')
     .selectAll('l')
-    .select('b.id as billLineId')
+    .select([
+      'b.id as billLineId',
+      'o.ingredientId as orderedId',
+      'o.ingredientName as orderedName',
+      'o.ingredientNameAr as orderedNameAr',
+    ])
     .where(
       'l.receiptId',
       'in',
@@ -200,7 +224,10 @@ export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {
     return {
       ...r,
       billed: own.filter((l) => l.packs > 0).every((l) => l.billLineId !== null),
-      lines: own,
+      lines: own.map(({ orderedId, orderedName, orderedNameAr, ...l }) => {
+        const other = orderedId !== null && orderedId !== l.ingredientId
+        return { ...l, insteadOf: other ? orderedName : null, insteadOfAr: other ? orderedNameAr : null }
+      }),
     }
   })
 }

@@ -30,7 +30,10 @@ interface Source {
   valueAccountId: string | null
 }
 
-async function sourcesWhere(ctx: Ctx, where: { checkId: string } | { paymentId: string }) {
+async function sourcesWhere(
+  ctx: Ctx,
+  where: { checkId: string } | { paymentId: string } | { storedFor: string },
+) {
   const { rows } = await sql<Source>`
     select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
       p.provider, p.provider_ref, p.value_account_id,
@@ -46,7 +49,13 @@ async function sourcesWhere(ctx: Ctx, where: { checkId: string } | { paymentId: 
       where kind = 'refund' and reference = p.id::text and state = 'in_doubt'
     ) a on true
     where p.branch_id = ${ctx.branch}
-      and ${'checkId' in where ? sql`p.check_id = ${where.checkId}` : sql`p.id = ${where.paymentId}`}
+      and ${
+        'checkId' in where
+          ? sql`p.check_id = ${where.checkId}`
+          : 'paymentId' in where
+            ? sql`p.id = ${where.paymentId}`
+            : sql`p.purpose = 'store_credit' and p.reference_id = ${where.storedFor}`
+      }
     order by p.taken_at desc, p.id desc
   `.execute(ctx.tx)
   return rows
@@ -419,4 +428,30 @@ export async function retryRefund(ctx: Ctx, attempt: AttemptRow, confirmed: bool
     { shiftId: null, providerRef },
   )
   await finish(ctx, attempt, 'paid')
+}
+
+/**
+ * Gives back money that another module keeps as a balance, such as the unused part of a prepaid meal plan. It goes
+ * the way it came, newest top-up first. That module checks the balance and decides who may do this. A refund id that
+ * was already done answers the same and gives nothing.
+ */
+export async function returnStoredMoney(
+  ctx: Ctx,
+  input: { refundId: string; referenceId: string; amountFils: number; reason: string; cardDone: boolean },
+): Promise<RefundResult> {
+  await lockCheckMoney(ctx, input.referenceId)
+  const before = await done(ctx, input.refundId)
+  if (before) return before
+  const parts = plan(await sourcesWhere(ctx, { storedFor: input.referenceId }), input.amountFils, false)
+  const total = parts.reduce((s, p) => s + p.amountFils, 0)
+  if (total !== input.amountFils) {
+    throw conflict('not_that_much_here', 'This branch did not take that much for this account')
+  }
+  const given = await give(ctx, parts, {
+    requestId: input.refundId,
+    reason: input.reason,
+    creditNoteId: null,
+    cardDone: input.cardDone,
+  })
+  return { creditNoteId: null, totalFils: total, ...given }
 }

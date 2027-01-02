@@ -1,4 +1,6 @@
 {
+  "errors.not_that_much_here": "لم يستلم هذا الفرع هذا المبلغ لهذا الحساب. أعده في الفرع الذي استلمه.",
+  "errors.use_room_charge": "استخدم «التحميل على الغرفة» ليصل القيد إلى الفندق.",
   "errors.online_payments_off": "لم يتم إعداد الدفع الإلكتروني بعد.",
   "errors.test_gateway_off": "بوابة التجربة غير متاحة في النظام الفعلي.",
   "errors.bad_amount": "أدخل مبلغًا أكبر من صفر.",
@@ -339,5 +341,10 @@
   "errors.nothing_to_discount": "لا يوجد ما يُخصم منه بعد.",
   "errors.order_closed": "هذا الطلب مغلق.",
   "errors.empty_check": "لا يوجد شيء في هذه الفاتورة.",
-  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد."
+  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد.",
+  "pay.practice_done": "تدريب فقط: لم تُستلم أموال ولم تصدر فاتورة.",
+  "errors.practice_order": "هذه فاتورة تدريبية. ابدأ التدريب لدفعها.",
+  "errors.practice_only": "أنت في وضع التدريب، ولا يمكن دفع الفواتير الحقيقية.",
+  "errors.practice_no_online": "لا تُدفع فاتورة التدريب عبر الإنترنت.",
+  "errors.practice_no_rewards": "لا يمكن استخدام النقاط في فاتورة تدريبية."
 }

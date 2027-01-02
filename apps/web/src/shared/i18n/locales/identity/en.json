@@ -175,5 +175,6 @@
   "errors.locked_for_today": "Too many wrong tries. Try again tomorrow, or ask a manager to set a new PIN.",
   "errors.password_needed": "Sign in with your email and password to do this.",
   "errors.current_code_needed": "Enter a code from the phone you use now.",
-  "account.two_step_current": "Code from the phone you use now"
+  "account.two_step_current": "Code from the phone you use now",
+  "audit.company_closed": "Company closed"
 }

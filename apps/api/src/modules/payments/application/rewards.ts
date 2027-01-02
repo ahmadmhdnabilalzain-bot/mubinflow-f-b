@@ -26,6 +26,8 @@ export async function addReward(ctx: Ctx, checkId: string, rewardId: string): Pr
   const check = await checkForPayment(ctx, checkId)
   if (!check) throw notFound('Check')
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
+  // Points are real even when the bill is not.
+  if (check.practice) throw conflict('practice_no_rewards', 'A practice bill cannot use points')
   if (!check.guestId) throw invalid('no_guest', 'Find the guest first')
   if (!check.rest) throw conflict('reward_before_split', 'Use the reward before splitting the bill')
   if (await use(ctx, checkId)) throw conflict('reward_already', 'This bill already has a reward')

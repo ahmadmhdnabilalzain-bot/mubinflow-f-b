@@ -36,6 +36,10 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: 'Hello {name}, your order from {venue} is ready.',
     bodyAr: 'مرحباً {name}، طلبكم من {venue} جاهز.',
   },
+  driver_on_way: {
+    bodyEn: 'Hello {name}, your order from {venue} is on its way. Follow it here: {link}',
+    bodyAr: 'مرحباً {name}، طلبكم من {venue} في الطريق إليكم. تابعوه من هنا: {link}',
+  },
   receipt: {
     bodyEn: 'Your receipt from {venue}: {link}',
     bodyAr: 'إيصالكم من {venue}: {link}',
@@ -47,6 +51,15 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
   sign_in_code: {
     bodyEn: '{code} is your code for {venue}. Do not share it.',
     bodyAr: '{code} هو رمزكم لدى {venue}. لا تشاركوه مع أحد.',
+  },
+  // To a colleague: only what may show on a locked screen.
+  staff_alert: {
+    bodyEn: '{title}. Open {venue} in MubinFlow: {link}',
+    bodyAr: '{title}. افتح {venue} في MubinFlow: {link}',
+  },
+  quotation: {
+    bodyEn: 'Dear {name}, here is our quotation from {venue}. You can read and accept it here: {link}',
+    bodyAr: 'عزيزنا {name}، إليكم عرض السعر من {venue}. يمكنكم الاطلاع عليه وقبوله من هنا: {link}',
   },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
@@ -63,10 +76,13 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   booking_reminder: 'booking_reminder',
   table_ready: 'table_ready',
   order_ready: 'order_ready',
+  driver_on_way: 'driver_on_way',
   receipt: 'receipt',
   missed_call: 'missed_call',
   sign_in_code: '',
   campaign: '',
+  staff_alert: 'staff_alert',
+  quotation: 'quotation',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -77,10 +93,13 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   booking_reminder: ['name', 'venue', 'date', 'time', 'people', 'link'],
   table_ready: ['name', 'venue'],
   order_ready: ['name', 'venue'],
+  driver_on_way: ['name', 'venue', 'link'],
   receipt: ['venue', 'link'],
   missed_call: ['venue'],
   sign_in_code: ['code', 'venue'],
+  staff_alert: ['title', 'venue', 'link'],
   campaign: ['text'],
+  quotation: ['name', 'venue', 'link'],
 }
 
 const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)

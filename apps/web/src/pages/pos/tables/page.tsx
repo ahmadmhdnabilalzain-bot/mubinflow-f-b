@@ -7,6 +7,7 @@ import { minutesSince, useDueText, useNow } from '@/entities/order'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { usePractising } from '@/features/ordering/practice-banner.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -38,6 +39,7 @@ export default function TablesPage() {
   const errorText = useErrorText('ordering')
   const tables = useApi(floorApi.listTables)
   const board = useApi(orderingApi.board, { live: ['ordering'] })
+  const practising = usePractising()
   const [details, setDetails] = useState<Channel | null>(null)
   const open = useAction(orderingApi.openOrder, {
     refreshes: [orderingApi.board],
@@ -127,8 +129,11 @@ export default function TablesPage() {
                               name={table.name}
                               hint={t('tables.seats', { count: table.seats })}
                               order={order}
+                              // Opening the table again settles a practice order left on it, or says why not.
                               onClick={() =>
-                                order ? navigate(`/pos/order/${order.id}`) : start('waiter', [table.id])
+                                order && order.practice === practising
+                                  ? navigate(`/pos/order/${order.id}`)
+                                  : start('waiter', [table.id])
                               }
                               toClear={!order && toClear.has(table.id)}
                             />
@@ -197,6 +202,7 @@ function Tile({
       </span>
       {order ? (
         <>
+          {order.practice && <span className="font-bold text-warn">{t('practice.tag')}</span>}
           <span className="font-medium">{t(`state.${order.state}`)}</span>
           <span className="flex w-full items-center justify-between gap-2 text-sm">
             <span className="flex items-center gap-1">

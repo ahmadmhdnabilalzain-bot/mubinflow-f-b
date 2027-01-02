@@ -6,5 +6,6 @@ export default defineRoute({
   path: 'reports/reservations',
   permission: 'reservations.view_report',
   nav: { group: 'reports', label: 'reservations:report.title', icon: ChartColumn, order: 40 },
+  needsTables: true,
   page: () => import('./page.tsx'),
 })

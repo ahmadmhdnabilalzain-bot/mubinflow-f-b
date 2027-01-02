@@ -1,4 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { askOwner, moveJoinedStock } from './application/decisions.ts'
+import { alertLow } from './application/ingredients.ts'
 import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
 import {
   alertExpiring,
@@ -14,8 +16,22 @@ import { stockRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from stock. */
 export { type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
-export { ingredientIndex, recentUse, stockList, stockWorth } from './application/ingredients.ts'
-export { allergensOf, costOf, expectedCost } from './application/recipes.ts'
+export {
+  type ImportedIngredient,
+  importRows,
+  ingredientIndex,
+  recentUse,
+  saveIngredient,
+  saveLevel,
+  stockList,
+  stockWorth,
+  takeBackOpening,
+  usedInRecipes,
+} from './application/ingredients.ts'
+export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.ts'
+export { allergensOf, costOf, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
+export { createTransfer, moveTransfer } from './application/transfers.ts'
+export { recordUsage } from './application/usage.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',
@@ -35,7 +51,20 @@ export const stockModule: AppModule = {
     on('compliance.batch_disposed', 'stock.take_out_recalled', (ctx, event) => onBatchDisposed(ctx, event)),
     on('sync.rows_arrived', 'stock.average_prices', (ctx, event) => onPricesArrived(ctx, event)),
     on('sync.rows_arrived', 'stock.settle_transfers', (ctx, event) => onTransfersArrived(ctx, event)),
+    on('sync.rows_arrived', 'stock.settle_joined', async (ctx, event) => {
+      // A venue learns that two ingredients became one, and moves what it counted under the old name.
+      if (event.table === 'stock.ingredient') await moveJoinedStock(ctx)
+    }),
+    on('sync.rows_arrived', 'stock.ask_owner', async (ctx, event) => {
+      if (event.table === 'stock.ingredient' || event.table === 'stock.recipe_version') await askOwner(ctx)
+    }),
   ],
   // Each branch on its own, so a venue warns its kitchen also when the line is down.
-  schedules: [{ name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring }],
+  schedules: [
+    { name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring },
+    // A change set aside by sync announces nothing, so the cloud also looks for itself.
+    { name: 'stock.decisions', every: { minutes: 15 }, each: 'company', run: askOwner },
+    // One list, early enough to order the same day.
+    { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },
+  ],
 }

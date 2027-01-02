@@ -112,12 +112,14 @@
   "problem.no_media": "The file could not be kept.",
   "problem.provider": "The provider refused it ({code}).",
   "problem.provider_131026": "This number cannot receive WhatsApp messages.",
+  "kind.supplier_order": "Purchase order",
   "kind.booking_confirmed": "Booking confirmed",
   "kind.booking_changed": "Booking changed",
   "kind.booking_cancelled": "Booking cancelled",
   "kind.booking_reminder": "Booking reminder",
   "kind.table_ready": "Table is ready",
   "kind.order_ready": "Order is ready",
+  "kind.driver_on_way": "Order is on its way",
   "kind.missed_call": "Missed your call",
   "kind.sign_in_code": "Sign-in code",
   "kind.campaign": "Offer",
@@ -329,5 +331,7 @@
   "audit.do_not_call_added": "Added numbers to the do-not-call list",
   "audit.do_not_call_removed": "Took a number off the do-not-call list",
   "audit.message_retried": "Sent a failed message again",
-  "kind.receipt": "Receipt"
+  "kind.receipt": "Receipt",
+  "kind.staff_alert": "Alert to a colleague",
+  "kind.quotation": "Quotation"
 }

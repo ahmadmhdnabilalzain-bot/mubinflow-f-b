@@ -81,6 +81,11 @@ export function TicketCard({
           {ticket.recalled && <p className="text-sm font-semibold">{t('kds.recalled')}</p>}
         </div>
       </header>
+      {ticket.practice && (
+        <p className="bg-warn px-3 py-2 text-xl font-bold text-white dark:text-black">
+          {t('practice.ticket')}
+        </p>
+      )}
       {ticket.rush && (
         <p className="flex items-center gap-2 bg-warn-soft px-3 py-1 font-semibold">
           <Zap className="size-5" aria-hidden />

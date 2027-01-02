@@ -16,6 +16,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
 import { assertIdChecked } from './id-check.ts'
+import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { readSettings } from './settings.ts'
 import { about, allergiesOf, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -165,8 +166,11 @@ export async function sendLines(
     .where('id', 'in', ids)
     .execute()
   const tables = await tableIdsOf(ctx, order.id)
-  await ctx.emit('ordering.lines_sent', { ...about(order, tables), lines: lines.flatMap(soldItems) })
-  if (fired.length) await ctx.emit('ordering.tickets_fired', { orderId: order.id, ticketIds: fired })
+  const sent = { ...about(order, tables), lines: lines.flatMap(soldItems) }
+  await announce(ctx, order, 'ordering.lines_sent', sent)
+  if (fired.length) {
+    await announce(ctx, order, 'ordering.tickets_fired', { orderId: order.id, ticketIds: fired })
+  }
   await ctx.audit('ordering.sent', {
     entity: 'order',
     entityId: order.id,
@@ -198,7 +202,8 @@ export async function fireHeld(
   const fired = await query.returning('id').execute()
   if (fired.length === 0) throw conflict('nothing_held', 'Nothing is being held')
   if (!input.inMinutes) {
-    await ctx.emit('ordering.tickets_fired', { orderId: order.id, ticketIds: fired.map((t) => t.id) })
+    const ticketIds = fired.map((t) => t.id)
+    await announce(ctx, order, 'ordering.tickets_fired', { orderId: order.id, ticketIds })
   }
   await ctx.audit('ordering.fired', {
     entity: 'order',
@@ -237,7 +242,12 @@ export async function releaseDueTickets(ctx: Ctx): Promise<void> {
     .returning(['id', 'orderId'])
     .execute()
   for (const [orderId, tickets] of Map.groupBy(released, (t) => t.orderId)) {
-    await ctx.emit('ordering.tickets_fired', { orderId, ticketIds: tickets.map((t) => t.id) })
+    const order = await ctx.tx
+      .selectFrom('ordering.guestOrder')
+      .select('practice')
+      .where('id', '=', orderId)
+      .executeTakeFirstOrThrow()
+    await announce(ctx, order, 'ordering.tickets_fired', { orderId, ticketIds: tickets.map((t) => t.id) })
     await ctx.live('ordering', { id: orderId })
   }
 }
@@ -272,7 +282,7 @@ async function announceReady(ctx: Ctx, order: OrderRow, lineIds: string[]): Prom
     .execute()
   const ready = [...new Set(lineIds)].filter((id) => !waiting.some((w) => w.lineId === id))
   if (ready.length === 0) return
-  await ctx.emit('ordering.lines_ready', {
+  await announce(ctx, order, 'ordering.lines_ready', {
     ...about(order, await tableIdsOf(ctx, order.id)),
     lineIds: ready,
   })
@@ -516,7 +526,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   return ticketIds.flatMap((id) => {
     const ticket = tickets.find((t) => t.id === id)
     const order = orders.find((o) => o.id === ticket?.orderId)
-    if (!ticket || !order) return []
+    // A practice order that was put away leaves the screen with it.
+    if (!ticket || !order || (order.practice && order.status === 'cancelled')) return []
     const station = stations.find((s) => s.id === ticket.stationId)
     const known = allergies.get(order.id) ?? []
     const own = lines.filter((l) => l.ticketId === id)
@@ -527,6 +538,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       orderId: order.id,
       orderNumber: order.number,
       channel: order.channel as Ticket['channel'],
+      practice: order.practice,
       tableNames: names(
         tables
           .filter((t) => t.orderId === order.id && (!t.releasedAt || order.status !== 'open'))
@@ -622,7 +634,8 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
     .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''))
   const allDay = new Map<string, { name: string; nameAr: string | null; qty: number }>()
   for (const ticket of open) {
-    if (ticket.state === 'held' || ticket.state === 'ready') continue
+    // Practice food is not cooked, and ready food is made, so neither counts towards what to make.
+    if (ticket.state === 'held' || ticket.state === 'ready' || ticket.practice) continue
     for (const line of ticket.lines.filter((l) => !l.cancelled && !l.ready)) {
       const count = allDay.get(line.name) ?? { name: line.name, nameAr: line.nameAr, qty: 0 }
       count.qty += line.soldBy === 'weight' ? 1_000 : line.qty
@@ -668,6 +681,7 @@ export async function pickupBoard(ctx: Ctx): Promise<{ preparing: number[]; read
       ]),
     )
     .where('o.status', '<>', 'cancelled')
+    .where('o.practice', '=', false)
     .where('t.state', 'in', ['new', 'preparing', 'ready'])
     .where((eb) =>
       eb.not(

@@ -176,8 +176,10 @@ export async function retry(ctx: Ctx, messageId: string): Promise<void> {
     .forUpdate()
     .executeTakeFirst()
   if (!row) throw notFound('Message')
-  // Codes and campaigns are only good when they were meant to arrive.
-  if (row.status !== 'failed' || row.campaignMessageId || row.kind === 'sign_in_code') {
+  // Codes and campaigns are only good when they were meant to arrive. A supplier order is sent again from the order,
+  // which gives it a new link.
+  const once = row.kind === 'sign_in_code' || row.kind === 'supplier_order'
+  if (row.status !== 'failed' || row.campaignMessageId || once) {
     throw conflict('cannot_retry', 'This message cannot be sent again')
   }
   await ctx.tx

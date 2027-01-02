@@ -5,13 +5,18 @@ import {
   PullPage,
   type PushRequest,
   PushResponse,
+  type RecoverRequest,
   type ServerHello,
 } from '@mubinflow/contracts'
 import { z } from 'zod'
 import { AppError } from '../../../platform/errors.ts'
 
 const TIMEOUT_MS = 30_000
-const State = z.object({ state: z.enum(['copying', 'live', 'releasing', 'replaced']) })
+const State = z.object({
+  state: z.enum(['copying', 'live', 'releasing', 'replaced']),
+  /** The cloud's time. An older cloud does not say. */
+  clock: z.string().optional(),
+})
 
 /** Requests from a venue server to the cloud. */
 export class CloudClient {
@@ -66,6 +71,9 @@ export class CloudClient {
   hello = (about: z.input<typeof ServerHello>) => this.#post('/hello', about, State)
   push = (request: z.input<typeof PushRequest>) => this.#post('/push', request, PushResponse)
   goLive = () => this.#post('/live', {}, z.object({ reach: z.int() }))
+  recover = (request: z.input<typeof RecoverRequest>) =>
+    this.#post('/recover', request, z.object({ missingFiles: z.array(z.uuid()) }))
+  recovered = (recover: string) => this.#post('/recovered', { recover }, z.object({ ok: z.literal(true) }))
   missingFiles = (ids: string[]) => this.#post('/files/missing', { ids }, z.array(z.uuid()))
 
   async copy(cursor: string | null) {
