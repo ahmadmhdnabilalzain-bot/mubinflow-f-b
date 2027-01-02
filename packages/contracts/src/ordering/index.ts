@@ -369,8 +369,21 @@ export const Bill = z.object({
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
   paidFils: z.int(),
+  /** What the code on this bill opens for paying it from the guest's phone. Null: no code. */
+  payUrl: z.string().nullable().default(null),
 })
 export type Bill = z.infer<typeof Bill>
+
+/** The code a guest scans to pay one bill with the venue's own payment company. */
+export const PayQr = z.object({
+  url: z.string().nullable(),
+  openFils: z.int(),
+  /** When the code stops working. */
+  until: IsoDateTime.optional(),
+  /** Why there is no code. */
+  why: z.enum(['off', 'paid', 'practice']).optional(),
+})
+export type PayQr = z.infer<typeof PayQr>
 
 export const Station = z.object({
   id: Id,
@@ -1018,6 +1031,14 @@ export const orderingApi = {
     ...take,
     params: IdParams,
     response: Bill,
+  }),
+  payQr: endpoint({
+    method: 'GET',
+    path: '/ordering/checks/:id/pay-qr',
+    summary: 'The code that pays this bill from a phone',
+    ...take,
+    params: IdParams,
+    response: PayQr,
   }),
   setBuyer: endpoint({
     method: 'PUT',

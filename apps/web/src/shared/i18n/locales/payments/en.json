@@ -148,7 +148,7 @@
   "audit.chargeback_lost": "Chargeback lost",
   "errors.not_card_money": "Only card and online payments can be taken back by a card company.",
   "errors.too_much": "That is more than is left of this payment.",
-  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of opening the bill again.",
+  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of changing the bill.",
   "errors.already_closed": "This case is already closed.",
   "audit.refunded": "Money given back",
   "audit.report_seen": "Shift report opened",
@@ -624,5 +624,6 @@
   "settings.check_unreachable": "The company did not answer. Try again in a few minutes.",
   "errors.unknown_company": "This payment company is not known.",
   "errors.bad_choice": "Choose one of the choices offered.",
-  "errors.refund_not_repeatable": "Look in your account with the payment company whether the money went back. If it did, record it as given back."
+  "errors.refund_not_repeatable": "Look in your account with the payment company whether the money went back. If it did, record it as given back.",
+  "card.ask": "Ask the card machine"
 }

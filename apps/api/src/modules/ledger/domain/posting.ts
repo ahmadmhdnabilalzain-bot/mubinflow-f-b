@@ -506,7 +506,11 @@ const monthRange = (month: string) => {
   return { from: `${month}-01`, to: last }
 }
 
-export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): Draft {
+export function payrollDraft(
+  payroll: EventPayload<'people.payroll_approved'>,
+  /** What each branch of byBranch has lent its staff and not had back: repayments go where the money was lent. */
+  lent: readonly number[] = [],
+): Draft {
   const period = monthRange(payroll.month)
   const byBranch = payroll.byBranch.length
     ? payroll.byBranch
@@ -521,6 +525,25 @@ export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): 
   const ownPension = payroll.employeePensionFils ?? 0
   const kept = payroll.deductionsFils - advances - ownPension
   const keptOf = allocate(kept, weights)
+  // What is owed goes to each branch as its pay does, so that the books of the branch's company balance.
+  const byWeight = (fils: number) =>
+    allocate(Math.abs(fils), weights).map((part) => (fils < 0 ? -part : part))
+  const shared = (account: AccountKey, parts: readonly number[]) =>
+    parts.map((part, i) => debit(account, part, { branchId: byBranch[i]?.branchId ?? null }))
+  const outside = byWeight(payroll.grossFils - weights.reduce((s, w) => s + w, 0))
+  const repaid = lent.some((l) => l > 0)
+    ? allocate(
+        advances,
+        lent.map((l) => Math.max(l, 0)),
+      )
+    : byWeight(advances)
+  const own = byWeight(ownPension)
+  const gratuity = byWeight(payroll.gratuityFils)
+  const employer = byWeight(payroll.employerPensionFils)
+  const staffOwed = weights.map(
+    (gross, i) => gross + (outside[i] ?? 0) - (repaid[i] ?? 0) - (own[i] ?? 0) - (keptOf[i] ?? 0),
+  )
+  const minus = (parts: readonly number[]) => parts.map((p) => -p)
   return {
     sourceType: 'payroll',
     sourceKey: payroll.payrollId,
@@ -533,15 +556,14 @@ export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): 
         debit('salaries', b.grossFils - (tipsOf[i] ?? 0) - (keptOf[i] ?? 0), { branchId: b.branchId }),
         debit('tips_payable', tipsOf[i] ?? 0, { branchId: b.branchId }),
       ]),
-      debit('salaries', payroll.grossFils - byBranch.reduce((s, b) => s + b.grossFils, 0)),
+      ...shared('salaries', outside),
       // The change of the provision. Negative when a leaver was paid out: that payment is inside gross.
-      debit('gratuity_cost', payroll.gratuityFils),
-      debit('pension_cost', payroll.employerPensionFils),
-      credit('wages_payable', payroll.netFils),
-      credit('staff_advances', advances),
-      credit('wages_payable', payroll.grossFils - payroll.deductionsFils - payroll.netFils),
-      credit('gratuity', payroll.gratuityFils),
-      credit('pension', payroll.employerPensionFils + ownPension),
+      ...shared('gratuity_cost', gratuity),
+      ...shared('pension_cost', employer),
+      ...shared('wages_payable', minus(staffOwed)),
+      ...shared('staff_advances', minus(repaid)),
+      ...shared('gratuity', minus(gratuity)),
+      ...shared('pension', minus(employer.map((e, i) => e + (own[i] ?? 0)))),
     ],
   }
 }
@@ -565,8 +587,8 @@ export function advanceDraft(advance: EventPayload<'people.advance_paid'>): Draf
     memoKey: 'advance',
     memo: {},
     lines: [
-      debit('staff_advances', advance.amountFils, { partyId: advance.staffId }),
-      credit('bank', advance.amountFils),
+      debit('staff_advances', advance.amountFils, { partyId: advance.staffId, branchId: advance.branchId }),
+      credit('bank', advance.amountFils, { branchId: advance.branchId }),
     ],
   }
 }

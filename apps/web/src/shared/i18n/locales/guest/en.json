@@ -304,5 +304,9 @@
   "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
   "picture_made_short": "Computer picture",
-  "offer.off_amount": "{amount} comes off your bill."
+  "offer.off_amount": "{amount} comes off your bill.",
+  "bill.share": "How much of the bill",
+  "bill.share_all": "All",
+  "error.bill_code_old": "This code is old. Please ask our staff for a new bill.",
+  "error.check_changed": "The bill was split again. Please ask our staff for the new one."
 }

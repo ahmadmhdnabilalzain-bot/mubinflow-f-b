@@ -1,12 +1,15 @@
 import type { OwedRefund, PaymentMethod, RefundResult } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getInvoice, issueCreditNote } from '../../tax/index.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney } from './money.ts'
-import { isHandedOver, outstanding, owedOnCheck } from './owed.ts'
+import { isHandedOver, outstanding } from './owed.ts'
 import { tillCheckOf } from './receipts.ts'
 import { credit, give, type Lines, plan, sourcesWhere } from './refunds.ts'
+import { assertBillFree } from './reopen.ts'
 import { tillSettings } from './settings.ts'
 
 /** A credit note made away from the till. Nobody there can hand money over, so it is written down as owed. */
@@ -34,6 +37,8 @@ export async function creditInvoice(
       owedFils: before.amountFils,
     }
   }
+  // A walk-out's debt is kept against its bill: crediting it here would leave the debt standing.
+  await assertBillFree(ctx, invoice.orderId)
   const paymentIds = tillCheck
     ? (await sourcesWhere(ctx, { checkId })).map((s) => s.id)
     : invoice.payments.map((p) => p.paymentId)
@@ -49,7 +54,8 @@ export async function creditInvoice(
       cardDone: false,
     })
   }
-  const owedFils = parts.filter((p) => isHandedOver(p.source.method)).reduce((s, p) => s + p.amountFils, 0)
+  const handed = parts.filter((p) => isHandedOver(p.source.method))
+  const owedFils = handed.reduce((s, p) => s + p.amountFils, 0)
   await ctx.tx
     .insertInto('payments.owedRefund')
     .values({
@@ -58,6 +64,7 @@ export async function creditInvoice(
       branchId: ctx.branch,
       checkId,
       paymentIds,
+      parts: json(handed.map((p) => ({ paymentId: p.source.id, fils: p.amountFils }))),
       invoiceId,
       invoiceNumber: invoice.number,
       creditNoteId: note.id,
@@ -86,19 +93,40 @@ async function creditElsewhere(
   const note = await issueCreditNote(ctx, { invoiceId, reason, lines })
   const { left } = await getInvoice(ctx, invoiceId)
   const sources = await sourcesWhere(ctx, { paymentIds: input.paymentIds })
-  const held = sources.reduce((s, p) => s + p.leftFils, 0) - (await owedOnCheck(ctx, input.checkId))
+  const held = sources.reduce((s, p) => s + p.leftFils, 0)
   const all = Object.values(left).every((qty) => qty <= 0)
   const total = Math.max(0, all ? held : Math.min(held, note.totals.totalFils))
   return { note, parts: plan(sources, total, false) }
 }
 
-const sourcesToGiveTo = async (ctx: Ctx, paymentIds: string[]) =>
-  (await sourcesWhere(ctx, { paymentIds })).filter((s) => isHandedOver(s.method))
+/** What is left to hand over of one owed row, payment by payment, as it was set aside. */
+async function partsToGive(ctx: Ctx, row: { id: string; paymentIds: string[]; parts: unknown }) {
+  const sources = await sourcesWhere(ctx, { paymentIds: row.paymentIds }, row.id)
+  const gone = await ctx.tx
+    .selectFrom('payments.refund')
+    .select(['paymentId', 'amountFils'])
+    .where('requestId', '=', row.id)
+    .union((eb) =>
+      eb
+        .selectFrom('payments.attempt')
+        .select([sql<string>`reference::uuid`.as('paymentId'), 'amountFils'])
+        .where('kind', '=', 'refund')
+        .where('state', '=', 'in_doubt')
+        .where('referenceId', '=', row.id),
+    )
+    .execute()
+  return (row.parts as { paymentId: string; fils: number }[]).flatMap((part) => {
+    const source = sources.find((s) => s.id === part.paymentId)
+    const done = gone.filter((g) => g.paymentId === part.paymentId).reduce((s, g) => s + g.amountFils, 0)
+    const amountFils = Math.min(part.fils - done, source?.leftFils ?? 0)
+    return source && amountFils > 0 ? [{ source, amountFils, tipFils: 0 }] : []
+  })
+}
 
 export async function owedRefunds(ctx: Ctx): Promise<OwedRefund[]> {
   const list: OwedRefund[] = []
   for (const row of await outstanding(ctx)) {
-    const parts = plan(await sourcesToGiveTo(ctx, row.paymentIds), row.owedFils, false)
+    const parts = await partsToGive(ctx, row)
     list.push({
       id: row.id,
       at: row.at,
@@ -127,7 +155,7 @@ export async function giveOwed(ctx: Ctx, id: string, input: { cardDone: boolean 
   await lockCheckMoney(ctx, row.checkId)
   const [owed] = await outstanding(ctx, { id })
   if (!owed) throw conflict('nothing_owed', 'This money has been given back already')
-  const parts = plan(await sourcesToGiveTo(ctx, owed.paymentIds), owed.owedFils, false)
+  const parts = await partsToGive(ctx, owed)
   const total = parts.reduce((s, p) => s + p.amountFils, 0)
   if (total !== owed.owedFils) {
     throw conflict('not_that_much_here', 'This branch did not take that much for this account')

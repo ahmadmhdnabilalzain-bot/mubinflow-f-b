@@ -1206,7 +1206,7 @@ export interface DevicesPeripheral {
   drawer: Generated<boolean>
   spareId: string | null
   tillId: string | null
-  provider: 'test' | 'ngenius' | null
+  provider: string | null
   routes: DefaultedJson
   status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
   statusAt: string | null
@@ -1216,6 +1216,8 @@ export interface DevicesPeripheral {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
+  testMode: Generated<boolean>
 }
 
 export interface FloorArea {
@@ -2711,6 +2713,7 @@ export interface LedgerLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  forEntityId: string | null
 }
 
 export interface LedgerLoan {
@@ -2784,6 +2787,7 @@ export interface LedgerReceipt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  entityId: string | null
 }
 
 export interface LedgerRecurring {
@@ -4055,6 +4059,7 @@ export interface PaymentsOwedRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  parts: DefaultedJson
 }
 
 export interface PaymentsPayment {
