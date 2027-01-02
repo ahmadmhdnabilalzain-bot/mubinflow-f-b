@@ -70,6 +70,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Goods about to expire',
     ar: 'مواد قاربت على الانتهاء',
   },
+  'purchasing.price_differs': {
+    permission: 'purchasing.approve_order',
+    en: 'Delivered at a price unlike the order',
+    ar: 'وصل التوريد بسعر يخالف الطلب',
+  },
   'stock.count_ready': {
     permission: 'stock.approve_count',
     en: 'A stock count to approve',
@@ -256,11 +261,6 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'reservations.manage',
     en: 'A guest changed their allergies',
     ar: 'ضيف غيّر الحساسية',
-  },
-  'reservations.ahead_to_return': {
-    permission: 'payments.refund',
-    en: 'Money paid ahead to give back',
-    ar: 'مبلغ مدفوع مقدمًا يجب رده',
   },
   'reservations.ahead_started': {
     permission: 'reservations.manage',

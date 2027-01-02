@@ -33,6 +33,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { Accruals } from './accruals.tsx'
 import { todayDate, useMemoText } from './common.tsx'
 import { downloadText } from './download.ts'
 import { FinancialYears } from './year-end.tsx'
@@ -166,7 +167,10 @@ export function Journal() {
               disabled={!backOn}
               onClick={() =>
                 reverse.mutate(
-                  { params: { id: open.id }, body: { date: backOn } },
+                  {
+                    params: { id: open.id },
+                    body: { date: backOn, ...(open.bankMatched ? { unmatch: true } : {}) },
+                  },
                   { onSuccess: () => setBackOn(null), onError: (e) => toast('error', errorText(e)) },
                 )
               }
@@ -177,6 +181,7 @@ export function Journal() {
         >
           <div className="grid gap-3">
             <p>{t('journal.reverse_ask')}</p>
+            {open.bankMatched && <p className="text-warn">{t('journal.reverse_matched')}</p>}
             <TextField
               type="date"
               label={t('journal.reverse_date')}
@@ -499,6 +504,12 @@ export function CloseBooks() {
   const [through, setThrough] = useState(() => addDays(`${todayDate().slice(0, 7)}-01`, -1))
   const [asking, setAsking] = useState(false)
   const query = useApi(ledgerApi.lock, { live: ['ledger'] })
+  // The month the range ends in: its costs not billed yet are asked about here as at the month end.
+  const month = useApi(ledgerApi.monthEnd, {
+    query: { month: (through || todayDate()).slice(0, 7) },
+    live: ['ledger'],
+  })
+  const asked = month.data?.steps.find((s) => s.key === 'accruals')?.done === true
   const close = useAction(ledgerApi.closePeriod, {
     refreshes: [ledgerApi.lock],
     onDone: () => {
@@ -525,8 +536,11 @@ export function CloseBooks() {
               value={through}
               onChange={(e) => setThrough(e.target.value)}
             />
+            {through && month.data && !month.data.closed && (
+              <Accruals key={month.data.month} month={month.data.month} to={month.data.to} done={asked} />
+            )}
             <div>
-              <Button disabled={!through} onClick={() => setAsking(true)}>
+              <Button disabled={!through || !asked} onClick={() => setAsking(true)}>
                 {t('close.action')}
               </Button>
             </div>

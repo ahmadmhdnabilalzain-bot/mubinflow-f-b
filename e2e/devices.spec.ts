@@ -187,6 +187,31 @@ test('the guest sees the order on the customer screen as it is rung up, in both 
   await till.context().close()
 })
 
+test('the guest chooses a tip on their own screen and the till takes it over', async ({ page, browser }) => {
+  const { company } = await venue(page)
+  const till = await tillScreen(page, browser, company.branchId)
+  const screen = await till.context().newPage()
+  await screen.goto('/display')
+  await screen.getByRole('link', { name: 'Front till' }).click()
+
+  await till.goto('/pos')
+  await item(till, 'T4').click()
+  await item(till, 'Latte').click()
+  await send(till).click()
+  await item(till, 'T4').click()
+  await till.getByRole('button', { name: 'Bill', exact: true }).click()
+  await till.getByRole('link', { name: 'Take payment' }).click()
+  await till.getByRole('button', { name: 'Ask the guest' }).click()
+
+  await expect(screen.getByText('Would you like to leave a tip')).toBeVisible()
+  await expectGoodPage(screen)
+  await screen.getByRole('button', { name: /^15%/ }).click()
+  // The till's question closes by itself, with the guest's answer in the tip.
+  await expect(till.getByRole('dialog')).toHaveCount(0)
+  await expect(till.getByLabel('Another tip')).toHaveValue('3.00')
+  await till.context().close()
+})
+
 test('a screen paired as the customer screen goes straight to it', async ({ page, browser }) => {
   const { company } = await venue(page)
   const { pairingCode } = await api(page.request, identityApi.createDevice, {

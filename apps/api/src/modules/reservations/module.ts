@@ -1,5 +1,6 @@
 import type { AppModule } from '../../platform/module.ts'
 import { referToDeposits } from '../payments/index.ts'
+import { describeReservationsApprovals } from './application/approval-subjects.ts'
 import { bookingsOfOrder, letUnpaidGo } from './application/expiry.ts'
 import { listeners } from './application/listeners.ts'
 import { sendDueReminders } from './application/reminders.ts'
@@ -11,6 +12,8 @@ import { reservationsWebhooks } from './http/webhooks.ts'
  */
 // What was paid when booking is offered first on that party's bill.
 referToDeposits('reservations.bookings', bookingsOfOrder)
+
+describeReservationsApprovals()
 
 export const reservationsModule: AppModule = {
   name: 'reservations',

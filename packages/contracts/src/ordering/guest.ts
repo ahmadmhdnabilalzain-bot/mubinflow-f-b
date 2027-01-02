@@ -450,6 +450,23 @@ export const GuestAllergiesTold = z.object({
 })
 export type GuestAllergiesTold = z.infer<typeof GuestAllergiesTold>
 
+export const TableCards = z.object({
+  /** Paying by phone is chosen for some table while online payment is not switched on. */
+  payOff: z.boolean(),
+  cards: z.array(
+    z.object({
+      tableId: Id,
+      name: z.string(),
+      /** What a phone at this table can do now. */
+      order: z.boolean(),
+      pay: z.boolean(),
+      /** The card last printed for it says something else. */
+      outdated: z.boolean(),
+    }),
+  ),
+})
+export type TableCards = z.infer<typeof TableCards>
+
 export const GuestSent = z.object({
   orderNumber: z.int(),
   waiting: z.boolean(),
@@ -502,6 +519,18 @@ const setup = { access: 'ordering.setup', scope: 'branch' } as const
 const staff = { access: 'ordering.take_orders', scope: 'branch' } as const
 const CodeParams = z.object({ branchId: Id })
 
+/** What a kiosk shows after an order: the code that pays it, and its own card machine where it has one. */
+export const KioskBill = z.object({
+  /** card: its machine is working. declined: it said no. ask_staff: its answer was lost. */
+  state: z.enum(['open', 'card', 'declined', 'ask_staff', 'paid']),
+  openFils: z.int(),
+  /** The address in the code a guest scans to pay. Null: no payment company. */
+  url: z.string().nullable(),
+  /** A card machine stands at this kiosk. */
+  machine: z.boolean(),
+})
+export type KioskBill = z.infer<typeof KioskBill>
+
 export const guestOrderingApi = {
   scan: endpoint({
     method: 'POST',
@@ -545,6 +574,25 @@ export const guestOrderingApi = {
     limit: { max: 600, minutes: 10 },
     secret: true,
     response: GuestVisit,
+  }),
+  kioskBill: endpoint({
+    method: 'GET',
+    path: '/guest/kiosk/bill',
+    summary: 'How the order just made on the kiosk can be paid',
+    access: 'guest',
+    scope: 'branch',
+    limit: { max: 600, minutes: 10 },
+    response: KioskBill,
+  }),
+  kioskCard: endpoint({
+    method: 'POST',
+    path: '/guest/kiosk/card',
+    summary: 'Send the amount to the card machine of this kiosk',
+    access: 'guest',
+    scope: 'branch',
+    limit: { max: 60, minutes: 10 },
+    secret: true,
+    response: Ok,
   }),
   menu: endpoint({
     method: 'GET',
@@ -749,6 +797,23 @@ export const guestOrderingApi = {
   }),
 
   // Staff.
+  tableCards: endpoint({
+    method: 'GET',
+    path: '/ordering/table-cards',
+    summary: 'What each table card may say, and which printed ones are no longer true',
+    access: 'session',
+    scope: 'branch',
+    response: TableCards,
+  }),
+  tableCardsPrinted: endpoint({
+    method: 'POST',
+    path: '/ordering/table-cards/printed',
+    summary: 'Note what the cards just printed say',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: z.object({ tableIds: z.array(Id).min(1).max(1000) }),
+    response: Ok,
+  }),
   getSettings: endpoint({
     method: 'GET',
     path: '/ordering/guest-settings',

@@ -27,17 +27,36 @@ export interface Answer<T> {
   copy: boolean
 }
 
+declare global {
+  interface Window {
+    /** Asked for by the script in guest.html, before this file had arrived. */
+    mfEarly?: Record<string, Promise<Response> | undefined>
+  }
+}
+
+/** The answer already on its way, used once. */
+async function early(method: string, path: string): Promise<Response | null> {
+  const name = `${method} ${path}`
+  const asked = window.mfEarly?.[name]
+  if (!asked) return null
+  delete window.mfEarly?.[name]
+  // The body can be read only once, and the scan's answer is looked at above as well.
+  return asked.then((answer) => answer.clone()).catch(() => null)
+}
+
 async function request<T>(method: string, path: string, body?: unknown, key?: string): Promise<Answer<T>> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(method === 'GET' ? {} : { 'idempotency-key': key ?? newId() }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
+    response =
+      (await early(method, path)) ??
+      (await fetch(`/api${path}`, {
+        method,
+        headers: {
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(method === 'GET' ? {} : { 'idempotency-key': key ?? newId() }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }))
   } catch {
     throw new Refused(0, 'network')
   }
@@ -66,6 +85,8 @@ export const api = {
       `/guest/shop/${encodeURIComponent(branch)}/start${key ? `?key=${encodeURIComponent(key)}` : ''}`,
     ),
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
+  kioskBill: () => get<Out<'kioskBill'>>('/guest/kiosk/bill'),
+  kioskCard: () => post<Out<'kioskCard'>>('/guest/kiosk/card'),
   menu: (brand: string | null) =>
     request<Out<'menu'>>('GET', `/guest/menu${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`),
   state: () => request<Out<'state'>>('GET', '/guest/state'),

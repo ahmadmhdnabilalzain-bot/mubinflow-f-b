@@ -2,6 +2,7 @@ import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till }
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { OpenTabs, useOpenTabs } from '@/features/nightlife/open-tabs.tsx'
 import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
 import { CardTips } from '@/features/payments/card-tips.tsx'
 import { DecimalField } from '@/features/payments/foreign.tsx'
@@ -14,6 +15,7 @@ import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
+  CheckboxField,
   Dialog,
   MoneyField,
   QueryView,
@@ -264,6 +266,10 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
   const [toSafe, setToSafe] = useState<number | null>(null)
   const [reason, setReason] = useState('')
   const [next, setNext] = useState('')
+  const openTabs = useOpenTabs()
+  const [tabsSeen, setTabsSeen] = useState(false)
+  // Tabs of tonight only have to be seen; carried over ones have been dealt with already.
+  const askAboutTabs = openTabs.some((x) => !x.lastNight && !x.keptReason)
   const count = useAction(paymentsApi.countShift)
   const close = useAction(paymentsApi.closeShift, { refreshes: REFRESH, onDone: onClosed })
 
@@ -292,6 +298,7 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
           )
         }}
       >
+        <OpenTabs tabs={openTabs} />
         <h3 className="text-lg font-semibold">{t('shift.count_title')}</h3>
         <p className="text-ink-soft">{t('shift.count_hint')}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -341,12 +348,21 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
         close.mutate(
           {
             params: { id: shift.id },
-            body: { toSafeFils: toSafe ?? 0, reason: reason.trim() || null, handOverTo: next || null },
+            body: {
+              toSafeFils: toSafe ?? 0,
+              reason: reason.trim() || null,
+              handOverTo: next || null,
+              openTabsSeen: tabsSeen,
+            },
           },
           { onError },
         )
       }}
     >
+      <OpenTabs tabs={openTabs} />
+      {askAboutTabs && (
+        <CheckboxField label={t('nightlife:left_open.yes')} checked={tabsSeen} onChange={setTabsSeen} />
+      )}
       <h3 className="text-lg font-semibold">
         {t('shift.counted_was', { counted: format.money(result.countedFils) })}
       </h3>

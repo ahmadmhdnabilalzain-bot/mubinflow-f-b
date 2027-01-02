@@ -1,4 +1,4 @@
-import { floorApi, guestOrderingApi, identityApi } from '@mubinflow/contracts'
+import { floorApi, guestOrderingApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import { decodeQr } from './support/decode-qr.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
@@ -59,7 +59,8 @@ test('a new venue sets up its tables, arranges them and prints a code for each',
     // What is printed on each card says exactly that table's own address.
     expect(decodeQr(path, size)).toBe(card.url)
   }
-  await expect(page.locator('[data-card="Window"]')).toContainText('Scan to see the menu, order and pay')
+  // No online payment is connected here, so the card does not promise it.
+  await expect(page.locator('[data-card="Window"]')).toContainText('Scan to see the menu and order')
   await expect(page.locator('[data-card="Window"]')).toContainText('امسح الرمز')
   await page.getByLabel('Card size').selectOption('small')
   await expectGoodPage(page)
@@ -303,4 +304,41 @@ test('photos of an area are added with words in both languages, and people need 
   await page.getByRole('button', { name: 'Remove photo' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove photo' }).click()
   await expect(page.getByTestId('picture')).toHaveCount(0)
+})
+
+test('a table card says only what a phone can do, and a switch names the cards to print again', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, guestOrderingApi.saveSettings, {
+    body: { tableCheck: 'none', defaultMode: 'pay', areaModes: {}, callWaiter: true },
+    branchId,
+  })
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' }, branchId })
+  await page.addInitScript(() => {
+    window.print = () => {}
+  })
+  await page.goto('/print/table-cards')
+  const card = page.locator('[data-card]').first()
+  await expect(card).toContainText('Scan to see the menu, order and pay')
+  await page.getByRole('button', { name: /Print 2 cards/ }).click()
+  await expect(page.getByText('no longer true')).toHaveCount(0)
+
+  // Online payment is switched off: the printed cards now promise too much.
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: null }, branchId })
+  await page.goto('/settings/guest-ordering')
+  const warning = page.getByRole('region', { name: 'Table cards' })
+  await expect(warning).toContainText('Print the cards of these tables again: 1, 2')
+  await expect(warning).toContainText('Paying by phone is chosen, but online payment is off')
+  await expectGoodPage(page)
+  await page.goto('/money/till')
+  await expect(page.getByRole('region', { name: 'Table cards' })).toContainText('1, 2')
+  await page.goto('/print/table-cards')
+  await expect(card).toContainText('Scan to see the menu and order')
+  await expect(card).not.toContainText('and pay')
+  await expect(card).toContainText('امسح الرمز لعرض القائمة والطلب')
 })

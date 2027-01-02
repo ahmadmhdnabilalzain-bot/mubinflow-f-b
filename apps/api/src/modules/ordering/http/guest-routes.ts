@@ -5,6 +5,7 @@ import { couponByCode } from '../../catalog/index.ts'
 import { sayAllergies } from '../application/guest/allergies.ts'
 import { askForOffers, stopOffers } from '../application/guest/app.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
+import { kioskBill, kioskCard } from '../application/guest/kiosk.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
@@ -26,6 +27,7 @@ import { guestState } from '../application/guest/state.ts'
 import { pauseGuests } from '../application/guest/visit.ts'
 import { usableCode } from '../application/offers.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
+import { noteCardsPrinted, tableCards } from '../application/table-cards.ts'
 import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
 
 export function guestOrderingRoutes(implement: Implement): void {
@@ -38,6 +40,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.emailReceipt, (ctx, { params, body }) => emailReceiptByLink(ctx, params.token, body))
   implement.public(api.sendReceipt, (ctx, { params, body }) => sendReceiptByLink(ctx, params.token, body))
   implement(api.kioskStart, (ctx, _input, http) => kioskStart(ctx, http))
+  implement(api.kioskBill, (ctx) => kioskBill(ctx))
+  implement(api.kioskCard, (ctx) => kioskCard(ctx))
 
   implement(api.appOffers, (ctx, { body }) => askForOffers(ctx, body))
   implement(api.stopAppOffers, (ctx, { body }) => stopOffers(ctx, body))
@@ -58,6 +62,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.phoneCode, (ctx, { body }) => sendPhoneCode(ctx, body))
   implement(api.phoneVerify, (ctx, { body }) => verifyPhoneCode(ctx, body))
 
+  implement(api.tableCards, tableCards)
+  implement(api.tableCardsPrinted, (ctx, { body }) => noteCardsPrinted(ctx, body.tableIds))
   implement(api.getSettings, getGuestSettings)
   implement(api.saveSettings, (ctx, { body }) => saveGuestSettings(ctx, body))
   implement(api.getShop, shopState)
