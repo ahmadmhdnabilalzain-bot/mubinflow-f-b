@@ -431,6 +431,19 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     const ingredientId = bill.lines.find((b) => b.id === l.billLineId)?.ingredientId
     return ingredientId && l.returnedQty > 0 ? [{ ingredientId, qty: l.returnedQty }] : []
   })
+  const costOfCredit = (l: (typeof credited)[number]) =>
+    bill.reverseCharge
+      ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, VAT_RATE_BP))
+      : costOfLine(l, claimed)
+  // A line with money off and nothing sent back corrects what those goods cost.
+  const goneBack = new Set(lines.filter((l) => l.returnedQty > 0).map((l) => l.billLineId))
+  const priceCuts = credited.flatMap((l) => {
+    const billed = bill.lines[l.billLine]
+    const costFils = costOfCredit(l)
+    return billed?.ingredientId && !goneBack.has(billed.id) && costFils > 0
+      ? [{ billLine: l.billLine, ingredientId: billed.ingredientId, costFils }]
+      : []
+  })
   await ctx.emit('purchasing.supplier_credit_posted', {
     creditId: id,
     billId,
@@ -440,12 +453,11 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     recoverableVatFils,
     lines: credited.map((l) => ({
       account: l.account,
-      costFils: bill.reverseCharge
-        ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, VAT_RATE_BP))
-        : costOfLine(l, claimed),
+      costFils: costOfCredit(l),
       billLine: l.billLine,
     })),
     returned,
+    priceCuts,
   })
   await ctx.audit('purchasing.credit_posted', {
     entity: 'bill',

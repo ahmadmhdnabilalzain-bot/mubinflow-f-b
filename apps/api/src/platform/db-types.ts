@@ -6046,6 +6046,16 @@ export interface StockConsigned {
   rowNode: string | null
 }
 
+export interface StockCorrected {
+  id: string
+  companyId: string
+  correctionId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockCount {
   id: string
   companyId: string
@@ -6212,6 +6222,34 @@ export interface StockPrice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface StockPriceCorrection {
+  id: string
+  companyId: string
+  priceId: string
+  creditId: string
+  fils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockPriceNet {
+  id: string | null
+  companyId: string | null
+  ingredientId: string | null
+  date: string | null
+  qty: number | null
+  supplierId: string | null
+  supplierName: string | null
+  source: string | null
+  sourceId: string | null
+  lineKey: string | null
+  receiptId: string | null
+  createdAt: string | null
+  netFils: number | null
 }
 
 export interface StockRecipeApproval {
@@ -7038,6 +7076,7 @@ export interface DB {
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.consigned': StockConsigned
+  'stock.corrected': StockCorrected
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
@@ -7048,6 +7087,8 @@ export interface DB {
   'stock.pack': StockPack
   'stock.place': StockPlace
   'stock.price': StockPrice
+  'stock.priceCorrection': StockPriceCorrection
+  'stock.priceNet': StockPriceNet
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion
