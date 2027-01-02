@@ -23,6 +23,8 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       MF_DATA_DIR: `.data/e2e-${port}`,
       MF_SCRYPT_COST: '1024',
       MF_LOG_LEVEL: 'error',
+      // Lets each test sign up from an address of its own: one machine may only create 100 companies an hour.
+      MF_PROXIES: '1',
       NODE_ENV: 'test',
     },
   }

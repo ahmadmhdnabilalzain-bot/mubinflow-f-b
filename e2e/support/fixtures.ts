@@ -16,6 +16,7 @@ export async function api<E extends Endpoint>(
     query?: QueryInput<E>
     body?: BodyInput<E>
     branchId?: string
+    headers?: Record<string, string>
   } = {},
 ): Promise<ResponseOf<E>> {
   const path = endpoint.path.replace(/:(\w+)/g, (_, name: string) => options.params?.[name] ?? '')
@@ -23,7 +24,7 @@ export async function api<E extends Endpoint>(
     method: endpoint.method,
     ...(options.query ? { params: options.query as Record<string, string> } : {}),
     ...(options.body === undefined ? {} : { data: options.body }),
-    headers: options.branchId ? { 'x-branch-id': options.branchId } : {},
+    headers: { ...options.headers, ...(options.branchId ? { 'x-branch-id': options.branchId } : {}) },
   })
   if (!response.ok())
     throw new Error(`${endpoint.method} ${path}: ${response.status()} ${await response.text()}`)
@@ -41,7 +42,9 @@ export interface SignedUp {
 export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> = {}): Promise<SignedUp> {
   const email = `owner-${unique()}@example.com`
   const password = 'correct horse battery'
+  const octet = () => Math.floor(Math.random() * 254) + 1
   await api(page.request, identityApi.signUp, {
+    headers: { 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` },
     body: {
       companyName: 'Palm Kitchen',
       ownerName: 'Huda',
