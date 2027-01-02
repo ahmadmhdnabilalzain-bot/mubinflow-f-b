@@ -22,6 +22,8 @@ const APPETITE: Record<DemoDish['course'], number> = {
   shisha: 60,
 }
 const GUESTS_A_DAY = 75
+/** What the team eats every afternoon. */
+const TEAM_MEAL = { dish: 'Chicken Biryani', portions: 5 }
 const AWAY: Channel[] = ['takeaway', 'own_delivery']
 
 const MILLI = 1_000
@@ -33,7 +35,6 @@ interface Truck {
   lines: { id: string | null; item: Ingredient; packs: number; aed: number }[]
 }
 
-/** The store room: what the kitchen cooks with, who sells it, and what comes in, goes missing and is counted. */
 /** The longest the kitchen waits for this supplier. */
 function daysToNextTruck(item: Ingredient): number {
   const days = [...(SUPPLIERS.find((s) => s.key === item.supplier)?.days ?? [1])].sort((a, b) => a - b)
@@ -41,6 +42,7 @@ function daysToNextTruck(item: Ingredient): number {
   return Math.max(...gaps)
 }
 
+/** The store room: what the kitchen cooks with, who sells it, and what comes in, goes missing and is counted. */
 export class StoreRoom {
   readonly #house: House
   readonly #ids = new Map<string, string>()
@@ -108,11 +110,14 @@ export class StoreRoom {
   /** What a normal day takes from the shelf, in grams, millilitres or pieces. */
   #dailyUse(name: string): number {
     const { dishes } = this.#house
-    const used = dishes.reduce((sum, dish) => {
-      const all = dishes.filter((d) => d.course === dish.course).reduce((s, d) => s + d.weight, 0)
-      const portions = (GUESTS_A_DAY * APPETITE[dish.course] * dish.weight) / all / 1_000
-      return sum + portions * (RECIPES[dish.name]?.[name] ?? 0)
-    }, 0)
+    const used = dishes.reduce(
+      (sum, dish) => {
+        const all = dishes.filter((d) => d.course === dish.course).reduce((s, d) => s + d.weight, 0)
+        const portions = (GUESTS_A_DAY * APPETITE[dish.course] * dish.weight) / all / 1_000
+        return sum + portions * (RECIPES[dish.name]?.[name] ?? 0)
+      },
+      TEAM_MEAL.portions * (RECIPES[TEAM_MEAL.dish]?.[name] ?? 0),
+    )
     const usable = INGREDIENTS.find((i) => i.name === name)?.usable ?? 100
     return (used * 100) / usable
   }
@@ -213,7 +218,7 @@ export class StoreRoom {
       }
     }
     story.push(
-      { when: at(day, '11:40'), happens: () => this.#order() },
+      { when: at(day, '11:40'), happens: () => this.#order(day) },
       { when: at(day, '16:30'), happens: () => this.#feedTheTeam() },
     )
     if (dice.chance(0.6)) story.push({ when: at(day, '22:45'), happens: () => this.#throwAway() })
@@ -235,11 +240,12 @@ export class StoreRoom {
     }
   }
 
-  async #order(): Promise<void> {
+  /** The manager orders the day before the truck comes, so that everything running low by then is on it. */
+  async #order(day: string): Promise<void> {
     const manager = await this.#manager()
     for (const suggestion of await manager.call(purchasingApi.suggestions)) {
       const supplier = SUPPLIERS.find((s) => this.#suppliers.get(s.key) === suggestion.supplier?.id)
-      if (!supplier || this.#coming.has(supplier.key)) continue
+      if (!supplier?.days.includes(weekday(addDays(day, 1)))) continue
       const order = await manager.call(purchasingApi.createOrder, {
         body: {
           supplierId: suggestion.supplier?.id ?? '',
@@ -373,11 +379,11 @@ export class StoreRoom {
 
   async #feedTheTeam(): Promise<void> {
     const { crew, dishes } = this.#house
-    const meal = dishes.find((d) => d.name === 'Chicken Biryani')
+    const meal = dishes.find((d) => d.name === TEAM_MEAL.dish)
     if (!meal) return
     const chef = await crew.signIn(crew.pick('kitchen'))
     await chef.call(stockApi.recordUsage, {
-      body: { kind: 'staff_meal', menuItemId: meal.id, qty: 5 * MILLI },
+      body: { kind: 'staff_meal', menuItemId: meal.id, qty: TEAM_MEAL.portions * MILLI },
     })
   }
 
