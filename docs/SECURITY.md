@@ -27,6 +27,7 @@ Weaknesses still open are described by their effect, without the way to use them
 | Another Company | Their own account | Row-level security in PostgreSQL on every table, forced for the server's account, which is neither superuser nor table owner. A test tries every address with another Company's ids |
 | Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
 | Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
+| Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
 | Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
 
 ## How the main guards work
@@ -98,6 +99,13 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 31 | Unpaid online beach bookings and unpaid pay-first orders could be made without end | Medium | `segments/beach-online`, `ordering/guest/guest` |
 | 32 | Kitchen staff saw receipts and shift reports; bar staff gave back a held card before payment; night staff saw every guest's number; a bridge's token could try PINs | Medium | `test/security/devices`, `nightlife` |
 | 33 | Keys of new public links were written to the log; one person could register alert devices without end | Low | `test/security/files`, `notices` |
+| 34 | The keys of bill links, which do not expire, were written to the log | Medium | `test/security/files` |
+| 35 | A PIN on a till gave the accounts that pay later: credit limits, charges, money recorded as received | Medium | `test/security/books` |
+| 36 | A venue server could change who may pay later and how much; one Branch's rights booked costs and equipment against the owner | Low | `sync/hostile-server`, `test/security/books` |
+| 37 | The address that shows a bought gift card's code was written to the log | Medium | `test/security/files` |
+| 38 | A booking partner's signing secret was kept in plain text with the record of the request | Medium | `test/security/every-endpoint` |
+| 39 | A gift card stayed spendable while a card company took its money back; a PIN could record and close such cases | Medium | `test/security/money` |
+| 40 | A gift order could be pointed at another phone through another Branch; one guest could register phones without end | Low | `test/security/money` |
 
 ## Open
 
@@ -115,8 +123,9 @@ Decisions for the owner, and work for other packages.
 **Accounts**
 - Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
   on. A lost phone then needs a recovery code, or a manager who takes the second step off.
-- A password is reset by a link sent by email, or with a recovery code. Where no email is connected and no code was kept,
-  whoever runs the server has to do it.
+- No email sender is connected to password reset yet, so a real server sends no link. Until then a person gets back in
+  with a recovery code, or whoever runs the server does it.
+- Once links are sent: asking for a new one ends the one before, so a stranger who knows an address can be a nuisance.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.
@@ -133,6 +142,17 @@ Decisions for the owner, and work for other packages.
   so a determined stranger can make staff look at made-up orders, and with 60 waiting unanswered nobody unproven can order
   until staff answer. Somebody who knows a regular's number is treated as that regular. A stranger can also block the code
   of the day for a few hours.
+
+- Ten unpaid online beach bookings with made-up numbers stop online booking of that Branch for about half an hour.
+- The check a venue's web server makes before it fetches a certificate has one shared limit, so a flood of made-up
+  addresses could delay a real one.
+
+- An API key is a password kept in somebody else's software. Whoever gets it has its rights until it is stopped or ends.
+- Checks of a webhook's address happen when it is saved and again at every connection; what the receiver does with the
+  news is theirs.
+
+- A signed request of a booking partner can be sent again within five minutes by somebody who saw it, undoing a later
+  change of that booking.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

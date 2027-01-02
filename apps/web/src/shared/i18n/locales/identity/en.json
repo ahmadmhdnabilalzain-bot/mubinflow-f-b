@@ -218,5 +218,18 @@
   "home.two_step": "Protect your account: a password alone can be guessed or seen.",
   "home.two_step_link": "Set up two-step sign-in",
   "errors.two_step_first": "Set up two-step sign-in for yourself first, on your account page.",
-  "errors.two_step_required": "Set up two-step sign-in first."
+  "errors.two_step_required": "Set up two-step sign-in first.",
+  "signup.phone": "Your mobile number (optional)",
+  "companies.title": "Your companies",
+  "companies.intro": "Each company writes invoices and files VAT under its own name and tax number.",
+  "companies.first": "I have another company with its own tax number",
+  "companies.add": "Add a company",
+  "companies.edit": "Company details",
+  "companies.no_trn": "Not registered for VAT",
+  "companies.registered_on": "Registered for VAT on",
+  "companies.of_branch": "Company this branch sells for",
+  "companies.from": "From",
+  "companies.from_hint": "Invoices already written stay as they are.",
+  "companies.move": "Move the branch",
+  "companies.planned": "Moves to {name} on {date}."
 }

@@ -3,11 +3,15 @@ import { applyRate, type Fils, isOn } from '@mubinflow/core'
 
 export interface PriceRule {
   id: string
+  name: string
+  nameAr: string | null
   itemIds: readonly string[]
   sectionIds: readonly string[]
   itemTypes: readonly string[]
   branchIds: readonly string[] | null
   channels: readonly string[]
+  areaIds: readonly string[] | null
+  guestTags: readonly string[]
   schedule: WeeklySchedule | null
   kind: 'fixed' | 'percent_off' | 'amount_off' | 'percent_up'
   value: number
@@ -18,6 +22,24 @@ export interface Selling {
   branchId: string
   channel: Channel
   at: Date
+  /** The floor area the order sits in, if it sits anywhere. */
+  areaId?: string | undefined
+  /** The groups of the guest the order is for. */
+  guestTags?: readonly string[] | undefined
+}
+
+const folded = (tag: string) => tag.trim().toLocaleLowerCase()
+
+/** A price for an area or a group needs the order to be there, or the guest to be in it. */
+export function appliesToOrder(
+  limits: { areaIds: readonly string[] | null; guestTags: readonly string[] },
+  where: Selling,
+): boolean {
+  const groups = new Set((where.guestTags ?? []).map(folded))
+  return (
+    (!limits.areaIds || (where.areaId !== undefined && limits.areaIds.includes(where.areaId))) &&
+    (limits.guestTags.length === 0 || limits.guestTags.some((t) => groups.has(folded(t))))
+  )
 }
 
 /** Does something limited to branches, channels and times apply here and now? */
@@ -56,6 +78,7 @@ export function priceNow(
     .filter(
       (r) =>
         appliesHere(r, where) &&
+        appliesToOrder(r, where) &&
         (r.itemIds.includes(item.id) ||
           r.itemTypes.includes(item.type) ||
           r.sectionIds.some((s) => item.sectionIds.includes(s))),

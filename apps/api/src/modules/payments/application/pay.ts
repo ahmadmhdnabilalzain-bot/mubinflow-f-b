@@ -1,5 +1,5 @@
 import type { Attempt, PaymentMethod, PayResult, PayView, TakePayment } from '@mubinflow/contracts'
-import { roundToCoin } from '@mubinflow/core'
+import { foreignValueFils, roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer, receiptAfterPayment } from '../../devices/index.ts'
@@ -99,6 +99,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     checkNumber: check.checkNumber,
     tableNames: check.tableNames,
     status: check.status,
+    reopened: check.reopened,
     lines: check.lines,
     totalFils: check.totalFils,
     openFils: check.openFils,
@@ -127,7 +128,12 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
             points: loyalty.points,
             rewards: loyalty.rewards
               .filter((r) => r.available)
-              .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
+              .map((r) => ({
+                rewardId: r.rewardId,
+                name: r.name,
+                nameAr: r.nameAr,
+                amountFils: r.amountFils,
+              })),
             applied: await appliedReward(ctx, checkId),
           },
     invoiceId: check.invoiceId,
@@ -196,6 +202,14 @@ async function practicePayment(ctx: Ctx, check: CheckForPayment, input: Input): 
   }
 }
 
+/** What the notes of another currency are worth, at the owner's rate. */
+async function foreignNotes(ctx: Ctx, notes: { currency: string; minor: number }) {
+  const { currencies, coinFils } = await tillSettings(ctx)
+  const rate = currencies.find((c) => c.code === notes.currency)
+  if (!rate) throw invalid('currency_not_taken', 'This currency is not taken here')
+  return { ...notes, fils: foreignValueFils(notes.minor, rate.rateMicros, coinFils) }
+}
+
 /** Takes money for a bill. Sent again with the same payment id, it answers the same and takes nothing. */
 export async function takePayment(ctx: Ctx, checkId: string, input: Input): Promise<PayResult> {
   await lockCheckMoney(ctx, checkId)
@@ -234,7 +248,8 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     }
   }
   const due = amountFils + input.tipFils
-  const tenderedFils = cash ? (input.tenderedFils ?? due) : null
+  const foreign = cash && input.foreign ? await foreignNotes(ctx, input.foreign) : null
+  const tenderedFils = cash ? (foreign?.fils ?? input.tenderedFils ?? due) : null
   if (tenderedFils !== null && tenderedFils < due) {
     throw invalid('not_enough_cash', 'The cash handed over is less than the amount')
   }
@@ -267,8 +282,9 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
       guestId: check.guestId,
       staffId: input.tipFor ?? check.waiterId ?? ctx.actor.id,
       shiftId: shift?.id ?? null,
-      detail: input.detail ?? null,
+      detail: foreign ? `${foreign.currency} ${(foreign.minor / 100).toFixed(2)}` : (input.detail ?? null),
       valueAccountId,
+      foreign,
     },
     { roundingFils },
   )

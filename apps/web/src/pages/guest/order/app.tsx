@@ -1,21 +1,35 @@
 import type { GuestItem, GuestMenu, GuestShopInfo, GuestState, GuestVisit } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
+import { AppBar } from './app-bar.tsx'
 import { Bill, Pay } from './bill.tsx'
 import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines } from './cart.ts'
 import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
+import { fixedWords } from './fixed-words.ts'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
+import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
+import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
+
+/** What each further menu language calls itself. Written out so that the guest's page ships no schema code. */
+const MENU_LANGUAGE_NAMES: Record<string, string> = {
+  ru: 'Русский',
+  hi: 'हिन्दी',
+  ur: 'اردو',
+  tl: 'Tagalog',
+  zh: '中文',
+}
 
 type Route =
   | { place: 'table'; code: string }
@@ -34,8 +48,13 @@ function routeOf(path: string): Route {
 }
 
 export function App() {
-  const [lang, setLang] = useState<Lang>(firstLanguage)
-  const x = useMemo(() => tools(lang), [lang])
+  const [chosen, setLang] = useState<Lang>(firstLanguage)
+  // A further language of the menu: the names change, and the page around them is English.
+  const [menuLang, setMenuLang] = useState(() => localStorage.getItem('mf.menu.lang') ?? '')
+  const [offered, setOffered] = useState<string[]>([])
+  const speaking = offered.includes(menuLang) ? menuLang : ''
+  const lang: Lang = speaking ? 'en' : chosen
+  const x = useMemo(() => tools(lang, fixedWords(speaking)), [lang, speaking])
   const route = useMemo(() => routeOf(location.pathname), [])
   useEffect(() => {
     document.documentElement.lang = lang
@@ -45,12 +64,33 @@ export function App() {
   const other = lang === 'ar' ? 'en' : 'ar'
   const change = () => {
     localStorage.setItem('mf.lang', other)
+    localStorage.removeItem('mf.menu.lang')
+    setMenuLang('')
     setLang(other)
+  }
+  const speak = (next: string) => {
+    localStorage.setItem('mf.menu.lang', next)
+    setMenuLang(next)
   }
   return (
     <TextContext.Provider value={x}>
       <div className={cx('mx-auto w-full px-3 pb-28', route.place === 'kiosk' ? 'max-w-4xl' : 'max-w-2xl')}>
-        <div className="flex justify-end pt-2 print:hidden">
+        <div className="flex items-center justify-end gap-2 pt-2 print:hidden">
+          {offered.length > 0 && (
+            <select
+              aria-label={x.t('menu_language')}
+              value={speaking}
+              onChange={(e) => speak(e.target.value)}
+              className="min-h-11 rounded-control border border-line bg-surface px-2"
+            >
+              <option value="">{x.t('menu_language')}</option>
+              {offered.map((code) => (
+                <option key={code} value={code} lang={code}>
+                  {MENU_LANGUAGE_NAMES[code]}
+                </option>
+              ))}
+            </select>
+          )}
           <Button look="quiet" lang={other} onClick={change}>
             {x.t('language')}
           </Button>
@@ -61,7 +101,7 @@ export function App() {
           ) : route.place === 'bill' ? (
             <BillPage token={route.token} />
           ) : (
-            <Ordering route={route} />
+            <Ordering route={route} menuLang={speaking} onLanguages={setOffered} />
           )}
         </main>
       </div>
@@ -114,6 +154,7 @@ function useVisit(route: Place) {
         try {
           const [menu, state] = await Promise.all([api.menu(), api.state()])
           setLoaded({ visit, menu: menu.data, state: state.data, away: menu.copy || state.copy })
+          if (route.place !== 'kiosk') rememberMenu(visit, menu.data)
         } catch (e) {
           // The saved visit ran out: start again, once.
           if (again && e instanceof Refused && e.status === 401) return open(true)
@@ -150,16 +191,30 @@ function useVisit(route: Place) {
   return { loaded, error, refresh, restart: () => open(true) }
 }
 
-function Ordering({ route }: { route: Place }) {
+function Ordering({
+  route,
+  menuLang,
+  onLanguages,
+}: {
+  route: Place
+  menuLang: string
+  onLanguages: (codes: string[]) => void
+}) {
   const x = useText()
+  useGuestApp(route, x.lang)
   const { loaded, error, refresh, restart } = useVisit(route)
   const [shop, setShop] = useState<GuestShopInfo | null>(null)
+  const codes = Object.keys(loaded?.menu.translations ?? {}).join()
+  useEffect(() => onLanguages(codes ? codes.split(',') : []), [codes, onLanguages])
   const [shopError, setShopError] = useState<unknown>(null)
   useEffect(() => {
     if (route.place === 'shop') api.shopInfo(route.branch).then(setShop, setShopError)
   }, [route])
 
   const problem = error ?? shopError
+  const seen = problem && (problem as Refused).status === 0 && route.place !== 'kiosk' ? seenMenu() : null
+  // No connection at all: what was here last, said to be that, and nothing to order with.
+  if (seen) return <OfflineMenu seen={seen} />
   if (problem) {
     const kiosk = route.place === 'kiosk' && (problem as Refused).status === 401
     return (
@@ -183,7 +238,24 @@ function Ordering({ route }: { route: Place }) {
   }
   if (!loaded || (route.place === 'shop' && !shop))
     return <p className="py-8 text-center">{x.t('loading')}</p>
-  return <Visit {...loaded} shop={shop} refresh={refresh} restart={restart} />
+  const menu = menuLang ? translateMenu(loaded.menu, menuLang) : loaded.menu
+  return <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+}
+
+/** The shop is the venue's app: it names itself, and the pages open again without a connection. */
+function useGuestApp(route: Place, lang: Lang) {
+  useEffect(() => {
+    if (route.place === 'shop') nameTheApp(route.branch, lang)
+  }, [route, lang])
+  useEffect(() => {
+    if (route.place === 'kiosk') return
+    // Once the page has loaded what it needs, so that all of it is kept.
+    const timer = setTimeout(
+      () => keepOpenable(route.place === 'shop' ? '/order/' : '/t/', import.meta.env.PROD),
+      1500,
+    )
+    return () => clearTimeout(timer)
+  }, [route])
 }
 
 const CART_KEY = 'mf.guest.cart'
@@ -199,6 +271,7 @@ function Visit({
 }: Loaded & { shop: GuestShopInfo | null; refresh: () => Promise<void>; restart: () => Promise<void> }) {
   const x = useText()
   const kiosk = visit.place === 'kiosk'
+  const online = useOnline()
   useBrand(shop?.brand ?? visit.brand)
   const saved = `${CART_KEY}:${location.pathname}`
   const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
@@ -230,6 +303,7 @@ function Visit({
     state.mode !== 'pay_only' &&
     !state.blocked &&
     !away &&
+    online &&
     (!closed || closed === 'hours')
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
@@ -275,7 +349,8 @@ function Visit({
           </Button>
         </div>
       )}
-      {away && <Problem>{x.t('away')}</Problem>}
+      {!online ? <Problem>{x.t('offline.now')}</Problem> : away && <Problem>{x.t('away')}</Problem>}
+      {shop && <AppBar shop={shop} known={state.known} />}
       {closed && (
         <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
       )}

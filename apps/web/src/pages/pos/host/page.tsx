@@ -288,8 +288,16 @@ function Row({
           <span className="block truncate text-lg font-medium">
             <bdi>{shownName(r, t('source.walk_in'))}</bdi>
           </span>
+          {r.allergies.length > 0 && (
+            <span className="block font-semibold text-danger">
+              {t('allergies_of', {
+                list: r.allergies.map((a) => t(`ordering:allergen.${a}`)).join(t('list_comma')),
+              })}
+            </span>
+          )}
           <span className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
             <span>{t('guests', { count: r.partySize })}</span>
+            {r.channelName && <bdi>{r.channelName}</bdi>}
             {names.length > 0 && (
               <span>{t('table_names', { names: names.join(lang === 'ar' ? '، ' : ', ') })}</span>
             )}

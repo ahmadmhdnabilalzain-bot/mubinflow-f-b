@@ -11,6 +11,7 @@ import {
   Ok,
   PositiveFils,
 } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -134,11 +135,15 @@ export const Reservation = z.object({
   tableIds: z.array(Id),
   status: ReservationStatus,
   source: ReservationSource,
+  /** The booking site it came through, as it was named then. */
+  channelName: z.string().nullable().default(null),
   name: z.string(),
   phone: z.string().nullable(),
   language: Language,
   guestId: Id.nullable(),
   notes: z.string().nullable(),
+  /** What somebody in the party must not eat. It goes onto the order when they sit down. */
+  allergies: z.array(Allergen).default([]),
   occasion: Occasion.nullable(),
   highChairs: z.int(),
   seating: SeatingWish,
@@ -164,6 +169,7 @@ export type Reservation = z.infer<typeof Reservation>
 
 const Details = {
   notes: z.string().trim().max(500).nullish(),
+  allergies: z.array(Allergen).default([]),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).default(0),
   seating: SeatingWish.default('any'),
@@ -194,6 +200,7 @@ export const ChangeInput = z.object({
   tableIds: z.array(Id).max(10).optional(),
   durationMinutes: Minutes.optional(),
   notes: z.string().trim().max(500).nullish(),
+  allergies: z.array(Allergen).optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).optional(),
 })
@@ -268,10 +275,56 @@ export const ReservationReport = z.object({
   /** From seated to gone, over parties that have left. */
   averageTurnMinutes: z.number().int().nullable(),
   noShowRateBp: z.int(),
-  bySource: z.array(ReportRow.extend({ source: ReservationSource })),
+  /** Bookings of partners are told apart by the channel they came through. */
+  bySource: z.array(ReportRow.extend({ source: ReservationSource, channel: z.string().nullable() })),
   reservations: z.array(Reservation),
 })
 export type ReservationReport = z.infer<typeof ReservationReport>
+
+/** A booking site connected to one branch. The practice one books for real on a test system and nowhere else. */
+export const ChannelKind = z.enum(['practice', 'partner'])
+export type ChannelKind = z.infer<typeof ChannelKind>
+
+export const BookingChannel = z.object({
+  id: Id,
+  name: z.string(),
+  kind: ChannelKind,
+  enabled: z.boolean(),
+  /** Where the partner sends its calls, each operation after a slash. */
+  address: z.string(),
+})
+export type BookingChannel = z.infer<typeof BookingChannel>
+
+// ---- What a partner sends and gets. Signed: docs/modules/reservations.md, "Booking channels". ----
+
+const PartnerRef = z.string().trim().min(1).max(100)
+export const ChannelAvailability = z.object({ date: IsoDate, partySize: Party })
+export const ChannelBook = z.object({
+  /** The partner's own reference of the booking. Sent again, it changes nothing. */
+  ref: PartnerRef,
+  date: IsoDate,
+  time: Hhmm,
+  partySize: Party,
+  name: Name,
+  phone: Phone,
+  language: Language.default('en'),
+  notes: z.string().trim().max(500).nullish(),
+})
+export type ChannelBook = z.infer<typeof ChannelBook>
+export const ChannelChange = z.object({ ref: PartnerRef, date: IsoDate, time: Hhmm, partySize: Party })
+export type ChannelChange = z.infer<typeof ChannelChange>
+export const ChannelRef = z.object({ ref: PartnerRef })
+
+export interface ChannelBooking {
+  ref: string
+  status: z.infer<typeof ReservationStatus>
+  date: string
+  time: string
+  at: string
+  partySize: number
+  /** The guest's own page: to change, cancel or pay a deposit. */
+  manageUrl: string
+}
 
 export const BookingVenue = z.object({
   name: z.string(),
@@ -320,6 +373,7 @@ export const OnlineBookInput = z.object({
   name: Name,
   phone: Phone,
   language: Language,
+  allergies: z.array(Allergen).default([]),
   marketingConsent: z.boolean().default(false),
   /** Made up by the page, so that tapping twice books once. */
   requestKey: z.uuid(),
@@ -453,6 +507,45 @@ export const reservationsApi = {
     scope: 'branch',
     body: BookingRules,
     response: Ok,
+  }),
+  channels: endpoint({
+    method: 'GET',
+    path: '/reservations/channels',
+    summary: 'Booking sites connected to this branch',
+    access: 'reservations.settings',
+    scope: 'branch',
+    response: z.object({ channels: z.array(BookingChannel), practiceAvailable: z.boolean() }),
+  }),
+  saveChannel: endpoint({
+    method: 'PUT',
+    path: '/reservations/channels/:id',
+    summary: 'Connect a booking site, or change it',
+    access: 'reservations.settings',
+    secret: true,
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ name: Name, kind: ChannelKind, enabled: z.boolean() }),
+    /** The secret is shown once, when the channel is made. */
+    response: z.object({ secret: z.string().nullable() }),
+  }),
+  newChannelSecret: endpoint({
+    method: 'POST',
+    path: '/reservations/channels/:id/secret',
+    summary: 'Give a booking site a new secret, ending the old one',
+    access: 'reservations.settings',
+    secret: true,
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ secret: z.string() }),
+  }),
+  practiceBooking: endpoint({
+    method: 'POST',
+    path: '/reservations/channels/:id/practice',
+    summary: 'Have the practice channel book a table, as a partner would',
+    access: 'reservations.settings',
+    scope: 'branch',
+    params: IdParams,
+    response: Reservation,
   }),
   report: endpoint({
     method: 'GET',

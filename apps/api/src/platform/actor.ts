@@ -25,10 +25,12 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'identity.manage_company',
   'identity.manage_users',
   'payments.manage',
+  'payments.chargebacks',
   'sync.manage',
   'guests.export',
   'ledger.manage',
   'ledger.pay_suppliers',
+  'ledger.receivables',
   'people.view_pay',
   'people.manage_pay',
   'people.run_payroll',
@@ -39,6 +41,7 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'insights.manage_alerts',
   'nightlife.reports',
   'setup.import',
+  'integrations.manage',
 ])
 
 /** Company setting: whoever holds an office right must sign in with two steps. */

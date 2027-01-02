@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { sendAppOffers } from './application/app-offers.ts'
 import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
@@ -9,6 +10,7 @@ import { expireValue } from './application/value.ts'
 import { guestsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from guests. */
+export { appOffersOpen, type PushAddress, subscribeApp, unsubscribeApp } from './application/app-offers.ts'
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
 export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
 export { eraseAllGuests } from './application/everybody.ts'
@@ -23,6 +25,7 @@ export {
   redeem,
 } from './application/loyalty.ts'
 export { findOrCreateGuest } from './application/profiles.ts'
+export { joinPath } from './application/public.ts'
 export { lookupGuests } from './application/queries.ts'
 export { type ImportedBefore, importGuests, takeBackImportedGuest } from './application/transfer.ts'
 export {
@@ -31,6 +34,7 @@ export {
   cancelValue,
   codeForSale,
   giveBack,
+  holdValue,
   issue,
   listValue,
   spend,
@@ -78,6 +82,9 @@ export const guestsModule: AppModule = {
   ],
   // All decide for the whole company from every branch's records, so they run in the cloud only.
   schedules: [
+    // Company work: offers to installed apps leave from where the other campaigns do.
+    { name: 'guests.app_offers', every: { minutes: 1 }, each: 'company', run: sendAppOffers },
+
     {
       name: 'guests.missing_regulars',
       // Late morning: after the night's sales, early enough to act the same day.

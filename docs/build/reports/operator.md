@@ -2,9 +2,7 @@
 
 ## 1. Branch
 
-`claude/operator`, with `claude/stage-4` merged in (up to f1cf67a1). The checks below ran on commit a08ffd08; only this report was added after it.
-
-**Take the start-up fix first: `claude/stage-4` at f1cf67a1 does not start.** `lookOnlyWhilePractising` drops `implement.public`, which the segments routes use. It is fixed on this branch.
+`claude/operator`, with `claude/stage-4` merged in up to 1bb8a1b2. The checks below ran on commit 016f806c; only this report was added after it. Apart from this report, its files are the same as on stage-4 at 1bb8a1b2. `claude/stage-4` has moved on since; that is not merged.
 
 ## 2. What a user can now do
 
@@ -22,31 +20,31 @@ Details and decisions: `docs/modules/operator.md`.
 
 ```
 $ pnpm lint
-Checked 1656 files in 1027ms. No fixes applied.
+Checked 1793 files in 1042ms. No fixes applied.
 
 $ pnpm typecheck   (exit 0)
 $ pnpm db:types    (no diff)
 
 $ npx vitest run
- Test Files  3 failed | 195 passed (198)
-      Tests  3 failed | 1949 passed (1952)
+ Test Files  239 passed (239)
+      Tests  2194 passed (2194)
 
-$ pnpm build
-✓ built in 1.00s
+$ pnpm build       (exit 0)
 
-$ pnpm e2e --trace off
-  157 passed (9.2m)
+$ pnpm e2e --trace off --shard=1/3   56 passed, 1 failed
+$ pnpm e2e --trace off --shard=2/3   55 passed, 2 failed
+$ pnpm e2e --trace off --shard=3/3   56 passed
 ```
 
-**Not green: 3 unit tests.** All three fail the same way on `claude/stage-4` f1cf67a1 with only the start-up fix added:
+**Not green: the browser tests.** The suite no longer fits in ten minutes, so it ran in three parts.
 
-| Test | What fails |
-| --- | --- |
-| `test/security/every-endpoint.test.ts`, secrets | `segments.quote_send.link_key` is stored readable and is not on the list. Hash or seal it, or add it with its reason |
-| `demo/demo.test.ts`, "leaves no job or event undone" | 6 events still pending; those looked at were `notices.plan`, due a minute after the demo's clock |
-| `test/practice-evening.test.ts` | Stops at `id_check: Check the ID first` |
+| Test | What fails | On a second run |
+| --- | --- | --- |
+| `identity.spec.ts:175`, required two-step sign-in | The field "Six-digit code" is not found after "Turn on" | Fails again |
+| `ordering.spec.ts:184`, lost answer and pre-order | "Wanted at …" is on the page twice, and the test asks for one | Fails again |
+| `ordering.spec.ts:439`, pickup screen | Order 1 does not show under "Preparing" | Passes |
 
-`sync/recovery.test.ts` also failed now and then on stage-4 at cf3a7218. It passed in the final run.
+Neither of the two that repeat drives an operator screen. I did not look into their cause.
 
 Not run this round: `deploy/test.sh`, `pnpm shots`.
 

@@ -6,18 +6,19 @@
 
 Every pack sells through the ordinary order, till and tax invoice, so drawers, refunds, stock and books need nothing of their own. Where money is not at a till, payments has `payFromAccount`, `receivePayment` and `receiveForAccount`.
 
-| Pack | Rule |
-| --- | --- |
-| Hotel | A room charge is saved first and sent to the hotel system after, so the hotel is never charged for something this system forgot. A refund sends a reversal. |
-| Package | Per person per business day. The invoice keeps its full value with fees and VAT; the package part is owed by the hotel (`house_account`). |
-| Till's room charge | Closed, on screen and server, while a hotel system is connected (`guardTillMethod`). |
-| Sunbeds, day passes | Booking opens a bill. A paid booking is cancelled only after a refund. |
-| Catering | Quotations are versions that are only added. Money received gets its own tax invoice, which carries its share of every quoted line, so the parts add up to the quote. |
-| Bakery | Deposit through payments. The end-of-day price is a catalog offer, so every till and phone charges it. |
-| Café, cloud kitchen | Cup labels and bags are made from what was sent to the kitchen. A bag closes only with every line ticked. |
-| Canteen | Movements are only added; a balance is their sum. Prepaid money is a debt to the holder until eaten. |
-| Central kitchen | An order keeps the transfer price of the day it was asked. Rows have no `branch_id`, so both branches see them. |
-| Franchise | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu is head office's anyway: the platform lets only someone with the right in every branch change what all branches share. |
+| Pack                | Rule                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hotel               | A room charge is saved first and sent to the hotel system after, so the hotel is never charged for something this system forgot. A refund sends a reversal.                                                                                                                                                                         |
+| Package             | Per person per business day. The invoice keeps its full value with fees and VAT; the package part is owed by the hotel (`house_account`).                                                                                                                                                                                           |
+| What the hotel owes | Choose its account on the room charges page (Money, Customer accounts, keeps it). Room charges and package meals go on it in the same transaction, with the tip; money given back comes off. The account has the month's statement and takes the hotel's payment. What was charged before the account was chosen is shown on that page, with a button that puts it on the account, dated as charged. |
+| Till's room charge  | Closed, on screen and server, while a hotel system is connected (`guardTillMethod`).                                                                                                                                                                                                                                                |
+| Sunbeds, day passes | Booking opens a bill. A paid booking is cancelled only after a refund.                                                                                                                                                                                                                                                              |
+| Catering            | Quotations are versions that are only added. Money received gets its own tax invoice, which carries its share of every quoted line, so the parts add up to the quote.                                                                                                                                                               |
+| Bakery              | Deposit through payments. The end-of-day price is a catalog offer, so every till and phone charges it.                                                                                                                                                                                                                              |
+| Café, cloud kitchen | Cup labels and bags are made from what was sent to the kitchen. A bag closes only with every line ticked.                                                                                                                                                                                                                           |
+| Canteen             | Movements are only added; a balance is their sum. Prepaid money is a debt to the holder until eaten.                                                                                                                                                                                                                                |
+| Central kitchen     | An order keeps the transfer price of the day it was asked. Rows have no `branch_id`, so both branches see them.                                                                                                                                                                                                                     |
+| Franchise           | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu is head office's anyway: the platform lets only someone with the right in every branch change what all branches share.                                                                                                         |
 
 ## Decisions
 
@@ -41,6 +42,15 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - **Catering:** a buyer correction moves the event's invoice to the new one. A credit note with no money given back comes off what the client owes. Money given back is owed, and can be taken, again.
 - **Hotel:** what a package paid is billed to the hotel, also when given back: it never goes to the room. A charge the hotel refused and that was then refunded is marked "Given back, not sent".
 - **Beach:** once the whole bill of a sunbed or pass is given back, the booking can be cancelled.
+
+## Many branches
+
+`/head-office` (cloud only, permission `segments.groups`):
+
+- **Branch groups**, and "make area manager": the manager's role in every branch of the group, roles elsewhere kept.
+- **Price changes** from a date for chosen branches. On the day they become fixed price rules (`segments.rollouts`, every 15 minutes); taking one back archives them. Two running changes may not touch the same dish in the same branch.
+- **Franchise visits:** a list of questions the company can change (endpoint only; no screen to edit it yet), ticked per visit; the score is the share ticked.
+- **Stock of all branches:** value, count losses, waste and what each branch has of each ingredient.
 
 ## Open
 

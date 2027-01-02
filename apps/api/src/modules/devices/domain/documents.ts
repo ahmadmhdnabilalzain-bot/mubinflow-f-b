@@ -1,4 +1,5 @@
 import type { Allergen, LabelInput, PaperReport, ReceiptDocument } from '@mubinflow/contracts'
+import { unitPriceSold } from '@mubinflow/core'
 import type { Words } from '../infrastructure/words.ts'
 import { weightBarcode } from './barcode.ts'
 import { center, pair, type Row, rule, space, text } from './paper.ts'
@@ -52,7 +53,11 @@ export function receiptRows(doc: ReceiptDocument, words: Words, link: string | n
     space,
     center(seller.legalName, { bold: true }),
     ...optional(seller.legalNameAr, center),
-    center([seller.branchName, seller.address, seller.emirate].filter(Boolean).join(', ')),
+    center(
+      [seller.branchName, seller.address, both(words, `emirate.${seller.emirate}`)]
+        .filter(Boolean)
+        .join(', '),
+    ),
     ...optional(seller.addressAr, center),
     ...optional(seller.phone, center),
     rule,
@@ -93,7 +98,7 @@ export function receiptRows(doc: ReceiptDocument, words: Words, link: string | n
       ...(doc.kind === 'full'
         ? [
             text(
-              `${words('doc.price').en} ${aed(line.unitPriceFils)} · ${words('doc.vat_column').en} ${
+              `${words('doc.price').en} ${aed(unitPriceSold(line))} · ${words('doc.vat_column').en} ${
                 line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory
               } ${aed(line.vatFils)}`,
             ),
@@ -148,6 +153,7 @@ export interface TicketDish {
 
 export interface TicketHead {
   orderNumber: number
+  brand?: string | null
   tableNames: readonly string[]
   channel: string
   customerName: string | null
@@ -227,6 +233,7 @@ export function ticketRows(
       ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }]
       : []),
     center(station, { bold: true }),
+    ...(head.brand ? [center(head.brand, { size: 2, bold: true })] : []),
     center(where, { size: 3, bold: true }),
     pair(`${both(words, 'paper.order')} #${head.orderNumber}`, clock(head.at), { size: 2 }),
     ...(head.waiterName ? [pair(both(words, 'paper.waiter'), head.waiterName)] : []),
@@ -318,5 +325,57 @@ export function testRows(name: string, address: string, at: string, words: Words
     rule,
     center(words('paper.test_ok').en),
     center(words('paper.test_ok').ar),
+  ]
+}
+
+export interface BagLabel {
+  orderNumber: number
+  customerName: string | null
+  channel: string
+  bags: number
+  allergens: readonly Allergen[]
+}
+
+/** The label of one bag of a takeaway or delivery order, in both languages. */
+export function bagLabelRows(label: BagLabel, bag: number, words: Words): Row[] {
+  const allergy = (language: 'en' | 'ar', separator: string) =>
+    `${words('paper.allergy')[language]}: ${label.allergens.map((a) => words(`allergen.${a}`)[language]).join(separator)}`
+  return [
+    center(`#${label.orderNumber}`, { size: 2, bold: true }),
+    ...(label.customerName ? [center(label.customerName, { size: 2 })] : []),
+    center(both(words, `channel.${label.channel}`)),
+    center(`${words('paper.bag').en} ${bag} ${words('paper.of').en} ${label.bags}`, { size: 2, bold: true }),
+    center(`${words('paper.bag').ar} ${bag} ${words('paper.of').ar} ${label.bags}`, { size: 2, bold: true }),
+    ...(label.allergens.length
+      ? [center(allergy('en', ', '), { bold: true }), center(allergy('ar', '، '), { bold: true })]
+      : []),
+  ]
+}
+
+export interface OfferPaper {
+  percentBp: number
+  code: string
+  expiresOn: string
+  textEn: string
+  textAr: string
+  shopUrl: string
+}
+
+/** The slip that goes into the bag: money off the next order from the venue's own shop. */
+export function offerRows(offer: OfferPaper, words: Words): Row[] {
+  const off = (language: 'en' | 'ar') =>
+    words('paper.offer_off')[language].replace('{percent}', String(offer.percentBp / 100))
+  const day = offer.expiresOn.split('-').reverse().join('/')
+  return [
+    center(off('en'), { size: 2, bold: true }),
+    center(off('ar'), { size: 2, bold: true }),
+    ...(offer.textEn ? [center(offer.textEn)] : []),
+    ...(offer.textAr ? [center(offer.textAr)] : []),
+    center(offer.code, { size: 2, bold: true }),
+    center(`${words('paper.offer_until').en} ${day}`),
+    center(`${words('paper.offer_until').ar} ${day}`),
+    { type: 'qr', data: offer.shopUrl },
+    center(words('paper.offer_how').en),
+    center(words('paper.offer_how').ar),
   ]
 }

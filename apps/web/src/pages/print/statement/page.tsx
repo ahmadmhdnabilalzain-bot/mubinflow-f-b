@@ -1,11 +1,12 @@
 import { type AccountStatement, ledgerApi } from '@mubinflow/contracts'
+import { addDays } from '@mubinflow/core'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, PrintButton, QueryView, Table, TextField } from '@/shared/ui'
+import { Button, PrintButton, QueryView, SelectField, Table, TextField } from '@/shared/ui'
 
 /** The statement of one account, as it is sent to the customer. */
 export default function StatementPage() {
@@ -14,9 +15,13 @@ export default function StatementPage() {
   const navigate = useNavigate()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [entityId, setEntityId] = useState('')
+  // Shown only while the dates are one whole month.
+  const month =
+    from.endsWith('-01') && to === addDays(`${addDays(from, 32).slice(0, 7)}-01`, -1) ? from.slice(0, 7) : ''
   const statement = useApi(ledgerApi.accountStatement, {
     params: { id },
-    query: { ...(from ? { from } : {}), ...(to ? { to } : {}) },
+    query: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(entityId ? { entityId } : {}) },
     keepPrevious: true,
   })
   return (
@@ -29,6 +34,25 @@ export default function StatementPage() {
         >
           {t('common:back')}
         </Button>
+        {(statement.data?.companies.length ?? 0) > 0 && (
+          <SelectField
+            label={t('statement.company')}
+            value={entityId || statement.data?.companies[0]?.id || ''}
+            onChange={(e) => setEntityId(e.target.value)}
+            options={statement.data?.companies.map((c) => ({ value: c.id, label: c.name })) ?? []}
+          />
+        )}
+        <TextField
+          label={t('statement.month')}
+          type="month"
+          value={month}
+          onChange={(e) => {
+            const chosen = e.target.value
+            setFrom(chosen ? `${chosen}-01` : '')
+            // The day before the first of the next month.
+            setTo(chosen ? addDays(`${addDays(`${chosen}-01`, 32).slice(0, 7)}-01`, -1) : '')
+          }}
+        />
         <TextField
           label={t('common_from')}
           type="date"

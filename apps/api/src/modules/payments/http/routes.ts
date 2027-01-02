@@ -6,6 +6,13 @@ import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
+import {
+  addEvidence,
+  chargebackDetail,
+  closeChargeback,
+  listChargebacks,
+  recordChargeback,
+} from '../application/chargebacks.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
 import {
@@ -21,6 +28,7 @@ import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
 import { refund, refundDeposit, refundPreview, refundValue, refundView } from '../application/refunds.ts'
+import { giveBackExcess, reopen, settle } from '../application/reopen.ts'
 import { dayReport, listShifts, shiftReport } from '../application/reports.ts'
 import { addReward, removeReward } from '../application/rewards.ts'
 import { saveTillSettings, tillSettings } from '../application/settings.ts'
@@ -28,6 +36,7 @@ import {
   closeShift,
   countShift,
   drawers,
+  foreignTaken,
   myShift,
   openShift,
   summaryOf,
@@ -62,6 +71,7 @@ export function paymentsRoutes(register: Implement): void {
       shift: shift ? summaryOf(shift) : null,
       doubts: Number(await countDoubts(ctx)),
       settings: await tillSettings(ctx),
+      foreignHeld: shift ? (await foreignTaken(ctx, shift.id)).map((x) => x.currency) : [],
       onlineEnabled: !!(await activeAccount(ctx)),
       drawers: await drawers(ctx),
     }
@@ -74,6 +84,9 @@ export function paymentsRoutes(register: Implement): void {
     return { ok: true as const }
   })
   implement(api.pay, (ctx, { params, body }) => takePayment(ctx, params.id, body))
+  implement(api.reopen, (ctx, { params, body }) => reopen(ctx, params.id, body.reason))
+  implement(api.giveBackExcess, (ctx, { params, body }) => giveBackExcess(ctx, params.id, body))
+  implement(api.settleReopened, async (ctx, { params }) => ({ invoiceId: await settle(ctx, params.id) }))
   implement(api.usePass, (ctx, { params, body }) => usePass(ctx, params.id, body))
   implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
   implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
@@ -134,7 +147,7 @@ export function paymentsRoutes(register: Implement): void {
     return ok
   })
   implement(api.openShift, (ctx, { body }) => openShift(ctx, body))
-  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes))
+  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes, body.foreign))
   implement(api.closeShift, (ctx, { params, body }) => closeShift(ctx, params.id, body))
   implement(api.drawer, async (ctx, { body }) => {
     await useDrawer(ctx, body)
@@ -158,6 +171,20 @@ export function paymentsRoutes(register: Implement): void {
   )
   implement(api.refund, (ctx, { params, body }) => refund(ctx, params.id, body))
 
+  implement(api.chargebacks, (ctx) => listChargebacks(ctx))
+  implement(api.chargeback, (ctx, { params }) => chargebackDetail(ctx, params.id))
+  implement(api.recordChargeback, async (ctx, { params, body }) => {
+    await recordChargeback(ctx, params.id, body)
+    return ok
+  })
+  implement(api.chargebackEvidence, async (ctx, { params, body }) => {
+    await addEvidence(ctx, params.id, body)
+    return ok
+  })
+  implement(api.closeChargeback, async (ctx, { params, body }) => {
+    await closeChargeback(ctx, params.id, body.result)
+    return ok
+  })
   implement(api.settlements, (ctx) => payouts(ctx))
   implement(api.unsettled, (ctx, { query }) =>
     moneyRows(ctx, { method: query.method, to: query.until, unsettled: true }),

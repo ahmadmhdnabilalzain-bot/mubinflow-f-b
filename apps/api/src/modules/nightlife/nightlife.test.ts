@@ -432,6 +432,24 @@ describe('VIP tables', () => {
     )
     expect(notices.map((n) => n.kind)).toContain('nightlife.shortfall')
   })
+
+  it('keeps the top-up right when the closed bill is opened again', async () => {
+    const v = await chargedTable()
+    const checkId = (await v.order()).checks[0]?.id as string
+    await payByCard(v.c.owner, v.orderId, checkId)
+    await t.drainEvents()
+    const [paid] = (await v.c.owner.call(paymentsApi.sales, { query: {} })).items
+    await v.c.owner.call(paymentsApi.reopen, {
+      params: { id: paid?.invoiceId as string },
+      body: { reason: 'A bottle was left off' },
+    })
+    // The bottle counts towards the minimum: the guest owes it, not it and the top-up.
+    await v.bottle()
+    await t.drainEvents()
+    const order = await v.order()
+    expect(order.totals.totalFils).toBe(160_000)
+    expect(order.openFils).toBe(40_000)
+  })
 })
 
 describe('bottle service', () => {
@@ -531,6 +549,12 @@ describe('bottle service', () => {
     await setUpNights(c.company, c.menu.items, { packageItemIds: [packageId] })
     await sell()
     await t.drainEvents()
+
+    // The floor is told to bring it out, once for each bottle sold.
+    const calls = await t.as(c.company, (ctx) =>
+      ctx.tx.selectFrom('platform.notification').select(['kind', 'params']).execute(),
+    )
+    expect(calls.filter((n) => n.kind === 'nightlife.bottle')).toHaveLength(1)
 
     const order = await c.owner.call(orderingApi.order, { params: { id: orderId } })
     expect(order.lines).toMatchObject([{ amountFils: 91_500 }])
@@ -670,6 +694,19 @@ describe('bar tabs', () => {
     expect((await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).walkoutFils).toBe(0)
   })
 
+  it('does not open a walked-out bill again: the debt follows its invoice', async () => {
+    const c = await walkedOut(30_000)
+    await c.walkOut()
+    await t.drainEvents()
+    const [paid] = (await c.owner.call(paymentsApi.sales, { query: {} })).items
+    await expect(
+      c.owner.call(paymentsApi.reopen, {
+        params: { id: paid?.invoiceId as string },
+        body: { reason: 'Wrong bottle' },
+      }),
+    ).rejects.toMatchObject({ code: 'walked_out_bill' })
+  })
+
   it('does not charge for what was typed in and never served', async () => {
     const c = await walkedOut()
     await c.owner.call(orderingApi.addLines, {
@@ -677,6 +714,46 @@ describe('bar tabs', () => {
       body: { lines: [{ menuItemId: c.menu.items.mojito, qty: 1_000 }] },
     })
     expect((await c.walkOut()).outstandingFils).toBe(80_000)
+  })
+})
+
+describe('what bar staff must not lose', () => {
+  it('keeps every approval code of a card held twice, and uses them in turn on a walk-out', async () => {
+    const c = await club()
+    await openNight(c)
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Omar', card: { amountFils: 3_000, approvalCode: 'AB1' } },
+    })
+    await c.owner.call(nightlifeApi.topUpHold, {
+      params: { id: tab.id },
+      body: { amountFils: 4_000, approvalCode: 'CD2' },
+    })
+    const row = async () => (await c.owner.call(nightlifeApi.tabs)).find((x) => x.id === tab.id)
+    expect(await row()).toMatchObject({
+      holdFils: 7_000,
+      holds: [
+        { ref: 'AB1', amountFils: 3_000 },
+        { ref: 'CD2', amountFils: 4_000 },
+      ],
+    })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    // 55.00 is owed: 30.00 comes from the first code and 25.00 from the second.
+    const slips = await t.as(c.company, (ctx) =>
+      ctx.tx
+        .selectFrom('payments.payment')
+        .select(['amountFils', 'providerRef'])
+        .orderBy('amountFils')
+        .execute(),
+    )
+    expect(slips).toMatchObject([
+      { amountFils: 2_500, providerRef: 'CD2' },
+      { amountFils: 3_000, providerRef: 'AB1' },
+    ])
   })
 })
 
@@ -828,8 +905,10 @@ describe('comps and tokens', () => {
     await expect(comp(0)).rejects.toMatchObject({ code: 'already_free' })
     expect(await manager.call(nightlifeApi.compLeft)).toMatchObject({ usedFils: 11_000, limitFils: 12_000 })
 
-    const { codes } = await manager.call(nightlifeApi.issueTokens, { body: { count: 3 } })
-    await expect(manager.call(nightlifeApi.issueTokens, { body: { count: 1 } })).rejects.toMatchObject({
+    // A token spends its maker's money limit, so another manager, with theirs untouched, makes these.
+    const maker = await t.person(c.company, 'manager', { branchId: c.company.branchId })
+    const { codes } = await maker.call(nightlifeApi.issueTokens, { body: { count: 3 } })
+    await expect(maker.call(nightlifeApi.issueTokens, { body: { count: 1 } })).rejects.toMatchObject({
       code: 'token_limit',
     })
     const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
@@ -884,6 +963,75 @@ describe('comps and tokens', () => {
     })
     expect(await left()).toBe(12_000)
     expect((await order()).openFils).toBe(0)
+  })
+})
+
+describe('what a token and a cover are good for', () => {
+  it('takes a token for one drink, not for a bottle or several at once', async () => {
+    const c = await club()
+    await openNight(c)
+    const { orderId, id: tabId } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Table' } })
+    await idChecked(c.owner, orderId)
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: {
+        lines: [
+          { menuItemId: c.menu.items.bottle, qty: 1_000 },
+          { menuItemId: c.menu.items.mojito, qty: 3_000 },
+        ],
+        send: true,
+      },
+    })
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tabId },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    const { codes } = await c.owner.call(nightlifeApi.issueTokens, { body: { count: 1 } })
+    const lines = (await c.owner.call(orderingApi.order, { params: { id: orderId } })).lines
+    const use = (line: number) =>
+      c.owner.call(nightlifeApi.redeemToken, {
+        body: { orderId, lineId: lines[line]?.id as string, code: codes[0] as string },
+      })
+    await expect(use(0)).rejects.toMatchObject({ code: 'token_too_dear' })
+    await expect(use(1)).rejects.toMatchObject({ code: 'token_one_drink' })
+    await use(2)
+  })
+
+  it('holds a token to the money limit of the manager who made it, like a comp', async () => {
+    const c = await club()
+    await openNight(c)
+    await setUpNights(c.company, c.menu.items, { compLimitFils: 8_000, tokenLimit: 5 })
+    const manager = await t.person(c.company, 'manager', { branchId: c.company.branchId })
+    const { orderId, id } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Friends' } })
+    await idChecked(c.owner, orderId)
+    for (let i = 0; i < 2; i++) {
+      await c.owner.call(nightlifeApi.addDrink, { params: { id }, body: { menuItemId: c.menu.items.mojito } })
+    }
+    const lines = (await c.owner.call(orderingApi.order, { params: { id: orderId } })).lines
+    const { codes } = await manager.call(nightlifeApi.issueTokens, { body: { count: 1 } })
+    await manager.call(nightlifeApi.giveComp, {
+      body: { orderId, lineId: lines[0]?.id as string, note: 'Birthday' },
+    })
+    // 55.00 of 80.00 is gone: the token cannot give another 55.00 away in the manager's name.
+    await expect(
+      c.owner.call(nightlifeApi.redeemToken, {
+        body: { orderId, lineId: lines[1]?.id as string, code: codes[0] as string },
+      }),
+    ).rejects.toMatchObject({ code: 'comp_limit' })
+    await setUpNights(c.company, c.menu.items, { compLimitFils: 12_000, tokenLimit: 5 })
+    await c.owner.call(nightlifeApi.redeemToken, {
+      body: { orderId, lineId: lines[1]?.id as string, code: codes[0] as string },
+    })
+    // What the token gave away counts as the manager's.
+    expect(await manager.call(nightlifeApi.compLeft)).toMatchObject({ usedFils: 11_000 })
+  })
+
+  it('asks for a wristband where the cover carries drink credit, so the credit is not lost', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    await expect(admit(c.company, id, { people: 2 })).rejects.toMatchObject({ code: 'wristband_needed' })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).event?.inside).toBe(0)
+    expect(await admit(c.company, id, { people: 2, wristband: 'K1' })).toMatchObject({ creditFils: 12_000 })
   })
 })
 

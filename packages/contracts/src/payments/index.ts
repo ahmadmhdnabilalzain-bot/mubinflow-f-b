@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Check } from '../ordering/index.ts'
+import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
 import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
@@ -57,6 +57,16 @@ export const TILL_METHODS = [
 export const TillMethod = z.enum(TILL_METHODS)
 export type TillMethod = z.infer<typeof TillMethod>
 
+/** Currencies a till may take as notes. */
+export const Currency = z.enum(['USD', 'EUR', 'GBP', 'SAR', 'OMR', 'KWD', 'BHD', 'QAR', 'INR'])
+export type Currency = z.infer<typeof Currency>
+
+/** rateMicros: what one unit is worth in dirhams, in millionths. The owner sets it. */
+export const CurrencyRate = z.object({ code: Currency, rateMicros: z.int().min(1_000).max(100_000_000) })
+
+/** A sum of foreign notes, in hundredths of the unit. */
+const ForeignSum = z.object({ currency: Currency, minor: z.int().min(0).max(100_000_000) })
+
 export const TillSettings = z.object({
   /** Cash is rounded to this. 25 fils is the smallest coin in everyday use; 1 turns rounding off. */
   coinFils: z.int().min(1).max(100),
@@ -68,6 +78,12 @@ export const TillSettings = z.object({
   refundLimitFils: Fils.default(50_000),
   /** A pay-out from the drawer above this needs a manager. 0 sets no limit. */
   payOutLimitFils: Fils.default(20_000),
+  /** None: only dirhams are taken. */
+  currencies: z
+    .array(CurrencyRate)
+    .max(9)
+    .refine((list) => new Set(list.map((c) => c.code)).size === list.length, 'Each currency once')
+    .default([]),
 })
 export type TillSettings = z.infer<typeof TillSettings>
 
@@ -131,6 +147,9 @@ export const MoneyReport = z.object({
     payInFils: z.int(),
     payOutFils: z.int(),
     droppedFils: z.int(),
+    /** Foreign notes taken, at their value: in the drawer, but not among its dirhams. */
+    foreignFils: z.int(),
+    foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
   }),
@@ -151,6 +170,8 @@ export const Till = z.object({
   doubts: z.int(),
   settings: TillSettings,
   onlineEnabled: z.boolean(),
+  /** Foreign notes my open shift has taken, to be counted when it closes. No amounts: counting is blind. */
+  foreignHeld: z.array(Currency),
   /** What the last person left in each drawer, by its name. */
   drawers: z.array(z.object({ drawer: z.string(), leftFils: z.int(), openBy: z.string().nullable() })),
 })
@@ -212,6 +233,8 @@ export const PayView = z.object({
   checkNumber: z.int(),
   tableNames: z.array(z.string()),
   status: z.enum(['open', 'paid']),
+  /** Opened again after it was closed: openFils below nothing is money to give back. */
+  reopened: z.boolean(),
   /** What is on this bill. */
   lines: Check.shape.lines,
   /** The company the invoice is for. */
@@ -237,7 +260,14 @@ export const PayView = z.object({
   loyalty: z
     .object({
       points: z.int(),
-      rewards: z.array(z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() })),
+      rewards: z.array(
+        z.object({
+          rewardId: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          amountFils: z.int().nullable(),
+        }),
+      ),
       applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),
@@ -280,6 +310,8 @@ export const TakePayment = z.object({
   depositId: Id.nullish(),
   /** Room number, account or staff name, card slip number. */
   detail: Note.nullish(),
+  /** Notes of another currency handed over, for a cash payment. Change is given in dirhams. */
+  foreign: ForeignSum.extend({ minor: z.int().min(1).max(100_000_000) }).nullish(),
 })
 export type TakePayment = z.input<typeof TakePayment>
 
@@ -533,6 +565,52 @@ export const PaymentRow = z.object({
   settled: z.boolean(),
 })
 export type PaymentRow = z.infer<typeof PaymentRow>
+
+export const Chargeback = z.object({
+  id: Id,
+  paymentId: Id,
+  method: z.enum(['card', 'online']),
+  amountFils: z.int(),
+  feeFils: z.int(),
+  receivedOn: IsoDate,
+  /** The last day to send the card company an answer. */
+  answerBy: IsoDate.nullable(),
+  reason: z.string(),
+  moneyTaken: z.boolean(),
+  state: z.enum(['open', 'won', 'lost']),
+  closedOn: IsoDate.nullable(),
+  note: z.string().nullable(),
+  /** Uploaded evidence, such as a photo of the terminal slip. */
+  fileIds: z.array(Id),
+  takenAt: IsoDateTime,
+  takenBy: z.string().nullable(),
+  /** The slip number of the terminal, or the payment company's reference. */
+  slip: z.string().nullable(),
+  invoiceNumber: z.string().nullable(),
+  recordedBy: z.string(),
+})
+export type Chargeback = z.infer<typeof Chargeback>
+
+export const ChargebackDetail = z.object({
+  chargeback: Chargeback,
+  invoice: ReceiptDocument.nullable(),
+  /** What happened to the order, as this server has it. */
+  order: OrderHistoryDetail.nullable(),
+})
+export type ChargebackDetail = z.infer<typeof ChargebackDetail>
+
+export const ChargebackInput = z.object({
+  paymentId: Id,
+  amountFils: Fils.min(1),
+  /** What the card company charges for the case. */
+  feeFils: Fils.default(0),
+  receivedOn: IsoDate,
+  answerBy: IsoDate.nullish(),
+  reason: Reason,
+  /** The company has already taken the money back. */
+  moneyTaken: z.boolean().default(true),
+})
+export type ChargebackInput = z.input<typeof ChargebackInput>
 
 export const Payout = z.object({
   id: Id,
@@ -838,8 +916,18 @@ export const paymentsApi = {
     access: 'payments.take',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ notes: z.array(Denomination).min(1).max(20) }),
-    response: z.object({ countedFils: z.int(), differenceFils: z.int(), needsReason: z.boolean() }),
+    body: z.object({
+      notes: z.array(Denomination).min(1).max(20),
+      foreign: z.array(ForeignSum).max(9).default([]),
+    }),
+    response: z.object({
+      /** Dirhams counted. */
+      countedFils: z.int(),
+      /** The foreign notes counted, at their value. */
+      foreignCountedFils: z.int(),
+      differenceFils: z.int(),
+      needsReason: z.boolean(),
+    }),
   }),
   closeShift: endpoint({
     method: 'POST',
@@ -965,6 +1053,88 @@ export const paymentsApi = {
     params: IdParams,
     body: RefundInput,
     response: RefundResult,
+  }),
+  reopen: endpoint({
+    method: 'POST',
+    path: '/payments/invoices/:id/reopen',
+    summary: 'Open a closed bill again to correct it: a credit note now, a new invoice when it is closed',
+    access: 'payments.reopen',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: Reason }),
+    response: z.object({ checkId: Id, orderId: Id }),
+  }),
+  giveBackExcess: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/give-back',
+    summary: 'Give back what a corrected bill no longer needs, the way it was paid',
+    access: 'payments.refund',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    params: IdParams,
+    body: z.object({ refundId: Id, cardDone: z.boolean().default(false) }),
+    response: RefundResult.extend({ invoiceId: Id.nullable() }),
+  }),
+  settleReopened: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/settle',
+    summary: 'Close a corrected bill on which nothing is owed either way',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ invoiceId: Id.nullable() }),
+  }),
+  chargebacks: endpoint({
+    method: 'GET',
+    path: '/payments/chargebacks',
+    summary: 'Money card companies have taken back',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    response: z.array(Chargeback),
+  }),
+  chargeback: endpoint({
+    method: 'GET',
+    path: '/payments/chargebacks/:id',
+    summary: 'One case with its evidence: the receipt, the order and the slip',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    params: IdParams,
+    response: ChargebackDetail,
+  }),
+  recordChargeback: endpoint({
+    method: 'POST',
+    path: '/payments/chargebacks/:id',
+    summary: 'Write down that money is being taken back',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: ChargebackInput,
+    response: Ok,
+  }),
+  chargebackEvidence: endpoint({
+    method: 'PUT',
+    path: '/payments/chargebacks/:id/evidence',
+    summary: 'Add papers and a note to a case',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ fileIds: z.array(Id).max(20), note: z.string().trim().max(2_000).nullish() }),
+    response: Ok,
+  }),
+  closeChargeback: endpoint({
+    method: 'POST',
+    path: '/payments/chargebacks/:id/outcome',
+    summary: 'Say whether the case was won or lost',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ result: z.enum(['won', 'lost']) }),
+    response: Ok,
   }),
   settlements: endpoint({
     method: 'GET',

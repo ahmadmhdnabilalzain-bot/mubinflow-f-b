@@ -1,7 +1,7 @@
 import { addDays, businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
-import { listBranches } from '../../identity/index.ts'
+import { entityAt, listBranches, listLegalEntities } from '../../identity/index.ts'
 import { reminderFor } from '../domain/calendar.ts'
 import { records } from './checks.ts'
 import { listItems } from './items.ts'
@@ -18,6 +18,9 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
   for (const branch of await listBranches(ctx)) {
     if (branch.status === 'closed' || (await storedAnswers(ctx, branch.id)) === null) continue
     const items = await listItems(ctx, [branch.id])
+    // With several companies, a licence reminder says whose the branch is.
+    const several = (await listLegalEntities(ctx)).length > 1
+    const owner = several ? await entityAt(ctx, branch.id) : null
     const records_ = await ctx.tx
       .selectFrom('compliance.itemRecord')
       .select(['id', 'itemId'])
@@ -34,8 +37,10 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
         kind: reminder.step === 'expired' ? 'compliance.expired' : 'compliance.expiring',
         severity: reminder.severity,
         params: {
-          name: [item.title.en, item.holderName].filter(Boolean).join(': '),
-          nameAr: [item.title.ar, item.holderName].filter(Boolean).join(': '),
+          name: [item.title.en, item.holderName, owner?.name].filter(Boolean).join(': '),
+          nameAr: [item.title.ar, item.holderName, owner && (owner.nameAr ?? owner.name)]
+            .filter(Boolean)
+            .join(': '),
           days: item.daysLeft,
         },
         link: '/compliance/licences',

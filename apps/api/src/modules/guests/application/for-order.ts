@@ -17,6 +17,7 @@ export async function guestForOrder(ctx: Ctx, guestId: string): Promise<OrderGue
     name: guest.name,
     regularNumber: String(guest.regularNumber),
     vip: guest.vip,
+    tags: guest.tags,
     visits: habit?.visits ?? 0,
     allergies: (await readAllergies(ctx, [guest.id])).get(guest.id) ?? [],
     avoids: guest.avoids,

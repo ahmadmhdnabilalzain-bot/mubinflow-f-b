@@ -59,3 +59,5 @@ The answer also arrives as the event `devices.terminal_answered`. The bridge onl
 - Browsers keep the app for offline use only over `https` or on the computer itself. A venue served over plain `http` to other computers has no offline reload until it has a certificate.
 - **Nothing of the Windows installer was run on Windows**: not the Inno Setup script, not the PowerShell scripts, not the CI job. What ran here: the assembled program and the Linux script without a service manager (`apps/bridge/test/installer.test.ts`), and the script's Node download. The systemd service was never started.
 - Network Service sees printers installed for the whole computer. A printer added for one user only is not visible to the bridge.
+
+Bag labels of takeaway and delivery orders are printed when ordering says a bag is closed (`ordering.bag_packed`), on the label printer, or the receipt printer where there is none.

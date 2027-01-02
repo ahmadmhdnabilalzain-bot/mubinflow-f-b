@@ -1,4 +1,6 @@
 {
+  "head-office.body": "Group your branches, change prices from a date, note franchise visits and see every branch’s stock side by side. Changes made here reach the branches you choose.",
+  "head-office.first": "Add a group of the branches one manager looks after.",
   "button": "Help with this page",
   "close": "Close help",
   "title": "About this page",
@@ -87,7 +89,7 @@
   "money/franchise.first": "Set the terms of a franchise branch.",
   "money/invoices.body": "Every sale of this branch has its tax invoice here. Open one to print it, refund it or put a company name on it. Invoices are made by themselves when a bill is paid.",
   "money/invoices.first": "Search by number, table or company.",
-  "money/vat.body": "The figures for each box of the official VAT return are worked out here, and each box opens to its documents. You file on the tax authority’s portal, then mark the period as filed. A filed period is locked.",
+  "money/vat.body": "The figures for each box of the official VAT return are worked out here, and each box opens to its documents. You file on the tax authority’s portal, then mark the period as filed. A filed period is locked. With several companies, each has its own return unless they are one tax group.",
   "money/vat.first": "Check the period and open a box you want to verify.",
   "money/fee-statement.body": "The municipality or tourism fee of a month is shown day by day, ready for your authority. If no fee shows, set it under Charges and prices.",
   "money/fee-statement.first": "Choose the month.",
@@ -99,7 +101,7 @@
   "reports/reservations.first": "Choose the dates.",
   "settings/alerts.body": "Alerts are the things the system tells you about and who it tells. Each thing is said once, inside the app. You can also rebuild sales and cost figures from the records.",
   "settings/alerts.first": "Choose who receives each alert.",
-  "settings/company.body": "The details here are printed on tax invoices: names, trade licence and tax registration number. Add branches and brands here as the business grows.",
+  "settings/company.body": "The details here are printed on tax invoices: names, trade licence and tax registration number. Add branches and brands here as the business grows. A second company with its own tax number is added here too, and each branch is put under one of them.",
   "settings/company.first": "Check the legal name and TRN, then save.",
   "settings/people.body": "Everyone who can sign in is listed, with what they may do. Give each person their own PIN or password, so every action carries their name. Add your own roles if the standard ones do not fit.",
   "settings/people.first": "Add a person and choose their role.",
@@ -162,5 +164,17 @@
   "my.body": "Your own shifts, hours, leave and payslips are here, with the tasks of today. You can ask to swap or take a shift.",
   "my.first": "Check today’s shift.",
   "safety.body": "Do the food safety checks that are due, record them and report incidents. Missed checks stay visible until done.",
-  "safety.first": "Do what is listed as due now."
+  "safety.first": "Do what is listed as due now.",
+  "offers.body": "A slip with a code goes out with orders that leave. The guest types the code in your own online shop and pays less. Here you see how many came back.",
+  "offers.first": "Switch the offer on and choose which orders get a slip.",
+  "settings/integrations.body": "Give your website, accounting or other software a key, and choose what it may do. Webhooks tell it when something happens. Stop a key the moment you no longer trust whoever holds it.",
+  "settings/integrations.first": "Write what the key is for, tick what it may do and press Make a key.",
+  "menu/suggestions.body": "Choose what the till offers after a dish or a category, such as a pastry with a coffee. Nothing is offered until you choose. A dish the guest is allergic to is never offered.",
+  "menu/suggestions.first": "Press “Add a suggestion” and pick your best selling coffee.",
+  "money/chargebacks.body": "Money a card company takes back from you is kept here with its evidence. The receipt and the order are collected for you. Answer the company in time, then record how it ended.",
+  "money/chargebacks.first": "When the company writes to you, press “Record a chargeback”.",
+  "menu/translations.body": "Names and descriptions of your menu in more languages for guest pages. A guest sees a translation only after somebody here approves it. Allergy words come from a fixed list.",
+  "menu/translations.first": "Choose which languages your guests can pick.",
+  "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
+  "pos/my-deliveries.first": "Press Start work."
 }
