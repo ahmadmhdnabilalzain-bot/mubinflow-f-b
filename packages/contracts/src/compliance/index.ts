@@ -627,10 +627,12 @@ export type ServeKind = z.infer<typeof ServeKind>
 export const ServeReason = z.enum([
   'emirate_ban',
   'not_licensed',
+  'licence_missing',
   'licence_expired',
   'outside_hours',
   'dry_day',
   'not_in_delivery',
+  'not_self_order',
 ])
 export type ServeReason = z.infer<typeof ServeReason>
 
@@ -651,8 +653,10 @@ export const ServingSettings = z.object({
   alcoholAreas: z.string().max(500).default(''),
   /** Alcohol only at tables of areas marked as covered by the licence. */
   alcoholLicensedAreasOnly: z.boolean().default(false),
-  /** Orders by phone or from the website, collected by the guest. Unanswered: as before, they may. */
+  /** Orders by phone or from the website, collected by the guest. Unanswered means no. */
   alcoholPickup: z.enum(['unasked', 'allow', 'block']).default('unasked'),
+  /** Guests ordering alcohol by themselves, by table QR code or kiosk. Unanswered means no. */
+  alcoholSelfOrder: z.enum(['unasked', 'allow', 'block']).default('unasked'),
   /** A special licence allows shisha outside 10:00 to midnight. */
   shishaSpecialHours: z.boolean().default(false),
   shishaFrom: Hhmm.nullable().default(null),

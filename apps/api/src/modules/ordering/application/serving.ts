@@ -16,10 +16,12 @@ const RAMADAN = {
 const WHY: Record<ServeReason, string> = {
   emirate_ban: 'Alcohol and shisha may not be sold in this emirate',
   not_licensed: 'The branch has no licence to sell this',
+  licence_missing: 'Record the alcohol licence under Compliance before selling alcohol',
   licence_expired: 'The licence to sell this has run out',
   outside_hours: 'This may not be sold at this hour',
   dry_day: 'No alcohol may be sold today',
   not_in_delivery: 'This may only be sold at the table',
+  not_self_order: 'Please ask a member of staff for this',
 }
 
 /**

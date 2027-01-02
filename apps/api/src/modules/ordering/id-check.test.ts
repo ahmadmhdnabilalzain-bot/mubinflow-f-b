@@ -21,6 +21,7 @@ let waiter: Client & { userId: string }
 beforeAll(async () => {
   t = await createTestApp()
   company = await t.company({ alcoholLicensed: true })
+  await company.owner.call(complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' } })
   menu = await seedMenu(t, company)
   tables = await seedTables(t, company)
   waiter = await t.person(company, 'waiter', { name: 'Sara' })
@@ -82,6 +83,7 @@ describe('ID before alcohol (C7, D5)', () => {
 describe('the age for alcohol (D4)', () => {
   it('is 21 also where an emirate is only reported to allow 18', async () => {
     const rak = await t.company({ alcoholLicensed: true, emirate: 'RAK' })
+    await rak.owner.call(complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' } })
     const theirs = await seedMenu(t, rak)
     const created = await rak.owner.call(catalogApi.createItem, {
       body: {
@@ -157,6 +159,7 @@ describe('Ras Al Khaimah, where the owner confirmed 18', () => {
     expect(passed.idCheckedAge).toBe(18)
     await after.add()
 
+    await rak.owner.call(complianceApi.saveServing, { body: { alcoholPickup: 'allow' } })
     const phone = await t.as(rak, (ctx) => mayServe(ctx, { kind: 'alcohol', channel: 'phone' }))
     expect(phone).toMatchObject({ allowed: true, minAge: 18 })
     const { settings } = await rak.owner.call(complianceApi.serving)

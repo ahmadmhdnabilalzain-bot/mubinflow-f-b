@@ -437,5 +437,7 @@
   "notice.bottle": "Bring {item} to {name} with the presentation",
   "settings.token_max": "A drink token covers one drink priced up to",
   "errors.token_one_drink": "A drink token covers one drink",
-  "errors.token_too_dear": "This costs more than a drink token covers"
+  "errors.token_too_dear": "This costs more than a drink token covers",
+  "errors.serve_licence_missing": "Record the licence under Compliance first",
+  "errors.serve_not_self_order": "Ask a member of staff"
 }

@@ -31,6 +31,7 @@ let kitchen: Client & { userId: string }
 beforeAll(async () => {
   t = await createTestApp()
   company = await t.company({ alcoholLicensed: true })
+  await company.owner.call(complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' } })
   menu = await seedMenu(t, company)
   tables = await seedTables(t, company)
   waiter = await t.person(company, 'waiter', { name: 'Sara' })
@@ -716,7 +717,9 @@ describe('orders from a guest’s phone', () => {
 })
 
 describe('alcohol by the law', () => {
-  const rules = (body: object) => company.owner.call(complianceApi.saveServing, { body })
+  // Saved whole each time, so the owner's yes to guests ordering by themselves is said again.
+  const rules = (body: object) =>
+    company.owner.call(complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow', ...body } })
   const mojito = () => [item(menu.items.mojito)]
 
   it('is not sold where the branch has no licence, by staff or by phone, also inside a set', async () => {

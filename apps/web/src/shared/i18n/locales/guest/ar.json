@@ -325,5 +325,7 @@
   "receipt.address": "عنوان العميل",
   "receipt.buyer_trn": "الرقم الضريبي للعميل",
   "receipt.net": "الإجمالي قبل الضريبة",
-  "receipt.vat_at": "ضريبة القيمة المضافة {rate}٪"
+  "receipt.vat_at": "ضريبة القيمة المضافة {rate}٪",
+  "error.serve_licence_missing": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً.",
+  "error.serve_not_self_order": "يرجى طلب هذا المشروب من أحد الموظفين. احذفه وأرسل مجدداً."
 }

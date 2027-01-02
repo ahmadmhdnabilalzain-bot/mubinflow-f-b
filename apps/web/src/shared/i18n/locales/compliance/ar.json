@@ -652,5 +652,9 @@
   "serving.pickup_unasked": "لم تتم الإجابة (مسموح في طلبات الهاتف)",
   "serving.pickup_allow": "مسموح",
   "serving.pickup_block": "غير مسموح",
-  "ramadan.save": "حفظ تواريخ رمضان"
+  "ramadan.save": "حفظ تواريخ رمضان",
+  "serving.reason.licence_missing": "لا توجد رخصة كحول مسجلة",
+  "serving.reason.not_self_order": "لا يطلبه الضيوف بأنفسهم",
+  "serving.self_order": "هل يمكن للضيوف طلب الكحول عبر رمز الطاولة أو الكشك؟",
+  "serving.self_order_hint": "حتى تجيبوا بنعم، يطلبه الضيوف من أحد الموظفين."
 }

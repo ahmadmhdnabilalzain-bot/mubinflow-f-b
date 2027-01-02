@@ -608,5 +608,9 @@
   "serving.pickup_unasked": "Not answered (allowed on phone orders)",
   "serving.pickup_allow": "Allowed",
   "serving.pickup_block": "Not allowed",
-  "ramadan.save": "Save Ramadan dates"
+  "ramadan.save": "Save Ramadan dates",
+  "serving.reason.licence_missing": "No alcohol licence on file",
+  "serving.reason.not_self_order": "Guests may not order it themselves",
+  "serving.self_order": "May guests order alcohol by table QR code or kiosk?",
+  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff."
 }

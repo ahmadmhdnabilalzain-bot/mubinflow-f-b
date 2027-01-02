@@ -50,12 +50,17 @@ export async function mayServe(
   if (!(kind === 'alcohol' ? branch.alcoholLicensed : branch.shishaLicensed)) return no('not_licensed')
   if (input.channel && OFF_PREMISES.includes(input.channel)) return no('not_in_delivery')
   // Whether an order by phone or from the website may carry alcohol for collection is the owner's to say.
+  // Unanswered means no, for both questions.
   const pickup = input.channel === 'phone' || input.channel === 'web'
-  if (kind === 'alcohol' && pickup && (await settingsOf(ctx)).alcoholPickup === 'block') {
+  if (kind === 'alcohol' && pickup && (await settingsOf(ctx)).alcoholPickup !== 'allow') {
     return no('not_in_delivery')
   }
+  const self = input.channel === 'table_qr' || input.channel === 'kiosk'
+  if (kind === 'alcohol' && self && (await settingsOf(ctx)).alcoholSelfOrder !== 'allow') {
+    return no('not_self_order')
+  }
 
-  // A licence on file that has run out stops sales. None on file yet does not: the branch record says it is licensed.
+  // Alcohol is sold only with the licence on file and in date. A shisha permit that has run out stops sales too.
   const record = await ctx.tx
     .selectFrom('compliance.item as i')
     .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
@@ -66,6 +71,7 @@ export async function mayServe(
     .orderBy('r.recordedAt', 'desc')
     .orderBy('r.id', 'desc')
     .executeTakeFirst()
+  if (kind === 'alcohol' && !record) return no('licence_missing')
   if (record?.expiresOn && record.expiresOn < localDate(at)) return no('licence_expired')
 
   const settings = await settingsOf(ctx)

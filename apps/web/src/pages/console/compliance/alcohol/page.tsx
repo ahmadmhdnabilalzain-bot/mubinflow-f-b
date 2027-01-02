@@ -192,6 +192,21 @@ function Settings({ settings }: { settings: ServingSettings }) {
                 label: t(`serving.pickup_${v}`),
               }))}
             />
+            <SelectField
+              label={t('serving.self_order')}
+              hint={t('serving.self_order_hint')}
+              value={values.alcoholSelfOrder}
+              onChange={(e) =>
+                setValues({
+                  ...values,
+                  alcoholSelfOrder: e.target.value as ServingSettings['alcoholSelfOrder'],
+                })
+              }
+              options={(['unasked', 'allow', 'block'] as const).map((v) => ({
+                value: v,
+                label: t(`serving.pickup_${v}`),
+              }))}
+            />
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-sm font-medium">{t('serving.dry_days')}</legend>
               <ul className="flex flex-wrap gap-2">

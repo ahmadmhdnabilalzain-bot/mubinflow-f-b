@@ -899,5 +899,7 @@
   "errors.pork_no_permit": "In Dubai pork needs the Dubai Municipality permit. Answer that you serve pork and enter the permit under Licences and permits.",
   "errors.ramadan_dine_in": "No dine-in at this hour in Ramadan.",
   "errors.ramadan_permit": "Takeaway at this hour in Ramadan needs the daytime permit.",
-  "notice.save": "Save terms"
+  "notice.save": "Save terms",
+  "errors.serve_licence_missing": "Record the alcohol licence under Compliance before selling alcohol.",
+  "errors.serve_not_self_order": "Please ask a member of staff for this drink."
 }

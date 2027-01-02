@@ -1,6 +1,7 @@
 import {
   guestOrderingApi as api,
   catalogApi,
+  complianceApi,
   floorApi,
   type GuestLineInput,
   type GuestSettings,
@@ -32,6 +33,7 @@ afterAll(() => t.close())
 beforeEach(async () => {
   t.clock.set('2027-01-01T08:00:00Z')
   company = await t.company({ alcoholLicensed: true })
+  await company.owner.call(complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' } })
   menu = await seedMenu(t, company)
   tables = await seedTables(t, company)
 })

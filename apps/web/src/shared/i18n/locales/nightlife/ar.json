@@ -437,5 +437,7 @@
   "notice.bottle": "قدّموا {item} إلى {name} مع مراسم التقديم",
   "settings.token_max": "رمز المشروب يغطي مشروباً واحداً بسعر لا يتجاوز",
   "errors.token_one_drink": "رمز المشروب يغطي مشروباً واحداً",
-  "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب"
+  "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب",
+  "errors.serve_licence_missing": "سجّلوا الرخصة في الامتثال أولاً",
+  "errors.serve_not_self_order": "اطلبوا من أحد الموظفين"
 }
