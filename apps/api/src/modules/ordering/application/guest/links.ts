@@ -32,7 +32,7 @@ export async function withLink<T>(
   token: string,
   work: (inside: Ctx, id: string) => Promise<T>,
 ): Promise<T> {
-  const missing = () => notFound(purpose === 'bill' ? 'Bill' : 'Receipt')
+  const missing = () => notFound({ bill: 'Bill', receipt: 'Receipt', pay: 'Link' }[purpose])
   const parts = token.split('.')
   const [companyId = '', branchId = '', id = ''] = parts.slice(0, 3).map(unpack)
   const mac = parts[3] ?? ''

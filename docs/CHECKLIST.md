@@ -51,7 +51,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 27 | 17 | 10 | 0 | 0 |
+| Customer requests (PLAN section 2) | 32 | 21 | 11 | 0 | 0 |
 | Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
@@ -111,7 +111,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.10 | S | Tip pooling by role or hours | done | web:pages/console/team/payroll/rules.tsx; api:people/domain/share.ts; people.test.ts ~554; domain/pay.test.ts 334 | "Role" is points per person |
 | 7.3.11 | S | House accounts, corporate credit, staff meals, owner, room | done | pos/pay house account (chosen from the list), staff meal, owner, room; payments/on-account.test.ts; e2e/payments.spec "typed name" (EN, AR) | |
 | 7.3.12 | S | Deposits as liability | done | pos/deposits; till.test 376; api:ledger/domain/posting.test.ts 122 | |
-| 7.3.13 | S | WhatsApp payment links, Aani, BNPL | partly | Phone orders send a pay link: features/ordering/phone-panel.tsx; ordering/phone.test.ts:128; e2e/phone-orders.spec.ts:11. The link opens the venue's own payment company, any of 17 | No Aani or BNPL on this branch; link only for phone orders; never tried with a real message or payment company |
+| 7.3.13 | S | WhatsApp payment links, Aani, BNPL | partly | Links: features/payments/pay-link.tsx (bill, deposit, house account; code, WhatsApp or SMS; ends, withdrawn, never twice); payments/links.test.ts; e2e/pay-links.spec.ts (EN, AR). Phone orders as before. Aani, Tabby, Tamara beside the card company | Never tried with a real message or payment company; the link page offers the card company only |
 | 7.3.14 | S | Multi-currency cash | done | payments/foreign.test.ts; e2e/payments.spec.ts; Money, Till | Owner's own rates, notes only, change in AED. Not for deposits, and refunds go back in AED. Not on the printed receipt |
 | 7.3.15 | S | Chargeback log with evidence | done | payments/chargeback.test.ts; e2e/payments.spec.ts; Money, Chargebacks | Typed in by a person: no feed from a card company. Disputed money cannot be refunded too |
 | 7.3.16 | D | Acquirer choice | done | stand-alone terminal of any bank (till.test 159-200); own Ziina/Stripe keys (gateways.test.ts) | Gateways never run live |
@@ -472,7 +472,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | done | web:pages/console/setup-imports; setup.test (each kind, sizes and extras, staff files and pay, undo); e2e/setup.spec.ts | |
 | 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Loyverse item and Foodics product headings match by themselves (features/setup/columns.test.ts, docs/research/05-importers.md); Excel/CSV with column matching | No public description reachable for Sapaad or Petpooja, or for any customer, stock or supplier file of the four. No real export file tried |
 | 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
-| 7.25.5 | S | In-app training, videos, practice mode | done | Practise mode (7.1.13), help on every menu page, and a ten-step guide for owner, cashier, waiter, cook and accountant that stays beside each page it opens (web:features/guides; steps.test.ts; e2e/guides.spec.ts) | No videos (left out on purpose) |
+| 7.25.5 | S | In-app training, videos, practice mode | done | Practise mode (7.1.13), help on every menu page, and a ten-step guide for owner, cashier, waiter, cook and accountant that stays beside each page it opens (/guide, linked from the home page; web:features/guides; steps.test.ts; e2e/guides.spec.ts) | No videos (left out on purpose) |
 | 7.25.6 | S | Support with published response times | done | Response times set under Our business and shown on Settings, Subscription: operator/promises.test "are shown to the seller’s customers"; e2e/operator; support access (support.test) | The times are the seller’s to choose; nothing measures whether they are kept |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
@@ -511,6 +511,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 25 | Order from table code without waiter | done | api:ordering/guest | Yes: e2e "two phones and a waiter at one table" (pizza, "No onion", note, sent, then on /pos/kitchen); guest.test "goes straight to the kitchen and onto the bill" and "waits for staff only where an ID has to be seen" | |
 | 26 | Bookings by phone | done | api:inbox, call window | Partly: e2e/inbox "the phone rings on the host screen..." (known caller), change/cancel; inbox.test "turns an unanswered call into a to-do". Unknown number has no browser test or assertion of what is shown | Real phone system never tried |
 | 27 | WhatsApp bookings and questions | done | api:inbox, /inbox | Partly: inbox.test "books a table by chat with buttons" (booking + one confirmation); reminder proven separately (reservations.test "sends each reminder once"); not one message to booking to reminder | Never tried against Meta |
+| 28 | The venue's own layout of the room | done | modules/floor room data, widgets/floor-plan, /floor editor | Yes: floor.test "the room"; e2e/floor "the room is drawn...", "a wall is moved ... on a touch screen, in Arabic" | Not tried by a real owner on a real tablet |
+| 29 | Pictures of the venue, areas and tables | partly | floor.picture, features/floor/pictures-panel.tsx | Yes for own photos: floor.test "pictures"; e2e/floor "photos of an area..." | Made pictures of the room: only the port is there, no image model is connected. Real photos come from each customer |
+| 30 | Guest books on the layout, free or not, filters, held while deciding | done | guest/book, reservations/application/plan.ts | Yes: e2e/venue-booking; layout-booking.test "lets only one of many who tap the same table at once have it"; two-servers.test "picking a table" | Never used by a real guest |
+| 31 | Minimum spend, deposit or full prepayment by table, time, party, event night | done | reservations/domain/spend.ts, booking settings | Yes: layout-booking.test "a minimum spend, a deposit or everything ahead"; spend.test | Online payment only tried with the practice gateway. Age questions and VAT on a kept fee want a lawyer's and tax agent's look |
+| 32 | Guest's page after booking: table, pictures, map, calendar, move; staff move with a message | done | guest/booking, reservation dialog | Yes: e2e/venue-booking | The message reaches the guest as the usual "booking changed" message, with the words on their page |
 
 ## Authorities (PLAN section 3)
 

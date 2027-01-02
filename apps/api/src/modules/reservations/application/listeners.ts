@@ -1,8 +1,10 @@
 import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { bindMinimum } from '../../nightlife/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 import { settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
+import { keepPaid } from './expiry.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
 const SEATED_AFTER_ORDER_MS = 60 * 60_000
@@ -14,7 +16,9 @@ export const listeners: EventHandler[] = [
   on('reservations.no_show', 'reservations.settle_no_show', (ctx, e) => settleDeposit(ctx, e.reservationId)),
   // Money that arrives for a booking that is already off goes the same way.
   on('payments.captured', 'reservations.late_deposit', async (ctx, payment) => {
-    if (payment.purpose === 'deposit') await settleDeposit(ctx, payment.referenceId)
+    if (payment.purpose !== 'deposit') return
+    await keepPaid(ctx, payment.referenceId)
+    await settleDeposit(ctx, payment.referenceId)
   }),
   // A booking cancelled in the cloud for a branch with its own server: that server holds the money.
   on('sync.rows_arrived', 'reservations.settle_arrived_deposits', async (ctx, event) => {
@@ -90,6 +94,8 @@ export const listeners: EventHandler[] = [
         .set({ orderId: event.orderId })
         .where('id', '=', mine.id)
         .execute()
+      // The minimum it agreed to is now followed on this bill.
+      await bindMinimum(ctx, mine.id, event.orderId)
     }
     await ctx.live('reservations')
   }),
@@ -177,7 +183,16 @@ export const listeners: EventHandler[] = [
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
     await ctx.tx
       .updateTable('reservations.reservation')
-      .set({ guestId: null, name: '—', phone: null, notes: null, allergies: [], marketingConsent: false })
+      .set({
+        guestId: null,
+        name: '—',
+        phone: null,
+        email: null,
+        venueNote: null,
+        notes: null,
+        allergies: [],
+        marketingConsent: false,
+      })
       .where('guestId', '=', event.guestId)
       .execute()
   }),

@@ -33,6 +33,7 @@ import {
   PromotionRow,
   SetAvailability,
   SoldBy,
+  StockFollowRow,
 } from './manage.ts'
 import { ApplyMenuReading, MenuReading, MenuReadingResult } from './menu-reading.ts'
 import {
@@ -766,6 +767,33 @@ export const catalogApi = {
     access: 'catalog.mark_sold_out',
     scope: 'branch',
     body: SetAvailability,
+    response: Ok,
+  }),
+  stockFollow: endpoint({
+    method: 'GET',
+    path: '/catalog/stock-follow',
+    summary: 'What stock says about the dishes of this branch',
+    access: 'catalog.mark_sold_out',
+    scope: 'branch',
+    response: z.array(StockFollowRow),
+  }),
+  answerStockFollow: endpoint({
+    method: 'POST',
+    path: '/catalog/stock-follow',
+    summary: 'Agree that a dish goes, or say that it is there',
+    access: 'catalog.mark_sold_out',
+    scope: 'branch',
+    body: z.object({ itemId: Id.nullish(), optionId: Id.nullish(), out: z.boolean() }),
+    response: Ok,
+  }),
+  neverFollowStock: endpoint({
+    method: 'PUT',
+    path: '/catalog/items/:id/follow-stock',
+    summary: 'Whether a dish follows the stock',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ never: z.boolean() }),
     response: Ok,
   }),
   getSettings: endpoint({

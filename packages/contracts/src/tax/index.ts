@@ -362,6 +362,30 @@ export type VatPeriodInput = z.infer<typeof VatPeriodInput>
 export const VatPeriod = VatPeriodInput.extend({ from: IsoDate, to: IsoDate })
 export type VatPeriod = z.infer<typeof VatPeriod>
 
+export const VAT_FINDINGS = [
+  'return_due',
+  'supplier_without_trn',
+  'expense_without_paper',
+  'cash_over_limit',
+  'late_documents',
+  'einvoices_not_sent',
+] as const
+export const VatHealth = z.object({
+  /** Documents from this day on were looked at. */
+  from: IsoDate,
+  findings: z.array(
+    z.object({
+      code: z.enum(VAT_FINDINGS),
+      count: z.int(),
+      /** The VAT the finding is about, where it is about an amount. */
+      vatFils: z.int(),
+      /** return_due: the last day to file and pay. */
+      date: IsoDate.nullable(),
+    }),
+  ),
+})
+export type VatHealth = z.infer<typeof VatHealth>
+
 export const VatBoxRow = z.object({
   box: VatBox,
   amountFils: z.int(),
@@ -460,6 +484,7 @@ export type IntercompanyState = z.infer<typeof IntercompanyState>
 export const FeeStatement = z.object({
   month: z.string(),
   branchName: z.string(),
+  branchNameAr: z.string().nullable(),
   emirate: z.string(),
   /** Which rule the fee comes from, for the authority's name. */
   ruleKey: z.string().nullable(),
@@ -711,6 +736,14 @@ export const taxApi = {
     wholeCompany: true,
     body: VatPeriodInput,
     response: VatPeriod,
+  }),
+  vatHealth: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/vat-health',
+    summary: 'What an auditor would ask about before the next return',
+    access: 'tax.view',
+    response: VatHealth,
   }),
   vatReturn: endpoint({
     only: 'cloud',

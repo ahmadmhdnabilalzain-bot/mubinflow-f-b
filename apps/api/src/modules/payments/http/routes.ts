@@ -16,6 +16,7 @@ import {
 } from '../application/chargebacks.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { feeCheck, feeRules, removeFeeRule, saveFeeClaim, saveFeeRule } from '../application/fee-check.ts'
 import {
   buyGiftCard,
   giftOrderStatus,
@@ -23,6 +24,14 @@ import {
   giftPageSettings,
   saveGiftPage,
 } from '../application/gift-online.ts'
+import {
+  createPayLink,
+  payLinkPage,
+  payLinks,
+  sendPayLink,
+  startLinkPayment,
+  withdrawPayLink,
+} from '../application/links.ts'
 import { creditInvoice, giveOwed, owedRefunds } from '../application/owed-refunds.ts'
 import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
@@ -67,6 +76,20 @@ export function paymentsRoutes(register: Implement): void {
   const ok = { ok: true } as const
 
   implement(api.gateway, (ctx) => gatewaySettings(ctx))
+  implement(api.feeRules, (ctx) => feeRules(ctx))
+  implement(api.saveFeeRule, async (ctx, { params, body }) => {
+    await saveFeeRule(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(api.removeFeeRule, async (ctx, { params }) => {
+    await removeFeeRule(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(api.feeCheck, (ctx) => feeCheck(ctx))
+  implement(api.saveFeeClaim, async (ctx, { params, body }) => {
+    await saveFeeClaim(ctx, params.id, body.state)
+    return { ok: true as const }
+  })
   implement(api.saveGateway, (ctx, { body }) => saveGateway(ctx, body))
   implement(api.checkGateway, (ctx) => checkGateway(ctx))
 
@@ -173,6 +196,25 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
   implement(api.cardTips, (ctx) => cardTips(ctx))
+  implement(api.payLinks, (ctx, { query }) => payLinks(ctx, query.referenceId))
+  implement(api.createPayLink, async (ctx, { params, body }) => {
+    await createPayLink(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(api.sendPayLink, async (ctx, { params, body }) => {
+    await sendPayLink(ctx, params.id, body.phone)
+    return { ok: true as const }
+  })
+  implement(api.withdrawPayLink, async (ctx, { params }) => {
+    await withdrawPayLink(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement.public(api.publicPayLink, (ctx, { params, query }) =>
+    payLinkPage(ctx, params.token, query.payment),
+  )
+  implement.public(api.publicPayLinkPay, (ctx, { params, body }) =>
+    startLinkPayment(ctx, params.token, body.language),
+  )
   implement(api.addCardTip, async (ctx, { params, body }) => {
     await addCardTip(ctx, params.id, body)
     return { ok: true as const }

@@ -1,7 +1,8 @@
 import type { AppModule } from '../../platform/module.ts'
 import { on } from '../../platform/module.ts'
-import { endExpired, noteStock } from './application/availability.ts'
+import { endExpired } from './application/availability.ts'
 import { applyDueChanges } from './application/items-edit.ts'
+import { noteStock } from './application/stock-follow.ts'
 import { catalogRoutes } from './http/routes.ts'
 
 export { allergensNow, type OrderedDish } from './application/allergens-now.ts'
@@ -39,6 +40,7 @@ export {
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
 export { setStockAllergens } from './application/stock-allergens.ts'
+export { followsStock } from './application/stock-follow.ts'
 export { approvedTranslations } from './application/translations.ts'
 export { type HouseStyle, picturePrompt, STYLE_VERSION } from './domain/house-style.ts'
 export { type LineRequest, lineAmount } from './domain/selection.ts'
@@ -49,11 +51,8 @@ export const catalogModule: AppModule = {
   name: 'catalog',
   routes: catalogRoutes,
   handlers: [
-    on('stock.depleted', 'catalog.sold_out_without_stock', (ctx, payload, event) =>
-      noteStock(ctx, payload, true, event.occurredAt),
-    ),
-    on('stock.replenished', 'catalog.back_with_stock', (ctx, payload, event) =>
-      noteStock(ctx, payload, false, event.occurredAt),
+    on('stock.portions_changed', 'catalog.follow_stock', (ctx, payload, event) =>
+      noteStock(ctx, payload.dishes, event.occurredAt),
     ),
   ],
   schedules: [

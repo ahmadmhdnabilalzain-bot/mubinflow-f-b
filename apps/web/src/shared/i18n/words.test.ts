@@ -153,6 +153,8 @@ const onPurpose: Record<string, string> = {
   'people:rota.holding': 'the names of the keys',
   'inbox:account.sms_intro': 'the sender prefix, written exactly so',
   'guests:form.other_avoid_hint': 'the field takes an English word',
+  'integrations:assistant.intro': 'the name of the standard an assistant must speak',
+  'integrations:assistant.step_address': 'what the assistant’s own screen calls the field',
 }
 
 describe('the Arabic screens', () => {
