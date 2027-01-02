@@ -204,6 +204,7 @@
   "unsent.by_few": "{name}: {count} items not sent, {time}",
   "unsent.by_many": "{name}: {count} items not sent, {time}",
   "unsent.by_other": "{name}: {count} items not sent, {time}",
+  "audit.guest_attached": "Guest put on an order",
   "bill.title": "Bill",
   "bill.one_check": "Bill",
   "bill.check": "Bill {number}",

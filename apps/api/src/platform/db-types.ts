@@ -175,6 +175,17 @@ export interface CatalogPicture {
   rowNode: string | null
 }
 
+export interface CatalogPictureDraft {
+  id: string
+  companyId: string
+  itemId: string
+  fileId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogPlannedChange {
   id: string
   companyId: string
@@ -1209,13 +1220,14 @@ export interface GuestsCampaignMessage {
   address: string
   language: string
   body: string
-  status: 'pending' | 'sent' | 'failed' | 'cancelled'
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled'
   dueAt: string
   sentAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  claimedAt: string | null
 }
 
 export interface GuestsConsent {
@@ -1595,6 +1607,7 @@ export interface IdentityAppUser {
   rowVersion: Generated<number>
   rowNode: string | null
   sessionEpoch: Generated<number>
+  reportDays: number | null
 }
 
 export interface IdentityApproval {
@@ -1607,6 +1620,25 @@ export interface IdentityApproval {
   tokenHash: string
   expiresAt: string
   usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityApprovalRequest {
+  id: string
+  companyId: string
+  branchId: string | null
+  permission: string
+  what: string | null
+  requestedBy: string
+  requestedName: string
+  askedAt: string
+  expiresAt: string
+  state: Generated<'waiting' | 'approved' | 'refused' | 'used'>
+  decidedBy: string | null
+  decidedName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3764,6 +3796,20 @@ export interface PaymentsChargeback {
   rowNode: string | null
 }
 
+export interface PaymentsDepositSlip {
+  id: string
+  companyId: string
+  movementId: string
+  reference: string
+  slipFileId: string | null
+  confirmedBy: string
+  confirmedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -3819,6 +3865,26 @@ export interface PaymentsGiftPage {
   companyId: string
   branchId: string
   online: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsOwedRefund {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  paymentIds: string[]
+  invoiceId: string
+  invoiceNumber: string
+  creditNoteId: string
+  creditNoteNumber: string
+  customer: string | null
+  reason: string
+  amountFils: number
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3993,6 +4059,17 @@ export interface PaymentsTestSession {
   language: Generated<string>
   successUrl: string
   cancelUrl: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsValueBuyer {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5185,6 +5262,19 @@ export interface ReservationsChannel {
   rowNode: string | null
 }
 
+export interface ReservationsChannelCall {
+  id: string
+  companyId: string
+  branchId: string
+  channelId: string
+  signatureHash: string
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsOccupancy {
   id: string
   companyId: string
@@ -5569,6 +5659,11 @@ export interface SegmentsPackage {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  excludedItemIds: Generated<string[]>
+  limitPerBillFils: number | null
+  fromTime: string | null
+  toTime: string | null
+  childFils: number | null
 }
 
 export interface SegmentsPopup {
@@ -5698,6 +5793,7 @@ export interface SegmentsSpotBooking {
   rowVersion: Generated<number>
   rowNode: string | null
   returnedFils: Generated<number>
+  menuItemId: string | null
 }
 
 export interface SegmentsSupplyItem {
@@ -6473,6 +6569,7 @@ export interface DB {
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
   'catalog.picture': CatalogPicture
+  'catalog.pictureDraft': CatalogPictureDraft
   'catalog.plannedChange': CatalogPlannedChange
   'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
@@ -6554,6 +6651,7 @@ export interface DB {
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
+  'identity.approvalRequest': IdentityApprovalRequest
   'identity.branch': IdentityBranch
   'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
@@ -6680,10 +6778,12 @@ export interface DB {
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositSlip': PaymentsDepositSlip
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder
   'payments.giftPage': PaymentsGiftPage
+  'payments.owedRefund': PaymentsOwedRefund
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
@@ -6693,6 +6793,7 @@ export interface DB {
   'payments.settlementItem': PaymentsSettlementItem
   'payments.shift': PaymentsShift
   'payments.testSession': PaymentsTestSession
+  'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment
@@ -6770,6 +6871,7 @@ export interface DB {
   'purchasing.supplierLink': PurchasingSupplierLink
   'purchasing.supplierSubmission': PurchasingSupplierSubmission
   'reservations.channel': ReservationsChannel
+  'reservations.channelCall': ReservationsChannelCall
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation

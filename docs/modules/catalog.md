@@ -33,3 +33,14 @@ Menu, Menu languages. English and Arabic are on the item; Russian, Hindi, Urdu, 
 
 Allergens, diets and warnings never come from a service: they are a fixed list on the guest page (`fixed-words.json`), shown with the English beside them. **No native speaker has checked that list.** The page around the menu stays English.
 
+## Pictures made by a computer
+
+Menu, Pictures by computer; off until switched on. Only for a dish with no picture or a library drawing: a photo a person chose, or a fetched one, keeps it out. A made picture is a private file until a person approves the one they see; approving makes a public copy with origin `ai`. The guest page says it was made by a computer, and channels never send it to a delivery app. The service is `ImageMaker` (`setImageMaker`).
+
+### What needs an account
+
+| What | Without it |
+| --- | --- |
+| A service that makes pictures (`setImageMaker`) | A stand-in writes "PRACTICE PICTURE"; refused in production |
+| A translating service (`setTranslator`) | People type or import translations |
+

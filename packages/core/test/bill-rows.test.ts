@@ -53,3 +53,21 @@ describe('what is on a bill under its lines', () => {
     expect(rows.added).toEqual([{ kind: 'rounding', fils: -3 }])
   })
 })
+
+// Kept from till-faults, which had built the same rule: what these check, the rule above must keep doing.
+describe('cash rounding and discounts', () => {
+  const charged = { ...STANDALONE_RESTAURANT, ...HOTEL, priceBasis: 'vat_inclusive' as const }
+  const rows = (roundingFils: number, discountFils: number, profile: FeeProfile = charged) => {
+    const tax = computeTax(lines, profile)
+    const totals = { ...tax, roundingFils, discountFils, totalFils: tax.totalFils + roundingFils }
+    return billRows(20_000, totals)
+  }
+
+  it('leaves the cash rounding to its own row, without changing the charges', () => {
+    expect(rows(9, 0).added).toEqual([...rows(0, 0).added, { kind: 'rounding', fils: 9 }])
+  })
+
+  it('names a discount that the prices already carry without taking it off again', () => {
+    expect(rows(0, 500, STANDALONE_RESTAURANT)).toEqual({ added: [], included: [], discountFils: 500 })
+  })
+})

@@ -128,6 +128,10 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Their stamp cards, so that whoever serves them sees a free one coming. */
+  stamps: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+  ),
 })
 export type GuestCard = z.infer<typeof GuestCard>
 
@@ -178,6 +182,8 @@ export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
 export const LoyaltyState = z.object({
   cashbackFils: z.int(),
   points: z.int(),
+  /** Whether the house gives points at all. */
+  pointsOn: z.boolean(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
   stamps: z.array(

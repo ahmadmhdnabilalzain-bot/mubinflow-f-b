@@ -10,10 +10,12 @@ import { ChannelAvailability, ChannelBook, ChannelChange, ChannelRef } from '@mu
 import { addDays, mentionsAllergy, normalisePhone, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
+import { hashToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
+import { LEEWAY_SECONDS } from '../domain/channel-signature.ts'
 import { type Row, toReservation } from '../infrastructure/mapping.ts'
 import { book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
@@ -209,12 +211,57 @@ const OPERATIONS = {
 
 export type ChannelOperation = keyof typeof OPERATIONS
 export const isOperation = (name: string): name is ChannelOperation => Object.hasOwn(OPERATIONS, name)
-export const perform = (
-  ctx: Ctx,
-  channel: Channel,
+/** Marks one signed message as taken. False when it was taken before. */
+async function claim(ctx: Ctx, channel: Channel, signature: string): Promise<boolean> {
+  await ctx.tx
+    .deleteFrom('reservations.channelCall')
+    .where('channelId', '=', channel.id)
+    .where('expiresAt', '<', ctx.now.toISOString())
+    .execute()
+  const taken = await ctx.tx
+    .insertInto('reservations.channelCall')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      channelId: channel.id,
+      signatureHash: hashToken(signature.toLowerCase()),
+      // Longer than a signature is believed: the caller's clock may run ahead by as much as behind.
+      expiresAt: new Date(ctx.now.getTime() + 2 * LEEWAY_SECONDS * 1_000).toISOString(),
+    })
+    .onConflict((c) => c.columns(['channelId', 'signatureHash']).doNothing())
+    .returning('id')
+    .executeTakeFirst()
+  return taken !== undefined
+}
+
+/**
+ * Does what a signed message asks. A change counts once: somebody who sends a copy of it again is told how the booking
+ * stands and moves nothing, or a change made since would be undone. Booking is once by the partner's reference and
+ * cancelling once by itself.
+ */
+export async function perform(
+  services: Services,
+  channel: FoundChannel,
   operation: ChannelOperation,
   body: unknown,
-): Promise<unknown> => OPERATIONS[operation](ctx, channel, body)
+  signature: string,
+): Promise<unknown> {
+  const run = () =>
+    asChannel(services, channel, async (ctx) => {
+      if (operation === 'change' && !(await claim(ctx, channel, signature))) {
+        return OPERATIONS.status(ctx, channel, { ref: ChannelChange.parse(body).ref })
+      }
+      return OPERATIONS[operation](ctx, channel, body)
+    })
+  try {
+    return await run()
+  } catch (error) {
+    // A change that was refused is spent too: sent again later it must not go through behind the partner's back.
+    if (operation === 'change') await asChannel(services, channel, (ctx) => claim(ctx, channel, signature))
+    throw error
+  }
+}
 
 // ---------------------------------------------------------------- reaching a channel from outside
 

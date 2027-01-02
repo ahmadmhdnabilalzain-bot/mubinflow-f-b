@@ -2,6 +2,7 @@ import { type GiftPage, giftPublicApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
+import { Code } from '@/features/payments/code.tsx'
 import { GuestShell } from '@/features/reservations/guest-shell'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
@@ -31,9 +32,9 @@ function Status({ branchId, id }: { branchId: string; id: string }) {
         <bdi>{s.friendName}</bdi> · <span className="num">{format.money(s.amountFils)}</span>
       </p>
       {s.code && (
-        <p className="num rounded-card border border-line bg-surface p-4 text-2xl font-semibold" dir="ltr">
-          {s.code}
-        </p>
+        <div className="rounded-card border border-line bg-surface p-4">
+          <Code value={s.code} printable />
+        </div>
       )}
       <p className="text-ink-soft">{t(`gift_online.hint.${s.state}`)}</p>
     </div>

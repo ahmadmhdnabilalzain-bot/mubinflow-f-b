@@ -355,6 +355,7 @@ function GuestBar({
   onFind: () => void
   onRemove: () => void
 }) {
+  const localName = useLocalName()
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
@@ -389,6 +390,18 @@ function GuestBar({
           {words.allergens(guest.allergies.map((a) => a.allergen))}
         </p>
       )}
+      {guest.stamps.map((card) => (
+        <p
+          key={card.name}
+          className={
+            card.have >= card.need ? 'rounded-control bg-brand-soft p-2 font-semibold' : 'text-sm num'
+          }
+        >
+          {card.have >= card.need
+            ? t('counter.stamps_ready', { name: localName(card) })
+            : t('counter.stamps', { name: localName(card), have: card.have, need: card.need })}
+        </p>
+      ))}
       {guest.note && <p className="text-sm">{guest.note}</p>}
     </div>
   )
