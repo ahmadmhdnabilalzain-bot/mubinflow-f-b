@@ -658,6 +658,14 @@ export const orderingApi = {
     body: z.object({ userId: Id.optional() }),
     response: PracticeStatus,
   }),
+  spendPerGuest: endpoint({
+    method: 'GET',
+    path: '/ordering/spend-per-guest',
+    summary: 'What a guest has spent on average lately, to put a value on bookings ahead',
+    ...branch,
+    access: 'reservations.view_report',
+    response: z.object({ fils: z.int().nullable() }),
+  }),
   board: endpoint({
     method: 'GET',
     path: '/ordering/board',
