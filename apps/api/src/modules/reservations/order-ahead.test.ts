@@ -257,6 +257,24 @@ describe('ordering ahead', () => {
     expect(await refunds(v)).toBe(total)
   })
 
+  it('gives the food money back when a party whose food was given up is brought back', async () => {
+    const v = await venue()
+    await v.pay((await v.send()).payUrl)
+    const total = (await v.view()).order?.totalFils ?? 0
+    const id = (await v.booking())?.id as string
+    const say = (action: 'no_show' | 'restore') =>
+      v.owner.call(api.setStatus, { params: { id }, body: { action } })
+    t.clock.set('2027-01-01T18:00:00Z')
+    await say('no_show')
+    // Kept, as the rule says of somebody who did not come.
+    expect(await refunds(v)).toBe(0)
+    await say('restore')
+    // They are here after all and the kitchen no longer has their food: nothing may stay shown as paid.
+    expect(await refunds(v)).toBe(total)
+    expect((await v.booking())?.aheadFils).toBe(0)
+    expect(await v.notices()).toContain('reservations.ahead_take_again')
+  })
+
   it('keeps it when staff cancel for the guest and the rule says so', async () => {
     const v = await venue()
     await v.pay((await v.send()).payUrl)

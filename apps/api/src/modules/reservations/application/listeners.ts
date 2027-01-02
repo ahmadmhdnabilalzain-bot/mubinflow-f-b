@@ -39,6 +39,17 @@ export const listeners: EventHandler[] = [
       .execute()
     for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
   }),
+  // Brought back in the cloud: the money of food given up goes back where the bill is.
+  onArrival(['reservations.reservation'], 'reservations.refund_arrivals', async (ctx, event) => {
+    const back = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('aheadRefund', '=', 'due')
+      .where('status', '=', 'booked')
+      .execute()
+    for (const { id, branchId } of back) await refundAhead(ctx.inBranch(branchId), id)
+  }),
   onArrival(['reservations.reservation'], 'reservations.settle_arrivals', async (ctx, event) => {
     const arrived = await ctx.tx
       .selectFrom('reservations.reservation')
