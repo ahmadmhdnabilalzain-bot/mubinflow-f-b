@@ -461,7 +461,13 @@ test('the manager accepts suggested shifts, and nothing is planned before that',
   await waiter(page, company)
   await api(page.request, peopleApi.saveNeeds, {
     body: {
-      needs: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, from: 18, to: 23, job: 'waiter', count: 1 })),
+      needs: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        from: 18,
+        to: 23,
+        job: 'waiter' as const,
+        count: 1,
+      })),
     },
     branchId: company.branchId,
   })
