@@ -168,8 +168,6 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'orders/:id',
   'pickup',
   'pos',
-  // Money a company owes can always be taken, also after the plan has changed.
-  'pos/accounts',
   'pos/counter',
   'pos/deposits',
   'pos/doubts',
