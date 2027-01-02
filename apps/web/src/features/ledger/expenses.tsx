@@ -140,7 +140,7 @@ export function Expenses() {
         }}
         title={t('expenses.cancel_title')}
         body={t(cancelling?.bankMatched ? 'expenses.cancel_matched' : 'expenses.cancel_body')}
-        action={t('expenses.cancel')}
+        action={t('expenses.cancel_action')}
         busy={cancel.isPending}
       />
     </div>

@@ -16,7 +16,7 @@ interface Moved {
 }
 
 /** The unsent lines whose dish costs something else now. A price chosen by a person is theirs to keep. */
-async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly LineRow[]): Promise<Moved[]> {
+export async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly LineRow[]): Promise<Moved[]> {
   const state = await loadState(ctx, order)
   const paid = new Set(
     state.checks.filter((c) => c.paidFils > 0).flatMap((c) => c.shares.map((s) => s.lineId)),

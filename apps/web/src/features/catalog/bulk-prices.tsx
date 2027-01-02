@@ -17,7 +17,7 @@ import {
 } from '@/shared/ui'
 import { useMenuOptions } from './options.ts'
 import { PRICE_REFRESHES } from './price-refreshes.ts'
-import { NOW, type When, WhenFields, whenBody } from './when-fields.tsx'
+import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 const ROUNDING = [1, 25, 50, 100] as const
 
@@ -44,6 +44,7 @@ export function BulkPrices() {
   const later = useAction(catalogApi.editItems, {
     refreshes: PRICE_REFRESHES,
     onDone: ({ changed }) => {
+      plannedArrived()
       toast('done', t('several.planned', { count: changed }))
       preview.reset()
       setAmount('')
@@ -86,11 +87,11 @@ export function BulkPrices() {
     if (!when.date) return apply.mutate({ body: { change, expected: rows } })
     // For later the prices that were seen are kept, dish by dish.
     later.mutate({
-      body: {
+      body: onceOnly({
         itemIds: rows.map((r) => r.itemId),
         changes: { prices: Object.fromEntries(rows.map((r) => [r.itemId, r.newFils])) },
         ...whenBody(when),
-      },
+      }),
     })
   }
 
