@@ -235,6 +235,14 @@ describe('every report ties to the books and the VAT return', () => {
     expect((await query('items', { hour: '3' })).rows).toHaveLength(0)
   })
 
+  it('ranks food and drinks apart', async () => {
+    const food = await query('items', { group: 'food' })
+    const drinks = await query('items', { group: 'drinks' })
+    expect(Object.keys(column(food, 'qty'))).toEqual(['Margherita'])
+    expect(Object.keys(column(drinks, 'qty')).sort()).toEqual(['Latte', 'Mojito'])
+    expect(total(food, 'net') + total(drinks, 'net')).toBe(total(await query('days'), 'net'))
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)

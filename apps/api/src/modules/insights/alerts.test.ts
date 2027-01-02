@@ -170,6 +170,58 @@ describe('a dish sold for less than it costs', () => {
   })
 })
 
+describe('many cancellations in a day', () => {
+  it('are said once, when they add up past the limit', async () => {
+    const cancel = async (menuItemId: string) => {
+      const order = await counterOrder(company.owner, [{ menuItemId, qty: 2_000 }])
+      await company.owner.call(orderingApi.cancelLine, {
+        params: { id: order.order.lines[0]?.id as string },
+        body: { reason: 'Mistake', made: false },
+      })
+      await t.drainEvents()
+    }
+    // Two lattes are 40 dirhams, two pizzas 90, and the limit is 200.
+    await cancel(menu.items.latte)
+    await cancel(menu.items.margherita)
+    expect(await notices('insights.high_voids')).toHaveLength(0)
+    await cancel(menu.items.margherita)
+    await cancel(menu.items.margherita)
+    const said = await notices('insights.high_voids')
+    expect(said).toHaveLength(1)
+    expect(said[0]?.params).toMatchObject({ value: '220.00' })
+  })
+})
+
+describe('a screen that goes silent', () => {
+  it('is said once while guests are still being served', async () => {
+    const waiter = await t.person(company, 'waiter', { pin: '2468', name: 'Sara' })
+    const created = await company.owner.call(identityApi.createDevice, {
+      body: { name: 'Front till', kind: 'till' },
+    })
+    const till = t.anonymous()
+    till.deviceToken = (
+      await till.call(identityApi.pairDevice, { body: { code: created.pairingCode } })
+    ).deviceToken
+    till.token = (
+      await till.call(identityApi.pinLogin, { body: { userId: waiter.userId, pin: '2468' } })
+    ).token
+    till.branchId = company.branchId
+    await till.call(insightsApi.heartbeat)
+    await counterOrder(company.owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    await t.drainEvents()
+    t.clock.advance({ minutes: 20 })
+    await tick()
+    expect(await notices('insights.device_offline')).toHaveLength(0)
+    t.clock.advance({ minutes: 20 })
+    await tick()
+    t.clock.advance({ minutes: 10 })
+    await tick()
+    const said = await notices('insights.device_offline')
+    expect(said).toHaveLength(1)
+    expect(said[0]?.params).toMatchObject({ name: 'Front till', minutes: 40 })
+  })
+})
+
 describe('closing time', () => {
   it('writes the day up once, in figures the screens put into words', async () => {
     // The branch closes at 05:00. The next morning in Dubai.
@@ -179,7 +231,7 @@ describe('closing time', () => {
     const said = await notices('insights.summary_profit')
     expect(said).toHaveLength(1)
     const [summary] = await company.owner.call(insightsApi.summaries, { query: {} })
-    expect(summary).toMatchObject({ businessDay: '2027-01-01', orders: 2 })
+    expect(summary).toMatchObject({ businessDay: '2027-01-01', orders: 2, voids: 4 })
     expect(summary?.salesFils).toBeGreaterThan(0)
   })
 })

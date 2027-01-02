@@ -87,6 +87,19 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
   await expect(page.getByText('Rates saved').first()).toBeVisible()
   await expectGoodPage(page)
 
+  await page.goto('/reports/items')
+  await page.getByRole('button', { name: 'Food', exact: true }).click()
+  await expect(page.getByRole('row', { name: /^Margherita/ })).toBeVisible()
+  // The lattes were cancelled before the bill was paid, so no drink was sold.
+  await page.getByRole('button', { name: 'Drinks', exact: true }).click()
+  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+
+  await page.goto('/reports/forecast')
+  // Only today has been sold, and today teaches nothing until it is over.
+  await expect(page.getByText('Nothing to learn from yet')).toBeVisible()
+  await page.goto('/reports/refunds')
+  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+
   for (const kind of ['hours', 'items', 'methods', 'tax', 'discounts', 'forecast', 'summaries']) {
     await page.goto(`/reports/${kind}`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')

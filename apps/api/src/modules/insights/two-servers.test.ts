@@ -106,4 +106,18 @@ describe('figures with a server in the venue', () => {
     )
     expect(waiting).toEqual([])
   })
+
+  it('is told by the cloud when the venue server stops calling', async () => {
+    await servers.unplug()
+    servers.cloud.clock.advance({ minutes: 30 })
+    await servers.cloud.app.worker.runDueSchedules()
+    await servers.cloud.drainEvents()
+    const said = (await office.call(identityApi.listNotifications, { query: {} })).items.filter(
+      (n) => n.kind === 'insights.server_offline',
+    )
+    expect(said).toHaveLength(1)
+    expect(said[0]?.params).toMatchObject({ name: 'Back office PC' })
+    servers.cable.plugIn()
+    await servers.settled()
+  })
 })
