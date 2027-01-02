@@ -380,6 +380,8 @@
   "audit.settings_saved": "changed the order rules",
   "notice.guest_order": "Order #{number} from a guest’s phone waits for you",
   "errors.allergy": "This contains something the guest is allergic to.",
+  "errors.guest_unknown": "Confirm your phone number first.",
+  "errors.offers_off": "Offers are not available here.",
   "errors.already_paid": "Money was already taken for this.",
   "errors.already_sent": "The kitchen has this order already.",
   "errors.amounts_differ": "The amounts do not add up to the bill.",

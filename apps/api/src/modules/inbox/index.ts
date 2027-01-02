@@ -1,7 +1,7 @@
+import { addHealthCheck } from '../../platform/health-checks.ts'
 import type { AppModule } from '../../platform/module.ts'
 import { setNoticeMessenger } from '../../platform/notices/messenger.ts'
 import { setGuestCodeSender, setGuestLinkSender } from '../ordering/index.ts'
-import { addHealthCheck } from '../upkeep/index.ts'
 import { sendCampaigns } from './application/campaigns.ts'
 import { startDelivery } from './application/delivery.ts'
 import { messageHealth } from './application/health.ts'

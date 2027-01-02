@@ -153,6 +153,8 @@
   "pos/weigh.first": "Choose the item and put it on the scale.",
   "pos/labels.body": "Print labels with weight, price, use-by date and a barcode the till can read. A label printer must be set up.",
   "pos/labels.first": "Choose an item and enter its weight.",
+  "pos/my-deliveries.body": "What you have to deliver, where to, and how much to collect. Mark each order when it is handed over.",
+  "pos/my-deliveries.first": "Press Start work when your shift begins.",
   "pos/packing.body": "Bags for takeaway and delivery appear here once sent to the kitchen. Close a bag when it is packed and hand it to the rider or guest.",
   "pos/packing.first": "Check each bag before you close it.",
   "pos/riders.body": "See which riders are waiting and which bags are theirs, and hand them over quickly. Bags show here only after they are closed at packing.",
