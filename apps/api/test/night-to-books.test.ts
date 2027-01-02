@@ -1,6 +1,7 @@
 import { floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from './harness.ts'
+import { idChecked } from './id-checked.ts'
 import { eventBody, payByCard, seedNightMenu, setUpNights } from './night-fixture.ts'
 import { books, giveTrn } from './payments-fixture.ts'
 
@@ -44,10 +45,7 @@ it('books every fil of a night, once', async () => {
 
   // They drink AED 110 of it; nothing is left to pay and the credit is used once.
   const tab = await owner.call(nightlifeApi.openTab, { body: { name: 'Wristband 101', tableId: barTable } })
-  await owner.call(orderingApi.idCheck, {
-    params: { id: tab.orderId },
-    body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
-  })
+  await idChecked(owner, tab.orderId)
   await owner.call(nightlifeApi.addDrink, { params: { id: tab.id }, body: { menuItemId: menu.items.mojito } })
   await owner.call(nightlifeApi.repeatRound, { params: { id: tab.id } })
   await owner.call(nightlifeApi.useCredit, { params: { id: tab.orderId }, body: { wristband: '101' } })
@@ -59,10 +57,7 @@ it('books every fil of a night, once', async () => {
     body: { eventId: id, tableId: vipTable, name: 'Khalid', covers: 6 },
   })
   const { orderId } = await owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
-  await owner.call(orderingApi.idCheck, {
-    params: { id: orderId },
-    body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
-  })
+  await idChecked(owner, orderId)
   await owner.call(orderingApi.addLines, {
     params: { id: orderId },
     body: { lines: [{ menuItemId: menu.items.bottle, qty: 1_000 }], send: true },
@@ -74,10 +69,7 @@ it('books every fil of a night, once', async () => {
   const runner = await owner.call(nightlifeApi.openTab, {
     body: { name: 'Gone', card: { amountFils: 30_000, approvalCode: 'A1' } },
   })
-  await owner.call(orderingApi.idCheck, {
-    params: { id: runner.orderId },
-    body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
-  })
+  await idChecked(owner, runner.orderId)
   await owner.call(nightlifeApi.addDrink, {
     params: { id: runner.id },
     body: { menuItemId: menu.items.bottle },

@@ -358,5 +358,6 @@
   "settings.add_item": "Add such a dish to the menu",
   "events.status": "Status",
   "events.tab_nights": "Nights",
-  "errors.credit_for_drinks": "Entry credit is for drinks"
+  "errors.credit_for_drinks": "Entry credit is for drinks",
+  "errors.allergy": "This contains something the guest is allergic to. Open the order to confirm it."
 }

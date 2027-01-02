@@ -1,6 +1,7 @@
 import { floorApi, identityApi, nightlifeApi, orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
+import { idChecked } from '../../../test/id-checked.ts'
 import { eventBody, payByCard, setUpNights } from '../../../test/night-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 
@@ -88,10 +89,7 @@ describe('a night with the internet off', () => {
       body: { eventId, tableId: table, name: 'Noor', covers: 2 },
     })
     const { orderId } = await door.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
-    await door.call(orderingApi.idCheck, {
-      params: { id: orderId },
-      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
-    })
+    await idChecked(door, orderId)
     await door.call(orderingApi.addLines, {
       params: { id: orderId },
       body: { lines: [{ menuItemId: items.mojito, qty: 1_000 }], send: true },

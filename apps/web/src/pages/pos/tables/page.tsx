@@ -205,13 +205,13 @@ function Tile({
             </span>
             <span className="num">{format.amount(order.totalFils)}</span>
           </span>
-          {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
           {order.payBy && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Hourglass className="size-4" aria-hidden />
               {t('tables.awaiting_payment')}
             </span>
           )}
+          {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />

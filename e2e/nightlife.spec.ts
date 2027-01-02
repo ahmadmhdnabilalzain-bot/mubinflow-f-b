@@ -90,8 +90,11 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await page.getByRole('dialog').getByLabel('Name').fill('Wristband 101')
   await page.getByRole('dialog').getByRole('button', { name: 'Open tab' }).click()
   await page.getByRole('button', { name: /^Mojito/ }).click()
-  // Alcohol: the bar asks for an ID before it pours.
-  await page.getByRole('dialog', { name: 'Check the ID' }).getByRole('button', { name: 'Passport' }).click()
+  // Alcohol: the ID is asked once for the tab, then the drink goes through by itself.
+  await page
+    .getByRole('dialog', { name: 'Check the ID' })
+    .getByRole('button', { name: 'Emirates ID' })
+    .click()
   await expect(page.getByRole('region', { name: 'On this tab' })).toContainText('Mojito')
   await page.getByRole('button', { name: 'Same again' }).click()
   await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(2)
@@ -198,8 +201,8 @@ for (const lang of ['en', 'ar'] as const) {
     const tab = await api(page.request, nightlifeApi.openTab, { branchId, body: { name: 'Sam' } })
     await api(page.request, orderingApi.idCheck, {
       params: { id: tab.orderId },
-      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
       branchId,
+      body: { kind: 'alcohol', outcome: 'passed', document: 'passport', reason: null },
     })
     await api(page.request, nightlifeApi.addDrink, {
       params: { id: tab.id },

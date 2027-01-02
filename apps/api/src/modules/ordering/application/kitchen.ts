@@ -92,10 +92,10 @@ export async function sendLines(
   options: {
     holdCourses?: readonly number[]
     rush?: boolean
-    /** The money of an order that waited for it has arrived. */
-    paid?: boolean
     /** Staff sending, as opposed to food already paid for: the ID question must have been answered. */
     askId?: boolean
+    /** Already paid, so an order that waits for its payment may go in. */
+    paid?: boolean
   } = {},
 ): Promise<void> {
   if (lines.length === 0) return

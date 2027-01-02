@@ -41,7 +41,7 @@ export async function repeatAndSend(ctx: Ctx, orderId: string): Promise<void> {
   await repeatRound(ctx, order, false)
   await takeOn(ctx, order)
   const ids = (await unsentLines(ctx, order)).map((d) => d.id)
-  // Dishes that were waiting may have been entered before an allergy was told.
+  // One tap has no room for a question: what needs one is refused here, and asked on the order's own screen.
   await checkAgain(ctx, order, ids, false)
   await sendLines(ctx, order, await linesById(ctx, ids), { askId: true })
   await touched(ctx, orderId)
