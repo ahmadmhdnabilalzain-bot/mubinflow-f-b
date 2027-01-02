@@ -44,6 +44,17 @@ export const VAT_REGISTRATION: Dated & { mandatoryFils: Fils; voluntaryFils: Fil
     confidence: 'reported',
   }
 
+/**
+ * A sweetened drink made in a restaurant is outside excise only while it is served open, to be drunk now. Sold sealed,
+ * such as a bottled iced tea, it is not: the maker may have to register as a producer.
+ */
+export const HOUSE_DRINK_EXCISE: Dated = {
+  validFrom: '2026-01-01',
+  source:
+    'Cabinet Decision 197 of 2025 Art. 7(5)(f), https://mof.gov.ae/wp-content/uploads/2025/12/Cabinet-Decision-No.197-of-2025-on-Excise-Goods-Excise-Tax-Rates-and-the-Methods-of-Calculating-the-Excise-en-11.12.25.pdf',
+  confidence: 'official',
+}
+
 /** Goods given away are no deemed supply up to these amounts, each over 12 months. */
 export const DEEMED_SUPPLY: Dated & { perRecipientFils: Fils; perYearVatFils: Fils } = {
   perRecipientFils: 50_000,

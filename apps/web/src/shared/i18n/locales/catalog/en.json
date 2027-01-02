@@ -695,5 +695,6 @@
   "errors.has_photo": "This dish has a photo of its own.",
   "errors.made_pictures_off": "Pictures made by a computer are switched off.",
   "errors.no_image_maker": "No service that makes pictures is connected.",
-  "errors.picture_changed": "Another picture is waiting now. Look at it first."
+  "errors.picture_changed": "Another picture is waiting now. Look at it first.",
+  "items.excise_sealed": "If you make this drink yourself, add sugar or sweetener and sell it sealed, excise tax may apply and you may have to register as a producer. Served open, to drink now, it does not. Ask your tax agent."
 }
