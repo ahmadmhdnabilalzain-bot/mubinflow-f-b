@@ -49,6 +49,9 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
 const menuItem = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
 const table = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
 const send = (page: Page) => page.getByRole('button', { name: 'Send', exact: true })
+/** A line that has been sent, in the order's own list: not one still waiting, which has + and − beside it. */
+const sentLine = (page: Page, name: RegExp) =>
+  page.getByRole('region', { name: 'On the order', exact: true }).getByRole('button', { name })
 
 test('a waiter takes an order on a phone, the kitchen makes it, and a manager approves a cancel', async ({
   page,
@@ -121,10 +124,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   // Cancelling something sent asks whether it was made, and needs a manager.
   await table(phone, 'T1').click()
   await phone.getByRole('button', { name: /^Order \(/ }).click()
-  await phone
-    .getByRole('complementary')
-    .getByRole('button', { name: /Latte.*Oat/s })
-    .click()
+  await sentLine(phone, /^1× Latte [\d.]+.*Oat/s).click()
   const dialog = phone.getByRole('dialog', { name: /Latte/ })
   await dialog.getByRole('button', { name: 'Guest changed their mind' }).click()
   await dialog.getByRole('button', { name: 'No, not started' }).click()
@@ -954,9 +954,17 @@ test('cancelling again after the answer got lost takes off one dish, not two', a
   await page.goto(`/pos/order/${opened.id}`)
   for (const _ of [1, 2, 3]) await menuItem(page, 'Latte').click()
   await send(page).click()
+  // The order has to be in before the page is loaded anew, or its lines are still waiting to be sent.
+  await expect
+    .poll(async () =>
+      (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).lines.map(
+        (l) => l.state,
+      ),
+    )
+    .toEqual(['sent'])
   await page.goto(`/pos/order/${opened.id}`)
   await page.getByRole('button', { name: /^Order \(/ }).click()
-  await page.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  await sentLine(page, /^3× Latte /).click()
   const dialog = page.getByRole('dialog', { name: /Latte/ })
   await dialog.getByRole('button', { name: 'One less' }).click()
   await dialog.getByRole('button', { name: 'One less' }).click()
