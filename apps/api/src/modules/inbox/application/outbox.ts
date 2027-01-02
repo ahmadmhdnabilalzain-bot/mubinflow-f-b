@@ -1,0 +1,148 @@
+import type { TextKind } from '@mubinflow/contracts'
+import { fillMessage, normalisePhone, placesIn } from '@mubinflow/core'
+import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
+import { getBranch, listBrands } from '../../identity/index.ts'
+import { templateValue } from '../domain/texts.ts'
+import { stableId } from '../infrastructure/stable.ts'
+import { connectedChannels } from './settings.ts'
+import { textOf } from './texts.ts'
+import { ensureThread } from './threads.ts'
+
+/** What else travels with a queued message. */
+export interface Extra {
+  choices?: { id: string; title: string }[]
+  listLabel?: string
+  template?: { name: string; language: 'en' | 'ar'; values: string[] }
+}
+
+export interface Queued {
+  threadId: string
+  channel: 'whatsapp' | 'sms'
+  kind: string
+  body: string
+  /** The same key is only ever queued once, on whichever server. */
+  dedupeKey?: string
+  expiresAt?: Date | null
+  extra?: Extra
+  sentBy?: string | null
+  marketing?: boolean
+  campaignMessageId?: string
+  /** Written down but not sent, and why. */
+  skipped?: string
+  sealedBody?: string
+}
+
+/** Writes a message down for sending. The server that sends picks it up; see delivery.ts. */
+export async function queueMessage(ctx: Ctx, message: Queued): Promise<string | null> {
+  const id = message.dedupeKey ? await stableId(ctx, 'inbox.message', message.dedupeKey) : ctx.newId()
+  const row = await ctx.tx
+    .insertInto('inbox.message')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      threadId: message.threadId,
+      channel: message.channel,
+      direction: 'out',
+      kind: message.kind,
+      body: message.body,
+      sealedBody: message.sealedBody ?? null,
+      at: ctx.now.toISOString(),
+      status: message.skipped ? 'skipped' : 'queued',
+      problem: message.skipped ?? null,
+      sentBy: message.sentBy ?? null,
+      expiresAt: message.expiresAt?.toISOString() ?? null,
+      extra: json(message.extra ?? {}),
+      marketing: message.marketing ?? false,
+      campaignMessageId: message.campaignMessageId ?? null,
+    })
+    .onConflict((c) => c.doNothing())
+    .returning('id')
+    .executeTakeFirst()
+  if (row) await ctx.live('inbox', { id: message.threadId })
+  return row?.id ?? null
+}
+
+/** The name guests know the branch by, in their language. */
+export async function venueName(ctx: Ctx, language: 'en' | 'ar'): Promise<string> {
+  const [brand] = await listBrands(ctx)
+  const named = brand ?? (await getBranch(ctx))
+  return (language === 'ar' && named.nameAr) || named.name
+}
+
+export interface Announcement {
+  kind: TextKind
+  phone: string
+  name: string | null
+  guestId: string | null
+  language: 'en' | 'ar'
+  /** Values of the places the text uses, besides the venue's name. */
+  values: Record<string, string>
+  dedupeKey: string
+  expiresAt: Date | null
+  /** What to keep readable instead of the text, when the text is a secret. */
+  hidden?: string
+}
+
+/** Sends one of the system's texts to a guest, by whatever the branch has connected. */
+export async function announce(ctx: Ctx, a: Announcement): Promise<string | null> {
+  const phone = normalisePhone(a.phone)
+  if (!phone) return null
+  const text = await textOf(ctx, a.kind)
+  if (!text.enabled) return null
+  const wording = a.language === 'ar' ? text.bodyAr : text.bodyEn
+  const values: Record<string, string> = {
+    name: a.name ?? '',
+    venue: await venueName(ctx, a.language),
+    ...a.values,
+  }
+  const body = fillMessage(wording, values)
+  const channels = await connectedChannels(ctx)
+  const threadId = await ensureThread(ctx, phone, { name: a.name, guestId: a.guestId })
+  const template = text.whatsappTemplate
+    ? {
+        name: text.whatsappTemplate,
+        language: a.language,
+        values: placesIn(wording).map((p) => templateValue(values[p] ?? '')),
+      }
+    : undefined
+  return queueMessage(ctx, {
+    threadId,
+    // A code must arrive whether or not the guest ever wrote to us, which a text message does.
+    channel: channels.sms && (a.hidden || !channels.whatsapp) ? 'sms' : 'whatsapp',
+    kind: a.kind,
+    body: a.hidden ?? body,
+    ...(a.hidden ? { sealedBody: await ctx.seal(body) } : {}),
+    dedupeKey: a.dedupeKey,
+    expiresAt: a.expiresAt,
+    ...(template && !a.hidden ? { extra: { template } } : {}),
+    ...(channels.whatsapp || channels.sms ? {} : { skipped: 'no_channel' }),
+  })
+}
+
+const MINUTE = 60_000
+
+/** WhatsApp refuses a free text to somebody who never wrote to the venue, so codes need text messages. */
+export const canSendCodes = async (ctx: Ctx): Promise<boolean> => (await connectedChannels(ctx)).sms
+
+/**
+ * For whoever signs guests in: sends the code. It is kept sealed, so that the inbox never shows it. Needs a ctx with a
+ * branch.
+ */
+export async function sendSignInCode(
+  ctx: Ctx,
+  input: { phone: string; code: string; language: 'en' | 'ar' },
+): Promise<void> {
+  await announce(ctx, {
+    kind: 'sign_in_code',
+    phone: input.phone,
+    name: null,
+    guestId: null,
+    language: input.language,
+    values: { code: input.code },
+    hidden: '••••••',
+    dedupeKey: `code:${input.phone}:${input.code}:${Math.floor(ctx.now.getTime() / (10 * MINUTE))}`,
+    expiresAt: new Date(ctx.now.getTime() + 10 * MINUTE),
+  })
+}

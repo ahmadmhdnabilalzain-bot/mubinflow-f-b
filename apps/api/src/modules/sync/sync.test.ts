@@ -109,6 +109,30 @@ describe('connecting a venue server', () => {
 })
 
 describe('working together', () => {
+  it('does not take writing the same again for a change', async () => {
+    const id = servers.menu.items.latte
+    const write = (priceFils: number) =>
+      venue.as(company, ({ tx }) =>
+        tx
+          .updateTable('catalog.item')
+          .set({ priceFils })
+          .where('id', '=', id)
+          .returning(['rowVersion', 'updatedAt'])
+          .executeTakeFirstOrThrow(),
+      )
+    const logged = () =>
+      venue.as(company, ({ tx }) =>
+        tx.selectFrom('platform.changeLog').select('seq').where('rowId', '=', id).execute(),
+      )
+    const first = await write(2_345)
+    const count = (await logged()).length
+    expect(await write(2_345)).toEqual(first)
+    expect(await logged()).toHaveLength(count)
+    expect((await write(2_346)).rowVersion).toBeGreaterThan(first.rowVersion)
+    expect(await logged()).toHaveLength(count + 1)
+    await servers.settled()
+  })
+
   it('carries changes both ways', async () => {
     await rename(cloud, servers.menu.items.latte, 'Caffè latte')
     await until(

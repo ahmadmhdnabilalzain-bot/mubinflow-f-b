@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router'
 import { SessionProvider } from '@/entities/session'
+import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
@@ -15,6 +16,7 @@ export function PosLayout() {
         <div className="min-h-0 flex-1">
           <Outlet />
         </div>
+        <IncomingCall />
       </div>
     </SessionProvider>
   )

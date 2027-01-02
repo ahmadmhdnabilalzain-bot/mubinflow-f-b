@@ -46,7 +46,14 @@ function titleKey(doc: ReceiptDocument): Key {
   return doc.kind === 'receipt' ? 'doc.receipt' : 'doc.tax_invoice'
 }
 
-export function Receipt({ doc }: { doc: ReceiptDocument }) {
+export function Receipt({
+  doc,
+  onPrinted,
+}: {
+  doc: ReceiptDocument
+  /** For somebody who prints but may not use the tax screens, such as a waiter who takes money. */
+  onPrinted?: () => void
+}) {
   const t = useT('tax')
   const [search] = useSearchParams()
   const narrow = search.get('size') === '80'
@@ -56,12 +63,13 @@ export function Receipt({ doc }: { doc: ReceiptDocument }) {
   const { mutate } = mark
   useEffect(() => {
     const printed = () => {
-      mutate({ params: { id: doc.id } })
+      if (onPrinted) onPrinted()
+      else mutate({ params: { id: doc.id } })
       setCopy(true)
     }
     window.addEventListener('afterprint', printed)
     return () => window.removeEventListener('afterprint', printed)
-  }, [doc.id, mutate])
+  }, [doc.id, mutate, onPrinted])
   const { seller, buyer, totals, credit } = doc
   return (
     <main

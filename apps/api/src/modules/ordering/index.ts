@@ -2,14 +2,18 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { addStartingReasons } from './application/setup.ts'
+import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
 export {
   applyPayment,
+  type CheckForPayment,
+  checkForPayment,
   type PaymentOptions,
   type PaymentResult,
 } from './application/checks.ts'
+export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export {
   listStations,
@@ -20,10 +24,14 @@ export {
 } from './application/kitchen.ts'
 export { requestBill } from './application/orders.ts'
 export { orderView } from './application/view.ts'
+export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',
-  routes: orderingRoutes,
+  routes: (implement) => {
+    orderingRoutes(implement)
+    guestOrderingRoutes(implement)
+  },
   handlers: [
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),

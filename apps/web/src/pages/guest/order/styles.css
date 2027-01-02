@@ -1,0 +1,37 @@
+/* Only what the guests' pages use. No web fonts: a phone shows its own, and the page is there at once. */
+@import "tailwindcss" source(none);
+@import "../../../app/theme.css";
+@source "./";
+
+@layer base {
+  html {
+    font-family: system-ui, sans-serif;
+    background: var(--c-canvas);
+    color: var(--c-ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  /* A tablet at the counter is read and touched from standing. */
+  html[data-kiosk] {
+    font-size: 20px;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 3px solid var(--c-brand);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  dialog {
+    color: var(--c-ink);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}

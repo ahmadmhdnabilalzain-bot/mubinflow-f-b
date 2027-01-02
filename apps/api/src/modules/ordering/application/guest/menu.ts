@@ -1,0 +1,77 @@
+import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
+import type { Ctx } from '../../../../platform/context.ts'
+import { sellableMenu } from '../../../catalog/index.ts'
+import { mayServe } from '../../../compliance/index.ts'
+import { visitData } from './visit.ts'
+
+export const CHANNEL_OF = { table: 'table_qr', shop: 'web', kiosk: 'kiosk' } as const satisfies Record<
+  GuestPlace,
+  Channel
+>
+
+const isAlcohol = (i: SellableItem) => i.containsAlcohol || i.type === 'alcohol'
+
+/**
+ * The menu as a guest may order it: nothing about costs, stations or stock counts. Alcohol and shisha are left off
+ * the online shop, and shown as not served now outside the hours and days they may be.
+ */
+export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
+  const channel = CHANNEL_OF[place]
+  const menu = await sellableMenu(ctx, { channel })
+  const served = async (kind: 'alcohol' | 'shisha') => (await mayServe(ctx, { kind, channel })).allowed
+  const alcohol = menu.items.some(isAlcohol) && place !== 'shop' && (await served('alcohol'))
+  const shisha = menu.items.some((i) => i.type === 'shisha') && place !== 'shop' && (await served('shisha'))
+
+  const hidden = new Set(
+    place === 'shop' ? menu.items.filter((i) => isAlcohol(i) || i.type === 'shisha').map((i) => i.id) : [],
+  )
+  const items = menu.items
+    .filter((i) => !hidden.has(i.id))
+    .map((i): GuestItem => {
+      const notNow = (isAlcohol(i) && !alcohol) || (i.type === 'shisha' && !shisha)
+      return {
+        id: i.id,
+        name: i.name,
+        nameAr: i.nameAr,
+        description: i.description,
+        descriptionAr: i.descriptionAr,
+        type: i.type,
+        priceFils: i.priceFils,
+        usualPriceFils: i.usualPriceFils,
+        imageFileId: i.imageFileId,
+        allergens: i.allergens,
+        diets: i.diets,
+        containsAlcohol: i.containsAlcohol,
+        containsPork: i.containsPork,
+        minAge: i.minAge,
+        calories: i.calories,
+        soldOut: i.soldOut,
+        // Weighed and open-priced things are agreed with a person.
+        askStaff: i.soldBy !== 'portion' ? 'by_weight' : notNow ? 'not_now' : null,
+        needsId: isAlcohol(i) || i.type === 'shisha' || i.minAge !== null,
+        groups: i.groups.map((g) => ({
+          id: g.id,
+          kind: g.kind,
+          name: g.name,
+          nameAr: g.nameAr,
+          min: g.min,
+          max: g.max,
+          options: g.options.map(({ removesTag: _tag, ...option }) => option),
+        })),
+        comboSteps: i.comboSteps.map((s) => ({
+          ...s,
+          choices: s.choices.filter((c) => !hidden.has(c.itemId)),
+        })),
+      }
+    })
+  const shown = new Set(items.map((i) => i.id))
+  return {
+    sections: menu.menus
+      .flatMap((m) => m.sections)
+      .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
+      .filter((s) => s.itemIds.length > 0),
+    items,
+  }
+}
+
+export const guestMenu = (ctx: Ctx) => menuFor(ctx, visitData(ctx).place)

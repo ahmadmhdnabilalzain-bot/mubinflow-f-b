@@ -6,9 +6,10 @@ import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
 import { AppError, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
-import { readSession, type SessionKind } from './session.ts'
+import { readSession, type SessionKind, tokenFrom } from './session.ts'
 
 export interface RequestInput<E> {
   params: ParamsOf<E>
@@ -121,6 +122,22 @@ const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
     `${request.ip} ${(request.params as { branchId?: string }).branchId ?? ''}`,
 })
 
+/**
+ * Signed-in guests are counted by their session, not their address: a whole restaurant can share one. A request the
+ * cloud passed to a venue server carries the session with it.
+ */
+const perGuest = (limit: { max: number; minutes: number }) => ({
+  ...perAddress(limit),
+  // By exactly the token that signs the request in, or somebody could pick a new key for every request. Hashed, so
+  // that no token stays in the limiter's memory.
+  keyGenerator: (request: FastifyRequest) => {
+    const relayed = relayedSession(request, 'guest')
+    if (relayed) return relayed.id
+    const token = tokenFrom(request, 'guest')
+    return token ? hashToken(token) : request.ip
+  },
+})
+
 export function createImplement(
   app: FastifyInstance,
   services: Services,
@@ -144,6 +161,9 @@ export function createImplement(
     app.route({
       method: endpoint.method,
       url: endpoint.path,
+      ...(endpoint.limit
+        ? { config: { rateLimit: (kind === 'guest' ? perGuest : perAddress)(endpoint.limit) } }
+        : {}),
       handler: async (request, reply) => {
         const now = services.clock.now()
         const session = await readSession(services.db, request, kind, now)

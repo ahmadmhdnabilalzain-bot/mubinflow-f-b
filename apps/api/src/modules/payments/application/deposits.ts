@@ -1,0 +1,95 @@
+import type { Deposit, PaymentMethod } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { invalid } from '../../../platform/errors.ts'
+import { bookMoney, findPayment } from './money.ts'
+import { myShift, requireShift } from './shift.ts'
+
+export const lockDeposit = (ctx: Ctx, depositId: string) => ctx.lock(`payments.deposit:${depositId}`)
+
+export interface DepositLeft {
+  id: string
+  method: string
+  leftFils: number
+  takenAt: string
+  detail: string | null
+  referenceId: string
+  guestId: string | null
+}
+
+/**
+ * Deposits with money not yet used: what was taken, less what paid a bill (unless that was refunded again) and
+ * less what was given back.
+ */
+export async function openDeposits(ctx: Ctx, depositId?: string): Promise<DepositLeft[]> {
+  const { rows } = await sql<DepositLeft>`
+    select * from (
+      select d.id, d.method, d.taken_at, d.detail, d.reference_id, d.guest_id,
+        (d.amount_fils
+          - coalesce((select sum(u.amount_fils) from payments.payment u
+              where u.method = 'deposit' and u.value_account_id = d.id), 0)
+          + coalesce((select sum(r.amount_fils) from payments.refund r
+              join payments.payment u on u.id = r.payment_id
+              where u.method = 'deposit' and u.value_account_id = d.id), 0)
+          - coalesce((select sum(r.amount_fils) from payments.refund r where r.payment_id = d.id), 0)
+        )::int as left_fils
+      from payments.payment d
+      where d.purpose = 'deposit' and d.branch_id = ${ctx.branch}
+        ${depositId ? sql`and d.id = ${depositId}` : sql``}
+    ) x
+    where left_fils > 0
+    order by taken_at desc
+  `.execute(ctx.tx)
+  return rows
+}
+
+export const depositView = (
+  d: DepositLeft,
+  about: { reservationId?: string | null; guestId?: string | null } = {},
+): Deposit => ({
+  id: d.id,
+  leftFils: d.leftFils,
+  takenAt: d.takenAt,
+  method: d.method as PaymentMethod,
+  detail: d.detail,
+  matches: d.referenceId === about.reservationId || (d.guestId !== null && d.guestId === about.guestId),
+})
+
+export async function takeDeposit(
+  ctx: Ctx,
+  input: {
+    paymentId: string
+    method: 'cash' | 'card' | 'bank_transfer'
+    amountFils: number
+    detail: string
+    reservationId?: string | null | undefined
+    guestId?: string | null | undefined
+  },
+): Promise<void> {
+  await ctx.lock(`payments.deposit:${input.paymentId}`)
+  const before = await findPayment(ctx, input.paymentId)
+  if (before) {
+    if (before.purpose === 'deposit' && before.amountFils === input.amountFils) return
+    throw invalid('payment_reused', 'This payment number was used for something else')
+  }
+  // A transfer is money the till never sees.
+  if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
+  const shift = input.method === 'cash' ? await requireShift(ctx) : await myShift(ctx)
+  await bookMoney(ctx, {
+    paymentId: input.paymentId,
+    purpose: 'deposit',
+    method: input.method,
+    amountFils: input.amountFils,
+    tipFils: 0,
+    referenceId: input.reservationId ?? input.guestId ?? null,
+    guestId: input.guestId ?? null,
+    staffId: ctx.actor.id,
+    shiftId: shift?.id ?? null,
+    detail: input.detail,
+  })
+  await ctx.audit('payments.deposit_taken', {
+    entity: 'payment',
+    entityId: input.paymentId,
+    details: { amountFils: input.amountFils, method: input.method, name: input.detail },
+  })
+}

@@ -3,6 +3,7 @@ import { Bell, Clock, Flame, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { minutesSince, useNow } from '@/entities/order'
+import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -51,6 +52,7 @@ export default function TablesPage() {
     <div className="flex h-full flex-col">
       <PosHeader title={t('nav.tables')} />
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <GuestDesk />
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="lg" onClick={() => start('takeaway')}>
             {t('new.takeaway')}
