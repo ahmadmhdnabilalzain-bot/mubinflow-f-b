@@ -152,11 +152,18 @@ export function ItemSheet({
     >
       <div className="grid gap-4">
         {item.imageFileId && (
-          <img
-            src={picture(item.imageFileId, 640)}
-            alt=""
-            className="aspect-video w-full rounded-control object-cover"
-          />
+          <figure className="grid gap-1">
+            <img
+              src={picture(item.imageFileId, 640)}
+              alt=""
+              className="aspect-video w-full rounded-control object-cover"
+            />
+            {item.pictureCredit && (
+              <figcaption className="text-xs text-ink-soft">
+                {x.t('photo_by', { credit: item.pictureCredit })}
+              </figcaption>
+            )}
+          </figure>
         )}
         {description && <p>{description}</p>}
         <p className="text-sm text-ink-soft">

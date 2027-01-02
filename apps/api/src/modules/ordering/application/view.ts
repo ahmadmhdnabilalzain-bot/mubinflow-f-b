@@ -13,6 +13,7 @@ import {
   optionsOf,
   partsOf,
   sumTotals,
+  visibleChecksOf,
 } from './state.ts'
 
 /** What the kitchen has done with each line of an order. */
@@ -60,12 +61,6 @@ function checkView(state: OrderState, check: OrderState['checks'][number]): Chec
   }
 }
 
-/** Checks worth showing: those with something on them, or the only one there is. */
-export function visibleChecks(state: OrderState): OrderState['checks'] {
-  const full = state.checks.filter((c) => c.shares.length > 0 || c.paidFils > 0 || c.row.status === 'paid')
-  return full.length > 0 ? full : state.checks.slice(0, 1)
-}
-
 export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const row = await ctx.tx
     .selectFrom('ordering.guestOrder')
@@ -80,7 +75,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const kitchen = await kitchenStates(ctx, orderId)
   const allergies = knownAllergies(row, guest?.allergies.map((a) => a.allergen) ?? [])
   const rules = discountRules(state.discounts)
-  const checks = visibleChecks(state)
+  const checks = visibleChecksOf(state)
   const totals = sumTotals(checks)
 
   const amountOf = new Map<string, { discount: number; amount: number }>()
@@ -153,7 +148,8 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     dueAt: row.dueAt,
     note: row.note,
     allergies: row.allergies as Allergen[],
-    guest: guest && { ...guest, blocked: ctx.can('ordering.view_history') && guest.blocked },
+    // Whoever is about to serve must know. The reason stays with the profile.
+    guest,
     waiterId: row.waiterId,
     waiterName: row.waiterName,
     openedAt: row.openedAt,

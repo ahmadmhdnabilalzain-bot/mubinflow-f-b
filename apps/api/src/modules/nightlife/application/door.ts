@@ -7,6 +7,7 @@ import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
 import { creditReason, drinksFils } from './follow.ts'
+import { guestPhone } from './privacy.ts'
 import {
   type EventRow,
   eventRow,
@@ -58,7 +59,7 @@ export async function listEntries(ctx: Ctx, eventId: string): Promise<ListEntry[
     id: r.id,
     kind: r.kind as ListEntry['kind'],
     name: r.name,
-    phone: r.phone,
+    phone: guestPhone(ctx, r.phone),
     plusOnes: r.plusOnes,
     promoter: r.promoterName,
     cutoffAt: r.cutoffAt,

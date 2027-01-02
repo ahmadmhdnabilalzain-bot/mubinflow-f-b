@@ -37,6 +37,8 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
   await expect(sheet.getByRole('heading', { level: 1 })).toContainText('فاتورة ضريبية')
   await expect(sheet.getByText('100000000000003')).toBeVisible()
   await expect(sheet.getByText('AED 240.00')).toBeVisible()
+  // What was changed on a dish is on the invoice in Arabic too.
+  await expect(sheet.getByText('خبز إضافي').first()).toBeVisible()
   await expectGoodPage(sheet)
   await sheet.close()
 

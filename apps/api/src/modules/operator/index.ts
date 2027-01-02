@@ -3,6 +3,7 @@ import { billIfDue } from './application/billing.ts'
 import { entitlementGate, newOrderGate } from './application/gate.ts'
 import { closeIfDue } from './application/leaving.ts'
 import { refreshLicences } from './application/licence.ts'
+import { queueReminders, remindByEmail, remindByWhatsApp } from './application/reminders.ts'
 import { startTrial } from './application/subscriptions.ts'
 import { supportLog } from './application/support.ts'
 import { exportRoute } from './http/export-route.ts'
@@ -20,8 +21,20 @@ export const operatorModule: AppModule = {
     services.newOrder = newOrderGate(services)
     services.supportLog = supportLog(services)
   },
-  handlers: [on('identity.company_created', 'operator.start_trial', (ctx) => startTrial(ctx))],
+  handlers: [
+    on('identity.company_created', 'operator.start_trial', (ctx) => startTrial(ctx)),
+    // Apart, so that a failure of one way is tried again without repeating the other.
+    on('operator.reminder_due', 'operator.remind_by_email', remindByEmail),
+    on('operator.reminder_due', 'operator.remind_by_whatsapp', remindByWhatsApp),
+  ],
   schedules: [
+    {
+      name: 'operator.reminders',
+      // After the invoices of the day, when people are at work.
+      every: { day: '09:00' },
+      each: 'company',
+      run: queueReminders,
+    },
     {
       name: 'operator.licences',
       every: { hour: true },

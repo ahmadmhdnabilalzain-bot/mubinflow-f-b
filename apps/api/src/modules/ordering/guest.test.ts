@@ -13,7 +13,7 @@ import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { kioskVisitor, phoneAt, scanCode, shopVisitor, tableCode } from '../../../test/guest-fixture.ts'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { applyPayment } from './index.ts'
@@ -123,6 +123,24 @@ describe('a guest orders from the table', () => {
 
     const elsewhere = await phone('T2')
     expect((await state(elsewhere)).order).toBeNull()
+  })
+
+  it('is never offered an item whose price staff type in, such as an entry fee', async () => {
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('catalog.item')
+        .set({ soldBy: 'open', priceFils: 0 })
+        .where('id', '=', menu.items.latte)
+        .execute(),
+    )
+    const guest = await phone()
+
+    const offered = await guest.call(api.menu)
+    expect(offered.items.map((i) => i.id)).not.toContain(menu.items.latte)
+    expect(offered.sections.flatMap((s) => s.itemIds)).not.toContain(menu.items.latte)
+    // Sold by weight stays on the menu, to be agreed with a person.
+    expect(offered.items.find((i) => i.id === menu.items.steak)?.askStaff).toBe('by_weight')
+    await expect(send(guest, [latte()])).rejects.toMatchObject({ code: 'not_sold_here' })
   })
 
   it('never tells a guest what is not theirs to know', async () => {
@@ -299,6 +317,43 @@ describe("the restaurant's look", () => {
     expect(visit.brand).toEqual({ logoFileId: logo, color: '#f97316' })
     const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
     expect(info).toMatchObject({ brand: { color: '#f97316' }, coverFileId: cover })
+  })
+})
+
+describe('one rating per visit', () => {
+  const paidOnPhone = async () => {
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay' })
+    const guest = await phone()
+    await send(guest)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    const paid = await guest.call(api.payment, { params: { id: started.paymentId } })
+    return { guest, token: paid.receiptToken ?? '' }
+  }
+  const onReceipt = (token: string) =>
+    t.anonymous().call(api.rateReceipt, { params: { token }, body: { rating: 4 } })
+  const onReceiptAsks = async (token: string) =>
+    (await t.anonymous().call(api.receipt, { params: { token } })).canRate
+  const all = async () => (await company.owner.call(guestsApi.feedback, { query: { show: 'all' } })).items
+
+  it('rated at the table is not asked again on the receipt', async () => {
+    const { guest, token } = await paidOnPhone()
+    await guest.call(api.rate, { body: { rating: 5 } })
+    expect(await onReceiptAsks(token)).toBe(false)
+    await expect(onReceipt(token)).rejects.toMatchObject({ code: 'already_rated' })
+    expect(await all()).toHaveLength(1)
+  })
+
+  it('rated on the receipt is not asked again at the table', async () => {
+    const { guest, token } = await paidOnPhone()
+    await onReceipt(token)
+    expect((await state(guest)).canRate).toBe(false)
+    await expect(guest.call(api.rate, { body: { rating: 5 } })).rejects.toMatchObject({
+      code: 'already_rated',
+    })
+    expect(await all()).toHaveLength(1)
   })
 })
 
@@ -800,7 +855,16 @@ describe('the online shop', () => {
     enabled: true,
     pickup: true,
     delivery: true,
-    zones: [{ name: 'Marina', nameAr: 'المارينا', feeFils: 1_000, minOrderFils: 5_000 }],
+    zones: [
+      {
+        name: 'Marina',
+        nameAr: 'المارينا',
+        feeFils: 1_000,
+        minOrderFils: 5_000,
+        radiusKm: null,
+        outline: null,
+      },
+    ],
     leadMinutes: 40,
     openFrom: null,
     openTo: null,
@@ -809,6 +873,7 @@ describe('the online shop', () => {
     onlinePayment: false,
     maxOrderFils: 20_000,
     coverFileId: null,
+    location: null,
     payFirstPickup: false,
     payFirstDelivery: false,
     busyExtraMinutes: 20,
@@ -878,6 +943,28 @@ describe('the online shop', () => {
       await t.drainEvents()
       expect((await tickets()).map((x) => x.state)).toEqual(['new'])
       expect((await state(guest)).payBy).toBeNull()
+    })
+
+    it('turns new numbers away once very many orders wait for their money', async () => {
+      const answers: string[] = []
+      for (let i = 0; i < 42; i++) {
+        // From many addresses, as somebody who means it would.
+        const started = await t.app.http.inject({
+          method: 'POST',
+          url: `/api/guest/shop/${company.branchId}/start`,
+          remoteAddress: `10.2.${i}.1`,
+        })
+        const guest = new Client(t.app, {
+          token: started.cookies.find((c) => c.name === 'mf_guest')?.value ?? '',
+        })
+        answers.push(
+          await send(guest, [latte()], { fulfilment: { ...pickup, phone: `05044000${10 + i}` } })
+            .then(() => 'ok')
+            .catch((e: { code: string }) => e.code),
+        )
+      }
+      expect(answers.filter((a) => a === 'ok')).toHaveLength(40)
+      expect(answers.at(-1)).toBe('shop_busy')
     })
 
     it('neither holds new numbers for staff nor counts them, as the money is the proof', async () => {
@@ -1055,6 +1142,32 @@ describe('the online shop', () => {
     })
     await company.owner.call(api.slowShop, { body: { busy: false } })
     await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
+  })
+
+  it('reaches only those inside a circle or a drawn area, by the position their phone gives', async () => {
+    const branchAt = { lat: 25.0805, lng: 55.1403 }
+    const near = { lat: 25.09, lng: 55.145 }
+    const far = { lat: 25.2, lng: 55.27 }
+    const zones = [{ ...(shop.zones[0] as ShopSettings['zones'][number]), minOrderFils: 0, radiusKm: 3 }]
+    await expect(save({ zones })).rejects.toMatchObject({ code: 'branch_location_needed' })
+    await save({ zones, location: branchAt })
+    const guest = await visitor()
+    const to = (location: typeof near | null) => ({ fulfilment: { ...delivery, location } })
+    await expect(send(guest, [latte()], to(null))).rejects.toMatchObject({ code: 'location_needed' })
+    await expect(send(guest, [latte()], to(far))).rejects.toMatchObject({ code: 'outside_area' })
+    await send(guest, [latte()], to(near))
+    // The same with a shape drawn around the far place instead.
+    const outline = [
+      { lat: 25.19, lng: 55.26 },
+      { lat: 25.21, lng: 55.26 },
+      { lat: 25.21, lng: 55.28 },
+      { lat: 25.19, lng: 55.28 },
+    ]
+    await save({ zones: [{ ...(zones[0] as ShopSettings['zones'][number]), radiusKm: null, outline }] })
+    await expect(send(await visitor(), [latte()], to(near))).rejects.toMatchObject({ code: 'outside_area' })
+    await send(await visitor(), [latte()], {
+      fulfilment: { ...delivery, phone: '0503333309', location: far },
+    })
   })
 
   it('does not exist until it is switched on, and stops when paused', async () => {

@@ -7,6 +7,7 @@ import {
   type SplitInput,
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
+import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -113,6 +114,8 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
 
 /** What payments needs to know about a check to take money for it. Reads only. */
 export interface CheckForPayment {
+  /** Money must not be taken until the buyer's address is added. */
+  buyerNeedsAddress: boolean
   checkId: string
   orderId: string
   orderNumber: number
@@ -132,7 +135,13 @@ export interface CheckForPayment {
   tableNames: string[]
   invoiceId: string | null
   invoiceNumber: string | null
-  lines: { lineId: string; menuItemId: string | null; qty: number; grossFils: number }[]
+  lines: {
+    lineId: string
+    menuItemId: string | null
+    qty: number
+    grossFils: number
+    discountFils: number
+  }[]
 }
 
 /** One check of this branch, or nothing when it does not exist or was split again. */
@@ -155,6 +164,8 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     orderNumber: found.number,
     checkNumber: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
+    // A registered company above the limit gets a full invoice, which cannot be issued without their address.
+    buyerNeedsAddress: needsAddress(check.row.buyer as Buyer | null, check.totals.totalFils),
     rest: check.row.rest,
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
@@ -172,9 +183,13 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
       menuItemId: l.menuItemId,
       qty: l.qty,
       grossFils: l.grossFils,
+      discountFils: l.discountFils,
     })),
   }
 }
+
+const needsAddress = (buyer: Buyer | null, totalFils: number) =>
+  !!buyer?.trn && !buyer.address && totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
 async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {

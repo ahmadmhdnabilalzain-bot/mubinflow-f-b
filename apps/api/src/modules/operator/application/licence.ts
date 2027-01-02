@@ -31,12 +31,12 @@ interface SigningKey {
 /** The seller's key, made the first time it is needed. */
 export async function signingKey(services: Services): Promise<SigningKey> {
   const load = () =>
-    withSystem(services.db, (tx) => tx.selectFrom('operator.signingKey').selectAll().executeTakeFirst())
+    withSystem(services.side, (tx) => tx.selectFrom('operator.signingKey').selectAll().executeTakeFirst())
   let row = await load()
   if (!row) {
     const pair = generateKeyPairSync('ed25519')
     const privateKey = pair.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url')
-    await withSystem(services.db, (tx) =>
+    await withSystem(services.side, (tx) =>
       tx
         .insertInto('operator.signingKey')
         .values({
@@ -70,7 +70,7 @@ async function write(services: Services, body: LicenceBody): Promise<LicenceFile
 /** The key this server believes: the one built in, or the one of the first licence it accepted. */
 async function knownKey(services: Services): Promise<string | null> {
   if (services.config.licencePublicKey) return services.config.licencePublicKey
-  const row = await withSystem(services.db, (tx) =>
+  const row = await withSystem(services.side, (tx) =>
     tx.selectFrom('operator.trustedKey').select('publicKey').executeTakeFirst(),
   )
   return row?.publicKey ?? null
@@ -89,7 +89,7 @@ async function read(services: Services, file: LicenceFile, meet = false): Promis
     if (!known && !meet) return null
     if (!signedBy(known ?? file.publicKey, file)) return null
     if (!known) {
-      await withSystem(services.db, (tx) =>
+      await withSystem(services.side, (tx) =>
         tx
           .insertInto('operator.trustedKey')
           .values({ publicKey: file.publicKey })
@@ -121,7 +121,7 @@ export async function licensed(
 ): Promise<Account | null> {
   const row = await ownLicence(tx)
   if (!row) {
-    if (services.config.cloudUrl || (await followsCloud(services))) return null
+    if (services.config.cloudUrl || (await followsCloud(services, tx))) return null
     const warnings = [{ code: 'no_licence' as const, on: businessDay(now, closingHour) }]
     return { level: 'full', reason: 'ok', warnings, features: [...PLAN_FEATURES] }
   }

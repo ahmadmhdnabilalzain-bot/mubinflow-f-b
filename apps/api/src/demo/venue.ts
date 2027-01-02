@@ -130,12 +130,13 @@ export class DemoVenue {
 
   /** Tells every part of the system what was done so far. */
   async deliver(): Promise<void> {
+    // Three at a time, as the server's own worker does.
     for (;;) {
-      const result = await this.app.worker.deliverNext()
-      if (result === 'idle') return
-      if (result === 'failed') {
+      const results = await Promise.all([1, 2, 3].map(() => this.app.worker.deliverNext()))
+      if (results.includes('failed')) {
         throw new Error('An event could not be handled. Run again with MF_LOG_LEVEL=error')
       }
+      if (results.every((r) => r === 'idle')) return
     }
   }
 

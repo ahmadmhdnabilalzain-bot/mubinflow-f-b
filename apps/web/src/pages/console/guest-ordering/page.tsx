@@ -1,5 +1,6 @@
 import {
   floorApi,
+  type GeoPoint,
   type GuestMode,
   type GuestSettings,
   type GuestTableCheck,
@@ -7,6 +8,7 @@ import {
   type ShopSettings,
   type ShopState,
   type ShopZone,
+  webAddressApi,
 } from '@mubinflow/contracts'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -27,6 +29,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { AreaShape } from './area-shape.tsx'
 
 const MODES: GuestMode[] = ['look', 'order', 'pay', 'pay_only']
 const CHECKS: GuestTableCheck[] = ['none', 'staff_opens', 'daily_code']
@@ -41,6 +44,7 @@ export default function GuestOrderingPage() {
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
+        <OwnAddress />
         <Card title={t('guests.kiosk')}>
           <p>{t('guests.kiosk_how')}</p>
           <p className="mt-2 font-medium num" dir="ltr">
@@ -222,9 +226,13 @@ function Shop({ current }: { current: ShopState }) {
             {form.delivery && (
               <fieldset className="grid gap-3">
                 <legend className="mb-2 font-medium">{t('guests.zones')}</legend>
+                <BranchPlace value={form.location} onChange={(location) => set({ location })} />
                 {form.zones.map((z, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own
-                  <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_8rem_8rem_auto] sm:items-end">
+                  <div
+                    // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own
+                    key={i}
+                    className="grid gap-2 border-b border-line pb-3 sm:grid-cols-[1fr_1fr_8rem_8rem_auto] sm:items-end"
+                  >
                     <TextField
                       label={t('guests.zone_name')}
                       value={z.name}
@@ -252,6 +260,9 @@ function Shop({ current }: { current: ShopState }) {
                     >
                       <Trash2 className="size-4" aria-hidden />
                     </IconButton>
+                    <div className="sm:col-span-5">
+                      <AreaShape zone={z} centre={form.location} onChange={(change) => zone(i, change)} />
+                    </div>
                   </div>
                 ))}
                 <div>
@@ -259,7 +270,19 @@ function Shop({ current }: { current: ShopState }) {
                     variant="secondary"
                     icon={<Plus className="size-4" aria-hidden />}
                     onClick={() =>
-                      set({ zones: [...form.zones, { name: '', nameAr: null, feeFils: 0, minOrderFils: 0 }] })
+                      set({
+                        zones: [
+                          ...form.zones,
+                          {
+                            name: '',
+                            nameAr: null,
+                            feeFils: 0,
+                            minOrderFils: 0,
+                            radiusKm: null,
+                            outline: null,
+                          },
+                        ],
+                      })
                     }
                   >
                     {t('guests.zone_add')}
@@ -362,6 +385,133 @@ function Shop({ current }: { current: ShopState }) {
           </Button>
         </div>
       </form>
+    </Card>
+  )
+}
+
+/** Where distances are measured from. Typed, or read from a device standing in the branch. */
+function BranchPlace({
+  value,
+  onChange,
+}: {
+  value: GeoPoint | null
+  onChange: (at: GeoPoint | null) => void
+}) {
+  const t = useT('ordering')
+  const [typed, setTyped] = useState({ lat: String(value?.lat ?? ''), lng: String(value?.lng ?? '') })
+  const set = (next: typeof typed) => {
+    setTyped(next)
+    const [lat, lng] = [Number(next.lat), Number(next.lng)]
+    const good = next.lat !== '' && next.lng !== '' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    onChange(good ? { lat, lng } : null)
+  }
+  return (
+    <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <TextField
+        label={`${t('guests.branch_at')}: ${t('guests.lat')}`}
+        inputMode="decimal"
+        dir="ltr"
+        value={typed.lat}
+        onChange={(e) => set({ ...typed, lat: e.target.value })}
+      />
+      <TextField
+        label={`${t('guests.branch_at')}: ${t('guests.lng')}`}
+        inputMode="decimal"
+        dir="ltr"
+        value={typed.lng}
+        onChange={(e) => set({ ...typed, lng: e.target.value })}
+      />
+      <Button
+        variant="secondary"
+        onClick={() =>
+          navigator.geolocation.getCurrentPosition((at) =>
+            set({ lat: at.coords.latitude.toFixed(6), lng: at.coords.longitude.toFixed(6) }),
+          )
+        }
+      >
+        {t('guests.here')}
+      </Button>
+      <p className="text-sm text-ink-soft sm:col-span-3">{t('guests.here_hint')}</p>
+    </div>
+  )
+}
+
+/** Their own name for the shop and the booking page. Set in the cloud, which is where guests arrive. */
+function OwnAddress() {
+  const t = useT('ordering')
+  const errorText = useErrorText('ordering')
+  const current = useApi(webAddressApi.get)
+  const [typed, setTyped] = useState<string | null>(null)
+  const refreshes = [webAddressApi.get]
+  const save = useAction(webAddressApi.save, { refreshes, onDone: () => setTyped(null) })
+  const check = useAction(webAddressApi.check, { refreshes })
+  const data = check.data ?? current.data
+  if (!data) return null
+  const error = save.error ?? check.error
+  const found = check.data?.found
+  return (
+    <Card title={t('web.title')}>
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('web.intro')}</p>
+        {error && (
+          <p role="alert" className="text-danger">
+            {errorText(error)}
+          </p>
+        )}
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            check.reset()
+            save.mutate({ body: { host: typed?.trim() || null } })
+          }}
+        >
+          <TextField
+            label={t('web.host')}
+            dir="ltr"
+            value={typed ?? data.host ?? ''}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <Button type="submit" busy={save.isPending} disabled={typed === null}>
+            {t('web.save')}
+          </Button>
+          {data.host && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                check.reset()
+                save.mutate({ body: { host: null } })
+              }}
+            >
+              {t('web.remove')}
+            </Button>
+          )}
+        </form>
+        {data.host && data.proof && (
+          <>
+            <p className="font-medium">{t('web.records')}</p>
+            <ul className="grid gap-1 break-all rounded-control bg-sunken p-3 text-sm">
+              <li>{t('web.cname', { host: data.host, target: data.target })}</li>
+              <li>{t('web.txt', { name: data.proof.name, value: data.proof.value })}</li>
+            </ul>
+            <div>
+              <Button variant="secondary" busy={check.isPending} onClick={() => check.mutate({})}>
+                {t('web.check')}
+              </Button>
+            </div>
+            <p role="status" className="font-medium">
+              {data.verified ? t('web.works', { host: data.host }) : t('web.wait')}
+            </p>
+            {found && (
+              <ul className="text-sm">
+                <li>{t(found.owned ? 'web.owned_yes' : 'web.owned_no')}</li>
+                <li>{t(found.pointsHere ? 'web.points_yes' : 'web.points_no')}</li>
+                {data.verified && <li>{t(found.secure ? 'web.secure_yes' : 'web.secure_no')}</li>}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
     </Card>
   )
 }

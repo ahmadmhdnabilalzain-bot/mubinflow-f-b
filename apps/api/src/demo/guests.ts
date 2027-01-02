@@ -1,4 +1,4 @@
-import { type Allergen, guestsApi } from '@mubinflow/contracts'
+import { type Allergen, guestsApi, paymentsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import type { DemoDish } from './menu.ts'
 import type { DemoVenue } from './venue.ts'
@@ -259,8 +259,8 @@ export async function startLoyalty({ owner }: DemoVenue, dishes: DemoDish[]): Pr
   })
 }
 
-/** What guests said, and two cards sold, over the last days. */
-export async function hearGuests({ owner }: DemoVenue, guests: DemoGuest[]): Promise<void> {
+/** What guests said, and two cards handed out, over the last days. */
+export async function hearGuests({ owner, branchId }: DemoVenue, guests: DemoGuest[]): Promise<void> {
   const said: [string, number, string][] = [
     ['Emma Wilson', 2, 'The pasta came cold and we waited long for the bill.'],
     ['Khalid Saeed', 5, 'خدمة ممتازة كالعادة'],
@@ -270,8 +270,16 @@ export async function hearGuests({ owner }: DemoVenue, guests: DemoGuest[]): Pro
     const guestId = guests.find((g) => g.name === name)?.id ?? null
     await owner.call(guestsApi.addFeedback, { body: { guestId, rating, comment } })
   }
-  await owner.call(guestsApi.issueValue, {
-    body: { kind: 'gift_card', amount: 25_000, label: 'Birthday gift' },
+  // Sold at the till, so the money is in the books.
+  await owner.call(paymentsApi.sellValue, {
+    branchId,
+    body: {
+      paymentId: crypto.randomUUID(),
+      kind: 'gift_card',
+      amountFils: 25_000,
+      method: 'card',
+      label: 'Birthday gift',
+    },
   })
   await owner.call(guestsApi.issueValue, {
     body: {

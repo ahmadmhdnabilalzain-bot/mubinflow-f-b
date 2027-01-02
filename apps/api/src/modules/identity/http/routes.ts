@@ -11,7 +11,15 @@ import {
   pinLogin,
   revokeDevice,
 } from '../application/devices.ts'
-import { confirmTwoStep, getMe, setLanguage, signOut, startTwoStep } from '../application/me.ts'
+import { confirmTwoStep, getMe, saveSecurity, setLanguage, signOut, startTwoStep } from '../application/me.ts'
+import {
+  newRecoveryCodes,
+  recover,
+  recoveryStatus,
+  requestPasswordReset,
+  resetPassword,
+  resetTwoStep,
+} from '../application/recovery.ts'
 import { signIn } from '../application/sign-in.ts'
 import { signUp } from '../application/sign-up.ts'
 import { createUser, listRoles, listUsers, saveRole, updateUser } from '../application/users.ts'
@@ -19,6 +27,9 @@ import { createUser, listRoles, listUsers, saveRole, updateUser } from '../appli
 export function identityRoutes(implement: Implement): void {
   implement.public(identityApi.signUp, (ctx, { body }) => signUp(ctx, body))
   implement.public(identityApi.login, (ctx, { body }) => signIn(ctx, body))
+  implement.public(identityApi.requestPasswordReset, (ctx, { body }) => requestPasswordReset(ctx, body.email))
+  implement.public(identityApi.resetPassword, (ctx, { body }) => resetPassword(ctx, body))
+  implement.public(identityApi.recover, (ctx, { body }) => recover(ctx, body))
   implement.public(identityApi.pairDevice, (ctx, { body }) => pairDevice(ctx, body.code))
 
   implement(identityApi.logout, (ctx) => signOut(ctx))
@@ -27,7 +38,12 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.startTwoStep, (ctx) => startTwoStep(ctx))
   implement(identityApi.confirmTwoStep, (ctx, { body }) => confirmTwoStep(ctx, body))
 
+  implement(identityApi.recoveryStatus, (ctx) => recoveryStatus(ctx))
+  implement(identityApi.newRecoveryCodes, (ctx, { body }) => newRecoveryCodes(ctx, body.password))
+  implement(identityApi.resetTwoStep, (ctx, { params }) => resetTwoStep(ctx, params.id))
+
   implement(identityApi.updateCompany, (ctx, { body }) => updateCompany(ctx, body))
+  implement(identityApi.saveSecurity, (ctx, { body }) => saveSecurity(ctx, body))
   implement(identityApi.createBranch, (ctx, { body }) => createBranch(ctx, body))
   implement(identityApi.updateBranch, (ctx, { params, body }) => updateBranch(ctx, params.id, body))
   implement(identityApi.saveBrand, (ctx, { params, body }) => saveBrand(ctx, params.id, body))

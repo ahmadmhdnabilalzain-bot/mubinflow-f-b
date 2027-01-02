@@ -2,12 +2,19 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
+import { chargesArrived, warnOverdue } from './application/house-accounts.ts'
 import { recognise } from './application/recurring.ts'
 import { today } from './application/reports.ts'
 import { matchStock } from './application/stock-worth.ts'
 import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
+export { auditJournal } from './application/audit-journal.ts'
+export {
+  chargeHouseAccount,
+  collectFromAccount,
+  houseAccountCompanies,
+} from './application/house-accounts.ts'
 export { receiveFromCustomer } from './application/receipts.ts'
 export { profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
@@ -32,6 +39,10 @@ export const ledgerModule: AppModule = {
     on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
     on('people.advance_paid', 'ledger.advance', h.onAdvance),
     on('guests.points_changed', 'ledger.points', h.onPoints),
+    on('guests.credit_changed', 'ledger.stored_value', h.onCreditChange),
+    on('sync.rows_arrived', 'ledger.account_charges_arrived', (ctx, { table, ids }) =>
+      chargesArrived(ctx, table, ids),
+    ),
     on('nightlife.debt_written_off', 'ledger.bad_debt', h.onBadDebt),
     on('guests.credit_changed', 'ledger.opening_credit', h.onOpeningCredit),
   ],
@@ -45,5 +56,6 @@ export const ledgerModule: AppModule = {
     },
     { name: 'ledger.stock_worth', every: { day: '05:30' }, each: 'company', run: matchStock },
     { name: 'ledger.cash_warning', every: { day: '07:00' }, each: 'company', run: warnLowCash },
+    { name: 'ledger.overdue_accounts', every: { day: '09:20' }, each: 'company', run: warnOverdue },
   ],
 }

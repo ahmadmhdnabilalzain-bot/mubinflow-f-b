@@ -21,12 +21,11 @@ export async function vouchedFor(ctx: Ctx, visit: Visit, phone: string): Promise
   return proven || servedBefore(ctx, phone)
 }
 
-/** Unproven orders that staff have not accepted and no money has arrived for. */
-const doubtful = (ctx: Ctx) =>
+/** Online orders nothing real has happened to yet: staff have not accepted them and no money has arrived. */
+const untouched = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('ordering.guestOrder as o')
     .where('o.branchId', '=', ctx.branch)
-    .where('o.unproven', '=', true)
     .where('o.status', '<>', 'cancelled')
     .where('o.waiterId', 'is', null)
     .where(({ not, exists, selectFrom }) =>
@@ -40,6 +39,36 @@ const doubtful = (ctx: Ctx) =>
       ),
     )
     .select(sql<number>`count(*)::int`.as('count'))
+
+const doubtful = (ctx: Ctx) => untouched(ctx).where('o.unproven', '=', true)
+
+/**
+ * How many of them one number has open. Counted for everybody: knowing a regular's number must not be a way round.
+ */
+export async function openForNumber(ctx: Ctx, phone: string): Promise<number> {
+  const { count } = await untouched(ctx)
+    .where('o.channel', '=', 'web')
+    .where('o.status', '=', 'open')
+    .where('o.phone', '=', phone)
+    .executeTakeFirstOrThrow()
+  return count
+}
+
+/**
+ * Orders waiting for their money. They take countdown portions and places in the kitchen's day until they are given up,
+ * so somebody unproven is turned away once very many wait.
+ */
+export async function refuseIfManyUnpaid(ctx: Ctx): Promise<void> {
+  await ctx.lock(`ordering.shop_orders:${ctx.branch}`)
+  const { count } = await untouched(ctx)
+    .where('o.channel', '=', 'web')
+    .where('o.status', '=', 'open')
+    .where('o.payBy', '>', ctx.now.toISOString())
+    .executeTakeFirstOrThrow()
+  if (count >= LIMITS.unpaidWaiting) {
+    throw conflict('shop_busy', 'We cannot take more orders online just now. Please call us')
+  }
+}
 
 const ago = (ctx: Ctx, hours: number) => new Date(ctx.now.getTime() - hours * 3_600_000).toISOString()
 

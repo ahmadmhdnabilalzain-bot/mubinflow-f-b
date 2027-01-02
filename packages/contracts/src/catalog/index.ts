@@ -75,6 +75,8 @@ export const SellableItem = z.object({
   vatCategory: VatCategory,
   prepArea: PrepArea,
   imageFileId: Id.nullable(),
+  /** Shown with the picture when its licence asks for it. */
+  pictureCredit: z.string().nullable(),
   allergens: z.array(Allergen),
   diets: z.array(Diet),
   tags: z.array(FoodTag),
