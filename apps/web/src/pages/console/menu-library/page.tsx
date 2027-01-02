@@ -19,6 +19,7 @@ import { type Answer, firstAnswer, IngredientQuestions, toChoices } from '@/feat
 import { LibraryPicture } from '@/features/library/picture'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
   Button,
@@ -137,6 +138,7 @@ function Review({
   const t = useT('library')
   const localName = useLocalName()
   const errorText = useErrorText('library')
+  const format = useFormat()
   const catalogError = useErrorText('catalog')
   const { can } = useSession()
   const [params] = useSearchParams()
@@ -271,6 +273,21 @@ function Review({
               </Button>
             </div>
           )}
+          {priced && dishes.some((d) => d.typical) && (
+            <div className="flex flex-wrap items-center gap-3 rounded-card bg-sunken p-3">
+              <p className="min-w-60 flex-1 text-sm">{t('review.typical_about')}</p>
+              <Button
+                variant="secondary"
+                disabled={!dishes.some((d) => d.typical && entry(d).price === null)}
+                onClick={() => {
+                  for (const d of dishes)
+                    if (d.typical && entry(d).price === null) set(d.key, { price: d.typical.priceFils })
+                }}
+              >
+                {t('review.typical_fill')}
+              </Button>
+            </div>
+          )}
           <p className="text-sm text-ink-soft">{t('review.facts_hint')}</p>
           <ul className="grid gap-4">
             {dishes.map((d) => (
@@ -299,6 +316,14 @@ function Review({
                     </div>
                   )}
                 </div>
+                {d.typical && (
+                  <p className="text-sm text-ink-soft">
+                    {t(d.typical.ownCosts ? 'review.typical_own' : 'review.typical', {
+                      cost: format.money(d.typical.costFils),
+                      price: format.money(d.typical.priceFils),
+                    })}
+                  </p>
+                )}
                 <Facts dish={d} entry={entry(d)} onChange={(change) => set(d.key, change)} />
               </li>
             ))}

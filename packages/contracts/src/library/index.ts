@@ -22,6 +22,8 @@ export const LibraryCard = z.object({
 export type LibraryCard = z.infer<typeof LibraryCard>
 
 export const LibraryDishDetail = LibraryCard.extend({
+  /** Estimates of ours for this kind of venue, until the venue's own bills replace the costs. */
+  typical: z.object({ costFils: z.int(), priceFils: z.int(), ownCosts: z.boolean() }).optional(),
   description: z.string(),
   descriptionAr: z.string(),
   prepArea: PrepArea,

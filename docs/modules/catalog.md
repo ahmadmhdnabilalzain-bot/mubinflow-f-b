@@ -100,5 +100,7 @@ Limits: a larger size is not stopped by itself when only it cannot be made; line
 - Before publishing, `domain/name-hints.ts` tells of one name on two dishes (loudest where their allergens differ), a name that is another dish's, likely misspellings, two spellings and numbers used twice. Hints only.
 - The thirteen menus are built as made-up data in `e2e/support/owner-menus.ts` and checked by `e2e/owner-menus.spec.ts`.
 
-Open: a third language beside the names (a translation still replaces the English), groups inside a section other than as sections of their own, and the looks, which are the design phase's.
+- A section may have headings inside it (`subgroups`), and the menu style may name a third language, whose approved names are written beside the others.
+
+Open: the looks, which are the design phase's.
 

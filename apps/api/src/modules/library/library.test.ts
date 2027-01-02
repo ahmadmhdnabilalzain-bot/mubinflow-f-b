@@ -1,4 +1,11 @@
-import { catalogApi, identityApi, type LibraryAddition, libraryApi, stockApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  identityApi,
+  type LibraryAddition,
+  libraryApi,
+  setupApi,
+  stockApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -232,6 +239,28 @@ describe('joining recipes to the store room', () => {
     expect(own).toBeTruthy()
     // The ones to ask about come first.
     expect(plan.ingredients[0]?.match).not.toBe('sure')
+  })
+
+  it('shows a typical cost and price, and takes the venue’s own cost where it has one', async () => {
+    const { company, brandId } = await venue()
+    const ask = async () =>
+      (await company.owner.call(libraryApi.plan, { body: { brandId, keys: ['cafe-latte'] } })).dishes[0]
+    const before = (await ask())?.typical
+    expect(before?.costFils).toBeGreaterThan(0)
+    expect(before?.priceFils).toBeGreaterThan(before?.costFils ?? 0)
+    expect(before?.ownCosts).toBe(false)
+    // Milk bought at far less than the example.
+    await company.owner.call(setupApi.runImport, {
+      body: {
+        kind: 'ingredients',
+        apply: true,
+        rows: [{ name: 'Milk', unit: 'l', openingQty: '10', openingPrice: '0.50' }],
+      },
+    })
+    const after = (await ask())?.typical
+    expect(after?.costFils).toBeLessThan(before?.costFils ?? 0)
+    // The coffee is still an example.
+    expect(after?.ownCosts).toBe(false)
   })
 
   it('does not guess where it is unsure', async () => {

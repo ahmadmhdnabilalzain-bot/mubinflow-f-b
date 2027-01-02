@@ -134,5 +134,9 @@
   "describe.hint": "Made from this dish’s recipe only. Read it before using it; nothing changes until you save.",
   "describe.failed": "No description came back. Try again.",
   "errors.no_recipe": "Write the recipe first: the description is made from it alone.",
-  "audit.description_asked": "Asked for a proposed description"
+  "audit.description_asked": "Asked for a proposed description",
+  "review.typical": "Estimate for a place like yours: costs about {cost} to make, sells for about {price}",
+  "review.typical_own": "Costs {cost} to make by your own bills. A typical selling price, estimated: {price}",
+  "review.typical_about": "The costs and prices below are our estimates, not a market survey. Your supplier bills replace the costs. You decide every price.",
+  "review.typical_fill": "Use the estimated prices for empty ones"
 }

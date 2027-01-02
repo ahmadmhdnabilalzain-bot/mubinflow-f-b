@@ -85,3 +85,8 @@ The library is in the program, so it works without a connection. Both sides can 
 - A group the venue made itself, or one that existed before, is not given option recipes.
 - The picker in the item editor fills the item but adds no recipe and no options.
 - One square crop, not one per delivery app.
+
+## Typical costs and prices
+
+While choosing dishes, each shows what it typically costs to make and sells for at this kind of venue (`domain/typical.ts`). Cost: the recipe at example purchase prices, each replaced by the venue's own bill price where the ingredient is surely the same. Price: cost divided by an assumed share for the venue type and course, with VAT, rounded up to a dirham. Example prices and shares are our own estimates, not researched; screens say so, and no price is set until a person takes it.
+

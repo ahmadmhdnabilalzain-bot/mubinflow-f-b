@@ -17,8 +17,10 @@ import {
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { libraryItems } from '../../catalog/index.ts'
-import { ingredientIndex } from '../../stock/index.ts'
+import { getBranch, listBranches } from '../../identity/index.ts'
+import { boughtCosts, ingredientIndex } from '../../stock/index.ts'
 import { ingredientsOf } from '../domain/plan.ts'
+import { typicalFigures } from '../domain/typical.ts'
 import { licencesOf, mayOffer, requireLicence } from './licences.ts'
 import { planGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
@@ -108,12 +110,40 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
     : []
   return {
     groups: groups.plans,
-    dishes: dishes.map((d) => detail(ctx.services.config.dataDir, d, onMenu)),
+    dishes: await withTypicalFigures(
+      ctx,
+      dishes.map((d) => detail(ctx.services.config.dataDir, d, onMenu)),
+      own,
+    ),
     ingredients: ingredients.sort((a, b) => ASK_FIRST[a.match] - ASK_FIRST[b.match]),
     own,
     canAddRecipes,
     canCreateIngredients: ctx.can('stock.manage'),
   }
+}
+
+/** Beside each dish: what it typically costs and sells for at this kind of venue. */
+async function withTypicalFigures(
+  ctx: Ctx,
+  dishes: LibraryDishDetail[],
+  own: readonly LibraryOwnIngredient[],
+): Promise<LibraryDishDetail[]> {
+  const branch = ctx.branchId ? await getBranch(ctx) : (await listBranches(ctx))[0]
+  const venue = branch?.venueTypes[0] ?? 'restaurant'
+  // Only an ingredient surely the same one lends its cost.
+  const mine = new Map(
+    [...new Set(dishes.flatMap((d) => d.recipe.map((l) => l.ingredient)))].flatMap((key) => {
+      const of = ingredientOf(key)
+      const found = matchIngredient(of, [...own])
+      const same = found.kind === 'sure' ? found.candidates[0] : undefined
+      return same && same.baseUnit === of.unit ? [[key, same.id] as const] : []
+    }),
+  )
+  const costs = await boughtCosts(ctx, [...mine.values()])
+  return dishes.map((dish) => {
+    const figures = typicalFigures(dishOf(dish.key), venue, (key) => costs.get(mine.get(key) ?? '') ?? null)
+    return figures ? { ...dish, typical: figures } : dish
+  })
 }
 
 export async function prefill(ctx: Ctx, brandId: string, key: string): Promise<LibraryPrefill> {

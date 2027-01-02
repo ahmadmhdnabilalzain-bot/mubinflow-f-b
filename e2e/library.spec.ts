@@ -200,6 +200,18 @@ for (const lang of ['en', 'ar'] as const) {
       await card.click()
       await page.getByRole('button', { name: ar ? 'تحديد الأسعار' : 'Set prices' }).click()
       await expect(page.getByRole('heading', { name: ar ? 'الوصفات' : 'Recipes' })).toBeVisible()
+      // The typical cost and price are shown, called estimates, and taken only when asked.
+      await expect(
+        page.getByText(ar ? /تقدير لمنشأة مثل منشأتك/ : /Estimate for a place like yours/),
+      ).toBeVisible()
+      const price = page.getByLabel(ar ? /^السعر/ : /^Price \(AED\) Cheese kunafa/).first()
+      await expect(price).toHaveValue('')
+      await page
+        .getByRole('button', {
+          name: ar ? 'استخدم الأسعار التقديرية للخانات الفارغة' : 'Use the estimated prices for empty ones',
+        })
+        .click()
+      await expect(price).toHaveValue(/^\d+\.00$/)
       // Opened, so that what is folded away is checked too.
       for (const fold of await page.locator('details > summary').all()) await fold.click()
       await expectGoodPage(page)
