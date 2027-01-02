@@ -400,6 +400,8 @@ export const BookingVenue = z.object({
   deposits: z.array(DepositRule),
   brand: GuestBrand,
   pickTable: z.boolean().default(true),
+  /** What is asked depends on the table and time, and is said once they are chosen. */
+  pricedByTable: z.boolean().default(false),
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
 
@@ -433,6 +435,7 @@ export const GuestBooking = z.object({
   noShowFeeFils: z.int(),
   /** Cancelling this long before costs nothing. Null when no fee was agreed. */
   lateCancelHours: z.int().nullable(),
+  durationMinutes: z.int().default(120),
   tableNames: z.array(z.string()).default([]),
   minSpendFils: z.int().default(0),
   payBy: IsoDateTime.nullable().default(null),

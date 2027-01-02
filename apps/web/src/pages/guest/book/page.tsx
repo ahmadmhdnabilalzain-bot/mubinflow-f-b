@@ -1,11 +1,21 @@
-import { type Allergen, type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
+import {
+  type Allergen,
+  type BookingVenue,
+  type GuestBooking,
+  OnlineBookInput,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
+import { BookingCalendar } from '@/features/reservations/calendar'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
+import { PriceTerms } from '@/features/reservations/price-terms'
+import { HeldNote, useTableHold } from '@/features/reservations/table-hold'
+import { TablePicker } from '@/features/reservations/table-picker'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -66,41 +76,32 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [party, setParty] = useState(Math.max(venue.minParty, Math.min(2, venue.maxParty)))
   const [date, setDate] = useState(venue.firstDate)
   const [time, setTime] = useState('')
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const [form, setForm] = useState({ name: '', phone: '', email: '' })
   const [consent, setConsent] = useState(false)
+  const [oldEnough, setOldEnough] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
   const [requestKey] = useState(newId)
   const [problem, setProblem] = useState<string>()
-  const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
-  if (book.data) {
-    const { booking, token } = book.data
-    return (
-      <div className="grid gap-4" role="status">
-        <h2 className="text-xl font-semibold">{t('guest.done')}</h2>
-        <p className="text-lg">
-          {t('guest.summary', {
-            date: format.date(booking.at),
-            time: format.time(booking.at),
-            count: booking.partySize,
-          })}
-        </p>
-        {booking.depositFils > 0 && (
-          <p>{t('guest.deposit', { amount: format.money(booking.depositFils) })}</p>
-        )}
-        {booking.canPay && (
-          <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
-        )}
-        {booking.noShowFeeFils > 0 && (
-          <p>{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>
-        )}
-        <p className="text-ink-soft">{t('guest.keep_link')}</p>
-        <Link to={`/book/manage/${token}`} className="inline-flex min-h-12 items-center underline">
-          {t('guest.manage')}
-        </Link>
-      </div>
-    )
+  const held = useTableHold(branchId)
+  const plan = useApi(reservationsApi.onlinePlan, {
+    params: { branchId },
+    query: { date, time, partySize: party, ...(held.key ? { holdKey: held.key } : {}) },
+    enabled: time !== '',
+    keepPrevious: true,
+  })
+  const book = useAction(reservationsApi.onlineBook, {
+    refreshes: [reservationsApi.onlineTimes, reservationsApi.onlinePlan, reservationsApi.onlineDays],
+  })
+  /** Another day, time or party: the table picked for the old one is let be. */
+  const changed = () => {
+    held.forget()
+    setOldEnough(false)
+    book.reset()
   }
+  if (book.data) return <Booked booking={book.data.booking} token={book.data.token} />
+
+  const age = held.table ? held.table.ageAsk : (plan.data?.anyTable.ageAsk ?? null)
+  const price = held.table ? held.table.price : (plan.data?.anyTable.price ?? null)
   const rule = venue.deposits.filter((d) => party >= d.minParty).sort((a, b) => b.minParty - a.minParty)[0]
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -108,20 +109,33 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       date,
       time,
       partySize: party,
-      name,
-      phone,
+      name: form.name,
+      phone: form.phone,
+      ...(form.email.trim() ? { email: form.email.trim() } : {}),
       language: lang,
       allergies,
       marketingConsent: consent,
       requestKey,
+      ...(held.table ? { tableId: held.table.id } : {}),
+      ...(held.key ? { holdKey: held.key } : {}),
+      ...(age && oldEnough ? { confirmedAge: age } : {}),
     })
     const wrong = body.success ? null : body.error.issues[0]?.path[0]
-    setProblem(
-      body.success
-        ? undefined
-        : t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name'),
-    )
-    if (body.success) book.mutate({ body: body.data, params: { branchId } })
+    const unready = !body.success
+      ? t(
+          wrong === 'time'
+            ? 'check.time'
+            : wrong === 'phone'
+              ? 'check.phone'
+              : wrong === 'email'
+                ? 'check.email'
+                : 'check.name',
+        )
+      : age && !oldEnough
+        ? t('errors.age_needed', { age })
+        : undefined
+    setProblem(unready)
+    if (body.success && !unready) book.mutate({ body: body.data, params: { branchId } })
   }
   return (
     <form onSubmit={submit} className="grid gap-5">
@@ -132,50 +146,90 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         onChange={(n) => {
           setParty(n)
           setTime('')
-          book.reset()
+          changed()
         }}
       />
-      <TextField
-        label={t('date')}
-        type="date"
-        min={venue.firstDate}
-        max={venue.lastDate}
+      <BookingCalendar
+        branchId={branchId}
+        partySize={party}
         value={date}
-        onChange={(e) => {
-          setDate(e.target.value || venue.firstDate)
+        onChange={(day) => {
+          setDate(day)
           setTime('')
-          book.reset()
+          changed()
         }}
       />
-      <GuestTimes branchId={branchId} date={date} partySize={party} value={time} onChange={setTime} />
+      <GuestTimes
+        branchId={branchId}
+        date={date}
+        partySize={party}
+        value={time}
+        onChange={(next) => {
+          if (next !== time) changed()
+          setTime(next)
+        }}
+      />
+      {venue.pickTable && time && (
+        <section aria-labelledby="choose-table" className="grid gap-3">
+          <h2 id="choose-table" className="text-lg font-semibold">
+            {t('plan.choose')}
+          </h2>
+          <p className="text-sm text-ink-soft">{t('plan.or_any')}</p>
+          <HeldNote held={held} />
+          <TablePicker
+            key={`${date} ${time} ${party}`}
+            branchId={branchId}
+            date={date}
+            time={time}
+            partySize={party}
+            holdKey={held.key}
+            takenId={held.table?.id}
+            busy={held.busy}
+            onTake={(table) => void held.take({ date, time, partySize: party }, table)}
+          />
+        </section>
+      )}
       <TextField
         label={t('name')}
         autoComplete="name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
+        value={form.name}
+        onChange={(e) => setForm({ ...form, name: e.target.value })}
       />
       <TextField
         label={t('phone')}
         type="tel"
         dir="ltr"
         autoComplete="tel"
-        value={phone}
-        onChange={(e) => setPhone(e.target.value)}
+        value={form.phone}
+        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+      />
+      <TextField
+        label={t('guest.email')}
+        type="email"
+        dir="ltr"
+        autoComplete="email"
+        value={form.email}
+        onChange={(e) => setForm({ ...form, email: e.target.value })}
       />
       <div className="grid gap-2">
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
       </div>
-      {rule && (
-        <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
-          {rule.depositPerGuestFils > 0 &&
-            `${t('guest.terms_deposit', { amount: format.money(rule.depositPerGuestFils * party) })} `}
-          {rule.noShowFeePerGuestFils > 0 &&
-            t('guest.terms_fee', {
-              amount: format.money(rule.noShowFeePerGuestFils * party),
-              hours: rule.lateCancelHours,
-            })}
-        </p>
+      {venue.pricedByTable
+        ? price && <PriceTerms price={price} />
+        : rule && (
+            <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
+              {rule.depositPerGuestFils > 0 &&
+                `${t('guest.terms_deposit', { amount: format.money(rule.depositPerGuestFils * party) })} `}
+              {rule.noShowFeePerGuestFils > 0 &&
+                t('guest.terms_fee', {
+                  amount: format.money(rule.noShowFeePerGuestFils * party),
+                  hours: rule.lateCancelHours,
+                })}
+            </p>
+          )}
+      {age && (
+        <CheckboxField label={t('guest.old_enough', { age })} checked={oldEnough} onChange={setOldEnough} />
       )}
       <CheckboxField label={t('guest.consent')} checked={consent} onChange={setConsent} />
       {(problem || book.error) && (
@@ -184,11 +238,46 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         </p>
       )}
       <Button type="submit" size="lg" busy={book.isPending}>
-        {t('guest.book')}
+        {held.table ? t('guest.book_table', { name: held.table.name }) : t('guest.book')}
       </Button>
       {venue.phone && (
         <p className="text-center text-sm text-ink-soft">{t('guest.call', { phone: venue.phone })}</p>
       )}
     </form>
+  )
+}
+
+function Booked({ booking, token }: { booking: GuestBooking; token: string }) {
+  const t = useT('reservations')
+  const format = useFormat()
+  return (
+    <div className="grid gap-4" role="status">
+      <h2 className="text-xl font-semibold">{t('guest.done')}</h2>
+      <p className="text-lg">
+        {t('guest.summary', {
+          date: format.date(booking.at),
+          time: format.time(booking.at),
+          count: booking.partySize,
+        })}
+      </p>
+      {booking.tableNames.length > 0 && (
+        <p>{t('table_names', { names: booking.tableNames.join(t('list_comma')) })}</p>
+      )}
+      {booking.minSpendFils > 0 && (
+        <p>{t('price.minimum', { amount: format.money(booking.minSpendFils) })}</p>
+      )}
+      {booking.depositFils > 0 && <p>{t('guest.deposit', { amount: format.money(booking.depositFils) })}</p>}
+      {booking.payBy && (
+        <p className="font-medium text-warn">{t('guest.pay_by', { time: format.time(booking.payBy) })}</p>
+      )}
+      {booking.canPay && (
+        <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
+      )}
+      {booking.noShowFeeFils > 0 && <p>{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>}
+      <p className="text-ink-soft">{t('guest.keep_link')}</p>
+      <Link to={`/book/manage/${token}`} className="inline-flex min-h-12 items-center underline">
+        {t('guest.manage')}
+      </Link>
+    </div>
   )
 }

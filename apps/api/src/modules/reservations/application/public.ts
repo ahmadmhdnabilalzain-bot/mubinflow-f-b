@@ -92,6 +92,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
     const first = await today(c)
     return {
       pickTable: rules.pickTable,
+      pricedByTable: rules.spend.length > 0,
       name: brand?.name ?? branch.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,
@@ -201,6 +202,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     noShowFeeFils: row.noShowFeeFils,
     canMove: !feeIsDue(row, ctx.now),
     lateCancelHours: row.noShowFeeFils > 0 ? (lateHours(row) ?? null) : null,
+    durationMinutes: row.durationMinutes,
     tableNames: over ? [] : mine.map((t) => t.name),
     minSpendFils: Number(row.minSpendFils),
     payBy: row.status === 'booked' && paid < row.depositFils ? row.payBy : null,
