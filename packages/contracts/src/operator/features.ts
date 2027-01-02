@@ -212,7 +212,6 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/offer/:orderId',
   'print/receipt/:id',
   'print/subscription-invoice/:id',
-  'print/sign/:kind',
   'print/table-cards',
   'reset-password',
   'settings/activity',
