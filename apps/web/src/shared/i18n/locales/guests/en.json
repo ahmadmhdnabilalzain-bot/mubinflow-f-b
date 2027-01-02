@@ -535,6 +535,7 @@
   "errors.reward_amount_needed": "Say how much comes off the bill.",
   "errors.reward_items_needed": "Choose the menu items.",
   "errors.code_unknown": "No gift card or pass has this code.",
+  "errors.card_on_hold": "This card is on hold: a card company is taking its money back",
   "errors.code_expired": "This has expired.",
   "errors.guest_needed": "Store credit belongs to a guest. Choose one.",
   "errors.expiry_past": "The expiry date has passed.",

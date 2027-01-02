@@ -1,6 +1,48 @@
 # Report: packs for special venues (`segments`)
 
-**Third round: the faults of audit 2, day 4, in the packs (1, 2, 5 to 11), fixed. One part of fault 10 is open (section 4).**
+**Fourth round: groups with many branches (7.17), the three partly done packs (7.22), own drivers (7.10) and a played day of a 12-branch group. The section below on it comes first; the rounds before it follow.**
+
+## Fourth round
+
+`claude/segments`, checks run on `bbb50e97`.
+
+**What a user can now do**
+- **Driver, on the phone** (`/pos/my-deliveries`): start and end work, leave with all ready orders, map, call, collect, deliver with a name or picture (can be required), or say why not.
+- **Dispatcher:** give a driver change from a drawer and take it back with the cash, set pay per trip and per hour and read the report, see the proof.
+- **Head office** (`/head-office`): branch groups, an area manager for a group, new prices from a date, franchise visits with a score, stock and losses of every branch side by side.
+- **Kitchen:** a ticket names its brand, on screen and paper. The central kitchen can send every waiting order at once.
+- **Food truck:** cards only, no cash.
+
+**Proof**
+
+```
+$ pnpm lint        Checked 1899 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ pnpm db:types    (no diff)
+$ npx vitest run
+ Test Files  264 passed (264)
+      Tests  2331 passed (2331)
+$ pnpm build       (exit 0)
+$ pnpm e2e --trace off
+(still running when this was committed; the result follows)
+$ docker build -f deploy/Dockerfile -t mubinflow:test .   (exit 0, run on 1207cb88)
+$ bash deploy/test.sh mubinflow:test                       All good
+```
+
+**The day of 12 branches, 3 brands and one central kitchen** (`e2e/group-day.spec.ts`; `MF_LOOK=<folder>` keeps pictures and timings). Every screen tried opened in about a second or less. Corrected: the kitchen had to send eleven orders one by one; the home page spread a button for each branch over three rows; the three franchised branches were lost among the company's own. The three brands exist in that day but have no menus of their own: brands on tickets and profit are proven in `apps/api/test/brands-one-kitchen.test.ts`.
+
+**Checklist rows not finished, each with what it waits for**
+- 7.17.8: two branches drawing on one store room. A venue server may not write another branch's stock, so it needs a design decision.
+- 7.22.5: a hotel's OPERA (OHIP) credentials.
+- 7.22.7: a real phone on a mobile network, to measure data and battery.
+
+**Not done otherwise**
+- The list of franchise visit questions has no screen to edit it (the endpoint exists).
+- Roll-outs change prices only.
+- Franchise fees are worked out, not invoiced between legal entities: I asked the operator session how its entities are modelled and have no answer. I also asked ordering-faults about couriers and have no answer; a courier delivery has no driver of ours, so float and pay never include it.
+- The phone gives no live position and no route order.
+
+**Changed outside my packs:** channels (drivers), payments (`useDrawer` exported), ordering (brand on `Ticket`), devices (brand on the paper ticket), stock (`variance` exported), insights (branch list on the home page when there are more than six), help texts, `features.ts`. Migrations 2380 (channels) and 2662 (segments).
 
 ## 1. Branch and commit
 

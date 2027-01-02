@@ -102,6 +102,10 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 34 | The keys of bill links, which do not expire, were written to the log | Medium | `test/security/files` |
 | 35 | A PIN on a till gave the accounts that pay later: credit limits, charges, money recorded as received | Medium | `test/security/books` |
 | 36 | A venue server could change who may pay later and how much; one Branch's rights booked costs and equipment against the owner | Low | `sync/hostile-server`, `test/security/books` |
+| 37 | The address that shows a bought gift card's code was written to the log | Medium | `test/security/files` |
+| 38 | A booking partner's signing secret was kept in plain text with the record of the request | Medium | `test/security/every-endpoint` |
+| 39 | A gift card stayed spendable while a card company took its money back; a PIN could record and close such cases | Medium | `test/security/money` |
+| 40 | A gift order could be pointed at another phone through another Branch; one guest could register phones without end | Low | `test/security/money` |
 
 ## Open
 
@@ -146,6 +150,9 @@ Decisions for the owner, and work for other packages.
 - An API key is a password kept in somebody else's software. Whoever gets it has its rights until it is stopped or ends.
 - Checks of a webhook's address happen when it is saved and again at every connection; what the receiver does with the
   news is theirs.
+
+- A signed request of a booking partner can be sent again within five minutes by somebody who saw it, undoing a later
+  change of that booking.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

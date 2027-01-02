@@ -283,6 +283,25 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface CatalogTranslation {
+  id: string
+  companyId: string
+  lang: string
+  kind: 'item' | 'section' | 'group' | 'option'
+  targetId: string
+  name: string
+  description: string | null
+  sourceName: string
+  sourceDescription: string | null
+  origin: 'typed' | 'imported' | 'machine'
+  approvedAt: string | null
+  approvedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogUpsell {
   id: string
   companyId: string
@@ -1526,6 +1545,7 @@ export interface GuestsValueAccount {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  held: Generated<boolean>
 }
 
 export interface GuestsValueEntry {
@@ -5088,6 +5108,41 @@ export interface PurchasingSupplier {
   orderLanguage: Generated<'en' | 'ar'>
 }
 
+export interface PurchasingSupplierLink {
+  id: string
+  companyId: string
+  supplierId: string
+  linkHash: string
+  createdAt: string
+  createdByName: string | null
+  openedAt: string | null
+  revokedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingSupplierSubmission {
+  id: string
+  companyId: string
+  supplierId: string
+  linkId: string
+  createdAt: string
+  kind: 'confirm' | 'change' | 'delivery_note' | 'bill' | 'prices'
+  orderId: string | null
+  fileId: string | null
+  reference: string | null
+  note: string | null
+  lines: DefaultedJson
+  expectedOn: string | null
+  status: Generated<'new' | 'accepted' | 'declined'>
+  answeredByName: string | null
+  reason: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsChannel {
   id: string
   companyId: string
@@ -6393,6 +6448,7 @@ export interface DB {
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
@@ -6677,6 +6733,8 @@ export interface DB {
   'purchasing.returnableMove': PurchasingReturnableMove
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
+  'purchasing.supplierLink': PurchasingSupplierLink
+  'purchasing.supplierSubmission': PurchasingSupplierSubmission
   'reservations.channel': ReservationsChannel
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
