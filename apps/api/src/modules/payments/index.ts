@@ -37,6 +37,7 @@ export {
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { cashRounding } from './application/settings.ts'
+export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)
