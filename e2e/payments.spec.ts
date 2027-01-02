@@ -1,4 +1,4 @@
-import { identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { dropBuyerAddress, stockVenue } from './support/venue.ts'
@@ -294,5 +294,63 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(items).toContainText(latte)
     await expect(items).toContainText('Oat')
     await expectGoodPage(page)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`counted dishes show what is left and a refusal names the dish (${lang})`, async ({ page }) => {
+    const { company, menu } = await venue(page)
+    const { branchId } = company
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? { dish: 'Latte', left: '3 left', one: '1 left', pay: 'Take payment', refused: 'Latte: only 1 left' }
+        : {
+            dish: 'لاتيه',
+            left: 'متبقٍ 3',
+            one: 'متبقٍ 1',
+            pay: 'استلام الدفع',
+            refused: 'لاتيه: المتبقي 1 فقط',
+          }
+    await page.goto('/pos/counter')
+    const tile = menuItem(page, words.dish).first()
+    await expect(tile).toBeVisible()
+    // The kitchen starts counting while the till is open.
+    await api(page.request, catalogApi.setAvailability, {
+      body: { itemId: menu.items.latte, action: 'count', remaining: 3, for: 'today' },
+      branchId,
+    })
+    await expect(tile).toContainText(words.left)
+    await tile.click()
+    await tile.click()
+    await expect(tile).toContainText(words.one)
+
+    // Another till sells two first.
+    const other = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: other.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 2_000 }], send: true },
+      branchId,
+    })
+    await button(page, words.pay).click()
+    const refusal = page.getByRole('alert').filter({ hasText: words.refused })
+    await expect(refusal).toBeVisible()
+    const [said, pay] = [await refusal.boundingBox(), await button(page, words.pay).boundingBox()]
+    expect(said && pay && said.y + said.height <= pay.y).toBe(true)
+    await expectGoodPage(page)
+
+    // The same words on a table's order, above its Send button.
+    const table = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+    await page.goto(`/pos/order/${table.id}`)
+    await tile.click()
+    await api(page.request, orderingApi.addLines, {
+      params: { id: other.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+      branchId,
+    })
+    await page.getByRole('button', { name: lang === 'en' ? 'Send' : 'إرسال', exact: true }).click()
+    await expect(
+      page.getByRole('alert').filter({ hasText: lang === 'en' ? 'Latte has run out' : 'نفد: لاتيه' }),
+    ).toBeVisible()
   })
 }

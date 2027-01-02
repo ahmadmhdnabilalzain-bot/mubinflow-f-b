@@ -569,6 +569,8 @@
   "tables.cleared": "Cleared",
   "tables.to_clear": "To clear",
   "state.served": "Served",
+  "refusal.only_left": "{name}: only {count} left",
+  "refusal.none_left": "{name} has run out",
   "menu.left": "{count} left",
   "due": "Wanted at {when}",
   "sheet.less_of": "One less {name}",

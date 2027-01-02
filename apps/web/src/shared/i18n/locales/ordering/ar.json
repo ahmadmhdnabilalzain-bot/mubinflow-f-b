@@ -569,6 +569,8 @@
   "tables.cleared": "تم التنظيف",
   "tables.to_clear": "بانتظار التنظيف",
   "state.served": "تم التقديم",
+  "refusal.only_left": "{name}: المتبقي {count} فقط",
+  "refusal.none_left": "نفد: {name}",
   "menu.left": "متبقٍ {count}",
   "due": "مطلوب في {when}",
   "sheet.less_of": "تقليل {name}",

@@ -38,6 +38,7 @@ import { ItemSheet } from './item-sheet.tsx'
 import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { PosHeader } from './pos-header.tsx'
+import { useRefusalText } from './refusal.ts'
 import { TicketPane } from './ticket-pane.tsx'
 
 type Sheet = BasketLine & { isNew: boolean }
@@ -58,6 +59,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const dueText = useDueText()
   const toast = useToast()
   const errorText = useErrorText('ordering')
+  const refusalText = useRefusalText()
+  const [refusal, setRefusal] = useState<{ text: string; lines: BasketLine[] } | null>(null)
   const navigate = useNavigate()
   const basket = useBasket(order.id)
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
@@ -171,7 +174,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       : basket.lines
     const onError = (e: unknown) => {
       if (id.ask(e, () => submit(hits))) return
-      if (!sendQuestion.ask(e, submit)) toast('error', errorText(e))
+      if (!sendQuestion.ask(e, submit)) setRefusal({ text: refusalText(e), lines: basket.lines })
     }
     // Only a yes about dishes that were on the order before covers those.
     const confirmAllergy = Boolean(hits?.some((h) => h.lineId))
@@ -428,6 +431,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       </div>
 
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
+        {refusal?.lines === basket.lines && (
+          <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
+            {refusal.text}
+          </p>
+        )}
         {open &&
           (held.length > 0 ||
             holdable.length > 0 ||
