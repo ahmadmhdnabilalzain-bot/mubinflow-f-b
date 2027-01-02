@@ -83,9 +83,15 @@ function Limits({ current }: { current: OrderingSettings }) {
     late: String(current.lateAfterMinutes),
     table: String(current.tableMinutes),
     lead: String(current.releaseLeadMinutes),
+    serveWait: String(current.serveWaitMinutes),
+    billWait: String(current.billWaitMinutes),
     accept: current.acceptGuestOrders,
   })
-  const number = (key: 'staff' | 'manager' | 'late' | 'table' | 'lead', label: string, hint: string) => (
+  const number = (
+    key: 'staff' | 'manager' | 'late' | 'table' | 'lead' | 'serveWait' | 'billWait',
+    label: string,
+    hint: string,
+  ) => (
     <TextField
       label={label}
       hint={hint}
@@ -108,6 +114,8 @@ function Limits({ current }: { current: OrderingSettings }) {
               lateAfterMinutes: Number(form.late),
               tableMinutes: Number(form.table),
               releaseLeadMinutes: Number(form.lead),
+              serveWaitMinutes: Number(form.serveWait),
+              billWaitMinutes: Number(form.billWait),
               acceptGuestOrders: form.accept,
             },
           })
@@ -124,6 +132,8 @@ function Limits({ current }: { current: OrderingSettings }) {
           {number('late', t('rules.late'), t('rules.late_hint'))}
           {number('table', t('rules.table_time'), t('rules.table_time_hint'))}
           {number('lead', t('rules.lead'), t('rules.lead_hint'))}
+          {number('serveWait', t('rules.serve_wait'), t('rules.serve_wait_hint'))}
+          {number('billWait', t('rules.bill_wait'), t('rules.bill_wait_hint'))}
         </div>
         <Toggle
           label={t('rules.accept_guest')}

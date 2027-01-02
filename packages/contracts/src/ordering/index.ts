@@ -252,6 +252,8 @@ export const OrderSummary = z.object({
   state: TableState,
   /** Guest orders that wait for staff to accept them. */
   pending: z.int(),
+  /** What the table has waited too long for. */
+  waiting: z.enum(['food', 'bill']).nullable(),
   /** Food is waiting longer than it should. */
   late: z.boolean(),
   overTime: z.boolean(),
@@ -349,6 +351,10 @@ export const OrderingSettings = z.object({
   acceptGuestOrders: z.boolean(),
   /** How long before it is due the kitchen gets a pre-order. */
   releaseLeadMinutes: z.int().min(0).max(1_440),
+  /** Alert when a table's food has not reached it this long after sending. 0 switches it off. */
+  serveWaitMinutes: z.int().min(0).max(240).default(30),
+  /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
+  billWaitMinutes: z.int().min(0).max(240).default(10),
 })
 export type OrderingSettings = z.infer<typeof OrderingSettings>
 

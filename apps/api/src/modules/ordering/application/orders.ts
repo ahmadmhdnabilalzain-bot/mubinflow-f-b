@@ -9,6 +9,7 @@ import { guestForOrder } from '../../guests/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
+import { overdue } from '../domain/waiting.ts'
 import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
@@ -29,6 +30,7 @@ import {
   resetSplit,
   sumTotals,
 } from './state.ts'
+import { screenInUse } from './waiting.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return
@@ -610,11 +612,13 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const tickets = ids.length
     ? await ctx.tx
         .selectFrom('ordering.ticket')
-        .select(['orderId', 'state', 'firedAt', 'prepMinutes'])
+        .select(['id', 'orderId', 'state', 'firedAt', 'prepMinutes'])
         .where('orderId', 'in', ids)
         .execute()
     : []
-  const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
+  const settings = await readSettings(ctx)
+  const { lateAfterMinutes, tableMinutes } = settings
+  const limits = { ...settings, screenInUse: await screenInUse(ctx) }
   const now = ctx.now.toISOString()
   return {
     toClear: await tablesToClear(ctx),
@@ -640,6 +644,10 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
                 ? 'ordered'
                 : 'seated',
         pending: lines.filter((l) => l.state === 'pending').length,
+        waiting:
+          order.status === 'open' && tableIds.length > 0 && !order.practice
+            ? (overdue(order, own, ctx.now, limits)?.waiting ?? null)
+            : null,
         late: own.some(
           (t) =>
             (t.state === 'new' || t.state === 'preparing') &&

@@ -126,6 +126,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A guest ordered from their phone',
     ar: 'طلب ضيف من هاتفه',
   },
+  'ordering.table_waiting_food': {
+    permission: 'ordering.take_orders',
+    en: 'A table is waiting for its food',
+    ar: 'طاولة تنتظر طعامها',
+  },
+  'ordering.table_waiting_bill': {
+    permission: 'ordering.take_orders',
+    en: 'A table is waiting for its bill',
+    ar: 'طاولة تنتظر فاتورتها',
+  },
   'ordering.guest_seated': {
     permission: 'ordering.take_orders',
     en: 'A guest opened a table',

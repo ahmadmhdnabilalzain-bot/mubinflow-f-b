@@ -224,6 +224,12 @@ function Tile({
               {t('tables.guest_ordered')}
             </span>
           )}
+          {order.waiting && (
+            <span className="flex items-center gap-1 text-sm font-semibold">
+              <Hourglass className="size-4" aria-hidden />
+              {t(`tables.waiting_${order.waiting}`)}
+            </span>
+          )}
           {(order.late || order.overTime) && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Flame className="size-4" aria-hidden />

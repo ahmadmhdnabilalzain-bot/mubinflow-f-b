@@ -90,7 +90,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.2.10 | S | Call-waiter and bill alerts to handhelds | partly | web:features/ordering/guest-desk.tsx; guest.test.ts 403 | Shown only on the Tables page. No bell, sound or push on POS screens |
 | 7.2.11 | S | Service charge per area or party size | partly | api:tax/application/fee-profile.ts (per channel); api:tax/tax.test.ts 66 | No rule by area or party size |
 | 7.2.12 | S | Table time limits | partly | Order rules "Mark long stays"; tile "Long stay" | One branch-wide number, no per-table or booking limit on the till; no test |
-| 7.2.13 | D | Pace alerts | partly | tile "Food is late"; o.test 266 | Late food only; nothing for a table not yet ordered, served or billed |
+| 7.2.13 | D | Pace alerts | partly | tile "Food is late", "Waiting for food", "Waiting for the bill"; alerts after the minutes set in Order rules; api:ordering/waiting.test.ts | Nothing for a table not yet ordered. The food alert needs the kitchen screen to be in use |
 
 ## 7.3 Bills, payments and tips
 
