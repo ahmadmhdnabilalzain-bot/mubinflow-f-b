@@ -118,3 +118,25 @@ test('the seller sees which staff texts are machine-made and marks one a speaker
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/staff-texts.png' })
 })
+
+test('a screen reader is told of a new ticket in the kitchen and of food that is ready', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const phone = await staffScreen(page, browser, company.branchId)
+  await page.goto('/pos/kitchen')
+  await expect(page.getByText('Nothing to make')).toBeVisible()
+  const heard = page.getByTestId('arrivals').first()
+  await expect(heard).toHaveText('')
+
+  await phone.getByRole('button', { name: /^T1/ }).click()
+  await phone.getByRole('button', { name: /^Latte/ }).click()
+  await phone.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(phone).toHaveURL(/\/pos$/)
+  await expect(page.getByTestId('arrivals').filter({ hasText: 'New ticket: T1' })).toBeAttached()
+
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('button', { name: 'Ready', exact: true }).click()
+  await expect(phone.getByTestId('arrivals').filter({ hasText: 'Food ready: T1' })).toBeAttached()
+})

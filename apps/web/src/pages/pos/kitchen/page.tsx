@@ -2,6 +2,7 @@ import { orderingApi, type Ticket } from '@mubinflow/contracts'
 import { Undo2, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNow, useQtyText } from '@/entities/order'
+import { Arrivals } from '@/features/ordering/arrivals.tsx'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
@@ -97,6 +98,19 @@ export default function KitchenPage() {
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
+      <Arrivals
+        items={
+          board.data && !board.isPlaceholderData
+            ? board.data.tickets
+                .filter((ticket) => ticket.state === 'new')
+                .map((ticket) => ({
+                  id: ticket.id,
+                  name: ticket.tableNames.join(' + ') || `#${ticket.orderNumber}`,
+                }))
+            : undefined
+        }
+        say={(names) => t('arrivals.ticket', { names })}
+      />
       <PosHeader title={t('kds.title')}>
         <Button
           size="lg"
