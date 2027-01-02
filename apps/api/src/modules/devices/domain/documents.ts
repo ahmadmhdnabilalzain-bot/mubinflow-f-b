@@ -28,7 +28,7 @@ const both = (words: Words, key: string) => {
  * An invoice or credit note as the tax module describes it, in the order the printed page in the browser uses. Narrow
  * paper has no columns, so a full invoice says each line's unit price and VAT under it.
  */
-export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
+export function receiptRows(doc: ReceiptDocument, words: Words, link: string | null = null): Row[] {
   const { seller, buyer, totals, credit } = doc
   const label = (key: string, value: string, more: { bold?: boolean; size?: 2 } = {}) =>
     pair(both(words, key), value, more)
@@ -119,6 +119,14 @@ export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
     ...(doc.kind === 'receipt'
       ? []
       : [space, center(words('doc.currency_note').en), center(words('doc.currency_note').ar)]),
+    ...(link
+      ? [
+          space,
+          { type: 'qr', data: link } as const,
+          center(words('paper.own_receipt').en),
+          center(words('paper.own_receipt').ar),
+        ]
+      : []),
   ]
 }
 

@@ -1,4 +1,5 @@
 import type { PrintRoute } from '@mubinflow/contracts'
+import { encode } from 'uqr'
 import { describe, expect, it } from 'vitest'
 import { render } from '../infrastructure/render.ts'
 import { checkDigit, ean13Bars, readWeightBarcode, weightBarcode } from './barcode.ts'
@@ -111,5 +112,22 @@ describe('paper', () => {
     const height = async (text: string) => (await render([{ type: 'text', text }], 576)).height
     const heights = await Promise.all(['-', 'aaa', 'Agjy|', 'شكرا', '123'].map(height))
     expect(new Set(heights).size).toBe(1)
+  })
+})
+
+describe('the code on a receipt', () => {
+  const link = `https://app.mubinflow.example/receipt/${'Ab3-_x9QkLmN0pRsTuVwXy.'.repeat(4).slice(0, -1)}`
+
+  it.each([576, 384])('comes out of the printer exactly as encoded, on %i dots', async (width) => {
+    const dots = await render([{ type: 'qr', data: link }], width)
+    const { data, size } = encode(link, { ecc: 'M', border: 4 })
+    // The sheet leaves 8 dots above what it prints and 16 below.
+    const module = (dots.height - 24) / size
+    // Large enough for a phone to read on thermal paper, about 0.4 mm and up.
+    expect(Number.isInteger(module) && module >= 3).toBe(true)
+    const left = Math.floor((width - size * module) / 2)
+    const at = (x: number, y: number) =>
+      dots.data[(8 + Math.floor((y + 0.5) * module)) * width + left + Math.floor((x + 0.5) * module)] === 1
+    expect(data.map((row, y) => row.map((_, x) => at(x, y)))).toEqual(data)
   })
 })

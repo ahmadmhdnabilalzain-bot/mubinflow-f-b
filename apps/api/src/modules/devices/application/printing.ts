@@ -4,6 +4,7 @@ import { invalid, notFound } from '../../../platform/errors.ts'
 import { barcodeOfItem } from '../../catalog/index.ts'
 import {
   listStations,
+  receiptToken,
   type PrintedLine,
   type PrintedTicket,
   ticketIdsOfLines,
@@ -197,7 +198,10 @@ export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{
     .where('state', '<>', 'cancelled')
     .executeTakeFirst()
   const copy = document.copy || earlier !== undefined
-  const rows = receiptRows(document, words)
+  // The guest's own copy on their phone. A credit note has no such page.
+  const link =
+    document.type === 'invoice' ? `${ctx.services.guestUrl()}/receipt/${await receiptToken(ctx, id)}` : null
+  const rows = receiptRows(document, words, link)
   const drawer = request.openDrawer === true && found.printer.drawer
   const jobIds: string[] = []
   for (let n = 0; n < found.copies; n++) {

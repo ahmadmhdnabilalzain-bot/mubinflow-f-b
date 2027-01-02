@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { encode } from 'uqr'
 import { ean13Bars } from '../domain/barcode.ts'
 import type { Dots } from '../domain/escpos.ts'
 import type { Row, Size } from '../domain/paper.ts'
@@ -183,6 +184,17 @@ async function row(sheet: Sheet, item: Row): Promise<void> {
     if (!beside) {
       for (const ink of await wrap(item.right, px, item.bold ?? false, width)) {
         sheet.draw(ink, width - ink.width, sheet.grow(ink.height + GAP))
+      }
+    }
+  } else if (item.type === 'qr') {
+    // Level M survives a fold; four white modules around it are what scanners need.
+    const { data, size } = encode(item.data, { ecc: 'M', border: 4 })
+    const module = Math.max(3, Math.floor(Math.min(width, 380) / size))
+    const left = Math.max(0, Math.floor((width - size * module) / 2))
+    const top = sheet.grow(size * module)
+    for (const [y, cells] of data.entries()) {
+      for (const [x, dark] of cells.entries()) {
+        if (dark) sheet.fill(left + x * module, top + y * module, module, module)
       }
     }
   } else {

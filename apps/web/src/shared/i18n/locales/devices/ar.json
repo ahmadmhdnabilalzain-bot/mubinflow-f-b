@@ -164,5 +164,6 @@
   "audit.changed": "عدّل جهازاً",
   "audit.removed": "أزال جهازاً",
   "audit.drawer_opened": "فتح درج النقود",
-  "audit.reprinted": "طبع نسخة"
+  "audit.reprinted": "طبع نسخة",
+  "paper.own_receipt": "امسح الرمز للحصول على إيصالك"
 }
