@@ -1,0 +1,356 @@
+From baa47fd5eba4179d4436eef2c80227c523de3183 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 16:31:22 +0000
+Subject: [PATCH 3/3] Fault 258: a cancelled order ahead gives its ingredients
+ back, or writes them off
+
+What nobody had cooked goes back to stock and out of cost of sales. What was
+cooked stays gone and moves to waste, with its reason. Cancelling after some of
+it was given up no longer fails on an invoice already refunded.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpy9n2X3nh4yycEvz4M
+---
+ .../src/modules/ordering/application/ahead.ts |  42 +++++--
+ .../modules/reservations/application/ahead.ts |   3 +-
+ .../modules/reservations/order-ahead.test.ts  | 112 +++++++++++++++++-
+ .../src/modules/stock/application/sales.ts    |  30 ++++-
+ .../web/src/shared/i18n/locales/stock/ar.json |   1 +
+ .../web/src/shared/i18n/locales/stock/en.json |   1 +
+ packages/contracts/src/ordering/events.ts     |   2 +
+ packages/contracts/src/stock/index.ts         |   1 +
+ 8 files changed, 179 insertions(+), 13 deletions(-)
+
+diff --git a/apps/api/src/modules/ordering/application/ahead.ts b/apps/api/src/modules/ordering/application/ahead.ts
+index f4282544..e644bfc3 100644
+--- a/apps/api/src/modules/ordering/application/ahead.ts
++++ b/apps/api/src/modules/ordering/application/ahead.ts
+@@ -10,10 +10,12 @@ import { checkAgainstMenu } from './guest/send.ts'
+ import { shopSettings } from './guest/shop.ts'
+ import { placeGuestOrder } from './guest-orders.ts'
+ import { ageAsked } from './id-check.ts'
+-import { releaseDueTickets, warnKitchen } from './kitchen.ts'
++import { releaseDueTickets, soldItems, warnKitchen } from './kitchen.ts'
+ import { cancelOrder } from './orders.ts'
+ import { kitchenFull } from './pace.ts'
++import { announce } from './practice.ts'
+ import { readSettings } from './settings.ts'
++import { about, tableIdsOf } from './shared.ts'
+ import { loadState, lockOrder, type OrderRow } from './state.ts'
+ import { orderView } from './view.ts'
+ 
+@@ -138,8 +140,9 @@ export async function dropAheadLines(ctx: Ctx, orderId: string, lineIds: string[
+ }
+ 
+ /**
+- * Lines of a paid order that will not be served. The money is the credit note's business; here the kitchen's screen
+- * is told. `started` says whether the kitchen already had something in front of it.
++ * Lines of a paid order that will not be served. The money is the credit note's business; here the kitchen is told and
++ * stock hears whether anybody had cooked them. What nobody started goes back to the shelf, what was started is waste.
++ * `started` says whether the kitchen already had something on its screen.
+  */
+ async function giveUpLines(
+   ctx: Ctx,
+@@ -201,15 +204,36 @@ async function giveUpLines(
+       )
+       .execute()
+   }
+-  await ctx.tx
+-    .updateTable('ordering.orderLine')
+-    .set({ cancelReason: reason, cancelledBy: ctx.actor.name })
+-    .where('id', 'in', ids)
+-    .execute()
++  const cooked = new Set(seen.filter((t) => t.state !== 'new').map((t) => t.lineId))
++  const tables = await tableIdsOf(ctx, order.id)
++  for (const line of lines) {
++    const made = cooked.has(line.id)
++    await ctx.tx
++      .updateTable('ordering.orderLine')
++      .set({ cancelReason: reason, cancelledBy: ctx.actor.name, made })
++      .where('id', '=', line.id)
++      .execute()
++    for (const item of soldItems(line)) {
++      await announce(ctx, order, 'ordering.line_voided', {
++        ...about(order, tables),
++        line: item,
++        made,
++        thrownAway: made,
++        reason,
++        // No money moves here.
++        valueFils: 0,
++        byName: ctx.actor.name,
++        mistake: false,
++        name: line.name,
++        nameAr: line.nameAr,
++        afterBill: false,
++      })
++    }
++  }
+   await ctx.audit('ordering.ahead_given_up', {
+     entity: 'order',
+     entityId: order.id,
+-    details: { number: order.number, reason, lines: lines.length },
++    details: { number: order.number, reason, lines: lines.length, cooked: cooked.size },
+   })
+   await ctx.live('ordering', { id: order.id })
+   return { started: seen.length > 0 }
+diff --git a/apps/api/src/modules/reservations/application/ahead.ts b/apps/api/src/modules/reservations/application/ahead.ts
+index daa0fbec..b21904d4 100644
+--- a/apps/api/src/modules/reservations/application/ahead.ts
++++ b/apps/api/src/modules/reservations/application/ahead.ts
+@@ -219,7 +219,8 @@ export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
+   const row = await getRow(ctx, id)
+   if (row.aheadRefund !== 'due' || !row.aheadOrderId) return
+   const order = await aheadOrder(ctx, row.aheadOrderId)
+-  if (order.invoiceId) {
++  // All of it may have been given back already, as things the venue could not serve.
++  if (order.invoiceId && (await standing(ctx, row.aheadOrderId)).totalFils > 0) {
+     await creditInvoice(ctx, order.invoiceId, {
+       refundId: row.aheadOrderId,
+       reason: 'Booking cancelled: paid ahead',
+diff --git a/apps/api/src/modules/reservations/order-ahead.test.ts b/apps/api/src/modules/reservations/order-ahead.test.ts
+index d5d15740..1658619c 100644
+--- a/apps/api/src/modules/reservations/order-ahead.test.ts
++++ b/apps/api/src/modules/reservations/order-ahead.test.ts
+@@ -6,13 +6,22 @@ import {
+   identityApi,
+   orderingApi,
+   paymentsApi,
++  purchasingApi,
+   ShopSettings,
++  stockApi,
+   taxApi,
+ } from '@mubinflow/contracts'
+ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+ import { createTestApp, type TestApp } from '../../../test/harness.ts'
+ import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+-import { giveTrn, payOnline, sentBack, tellGateway, useTestGateway } from '../../../test/payments-fixture.ts'
++import {
++  books,
++  giveTrn,
++  payOnline,
++  sentBack,
++  tellGateway,
++  useTestGateway,
++} from '../../../test/payments-fixture.ts'
+ 
+ // Ordering and paying ahead of a booking. The clock starts on Friday 1 January 2027, 12:00 in Dubai.
+ 
+@@ -376,6 +385,107 @@ describe('ordering ahead', () => {
+     }
+   })
+ 
++  /** Dough for the pizza: 200 g each, 10 kg bought. */
++  const stocked = async (v: Awaited<ReturnType<typeof venue>>) => {
++    const owner = v.company.owner
++    const [supplier, dough] = [crypto.randomUUID(), crypto.randomUUID()]
++    await owner.call(purchasingApi.saveSupplier, { params: { id: supplier }, body: { name: 'Gulf Foods' } })
++    await owner.call(stockApi.saveIngredient, {
++      params: { id: dough },
++      body: { name: 'Dough', category: 'other', baseUnit: 'g', allergens: [] } as never,
++    })
++    await owner.call(stockApi.saveRecipe, {
++      params: { kind: 'item', id: v.menu.items.margherita },
++      body: { outputQty: 1_000, lines: [{ ingredientId: dough, qty: 200_000 }] } as never,
++    })
++    await owner.call(purchasingApi.postBill, {
++      body: {
++        supplierId: supplier,
++        number: 'B1',
++        date: DAY,
++        receiveNow: true,
++        lines: [
++          {
++            account: 'stock',
++            description: 'dough',
++            ingredientId: dough,
++            qty: 10_000_000,
++            netFils: 10_000,
++            vatFils: 0,
++          },
++        ],
++      },
++    })
++    await t.drainEvents()
++    return async () => (await owner.call(stockApi.list)).find((r) => r.id === dough)?.onHandQty
++  }
++  const costs = async (v: Awaited<ReturnType<typeof venue>>) => {
++    await t.drainEvents()
++    const all = await books(v.company, DAY)
++    const sum = (like: RegExp) =>
++      Object.entries(all).reduce((total, [name, fils]) => total + (like.test(name) ? fils : 0), 0)
++    return { sales: sum(/cost of/i), waste: sum(/waste/i) }
++  }
++
++  it('puts the ingredients back when it is cancelled before anybody cooked it', async () => {
++    const v = await venue()
++    const onHand = await stocked(v)
++    await v.pay((await v.send()).payUrl)
++    await t.drainEvents()
++    expect(await onHand()).toBe(9_800_000)
++    await cancelled(v)
++    await t.drainEvents()
++    expect(await onHand()).toBe(10_000_000)
++    expect(await costs(v)).toEqual({ sales: 0, waste: 0 })
++    expect(await tickets(v)).toEqual([])
++  })
++
++  it('keeps cooked food out of stock as waste with its reason, and marks it cancelled for the kitchen', async () => {
++    const v = await venue()
++    const onHand = await stocked(v)
++    await v.pay((await v.send()).payUrl)
++    t.clock.set(START)
++    await t.app.worker.runDueSchedules()
++    const id = (await v.kitchen()).tickets[0]?.id as string
++    const bump = () =>
++      v.owner.call(orderingApi.bumpTicket, {
++        params: { id },
++        body: { from: 'new', sawAllergies: ['milk', 'gluten'] },
++      })
++    await bump()
++    await bump()
++    expect((await v.kitchen()).tickets[0]?.state).toBe('preparing')
++    await cancelled(v)
++    await t.drainEvents()
++    // What the kitchen's screen reads, now and after any reload.
++    expect((await v.kitchen()).tickets[0]?.lines.map((l) => l.cancelled)).toEqual([true])
++    expect(await onHand()).toBe(9_800_000)
++    const [entry] = (await v.owner.call(stockApi.log)).filter((e) => e.kind === 'waste')
++    expect(entry).toMatchObject({ reason: 'order_cancelled', qty: 1_000 })
++    const after = await costs(v)
++    expect(after.sales).toBe(0)
++    expect(after.waste).toBeGreaterThan(0)
++  })
++
++  it('returns only what the venue cannot serve, once', async () => {
++    const v = await venue()
++    const onHand = await stocked(v)
++    const two = { menuItemId: v.menu.items.margherita, qty: 2_000, confirmAllergy: true }
++    await v.pay((await v.send({ lines: [two] })).payUrl)
++    await t.drainEvents()
++    expect(await onHand()).toBe(9_600_000)
++    const id = (await v.booking())?.id as string
++    const line = (await v.owner.call(api.aheadOfBooking, { params: { id } })).order?.lines[0]
++    const body = { requestId: crypto.randomUUID(), lineIds: [line?.id as string] }
++    await v.owner.call(api.aheadCannotServe, { params: { id }, body })
++    await v.owner.call(api.aheadCannotServe, { params: { id }, body })
++    await t.drainEvents()
++    expect(await onHand()).toBe(10_000_000)
++    await cancelled(v)
++    await t.drainEvents()
++    expect(await onHand()).toBe(10_000_000)
++  })
++
+   it('marks food already started as cancelled on the kitchen screen, and takes away the rest', async () => {
+     const v = await venue()
+     await v.pay((await v.send()).payUrl)
+diff --git a/apps/api/src/modules/stock/application/sales.ts b/apps/api/src/modules/stock/application/sales.ts
+index c0854225..41ae44dc 100644
+--- a/apps/api/src/modules/stock/application/sales.ts
++++ b/apps/api/src/modules/stock/application/sales.ts
+@@ -13,6 +13,7 @@ import { alertDearBill } from './price-check.ts'
+ import { alertPriceRises, dishCosts } from './recipes.ts'
+ import { recostSales } from './recost.ts'
+ import { bookInUse } from './substitutes.ts'
++import { noteUsage } from './usage.ts'
+ 
+ /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
+ const partOf = (line: { part?: number | undefined }) => line.part ?? 0
+@@ -163,11 +164,12 @@ export async function onLineVoided(
+       part,
+       eventId,
+       qty,
+-      made: event.made,
++      // Thrown away, it comes back off the sale like food never made, and then leaves as waste.
++      made: event.made && !event.thrownAway,
+       applied: sale !== undefined,
+     })
+     .execute()
+-  if (!sale || event.made) return
++  if (!sale || (event.made && !event.thrownAway)) return
+   const before = earlier.reduce((s, v) => s + v.qty, 0)
+   const taken = await ctx.tx
+     .selectFrom('stock.movement')
+@@ -199,6 +201,30 @@ export async function onLineVoided(
+       businessDay: event.businessDay,
+     })
+   }
++  if (!event.thrownAway || taken.length === 0) return
++  const logId = ctx.newId()
++  const wasted = taken.map((m) => ({
++    ingredientId: m.ingredientId,
++    placeId: m.placeId,
++    batchId: m.batchId,
++    qty: -returnShare(-m.qty, sale.qty, before, qty),
++    valueMicro: -returnShare(-m.valueMicro, sale.qty, before, qty),
++    kind: 'waste' as const,
++    sourceId: logId,
++    note: event.reason,
++  }))
++  await post(ctx, wasted, event.businessDay)
++  await noteUsage(ctx, {
++    id: logId,
++    day: event.businessDay,
++    kind: 'waste',
++    menuItemId: event.line.menuItemId,
++    qty,
++    reason: 'order_cancelled',
++    note: event.reason,
++    valueMicro: wasted.reduce((sum, m) => sum - m.valueMicro, 0),
++    byName: event.byName ?? ctx.actor.name,
++  })
+ }
+ 
+ const alreadyPosted = async (ctx: Ctx, sourceId: string, kind: 'receipt' | 'return') =>
+diff --git a/apps/web/src/shared/i18n/locales/stock/ar.json b/apps/web/src/shared/i18n/locales/stock/ar.json
+index 81520415..ce2f779f 100644
+--- a/apps/web/src/shared/i18n/locales/stock/ar.json
++++ b/apps/web/src/shared/i18n/locales/stock/ar.json
+@@ -268,6 +268,7 @@
+   "reason.kitchen_mistake": "خطأ في المطبخ",
+   "reason.returned_by_guest": "أعاده الضيف",
+   "reason.recalled": "سُحبت من السوق",
++  "reason.order_cancelled": "أُلغي الطلب بعد طهوه",
+   "reason.other": "سبب آخر",
+   "transfers.title": "التحويلات",
+   "transfers.intro": "انقل المخزون بين الفروع أو اطلب من المطبخ المركزي.",
+diff --git a/apps/web/src/shared/i18n/locales/stock/en.json b/apps/web/src/shared/i18n/locales/stock/en.json
+index 5958fad2..73ff35bb 100644
+--- a/apps/web/src/shared/i18n/locales/stock/en.json
++++ b/apps/web/src/shared/i18n/locales/stock/en.json
+@@ -268,6 +268,7 @@
+   "reason.kitchen_mistake": "Kitchen mistake",
+   "reason.returned_by_guest": "Returned by guest",
+   "reason.recalled": "Recalled",
++  "reason.order_cancelled": "Order cancelled after cooking",
+   "reason.other": "Other",
+   "transfers.title": "Transfers",
+   "transfers.intro": "Move stock between branches or order from your central kitchen.",
+diff --git a/packages/contracts/src/ordering/events.ts b/packages/contracts/src/ordering/events.ts
+index 7901c55f..0435200a 100644
+--- a/packages/contracts/src/ordering/events.ts
++++ b/packages/contracts/src/ordering/events.ts
+@@ -66,6 +66,8 @@ export const orderingEvents = {
+      */
+     sentAsLineId: Id.optional(),
+     made: z.boolean(),
++    /** It was made and will not be served: its ingredients leave cost of sales and are written down as waste. */
++    thrownAway: z.boolean().optional(),
+     reason: z.string(),
+     valueFils: z.int(),
+     /** Who cancelled it, what it was called, and whether the bill had been printed by then. */
+diff --git a/packages/contracts/src/stock/index.ts b/packages/contracts/src/stock/index.ts
+index ff6a928e..4610ba54 100644
+--- a/packages/contracts/src/stock/index.ts
++++ b/packages/contracts/src/stock/index.ts
+@@ -552,6 +552,7 @@ export const WASTE_REASONS = [
+   'kitchen_mistake',
+   'returned_by_guest',
+   'recalled',
++  'order_cancelled',
+   'other',
+ ] as const
+ export const WasteReason = z.enum(WASTE_REASONS)
+-- 
+2.43.0
+

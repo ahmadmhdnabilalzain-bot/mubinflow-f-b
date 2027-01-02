@@ -1,0 +1,699 @@
+From cb382a8b6e53cc811a640bd24cf6962dc6c487fb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 16:01:30 +0000
+Subject: [PATCH 1/3] Fault 257: money for food that will not be served is sent
+ back by itself
+
+It was only written down as owed and waited under To give back. Online money
+is now sent through the payment company it came from, asked again while that
+company does not answer (where a repeated number pays once), and held for a
+person when it refuses or stays silent for a day. The guest's page shows what
+has really happened to it.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpy9n2X3nh4yycEvz4M
+---
+ .../migrations/3272_payments_send_back.sql    |   8 ++
+ .../payments/application/owed-refunds.ts      |  12 +-
+ .../modules/payments/application/refunds.ts   |   8 +-
+ .../modules/payments/application/send-back.ts | 113 ++++++++++++++++++
+ apps/api/src/modules/payments/index.ts        |   4 +
+ .../payments/infrastructure/test-gateway.ts   |  15 ++-
+ .../modules/reservations/application/ahead.ts |   4 +-
+ .../reservations/application/public.ts        |  19 ++-
+ .../modules/reservations/order-ahead.test.ts  |  68 ++++++++++-
+ apps/api/src/platform/db-types.ts             |   4 +-
+ apps/api/test/payments-fixture.ts             |  21 ++++
+ apps/web/src/pages/guest/booking/page.tsx     |  17 ++-
+ .../shared/i18n/locales/reservations/ar.json  |   7 +-
+ .../shared/i18n/locales/reservations/en.json  |   7 +-
+ e2e/venue-booking.spec.ts                     |   6 +
+ packages/contracts/src/payments/events.ts     |   2 +
+ packages/contracts/src/reservations/index.ts  |   5 +
+ 17 files changed, 302 insertions(+), 18 deletions(-)
+ create mode 100644 apps/api/migrations/3272_payments_send_back.sql
+ create mode 100644 apps/api/src/modules/payments/application/send-back.ts
+
+diff --git a/apps/api/migrations/3272_payments_send_back.sql b/apps/api/migrations/3272_payments_send_back.sql
+new file mode 100644
+index 00000000..8838f73c
+--- /dev/null
++++ b/apps/api/migrations/3272_payments_send_back.sql
+@@ -0,0 +1,8 @@
++-- Money the system sends back by itself: food paid ahead that will not be served.
++alter table payments.owed_refund add column by_itself boolean not null default false;
++
++-- The practice payment company remembers what it sent back, and can be told to lose its answer.
++alter table payments.test_session add column refunds jsonb not null default '{}';
++alter table payments.test_session drop constraint test_session_state_check;
++alter table payments.test_session add constraint test_session_state_check
++  check (state in ('pending', 'paid', 'failed', 'unreachable', 'refuses', 'drops'));
+diff --git a/apps/api/src/modules/payments/application/owed-refunds.ts b/apps/api/src/modules/payments/application/owed-refunds.ts
+index 4b46dff6..151d6d98 100644
+--- a/apps/api/src/modules/payments/application/owed-refunds.ts
++++ b/apps/api/src/modules/payments/application/owed-refunds.ts
+@@ -16,7 +16,13 @@ import { tillSettings } from './settings.ts'
+ export async function creditInvoice(
+   ctx: Ctx,
+   invoiceId: string,
+-  input: { refundId: string; lines?: Lines; reason: string },
++  input: {
++    refundId: string
++    lines?: Lines
++    reason: string
++    /** What was paid online is sent back by the system, with nobody pressing anything. */
++    byItself?: boolean
++  },
+ ): Promise<{ creditNoteId: string; number: string; owedFils: number }> {
+   const { invoice } = await getInvoice(ctx, invoiceId)
+   const tillCheck = await tillCheckOf(ctx, invoiceId)
+@@ -73,8 +79,10 @@ export async function creditInvoice(
+       reason: input.reason,
+       amountFils: owedFils,
+       at: ctx.now.toISOString(),
++      byItself: input.byItself ?? false,
+     })
+     .execute()
++  if (input.byItself && owedFils > 0) await ctx.emit('payments.send_back', { owedId: input.refundId })
+   await ctx.audit('payments.refund_owed', {
+     entity: 'invoice',
+     entityId: invoiceId,
+@@ -100,7 +108,7 @@ async function creditElsewhere(
+ }
+ 
+ /** What is left to hand over of one owed row, payment by payment, as it was set aside. */
+-async function partsToGive(ctx: Ctx, row: { id: string; paymentIds: string[]; parts: unknown }) {
++export async function partsToGive(ctx: Ctx, row: { id: string; paymentIds: string[]; parts: unknown }) {
+   const sources = await sourcesWhere(ctx, { paymentIds: row.paymentIds }, row.id)
+   const gone = await ctx.tx
+     .selectFrom('payments.refund')
+diff --git a/apps/api/src/modules/payments/application/refunds.ts b/apps/api/src/modules/payments/application/refunds.ts
+index 6c42d1bd..c878bdf2 100644
+--- a/apps/api/src/modules/payments/application/refunds.ts
++++ b/apps/api/src/modules/payments/application/refunds.ts
+@@ -167,7 +167,7 @@ interface Request {
+   cardDone: boolean
+ }
+ 
+-async function writeRefund(
++export async function writeRefund(
+   ctx: Ctx,
+   part: Part,
+   request: Request,
+@@ -254,12 +254,12 @@ async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | n
+   return code
+ }
+ 
+-const stableId = async (ctx: Ctx, ...parts: string[]) =>
++export const stableId = async (ctx: Ctx, ...parts: string[]) =>
+   (await sql<{ id: string }>`select platform.stable_id(${sql.join(parts)}) as id`.execute(ctx.tx)).rows[0]
+     ?.id as string
+ 
+ /** Asks the payment company to send money back. Null: it did not answer, or said no. */
+-async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
++export async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
+   const account = source.provider ? await accountOf(ctx, source.provider) : null
+   if (!account || !source.providerRef) {
+     throw invalid('online_payments_off', 'Online payment is not set up')
+@@ -276,7 +276,7 @@ async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils
+ }
+ 
+ /** A refund the payment company did not confirm: a person looks, and asks again or ticks it off. */
+-async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
++export async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
+   const { source, amountFils, tipFils } = part
+   await ctx.tx
+     .insertInto('payments.attempt')
+diff --git a/apps/api/src/modules/payments/application/send-back.ts b/apps/api/src/modules/payments/application/send-back.ts
+new file mode 100644
+index 00000000..f14418b4
+--- /dev/null
++++ b/apps/api/src/modules/payments/application/send-back.ts
+@@ -0,0 +1,113 @@
++import type { Ctx } from '../../../platform/context.ts'
++import { AppError } from '../../../platform/errors.ts'
++import { companyNamed } from '../infrastructure/registry.ts'
++import { lockCheckMoney } from './money.ts'
++import { outstanding } from './owed.ts'
++import { partsToGive } from './owed-refunds.ts'
++import { holdRefund, stableId, viaGateway, writeRefund } from './refunds.ts'
++
++/** How long a company that does not answer is asked again before a person is told. */
++const GIVE_UP_HOURS = 24
++
++/**
++ * Sends owed online money back through the company it came from. Safe to run again: the refund number stays the
++ * same, and a company that is not known to pay a repeated number once is asked only once.
++ */
++export async function sendBack(ctx: Ctx, owedId: string): Promise<void> {
++  const row = await ctx.tx
++    .selectFrom('payments.owedRefund')
++    .select(['checkId', 'byItself', 'at'])
++    .where('id', '=', owedId)
++    .where('branchId', '=', ctx.branch)
++    .executeTakeFirst()
++  if (!row?.byItself) return
++  await lockCheckMoney(ctx, row.checkId)
++  const [owed] = await outstanding(ctx, { id: owedId })
++  if (!owed) return
++  const tooLate = ctx.now.getTime() - Date.parse(row.at) >= GIVE_UP_HOURS * 3_600_000
++  for (const part of await partsToGive(ctx, owed)) {
++    if (part.source.method !== 'online') continue
++    const request = {
++      requestId: owedId,
++      reason: owed.reason,
++      creditNoteId: owed.creditNoteId,
++      cardDone: false,
++    }
++    const refundId = await stableId(ctx, owedId, part.source.id)
++    let answer: { ref?: string; problem?: string }
++    try {
++      answer = await viaGateway(ctx, part.source, refundId, part.amountFils)
++    } catch (error) {
++      if (!(error instanceof AppError)) throw error
++      answer = { problem: 'refund_refused' }
++    }
++    if (answer.ref !== undefined) {
++      await writeRefund(ctx, part, request, { shiftId: null, providerRef: answer.ref })
++      continue
++    }
++    const askAgain =
++      answer.problem === 'gateway_unreachable' &&
++      !tooLate &&
++      companyNamed(part.source.provider ?? '')?.can.repeatableRefunds
++    // Held, it is a payment in doubt: a person is told, and asks again or records what the company says.
++    if (!askAgain) await holdRefund(ctx, part, request, refundId, answer.problem ?? 'refund_refused')
++  }
++  await ctx.live('payments', { id: row.checkId })
++}
++
++/** Runs every minute: what has not been sent yet is asked again. */
++export async function sendBackDue(ctx: Ctx): Promise<void> {
++  const mine = await ctx.tx
++    .selectFrom('payments.owedRefund')
++    .select('id')
++    .where('branchId', '=', ctx.branch)
++    .where('byItself', '=', true)
++    .execute()
++  if (mine.length === 0) return
++  const byItself = new Set(mine.map((r) => r.id))
++  for (const owed of await outstanding(ctx)) {
++    if (byItself.has(owed.id)) await sendBack(ctx, owed.id)
++  }
++}
++
++export interface RefundState {
++  fils: number
++  /** problem: it could not be sent by itself and waits for a person. */
++  state: 'sending' | 'sent' | 'problem'
++  sentAt: string | null
++}
++
++/** Where the money of an invoice's automatic refunds really is. Null: nothing was to be sent. */
++export async function refundOfInvoice(ctx: Ctx, invoiceId: string): Promise<RefundState | null> {
++  const rows = await ctx.tx
++    .selectFrom('payments.owedRefund')
++    .select(['id', 'amountFils'])
++    .where('invoiceId', '=', invoiceId)
++    .where('byItself', '=', true)
++    .where('amountFils', '>', 0)
++    .execute()
++  if (rows.length === 0) return null
++  const ids = rows.map((r) => r.id)
++  const fils = rows.reduce((sum, r) => sum + r.amountFils, 0)
++  const sent = await ctx.tx
++    .selectFrom('payments.refund')
++    .select(['amountFils', 'at'])
++    .where('requestId', 'in', ids)
++    .execute()
++  if (sent.reduce((sum, r) => sum + r.amountFils, 0) >= fils) {
++    const last =
++      sent
++        .map((r) => new Date(r.at).toISOString())
++        .toSorted()
++        .at(-1) ?? null
++    return { fils, state: 'sent', sentAt: last }
++  }
++  const held = await ctx.tx
++    .selectFrom('payments.attempt')
++    .select('id')
++    .where('kind', '=', 'refund')
++    .where('state', '=', 'in_doubt')
++    .where('referenceId', 'in', ids)
++    .executeTakeFirst()
++  return { fils, state: held ? 'problem' : 'sending', sentAt: null }
++}
+diff --git a/apps/api/src/modules/payments/index.ts b/apps/api/src/modules/payments/index.ts
+index 6d94a5b6..cdb94689 100644
+--- a/apps/api/src/modules/payments/index.ts
++++ b/apps/api/src/modules/payments/index.ts
+@@ -7,6 +7,7 @@ import { remindDeposits } from './application/bank-deposits.ts'
+ import { checkSilentCards, terminalAnswered } from './application/card.ts'
+ import { reservedFils } from './application/money.ts'
+ import { checkBack } from './application/online.ts'
++import { sendBack, sendBackDue } from './application/send-back.ts'
+ import { newsArrived } from './application/webhooks.ts'
+ import { paymentsRoutes } from './http/routes.ts'
+ import { paymentWebhooks } from './http/webhooks.ts'
+@@ -61,6 +62,7 @@ export { guardTillMethod, takePayment } from './application/pay.ts'
+ export { lastOnlinePayment } from './application/proof.ts'
+ export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
+ export { guardReopen } from './application/reopen.ts'
++export { type RefundState, refundOfInvoice } from './application/send-back.ts'
+ export { cashRounding } from './application/settings.ts'
+ /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
+ export { guardShiftClose, useDrawer } from './application/shift.ts'
+@@ -77,6 +79,7 @@ const holdSplit = () =>
+   })
+ 
+ async function checkOnPayments(ctx: Ctx) {
++  await sendBackDue(ctx)
+   await checkSilentCards(ctx)
+   await checkBack(ctx)
+ }
+@@ -92,6 +95,7 @@ export const paymentsModule: AppModule = {
+   },
+   rawRoutes: paymentWebhooks,
+   handlers: [
++    on('payments.send_back', 'payments.send_back', (ctx, e) => sendBack(ctx, e.owedId)),
+     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
+     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
+   ],
+diff --git a/apps/api/src/modules/payments/infrastructure/test-gateway.ts b/apps/api/src/modules/payments/infrastructure/test-gateway.ts
+index a7b033d7..3ff1c7fa 100644
+--- a/apps/api/src/modules/payments/infrastructure/test-gateway.ts
++++ b/apps/api/src/modules/payments/infrastructure/test-gateway.ts
+@@ -1,3 +1,4 @@
++import { sql } from 'kysely'
+ import type { Ctx } from '../../../platform/context.ts'
+ import {
+   BadSignature,
+@@ -12,8 +13,9 @@ export const TEST_SIGNATURE_HEADER = 'x-test-signature'
+ 
+ const statusOf = (row: { state: string; amountFils: number }): GatewayStatus => {
+   if (row.state === 'unreachable') throw new GatewayUnreachable('The test gateway was told not to answer')
+-  // 'refuses' was paid, and says no when asked to give it back.
+-  const state = row.state === 'refuses' ? 'paid' : (row.state as GatewayStatus['state'])
++  // 'refuses' was paid, and says no when asked to give it back. 'drops' does it and loses the answer.
++  const paid = row.state === 'refuses' || row.state === 'drops'
++  const state = paid ? 'paid' : (row.state as GatewayStatus['state'])
+   return { state, amountFils: row.amountFils }
+ }
+ 
+@@ -64,10 +66,17 @@ export function testGateway(ctx: Ctx, payAddress: (ref: string) => string, secre
+         .execute()
+       return statusOf(await find(ref))
+     },
+-    async refund({ ref, refundId }) {
++    async refund({ ref, refundId, amountFils }) {
+       const row = await find(ref)
+       statusOf(row)
+       if (row.state === 'refuses') throw new GatewayRefused('The test gateway was told to refuse')
++      // One entry for each refund number: asked twice, it pays once.
++      await ctx.tx
++        .updateTable('payments.testSession')
++        .set({ refunds: sql`refunds || jsonb_build_object(${refundId}::text, ${amountFils}::int)` })
++        .where('id', '=', ref)
++        .execute()
++      if (row.state === 'drops') throw new GatewayUnreachable('The test gateway lost its answer')
+       return { state: 'done', ref: `test-${refundId}` }
+     },
+     readCallback({ rawBody, headers }) {
+diff --git a/apps/api/src/modules/reservations/application/ahead.ts b/apps/api/src/modules/reservations/application/ahead.ts
+index d8c79772..e275482e 100644
+--- a/apps/api/src/modules/reservations/application/ahead.ts
++++ b/apps/api/src/modules/reservations/application/ahead.ts
+@@ -223,6 +223,7 @@ export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
+     await creditInvoice(ctx, order.invoiceId, {
+       refundId: row.aheadOrderId,
+       reason: 'Booking cancelled: paid ahead',
++      byItself: true,
+     })
+   }
+   await ctx.tx
+@@ -269,6 +270,7 @@ export async function cannotServe(
+     refundId: input.requestId,
+     lines: input.lineIds.map((lineId) => ({ lineId })),
+     reason: 'The venue cannot serve it',
++    byItself: true,
+   })
+   await dropAheadLines(ctx, row.aheadOrderId, input.lineIds)
+   const left = (await standing(ctx, row.aheadOrderId)).totalFils
+@@ -286,7 +288,7 @@ export async function cannotServe(
+   })
+   await ctx.emit('reservations.changed', {
+     ...toEvent(after),
+-    message: input.message ?? 'Something you ordered cannot be served. Its money has been sent back',
++    message: input.message ?? 'Something you ordered cannot be served. Its money is being sent back to your card',
+   })
+   await ctx.live('reservations', { id })
+   return { ok: true as const }
+diff --git a/apps/api/src/modules/reservations/application/public.ts b/apps/api/src/modules/reservations/application/public.ts
+index 48b462b1..cfb62b0f 100644
+--- a/apps/api/src/modules/reservations/application/public.ts
++++ b/apps/api/src/modules/reservations/application/public.ts
+@@ -11,7 +11,14 @@ import { type PublicCtx, runAs } from '../../../platform/http.ts'
+ import { walletLinks } from '../../../platform/wallet/index.ts'
+ import { getFloorPlan, guestPictures } from '../../floor/index.ts'
+ import { getBranch, listBrands } from '../../identity/index.ts'
+-import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
++import { aheadOrder } from '../../ordering/index.ts'
++import {
++  bookingMoney,
++  checkBookingPayments,
++  payBookingDeposit,
++  refundOfInvoice,
++  takesOnline,
++} from '../../payments/index.ts'
+ import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
+ import { lateHours, type Row } from '../infrastructure/mapping.ts'
+ import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
+@@ -189,6 +196,15 @@ function cancellation(row: Row, paid: number, now: Date) {
+   return { cancelKeptFils: kept, cancelBackFils: paid - kept }
+ }
+ 
++/** What became of the money for food that will not be served. */
++async function aheadRefundState(ctx: Ctx, row: Row): Promise<GuestBooking['refund']> {
++  if (!row.aheadOrderId) return null
++  // Cancelled a moment ago: the credit note is about to be made.
++  if (row.aheadRefund === 'due') return { fils: Number(row.aheadFils), state: 'sending', sentAt: null }
++  const { invoiceId } = await aheadOrder(ctx, row.aheadOrderId)
++  return invoiceId ? refundOfInvoice(ctx, invoiceId) : null
++}
++
+ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
+   const rules = await loadRules(ctx)
+   const branch = await getBranch(ctx)
+@@ -214,6 +230,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
+       : { cancelKeptFils: 0, cancelBackFils: 0 }),
+     canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
+     aheadFils: Number(row.aheadFils),
++    refund: await aheadRefundState(ctx, row),
+     aheadBackFils: row.status === 'booked' && guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0,
+     allergies: row.allergies as GuestBooking['allergies'],
+     canMove: !feeIsDue(row, ctx.now),
+diff --git a/apps/api/src/modules/reservations/order-ahead.test.ts b/apps/api/src/modules/reservations/order-ahead.test.ts
+index 67c1ccf5..9180a6b3 100644
+--- a/apps/api/src/modules/reservations/order-ahead.test.ts
++++ b/apps/api/src/modules/reservations/order-ahead.test.ts
+@@ -5,13 +5,14 @@ import {
+   guestOrderingApi,
+   identityApi,
+   orderingApi,
++  paymentsApi,
+   ShopSettings,
+   taxApi,
+ } from '@mubinflow/contracts'
+ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+ import { createTestApp, type TestApp } from '../../../test/harness.ts'
+ import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+-import { giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
++import { giveTrn, payOnline, sentBack, tellGateway, useTestGateway } from '../../../test/payments-fixture.ts'
+ 
+ // Ordering and paying ahead of a booking. The clock starts on Friday 1 January 2027, 12:00 in Dubai.
+ 
+@@ -198,6 +199,9 @@ describe('ordering ahead', () => {
+       body: { action: 'cancel', waiveFee: true },
+     })
+     expect(await refunds(v)).toBe(total)
++    // Not only credited: the payment company has sent it, with nobody pressing anything.
++    expect(await sentBack(t, v.company.branchId)).toBe(total)
++    expect(await v.owner.call(paymentsApi.owedRefunds)).toEqual([])
+     expect((await v.booking())?.aheadFils).toBe(0)
+     // Asked again, nothing is paid twice.
+     await t.drainEvents()
+@@ -210,6 +214,7 @@ describe('ordering ahead', () => {
+     expect(mine.aheadBackFils).toBe(mine.aheadFils)
+     await soft.guest.call(api.myCancel, { params: { token: soft.token } })
+     expect(await refunds(soft)).toBe(mine.aheadFils)
++    expect(await sentBack(t, soft.company.branchId)).toBe(mine.aheadFils)
+   })
+ 
+   it('measures the refund rule from the time that was paid for, however the booking is moved', async () => {
+@@ -292,6 +297,7 @@ describe('ordering ahead', () => {
+     await v.owner.call(api.aheadCannotServe, { params: { id }, body })
+     const back = await refunds(v)
+     expect(back).toBeGreaterThan(0)
++    expect(await sentBack(t, v.company.branchId)).toBe(back)
+     expect((await v.booking())?.aheadFils).toBe((before?.totalFils ?? 0) - back)
+     const kitchen = (await v.kitchen()).tickets.flatMap((x) => x.lines.map((l) => l.name))
+     expect(kitchen).not.toContain('Margherita')
+@@ -310,6 +316,66 @@ describe('ordering ahead', () => {
+     ).rejects.toMatchObject({ status: 403 })
+   })
+ 
++  const cancelled = async (v: Awaited<ReturnType<typeof venue>>) => {
++    await v.owner.call(api.setStatus, {
++      params: { id: (await v.booking())?.id as string },
++      body: { action: 'cancel', waiveFee: true },
++    })
++    await t.drainEvents()
++  }
++  const mine = (v: Awaited<ReturnType<typeof venue>>) =>
++    v.guest.call(api.myBooking, { params: { token: v.token } })
++  const everyMinute = async (minutes: number) => {
++    t.clock.advance({ minutes })
++    await t.app.worker.runDueSchedules()
++    await t.drainEvents()
++  }
++
++  it('asks again while the payment company does not answer, and says so until it is sent', async () => {
++    const v = await venue()
++    await v.pay((await v.send()).payUrl)
++    const total = (await v.view()).order?.totalFils ?? 0
++    await tellGateway(t, v.company.branchId, 'unreachable')
++    await cancelled(v)
++    await everyMinute(2)
++    expect(await sentBack(t, v.company.branchId)).toBe(0)
++    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sending', sentAt: null })
++    await tellGateway(t, v.company.branchId, 'paid')
++    await everyMinute(2)
++    await everyMinute(2)
++    expect(await sentBack(t, v.company.branchId)).toBe(total)
++    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sent' })
++    expect((await mine(v)).refund?.sentAt).toBeTruthy()
++    expect(await v.notices()).not.toContain('payments.in_doubt')
++  })
++
++  it('pays once when the company did it and its answer was lost', async () => {
++    const v = await venue()
++    await v.pay((await v.send()).payUrl)
++    const total = (await v.view()).order?.totalFils ?? 0
++    await tellGateway(t, v.company.branchId, 'drops')
++    await cancelled(v)
++    await everyMinute(2)
++    expect((await mine(v)).refund).toMatchObject({ state: 'sending' })
++    await tellGateway(t, v.company.branchId, 'paid')
++    await everyMinute(2)
++    expect(await sentBack(t, v.company.branchId)).toBe(total)
++    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sent' })
++  })
++
++  it('tells a person when the company refuses, or stays silent for a day, and promises the guest nothing', async () => {
++    for (const state of ['refuses', 'unreachable'] as const) {
++      const v = await venue()
++      await v.pay((await v.send()).payUrl)
++      await tellGateway(t, v.company.branchId, state)
++      await cancelled(v)
++      if (state === 'unreachable') await everyMinute(25 * 60)
++      expect((await mine(v)).refund).toMatchObject({ state: 'problem', sentAt: null })
++      expect(await v.notices()).toContain('payments.in_doubt')
++      expect(await sentBack(t, v.company.branchId)).toBe(0)
++    }
++  })
++
+   it('takes alcohol ahead only with the yes, a licensed table, the age, and makes it once the ID is seen', async () => {
+     const drink = (v: Awaited<ReturnType<typeof venue>>) => ({
+       lines: [{ menuItemId: v.menu.items.mojito, qty: 1_000, confirmAllergy: true }],
+diff --git a/apps/api/src/platform/db-types.ts b/apps/api/src/platform/db-types.ts
+index 6f7696a7..16a98b3a 100644
+--- a/apps/api/src/platform/db-types.ts
++++ b/apps/api/src/platform/db-types.ts
+@@ -4393,6 +4393,7 @@ export interface PaymentsOwedRefund {
+   rowVersion: Generated<number>
+   rowNode: string | null
+   parts: DefaultedJson
++  byItself: Generated<boolean>
+ }
+ 
+ export interface PaymentsPayLink {
+@@ -4594,7 +4595,7 @@ export interface PaymentsTestSession {
+   companyId: string
+   branchId: string
+   amountFils: number
+-  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable' | 'refuses'>
++  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable' | 'refuses' | 'drops'>
+   description: string
+   language: Generated<string>
+   successUrl: string
+@@ -4603,6 +4604,7 @@ export interface PaymentsTestSession {
+   updatedAt: Generated<string>
+   rowVersion: Generated<number>
+   rowNode: string | null
++  refunds: DefaultedJson
+ }
+ 
+ export interface PaymentsValueBuyer {
+diff --git a/apps/api/test/payments-fixture.ts b/apps/api/test/payments-fixture.ts
+index 16f4b974..41892482 100644
+--- a/apps/api/test/payments-fixture.ts
++++ b/apps/api/test/payments-fixture.ts
+@@ -1,4 +1,5 @@
+ import { identityApi, ledgerApi, type OrderLineRequest, orderingApi, paymentsApi } from '@mubinflow/contracts'
++import { withSystem } from '../src/platform/db.ts'
+ import type { Client, TestApp, TestCompany } from './harness.ts'
+ import { idChecked } from './id-checked.ts'
+ 
+@@ -46,3 +47,23 @@ export async function books(company: TestCompany, date: string): Promise<Record<
+     trialBalance.filter((a) => a.debitFils !== a.creditFils).map((a) => [a.name, a.debitFils - a.creditFils]),
+   )
+ }
++
++/** What the practice payment company itself says it has sent back. */
++export async function sentBack(t: TestApp, branchId: string): Promise<number> {
++  const rows = await withSystem(t.app.services.db, (tx) =>
++    tx.selectFrom('payments.testSession').select('refunds').where('branchId', '=', branchId).execute(),
++  )
++  return rows
++    .flatMap((r) => Object.values(r.refunds as Record<string, number>))
++    .reduce((sum, fils) => sum + fils, 0)
++}
++
++/** Makes the company silent, refusing, or forgetful of its answers. */
++export const tellGateway = (
++  t: TestApp,
++  branchId: string,
++  state: 'paid' | 'unreachable' | 'refuses' | 'drops',
++) =>
++  withSystem(t.app.services.db, (tx) =>
++    tx.updateTable('payments.testSession').set({ state }).where('branchId', '=', branchId).execute(),
++  )
+diff --git a/apps/web/src/pages/guest/booking/page.tsx b/apps/web/src/pages/guest/booking/page.tsx
+index b5da73cd..f8349dc4 100644
+--- a/apps/web/src/pages/guest/booking/page.tsx
++++ b/apps/web/src/pages/guest/booking/page.tsx
+@@ -31,7 +31,14 @@ import {
+ export default function MyBookingPage() {
+   const t = useT('reservations')
+   const { token = '' } = useParams()
+-  const booking = useApi(reservationsApi.myBooking, { params: { token } })
++  // Money on its way is watched until the payment company has it.
++  const [sending, setSending] = useState(false)
++  const booking = useApi(reservationsApi.myBooking, {
++    params: { token },
++    ...(sending ? { every: 15_000 } : {}),
++  })
++  const onTheWay = booking.data?.refund?.state === 'sending'
++  if (onTheWay !== sending) setSending(onTheWay)
+   return (
+     <GuestShell>
+       <h1 className="mb-4 text-2xl font-semibold">{t('guest.yours')}</h1>
+@@ -132,6 +139,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
+             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
+           </p>
+         )}
++        {booking.refund && (
++          <p role="status" className="rounded-card border border-line bg-surface p-3" data-testid="refund">
++            {t(`refund.${booking.refund.state}`, {
++              amount: format.money(booking.refund.fils),
++              date: booking.refund.sentAt ? format.date(booking.refund.sentAt) : '',
++            })}
++          </p>
++        )}
+         {(booking.depositFils > 0 || booking.depositPaidFils > 0) && (
+           <p className="font-medium" data-testid="deposit">
+             {booking.depositPaidFils >= booking.depositFils
+diff --git a/apps/web/src/shared/i18n/locales/reservations/ar.json b/apps/web/src/shared/i18n/locales/reservations/ar.json
+index 52dd49ce..94c073f0 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/ar.json
++++ b/apps/web/src/shared/i18n/locales/reservations/ar.json
+@@ -487,7 +487,7 @@
+   "ahead.id_at_table": "أحضر هويتك، فسيطّلع عليها الموظف على الطاولة قبل التقديم.",
+   "ahead.cancel_back": "يُعاد إليك ما دفعته للطعام والمشروبات: {amount}.",
+   "ahead.cancel_kept": "ما دفعته للطعام والمشروبات لا يُسترد: {amount}.",
+-  "ahead.cancel_choice": "دُفع مقدمًا {amount}. إن كان المكان هو من يلغي فاختر «بسببنا أو معذور» ليُرد المبلغ كله. وإن كان الضيف هو من يلغي فتُطبق قاعدة الاسترداد.",
++  "ahead.cancel_choice": "دُفع مبلغ {amount} مسبقًا. إذا كان المطعم هو من يلغي، اختر \"من طرفنا أو معذور\": يُعاد المبلغ إلى البطاقة عبر شركة الدفع. وإذا كان الضيف هو من يلغي، تُطبَّق قاعدة الاسترداد.",
+   "ahead.id_needed": "مشروبات كحولية أو شيشة مدفوعة وتنتظر. اطّلع على هوية الضيف أولًا.",
+   "ahead.document": "الوثيقة التي اطّلعت عليها",
+   "ahead.document.emirates_id": "الهوية الإماراتية",
+@@ -505,5 +505,8 @@
+   "errors.id_check": "تحقق من الهوية أولًا.",
+   "errors.nothing_held": "لا يوجد ما ينتظر.",
+   "errors.nothing_to_pay": "لا يوجد ما يُدفع.",
+-  "audit.raise_lapsed": "ألغى تعديلاً غير مدفوع على الحجز"
++  "audit.raise_lapsed": "ألغى تعديلاً غير مدفوع على الحجز",
++  "refund.sending": "مبلغ {amount} في طريقه إليك.",
++  "refund.sent": "أُعيد مبلغ {amount} بتاريخ {date}. قد يستغرق ظهوره في حسابك البنكي أيامًا.",
++  "refund.problem": "تعذّرت إعادة مبلغ {amount} تلقائيًا. أُبلغ المطعم وسيتولى الأمر."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/reservations/en.json b/apps/web/src/shared/i18n/locales/reservations/en.json
+index c8da5cc1..3c54cdfb 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/en.json
++++ b/apps/web/src/shared/i18n/locales/reservations/en.json
+@@ -457,7 +457,7 @@
+   "ahead.id_at_table": "Bring your ID. It is seen at your table before this is served.",
+   "ahead.cancel_back": "The {amount} you paid for food and drinks is sent back to you.",
+   "ahead.cancel_kept": "The {amount} you paid for food and drinks is not refunded.",
+-  "ahead.cancel_choice": "{amount} was paid ahead. If the venue is cancelling, choose \"Our doing or excused\": it is all sent back. If the guest is cancelling, their refund rule applies.",
++  "ahead.cancel_choice": "{amount} was paid ahead. If the venue is cancelling, choose \"Our doing or excused\": it is sent back to the card through the payment company. If the guest is cancelling, their refund rule applies.",
+   "ahead.id_needed": "Alcohol or shisha is paid and waiting. See the guest's ID first.",
+   "ahead.document": "Document seen",
+   "ahead.document.emirates_id": "Emirates ID",
+@@ -475,5 +475,8 @@
+   "errors.id_check": "Check the ID first.",
+   "errors.nothing_held": "Nothing is being held.",
+   "errors.nothing_to_pay": "There is nothing to pay.",
+-  "audit.raise_lapsed": "let an unpaid change to a booking lapse"
++  "audit.raise_lapsed": "let an unpaid change to a booking lapse",
++  "refund.sending": "{amount} is on its way back to you.",
++  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
++  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it."
+ }
+diff --git a/e2e/venue-booking.spec.ts b/e2e/venue-booking.spec.ts
+index 956618e8..422e0a58 100644
+--- a/e2e/venue-booking.spec.ts
++++ b/e2e/venue-booking.spec.ts
+@@ -353,5 +353,11 @@ test('the host sends back what cannot be served, and the guest is told', async (
+ 
+   await guest.reload()
+   await expect(guest.getByText('No more dough tonight')).toBeVisible()
++  // What the payment company has done, not a promise.
++  await expect(guest.getByTestId('refund')).toContainText('was sent back on', { timeout: 30_000 })
++  await expectGoodPage(guest)
++  await guest.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
++  await guest.reload()
++  await expect(guest.getByTestId('refund')).toContainText('أُعيد مبلغ')
+   await guest.close()
+ })
+diff --git a/packages/contracts/src/payments/events.ts b/packages/contracts/src/payments/events.ts
+index 90d75c55..2e9a8b62 100644
+--- a/packages/contracts/src/payments/events.ts
++++ b/packages/contracts/src/payments/events.ts
+@@ -27,6 +27,8 @@ export const paymentsEvents = {
+     tipOf: Id.optional(),
+     invoiceId: Id.optional(),
+   }),
++  /** Owed money is to be sent back by itself. */
++  'payments.send_back': z.object({ owedId: Id }),
+   'payments.refunded': Payment.extend({
+     refundId: Id,
+     reason: z.string(),
+diff --git a/packages/contracts/src/reservations/index.ts b/packages/contracts/src/reservations/index.ts
+index e36075fe..0b53b958 100644
+--- a/packages/contracts/src/reservations/index.ts
++++ b/packages/contracts/src/reservations/index.ts
+@@ -438,6 +438,11 @@ export type GuestPicture = z.infer<typeof GuestPicture>
+ 
+ /** What a guest sees of their own booking, through their private link. */
+ export const GuestBooking = z.object({
++  /** Money for food paid ahead that is going back, as the payment company has it. */
++  refund: z
++    .object({ fils: z.int(), state: z.enum(['sending', 'sent', 'problem']), sentAt: IsoDateTime.nullable() })
++    .nullable()
++    .default(null),
+   branchId: Id,
+   at: IsoDateTime,
+   partySize: z.int(),
+-- 
+2.43.0
+
