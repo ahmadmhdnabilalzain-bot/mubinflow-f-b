@@ -88,6 +88,7 @@
   "col.service": "Service charge",
   "col.fee": "Municipality fee",
   "col.vat": "VAT",
+  "col.rounding": "Cash rounding",
   "col.total": "Total",
   "col.average": "Average bill",
   "col.discount": "Discount",

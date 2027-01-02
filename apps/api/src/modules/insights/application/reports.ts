@@ -48,12 +48,13 @@ function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
       service: string
       fee: string
       vat: string
+      rounding: string
       total: string
       discount: string
     }>`
     select g.key, count(*) filter (where g.is_bill) as bills, coalesce(sum(g.covers), 0) as covers,
       sum(g.net) as net, sum(g.service) as service, sum(g.fee) as fee, sum(g.vat) as vat, sum(g.total) as total,
-      sum(g.discount) as discount
+      sum(g.discount) as discount, sum(g.rounding) as rounding
     from (
       select ${key}::text as key, s.doc = 'invoice' and s.replaces_invoice_id is null as is_bill,
         -- A split table pays in several bills that each name all its guests: count them once.
@@ -61,7 +62,7 @@ function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
           and s.id = first_value(s.id) over (partition by coalesce(s.order_id, s.id) order by s.replaces_invoice_id nulls first, s.issued_at, s.id)
           then s.covers end as covers,
         s.net_fils as net, s.service_charge_fils as service, s.municipality_fee_fils as fee, s.vat_fils as vat,
-        s.total_fils as total, s.discount_fils as discount
+        s.total_fils as total, s.discount_fils as discount, s.rounding_fils as rounding
       from insights.sale s where ${within(scope, 's')}
     ) g group by g.key order by g.key`,
   )
@@ -74,6 +75,8 @@ const MONEY_COLUMNS = columns([
   ['service', 'money'],
   ['fee', 'money'],
   ['vat', 'money'],
+  // What paying in coins added or took off. Without it the columns before do not reach the total.
+  ['rounding', 'money'],
   ['total', 'money'],
   ['average', 'money'],
 ])
@@ -85,6 +88,7 @@ const moneyValues = (r: Awaited<ReturnType<typeof salesBy>>[number]) => [
   Number(r.service),
   Number(r.fee),
   Number(r.vat),
+  Number(r.rounding),
   Number(r.total),
   ratio(Number(r.net), Number(r.bills)),
 ]
@@ -92,7 +96,7 @@ const moneyValues = (r: Awaited<ReturnType<typeof salesBy>>[number]) => [
 /** The totals of a report whose last column is the average bill. */
 function moneyTotals(rows: Draft[]) {
   const totals = sumColumns(MONEY_COLUMNS, rows)
-  totals[7] = ratio(totals[2] as number, totals[0] as number)
+  totals[8] = ratio(totals[2] as number, totals[0] as number)
   return totals
 }
 
