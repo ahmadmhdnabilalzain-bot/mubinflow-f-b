@@ -105,6 +105,13 @@ export async function pairDevice(ctx: PublicCtx, code: string) {
 /** People with a PIN who may work in this device's branch. */
 export async function deviceStaff(ctx: Ctx) {
   const branchId = ctx.actor.homeBranchId
+  // A bridge or a guest display is not a place to sign in: its token must not open a list of people to guess at.
+  const device = await ctx.tx
+    .selectFrom('identity.device')
+    .select('kind')
+    .where('id', '=', ctx.actor.deviceId)
+    .executeTakeFirst()
+  if (device?.kind === 'bridge' || device?.kind === 'customer_display') return []
   return ctx.tx
     .selectFrom('identity.appUser as u')
     .select(['u.id', 'u.name', 'u.nameAr'])

@@ -90,6 +90,12 @@ export function saleLine(line: LineRow, share: Share): SaleLine {
   }
 }
 
+/** Checks worth showing: those with something on them, or the only one there is. */
+export function visibleChecksOf(state: OrderState): OrderState['checks'] {
+  const full = state.checks.filter((c) => c.shares.length > 0 || c.paidFils > 0 || c.row.status === 'paid')
+  return full.length > 0 ? full : state.checks.slice(0, 1)
+}
+
 /** Locks the order until the transaction ends, so two phones change one bill one after the other. */
 export async function lockOrder(ctx: Ctx, orderId: string): Promise<OrderRow> {
   const order = await ctx.tx

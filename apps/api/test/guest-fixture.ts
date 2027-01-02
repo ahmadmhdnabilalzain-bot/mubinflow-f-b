@@ -46,3 +46,6 @@ export async function kioskVisitor(t: TestApp, company: TestCompany) {
   const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
   return start(t, '/api/guest/kiosk', undefined, { 'x-device-token': deviceToken })
 }
+
+/** A caller who opened the link to their bill. */
+export const openBill = (t: TestApp, token: string) => start(t, `/api/guest/bill/${token}/open`)

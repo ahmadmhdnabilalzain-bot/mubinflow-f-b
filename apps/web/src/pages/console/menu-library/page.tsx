@@ -14,6 +14,7 @@ import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useMenuOptions } from '@/features/catalog/options'
 import { DishSearch } from '@/features/library/dish-search'
+import { type GroupAnswer, GroupChoices, toGroupChoices } from '@/features/library/groups'
 import { type Answer, firstAnswer, IngredientQuestions, toChoices } from '@/features/library/ingredients'
 import { LibraryPicture } from '@/features/library/picture'
 import { useAction, useApi } from '@/shared/api'
@@ -154,6 +155,8 @@ function Review({
   const [confirmed, setConfirmed] = useState(false)
   const [recipes, setRecipes] = useState(plan.canAddRecipes)
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
+  const [options, setOptions] = useState(plan.groups.length > 0)
+  const [groupAnswers, setGroupAnswers] = useState<Record<string, GroupAnswer>>({})
   const add = useAction(libraryApi.add, {
     refreshes: [catalogApi.listItems, catalogApi.listMenus, catalogApi.getMenu, stockApi.list],
     onDone: (result) => onDone(result, menu ? menuId : ''),
@@ -180,6 +183,8 @@ function Review({
         sectionId: menu && sectionId ? sectionId : null,
         confirmed,
         recipes,
+        options,
+        groups: toGroupChoices(plan.groups, groupAnswers),
         ingredients: recipes ? toChoices(plan.ingredients, answers, plan.canCreateIngredients) : [],
         dishes: dishes.map((d) => ({
           key: d.key,
@@ -281,6 +286,28 @@ function Review({
           </ul>
         </div>
       </Card>
+
+      {plan.groups.length > 0 && (
+        <Card title={t('groups.title')}>
+          <div className="grid gap-4">
+            <Toggle
+              label={t('groups.add')}
+              hint={t('groups.add_hint')}
+              checked={options}
+              onChange={setOptions}
+            />
+            {options && (
+              <GroupChoices
+                groups={plan.groups}
+                dishes={dishes}
+                answers={groupAnswers}
+                priced={priced}
+                onChange={(key, answer) => setGroupAnswers((all) => ({ ...all, [key]: answer }))}
+              />
+            )}
+          </div>
+        </Card>
+      )}
 
       {plan.canAddRecipes && (
         <Card title={t('ingredients.title')}>

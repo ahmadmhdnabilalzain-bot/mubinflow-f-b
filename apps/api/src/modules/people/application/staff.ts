@@ -338,7 +338,7 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
   const emiratis = staff.filter((s) => s.nationality === 'uae').length
   const rules = emiratiRules(today)
   // Nationality is not copied to venue servers, so the target is judged in the cloud only.
-  const rule = (await followsCloud(ctx.services))
+  const rule = (await followsCloud(ctx.services, ctx.tx))
     ? 'none'
     : staff.length >= rules.largeFrom
       ? 'large'

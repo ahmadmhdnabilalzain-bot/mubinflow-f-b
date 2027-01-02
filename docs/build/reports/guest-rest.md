@@ -63,3 +63,52 @@ Pictures of the kiosk, pay sheet, receipt, calls banner, shop and table cards we
 - An unpaid order can no longer be split, merged or have lines moved.
 - `docs/CHECKLIST.md` (7.7.1, 7.7.3, 7.7.6) is out of date after this merge.
 - Audit A1 (a pre-order more than 18 hours ahead vanishes from the kitchen screen) also affects the online shop. I left it, as kitchen faults are with `claude/ordering-faults`.
+
+# Second round, on claude/stage-3
+
+Asked for by the lead: seven items. Six are done; **receipt by email is not**.
+
+## What a user can now do
+
+- Take a phone order beside the menu: pick-up or delivery, the area and its fee, past addresses, the promised time, the usual, and a pay link by message. With "cook only once paid" nothing is made before the money. The caller pays at `/bill/<link>`, also where the branch has its own server.
+- A guest who writes "order" on WhatsApp gets a shop link that knows them; "the same again" reads the last order back and places it on a yes. Anything about allergies goes to staff.
+- Delivery areas by distance from the branch or drawn around it, checked against the position the guest's phone gives. Named areas stay.
+- A restaurant's own web address for shop and booking page, working once it is proved theirs and points here. The bundled web server then fetches the certificate.
+- One rating per visit; the kiosk says before ordering that payment is at the counter.
+- The rows of 7.7 and 7.8 in `docs/CHECKLIST.md` are current (two more are done).
+
+## Proof
+
+Checks on commit `5540317`:
+
+```
+pnpm lint        Checked 1181 files in 600ms. No fixes applied.
+pnpm typecheck   passed
+pnpm db:types    no diff
+vitest run       Test Files  116 passed (116)
+                      Tests  1039 passed (1039)
+pnpm build       ✓ built in 756ms
+pnpm e2e         99 passed (6.3m)
+deploy/test.sh   All good   (on an image built after the .dockerignore fix below)
+```
+
+GitHub CI has not run on this branch.
+
+## Not done
+
+- **Receipt by email.** The shared sender (`platform/mail`) is on `claude/insights` only. I merged that branch, and one test failed: the security test that lists columns holding secrets does not list `purchasing.order_send.link_key`. Saying whether that column may stay as it is belongs to purchasing and security, so I undid the merge. `claude/stage-4` at `cf3a721` fails the same test. Once the column is settled and the sender is on an integration branch, this is a small job.
+- Never tried against a real service: Meta (WhatsApp ordering), SMS, payment companies, a real domain and certificate. No map company: the owner draws on a plain grid and no address is looked up.
+- Links the system sends (receipts, bills) use the system's address, not the restaurant's own.
+- A branch with its own server answers "the same again" with the shop link only.
+- The WhatsApp template `payment_link` needs Meta's approval, as `receipt` does.
+
+## Changes outside ordering
+
+- `core`: `geo.ts` (`distanceKm`, `toKm`, `fromKm`, `covers`, `areaAt`, `hasShape`).
+- `inbox`: `sendGuestLink` replaces `sendReceiptLink`, `canMessageGuests(ctx, kind)`, text `payment_link`, setting `chatOrdering`, `application/order-chat.ts`.
+- `payments`: `onlinePayment` also answers `checkId`.
+- `app.ts`: a restaurant's own address sends `/`, `/menu` and `/book` to its pages.
+- `deploy`: `Caddyfile` (certificates on demand), `compose.yaml` mounts it, `test.sh` copies it.
+- `.dockerignore`: lets in `apps/bridge/package.json`. **Without it the product image does not build on `claude/stage-3`, and `claude/stage-4` has the same line missing.**
+- Ordering exports for inbox: `shopLink`, `lastOrder`, `previewOrder`, `orderAgain`, `setGuestLinkSender`; also `setMapService`, `setDomainProbe`, `ownAddressPage`.
+- Migration 2156. No new dependencies. No event shape changed.

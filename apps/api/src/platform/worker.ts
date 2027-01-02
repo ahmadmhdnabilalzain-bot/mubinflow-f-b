@@ -9,6 +9,8 @@ import { followsCloud, isInCharge } from './responsibility.ts'
 import type { Services } from './services.ts'
 
 const MAX_ATTEMPTS = 12
+/** Deliveries running side by side. Each takes one database connection while it works. */
+const DELIVERIES_AT_ONCE = 3
 
 /** Delivers events to handlers and runs scheduled jobs. Safe to run on several servers at once. */
 export class Worker {
@@ -16,7 +18,7 @@ export class Worker {
   readonly #handlers: Map<string, EventHandler>
   readonly #schedules: Schedule[]
   #running = false
-  #wake: (() => void) | null = null
+  readonly #sleepers = new Set<() => void>()
   #loops: Promise<void>[] = []
   #unsubscribe: (() => void) | null = null
 
@@ -31,28 +33,35 @@ export class Worker {
 
   start(): void {
     this.#running = true
-    this.#unsubscribe = this.#services.live.onEvents(() => this.#wake?.())
-    this.#loops = [this.#eventLoop(), this.#scheduleLoop()]
+    this.#unsubscribe = this.#services.live.onEvents(() => this.#wake())
+    this.#loops = [
+      ...Array.from({ length: DELIVERIES_AT_ONCE }, () => this.#eventLoop()),
+      this.#scheduleLoop(),
+    ]
   }
 
   async stop(): Promise<void> {
     this.#running = false
     this.#unsubscribe?.()
-    this.#wake?.()
+    this.#wake()
     await Promise.all(this.#loops)
   }
 
+  /** One delivery after the other, each loop for itself: a slow handler holds up nobody else's. */
   async #eventLoop(): Promise<void> {
     while (this.#running) {
       try {
-        const results = await Promise.all([this.deliverNext(), this.deliverNext(), this.deliverNext()])
-        if (results.some((r) => r !== 'idle')) continue
+        if ((await this.deliverNext()) !== 'idle') continue
       } catch (error) {
         this.#services.log.error({ err: error }, 'Event delivery stopped for a moment')
       }
       if (!this.#running) return
       await this.#sleep(2_000)
     }
+  }
+
+  #wake(): void {
+    for (const wake of this.#sleepers) wake()
   }
 
   async #scheduleLoop(): Promise<void> {
@@ -72,11 +81,13 @@ export class Worker {
 
   #sleep(ms: number): Promise<void> {
     return new Promise((resolve) => {
-      const timer = setTimeout(resolve, ms)
-      this.#wake = () => {
+      const done = () => {
         clearTimeout(timer)
+        this.#sleepers.delete(done)
         resolve()
       }
+      const timer = setTimeout(done, ms)
+      this.#sleepers.add(done)
     })
   }
 
@@ -101,7 +112,8 @@ export class Worker {
           ])
           .where('d.status', '=', 'pending')
           .where('d.nextAttemptAt', '<=', now.toISOString())
-          .orderBy('e.id')
+          // The same order as by the event's id, and the one the index has.
+          .orderBy('d.eventId')
           .limit(1)
           .forUpdate('d')
           .skipLocked()

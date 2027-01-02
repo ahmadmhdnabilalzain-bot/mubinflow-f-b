@@ -40,6 +40,7 @@ export function BookingDialog({
   const [problem, setProblem] = useState<string>()
   const done = (r: Reservation) => {
     toast('done', t('booked_toast', { name: r.name }))
+    if (r.blocked) toast('error', t('blocked_note'))
     onClose(r)
   }
   const refreshes = [reservationsApi.day, reservationsApi.availability]

@@ -1,9 +1,9 @@
-/** One value as a spreadsheet cell. Text that a spreadsheet would run as a formula is kept as text. */
+import { csvCell } from '@mubinflow/core'
+
+/** One value as a spreadsheet cell. */
 export function cell(value: unknown): string {
   if (value === null || value === undefined) return ''
-  let text = typeof value === 'object' ? JSON.stringify(value) : String(value)
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`
-  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+  return csvCell(typeof value === 'object' ? JSON.stringify(value) : value)
 }
 
 /** With a byte order mark, so that Excel reads Arabic correctly. */

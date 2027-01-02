@@ -2,20 +2,22 @@
 
 ## 1. Branch and last commit
 
-`claude/dishes`. Code and tests end at `93e33ec`; this report is the commit after it. `claude/stage-2` up to `01e52dd` is merged in. Not merged to `main`: that is the lead's step.
+`claude/dishes`, with `claude/stage-4` up to `cf3a721` merged in. The final commit will be named here once the checks have finished. Not merged to `main`: that is the lead's step.
 
 ## 2. What a user can now do
 
-- Open **Menu, Dish library**, search 480 dishes and drinks in English or Arabic (spelling mistakes are forgiven) or browse by course.
-- Choose several, set prices (one by one, or one price for the rest), pick the menu and section, and add them all.
-- Get both names, a description, allergens, diets, pork and alcohol marks, calories, prep time, a picture and a starter recipe.
-- Check and correct allergens and calories before adding, and tick that they were checked. Without the tick the items cannot be published, and a published menu refuses them.
-- Have recipes join their own ingredients by name, be asked where it is unsure, and get the missing ones made.
-- Fill a single item from the library in the item editor ("Pick from the dish library").
+- Open **Menu, Dish library**, search 511 dishes and drinks in English or Arabic (spelling mistakes are forgiven) or browse by course, choose several, set prices and add them all.
+- Get both names, a description, allergens, diets, pork and alcohol marks, calories, prep time, a drawing and a starter recipe, joined to their own ingredients.
+- Check and correct allergens and calories. Without the tick the items cannot be published.
+- Get the sizes, milk, extras, spice level, doneness and "without" that venues offer, in both languages and each with its recipe; leave any out, change the prices.
+- Add coffee, tea, juice, mocktails, soft drinks and shisha flavours. Beer, wine, spirits, cocktails and shisha appear only with a licensed branch and are sold only there.
+- See a photo, once one is fetched, replace the drawing by itself overnight, with the credit on guest screens when the licence asks for it. Delivery apps get no drawing.
+- Take a photo with the phone in the item page, cropped and brightened; or add many at once, matched to dishes by file name.
+- Fill a single item from the library in the item editor.
 
 ## 3. Proof
 
-Run on `93e33ec`.
+**The final run is not finished.** The output below is the earlier one, on `93e33ec`, before the follow-up work.
 
 ```
 $ pnpm lint
@@ -45,44 +47,33 @@ The library pages were looked at with the demo restaurant, in English and Arabic
 
 | Item | Why |
 | --- | --- |
-| Real photos. Every dish has a drawing of its course | The picture hosts are not reachable from the build machine |
-| `scripts/library-pictures.ts` was never run against the real service | Same. It is tested with canned answers only |
-| Photos fetched later do not replace drawings on items added before | Not built |
-| Credit line for CC BY photos on guest screens and printed menus | Other modules' screens. The script takes only CC0 and public domain unless `--allow-by` |
+| Real photos: every dish has a drawing | The picture hosts are not reachable from the build machine |
+| `scripts/library-pictures.ts` never ran against the real service | Same. Tested with canned answers only |
+| One database security test fails: `purchasing.order_send.link_key` is not in its list of allowed plain secrets | Not this package. It fails the same way on `claude/stage-4` without my work, so the owner of purchasing has to decide; I did not change the test |
+| The phone camera was only emulated | No device here |
 | Recipes, calories and Arabic wording not checked by a chef, dietitian or native proof-reader | Written as typical figures. The screen says to check them |
-| Library dishes come without sizes, extras or "no onion" | Not asked for |
-| The item editor's picker fills the item but adds no recipe | Recipes are added from the library page |
-| Calories have no confirmation flag of their own | They share "checked" with allergens; the hint on the item page now says so |
+| A branch licensed after a dish was added stays off that item until turned on | The item keeps the branch list it was made with |
+| A group the venue already had is not given option recipes | The venue's own group is never rewritten |
+| The item editor's picker adds no recipe and no options | Both are added from the library page |
+| One square crop, not one per delivery app | Screens crop the square further |
+| Calories have no confirmation flag of their own, and do not follow a changed recipe | They share "checked" with allergens |
+| No photos on the printed menu, so no credit there | The printed menu shows none |
 
-`demo.test.ts` takes about 70 s on this machine, over the one minute asked for. It took 71.6 s without my change and 70.5 s with it.
+`demo.test.ts` takes over the one minute asked for on this machine; it did before my change too.
 
-## 5. Changes outside the module
+## 5. Decisions made without asking
 
-New: `packages/dish-library` (a workspace package, no outside dependency), `apps/api/src/modules/library`, `contracts/src/library`, migration `2600_library_pictures.sql`, `pages/console/menu-library`, `features/library`, `scripts/library-pictures.ts`.
+- A menu belongs to the brand, so adding dishes and bulk photos needs the permission in every branch, as the catalogue does. This was a gap in the first version.
+- Suggested option prices are only suggestions; tap water is free of the store room; a dim photo is brightened, and the one as taken is kept.
+- Nothing with a licence that needs a credit goes to a delivery app, because the app cannot show it.
 
-Exports added for the library to use:
+## 6. Changes outside the module
 
-```ts
-// catalog/index.ts
-addLibraryItem(ctx, libraryKey: string, values: ItemValues, place: LibraryPlace | null): Promise<string>
-libraryItems(ctx, brandId: string): Promise<Map<string /* library key */, string /* item id */>>
-lockMenus(ctx)
-// LibraryPlace = { menuId, sectionId } | { menuId, name, nameAr }
-// stock/index.ts
-saveIngredient(ctx, id: string, input: IngredientInput): Promise<Ingredient>
-saveRecipe(ctx, kind: RecipeKind, id: string, input): Promise<RecipeDetail>
-```
+New: `packages/dish-library`, `apps/api/src/modules/library`, `contracts/src/library`, migrations `2600` and `2601`, pages `menu-library` and `menu-photos`, `features/library`, `scripts/library-pictures.ts`.
 
-Changed in other places:
+Changed elsewhere: catalog (`addLibraryItem`, `libraryItems`, `lockMenus`, `listGroups`, `saveGroup`, `assertMenuChangeAllowed`, `drawnItems`, `setItemPicture` exported; `MenuPicture.drawing`; `creditToShow`; the picture field takes a photo), stock (`saveIngredient`, `saveRecipe` exported), channels (no drawings or credit photos to apps, new problem `picture_needs_credit`), guest ordering (`pictureCredit` on items, shown to guests), `docs/CHECKLIST.md` (my rows), demo, `deploy/Dockerfile`, package config.
 
-- Catalog: `MenuPicture` has a new field `drawing`; `sectionFor` in `import.ts` is exported.
-- Catalog screens: `PictureField` takes `onLibrary`; the item, item list and menu builder pages lead to the library; four texts (the confirmation hint now mentions calories).
-- Demo: four library dishes (`demo/library.ts`).
-- Config: `typecheck` script, `apps/api/package.json`, `pnpm-lock.yaml`, one `COPY` line in `deploy/Dockerfile`, `modules.ts`, contracts `index.ts`.
-- Docs: `docs/modules/library.md`, one line in `catalog.md`.
+## 7. For the lead
 
-## 6. For the lead and other modules
-
-- **Delivery apps (channels):** do not send pictures where `menuPictures` says `drawing: true`.
-- **Photos:** allow `api.openverse.org` and the hosts its results point to (often `live.staticflickr.com` and `upload.wikimedia.org`), run the script, and look at every picture before committing it.
-- **Before using CC BY photos:** someone has to show the credit on guest screens and printed menus.
+- Fix or list `purchasing.order_send.link_key` before this goes to `main`: CI will fail on it.
+- Allow `api.openverse.org` and the hosts its results point to (often `live.staticflickr.com` and `upload.wikimedia.org`), run the script, and look at every picture before committing it.

@@ -1,9 +1,8 @@
 import { featureOfApi } from '@mubinflow/contracts'
-import { withCompany } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import type { EntitlementGate, NewOrderGate, Services } from '../../../platform/services.ts'
 import { mayOpenOrders, refusalFor } from '../domain/account.ts'
-import { accountOf } from './account.ts'
+import { accountIn, accountOf } from './account.ts'
 
 const SENTENCES = {
   not_in_plan: 'Your plan does not include this',
@@ -29,12 +28,14 @@ export function entitlementGate(services: Services): EntitlementGate {
 
 /** New orders stop on a stopped or paused account, and in a branch that was closed. */
 export function newOrderGate(services: Services): NewOrderGate {
-  return async ({ companyId, branchId, closingHour }) => {
-    const account = await accountOf(services, companyId, closingHour)
+  return async ({ tx, branchId, closingHour }) => {
+    const account = await accountIn(tx, services, services.clock.now(), closingHour)
     if (!account) return
-    const branch = await withCompany(services.db, companyId, (tx) =>
-      tx.selectFrom('identity.branch').select('status').where('id', '=', branchId).executeTakeFirst(),
-    )
+    const branch = await tx
+      .selectFrom('identity.branch')
+      .select('status')
+      .where('id', '=', branchId)
+      .executeTakeFirst()
     if (!mayOpenOrders(account.level) || branch?.status === 'closed') {
       throw new AppError(403, 'selling_stopped', SENTENCES.selling_stopped)
     }
