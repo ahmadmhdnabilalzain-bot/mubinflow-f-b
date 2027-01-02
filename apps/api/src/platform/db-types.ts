@@ -262,11 +262,12 @@ export interface CatalogPriceChange {
   newFils: number
   at: string
   byName: string
-  source: 'edit' | 'bulk' | 'import'
+  source: 'edit' | 'bulk' | 'import' | 'offer' | 'planned'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: NullableJson
 }
 
 export interface CatalogPriceRule {
@@ -1466,6 +1467,38 @@ export interface FloorSectionAssignment {
   rowNode: string | null
 }
 
+export interface GuestaccountCode {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  phoneSealed: string
+  language: 'en' | 'ar'
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestaccountSession {
+  id: string
+  companyId: string
+  guestId: string
+  phoneHash: string
+  phoneSealed: string
+  secretHash: string
+  createdAt: string
+  expiresAt: string
+  revokedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsAppSubscription {
   id: string
   companyId: string
@@ -1585,6 +1618,15 @@ export interface GuestsFeedback {
   rowNode: string | null
   offerFils: number | null
   offerAccountId: string | null
+  externalId: string | null
+  authorName: string | null
+  replyDraft: string | null
+  replyText: string | null
+  replyBy: string | null
+  replyApprovedAt: string | null
+  replySentAt: string | null
+  replyProblem: string | null
+  replyAttempts: Generated<number>
 }
 
 export interface GuestsForgotten {
@@ -1807,6 +1849,22 @@ export interface GuestsRedemption {
   rowNode: string | null
 }
 
+export interface GuestsReviewAccount {
+  id: string
+  companyId: string
+  outletBranchId: string
+  provider: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  fetchedAt: string | null
+  problem: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsReward {
   id: string
   companyId: string
@@ -1867,6 +1925,18 @@ export interface GuestsSubscription {
   periodStart: string
   periodEnd: string
   daysLeft: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSubscriptionPause {
+  id: string
+  companyId: string
+  subscriptionId: string
+  pausedOn: string
+  resumedOn: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2176,6 +2246,34 @@ export interface InboxAccount {
   secretKeys: Generated<string[]>
 }
 
+export interface InboxAssistant {
+  id: string
+  companyId: string
+  outletBranchId: string
+  provider: string
+  handoverPhone: string
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  lastCalledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxAssistantCall {
+  id: string
+  companyId: string
+  branchId: string
+  step: string
+  data: Json
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InboxBooking {
   id: string
   companyId: string
@@ -2274,6 +2372,33 @@ export interface InboxOrderWait {
   sent: Generated<string[]>
   ready: Generated<string[]>
   told: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOwnerMessage {
+  id: string
+  companyId: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOwnerPhone {
+  id: string
+  companyId: string
+  userId: string
+  epoch: number
+  codeHash: string | null
+  codeExpiresAt: string | null
+  phone: string | null
+  pairedAt: string | null
+  pending: NullableJson
+  pendingExpiresAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2653,6 +2778,19 @@ export interface LedgerAccount {
   grp: 'sales' | 'food' | 'staff' | 'other' | 'balance'
   key: string | null
   money: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerAccrualAnswer {
+  id: string
+  companyId: string
+  month: string
+  fils: number
+  answeredBy: string | null
+  answeredAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3219,6 +3357,7 @@ export interface NightlifeEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  online: Generated<boolean>
 }
 
 export interface NightlifeListEntry {
@@ -3239,6 +3378,8 @@ export interface NightlifeListEntry {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  tierId: string | null
+  requestId: string | null
 }
 
 export interface NightlifeLostItem {
@@ -3360,6 +3501,22 @@ export interface NightlifeTablePrice {
   rowNode: string | null
 }
 
+export interface NightlifeTicketTier {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  name: string
+  nameAr: string | null
+  priceFils: number
+  places: number
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeVipBooking {
   id: string
   companyId: string
@@ -3392,7 +3549,7 @@ export interface NightlifeWalkOutDebt {
   suppliedOn: string
   amountFils: number
   vatFils: number
-  state: Generated<'owed' | 'written_off' | 'collected'>
+  state: Generated<'owed' | 'written_off' | 'collected' | 'corrected'>
   writtenOffOn: string | null
   toldOn: string | null
   createdAt: Generated<string>
@@ -4608,6 +4765,22 @@ export interface PeopleAnnouncementRead {
   rowNode: string | null
 }
 
+export interface PeopleApplicant {
+  id: string
+  companyId: string
+  openingId: string
+  name: string
+  sealedPhone: string
+  sealedEmail: string | null
+  note: string | null
+  at: string
+  status: 'new' | 'declined'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleBank {
   id: string
   companyId: string
@@ -4789,6 +4962,20 @@ export interface PeopleNoteTranslation {
   noteId: string
   lang: string
   body: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleOpening {
+  id: string
+  companyId: string
+  branchId: string
+  title: string
+  job: string
+  about: string
+  open: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6002,6 +6189,7 @@ export interface ReservationsReservation {
   aheadOrderId: string | null
   aheadFils: Generated<number>
   aheadRule: NullableJson
+  aheadRefund: 'due' | 'done' | null
 }
 
 export interface ReservationsRules {
@@ -7452,6 +7640,8 @@ export interface DB {
   'floor.picture': FloorPicture
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
+  'guestaccount.code': GuestaccountCode
+  'guestaccount.session': GuestaccountSession
   'guests.appSubscription': GuestsAppSubscription
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
@@ -7472,10 +7662,12 @@ export interface DB {
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.redemption': GuestsRedemption
+  'guests.reviewAccount': GuestsReviewAccount
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
   'guests.subscription': GuestsSubscription
+  'guests.subscriptionPause': GuestsSubscriptionPause
   'guests.valueAccount': GuestsValueAccount
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
@@ -7494,12 +7686,16 @@ export interface DB {
   'identity.signInCard': IdentitySignInCard
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
+  'inbox.assistant': InboxAssistant
+  'inbox.assistantCall': InboxAssistantCall
   'inbox.booking': InboxBooking
   'inbox.chat': InboxChat
   'inbox.doNotCall': InboxDoNotCall
   'inbox.message': InboxMessage
   'inbox.messageText': InboxMessageText
   'inbox.orderWait': InboxOrderWait
+  'inbox.ownerMessage': InboxOwnerMessage
+  'inbox.ownerPhone': InboxOwnerPhone
   'inbox.phoneLine': InboxPhoneLine
   'inbox.quickReply': InboxQuickReply
   'inbox.thread': InboxThread
@@ -7522,6 +7718,7 @@ export interface DB {
   'integrations.delivery': IntegrationsDelivery
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
+  'ledger.accrualAnswer': LedgerAccrualAnswer
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.assetCredit': LedgerAssetCredit
@@ -7563,6 +7760,7 @@ export interface DB {
   'nightlife.shishaSession': NightlifeShishaSession
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.ticketTier': NightlifeTicketTier
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport
@@ -7635,6 +7833,7 @@ export interface DB {
   'people.advanceRepayment': PeopleAdvanceRepayment
   'people.announcement': PeopleAnnouncement
   'people.announcementRead': PeopleAnnouncementRead
+  'people.applicant': PeopleApplicant
   'people.bank': PeopleBank
   'people.checklist': PeopleChecklist
   'people.checklistItem': PeopleChecklistItem
@@ -7647,6 +7846,7 @@ export interface DB {
   'people.need': PeopleNeed
   'people.note': PeopleNote
   'people.noteTranslation': PeopleNoteTranslation
+  'people.opening': PeopleOpening
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine

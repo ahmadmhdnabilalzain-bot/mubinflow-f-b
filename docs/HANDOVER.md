@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 13:28 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 15:20 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -26,8 +26,8 @@ Nothing is hosted anywhere yet. No customer uses the system.
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
 | `claude/round-4` | Merged with pull request 9 | Finished |
 | `claude/urgent`, `claude/urgent-guest` | Gift card payment numbers, subscription and approval corrections; nothing ordered or booked twice after a lost answer | Merged with pull requests 10 and 11. Finished |
-| `claude/round-5` | The next release, pull request 12: payment companies and QR for a bill, booking a table on the venue's layout with minimum spend, order ahead (first version), menu that follows the stock, year end, connectors, image makers, menu boards, price changes | Frozen at 16abf469. Green so far: types, unit (3554), install, Windows, phones and tablets; browser tests running. It waits for the last money corrections of `build/reports/open-faults.md` (deposit offered first, phone approval with amount, rounding in a refund), is then frozen once more from stage 5 and merged when green |
-| `claude/stage-5` | `main` plus the next round of everybody. **New work starts from it** | Went on after round 5 was taken |
+| `claude/round-5` | The next release, pull request 12. Frozen again at 8955f914; its checks run. The gate of audit and security said stop: month-end costs booked twice after a lost answer (accounts-rest), a typed card hold not named at the till after a lost answer (nightlife), a tip carried to the next bill, approval figures taken from the request, prepaid food refunded against the rule (security) | Each comes as a single commit and is carried over to this branch by the lead (worktree `winfix`), not by merging stage 5, which has moved on. Then checks, gate, merge |
+| `claude/stage-5` | The round after the release: guest sign-in, waiting list by phone, lost-sales meter, team chat and hiring, corrections of walked-out bills. **New work starts from it** | Joining is held until `claude/segments` (law rules, 52 clashes) is in |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
@@ -40,26 +40,26 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 
 | Session | Rows |
 |---|---|
-| ordering-faults | Audit 6, ordering: cancelled twice after a lost answer, allergens after a split, unsure card payment marked, approval requests live on every page; old table codes end their visits |
-| till-faults | Phone approval shows dish and amount; fast till (most sold first, search by number, keyboard), a waiter's menu that does not fold |
-| dishes | Menu patterns from the study of UAE menus (`docs/research/07-uae-menus.md`) |
-| pay-online | Full proof; structured data of the public page; payout check by card scheme |
-| pay-venue | Full proof of splitting at the table in one go |
-| people-rest | An unsteady journey in the rota (finger, then tap); then E28, E31 |
-| operator | Google reviews, phone assistant, E39; new delivery order never covers a sale |
-| setup | Full proof; first sale in under ten minutes for a cafeteria, a nightclub and a hotel |
-| insights | E25, E26 |
-| supply-rest | E15 to E19; audit 6: nothing received or ordered twice, last portion, price unlike the order |
-| segments | First merge stage 5 (480 commits behind at 13:25, 51 clashes), then the ten gaps of `build/reports/law-check.md` |
-| nightlife | Audit 6: typed card holds, tabs on a minimum table, open tabs at closing, money after the closing hour |
-| installer | Support restart and test print with consent, handheld job in the checks, `docs/HOSTING.md` |
-| accounts-rest | Fixed copy of a closed year; audit 6, ledger; bank feeds |
-| guest-money | Correcting a walked-out bill, who changed a price, then wallet cards, bring a friend |
-| guest-rest | Cause of the three unsteady two-server tests; then the guest's own account with one sign-in |
-| venue-booking | Order ahead with the booking: full proof, refund when the venue cancels; then waiting list by phone |
-| speed | Slower than the old base since round 5: pay 1.16 s, guest order 1.09 s at p95 on a venue server offline. Finding which change did it; target under 0.4 s |
-| audit | `build/reports/open-faults.md`: every open fault tried on the joined code. None of rank safety or money may be open at the release |
-| security | Gate on round 5, then the four decisions of the lead |
+| ordering-faults | Done for the release: 2, 48, 113, 253. Now: review after paying, diet filter, learning suggestions, E6, E21, E7, E4 |
+| till-faults | Done for the release: 50, 105. Full browser run, then its queue |
+| dishes | Menu patterns (market price, per 100 g, per person): merging with the new happy-hour rule, joined after segments |
+| pay-online | Done: card scheme, what a branch may change, page and QR per brand. Next: search data of the public page |
+| pay-venue | Done: splitting at the table. Now: gaps of `docs/research/06-second-sweep.md` about taking money and self-service |
+| people-rest | Done: help assistant, team chat, applicants, briefing before service. Needs new work |
+| operator | Done: connections, delivery window. Now: Google reviews; then phone assistant, E39 |
+| setup | Done: marketing assistant. Needs new work |
+| insights | E26 |
+| supply-rest | Done for the release: 32, 35, 36, 39. Then E15 to E19 |
+| segments | Merging stage 5 (a4a0abf2); everybody else waits for it. Then law gap 4 and following |
+| nightlife | **For the release:** rest of 26. Event tickets online are done |
+| installer | Done. Needs new work |
+| accounts-rest | **For the release:** rest of 44. Then E22 and a way in for outside accountants |
+| guest-money | Done for the release. Money-days with order ahead and minimum spend; then bring a friend, E12, E13 |
+| guest-rest | Done: public link, guest sign-in with own bookings, receipts and points. Now: download and deletion of own data, link preview, search data |
+| venue-booking | Done: order ahead with refunds, waiting list by phone, set menu or cake with the booking, E1. Now: E2, E9, E8 |
+| speed | Guest menu 2.9 s to 1.99 s on a slow line. Times of the venue server offline being measured again |
+| audit | Gate of the release, second and third part running |
+| security | Gate of the release: three faults found, being corrected |
 
 ### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
 

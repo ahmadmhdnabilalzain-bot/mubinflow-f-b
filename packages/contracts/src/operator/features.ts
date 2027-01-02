@@ -76,6 +76,7 @@ export function featuresOf(plan: PlanCode, addons: readonly AddonCode[]): PlanFe
  */
 export const EVERY_PLAN_API: readonly string[] = [
   // The venue's own address for guests is part of every plan. What it offers follows the booking and shop features.
+  '/my',
   '/public-page',
   '/public-page-settings',
   '/identity',
@@ -87,9 +88,6 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
-  // The venue's own front door for guests. What a plan leaves out is not offered on it.
-  '/public-page',
-  '/public-page-settings',
   '/tax',
   '/sync',
   '/operator',
@@ -116,6 +114,7 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/people/advances', 'payroll'],
   ['/people/adjustments', 'payroll'],
   ['/people', 'staff'],
+  ['/public/jobs', 'staff'],
   ['/stock', 'stock'],
   ['/purchasing', 'stock'],
   ['/compliance', 'compliance'],
@@ -127,6 +126,7 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/channels', 'delivery'],
   ['/track', 'delivery'],
   ['/nightlife', 'nightlife'],
+  ['/public/nightlife', 'nightlife'],
   ['/segments/bakery', 'bakery'],
   ['/segments/beach', 'hotel'],
   ['/segments/beach-page', 'hotel'],
@@ -145,6 +145,7 @@ const API_PATHS: [string, PlanFeature][] = [
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
   'v/:slug',
+  'me/:slug',
   'settings/public-page',
   // Learning the system is not something a plan withholds.
   'guide',
@@ -283,12 +284,14 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['host', 'reservations'],
   ['book', 'reservations'],
   ['settings/bookings', 'reservations'],
+  ['print/queue-code', 'reservations'],
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
   ['settings/alerts', 'reports'],
   ['guests', 'guests'],
   ['find-guest', 'guests'],
   ['join', 'guests'],
+  ['jobs', 'staff'],
   ['rate', 'guests'],
   ['print/guest-cards', 'guests'],
   ['inbox', 'inbox'],
@@ -333,6 +336,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['pos/weigh', 'bakery'],
   ['beach', 'hotel'],
   ['beach-book', 'hotel'],
+  ['tickets', 'nightlife'],
   ['hotel', 'hotel'],
   ['pos/room', 'hotel'],
   ['buffet', 'buffet'],

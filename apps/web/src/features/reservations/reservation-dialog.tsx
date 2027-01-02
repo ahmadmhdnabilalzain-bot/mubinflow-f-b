@@ -21,6 +21,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { AheadForStaff } from './ahead-staff.tsx'
 import { AllergyChips } from './allergy-chips.tsx'
 import { CAN_OVERBOOK } from './booking-dialog.tsx'
 import { clock, nextAction, StatusBadge, shownName } from './common.tsx'
@@ -81,7 +82,11 @@ export function ReservationDialog({
       variant={variant}
       disabled={act.isPending}
       onClick={() =>
-        r.noShowFeeFils > 0 && (action === 'cancel' || action === 'no_show') ? setEnding(action) : run(action)
+        // Money is at stake: the host says whose doing it is.
+        (r.noShowFeeFils > 0 && (action === 'cancel' || action === 'no_show')) ||
+        (r.ahead && action === 'cancel')
+          ? setEnding(action)
+          : run(action)
       }
     >
       {t(`action.${action}`)}
@@ -92,7 +97,8 @@ export function ReservationDialog({
     return (
       <Dialog open onClose={() => setEnding(null)} title={t(`action.${ending}`)}>
         <div className="grid gap-3">
-          <p>{t('fee_choice', { amount: format.money(r.noShowFeeFils) })}</p>
+          {r.noShowFeeFils > 0 && <p>{t('fee_choice', { amount: format.money(r.noShowFeeFils) })}</p>}
+          {r.ahead && <p>{t('ahead.cancel_choice', { amount: format.money(r.aheadFils) })}</p>}
           {r.depositPaidFils > 0 && (
             <p>
               {t('fee_money', {
@@ -167,6 +173,7 @@ export function ReservationDialog({
             <Fact label={t('was_told')} value={t('minutes', { count: r.quotedMinutes })} />
           )}
         </dl>
+        {r.ahead && open && <AheadForStaff reservation={r} />}
         {open && tables.data && (
           <div className="grid gap-2">
             <ChipGroup

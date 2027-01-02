@@ -16,6 +16,7 @@ import {
   askForCount,
   followSettings,
   lockAvailability,
+  offNow,
   returnToStock,
   saveFollow,
   stockFacts,
@@ -34,8 +35,8 @@ export async function availabilityNow(ctx: Ctx): Promise<(id: string) => Availab
     .where('branchId', '=', ctx.branch)
     .execute()
   const byId = new Map(rows.map((r) => [r.itemId ?? r.optionId, r]))
-  const stock = await stockFacts(ctx)
-  return (id) => stateOf(byId.get(id), stock.off(id), ctx.now)
+  const off = await offNow(ctx)
+  return (id) => stateOf(byId.get(id), off(id), ctx.now)
 }
 
 async function announce(

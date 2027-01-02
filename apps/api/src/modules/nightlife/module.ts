@@ -1,14 +1,14 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { addSettleGuard, onGiveAway, onOrderChanged } from '../ordering/index.ts'
-import { guardReopen, guardShiftClose, referToDeposits } from '../payments/index.ts'
+import { followCredit, guardReopen, guardShiftClose, referToDeposits } from '../payments/index.ts'
 import { describeNightlifeApprovals } from './application/approval-subjects.ts'
 import { assertNoTabsLeft } from './application/closing.ts'
 import { followOrder } from './application/follow.ts'
 import { noteGiven, takeBack } from './application/given.ts'
-import { noteDocument, noteOrderOver } from './application/listeners.ts'
+import { noteDocument, noteOrderOver, voidRefunded } from './application/listeners.ts'
 import { assertMinimumMet } from './application/minimum.ts'
 import { remindCoal } from './application/shisha.ts'
-import { assertNotWalkedOut } from './application/tabs.ts'
+import { assertNotWalkedOut, followWalkOutCredit } from './application/tabs.ts'
 import { bookingsOfOrder } from './application/vip.ts'
 import { nightlifeRoutes } from './http/routes.ts'
 
@@ -23,6 +23,7 @@ onGiveAway('nightlife.comp_limit', { given: noteGiven, takenBack: takeBack })
 referToDeposits('nightlife.bookings', bookingsOfOrder)
 // The debt of a walk-out follows the invoice it was written for.
 guardReopen('nightlife.walk_outs', assertNotWalkedOut)
+followCredit('nightlife.walk_outs', followWalkOutCredit)
 guardShiftClose('nightlife.open_tabs', assertNoTabsLeft)
 
 describeNightlifeApprovals()
@@ -33,6 +34,7 @@ export const nightlifeModule: AppModule = {
   handlers: [
     on('tax.invoice_issued', 'nightlife.note_sale', (ctx, invoice) => noteDocument(ctx, invoice, 1)),
     on('tax.credit_note_issued', 'nightlife.note_refund', (ctx, note) => noteDocument(ctx, note, -1)),
+    on('tax.credit_note_issued', 'nightlife.void_ticket', voidRefunded),
     on('ordering.order_closed', 'nightlife.order_over', (ctx, order) =>
       noteOrderOver(ctx, order.orderId, true),
     ),
