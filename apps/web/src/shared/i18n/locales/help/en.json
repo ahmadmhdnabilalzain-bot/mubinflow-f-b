@@ -252,5 +252,7 @@
   "menu/made-pictures.body": "Pictures made by a computer for dishes that have no photo. Nothing reaches guests until you approve it, and guests are told what it is. A photo of your own always wins.",
   "menu/made-pictures.first": "Switch it on, then make a picture for one dish.",
   "approvals.body": "Requests from staff who need a manager’s yes, such as a cancelled item or a large discount. Answer from your own phone.",
-  "approvals.first": "Allow notices on your phone so that you hear of them."
+  "approvals.first": "Allow notices on your phone so that you hear of them.",
+  "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
+  "private-events.first": "Add your next inquiry."
 }

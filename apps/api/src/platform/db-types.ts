@@ -5602,6 +5602,9 @@ export interface SegmentsEvent {
   otherCostFils: Generated<number>
   acceptedBy: string | null
   emirate: string | null
+  atVenue: Generated<boolean>
+  areaId: string | null
+  endTime: string | null
 }
 
 export interface SegmentsEventInvoice {

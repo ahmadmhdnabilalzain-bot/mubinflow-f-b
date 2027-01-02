@@ -6,12 +6,15 @@ import {
   canteenApi,
   cateringApi,
   cateringPublicApi,
+  type EventsApi,
   groupsApi,
   hotelApi,
   manyBranchesApi,
   packingApi,
   popupApi,
+  privateEventsApi,
 } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as bakery from '../application/bakery.ts'
@@ -47,23 +50,6 @@ export function segmentsRoutes(register: Implement): void {
   implement(hotelApi.book, (ctx, { params, body }) => beach.bookSpot(ctx, params.id, body))
   implement(hotelApi.setBookingStatus, (ctx, { params, body }) =>
     beach.setBookingStatus(ctx, params.id, body),
-  )
-
-  implement(cateringApi.events, (ctx, { query }) => catering.listEvents(ctx, query.which))
-  implement(cateringApi.event, (ctx, { params }) => catering.eventDetail(ctx, params.id))
-  implement(cateringApi.saveEvent, (ctx, { params, body }) => catering.saveEvent(ctx, params.id, body))
-  implement(cateringApi.addQuote, (ctx, { params, body }) => catering.addQuote(ctx, params.id, body))
-  implement(cateringApi.accept, (ctx, { params, body }) => catering.acceptQuote(ctx, params.id, body))
-  implement(cateringApi.setStatus, (ctx, { params, body }) => catering.setEventStatus(ctx, params.id, body))
-  implement(cateringApi.takePayment, (ctx, { params, body }) =>
-    catering.takeEventPayment(ctx, params.id, body),
-  )
-  implement(cateringApi.planFromQuote, (ctx, { params }) => catering.planFromQuote(ctx, params.id))
-  implement(cateringApi.saveItem, (ctx, { params, body }) =>
-    catering.savePlanItem(ctx, params.eventId, params.id, body),
-  )
-  implement(cateringApi.removeItem, (ctx, { params }) =>
-    catering.removePlanItem(ctx, params.eventId, params.id),
   )
 
   implement(bakeryApi.orders, (ctx, { query }) => bakery.listOrders(ctx, query.which))
@@ -118,9 +104,6 @@ export function segmentsRoutes(register: Implement): void {
   implement(popupApi.list, (ctx) => popup.listPopups(ctx))
   implement(popupApi.open, (ctx, { params, body }) => popup.openPopup(ctx, params.id, body))
   implement(popupApi.close, (ctx, { params }) => popup.closePopup(ctx, params.id))
-  implement(cateringApi.costs, (ctx, { params }) => costs.eventCosts(ctx, params.id))
-  implement(cateringApi.takeGoods, (ctx, { params }) => costs.takeGoods(ctx, params.id))
-  implement(cateringApi.setOtherCost, (ctx, { params, body }) => costs.setOtherCost(ctx, params.id, body))
   implement(hotelApi.beachPage, (ctx) => online.beachPageSettings(ctx))
   implement(hotelApi.saveBeachPage, (ctx, { body }) => online.saveBeachPage(ctx, body))
   implement.public(beachPublicApi.page, (ctx, { params, query }) =>
@@ -132,10 +115,6 @@ export function segmentsRoutes(register: Implement): void {
   implement.public(beachPublicApi.status, (ctx, { params }) =>
     online.onlineStatus(ctx, params.branchId, params.id),
   )
-  implement(cateringApi.send, async (ctx, { params, body }) => {
-    await sending.sendQuote(ctx, params.id, body)
-    return catering.eventDetail(ctx, params.id)
-  })
   implement.public(cateringPublicApi.quote, (ctx, { params }) =>
     sending.clientQuote(ctx, params.branchId, params.token),
   )
@@ -175,4 +154,68 @@ export function segmentsRoutes(register: Implement): void {
     return { ok: true as const }
   })
   implement(manyBranchesApi.stock, (ctx, { query }) => many.stockAcross(ctx, query))
+  mountEvents(implement, cateringApi, false)
+  mountEvents(implement, privateEventsApi, true)
+}
+
+/** Every call first makes sure the event is of the kind this address is for. */
+function mountEvents(implement: Implement, api: EventsApi, atVenue: boolean): void {
+  const own = (ctx: Ctx, id?: string) => catering.assertKind(ctx, atVenue, id)
+  implement(api.events, async (ctx, { query }) => {
+    await own(ctx)
+    return catering.listEvents(ctx, query.which, atVenue)
+  })
+  implement(api.saveEvent, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    return catering.saveEvent(ctx, params.id, body, atVenue)
+  })
+  implement(api.event, async (ctx, { params }) => {
+    await own(ctx, params.id)
+    return catering.eventDetail(ctx, params.id)
+  })
+  implement(api.addQuote, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    return catering.addQuote(ctx, params.id, body)
+  })
+  implement(api.accept, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    return catering.acceptQuote(ctx, params.id, body)
+  })
+  implement(api.setStatus, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    return catering.setEventStatus(ctx, params.id, body)
+  })
+  implement(api.takePayment, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    return catering.takeEventPayment(ctx, params.id, body)
+  })
+  implement(api.planFromQuote, async (ctx, { params }) => {
+    await own(ctx, params.id)
+    return catering.planFromQuote(ctx, params.id)
+  })
+  implement(api.saveItem, async (ctx, { params, body }) => {
+    await own(ctx, params.eventId)
+    return catering.savePlanItem(ctx, params.eventId, params.id, body)
+  })
+  implement(api.removeItem, async (ctx, { params }) => {
+    await own(ctx, params.eventId)
+    return catering.removePlanItem(ctx, params.eventId, params.id)
+  })
+  implement(api.send, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    await sending.sendQuote(ctx, params.id, body)
+    return catering.eventDetail(ctx, params.id)
+  })
+  implement(api.costs, async (ctx, { params }) => {
+    await own(ctx, params.id)
+    return costs.eventCosts(ctx, params.id)
+  })
+  implement(api.takeGoods, async (ctx, { params }) => {
+    await own(ctx, params.id)
+    return costs.takeGoods(ctx, params.id)
+  })
+  implement(api.setOtherCost, async (ctx, { params, body }) => {
+    await own(ctx, params.id)
+    return costs.setOtherCost(ctx, params.id, body)
+  })
 }
