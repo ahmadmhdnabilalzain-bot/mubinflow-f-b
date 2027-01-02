@@ -21,7 +21,7 @@ States of a server: **waiting** (code not used yet), **copying**, **live** (in c
 - **A transaction travels whole.** A page grows until it ends between two of them, so an invoice never arrives without its lines. Only a job of more than 2,000 rows is cut, and the first copy goes table by table. So a check that looks at several rows, such as "an entry balances", must let arriving rows through: say so in the trigger's `when (...)`, because at commit the mark `app.sync_apply` is gone.
 - **The position is saved together with the rows.** After a crash or a cut line the same page is sent again and changes nothing twice.
 - **Writing the same again is no change.** The row keeps its version and does not travel, so a job that saves what it found never wins over a person.
-- **The later change wins**, by `row_version`, then by server. Both sides decide alike. When both changed the same record without knowing of each other, the other version is kept and shown.
+- **The later change wins**, by `row_version`, then by server. Both sides decide alike. When both changed the same record without knowing of each other, the other version is kept and shown. Storing compares once more, for a record written here in that same instant (`overlap.test.ts`).
 - **A row that cannot be stored yet waits** in `sync_waiting` and is tried again. It never holds up the rest.
 - **Events do not travel.** A module that keeps worked-out figures listens to `sync.rows_arrived`.
 - **Tills in the venue use the venue server. Everybody else uses the cloud**, which passes requests for that Branch on. While the venue is away, reads come from the cloud's copy with the header `x-mf-copy`, and changes are refused.
