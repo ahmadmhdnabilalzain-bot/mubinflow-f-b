@@ -14,7 +14,7 @@ function Show-Cause {
     if ($log) { Write-Host "--- $log"; Get-Content $log -Tail 60 -ErrorAction SilentlyContinue | Out-Host }
   }
   Write-Host '--- task'; Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo | Format-List | Out-Host
-  Write-Host '--- port 80'; Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue | Format-Table | Out-Host
+  Write-Host '--- who listens'; Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 80, 443, 4000, 4010, 5433, 8080, 8443 | Select-Object LocalAddress, LocalPort, OwningProcess | Format-Table | Out-Host
   Write-Host '--- programs'; Get-Process node, postgres, caddy -ErrorAction SilentlyContinue | Select-Object Name, Id, Path | Format-Table | Out-Host
 }
 function Install {
@@ -37,9 +37,12 @@ function Uninstall {
   if (Get-NetFirewallRule -Group 'MubinFlow server' -ErrorAction SilentlyContinue) { throw 'The firewall is still open' }
 }
 function Wait-Healthy {
-  foreach ($i in 1..60) {
-    try { return Invoke-RestMethod "$(Address)/api/health" -TimeoutSec 2 } catch { Start-Sleep 2 }
+  # Windows needs about two seconds to find out that nobody listens on the first address of "localhost" (IPv6).
+  $until = (Get-Date).AddMinutes(3)
+  while ((Get-Date) -lt $until) {
+    try { return Invoke-RestMethod "$(Address)/api/health" -TimeoutSec 15 } catch { $why = $_; Start-Sleep 2 }
   }
+  Write-Host "--- $(Address): $why"
   Show-Cause
   throw 'The server does not answer'
 }
