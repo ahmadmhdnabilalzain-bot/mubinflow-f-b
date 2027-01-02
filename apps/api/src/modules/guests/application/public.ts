@@ -10,6 +10,7 @@ import { consentHistory, currentConsent, recordConsent } from './consent.ts'
 import { addFeedback } from './feedback.ts'
 import { askToConfirm, confirmAsked } from './join-codes.ts'
 import { createGuest, guestByPhone, lockPhones, readPhones, resolveGuest } from './profiles.ts'
+import { memberCard } from './wallet.ts'
 
 /** The addresses behind the QR on receipts and table cards. Made the first time someone asks for them. */
 export async function joinLinks(ctx: Ctx) {
@@ -115,7 +116,10 @@ export async function confirmJoin(ctx: PublicCtx, code: string, input: BodyOf<ty
   return atBranch(ctx, code, async (inside) => {
     const [number] = readPhones([input.phone]) as [string]
     await lockPhones(inside, [number])
-    return { confirmed: await confirmAsked(inside, number, input.code) }
+    const proven = await confirmAsked(inside, number, input.code)
+    if (!proven) return { confirmed: false }
+    // Only now, with the phone in their hand, may the page show the number that is theirs.
+    return { confirmed: true, wallet: await memberCard(inside, proven.guest, proven.language) }
   })
 }
 

@@ -5,6 +5,7 @@ import {
   type Order,
   type OrderLine,
   orderingApi,
+  type PriceAnswers,
   type SellableItem,
   type SellableMenu,
 } from '@mubinflow/contracts'
@@ -45,6 +46,7 @@ import { useOrderAction } from './order-action.ts'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
+import { PriceQuestion, usePriceQuestion } from './price-moved.tsx'
 import { PriceNotice, usePriceWatch } from './price-watch.tsx'
 import { useRefusalText } from './refusal.ts'
 import { useRepeatRound } from './repeat-round.tsx'
@@ -209,13 +211,14 @@ export function OrderScreen({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new key for each new content
   const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
 
+  const moved = usePriceQuestion()
   const drafts = order.lines.filter((l) => l.state === 'draft')
   // "The same again" is one tap while nothing else is being put together.
   const round = useRepeatRound(order, { refreshes, onError: (e) => toast('error', errorText(e)) })
   const again = basket.lines.length === 0 && drafts.length === 0 && order.lines.some((l) => l.sentAt)
   const waiting = basket.lines.length + drafts.length
   /** `hits` are the dishes the person just said yes to. */
-  const submit = async (hits?: AllergyHit[]) => {
+  const submit = async (hits?: AllergyHit[], answers: PriceAnswers = {}) => {
     if (basket.lines.length && !(await priced())) return
     const lines = hits
       ? basket.lines.map((l) => {
@@ -224,8 +227,10 @@ export function OrderScreen({
         })
       : basket.lines
     const onError = (e: unknown) => {
-      if (id.ask(e, () => submit(hits))) return
-      if (!sendQuestion.ask(e, submit)) setRefusal({ text: refusalText(e), lines: basket.lines })
+      if (id.ask(e, () => submit(hits, answers))) return
+      if (moved.ask(e, (next) => submit(hits, next))) return
+      if (!sendQuestion.ask(e, (next) => submit(next, answers)))
+        setRefusal({ text: refusalText(e), lines: basket.lines })
     }
     // Only a yes about dishes that were on the order before covers those.
     const confirmAllergy = Boolean(hits?.some((h) => h.lineId))
@@ -233,14 +238,21 @@ export function OrderScreen({
       add.mutate(
         {
           params: { id: order.id },
-          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush, confirmAllergy },
+          body: {
+            lines: lines.map(toRequest),
+            send: true,
+            holdCourses: hold,
+            rush,
+            confirmAllergy,
+            ...answers,
+          },
           ...(hits ? {} : { requestKey }),
         },
         { onError },
       )
     } else {
       send.mutate(
-        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy } },
+        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy, ...answers } },
         { onError },
       )
     }
@@ -793,6 +805,7 @@ export function OrderScreen({
         <MoreDialog order={order} basketEmpty={basket.lines.length === 0} onClose={() => setMore(false)} />
       )}
       {billing && <BillDialog order={order} unsent={basket.lines.length} onClose={() => setBilling(false)} />}
+      <PriceQuestion question={moved} />
     </div>
   )
 }

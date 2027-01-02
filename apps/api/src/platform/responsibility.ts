@@ -1,5 +1,6 @@
 import type { Ctx } from './context.ts'
 import { type Tx, withSystem } from './db.ts'
+import { once } from './remember.ts'
 import type { Services } from './services.ts'
 
 /**
@@ -33,11 +34,13 @@ export const isInCharge = (
 
 /** For handlers that put something right after sync: only the server in charge of the branch may do it. */
 export async function runsThisBranch(ctx: Ctx): Promise<boolean> {
-  const branch = await ctx.tx
-    .selectFrom('identity.branch')
-    .select(['runMode', 'nodeId'])
-    .where('id', '=', ctx.branch)
-    .executeTakeFirst()
+  const branch = await once(ctx.tx, 'identity.branch', `run ${ctx.companyId} ${ctx.branch}`, () =>
+    ctx.tx
+      .selectFrom('identity.branch')
+      .select(['runMode', 'nodeId'])
+      .where('id', '=', ctx.branch)
+      .executeTakeFirst(),
+  )
   return branch !== undefined && isInCharge(branch, ctx.services, await followsCloud(ctx.services, ctx.tx))
 }
 
