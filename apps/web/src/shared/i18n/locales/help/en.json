@@ -55,7 +55,7 @@
   "guests/loyalty.first": "Set how many points each dirham earns, or add a stamp card.",
   "guests/credit.body": "Gift cards, visit passes and store credit are money or visits paid for in advance. Each has a code that is shown only once. The list shows what is still owed to guests.",
   "guests/credit.first": "Issue a card and take its payment at the till.",
-  "guests/feedback.body": "Read what guests said after their visit. Ratings of three stars or less stay on top until someone answers them. Write down feedback given to you in person too.",
+  "guests/feedback.body": "Read what guests said after their visit. A rating of three stars or less is a complaint: give it to one person with a deadline, then write what you did and what it cost.",
   "guests/feedback.first": "Open a poor rating and write what you did about it.",
   "guests/marketing.body": "Group guests by how they visit and send offers only to those who agreed to receive them. Campaigns are sent once WhatsApp or SMS is connected. Otherwise download the list and send it yourself.",
   "guests/marketing.first": "Make a group, then write a campaign for it.",

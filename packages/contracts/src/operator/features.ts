@@ -157,6 +157,8 @@ const API_PATHS: [string, PlanFeature][] = [
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
   'v/:slug',
+  // The one question a guest was asked: it stays answerable.
+  'ask/:token',
   // Leftovers sell through the ordering every plan has.
   'leftovers',
   'leftovers/:branchId',

@@ -1723,6 +1723,17 @@ export interface GuestsFeedback {
   replySentAt: string | null
   replyProblem: string | null
   replyAttempts: Generated<number>
+  inChargeId: string | null
+  inChargeName: string | null
+  dueAt: string | null
+  costFils: number | null
+  askOk: Generated<boolean>
+  askAt: string | null
+  askedAt: string | null
+  questionHash: string | null
+  answer: 'yes' | 'no' | null
+  answerComment: string | null
+  answeredAt: string | null
 }
 
 export interface GuestsForgotten {

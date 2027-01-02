@@ -111,7 +111,7 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
   await ctx.tx.deleteFrom('guests.expected').where('guestId', 'in', ids).execute()
   await ctx.tx
     .updateTable('guests.feedback')
-    .set({ guestId: null, comment: null })
+    .set({ guestId: null, comment: null, answerComment: null, questionHash: null, askOk: false })
     .where('guestId', 'in', ids)
     .execute()
   await ctx.tx.updateTable('guests.valueAccount').set({ guestId: null }).where('guestId', 'in', ids).execute()

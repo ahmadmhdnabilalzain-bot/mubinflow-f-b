@@ -122,7 +122,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | --- | --- | --- | --- |
 | E55 | Family card: children with age, allergies and birthday, with the parent's yes | Whole families stay | idea |
 | E56 | Promise book: what a manager promised ("the next dessert is on us") is there at the next visit, in every branch | Promises kept | idea |
-| E57 | Complaint to the end: one person in charge, a deadline, what it cost, and a question to the guest afterwards | Complaints turn into regulars | idea |
+| E57 | Complaint to the end: one person in charge, a deadline, what it cost, and a question to the guest afterwards | Complaints turn into regulars | done (x-regulars): on `/guests/feedback`; the question goes by WhatsApp or text message, never tried with a real account |
 | E58 | Why they left: one question to a regular who stopped coming, the answers counted | Shows what to repair first | idea |
 | E59 | First visit to third visit: the three weeks that decide whether someone becomes a regular, followed by themselves | The cheapest growth there is | idea |
 
