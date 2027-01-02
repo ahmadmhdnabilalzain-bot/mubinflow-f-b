@@ -970,5 +970,7 @@
   "errors.surplus_unpaid": "Pay for what you already chose first.",
   "audit.surplus_offered": "Offered a leftover",
   "audit.surplus_closed": "Withdrew a leftover offer",
-  "audit.surplus_switched": "Switched leftovers on or off"
+  "audit.surplus_switched": "Switched leftovers on or off",
+  "split.percent_unread": "Type a share such as 25 or 12.5.",
+  "split.percent_over": "Together the shares must stay under 100%."
 }

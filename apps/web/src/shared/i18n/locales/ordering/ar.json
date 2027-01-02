@@ -994,5 +994,7 @@
   "errors.surplus_unpaid": "ادفع ثمن ما اخترته أولًا.",
   "audit.surplus_offered": "عرض طبقًا من الفائض",
   "audit.surplus_closed": "سحب عرض فائض",
-  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه"
+  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه",
+  "split.percent_unread": "اكتبوا نسبة مثل 25 أو 12.5.",
+  "split.percent_over": "يجب أن يبقى مجموع النسب أقل من 100%."
 }

@@ -94,11 +94,13 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
     if (checks.length === 0) throw conflict('no_seats', 'No item has a seat number')
   } else if (input.by === 'items') checks = splitByLines(rest.shares, input.checks)
   else if (input.by === 'percent') {
-    if (input.percents.reduce((s, x) => s + x, 0) !== 100) {
+    // Hundredths of a percent, so that 12.5 and its like add up exactly.
+    const shares = input.percents.map((p) => Math.round(p * 100))
+    if (shares.reduce((s, x) => s + x, 0) !== 10_000) {
       throw invalid('percents_differ', 'The percentages must add up to 100')
     }
     const amount = rest.shares.reduce((s, x) => s + x.amountFils, 0)
-    checks = splitByAmounts(rest.shares, allocate(amount, input.percents))
+    checks = splitByAmounts(rest.shares, allocate(amount, shares))
   } else {
     const total = input.amounts.reduce((s, a) => s + a, 0)
     if (total !== rest.totals.totalFils) {
