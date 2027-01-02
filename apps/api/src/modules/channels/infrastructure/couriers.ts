@@ -1,16 +1,19 @@
 /**
  * Couriers of other companies. Each is one adapter behind this interface, so that booking, following and paying for
- * a rider works the same whoever sends them. Only the practice courier exists: a real one needs an account with
- * that company, and its official documentation.
+ * a rider works the same whoever sends them. The real ones are in ./riders, one file a company; none was
+ * tried with a real account. The practice courier is refused on a live system.
  */
-import type { CourierJobState, CourierProvider } from '@mubinflow/contracts'
-import type { Config } from '../../../platform/config.ts'
+import type { CourierJobState } from '@mubinflow/contracts'
 
 export interface CourierTrip {
   pickup: string
   dropOff: string
   customerName: string | null
   phone: string | null
+  /** What the courier writes on the job. */
+  orderNumber: number
+  /** The sale without VAT: couriers ask what the parcel is worth. */
+  valueFils: number
 }
 
 export interface CourierStatus {
@@ -51,7 +54,3 @@ export const practiceCourier: Courier = {
     }
   },
 }
-
-/** Null when this provider cannot be used on this system: the practice courier never on a live one. */
-export const courierOf = (config: Pick<Config, 'env'>, provider: CourierProvider): Courier | null =>
-  provider === 'practice' && config.env !== 'production' ? practiceCourier : null

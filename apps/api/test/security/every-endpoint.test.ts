@@ -426,7 +426,8 @@ describe('an answer that carries a secret', () => {
     const kept = endpoints.filter((e) => {
       if (e.secret || e.method === 'GET') return false
       const shape = z.toJSONSchema(e.response, { io: 'output', unrepresentable: 'any' })
-      return /"\w*secret\w*":\{/i.test(JSON.stringify(shape))
+      // A yes or no only says that a field holds a secret, as the forms of outside services do.
+      return /"\w*secret\w*":\{(?!"type":"boolean"\})/i.test(JSON.stringify(shape))
     })
     expect(kept.map(named)).toEqual([])
   })

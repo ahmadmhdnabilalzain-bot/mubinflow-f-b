@@ -5,7 +5,8 @@
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
-import { connectionOf, type Reply } from '../infrastructure/apps.ts'
+import { type Reply, tells } from '../infrastructure/apps.ts'
+import { connectionFor } from './connections.ts'
 import { type Account, stableId, toAccount } from './shared.ts'
 
 export async function queueReply(
@@ -17,7 +18,7 @@ export async function queueReply(
   content: Record<string, unknown>,
   ref: string | null = null,
 ): Promise<void> {
-  if (!connectionOf(ctx.services.config, app.mode as 'test')) return
+  if (!tells(ctx.services.config, app.mode)) return
   const added = await ctx.tx
     .insertInto('channels.reply')
     .values({
@@ -46,7 +47,7 @@ export async function sendReplies(
   const row = await ctx.tx.selectFrom('channels.app').selectAll().where('id', '=', appId).executeTakeFirst()
   if (!row) return
   const app = toAccount(row)
-  const connection = connectionOf(ctx.services.config, app.mode as 'test')
+  const connection = await connectionFor(ctx, app)
   if (!connection) return
   await ctx.lock(`channels.send:${appId}`)
   const unsent = await ctx.tx

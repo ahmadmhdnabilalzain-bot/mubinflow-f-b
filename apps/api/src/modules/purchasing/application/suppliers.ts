@@ -77,7 +77,9 @@ export async function saveSupplier(
 
 export async function importSuppliers(ctx: Ctx, rows: Record<string, unknown>[]) {
   const existing = new Map(
-    (await listSuppliers(ctx)).filter((s) => s.status === 'active').map((s) => [s.name.toLowerCase(), s]),
+    (await listSuppliers(ctx))
+      .filter((s) => s.status === 'active')
+      .flatMap((s) => [s.nameAr, s.name].flatMap((name) => (name ? [[name.toLowerCase(), s] as const] : []))),
   )
   const result = { created: 0, updated: 0 }
   for (const row of rows) {
