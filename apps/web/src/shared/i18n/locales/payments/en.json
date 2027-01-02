@@ -636,5 +636,17 @@
   "method.owner": "Owner’s account",
   "pay.detail.owner": "Which owner, and for whom",
   "pay.no_accounts": "There is no house account yet. A bill can be put on account once one is added.",
-  "pay.add_account": "Add a house account"
+  "pay.add_account": "Add a house account",
+  "card.stop": "Stop on the card machine",
+  "doubt.title.machine": "The card was not charged",
+  "doubt.explain.machine_declined": "This was recorded by hand, but the card machine now says the card was not charged. The bill is open again: take the money.",
+  "doubt.explain.machine_declined_closed": "This was recorded by hand, but the card machine now says the card was not charged. The bill could not be opened again: check the slip and put it right from the bill.",
+  "doubt.seen": "I have seen this",
+  "doubt.unconfirmed": "The card machine did not confirm {amount}. Check its slip or its list before you record it.",
+  "doubt.why": "How do you know it was charged?",
+  "pay.unconfirmed": "Not confirmed by the card machine",
+  "errors.machine_working": "The card machine has this payment. Wait for its answer",
+  "errors.machine_doubt": "The card machine did not answer. Decide it under payments in doubt",
+  "errors.machine_answered": "The card machine has already answered this payment",
+  "errors.reason_needed": "Say how you know the card was charged"
 }

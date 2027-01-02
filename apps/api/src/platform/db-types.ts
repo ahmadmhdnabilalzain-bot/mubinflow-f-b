@@ -3924,6 +3924,8 @@ export interface PaymentsAttempt {
   rowVersion: Generated<number>
   rowNode: string | null
   payPage: NullableJson
+  handReason: string | null
+  handByName: string | null
 }
 
 export interface PaymentsCashMovement {

@@ -376,7 +376,12 @@ function Take({
             <ul className="mt-2 grid gap-1 border-t border-line pt-2">
               {view.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-2">
-                  <span>{t(`method.${p.method}`)}</span>
+                  <span>
+                    {t(`method.${p.method}`)}
+                    {p.detail?.startsWith('unconfirmed:') && (
+                      <span className="block text-sm text-warn">{t('pay.unconfirmed')}</span>
+                    )}
+                  </span>
                   <span className="num">{format.money(p.amountFils)}</span>
                 </li>
               ))}

@@ -60,6 +60,8 @@ export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string)
     .where('checkId', '=', checkId)
     .where('kind', '=', 'charge')
     .where('state', 'in', ['waiting', 'in_doubt'])
+    // A sale the card machine says never happened holds nothing of the bill, though a manager still has to see it.
+    .where((eb) => eb.or([eb('problem', 'is', null), eb('problem', '<>', 'machine_declined')]))
     .where((eb) =>
       eb.or([eb('method', '<>', 'online'), eb('state', '=', 'in_doubt'), eb('startedAt', '>', fresh)]),
     )

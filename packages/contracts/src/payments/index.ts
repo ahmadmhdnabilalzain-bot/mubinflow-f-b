@@ -931,6 +931,8 @@ export const paymentsApi = {
     body: z.object({
       /** taken, not_taken: did the money move? apply, refund: what to do with money that is on no bill. */
       decision: z.enum(['taken', 'not_taken', 'apply', 'refund']),
+      /** Why a person says "taken" for a sale the card machine never answered. */
+      reason: Reason.optional(),
     }),
     response: AttemptResult,
   }),

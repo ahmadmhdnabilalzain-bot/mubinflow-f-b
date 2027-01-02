@@ -107,7 +107,7 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.doubts, (ctx) => attemptViews(ctx, 'doubts'))
   implement(api.resolve, async (ctx, { params, body }) => ({
     id: params.id,
-    state: await resolve(ctx, params.id, body.decision),
+    state: await resolve(ctx, params.id, body.decision, body.reason),
     openFils: 0,
     invoiceId: null,
   }))
