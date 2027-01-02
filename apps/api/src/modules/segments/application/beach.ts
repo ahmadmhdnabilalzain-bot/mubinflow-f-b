@@ -198,3 +198,22 @@ export async function setBookingStatus(ctx: Ctx, id: string, input: { status: 'a
   await ctx.live('segments', { id })
   return { ok: true as const }
 }
+
+/**
+ * What is sold only by booking: the items of this branch's sunbeds and cabanas, and the day passes it offers. Ordered
+ * from a table code they would be charged and no place kept, so guest menus leave them off.
+ */
+export async function spotItemIds(ctx: Ctx): Promise<Set<string>> {
+  const spots = await ctx.tx
+    .selectFrom('segments.spot')
+    .select('menuItemId')
+    .where('branchId', '=', ctx.branch)
+    .where('active', '=', true)
+    .execute()
+  const page = await ctx.tx
+    .selectFrom('segments.beachPage')
+    .select('passItemIds')
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  return new Set([...spots.map((s) => s.menuItemId), ...(page?.passItemIds ?? [])])
+}
