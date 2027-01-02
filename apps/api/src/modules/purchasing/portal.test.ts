@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -164,5 +165,50 @@ describe("a supplier's own page", () => {
     await expect(
       company.owner.call(api.billDraft, { params: { id: draftId ?? '' }, query: {} }),
     ).resolves.toMatchObject({ fileId: sent?.fileId })
+  })
+})
+
+describe('what a link holder, and one branch, cannot do', () => {
+  const onDisk = () =>
+    readdirSync(t.app.services.config.dataDir, { recursive: true, withFileTypes: true }).filter((e) =>
+      e.isFile(),
+    ).length
+
+  it('fills no disk with files that are refused', async () => {
+    const before = onDisk()
+    expect((await sendFile(mine.token, 'delivery_note', other.orderId)).statusCode).toBe(404)
+    expect(onDisk()).toBe(before)
+  })
+
+  it('does not shrink a pack behind an unchanged price', async () => {
+    const line = { ingredientId: rice, ...pack, packQty: 500_000, priceFils: 2_500 }
+    await expect(
+      guest().call(api.portalPrices, { params: { token: mine.token }, body: { lines: [line] } }),
+    ).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('is answered only by somebody who buys for the branch of the order', async () => {
+    const marina = (
+      await company.owner.call(identityApi.createBranch, {
+        body: { name: 'Marina', emirate: 'DXB', venueTypes: ['cafe'] },
+      })
+    ).id
+    const page = await open()
+    const lineId = page.orders[0]?.lines[0]?.id ?? ''
+    await guest().call(api.portalChange, {
+      params: { token: mine.token },
+      body: { orderId: mine.orderId, lines: [{ orderLineId: lineId, packs: 9_000 }] },
+    })
+    const [sent] = await waiting()
+    const elsewhere = await t.person(company, 'manager', { branchId: marina })
+    for (const accept of [true, false]) {
+      await expect(
+        elsewhere.call(api.answerSubmission, {
+          params: { id: sent?.id ?? '' },
+          body: { accept, reason: accept ? null : 'No' },
+        }),
+      ).rejects.toMatchObject({ status: 403 })
+    }
+    await answer(sent?.id ?? '')
   })
 })
