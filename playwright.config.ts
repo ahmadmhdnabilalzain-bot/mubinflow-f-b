@@ -28,6 +28,11 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       MF_PROXIES: '1',
       MF_LOG_LEVEL: 'error',
       NODE_ENV: 'test',
+      // A practice model stands in for the providers: nothing is sent anywhere.
+      MF_AI_PRACTICE: '1',
+      MF_AI_ANTHROPIC_KEY: 'practice',
+      MF_AI_MODELS: '{"anthropic":"practice"}',
+      MF_AI_PRICES: '{"practice":{"input":0,"output":0}}',
     },
   }
 }

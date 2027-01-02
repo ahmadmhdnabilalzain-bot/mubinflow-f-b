@@ -161,6 +161,7 @@ export function PeripheralForm({
               options={hardware.makers.map((m) => ({ value: m.id, label: localName(words(m.name)) }))}
               hint={t('terminal.by_hand')}
             />
+            <p className="text-sm text-ink-soft">{t('terminal.not_public')}</p>
             {maker && !maker.confirmed && (
               <p className="rounded-card bg-warn-soft p-3">{t('terminal.untried')}</p>
             )}

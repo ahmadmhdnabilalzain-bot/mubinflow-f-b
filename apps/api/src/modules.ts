@@ -1,3 +1,4 @@
+import { aiModule } from './modules/ai/index.ts'
 import { catalogModule } from './modules/catalog/index.ts'
 import { channelsModule } from './modules/channels/index.ts'
 import { complianceModule } from './modules/compliance/index.ts'
@@ -28,6 +29,7 @@ import { noticesModule } from './platform/notices/module.ts'
 
 export const modules: AppModule[] = [
   identityModule,
+  aiModule,
   catalogModule,
   floorModule,
   orderingModule,

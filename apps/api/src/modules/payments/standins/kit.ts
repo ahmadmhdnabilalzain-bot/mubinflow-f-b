@@ -1,4 +1,4 @@
-import type { Callback, Fetch } from '../infrastructure/gateway.ts'
+import type { Callback, Fetch, PayPage } from '../infrastructure/gateway.ts'
 
 /**
  * A stand-in behaves like one payment company, as far as its driver talks to it: it checks the keys, refuses what the
@@ -16,6 +16,8 @@ export interface Standin {
 export interface StandinWorld {
   /** The company's API. */
   send: Fetch
+  /** For a company reached by a form the guest's browser posts: the browser posting it. */
+  submit?(page: PayPage): void
   /** What the company understood it was asked to take, in fils. */
   askedFils(ref: string): number | null
   /** The guest pays on the company's page. */

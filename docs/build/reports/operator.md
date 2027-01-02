@@ -12,7 +12,19 @@
 
 ### Proof
 
-PROOF
+On commit d82c8b18 (`claude/stage-5` merged at that time):
+
+```
+$ pnpm lint             Checked 2284 files. No fixes applied.
+$ pnpm typecheck        (exit 0)
+$ pnpm db:types         (no diff)
+$ npx vitest run        Test Files 1 failed | 373 passed (374)   Tests 1 failed | 2804 passed (2805)
+$ pnpm build            (exit 0)
+$ pnpm e2e --trace off  303 passed (18.6m)
+$ bash deploy/test.sh mubinflow:operator   All good
+```
+
+The one failure, `channels/two-servers.test.ts` "refuses new orders and closes the store while the venue cannot be reached", ran out of its waiting time in the full run and passed three times out of three on its own. It depends on timing under load; it is not in this package's code.
 
 ### Not done
 

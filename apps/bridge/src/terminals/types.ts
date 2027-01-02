@@ -69,6 +69,10 @@ export interface TerminalDeps {
   fetch: typeof fetch
   /** Waiting between two questions about one payment. Tests do not wait. */
   sleep: (ms: number) => Promise<void>
+  /** What a driver must remember about a payment, such as the maker's own number for it. Kept on disk. */
+  notes: { get(key: string): string | undefined; set(key: string, value: string): void }
+  /** The address of the MubinFlow server, for makers that demand an address to send notices to. */
+  server: string
 }
 
 /** `reference` is the payment's own number: asking twice about it must not charge twice. */
