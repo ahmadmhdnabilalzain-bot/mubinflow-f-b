@@ -475,6 +475,9 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   })
 }
 
+/** How many finished tickets the screen offers to bring back. */
+const RECALLABLE = 20
+
 /** Tickets of one station, or of all of them for the person at the pass. */
 export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<KitchenBoard> {
   const stations = await listStations(ctx)
@@ -483,25 +486,37 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const recent = new Date(ctx.now.getTime() - 30 * 60_000).toISOString()
   let query = ctx.tx
     .selectFrom('ordering.ticket')
-    .select(['id', 'state'])
+    .select('id')
     .where('branchId', '=', ctx.branch)
     .where('sentAt', '>', since)
-    .where((eb) => eb.or([eb('state', '<>', 'served'), eb('servedAt', '>', recent)]))
   if (stationId) {
     // Tickets sent before any station existed belong to the first one.
     query = query.where((eb) =>
       eb.or([eb('stationId', '=', stationId), ...(stationId === first ? [eb('stationId', 'is', null)] : [])]),
     )
   }
-  const rows = await query.orderBy(sql`coalesce(fired_at, sent_at)`).orderBy('id').execute()
+  const oldestFirst = [sql`coalesce(fired_at, sent_at)`, sql`id`] as const
+  const waiting = await query
+    .where('state', 'not in', ['ready', 'served'])
+    .orderBy(oldestFirst[0])
+    .orderBy(oldestFirst[1])
+    .execute()
+  // Of what is finished only the newest are shown, so only they are read: at a busy hour hundreds were finished in the
+  // last half hour, and every kitchen screen built all of them at every change.
+  const finished = await query
+    .where('state', 'in', ['ready', 'served'])
+    .where((eb) => eb.or([eb('state', '=', 'ready'), eb('servedAt', '>', recent)]))
+    .orderBy('readyAt', (o) => o.desc().nullsLast())
+    .orderBy(oldestFirst[0])
+    .orderBy(oldestFirst[1])
+    .limit(RECALLABLE)
+    .execute()
   const views = await ticketViews(
     ctx,
-    rows.map((r) => r.id),
+    [...waiting, ...finished].map((r) => r.id),
   )
   const open = views.filter((t) => t.state !== 'served' && t.state !== 'ready')
-  const done = views
-    .filter((t) => t.state === 'served' || t.state === 'ready')
-    .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''))
+  const done = views.filter((t) => t.state === 'served' || t.state === 'ready')
   const allDay = new Map<string, { name: string; nameAr: string | null; qty: number }>()
   for (const ticket of open) {
     if (ticket.state === 'held') continue
@@ -525,7 +540,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
         a.course - b.course ||
         stationAt(a.stationId) - stationAt(b.stationId),
     ),
-    done: done.slice(0, 20),
+    done,
     allDay: [...allDay.values()].sort((a, b) => b.qty - a.qty),
   }
 }

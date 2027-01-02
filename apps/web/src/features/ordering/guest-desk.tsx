@@ -11,7 +11,7 @@ export function GuestDesk() {
   const t = useT('ordering')
   const format = useFormat()
   const navigate = useNavigate()
-  const desk = useApi(guestOrderingApi.desk, { live: ['ordering'], every: 30_000 })
+  const desk = useApi(guestOrderingApi.desk, { live: ['ordering.calls'], every: 30_000 })
   const done = useAction(guestOrderingApi.answerCall, { refreshes: [guestOrderingApi.desk] })
   const pause = useAction(guestOrderingApi.pauseShop, { refreshes: [guestOrderingApi.desk] })
   const data = desk.data

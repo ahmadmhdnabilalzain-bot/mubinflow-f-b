@@ -43,6 +43,8 @@ async function store(ctx: Ctx, change: { settings?: ShopSettings; paused?: boole
     .onConflict((c) => c.column('branchId').doUpdateSet(columns))
     .execute()
   await ctx.live('ordering')
+  // What the waiters' box of calls shows, which is not read again for every order.
+  await ctx.live('ordering.calls')
 }
 
 export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: true }> {
