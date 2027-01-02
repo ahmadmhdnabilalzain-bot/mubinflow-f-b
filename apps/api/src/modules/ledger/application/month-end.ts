@@ -4,7 +4,6 @@ import type { Ctx } from '../../../platform/context.ts'
 import { addMonths, monthRange } from '../domain/periods.ts'
 import { within } from './accounts.ts'
 import { lockedThrough } from './journal.ts'
-import { recognise } from './recurring.ts'
 import { balances, today as businessToday } from './reports.ts'
 
 type Step = MonthEnd['steps'][number]
@@ -17,8 +16,6 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
   within(ctx, 'ledger.view', null)
   const { from, to } = monthRange(month)
   const today = await businessToday(ctx)
-  // Rent and depreciation that fell due are booked before they are counted.
-  await recognise(ctx, today)
   const closedThrough = await lockedThrough(ctx)
   const totals = await balances(ctx, { to })
   /** Debit less credit of an account at the end of the month. */
@@ -40,7 +37,7 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
 
   // Goods that arrived and wait for the paper.
   const grni = -held('2010')
-  add('bills_in', grni === 0, { amountFils: grni, link: '/stock/purchasing/bills' })
+  add('bills_in', grni === 0, { amountFils: grni, link: '/purchasing/bills' })
 
   const unexplained = held('1260')
   add('cash_explained', unexplained === 0, { amountFils: unexplained, link: '/money/expenses' })

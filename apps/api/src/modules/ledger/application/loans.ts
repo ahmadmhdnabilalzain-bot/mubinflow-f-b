@@ -85,6 +85,11 @@ export async function addLoan(ctx: Ctx, input: z.input<typeof LoanInput>): Promi
   })
 }
 
+/** Money has left the bank, or it has not. */
+function notAhead(ctx: Ctx, date: string): void {
+  if (date > localDate(ctx.now)) throw invalid('future_date', 'The date is in the future')
+}
+
 async function lockedLoan(ctx: Ctx, id: string) {
   const loan = await ctx.tx
     .selectFrom('ledger.loan')
@@ -130,6 +135,7 @@ export async function payInstalment(
   input: { date: string; interestFils?: number | undefined },
 ): Promise<void> {
   within(ctx, 'ledger.pay_suppliers', null)
+  notAhead(ctx, input.date)
   const found = await ctx.tx
     .selectFrom('ledger.instalment')
     .select('loanId')
@@ -169,6 +175,7 @@ export async function payInstalment(
 /** Everything still owed, at once. The bank's fee for ending early counts as interest. */
 export async function settleLoan(ctx: Ctx, id: string, input: { date: string; feeFils: number }) {
   within(ctx, 'ledger.pay_suppliers', null)
+  notAhead(ctx, input.date)
   const loan = await lockedLoan(ctx, id)
   const open = await ctx.tx
     .selectFrom('ledger.instalment')

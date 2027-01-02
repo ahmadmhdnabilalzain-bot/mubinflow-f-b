@@ -1,6 +1,6 @@
 # Ledger
 
-**Does:** double entry posted from events, chart of accounts, closed periods, profit today, week and month, statements per branch, expenses, repeating costs and equipment, supplier payments and cheques, bank matching, 13 week cash flow, budget, corporate tax paper, export for outside accountants.
+**Does:** double entry posted from events, chart of accounts, closed periods and a guided month end, profit today, week and month, statements per branch, expenses, repeating costs, equipment, loans, supplier payments and cheques, customers who pay later, bank matching, 13 week cash flow, budget, corporate tax paper, export for outside accountants.
 
 **Decisions**
 - The database refuses unbalanced or changed entries. Corrections are reversing entries.
@@ -9,7 +9,17 @@
 - Posting rules are pure functions in `domain/posting.ts`. `posting.test.ts` is the table an accountant reviews.
 - Goods are booked when they arrive, at the agreed price. Their bill clears exactly that amount; what it asks more or less changes the value of the stock. So "Goods received, bill not yet in" only ever holds goods that wait for a bill. Supplier credits lower the value of the stock too.
 - Food cost is taken at the price the owner chose (last bill, average), goods come in at what was paid. Every morning at 05:30 the cloud sets the books to what the shelves are worth (`stock-worth.ts`), so the gap lands in the food cost of the day before and not in the accounts of some later year.
-- Equipment is paid from the bank and written off monthly. Cost is spread evenly, with no residual value.
+- Equipment is written off monthly in even shares down to what it is expected to be worth. Month bought counts in full. Selling books the gain or loss and VAT, with a printed tax invoice; the VAT return hears of it by `ledger.asset_sold`.
+- A change of the tax number mid-agreement: months still to come share what the cheques really leave, so nothing stays "paid in advance".
+- Loans: interest is a twelfth of the yearly rate on what is owed. What the bank really charged can be typed over it.
+
+## Customers who pay later
+
+- `ledger.house_account` and its charges, receipts and allocations. Payments calls `chargeHouseAccount` in the transaction that takes the money, under a lock, so the limit holds with two tills.
+- The account goes to every venue. The cloud keeps `owed_fils` and, per branch, what of that branch's charges it has counted. A venue offline adds its own newer charges. It does not see what other branches charged meanwhile.
+- A refund is taken off its invoice; what is left over pays the oldest unpaid one, else the account is in credit.
+- Reminders are sent by the person (WhatsApp, mail or copied text) and noted. Nothing is sent by the system.
+- A company cheque is recorded under the account. "Record a cheque received" on the cheques tab is for cheques without an account.
 
 **With a server in the venue**
 - The books are kept in the cloud. The venue records its own branch's expenses and posts its own events. Everything else is cloud only.
@@ -19,9 +29,10 @@
 - A late sale for closed days is booked on its own date when the venue did not know of the closing.
 
 **Open**
-- Selling or scrapping equipment needs a manual entry for the value left.
-- No loan schedule: enter instalments as repeating costs or expenses.
-- No screen listing what account customers owe.
+- Selling equipment with a date before months already written off does not take those months back.
+- Loans have a fixed rate. A changed rate: repay and enter it again.
+- A bounced supplier or account cheque has no bank fee field; record it as an expense.
+- A receipt in advance, more than is owed, is refused.
 
 ## Payroll, VAT and closing
 

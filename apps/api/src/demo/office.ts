@@ -15,7 +15,6 @@ const BANK_TEXT: Record<string, string> = {
   settlement: 'Card acquirer payout',
   supplier_payment: 'Outgoing transfer to supplier',
   payroll_paid: 'WPS salary transfer',
-  transfer: 'Cash deposit',
   expense: 'Bill payment',
   loan: 'Loan drawdown',
   loan_payment: 'Loan instalment',
@@ -231,7 +230,12 @@ export class Office {
         .filter((l) => l.accountId === bank)
         .map((l) => ({
           date: entry.date,
-          description: BANK_TEXT[entry.sourceType] ?? 'Transfer',
+          description:
+            entry.sourceType === 'transfer'
+              ? l.debitFils > 0
+                ? 'Cash deposit'
+                : 'Cash withdrawal'
+              : (BANK_TEXT[entry.sourceType] ?? 'Transfer'),
           reference: null,
           amountFils: l.debitFils - l.creditFils,
         })),
