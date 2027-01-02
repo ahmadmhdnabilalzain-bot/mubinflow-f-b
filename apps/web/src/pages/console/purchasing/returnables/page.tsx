@@ -331,7 +331,7 @@ function Move({
     >
       <div className="grid gap-3">
         <TextField
-          label={t(what === 'count' ? 'returnables.counted' : 'returnables.how_many')}
+          label={t(what === 'count' ? 'returnables.counted' : 'returnables.quantity')}
           value={typed}
           dir="ltr"
           inputMode="numeric"

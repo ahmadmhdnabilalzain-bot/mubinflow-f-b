@@ -16,14 +16,32 @@ export const place = (t: PlanTable): Placement => ({
 
 export type Gesture = 'move' | 'resize' | 'rotate'
 
-/** Moves, resizes or turns a table by a pointer travelling (dx, dy) centimetres on the plan. */
-export function dragTable(
-  from: Placement,
+/** Anything that stands on the plan. Centimetres and degrees. */
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+}
+
+export interface Sides {
+  min: number
+  max: number
+}
+const TABLE_SIDES: Sides = { min: 40, max: 600 }
+/** Walls are thin and long; a pool is large. */
+export const ELEMENT_SIDES: Sides = { min: 10, max: 5000 }
+
+/** Moves, resizes or turns something by a pointer travelling (dx, dy) centimetres on the plan. */
+export function dragTable<T extends Box>(
+  from: T,
   gesture: Gesture,
   dx: number,
   dy: number,
   pointer: { x: number; y: number },
-): Placement {
+  sides: Sides = TABLE_SIDES,
+): T {
   if (gesture === 'move') {
     return { ...from, x: within(snap(from.x + dx), 0, 5000), y: within(snap(from.y + dy), 0, 5000) }
   }
@@ -37,7 +55,28 @@ export function dragTable(
   const angle = (-from.rotation * Math.PI) / 180
   const along = dx * Math.cos(angle) - dy * Math.sin(angle)
   const across = dx * Math.sin(angle) + dy * Math.cos(angle)
-  const width = within(snap(from.width + along), 40, 600)
-  const height = within(snap(from.height + across), 40, 600)
+  const width = within(snap(from.width + along), sides.min, sides.max)
+  const height = within(snap(from.height + across), sides.min, sides.max)
   return { ...from, width, height }
+}
+
+/** What a key does to the focused thing, or null for a key that does nothing here. */
+export function keyMove<T extends Box>(
+  from: T,
+  key: string,
+  shift: boolean,
+  sides: Sides = TABLE_SIDES,
+): T | null {
+  const step: Record<string, [number, number]> = {
+    ArrowLeft: [-SNAP, 0],
+    ArrowRight: [SNAP, 0],
+    ArrowUp: [0, -SNAP],
+    ArrowDown: [0, SNAP],
+  }
+  const by = step[key]
+  if (by) return dragTable(from, shift ? 'resize' : 'move', by[0], by[1], { x: 0, y: 0 }, sides)
+  if (key === 'r' || key === 'R') {
+    return { ...from, rotation: (from.rotation + (shift ? 360 - TURN : TURN)) % 360 }
+  }
+  return null
 }

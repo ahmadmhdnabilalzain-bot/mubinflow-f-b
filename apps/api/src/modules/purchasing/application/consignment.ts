@@ -112,6 +112,10 @@ export async function consignment(ctx: Ctx): Promise<ConsignmentRow[]> {
   return rows.sort((a, b) => a.supplierName.localeCompare(b.supplierName) || a.name.localeCompare(b.name))
 }
 
+/** What will be billed for what has been used of suppliers' goods, at the agreed prices, without VAT. */
+export const consignmentOwed = async (ctx: Ctx): Promise<number> =>
+  (await consignment(ctx)).reduce((sum, row) => sum + row.owedFils, 0)
+
 /** A bill for consigned goods cannot pay for more than this supplier still has here. */
 export async function checkConsigned(
   ctx: Ctx,
