@@ -63,7 +63,14 @@ const SYNONYMS: Record<string, string[]> = {
   balance: ['amount', 'remaining', 'remaining balance', 'الرصيد'],
   expiresOn: ['expiry', 'expiry date', 'valid until', 'تاريخ الانتهاء'],
   points: ['points balance', 'loyalty points', 'النقاط'],
-  role: ['job', 'job title', 'position', 'الوظيفة'],
+  role: ['system role', 'access', 'الصلاحية'],
+  job: ['job title', 'position', 'designation', 'الوظيفة'],
+  startDate: ['joining date', 'date of joining', 'hire date', 'تاريخ المباشرة', 'تاريخ الالتحاق'],
+  weeklyHours: ['hours per week', 'ساعات الأسبوع'],
+  basic: ['basic salary', 'basic', 'salary', 'الراتب الأساسي'],
+  housing: ['housing allowance', 'hra', 'بدل السكن'],
+  transport: ['transport allowance', 'بدل المواصلات'],
+  otherPay: ['other allowance', 'other allowances', 'بدلات أخرى'],
   pin: ['passcode', 'الرمز السري'],
 }
 

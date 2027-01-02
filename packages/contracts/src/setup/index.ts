@@ -149,10 +149,17 @@ export const IMPORT_COLUMNS: Record<ImportKind, readonly ImportColumn[]> = {
   staff: [
     { key: 'name', required: true },
     { key: 'nameAr' },
-    { key: 'role', required: true },
+    { key: 'role' },
     { key: 'pin' },
     { key: 'email' },
     { key: 'phone' },
+    { key: 'job' },
+    { key: 'startDate' },
+    { key: 'weeklyHours' },
+    { key: 'basic' },
+    { key: 'housing' },
+    { key: 'transport' },
+    { key: 'otherPay' },
   ],
 }
 

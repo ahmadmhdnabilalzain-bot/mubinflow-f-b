@@ -123,6 +123,8 @@ export async function undoImport(ctx: Ctx, runId: string): Promise<UndoResult> {
       if (outcome === 'used') result.kept.push({ name: change.name, reason: 'used' })
       continue
     }
+    // The sign-in of the same person is counted already.
+    if (outcome === 'removed' && (change.data as { withSignIn?: boolean }).withSignIn) continue
     if (outcome === 'removed') result.removed += 1
     else if (outcome === 'restored') result.restored += 1
     else result.kept.push({ name: change.name, reason: outcome })

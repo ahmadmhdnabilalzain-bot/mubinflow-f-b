@@ -755,5 +755,6 @@
   "suggest.planned_few": "خُططت {count} مناوبات. انشرها عندما تكون جاهزًا.",
   "suggest.planned_other": "خُططت {count} مناوبة. انشرها عندما تكون جاهزًا.",
   "audit.rota_suggestion_accepted": "اعتُمدت مناوبات مقترحة",
-  "perf.perBill": "متوسط الفاتورة"
+  "perf.perBill": "متوسط الفاتورة",
+  "audit.staff_import_undone": "أُلغي ملف موظف مستورد"
 }

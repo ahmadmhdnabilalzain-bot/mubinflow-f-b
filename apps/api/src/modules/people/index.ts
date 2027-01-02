@@ -9,6 +9,8 @@ import {
 import { peopleRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from people. */
+export { takeBackImportedStaff } from './application/import.ts'
+export { addPay, listStaff, saveStaff } from './application/staff.ts'
 export {
   type BranchCertificates,
   certificatesOfBranch,

@@ -153,7 +153,7 @@
   "import.kind.points": "Loyalty points",
   "import.hint.points": "Points guests already have.",
   "import.kind.staff": "Staff",
-  "import.hint.staff": "People who will sign in, with their job and PIN.",
+  "import.hint.staff": "Who signs in, and for the rota and payroll their job, start date and pay.",
   "column.section": "Section",
   "column.sectionAr": "Section in Arabic",
   "column.name": "Name",
@@ -192,7 +192,7 @@
   "column.balance": "Money left (AED)",
   "column.expiresOn": "Expires",
   "column.points": "Points",
-  "column.role": "Job",
+  "column.role": "Signs in as (waiter, cashier, kitchen, manager)",
   "column.pin": "PIN",
   "problem.needed": "is missing",
   "problem.not_valid": "cannot be used",
@@ -269,5 +269,14 @@
   "column.sizes": "Sizes (Small 18, Large 22)",
   "column.choice": "Choose one (Milk: Full fat, Oat +3)",
   "column.extras": "Extras (Cheese +4, Avocado +6)",
-  "problem.options_unreadable": "write each as name and price, separated by commas"
+  "problem.options_unreadable": "write each as name and price, separated by commas",
+  "column.job": "Job title",
+  "column.startDate": "Start date",
+  "column.weeklyHours": "Hours a week",
+  "column.basic": "Basic salary a month (AED)",
+  "column.housing": "Housing allowance (AED)",
+  "column.transport": "Transport allowance (AED)",
+  "column.otherPay": "Other allowances (AED)",
+  "problem.cloud_only": "staff files are added in the cloud, not on the venue’s own server",
+  "problem.pay_not_allowed": "you may not set pay"
 }

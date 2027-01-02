@@ -6,6 +6,7 @@ import {
   nightlifeApi,
   orderingApi,
   paymentsApi,
+  peopleApi,
   purchasingApi,
   setupApi,
   stockApi,
@@ -310,6 +311,26 @@ describe('imports', () => {
         body: { kind: 'staff', apply: true, rows: [{ name: 'X', role: 'waiter' }] },
       }),
     ).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('makes staff files and pay for the rota and payroll, and takes them back', async () => {
+    const company = await t.company()
+    const run = await bring(company, 'staff', [
+      { name: 'Reem', role: 'waiter', pin: '1357', startDate: '01/01/2027', basic: '3000', housing: '800' },
+      { name: 'Jose', job: 'Cleaner', startDate: '2026-06-01', basic: '2000' },
+      { name: 'No start', basic: '100' },
+    ])
+    expect(run.rows.map((r) => r.problems[0]?.code ?? r.action)).toEqual(['create', 'create', 'needed'])
+    const staff = () => company.owner.call(peopleApi.listStaff)
+    expect((await staff()).map((s) => [s.name, s.job]).sort()).toEqual([
+      ['Jose', 'cleaner'],
+      ['Reem', 'waiter'],
+    ])
+    expect((await company.owner.call(identityApi.listUsers)).map((u) => u.name)).not.toContain('Jose')
+    const again = await bring(company, 'staff', [{ name: 'Jose', job: 'Cleaner', startDate: '2026-06-01' }])
+    expect(again.rows[0]?.problems[0]?.code).toBe('exists')
+    expect(await undo(company, run.runId)).toMatchObject({ removed: 2, kept: [] })
+    expect((await staff()).every((s) => s.endDate !== null)).toBe(true)
   })
 
   it('brings in a guest list and leaves those who have since visited', async () => {
