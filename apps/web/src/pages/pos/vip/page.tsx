@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
+import { LetGo } from '@/features/nightlife/let-go'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { TableBottles } from '@/features/nightlife/packages.tsx'
 import { SpendBar } from '@/features/nightlife/spend-bar.tsx'
@@ -121,6 +122,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
   const toast = useToast()
   const [booking, setBooking] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [letting, setLetting] = useState(false)
   const [taking, setTaking] = useState(false)
   const { can } = useSession()
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
@@ -201,11 +203,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
                 <Button size="lg" onClick={() => setAsking(true)}>
                   {t('vip.charge')}
                 </Button>
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() => short.mutate({ params: { id: b.id }, body: { action: 'waive' } }, failed)}
-                >
+                <Button size="lg" variant="secondary" onClick={() => setLetting(true)}>
                   {t('vip.waive')}
                 </Button>
               </>
@@ -213,6 +211,18 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
           </>
         )}
       </div>
+      {letting && b && (
+        <LetGo
+          busy={short.isPending}
+          onClose={() => setLetting(false)}
+          onConfirm={(reason) =>
+            short.mutate(
+              { params: { id: b.id }, body: { action: 'waive', reason } },
+              { ...failed, onSuccess: () => setLetting(false) },
+            )
+          }
+        />
+      )}
       {asking && b && (
         <Dialog
           open

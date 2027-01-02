@@ -1,6 +1,4 @@
 {
-  "settings/ai.body": "The language and image models the system may use, with your own keys, and how much they may cost each month. Nothing is sent to a model until a key is saved.",
-  "settings/ai.first": "Choose a company and save its key.",
   "settings/emergency.body": "What to do when a till is stolen, a key gets out or somebody leaves on bad terms. Each step says where it is done.",
   "settings/emergency.first": "Print the page and keep it by the manager’s desk.",
   "button": "Help with this page",
@@ -261,6 +259,14 @@
   "private-events.first": "Add your next inquiry.",
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
   "settings/connections.first": "Open the first one that needs attention.",
+  "settings/ai.body": "The language and image models the system may use, with your own keys, and how much they may cost each month. Nothing is sent to a model until a key is saved.",
+  "settings/ai.first": "Choose a company and save its key.",
   "money/fee-check.body": "Write down the fee each company agreed to. Payouts that kept more and money that has not arrived are listed, with a letter ready to send.",
-  "money/fee-check.first": "Add the fee from your agreement."
+  "money/fee-check.first": "Add the fee from your agreement.",
+  "settings/menu-boards.body": "Screens in the venue show your menu with today's prices and what has run out. Several screens can show one board.",
+  "settings/menu-boards.first": "Add a screen under Devices.",
+  "purchasing/watch.body": "See how each supplier served in the last three months and send them what went wrong. The weakest comes first.",
+  "purchasing/watch.first": "Open the first supplier on the list.",
+  "stock/today.body": "See what spoils soon and which dishes use it. A special price for today is one tap.",
+  "stock/today.first": "Open this page before service."
 }

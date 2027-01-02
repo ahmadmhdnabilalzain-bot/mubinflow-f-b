@@ -90,6 +90,20 @@ describe('practice devices', () => {
         add({ kind: 'terminal', connection: 'network', address: '192.168.1.9', provider: 'test' }),
       ).rejects.toMatchObject({ code: 'test_device' })
       await expect(add({ connection: 'test', address: '' })).rejects.toMatchObject({ code: 'test_device' })
+      // A maker's own test side approves test cards: the same thing by another door.
+      const machine = { kind: 'terminal', connection: 'network', address: '192.168.1.9' } as const
+      const key = { secretKey: 'sk_test_made_up', readerId: 'tmr_1' }
+      await expect(add({ ...machine, provider: 'stripe', fields: key })).rejects.toMatchObject({
+        code: 'test_device',
+      })
+      await expect(
+        add({
+          ...machine,
+          provider: 'stripe',
+          testMode: true,
+          fields: { ...key, secretKey: 'sk_live_made_up' },
+        }),
+      ).rejects.toMatchObject({ code: 'test_device' })
     } finally {
       t.app.services.config.env = 'test'
     }

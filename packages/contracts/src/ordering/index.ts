@@ -292,6 +292,8 @@ export const Order = z.object({
   openFils: z.int(),
   /** Baskets not yet sent, on any device. */
   unsent: z.array(Unsent),
+  /** As on the floor: some payment on it is in doubt. */
+  paymentUnsure: z.boolean(),
 })
 export type Order = z.infer<typeof Order>
 
@@ -328,6 +330,8 @@ export const OrderSummary = z.object({
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
   payBy: IsoDateTime.nullable(),
+  /** A card or a page may or may not have taken money for it: nobody takes it again before that is settled. */
+  paymentUnsure: z.boolean(),
   unsent: z.array(Unsent),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>

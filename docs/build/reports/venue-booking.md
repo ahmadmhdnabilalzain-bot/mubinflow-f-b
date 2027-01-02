@@ -1,6 +1,6 @@
 # Report: booking on the venue's own layout
 
-Branch `claude/venue-booking`, migrations 3100 to 3104.
+Branch `claude/venue-booking`, migrations 3100 to 3105.
 
 ## What is done
 
@@ -11,6 +11,35 @@ Branch `claude/venue-booking`, migrations 3100 to 3104.
 | 3 Booking | Calendar, times, the plan or a list, filters, "any table", hold while deciding, two guests never get one table (also with a venue server offline) |
 | 4 Money | Rules by table, area, day, time, party, event night: minimum, deposit, all ahead, nothing. Comes off the bill; what is missing is charged by the nightlife code |
 | 5 Afterwards | Table, pictures, map, calendar file, move by the rules; staff move with a message; host day and booking sites respect it |
+
+## Proof (2 January 2027, code at bdd7ec54 unless said)
+
+| Check | Result |
+| --- | --- |
+| `pnpm fix`, `typecheck`, `db:types`, `build` | Clean |
+| `pnpm test` | Last full run, before the last two merges of stage-5: 3,388 passed, 8 failed, all Arabic wording of other branches that stage-5 corrected afterwards |
+| `pnpm build && pnpm e2e` | Last full run, same code: 335 of 339. The 4 failures passed after merging stage-5, or were stage-5's and passed after the next merge |
+| On bdd7ec54 | identity and venue-booking journeys, 19 of 19. The whole suite was not run again |
+| `bash deploy/test.sh` | All good |
+| Races | 6 holds and 6 bookings of one table at once: one wins. A venue server offline: two guests end at two tables |
+
+## Audit of the guest's page (lead, 2 January)
+
+Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. Booking and order-ahead are one thing: see below.
+
+## Owner's wishes added while building
+
+Done: name and mobile only; each table says seats, inside or outside, smoking, free and minimum spend; WhatsApp is only a button. Asked guest-rest to agree one booking path: no answer yet.
+
+## Order ahead (migration 3105)
+
+A first version. The guest orders from the booking page, accepts the refund rule, pays online and says when; the kitchen holds it until then; the paid amount counts towards the minimum spend; the allergy is on every dish.
+
+Missing from what was asked: alcohol and shisha (ordered at the table), set menus, automatic refunds (staff are told what to give back), kitchen load in the timing, telling the guest when something runs out, asking for a review after the visit, and the order standing open on the table.
+
+For a tax agent: the tax invoice is issued when the guest pays ahead; whether that is right for food served later, and how a refund is documented, should be confirmed.
+
+**Not built:** waiting list from the guest's phone, set menu, cake or bottle while booking, E1, E2, E9, E8.
 
 ## Decisions the lead should know
 

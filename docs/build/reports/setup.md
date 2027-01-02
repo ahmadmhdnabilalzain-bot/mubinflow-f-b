@@ -154,3 +154,19 @@ figure. Payment companies still show no check and their names as stored.
 **Outside `setup`.** `integrations`: migration `2701` (who made a key; in that module's range, because its table does
 not exist yet when `24xx` runs), `serve` taken out of the v1 route handler. Exports added to `channels` and
 `reservations`. A line in `every-endpoint.test.ts` for the two MCP addresses.
+
+## Connections proof and the way to the first sale (the lead's note)
+
+**Done.** A payment company can be checked from Connections, and a connection is "connected" once it has really done its
+work: an online payment, an approved card sale, a sent message, an app order, a courier delivery, a site booking. Until a
+venue is live the guide shows only what a sale still needs, then "Sell the first bill"; a step saving in the background
+no longer pulls the guide away from the one just opened. A new branch starts in the first branch's emirate.
+
+| Walked by a browser, sign-up to first paid bill | Taps | Typed or chosen answers | Estimate |
+| --- | --- | --- | --- |
+| Cafeteria | 13 | 6 | 5.5 min |
+| Nightclub | 14 | 6 | 5.7 min |
+| Hotel with three outlets | 22 | 8 | 7.9 min |
+
+The minutes assume 6 s a tap, 20 s an answer and 45 s a new screen (`e2e/first-sale.spec.ts`). Nobody was timed. One
+menu serves all outlets. E-mail is proven only by its check: nothing records sent e-mail in one place.

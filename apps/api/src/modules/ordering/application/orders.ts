@@ -16,6 +16,7 @@ import { recordUses } from '../../catalog/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
+import { billsInDoubt } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { overdue } from '../domain/waiting.ts'
@@ -704,6 +705,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         .execute()
     : []
   const names = await tableNames(ctx)
+  const unsure = await billsInDoubt(ctx)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
@@ -756,6 +758,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,
         totalFils: sumTotals(checks).totalFils,
+        paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
         payBy: order.status === 'open' ? order.payBy : null,
       }
     }),
