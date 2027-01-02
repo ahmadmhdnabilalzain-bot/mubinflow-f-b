@@ -186,6 +186,13 @@ function Form({ view }: { view: NightSettingsView }) {
           <p className="text-sm text-ink-soft">{t('settings.licensed_hint')}</p>
           {number('lastCallMinutes', t('settings.last_call'))}
           <p className="text-sm text-ink-soft">{t('settings.last_call_hint')}</p>
+          <TextField
+            label={t('settings.taxi')}
+            value={settings.taxiPhone}
+            dir="ltr"
+            inputMode="tel"
+            onChange={(e) => set({ taxiPhone: e.target.value })}
+          />
         </div>
       </Card>
       <Card title={t('settings.shisha')}>

@@ -49,6 +49,8 @@ export const NightSettings = z.object({
   licensedInside: z.int().min(0).max(100_000).default(0),
   /** How long before the licence's last hour the floor is told to call last orders. 0: nobody is told. */
   lastCallMinutes: z.int().min(0).max(120).default(30),
+  /** The taxi or driver service the venue calls for its guests. Empty: none is offered. */
+  taxiPhone: z.string().trim().max(30).default(''),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })

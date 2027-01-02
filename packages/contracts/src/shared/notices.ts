@@ -427,6 +427,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Take held money on the card terminal',
     ar: 'اسحب المبلغ المحجوز من جهاز البطاقات',
   },
+  'nightlife.car_stays': {
+    permission: 'nightlife.door',
+    en: 'A guest leaves their car here tonight',
+    ar: 'ضيف يترك سيارته هنا الليلة',
+  },
   'nightlife.car_asked': {
     permission: 'nightlife.door',
     en: 'A guest asks for their car',

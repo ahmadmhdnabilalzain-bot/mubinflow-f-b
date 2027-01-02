@@ -125,6 +125,10 @@ export function nightlifeRoutes(register: Implement): void {
   implement(valetApi.tie, (ctx, { params, body }) => done(valet.tieCar(ctx, params.id, body.orderId)))
   implement(valetApi.forOrder, (ctx, { params }) => valet.carOfOrder(ctx, params.id))
   implement(valetApi.askForOrder, (ctx, { params }) => done(valet.askForOrder(ctx, params.id)))
+  implement(valetApi.stayForOrder, (ctx, { params }) => done(valet.stayForOrder(ctx, params.id)))
+  register.public(valetPublicApi.stay, (ctx, { params }) =>
+    valet.leaveCar(ctx, params.branchId, params.token),
+  )
   register.public(valetPublicApi.status, (ctx, { params }) =>
     valet.carStatus(ctx, params.branchId, params.token),
   )

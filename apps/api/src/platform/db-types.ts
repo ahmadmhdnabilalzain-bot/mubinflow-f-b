@@ -3963,7 +3963,7 @@ export interface NightlifeValetTicket {
   plate: string
   car: string | null
   orderId: string | null
-  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned' | 'overnight'>
   parkedAt: string
   askedAt: string | null
   returnedAt: string | null

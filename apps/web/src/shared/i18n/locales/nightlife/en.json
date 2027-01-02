@@ -1,4 +1,12 @@
 {
+  "settings.taxi": "Taxi or driver number offered to guests",
+  "notice.car_stays": "Car {number} ({plate}) stays here tonight",
+  "valet.status.overnight": "Staying overnight",
+  "valet.guest.overnight": "Your car stays with us tonight",
+  "valet.stay": "I leave my car here tonight",
+  "valet.leave_here": "Car stays here",
+  "valet.taxi": "Call a ride home:",
+  "valet.offer_taxi": "Drinks on this bill. Offer a ride home:",
   "settings.last_call": "Minutes before closing to call last orders",
   "settings.last_call_hint": "The last hour for alcohol is typed under Compliance. 0: nobody is told.",
   "notice.last_call": "Last orders: the bar closes at {time}",

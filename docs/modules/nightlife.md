@@ -44,6 +44,8 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 
 - **Last orders** (E95): the till already refuses alcohol after the licence's last hour (compliance). Night settings say how long before that the floor is told; the bar screen then lists the open bills still to tell, and remembers who told each. Guests' own phones are not told.
 
+- **Safe way home** (E96): Night settings take the number of the venue's taxi or driver service. The pay screen offers it on a bill with alcohol, and the guest's car page shows it. Guest or cashier can leave the car overnight: it stays on the valet's list, and is asked for again the next day. No taxi company is connected, so nothing is booked by itself, and the guest's bill page does not show it.
+
 ## Decisions
 
 - Entry age comes from `doorAge` in uae-rules: 21 everywhere. Ras Al Khaimah's reported 18 only when the owner ticks it.

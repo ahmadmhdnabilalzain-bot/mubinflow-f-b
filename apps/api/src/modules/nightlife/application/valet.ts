@@ -5,9 +5,10 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import { alcoholicItems } from '../../catalog/index.ts'
 import { listBrands } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
-import { tradingDay } from './shared.ts'
+import { readSettings, tradingDay } from './shared.ts'
 
 const SECRET_LENGTH = 16
 
@@ -42,7 +43,7 @@ export async function valetList(ctx: Ctx): Promise<ValetTicket[]> {
     .orderBy('askedAt')
     .orderBy('number')
     .execute()
-  const rank = { asked: 0, ready: 1, parked: 2, returned: 3 }
+  const rank = { asked: 0, ready: 1, parked: 2, overnight: 3, returned: 4 }
   const list: ValetTicket[] = []
   for (const row of rows) list.push(await view(ctx, row))
   return list.sort((a, b) => rank[a.status] - rank[b.status])
@@ -90,12 +91,16 @@ async function lockCar(ctx: Ctx, id: string) {
   return row
 }
 
-export async function markCar(ctx: Ctx, id: string, status: 'asked' | 'ready' | 'returned'): Promise<void> {
+export async function markCar(
+  ctx: Ctx,
+  id: string,
+  status: 'asked' | 'ready' | 'returned' | 'overnight',
+): Promise<void> {
   const car = await lockCar(ctx, id)
   if (car.status === status) return
   if (car.status === 'returned') throw conflict('car_gone', 'This car has been given back')
   // A car already on its way or at the door is not asked for again.
-  if (status === 'asked' && car.status !== 'parked') return
+  if (status === 'asked' && car.status !== 'parked' && car.status !== 'overnight') return
   await ctx.tx
     .updateTable('nightlife.valetTicket')
     .set({
@@ -115,6 +120,15 @@ export async function markCar(ctx: Ctx, id: string, status: 'asked' | 'ready' | 
       dedupeKey: `nightlife.car_asked:${id}`,
     })
   }
+  if (status === 'overnight') {
+    await ctx.notify({
+      kind: 'nightlife.car_stays',
+      permission: 'nightlife.door',
+      params: { number: car.number, plate: car.plate },
+      link: '/pos/valet',
+      dedupeKey: `nightlife.car_stays:${id}`,
+    })
+  }
   await ctx.live('nightlife')
 }
 
@@ -132,9 +146,29 @@ const ofOrder = (ctx: Ctx, orderId: string) =>
     .orderBy('number')
     .executeTakeFirst()
 
-export async function carOfOrder(ctx: Ctx, orderId: string): Promise<{ car: ValetTicket | null }> {
+const taxi = async (ctx: Ctx) => (await readSettings(ctx)).taxiPhone || null
+
+/** Only a bill with something alcoholic on it is reason to offer a ride home. */
+async function hadDrinks(ctx: Ctx, orderId: string): Promise<boolean> {
+  const { lines } = await orderView(ctx, orderId)
+  const ids = lines
+    .filter((l) => l.state === 'sent' || l.state === 'draft')
+    .flatMap((l) => l.menuItemId ?? [])
+  return ids.length > 0 && (await alcoholicItems(ctx, ids)).size > 0
+}
+
+export async function carOfOrder(ctx: Ctx, orderId: string) {
   const row = await ofOrder(ctx, orderId)
-  return { car: row ? await view(ctx, row) : null }
+  const phone = await taxi(ctx)
+  return {
+    car: row ? await view(ctx, row) : null,
+    taxiPhone: phone && (await hadDrinks(ctx, orderId)) ? phone : null,
+  }
+}
+
+export async function stayForOrder(ctx: Ctx, orderId: string): Promise<void> {
+  const row = await ofOrder(ctx, orderId)
+  if (row) await markCar(ctx, row.id, 'overnight')
 }
 
 export async function askForOrder(ctx: Ctx, orderId: string): Promise<void> {
@@ -177,7 +211,17 @@ export function carStatus(ctx: PublicCtx, branchId: string, token: string): Prom
       number: car.number,
       plate: car.plate,
       status: car.status as ValetStatus,
+      taxiPhone: await taxi(c),
     }
+  })
+}
+
+export function leaveCar(ctx: PublicCtx, branchId: string, token: string): Promise<{ ok: true }> {
+  return forGuest(ctx, branchId, token, async (c, id) => {
+    const car = await lockCar(c, id)
+    if (car.status === 'returned') throw conflict('car_gone', 'This car has been given back')
+    await markCar(c, id, 'overnight')
+    return { ok: true as const }
   })
 }
 

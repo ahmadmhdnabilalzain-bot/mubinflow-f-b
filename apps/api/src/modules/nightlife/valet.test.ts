@@ -1,6 +1,8 @@
 import { nightlifeApi, orderingApi, valetApi, valetPublicApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
+import { idChecked } from '../../../test/id-checked.ts'
+import { seedNightMenu, setUpNights } from '../../../test/night-fixture.ts'
 
 /** A car left with the valet: a number, a link for the guest, "bring my car", and the bill it belongs to. */
 let t: TestApp
@@ -51,6 +53,53 @@ describe('valet', () => {
     expect((await v.owner.call(valetApi.list)).map((x) => x.id)).toEqual([second.id])
   })
 
+  it('keeps a car left overnight, and brings it when its owner comes back', async () => {
+    const v = await venue()
+    const car = await v.park()
+    const token = v.tokenOf(car.url)
+    const leave = () => v.guest.call(valetPublicApi.stay, { params: { branchId: v.branchId, token } })
+    await leave()
+    await leave()
+    expect(await v.see(car.url)).toMatchObject({ status: 'overnight' })
+    expect((await v.owner.call(valetApi.list))[0]).toMatchObject({ id: car.id, status: 'overnight' })
+    // Still here: its plate is not taken in a second time.
+    await expect(v.park()).rejects.toMatchObject({ code: 'plate_here' })
+    // The next day.
+    await v.ask(car.url)
+    expect(await v.see(car.url)).toMatchObject({ status: 'asked' })
+    await v.owner.call(valetApi.mark, { params: { id: car.id }, body: { status: 'returned' } })
+    await expect(leave()).rejects.toMatchObject({ code: 'car_gone' })
+  })
+
+  it('offers a taxi where the bill has drinks, with the number the venue gave', async () => {
+    const company = await t.company({ venueTypes: ['lounge'], alcoholLicensed: true })
+    const menu = await seedNightMenu(t, company)
+    await setUpNights(company, menu.items, { taxiPhone: '800 4 8294' })
+    const { owner, branchId } = company
+    const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+    const add = (menuItemId: string) =>
+      owner.call(orderingApi.addLines, {
+        params: { id: order.id },
+        body: { lines: [{ menuItemId, qty: 1_000 }], send: true },
+      })
+    const way = () => owner.call(valetApi.forOrder, { params: { id: order.id } })
+    await add(menu.items.latte)
+    expect(await way()).toMatchObject({ car: null, taxiPhone: null })
+    await idChecked(owner, order.id)
+    await add(menu.items.mojito)
+    expect(await way()).toMatchObject({ car: null, taxiPhone: '800 4 8294' })
+
+    const car = await owner.call(valetApi.park, { body: { plate: 'AD 5 900', orderId: order.id } })
+    await owner.call(valetApi.stayForOrder, { params: { id: order.id } })
+    expect((await way()).car).toMatchObject({ status: 'overnight' })
+    // The guest's own page offers the number too.
+    const guest = t.anonymous()
+    const token = car.url.split('/').at(-1) as string
+    expect(await guest.call(valetPublicApi.status, { params: { branchId, token } })).toMatchObject({
+      taxiPhone: '800 4 8294',
+    })
+  })
+
   it('takes one plate in once, however it is typed, until the car has left', async () => {
     const v = await venue()
     const car = await v.park()
@@ -86,7 +135,10 @@ describe('valet', () => {
     expect(await v.see(car.url)).toMatchObject({ status: 'asked' })
     const other = await v.owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
     await v.owner.call(valetApi.tie, { params: { id: car.id }, body: { orderId: other.id } })
-    expect(await v.owner.call(valetApi.forOrder, { params: { id: order.id } })).toEqual({ car: null })
+    expect(await v.owner.call(valetApi.forOrder, { params: { id: order.id } })).toEqual({
+      car: null,
+      taxiPhone: null,
+    })
     expect((await v.owner.call(nightlifeApi.tabs)).length).toBe(0)
   })
 })
