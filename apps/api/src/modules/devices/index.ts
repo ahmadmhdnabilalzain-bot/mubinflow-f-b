@@ -23,6 +23,7 @@ export {
   testPeripheral,
 } from './application/printing.ts'
 /** The only file other modules may import from devices. */
+export { lastApprovedSale } from './application/proof.ts'
 export { receiptAfterPayment } from './application/receipt-choice.ts'
 export {
   askTerminalPayment,
