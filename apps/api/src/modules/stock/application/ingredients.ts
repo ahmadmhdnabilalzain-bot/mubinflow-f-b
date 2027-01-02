@@ -17,7 +17,7 @@ import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
-import { announceLow, defaultPlace, post, today, usable } from './movements.ts'
+import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
 
 /** Every ingredient, or the ones named, with their purchase units. */
@@ -364,8 +364,67 @@ export async function savePlace(
   return row
 }
 
+export interface ImportedIngredient {
+  id: string
+  /** As it was, when the row changed one that existed. */
+  before: Ingredient | null
+  levelBefore: number | null
+  /** The opening stock the row put in, if it did. */
+  opened: { sourceId: string; qty: number; netFils: number } | null
+}
+
+/**
+ * Takes opening stock out again, with its value, unless anything has moved the stock since: then the figure is no
+ * longer only what the file said. Says whether it did.
+ */
+export async function takeBackOpening(
+  ctx: Ctx,
+  ingredientId: string,
+  opened: NonNullable<ImportedIngredient['opened']>,
+): Promise<boolean> {
+  await lockStock(ctx, [ingredientId])
+  const since = await ctx.tx
+    .selectFrom('stock.movement')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .where('ingredientId', '=', ingredientId)
+    .where('sourceId', '!=', opened.sourceId)
+    // An earlier import that was taken back left nothing behind.
+    .where('kind', '!=', 'opening')
+    .limit(1)
+    .executeTakeFirst()
+  if (since) return false
+  const day = await today(ctx)
+  const sourceId = ctx.newId()
+  await post(
+    ctx,
+    [{ ingredientId, qty: -opened.qty, kind: 'opening', sourceId, valueMicro: -opened.netFils * 10_000 }],
+    day,
+  )
+  if (opened.netFils > 0) {
+    await ctx.emit('stock.value_changed', {
+      sourceId,
+      kind: 'opening',
+      valueFils: -opened.netFils,
+      businessDay: day,
+    })
+  }
+  return true
+}
+
+/** Whether any dish or preparation is made with it. */
+export async function usedInRecipes(ctx: Ctx, ingredientId: string): Promise<boolean> {
+  const book = await loadBook(ctx)
+  return [...book.recipes.values()].some((r) => r.lines.some((l) => l.ingredientId === ingredientId))
+}
+
 /** Rows from a spreadsheet. Names that exist are updated; opening stock is only taken once. */
-export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>[]) {
+export async function importRows(
+  ctx: Ctx,
+  rows: z.output<typeof StockImportRow>[],
+  /** Told of every ingredient written, for the caller that wants to take the import back. */
+  written?: (ingredient: ImportedIngredient) => Promise<void>,
+) {
   const existing = new Map(
     (await ingredientIndex(ctx)).filter((i) => i.status === 'active').map((i) => [i.name.toLowerCase(), i]),
   )
@@ -387,20 +446,36 @@ export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>
     })
     existing.set(row.name.toLowerCase(), saved)
     result[found ? 'updated' : 'created'] += 1
+    const about: ImportedIngredient = { id, before: found ?? null, levelBefore: null, opened: null }
+    if (written) {
+      const level = await ctx.tx
+        .selectFrom('stock.branchIngredient')
+        .select('reorderQty')
+        .where('branchId', '=', ctx.branch)
+        .where('ingredientId', '=', id)
+        .executeTakeFirst()
+      about.levelBefore = level?.reorderQty ?? null
+    }
     if (row.reorderLevel !== null && row.reorderLevel !== undefined) {
       await saveLevel(ctx, id, { reorderQty: toMilli(row.reorderLevel, row.unit), leadDays: 2 })
     }
     const qty = row.openingQty ? toMilli(row.openingQty, row.unit) : 0
-    if (qty <= 0) continue
+    if (qty <= 0) {
+      await written?.(about)
+      continue
+    }
     const opened = await ctx.tx
       .selectFrom('stock.movement')
-      .select('id')
+      .select((eb) => eb.fn.sum<string | null>('qty').as('qty'))
       .where('branchId', '=', ctx.branch)
       .where('ingredientId', '=', id)
       .where('kind', '=', 'opening')
-      .limit(1)
       .executeTakeFirst()
-    if (opened) continue
+    // Opening stock that was taken back adds up to nothing, and can be put in again.
+    if (Number(opened?.qty ?? 0) !== 0) {
+      await written?.(about)
+      continue
+    }
     // Price of one unit, turned into the price of the opening quantity.
     const unitFils = Math.round((row.openingPrice ?? 0) * 100_000)
     const netFils = Math.round((unitFils * qty) / toMilli(1, row.unit) / 1_000)
@@ -426,6 +501,7 @@ export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>
       })
     }
     result.opened += 1
+    await written?.({ ...about, opened: { sourceId, qty, netFils } })
   }
   await ctx.audit('stock.imported', { details: result })
   return result

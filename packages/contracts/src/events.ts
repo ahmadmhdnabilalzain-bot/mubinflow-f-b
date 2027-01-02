@@ -15,6 +15,7 @@ import { paymentsEvents } from './payments/events.ts'
 import { peopleEvents } from './people/events.ts'
 import { purchasingEvents } from './purchasing/events.ts'
 import { reservationsEvents } from './reservations/events.ts'
+import { setupEvents } from './setup/events.ts'
 import { stockEvents } from './stock/events.ts'
 import { syncEvents } from './sync/events.ts'
 import { taxEvents } from './tax/events.ts'
@@ -39,6 +40,7 @@ export const EVENTS = {
   ...insightsEvents,
   ...operatorEvents,
   ...syncEvents,
+  ...setupEvents,
 }
 export type EventName = keyof typeof EVENTS & string
 export type EventPayload<N extends EventName> = (typeof EVENTS)[N] extends z.ZodType

@@ -3040,6 +3040,68 @@ export interface ReservationsRules {
   rowNode: string | null
 }
 
+export interface SetupImportChange {
+  id: string
+  companyId: string
+  branchId: string
+  runId: string
+  position: number
+  what: string
+  recordId: string
+  name: string
+  action: 'created' | 'updated'
+  data: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SetupImportRun {
+  id: string
+  companyId: string
+  branchId: string
+  kind: string
+  source: string
+  at: string
+  byName: string
+  created: Generated<number>
+  updated: Generated<number>
+  undoneAt: string | null
+  undoneBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SetupMark {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  value: 'skipped' | 'done'
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SetupOldTillDay {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  amountFils: number
+  note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockAverage {
   id: string
   companyId: string
@@ -3753,6 +3815,10 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'setup.importChange': SetupImportChange
+  'setup.importRun': SetupImportRun
+  'setup.mark': SetupMark
+  'setup.oldTillDay': SetupOldTillDay
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
   'stock.batch': StockBatch

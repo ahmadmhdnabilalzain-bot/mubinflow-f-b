@@ -26,6 +26,17 @@ export async function isPractising(ctx: Ctx): Promise<boolean> {
   return (await running(ctx).where('userId', '=', ctx.actor.id).executeTakeFirst()) !== undefined
 }
 
+/** Whether anybody in this branch has ever practised. For the setup guide. */
+export async function hasPractised(ctx: Ctx): Promise<boolean> {
+  const any = await ctx.tx
+    .selectFrom('ordering.training')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .limit(1)
+    .executeTakeFirst()
+  return any !== undefined
+}
+
 /** The only way ordering announces something about an order. */
 export async function announce<N extends EventName>(
   ctx: Ctx,

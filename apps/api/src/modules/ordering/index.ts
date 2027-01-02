@@ -16,8 +16,9 @@ export {
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { listStations } from './application/kitchen.ts'
 export { requestBill } from './application/orders.ts'
-export { practiceStatus } from './application/practice.ts'
+export { hasPractised, practiceStatus } from './application/practice.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 
