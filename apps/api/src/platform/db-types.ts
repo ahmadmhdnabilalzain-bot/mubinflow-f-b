@@ -3562,6 +3562,23 @@ export interface NightlifeNightSale {
   rowNode: string | null
 }
 
+export interface NightlifePerformer {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  name: string
+  nameAr: string
+  nationality: string
+  profession: string
+  passportSealed: string
+  addedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifePromoter {
   id: string
   companyId: string
@@ -8046,6 +8063,7 @@ export interface DB {
   'nightlife.listEntry': NightlifeListEntry
   'nightlife.lostItem': NightlifeLostItem
   'nightlife.nightSale': NightlifeNightSale
+  'nightlife.performer': NightlifePerformer
   'nightlife.promoter': NightlifePromoter
   'nightlife.refusal': NightlifeRefusal
   'nightlife.shishaSession': NightlifeShishaSession

@@ -11,6 +11,7 @@ import { useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { EntryForm } from '@/features/nightlife/entry-form.tsx'
 import { EventForm } from '@/features/nightlife/event-form.tsx'
+import { Performers } from '@/features/nightlife/performers.tsx'
 import { type ReportRow, reportRows } from '@/features/nightlife/report-rows.ts'
 import { TicketSaleCard } from '@/features/nightlife/ticket-sale.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -46,39 +47,47 @@ export default function NightPage() {
   const [tab, setTab] = useState('details')
   return (
     <QueryView query={detail}>
-      {({ event, permits }) => (
-        <>
-          <PageHeader
-            title={localName(event)}
-            intro={`${format.date(event.date)} · ${event.doorsAt}`}
-            actions={<Actions event={event} />}
-          />
-          <Permits permits={permits} />
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              {
-                key: 'details',
-                label: t('events.tab.details'),
-                content: (
-                  <>
-                    <Details event={event} />
-                    {event.ticketed && event.status !== 'cancelled' && can('nightlife.manage') && (
-                      <TicketSaleCard event={event} />
-                    )}
-                  </>
-                ),
-              },
-              { key: 'list', label: t('events.tab.list'), content: <GuestList event={event} /> },
-              { key: 'tables', label: t('events.tab.tables'), content: <TablePrices event={event} /> },
-              ...(can('nightlife.reports')
-                ? [{ key: 'report', label: t('events.tab.report'), content: <Report event={event} /> }]
-                : []),
-            ]}
-          />
-        </>
-      )}
+      {(data) => {
+        const { event, permits } = data
+        return (
+          <>
+            <PageHeader
+              title={localName(event)}
+              intro={`${format.date(event.date)} · ${event.doorsAt}`}
+              actions={<Actions event={event} />}
+            />
+            {data.permitNumber && (
+              <p className="mb-3 font-medium">{t('events.permit_number', { number: data.permitNumber })}</p>
+            )}
+            <Permits permits={permits} />
+            {(data.performersNeeded || data.performers.length > 0 || event.entertainment) &&
+              event.status !== 'cancelled' && <Performers detail={data} manage={can('nightlife.manage')} />}
+            <Tabs
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                {
+                  key: 'details',
+                  label: t('events.tab.details'),
+                  content: (
+                    <>
+                      <Details event={event} />
+                      {event.ticketed && event.status !== 'cancelled' && can('nightlife.manage') && (
+                        <TicketSaleCard event={event} />
+                      )}
+                    </>
+                  ),
+                },
+                { key: 'list', label: t('events.tab.list'), content: <GuestList event={event} /> },
+                { key: 'tables', label: t('events.tab.tables'), content: <TablePrices event={event} /> },
+                ...(can('nightlife.reports')
+                  ? [{ key: 'report', label: t('events.tab.report'), content: <Report event={event} /> }]
+                  : []),
+              ]}
+            />
+          </>
+        )
+      }}
     </QueryView>
   )
 }

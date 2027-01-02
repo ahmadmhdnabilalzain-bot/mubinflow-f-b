@@ -11,6 +11,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import { eventPermitNumbers } from '../../compliance/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { checkForPayment, countAwaitingPayment, payOrderBy } from '../../ordering/index.ts'
 import { onlinePaymentsOn, startOnlinePayment } from '../../payments/index.ts'
@@ -70,6 +71,7 @@ export function ticketPage(ctx: PublicCtx, branchId: string): Promise<TicketPage
     const pays = (fils: number) =>
       computeTax([{ id: 'one', amountFils: fils, vatCategory: 'S', chargeable: true }], charges).totalFils
     const events: TicketPage['events'] = []
+    const permits = await eventPermitNumbers(c)
     for (const event of await onSale(c)) {
       const taken = await takenByTier(c, event.id)
       const room = Math.max(0, event.capacity - takenInAll(taken))
@@ -80,6 +82,7 @@ export function ticketPage(ctx: PublicCtx, branchId: string): Promise<TicketPage
         nameAr: event.nameAr,
         doorsAt: event.doorsAt,
         minAge: await minimumAge(c, event.businessDate),
+        permitNumber: permits.get(event.name.toLowerCase()) ?? null,
         tiers: (await tiersOf(c, event.id)).map((tier) => ({
           id: tier.id,
           name: tier.name,

@@ -531,5 +531,19 @@
   "terminal.take": "خذ {amount} (الرمز {code})",
   "terminal.release": "حرّر {amount} (الرمز {code})",
   "terminal.done": "تم على الجهاز",
-  "bar.close_empty": "أغلق الحساب الفارغ"
+  "bar.close_empty": "أغلق الحساب الفارغ",
+  "errors.performer_missing": "سجّل من سيقدّم العرض قبل نشر هذه الليلة",
+  "performers.title": "الفنانون",
+  "performers.needed": "يتطلب التصريح بيانات كل فنان. سجّلهم قبل النشر.",
+  "performers.name": "الاسم بالإنجليزية",
+  "performers.name_ar": "الاسم بالعربية",
+  "performers.passport": "رقم جواز السفر",
+  "performers.nationality": "الجنسية",
+  "performers.profession": "المهنة",
+  "performers.add": "أضف فناناً",
+  "performers.remove": "أزل {name}",
+  "performers.passport_end": "جواز ينتهي بـ {end}",
+  "events.permit_number": "رقم التصريح {number}",
+  "door.no_national_dress": "لا يُسمح بدخول من يرتدي الزي الوطني",
+  "tickets.permit": "تصريح رقم {number}"
 }

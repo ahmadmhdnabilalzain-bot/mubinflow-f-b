@@ -1,6 +1,7 @@
 import type { BranchReadiness } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
-import { ramadanAsks, requirement, requirementsFor } from '@mubinflow/uae-rules'
+import { EVENT_LICENCE, ramadanAsks, requirement, requirementsFor } from '@mubinflow/uae-rules'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { listItems, readiness, visibleBranches } from './items.ts'
@@ -175,7 +176,14 @@ export async function eventReadiness(
   input: { date: string; name?: string; ticketed?: boolean },
 ): Promise<{
   ok: boolean
-  needed: { ruleKey: string; title: Text; authority: Text; ready: boolean; applyBy: string }[]
+  needed: {
+    ruleKey: string
+    title: Text
+    authority: Text
+    ready: boolean
+    applyBy: string
+    number: string | null
+  }[]
 }> {
   const branch = await getBranch(ctx, ctx.branch)
   const answers = (await storedAnswers(ctx, branch.id))?.answers ?? {}
@@ -192,7 +200,15 @@ export async function eventReadiness(
   const items = await ctx.tx
     .selectFrom('compliance.item as i')
     .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
-    .select(['i.ruleKey', 'i.holder', 'i.holderName', 'r.expiresOn', 'r.recordedAt'])
+    .select([
+      'i.ruleKey',
+      'i.holder',
+      'i.holderName',
+      'r.expiresOn',
+      'r.issuedOn',
+      'r.number',
+      'r.recordedAt',
+    ])
     .where('i.branchId', '=', branch.id)
     .orderBy('r.recordedAt')
     .orderBy('r.id')
@@ -211,8 +227,36 @@ export async function eventReadiness(
       authority: rule.authority,
       ready: !!held && (!held.expiresOn || held.expiresOn >= input.date),
       applyBy: addDays(input.date, -(requirement(rule.key)?.leadDays ?? 30)),
+      number: held?.number ?? null,
     }
   })
+  // Dubai asks for a trade licence that already holds four weeks before a special event.
+  if (
+    input.name &&
+    EVENT_LICENCE.emirates.includes(branch.emirate) &&
+    input.date >= EVENT_LICENCE.validFrom
+  ) {
+    const by = addDays(input.date, -EVENT_LICENCE.validDaysBefore)
+    const licences = needed.filter(
+      (n) => n.ruleKey.startsWith('trade_licence') || n.ruleKey === 'zone_licence',
+    )
+    const held = items.filter((i) => licences.some((l) => l.ruleKey === i.ruleKey))
+    const early = held.some((i) => (i.issuedOn ?? by) <= by && (!i.expiresOn || i.expiresOn >= by))
+    // Said only when the licence itself is in order and this is what is wrong with it.
+    if (!early && licences.some((l) => l.ready)) {
+      needed.push({
+        ruleKey: 'licence_before_event',
+        title: own(
+          'Trade licence already valid 4 weeks before the event',
+          'الرخصة التجارية سارية قبل الفعالية بأربعة أسابيع',
+        ),
+        authority: own('Dubai Department of Economy and Tourism', 'دائرة الاقتصاد والسياحة في دبي'),
+        ready: false,
+        applyBy: by,
+        number: null,
+      })
+    }
+  }
   // Confirmed in the settings from this year's circular.
   const ramadan = ramadanAsks(branch.emirate).includes('no_live_music')
     ? await ramadanAt(ctx, new Date(`${input.date}T12:00:00+04:00`))
@@ -224,7 +268,23 @@ export async function eventReadiness(
       authority: own('Dubai Department of Economy and Tourism', 'دائرة الاقتصاد والسياحة في دبي'),
       ready: false,
       applyBy: input.date,
+      number: null,
     })
   }
   return { ok: needed.every((n) => n.ready), needed }
+}
+
+/** The number written on each event's ticketing permit, or else its event permit, by the event's name in small letters. */
+export async function eventPermitNumbers(ctx: Ctx): Promise<Map<string, string>> {
+  const rows = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select(['i.holderName', 'i.ruleKey', 'r.number'])
+    .where('i.branchId', '=', ctx.branch)
+    .where('i.holder', '=', 'event')
+    .orderBy(sql`(i.rule_key = 'ticketing_permit')`)
+    .orderBy('r.recordedAt')
+    .orderBy('r.id')
+    .execute()
+  return new Map(rows.flatMap((r) => (r.number ? [[r.holderName.toLowerCase(), r.number] as const] : [])))
 }

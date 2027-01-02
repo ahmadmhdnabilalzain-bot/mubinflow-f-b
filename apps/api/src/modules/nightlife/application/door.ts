@@ -1,8 +1,10 @@
 import type { AdmitInput, DoorBoard, DoorReason, EntryInput, ListEntry } from '@mubinflow/contracts'
+import { noNationalDress } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addIdCheck } from '../../compliance/index.ts'
+import { getBranch } from '../../identity/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
@@ -92,6 +94,10 @@ export async function addEntry(
   const event = await eventRow(ctx, eventId)
   if (event.status === 'cancelled') throw conflict('event_cancelled', 'This night was called off')
   await knownPromoter(ctx, input.promoterId)
+  // No ticket is sold before the night is published, which is when its permits are looked at.
+  if (input.kind === 'ticket' && event.status !== 'published') {
+    throw conflict('event_not_published', 'This night is not published')
+  }
   const id = ctx.newId()
   await ctx.tx
     .insertInto('nightlife.listEntry')
@@ -425,7 +431,17 @@ export async function refuse(
 export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
   const row = await tonight(ctx)
   const businessDay = await tradingDay(ctx)
-  if (!row) return { event: null, businessDay, entries: [], refused: 0, unpaid: [], minAge: null }
+  if (!row) {
+    return {
+      event: null,
+      businessDay,
+      entries: [],
+      refused: 0,
+      unpaid: [],
+      minAge: null,
+      noNationalDress: false,
+    }
+  }
   const [event] = await viewEvents(ctx, [row])
   const refused = await ctx.tx
     .selectFrom('nightlife.refusal')
@@ -449,6 +465,8 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     refused: refused.reduce((s, r) => s + r.people, 0),
     unpaid: unpaid.map(({ kind, ...u }) => ({ ...u, letIn: kind === 'cover' })),
     minAge: event?.minAge ?? null,
+    noNationalDress:
+      noNationalDress((await getBranch(ctx, ctx.branch)).emirate, businessDay) && !!event?.minAge,
   }
 }
 

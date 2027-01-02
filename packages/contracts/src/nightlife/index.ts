@@ -80,8 +80,26 @@ export const EventInput = z.object({
 })
 export type EventInput = z.infer<typeof EventInput>
 
+export const PerformerInput = z.object({
+  name: Name,
+  nameAr: Name,
+  passport: z.string().trim().min(4).max(30),
+  nationality: Name,
+  profession: Name,
+})
+export type PerformerInput = z.infer<typeof PerformerInput>
+
+export const Performer = PerformerInput.omit({ passport: true }).extend({
+  id: Id,
+  /** The last characters of the passport number, for those who plan nights. */
+  passportEnd: z.string(),
+})
+export type Performer = z.infer<typeof Performer>
+
 export const Permit = z.object({
   title: z.object({ en: z.string(), ar: z.string() }),
+  /** The permit's number, when one is written down. */
+  number: z.string().nullable(),
   ready: z.boolean(),
   blocks: z.boolean(),
   applyBy: IsoDate,
@@ -99,7 +117,15 @@ export const NightEvent = EventInput.extend({
 })
 export type NightEvent = z.infer<typeof NightEvent>
 
-export const EventDetail = z.object({ event: NightEvent, permits: z.array(Permit) })
+export const EventDetail = z.object({
+  event: NightEvent,
+  permits: z.array(Permit),
+  performers: z.array(Performer),
+  /** Publishing waits until the performers are on record. */
+  performersNeeded: z.boolean(),
+  /** The number of the ticketing or event permit, to show on the event. */
+  permitNumber: z.string().nullable(),
+})
 export type EventDetail = z.infer<typeof EventDetail>
 
 export const PromoterInput = z.object({
@@ -196,6 +222,8 @@ export const DoorBoard = z.object({
   entries: z.array(ListEntry),
   refused: z.int(),
   /** Cover and ticket bills still to be paid. */
+  /** Abu Dhabi: guests in national dress are not admitted where alcohol is served. */
+  noNationalDress: z.boolean(),
   unpaid: z.array(
     z.object({
       /** A cover of people already inside, not a ticket bought ahead. */ letIn: z.boolean(),
@@ -560,6 +588,23 @@ export const nightlifeApi = {
     ...branch,
     params: IdParams,
     response: EventDetail,
+  }),
+  addPerformer: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/performers',
+    summary: 'Record a performer of a night',
+    ...manage,
+    params: IdParams,
+    body: PerformerInput,
+    response: Ok,
+  }),
+  removePerformer: endpoint({
+    method: 'DELETE',
+    path: '/nightlife/events/:id/performers/:performerId',
+    summary: 'Take a performer off a night',
+    ...manage,
+    params: IdParams.extend({ performerId: Id }),
+    response: Ok,
   }),
   createEvent: endpoint({
     method: 'POST',

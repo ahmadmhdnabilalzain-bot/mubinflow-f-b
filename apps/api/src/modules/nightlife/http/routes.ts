@@ -8,6 +8,7 @@ import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
 import * as minimum from '../application/minimum.ts'
 import { sellPackage } from '../application/packages.ts'
+import { addPerformer, removePerformer } from '../application/performers.ts'
 import { debtorTold, reliefList } from '../application/relief.ts'
 import { nightReport } from '../application/report.ts'
 import { saveSettings, settingsView } from '../application/settings.ts'
@@ -47,6 +48,10 @@ export function nightlifeRoutes(register: Implement): void {
 
   implement(api.events, (ctx) => events.listEvents(ctx))
   implement(api.event, (ctx, { params }) => events.eventDetail(ctx, params.id))
+  implement(api.addPerformer, (ctx, { params, body }) => done(addPerformer(ctx, params.id, body)))
+  implement(api.removePerformer, (ctx, { params }) =>
+    done(removePerformer(ctx, params.id, params.performerId)),
+  )
   implement(api.createEvent, async (ctx, { body }) => ({ id: await events.createEvent(ctx, body) }))
   implement(api.updateEvent, (ctx, { params, body }) => done(events.updateEvent(ctx, params.id, body)))
   implement(api.publishEvent, (ctx, { params }) => done(events.publishEvent(ctx, params.id)))
