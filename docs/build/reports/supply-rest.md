@@ -2,68 +2,60 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `1635eb08`: this branch with `claude/stage-5` merged at `0086b2c1`. Only this report comes after it. `stage-5` has since moved to `41148003`; a trial merge has no clashes, but the two together were not tested.
+`claude/supply-rest`, code at `872f611d`: this branch with `claude/stage-5` merged at `d293ce84`. Only this report comes after it.
 
 ## 2. What a user can now do
 
-The lead's four items and the allergy fix:
+Since the lead's last joining:
 
-- A supplier's e-invoice and a photographed bill end in the same draft and are checked on the same screen.
-- Take free goods on a delivery, record goods on consignment and bill only what was used, and agree a rebate and see what is still owed (`/purchasing/consignment`, `/purchasing/rebates`).
-- Write down what may replace an ingredient and use it when something runs out (`/stock/substitutes`). Stock, cost and allergens follow it; kitchen, till and guest pages warn.
-- A supplier without an account opens a page by their own link: confirm or change an order, send a delivery note or bill, propose new prices. Nothing but a confirmation counts until someone accepts it (`/purchasing/from-suppliers`). The link can be withdrawn.
-- Audit 3, number 7: allergen names show correctly in the ingredient form and recipes, with a test over every allergen and language.
-- Help boxes on stock and purchasing pages showed raw keys. The texts are written and the help test now covers those pages.
+- A supplier's link ends after 90 days without use and when the supplier is switched off. The supplier reads that it has ended; the owner makes a new one.
+- A supplier credit that only corrects a price now lowers what those goods cost, so the nightly stock value agrees with the books (audit 3, fault 30).
+- Choose a preferred and a backup supplier on "Compare prices"; suggestions, tonight's order and requests follow the choice (7.16.9).
+- Weigh an open bottle on the count sheet (7.14.10). The full and empty weights are set on the ingredient.
+- Decide whether waste, meals, preparation and transfers may go below zero (7.14.11). Sales always may.
+- A bill entered late costs again what was sold since its date; dish and job costs show it (7.14.11).
 
-Earlier work on this branch was joined before.
+7.16.10 stays `partly`: rebates are now booked by accounts-rest's work; used, unbilled consignment has no accrual in the books.
 
 ## 3. Proof
 
-Run on `1635eb08`, all green:
+On `872f611d`, the final code:
 
 ```
-$ pnpm lint                          Checked 2187 files. No fixes applied.
-$ pnpm typecheck                     exit 0
-$ pnpm db:reset && pnpm db:types     no change
-$ npx vitest run                     333 files passed; 2657 tests passed
-$ pnpm build                         exit 0
-$ pnpm e2e --trace off               271 passed
-$ bash deploy/test.sh mubinflow:supply    23 ok, "All good"
+$ pnpm lint                      no fixes needed
+$ pnpm typecheck                 exit 0
+$ pnpm db:reset && db:types      no change
+$ npx vitest run                 379 files passed, 1 failed; 2842 tests passed, 3 failed
+$ pnpm build                     exit 0
 ```
 
-- The image was built here with `--network host` and `--secret id=ca` because of this machine's proxy. The Dockerfile is unchanged.
-- Looked at: new console screens with `pnpm shots` on the seeded demo, the supplier's page on a phone in English and Arabic.
+The 3 failures are `apps/api/test/money-days.test.ts` seeds 7, 10 and 11 (drawer 10 fils off; a refund differing from its announcement). The same three fail on untouched `stage-5` at `d293ce84`.
+
+On `3af06de0`, one merge earlier (`stage-5` at `c9f8f650`); not repeated on the final code:
+
+```
+$ npx vitest run                 375 files, 2811 tests passed
+$ pnpm e2e --trace off           299 passed, 5 failed
+$ bash deploy/test.sh            24 ok, "All good"
+```
+
+- Four browser failures also happen on untouched `stage-5` at `c9f8f650`: `identity.spec` "a lost password..." and "every screen is accessible" (en, ar), and `insights.spec` "a person chooses how alerts reach them".
+- The fifth, `phone-orders.spec` "a caller orders a delivery", passed 3 times alone on this branch and failed once in the full run.
+- The weigh field and the "Buy from" column were looked at in screenshots (English).
 
 ## 4. Not done
 
-Never tried for real: the Claude bill reader (needs a key), the email sender, the WhatsApp supplier template, the camera barcode scanner on a phone, a supplier opening their link over the public internet.
-
-Limits:
-
-- The supplier page and rebates are cloud only. No price benchmark between customers: it would share their data.
-- A supplier's photo of a bill becomes a draft only where a bill reader is set up; otherwise the person opens the file and types it.
-- Rebates received are not booked in the ledger, and used but unbilled consignment is not accrued. Both are for accounts-rest.
-- A substitute's allergens are added to order lines not yet made; tickets already printed are not reprinted.
-
-Open in checklist 7.14 to 7.16: see the rows marked `partly` in `docs/CHECKLIST.md`.
+- The tests above that fail on the base.
+- Bottle weights are typed; no scale was connected. The new screens were not looked at in Arabic beyond the automated page checks.
+- A late bill does not re-cost dishes made from a prepared item, or sales of branches other than the bill's. At a venue using the moving average it uses the last average the cloud sent.
+- No accrual for consignment used and not yet billed.
+- Still never tried for real: bill reader, email, WhatsApp, camera scanner, supplier link over the internet.
 
 ## 5. Changes outside `stock` and `purchasing`
 
 | Where | Change |
 | --- | --- |
-| `catalog` | Migration 1102 and `setStockAllergens`: allergens a substitute adds to a dish |
-| `ordering` | Substitute allergens on unmade order lines; two missing error texts |
-| `web` till, kitchen, guest item sheets, `entities/order` | Substitute warnings |
-| `contracts/operator/features.ts` | `supplier` page belongs to the stock feature |
-| `contracts/shared/notices.ts` | `purchasing.supplier_sent` |
-| `apps/api/test/security/every-endpoint.test.ts` | The supplier's file upload listed with its guard |
-| `features/help/texts.test.ts`, help texts | Stock and purchasing pages covered |
-| `apps/api/src/demo/storeroom.ts` | A rebate, a substitute, a supplier's price proposal |
-| `docs/CHECKLIST.md` | Rows 7.15.10, 7.16.10, 7.16.13 and counts |
+| `packages/core/src/bottle.ts` | `openBottleQty` |
+| `docs/CHECKLIST.md` | Rows 7.14.10, 7.14.11, 7.16.9, 7.16.10 and counts |
 
-Migrations: 1102, 1307, 1308, 1356, 1357, 1358. No new dependencies.
-
-## 6. For the lead
-
-- The newer `stage-5` widens the help test to every folder depth and changes the same texts. It merges without clashes, but run that test after joining.
-- Accounts-rest: `purchasing.rebate_received` is emitted and waits for a ledger handler.
+Contracts: optional `priceCuts` on `purchasing.supplier_credit_posted`; `belowZero` and bottle weights in stock; `savePreference` and `chosen` in purchasing. Migrations: 1310, 1311, 1359, 1360. No new dependencies.

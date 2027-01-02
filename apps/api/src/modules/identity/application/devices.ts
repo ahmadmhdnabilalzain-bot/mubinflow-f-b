@@ -66,6 +66,8 @@ export async function revokeDevice(ctx: Ctx, id: string) {
     .executeTakeFirst()
   if (!row) throw notFound('Device')
   await ctx.audit('identity.device_revoked', { entity: 'device', entityId: id, details: row })
+  // Its open lines to the server are closed, and a screen that is running shows that it is no longer connected.
+  await ctx.live('device.ended', { id })
   return { ok: true as const }
 }
 

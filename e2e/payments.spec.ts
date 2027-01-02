@@ -347,8 +347,8 @@ const WORDS = {
     save: 'حفظ',
     card: /^بطاقة ·/,
     exact: 'المبلغ بالضبط',
-    stuck: 'مبلغ مستلم دون فاتورة',
-    apply: 'أضِفه إلى الفاتورة',
+    stuck: 'مبلغ مستلم دون حساب',
+    apply: 'أضِفه إلى الحساب',
     none: 'لا شيء يحتاج إلى قرار',
   },
 }
@@ -444,7 +444,7 @@ for (const lang of ['en', 'ar'] as const) {
     if (lang === 'ar') await useArabic(page)
     const latte = lang === 'en' ? 'Latte' : 'لاتيه'
     await page.goto('/pos/counter')
-    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذه العملية' })
+    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذا البيع' })
     await menuItem(page, latte).click()
     await expect(basket.getByText('Full fat')).toBeVisible()
     await basket.getByRole('button', { name: new RegExp(`^${latte}`) }).click()
@@ -587,10 +587,10 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             latte: 'لاتيه',
-            open: 'إعادة فتح الفاتورة',
+            open: 'إعادة فتح الحساب',
             why: 'لماذا يُعاد فتحها؟',
-            confirm: 'افتح الفاتورة',
-            banner: 'أُعيد فتح هذه الفاتورة.',
+            confirm: 'فتح الحساب',
+            banner: 'أُعيد فتح هذا الحساب.',
             send: 'إرسال',
             pay: 'استلام الدفع',
             exact: 'المبلغ بالضبط',
@@ -654,7 +654,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: 'لاتيه',
             pizza: 'مارغريتا',
-            add: 'أضف اقتراحًا',
+            add: 'إضافة اقتراح',
             when: 'عند طلب',
             save: 'حفظ',
             offer: 'مع ذلك؟',
@@ -710,7 +710,7 @@ for (const lang of ['en', 'ar'] as const) {
             closed: 'Shift 1 is closed',
           }
         : {
-            add: 'أضف عملة',
+            add: 'إضافة عملة',
             rate: 'كم درهمًا يساوي 1 دولار أمريكي',
             save: 'حفظ',
             saved: 'تم الحفظ',
@@ -800,7 +800,7 @@ for (const lang of ['en', 'ar'] as const) {
             print: 'Print the evidence',
           }
         : {
-            add: 'سجّل اعتراضًا',
+            add: 'تسجيل اعتراض',
             which: 'أي دفعة؟',
             reason: 'السبب الذي تذكره الشركة',
             save: 'حفظ',
@@ -809,7 +809,7 @@ for (const lang of ['en', 'ar'] as const) {
             file: 'الملف 1',
             lost: 'خسرنا',
             state: 'خُسر',
-            print: 'اطبع الأدلة',
+            print: 'طباعة الأدلة',
           }
     if (lang === 'ar') await useArabic(page)
     await page.goto('/money/chargebacks')
@@ -986,7 +986,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: /^لاتيه/,
             find: 'البحث عن ضيف',
-            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            search: 'الهاتف أو الاسم أو رقم الضيف الدائم',
             ready: 'بطاقة القهوة: مجانًا الآن',
             pay: 'استلام الدفع',
             reward: 'بطاقة القهوة',
@@ -1132,5 +1132,83 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByText(words.done).first()).toBeVisible()
     await expect(slips).toContainText(words.soFar)
     await expectGoodPage(page)
+  })
+}
+
+for (const language of ['en', 'ar'] as const) {
+  test(`a guest scans the bill's code and pays, and the till hears of it (${language})`, async ({
+    page,
+    browser,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+    const order = await tableOrder(page, company.branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    if (language === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    await page.getByRole('button', { name: language === 'ar' ? 'عرض رمز QR' : 'Show QR code' }).click()
+    const dialog = page.getByRole('dialog')
+    const url = await dialog.locator('svg[data-qr]').getAttribute('data-qr')
+    await expectGoodPage(page)
+
+    // The guest's own phone, which is signed in to nothing.
+    const phone = await browser.newPage({ viewport: PHONE, isMobile: true, hasTouch: true })
+    if (language === 'ar') await useArabic(phone)
+    await phone.goto(url ?? '')
+    await phone.getByRole('button', { name: language === 'ar' ? /^ادفع/ : /^Pay AED/ }).click()
+    // The practice payment company's page.
+    await phone.getByRole('button', { name: language === 'ar' ? 'ادفع' : 'Pay' }).click()
+    await expect(
+      phone.getByText(language === 'ar' ? 'تم دفع هذا الطلب' : 'This order is paid', { exact: false }),
+    ).toBeVisible()
+
+    // Nobody touched the till.
+    await expect(page.getByRole('heading', { name: language === 'ar' ? 'تم الدفع' : 'Paid' })).toBeVisible()
+    await phone.close()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill goes to a house account or the owner, never to a typed name (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const words =
+      lang === 'en'
+        ? {
+            house: 'House account',
+            none: 'There is no house account yet.',
+            add: 'Add a house account',
+            owner: 'Owner’s account',
+            who: 'Which owner, and for whom',
+            take: /^Take AED/,
+            paid: 'Paid',
+          }
+        : {
+            house: 'حساب آجل',
+            none: 'لا يوجد حساب آجل بعد.',
+            add: 'إضافة حساب آجل',
+            owner: 'حساب المالك',
+            who: 'أي مالك، ولمن',
+            take: /^استلام/,
+            paid: 'تم الدفع',
+          }
+    if (lang === 'ar') await useArabic(page)
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/pos/pay/${order.checks[0]?.id}`)
+
+    await button(page, words.house).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(words.none)
+    await expect(dialog.getByRole('link', { name: words.add })).toBeVisible()
+    await expect(dialog.getByRole('textbox')).toHaveCount(0)
+    await expectGoodPage(page)
+    await page.keyboard.press('Escape')
+
+    await button(page, words.owner).click()
+    await dialog.getByLabel(words.who).fill('Mr Khalid')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.take }).click()
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
   })
 }

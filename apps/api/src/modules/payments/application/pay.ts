@@ -255,13 +255,15 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     throw invalid('not_enough_cash', 'The cash handed over is less than the amount')
   }
   // Money the till never sees needs somebody who may give credit.
-  if (['room_charge', 'house_account', 'staff_meal', 'bank_transfer'].includes(input.method)) {
+  if (['room_charge', 'house_account', 'staff_meal', 'owner', 'bank_transfer'].includes(input.method)) {
     await ctx.allow('payments.on_account')
     if (!input.detail) throw invalid('detail_required', 'Say whose it is')
   }
   const valueAccountId = await takeFromValue(ctx, input)
   // The ledger refuses a bill the account may not take, before anything is written.
   if (input.method === 'house_account') {
+    // A bill nobody can be billed for is money lost: a name typed at the till is not an account.
+    if (!input.accountId) throw invalid('account_required', 'Choose the account')
     await chargeHouseAccount(ctx, {
       accountId: input.accountId,
       paymentId: input.paymentId,

@@ -180,7 +180,10 @@ async function salesOfBuyer(ctx: Ctx, phone: string) {
 }
 
 export async function findValueSales(ctx: Ctx, phone: string): Promise<ValueSale[]> {
-  return described(ctx, await salesOfBuyer(ctx, phone))
+  const found = await described(ctx, await salesOfBuyer(ctx, phone))
+  // What somebody bought is their business: who looked it up is written down, without the number.
+  await ctx.audit('payments.buyer_looked_up', { details: { found: found.length } })
+  return found
 }
 
 /** The code again, for the buyer standing there. A manager agrees to it, and it is written down who saw it. */

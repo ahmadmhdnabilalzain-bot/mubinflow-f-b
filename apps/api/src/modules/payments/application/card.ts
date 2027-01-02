@@ -102,6 +102,8 @@ export async function cardResult(
   slip?: string | null,
   /** The till that took the card, for its receipt printer. */
   tillId?: string | null,
+  /** Said by the card machine itself, not typed by a person. */
+  fromMachine = false,
 ): Promise<CardResult> {
   const attempt = await cardAttempt(ctx, id)
   if (await findPayment(ctx, id)) return resultOf(ctx, id)
@@ -117,6 +119,14 @@ export async function cardResult(
       await receiptAfterPayment(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
     }
     return taken
+  } else if (
+    fromMachine &&
+    attempt.state === 'in_doubt' &&
+    attempt.problem === 'no_answer' &&
+    result === 'declined'
+  ) {
+    // The machine was asked and says nothing was charged: the doubt is over and the card can be tried again.
+    await finish(ctx, attempt, 'failed')
   } else if (attempt.state === 'waiting') {
     await finish(
       ctx,
@@ -148,6 +158,14 @@ const meaning = (state: Exclude<TerminalPayment['state'], 'waiting'>) =>
 export async function sendToTerminal(ctx: Ctx, id: string): Promise<CardResult> {
   const attempt = await cardAttempt(ctx, id)
   if (attempt.provider !== 'terminal') throw invalid('no_terminal', 'No card terminal is connected')
+  // Never sent a second time after a lost answer: the machine is asked what it did.
+  if (attempt.state === 'in_doubt') {
+    const said = await askTerminalPayment(ctx, id)
+    if (said && said.state !== 'waiting' && said.state !== 'unsure') {
+      return cardResult(ctx, id, meaning(said.state), said.slip, null, true)
+    }
+    return resultOf(ctx, id)
+  }
   if (attempt.state !== 'waiting') return resultOf(ctx, id)
   // The bill may have grown since the card was started.
   const check = await checkForPayment(ctx, attempt.checkId as string)
@@ -168,7 +186,7 @@ export async function terminalAnswered(
 ): Promise<void> {
   const attempt = await attemptRow(ctx, answer.attemptId)
   if (!attempt?.checkId || attempt.method !== 'card') return
-  await cardResult(ctx, attempt.id, meaning(answer.result), answer.slip, answer.tillId)
+  await cardResult(ctx, attempt.id, meaning(answer.result), answer.slip, answer.tillId, true)
 }
 
 /** A card left waiting, as when the till was closed in the middle. The terminal is asked, if it can be. */

@@ -2,7 +2,7 @@ import { type Branch, identityApi, type Me, type Permission } from '@mubinflow/c
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router'
-import { currentBranchId, rememberBranch, useApi } from '@/shared/api'
+import { call, currentBranchId, rememberBranch, useApi } from '@/shared/api'
 import { ErrorState, Loading } from '@/shared/ui'
 
 const DEVICE_KEY = 'mf.device'
@@ -75,4 +75,13 @@ export function useSession(): Session {
 /** Shows its content only to people who hold the permission. */
 export function Can({ permission, children }: { permission: Permission; children: ReactNode }) {
   return useSession().can(permission) ? children : null
+}
+
+export { screenAfterEmailSignIn, screenAfterSignIn } from './work-screen.ts'
+
+/** What the person who has just signed in may do in their branch. Nothing, should asking fail. */
+export async function heldAfterSignIn(): Promise<ReadonlySet<string>> {
+  const me = await call(identityApi.me).catch(() => null)
+  const branch = me?.branches.find((b) => b.id === currentBranchId()) ?? me?.branches[0]
+  return new Set([...(me?.permissions ?? []), ...(me?.branchPermissions[branch?.id ?? ''] ?? [])])
 }
