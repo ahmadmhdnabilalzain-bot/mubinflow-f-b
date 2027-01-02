@@ -471,6 +471,10 @@ export const NightReport = z.object({
   commissionFils: Money,
   compFils: Money,
   walkoutFils: Money,
+  /** Tabs of this night nobody has settled yet, with what their cards hold. */
+  openTabs: z.array(
+    z.object({ name: z.string(), openFils: Money, holdFils: Money, keptReason: z.string().nullable() }),
+  ),
   /** Takings less fee, promotion and commission. The cost of drinks and food is not taken off. */
   profitFils: z.int(),
   promoters: z.array(

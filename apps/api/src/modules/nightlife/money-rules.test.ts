@@ -280,6 +280,19 @@ describe('tabs left open at closing', () => {
     await expect(c.closeShift()).resolves.toMatchObject({ status: 'closed' })
   })
 
+  it('stand in the night’s own report with what they owe and what their cards hold', async () => {
+    const c = await openedTab(true)
+    const report = () => c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })
+    expect((await report()).openTabs).toEqual([
+      { name: 'Samir', openFils: 11_000, holdFils: 3_000, keptReason: null },
+    ])
+    t.clock.set(AFTER_CLOSING)
+    await c.owner.call(nightlifeApi.keepTab, { params: { id: c.tab.id }, body: { reason: 'Pays tonight' } })
+    expect((await report()).openTabs).toMatchObject([{ keptReason: 'Pays tonight' }])
+    await c.pay()
+    expect((await report()).openTabs).toEqual([])
+  })
+
   it('can be written off, which says why and leaves no debt', async () => {
     const c = await openedTab()
     await c.owner.call(nightlifeApi.writeOffTab, { params: { id: c.tab.id }, body: { reason: 'Left' } })
