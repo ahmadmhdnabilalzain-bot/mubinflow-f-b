@@ -24,6 +24,7 @@ import {
   EmptyState,
   ExportButton,
   IconButton,
+  LinkButton,
   PageHeader,
   PrintButton,
   QueryView,
@@ -123,7 +124,10 @@ export default function RotaPage() {
       <QueryView query={week}>
         {(data) =>
           data.staff.length === 0 ? (
-            <EmptyState title={t('rota.noStaff')} />
+            <EmptyState
+              title={t('rota.noStaff')}
+              action={<LinkButton to="/team/staff">{t('rota.toStaff')}</LinkButton>}
+            />
           ) : (
             <div className="grid gap-5">
               <Money data={data} />
