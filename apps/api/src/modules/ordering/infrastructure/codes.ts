@@ -2,10 +2,11 @@ import type { Ctx } from '../../../platform/context.ts'
 import type { Services } from '../../../platform/services.ts'
 
 /** Sends the code that proves a guest holds a phone number. The inbox module plugs its channels in here. */
-export type GuestCodeSender = (
-  ctx: Ctx,
-  message: { phone: string; code: string; language: 'en' | 'ar' },
-) => Promise<void>
+export interface GuestCodeSender {
+  /** Whether this branch has anything connected that reaches somebody who never wrote to it. */
+  ready(ctx: Ctx): Promise<boolean>
+  send(ctx: Ctx, message: { phone: string; code: string; language: 'en' | 'ar' }): Promise<void>
+}
 
 const senders = new WeakMap<Services, GuestCodeSender>()
 
@@ -14,12 +15,15 @@ export const setGuestCodeSender = (services: Services, sender: GuestCodeSender) 
 }
 
 /**
- * The real sender, or else the built-in test one. A server that runs for real has no test sender: without a real one
- * the feature stays off.
+ * The real sender, or else the built-in test one. A server that runs for real has no test sender: where nothing is
+ * connected the feature stays off.
  */
-export function guestCodeSender(services: Services): { send: GuestCodeSender; testOnly: boolean } | null {
-  const send = senders.get(services)
-  if (send) return { send, testOnly: false }
+export async function guestCodeSender(
+  ctx: Ctx,
+): Promise<{ send: GuestCodeSender['send']; testOnly: boolean } | null> {
+  const { services } = ctx
+  const sender = senders.get(services)
+  if (sender && (await sender.ready(ctx))) return { send: sender.send, testOnly: false }
   if (services.config.env === 'production') return null
   return {
     testOnly: true,
