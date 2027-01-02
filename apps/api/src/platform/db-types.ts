@@ -1618,6 +1618,121 @@ export interface OrderingTicketLine {
   rowNode: string | null
 }
 
+export interface PaymentsAttempt {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'charge' | 'refund'
+  method: 'card' | 'online'
+  purpose: 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
+  checkId: string | null
+  referenceId: string | null
+  reference: string | null
+  amountFils: number
+  tipFils: Generated<number>
+  provider: string
+  providerRef: string | null
+  payUrl: string | null
+  language: Generated<string>
+  state: Generated<'waiting' | 'paid' | 'failed' | 'in_doubt'>
+  problem: string | null
+  guestId: string | null
+  staffId: string | null
+  takenBy: string | null
+  takenByName: string | null
+  shiftId: string | null
+  paymentId: string | null
+  creditNoteId: string | null
+  reason: string | null
+  startedAt: string
+  expiresAt: string | null
+  checkedAt: string | null
+  finishedAt: string | null
+  invoiceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGateway {
+  id: string
+  companyId: string
+  provider: 'ziina' | 'stripe' | 'test'
+  active: Generated<boolean>
+  testMode: Generated<boolean>
+  secretSealed: string | null
+  webhookSealed: string | null
+  keyHint: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGatewayEvent {
+  id: string
+  companyId: string
+  branchId: string
+  provider: string
+  eventId: string
+  attemptId: string
+  state: 'pending' | 'paid' | 'failed'
+  amountFils: number | null
+  receivedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsPayment {
+  id: string
+  companyId: string
+  branchId: string
+  purpose: 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
+  method: string
+  amountFils: number
+  tipFils: Generated<number>
+  roundingFils: Generated<number>
+  tenderedFils: number | null
+  checkId: string | null
+  orderId: string | null
+  referenceId: string
+  guestId: string | null
+  staffId: string | null
+  takenBy: string | null
+  takenByName: string | null
+  shiftId: string | null
+  businessDay: string
+  takenAt: string
+  provider: string | null
+  providerRef: string | null
+  detail: string | null
+  valueAccountId: string | null
+  invoiceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsTestSession {
+  id: string
+  companyId: string
+  branchId: string
+  amountFils: number
+  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable'>
+  description: string
+  language: Generated<string>
+  successUrl: string
+  cancelUrl: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleAdjustment {
   id: string
   companyId: string
@@ -3158,6 +3273,11 @@ export interface DB {
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
+  'payments.attempt': PaymentsAttempt
+  'payments.gateway': PaymentsGateway
+  'payments.gatewayEvent': PaymentsGatewayEvent
+  'payments.payment': PaymentsPayment
+  'payments.testSession': PaymentsTestSession
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment

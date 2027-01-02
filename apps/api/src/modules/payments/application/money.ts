@@ -1,0 +1,145 @@
+import type { PaymentMethod } from '@mubinflow/contracts'
+import { businessDay } from '@mubinflow/core'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { getBranch } from '../../identity/index.ts'
+import { applyPayment, checkForPayment, type PaymentOptions } from '../../ordering/index.ts'
+
+export type Purpose = 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
+
+/** Money that was received, as one row of payments.payment. */
+export interface Money {
+  paymentId: string
+  purpose: Purpose
+  method: PaymentMethod
+  amountFils: number
+  tipFils: number
+  roundingFils?: number
+  tenderedFils?: number | null
+  checkId?: string | null
+  /** For money that is not for a bill: the reservation, card or account it belongs to. */
+  referenceId?: string | null
+  guestId: string | null
+  /** Whose tip it is. */
+  staffId: string | null
+  shiftId: string | null
+  provider?: string | null
+  providerRef?: string | null
+  detail?: string | null
+  valueAccountId?: string | null
+}
+
+export const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
+
+export const takenBy = (ctx: Ctx) =>
+  ctx.actor.kind === 'user'
+    ? { takenBy: ctx.actor.id, takenByName: ctx.actor.name }
+    : { takenBy: null, takenByName: null }
+
+/** One thing happens to a check's money at a time: two tills, a double tap and a webhook all queue here. */
+export const lockCheckMoney = (ctx: Ctx, checkId: string) => ctx.lock(`payments.check:${checkId}`)
+
+/** How long an online page that nobody finished keeps others from paying the same money. */
+export const ONLINE_HOLD_MINUTES = 15
+
+/**
+ * What is already being paid on a check and not yet known: a card the terminal has, a page a guest has open, money
+ * that arrived and somebody must still look at. Nobody else may take that part.
+ */
+export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string): Promise<number> {
+  const fresh = new Date(ctx.now.getTime() - ONLINE_HOLD_MINUTES * 60_000).toISOString()
+  let query = ctx.tx
+    .selectFrom('payments.attempt')
+    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+    .where('checkId', '=', checkId)
+    .where('kind', '=', 'charge')
+    .where('state', 'in', ['waiting', 'in_doubt'])
+    .where((eb) =>
+      eb.or([eb('method', '<>', 'online'), eb('state', '=', 'in_doubt'), eb('startedAt', '>', fresh)]),
+    )
+  if (exceptId) query = query.where('id', '<>', exceptId)
+  return (await query.executeTakeFirstOrThrow()).fils
+}
+
+export const findPayment = (ctx: Ctx, paymentId: string) =>
+  ctx.tx.selectFrom('payments.payment').selectAll().where('id', '=', paymentId).executeTakeFirst()
+
+/**
+ * Writes the money down and announces it. The ledger books it under the payment's id, which is also the id on the
+ * invoice, so it is counted once.
+ */
+export async function bookMoney(
+  ctx: Ctx,
+  money: Money,
+  about: { orderId?: string | null; invoiceId?: string | null } = {},
+): Promise<void> {
+  const referenceId = money.checkId ?? money.referenceId ?? money.paymentId
+  const day = await today(ctx)
+  await ctx.tx
+    .insertInto('payments.payment')
+    .values({
+      id: money.paymentId,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      purpose: money.purpose,
+      method: money.method,
+      amountFils: money.amountFils,
+      tipFils: money.tipFils,
+      roundingFils: money.roundingFils ?? 0,
+      tenderedFils: money.tenderedFils ?? null,
+      checkId: money.checkId ?? null,
+      orderId: about.orderId ?? null,
+      referenceId,
+      guestId: money.guestId,
+      staffId: money.staffId,
+      ...takenBy(ctx),
+      shiftId: money.shiftId,
+      businessDay: day,
+      takenAt: ctx.now.toISOString(),
+      provider: money.provider ?? null,
+      providerRef: money.providerRef ?? null,
+      detail: money.detail ?? null,
+      valueAccountId: money.valueAccountId ?? null,
+      invoiceId: about.invoiceId ?? null,
+    })
+    .execute()
+  await ctx.emit('payments.captured', {
+    paymentId: money.paymentId,
+    purpose: money.purpose,
+    referenceId,
+    method: money.method,
+    amountFils: money.amountFils,
+    tipFils: money.tipFils,
+    guestId: money.guestId,
+    staffId: money.staffId,
+    shiftId: money.shiftId,
+    businessDay: day,
+  })
+  await ctx.live('payments', { id: money.paymentId })
+}
+
+/** Takes money off a check through ordering, which issues the invoice with the last of it, and writes it down. */
+export async function payCheck(
+  ctx: Ctx,
+  money: Money & { checkId: string },
+  options: PaymentOptions = {},
+): Promise<{ openFils: number; invoiceId: string | null; orderClosed: boolean }> {
+  const check = await checkForPayment(ctx, money.checkId)
+  const result = await applyPayment(
+    ctx,
+    money.checkId,
+    {
+      paymentId: money.paymentId,
+      method: money.method,
+      amountFils: money.amountFils,
+      tipFils: money.tipFils,
+    },
+    options,
+  )
+  await bookMoney(
+    ctx,
+    { ...money, roundingFils: options.roundingFils ?? 0 },
+    { orderId: check?.orderId ?? null, invoiceId: result.invoiceId },
+  )
+  return { openFils: result.openFils, invoiceId: result.invoiceId, orderClosed: result.orderClosed }
+}
