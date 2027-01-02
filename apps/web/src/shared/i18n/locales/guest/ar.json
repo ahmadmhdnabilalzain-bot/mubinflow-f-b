@@ -400,5 +400,9 @@
   "filter.without": "بدون",
   "filter.title": "صفِّ القائمة",
   "filter.on": "تصفية ({n})",
-  "filter.open": "تصفية"
+  "filter.open": "تصفية",
+  "add_dish": "أضف {name}",
+  "edit_dish": "عدّل {name}",
+  "edit": "تعديل",
+  "save_line": "حفظ · {amount}"
 }

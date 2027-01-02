@@ -335,7 +335,7 @@ test('a kiosk paid at the counter, in Arabic', async ({ page, browser }) => {
   await expect(tablet.getByRole('heading', { name: 'Palm Kitchen' })).toBeVisible()
   await look(tablet, 'ar-kiosk-menu')
   await expectGoodPage(tablet)
-  await tablet.getByRole('button', { name: /لاتيه/ }).click()
+  await tablet.getByRole('button', { name: /^لاتيه/ }).click()
   await look(tablet, 'ar-kiosk-dish')
   await expectGoodPage(tablet)
   await dialog(tablet).getByRole('button', { name: /^أضف/ }).click()

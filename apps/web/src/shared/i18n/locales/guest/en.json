@@ -396,5 +396,9 @@
   "filter.without": "Without",
   "filter.title": "Filter the menu",
   "filter.on": "Filter ({n})",
-  "filter.open": "Filter"
+  "filter.open": "Filter",
+  "add_dish": "Add {name}",
+  "edit_dish": "Edit {name}",
+  "edit": "Edit",
+  "save_line": "Save · {amount}"
 }

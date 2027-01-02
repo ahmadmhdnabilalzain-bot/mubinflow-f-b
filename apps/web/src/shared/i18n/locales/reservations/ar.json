@@ -600,5 +600,8 @@
   "errors.phone_code_wrong": "الرمز غير صحيح. اطلب رمزاً جديداً",
   "errors.code_too_often": "أُرسلت عدة رموز. حاول لاحقاً",
   "errors.codes_unavailable": "لا يمكننا إرسال الرسائل بعد. يرجى الاتصال بنا",
-  "errors.phone_invalid": "هذا ليس رقم هاتف"
+  "errors.phone_invalid": "هذا ليس رقم هاتف",
+  "ahead.add": "أضف {name}",
+  "ahead.note": "ملاحظة على {name}",
+  "ahead.at_the_table": "اطلبه على الطاولة"
 }

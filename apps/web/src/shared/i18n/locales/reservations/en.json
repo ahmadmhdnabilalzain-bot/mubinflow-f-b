@@ -561,5 +561,8 @@
   "errors.phone_code_wrong": "This code is not right. Ask for a new one",
   "errors.code_too_often": "Several codes were sent already. Try again later",
   "errors.codes_unavailable": "We cannot send messages yet. Please call us",
-  "errors.phone_invalid": "This is not a phone number"
+  "errors.phone_invalid": "This is not a phone number",
+  "ahead.add": "Add {name}",
+  "ahead.note": "Note for {name}",
+  "ahead.at_the_table": "Ask at the table"
 }

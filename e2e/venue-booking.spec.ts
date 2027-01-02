@@ -291,7 +291,7 @@ test('a booked guest orders ahead, pays, and the kitchen holds it for the time',
   await guest.getByRole('link', { name: 'Change or cancel' }).click()
 
   await guest.getByRole('button', { name: 'Order food and drinks' }).click()
-  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Add Margherita' }).click()
   await guest.getByRole('button', { name: 'Regular' }).click()
   await expect(guest.getByTestId('refund-rule')).toContainText('not refunded')
   const pay = guest.getByRole('button', { name: /^Pay AED/ })
@@ -337,7 +337,7 @@ test('the host sends back what cannot be served, and the guest is told', async (
   await guest.getByRole('button', { name: 'Book my table' }).click()
   await guest.getByRole('link', { name: 'Change or cancel' }).click()
   await guest.getByRole('button', { name: 'Order food and drinks' }).click()
-  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Add Margherita' }).click()
   await guest.getByRole('button', { name: 'Regular' }).click()
   await guest.getByText('I have read this and agree').click()
   await guest.getByRole('button', { name: /^Pay AED/ }).click()

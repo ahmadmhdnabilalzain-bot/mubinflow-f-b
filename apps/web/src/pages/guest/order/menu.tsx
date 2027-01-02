@@ -1,6 +1,8 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
+import type { ReactNode } from 'react'
 import { contained, containsText } from './allergens.ts'
+import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
 import { useText } from './text.ts'
 import { cx } from './ui.tsx'
@@ -12,10 +14,13 @@ export const picture = (id: string, width: 160 | 640) =>
 export function Menu({
   menu,
   wants = NOTHING,
+  basket,
   onPick,
 }: {
   menu: GuestMenu
   wants?: Wants
+  /** Left out where nothing can be ordered: there is no plus then. */
+  basket?: Basket | undefined
   onPick: (item: GuestItem) => void
 }) {
   const x = useText()
@@ -58,7 +63,10 @@ export function Menu({
             {section.itemIds.map((id) => {
               const item = items.get(id)
               return item ? (
-                <li key={id}>
+                <li
+                  key={id}
+                  className={cx('rounded-card border border-line bg-surface', item.soldOut && 'bg-sunken')}
+                >
                   <Dish
                     items={items}
                     item={item}
@@ -66,6 +74,7 @@ export function Menu({
                     price={price}
                     signs={signsOf(item, chosen)}
                     onPick={() => onPick(item)}
+                    add={basket && orderable(item) ? <Add item={item} basket={basket} /> : null}
                   />
                 </li>
               ) : null
@@ -111,7 +120,9 @@ function Dish({
   price,
   signs,
   onPick,
+  add,
 }: {
+  add: ReactNode
   item: GuestItem
   items: ReadonlyMap<string, GuestItem>
   price: (fils: number) => string
@@ -124,69 +135,136 @@ function Dish({
   const description = (x.lang === 'ar' && item.descriptionAr) || item.description
   const contains = containsText(x, contained(item, items))
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={cx(
-        'flex h-full w-full gap-3 rounded-card border border-line bg-surface p-3 text-start',
-        item.soldOut && 'bg-sunken',
-      )}
-    >
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-semibold">
-          {x.name(item)}
-          {signs.length > 0 && (
-            <bdi className="ms-2 text-sm font-semibold text-ink-soft">
-              {signs.map((s) => `(${s.letter})`).join(' ')}
-            </bdi>
+    <div className="flex h-full flex-wrap items-end">
+      <button
+        type="button"
+        onClick={onPick}
+        className="flex min-w-0 flex-1 gap-3 self-stretch rounded-card p-3 text-start"
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-semibold">
+            {x.name(item)}
+            {signs.length > 0 && (
+              <bdi className="ms-2 text-sm font-semibold text-ink-soft">
+                {signs.map((s) => `(${s.letter})`).join(' ')}
+              </bdi>
+            )}
+          </span>
+          {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
+          {(item.containsPork || item.containsAlcohol) && (
+            <span className="text-sm font-bold uppercase">
+              {[
+                item.containsPork && x.t('mark.pork'),
+                item.containsAlcohol && x.t('mark.alcohol'),
+                x.t('mark.non_halal'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           )}
+          {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
+          {contains && <span className="text-sm text-ink-soft">{contains}</span>}
+          <Sizes item={item} price={price} />
+          {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
+          <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
+            <span className="font-semibold num">{priceWords(x, item, price)}</span>
+            {item.usualPriceFils !== null && (
+              <s className="text-sm text-ink-soft num">{price(item.usualPriceFils)}</s>
+            )}
+            {item.calories !== null && (
+              <span className="text-sm text-ink-soft num">
+                {x.t('calories', { calories: item.calories })}
+              </span>
+            )}
+            {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}
+            {(item.minQty ?? 1) > 1 && (
+              <span className="text-sm">{x.t('at_least', { min: item.minQty ?? 1 })}</span>
+            )}
+            {item.soldOut && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
+            {item.askStaff && <span className="text-sm font-semibold">{x.t(`ask.${item.askStaff}`)}</span>}
+          </span>
         </span>
-        {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
-        {(item.containsPork || item.containsAlcohol) && (
-          <span className="text-sm font-bold uppercase">
-            {[
-              item.containsPork && x.t('mark.pork'),
-              item.containsAlcohol && x.t('mark.alcohol'),
-              x.t('mark.non_halal'),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+        {item.imageFileId && (
+          <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
+            <img
+              src={picture(item.imageFileId, 160)}
+              alt=""
+              loading="lazy"
+              width={80}
+              height={80}
+              className="size-20 rounded-control object-cover"
+            />
+            {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
           </span>
         )}
-        {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
-        {contains && <span className="text-sm text-ink-soft">{contains}</span>}
-        <Sizes item={item} price={price} />
-        {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
-        <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
-          <span className="font-semibold num">{priceWords(x, item, price)}</span>
-          {item.usualPriceFils !== null && (
-            <s className="text-sm text-ink-soft num">{price(item.usualPriceFils)}</s>
-          )}
-          {item.calories !== null && (
-            <span className="text-sm text-ink-soft num">{x.t('calories', { calories: item.calories })}</span>
-          )}
-          {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}
-          {(item.minQty ?? 1) > 1 && (
-            <span className="text-sm">{x.t('at_least', { min: item.minQty ?? 1 })}</span>
-          )}
-          {item.soldOut && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
-          {item.askStaff && <span className="text-sm font-semibold">{x.t(`ask.${item.askStaff}`)}</span>}
-        </span>
-      </span>
-      {item.imageFileId && (
-        <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
-          <img
-            src={picture(item.imageFileId, 160)}
-            alt=""
-            loading="lazy"
-            width={80}
-            height={80}
-            className="size-20 rounded-control object-cover"
-          />
-          {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
-        </span>
-      )}
-    </button>
+      </button>
+      {add}
+    </div>
+  )
+}
+
+export interface Basket {
+  qty: (item: GuestItem) => number
+  add: (item: GuestItem) => void
+  more: (item: GuestItem) => void
+  less: (item: GuestItem) => void
+  edit: (item: GuestItem) => void
+}
+
+const ROUND = 'grid size-12 shrink-0 place-items-center rounded-control text-2xl font-semibold'
+
+/** A plus at the end of the row. Once the dish is in, minus, number and plus on a line of their own. */
+function Add({ item, basket }: { item: GuestItem; basket: Basket }) {
+  const x = useText()
+  const qty = basket.qty(item)
+  const name = x.name(item)
+  if (qty === 0) {
+    return (
+      <div className="pe-3 pb-3">
+        <button
+          type="button"
+          aria-label={x.t('add_dish', { name })}
+          onClick={() => basket.add(item)}
+          className={cx(ROUND, 'bg-brand text-on-brand')}
+        >
+          +
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex w-full items-center justify-between gap-2 px-3 pb-3">
+      <button
+        type="button"
+        aria-label={x.t('edit_dish', { name })}
+        onClick={() => basket.edit(item)}
+        className="min-h-12 px-2 font-semibold text-brand underline underline-offset-2"
+      >
+        {x.t('edit')}
+      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={x.t('less_of', { name })}
+          onClick={() => basket.less(item)}
+          className={cx(ROUND, 'border border-line')}
+        >
+          −
+        </button>
+        <output aria-label={x.t('quantity')} className="min-w-8 text-center text-lg font-semibold num">
+          {qty}
+        </output>
+        <button
+          type="button"
+          aria-label={x.t('more_of', { name })}
+          disabled={qty >= 20}
+          onClick={() => basket.more(item)}
+          className={cx(ROUND, 'bg-brand text-on-brand disabled:opacity-50')}
+        >
+          +
+        </button>
+      </div>
+    </div>
   )
 }
 
