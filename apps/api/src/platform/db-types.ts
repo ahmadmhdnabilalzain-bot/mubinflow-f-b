@@ -2164,6 +2164,7 @@ export interface InsightsSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  guestId: string | null
 }
 
 export interface InsightsSaleLine {
