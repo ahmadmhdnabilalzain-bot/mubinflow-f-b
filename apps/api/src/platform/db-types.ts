@@ -4055,6 +4055,8 @@ export interface PaymentsAttempt {
   payPage: NullableJson
   cardScheme: string | null
   cardArea: string | null
+  handReason: string | null
+  handByName: string | null
 }
 
 export interface PaymentsCashMovement {

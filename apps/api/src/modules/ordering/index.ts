@@ -36,6 +36,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  guardSplit,
   type PaymentOptions,
   type PaymentResult,
 } from './application/checks.ts'
