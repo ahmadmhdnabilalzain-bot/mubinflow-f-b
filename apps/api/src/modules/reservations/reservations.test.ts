@@ -433,3 +433,47 @@ describe('for the inbox, and between companies', () => {
     expect(mine.reservations).toEqual([])
   })
 })
+
+describe('who is coming today', () => {
+  it('lists today’s parties in order with their table, allergies and a complaint they made', async () => {
+    const v = await venue(3)
+    const book = (extra: object) => v.owner.call(api.book, { body: party({ date: TODAY, ...extra }) })
+    await book({ time: '21:00', name: 'Later', phone: '050 111 1111' })
+    await book({ time: '20:00', name: 'Huda', occasion: 'birthday', allergies: ['tree_nuts'] })
+    await book({ date: TOMORROW, name: 'Not today', phone: '050 222 2222' })
+    await t.drainEvents()
+    await t.as(v, async (ctx) => {
+      const { guestId } = await ctx.tx
+        .selectFrom('reservations.reservation')
+        .select('guestId')
+        .where('name', '=', 'Huda')
+        .executeTakeFirstOrThrow()
+      await ctx.tx
+        .insertInto('guests.feedback')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: v.branchId,
+          guestId,
+          rating: 2,
+          comment: 'Waited long',
+          source: 'staff',
+          at: ctx.now.toISOString(),
+        })
+        .execute()
+    })
+    const got = await v.owner.call(api.briefing)
+    expect(got.day).toBe(TODAY)
+    expect(got.parties.map((p) => p.name)).toEqual(['Huda', 'Later'])
+    expect(got.parties[0]).toMatchObject({
+      time: '20:00',
+      occasion: 'birthday',
+      allergies: ['tree_nuts'],
+      complaint: { rating: 2, comment: 'Waited long' },
+    })
+    expect(got.parties[0]?.tables).toHaveLength(1)
+    expect(got.parties[1]?.complaint).toBeNull()
+    const cook = await t.person(v, 'kitchen')
+    await expect(cook.call(api.briefing)).rejects.toMatchObject({ status: 403 })
+  })
+})

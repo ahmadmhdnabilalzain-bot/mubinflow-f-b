@@ -237,6 +237,8 @@ export const Check = z.object({
   billPrints: z.int(),
   invoiceId: Id.nullable(),
   invoiceNumber: z.string().nullable(),
+  /** Payments on this bill that may or may not have taken money. Somebody has to ask before more is taken. */
+  unsure: z.array(z.object({ amountFils: z.int(), at: IsoDateTime })),
 })
 export type Check = z.infer<typeof Check>
 

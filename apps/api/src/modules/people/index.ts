@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { forgetOldApplicants } from './application/hiring.ts'
 import { lessonForMistake } from './application/lessons.ts'
 import {
   noteAddedTip,
@@ -43,6 +44,12 @@ export const peopleModule: AppModule = {
     },
     { name: 'people.wages_due', every: { day: '08:00' }, each: 'company', run: remindWages },
     { name: 'people.emiratisation', every: { day: '08:30' }, each: 'company', run: remindEmiratisation },
+    {
+      name: 'people.applicants_forgotten',
+      every: { day: '03:00' },
+      each: 'company',
+      run: forgetOldApplicants,
+    },
     { name: 'people.open_tasks', every: { day: '13:00' }, each: 'branch', run: remindOpenTasks },
   ],
 }

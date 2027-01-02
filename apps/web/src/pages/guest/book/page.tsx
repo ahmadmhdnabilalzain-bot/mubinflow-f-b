@@ -13,6 +13,7 @@ import { Link, useParams } from 'react-router'
 import { rememberBooking, useGuestDetails } from '@/entities/guest-visit'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { BookingCalendar } from '@/features/reservations/calendar'
+import { BookingExtras, keepPicks, keptPicks, type Picks } from '@/features/reservations/extras'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
@@ -61,6 +62,14 @@ export default function BookPage() {
             {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
           </bdi>
         </p>
+        {v.waitlist && (
+          <Link
+            to={`/book/${branchId}/wait`}
+            className="mb-4 inline-flex min-h-12 w-full items-center justify-center rounded-control border border-brand font-medium"
+          >
+            {t('queue.now')}
+          </Link>
+        )}
         {v.online ? (
           <BookForm branchId={branchId} venue={v} />
         ) : (
@@ -107,10 +116,14 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
     enabled: time !== '',
     keepPrevious: true,
   })
+  const [picks, setPicks] = useState<Picks>({})
   const book = useAction(reservationsApi.onlineBook, {
     refreshes: [reservationsApi.onlineTimes, reservationsApi.onlinePlan, reservationsApi.onlineDays],
     // So that the guest's own page lists it, and the next booking is filled in.
-    onDone: ({ token }) => rememberBooking(branchId, token, form),
+    onDone: ({ token }) => {
+      rememberBooking(branchId, token, form)
+      keepPicks(token, picks)
+    },
   })
   /** Another day, time or party: the table picked for the old one is let be. */
   const changed = () => {
@@ -238,6 +251,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
           {t('guest.minimum', { amount: format.money(venue.minimumChargeFils) })}
         </p>
       )}
+      {venue.extras.length > 0 && <BookingExtras extras={venue.extras} picks={picks} onChange={setPicks} />}
       {venue.pricedByTable
         ? price && <PriceTerms price={price} />
         : rule && (
@@ -310,7 +324,7 @@ function Booked({ booking, token }: { booking: GuestBooking; token: string }) {
       {booking.noShowFeeFils > 0 && <p>{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>}
       <p className="text-ink-soft">{t('guest.keep_link')}</p>
       <Link to={`/book/manage/${token}`} className="inline-flex min-h-12 items-center underline">
-        {t('guest.manage')}
+        {t(Object.values(keptPicks(token)).some((qty) => qty > 0) ? 'guest.add_extras' : 'guest.manage')}
       </Link>
     </div>
   )

@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { GuestSearch } from '@/features/guests/parts'
+import { ReviewAccountPanel } from '@/features/guests/review-account'
+import { ReviewReply } from '@/features/guests/review-reply'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -79,6 +81,7 @@ export default function FeedbackPage() {
           <Stat label={t('feedback.count')} value={list.data.count} />
         </div>
       )}
+      <ReviewAccountPanel />
       <Tabs
         value={show}
         onChange={(key) => setShow(key as 'open' | 'all')}
@@ -115,9 +118,12 @@ function One({ feedback }: { feedback: Feedback }) {
             {feedback.guestName}
           </Link>
         ) : (
-          <span className="font-semibold">{t('feedback.anonymous')}</span>
+          <span className="font-semibold">
+            <bdi>{feedback.authorName ?? t('feedback.anonymous')}</bdi>
+          </span>
         )}
         <span className="text-sm text-ink-soft">{format.dateTime(feedback.at)}</span>
+        {feedback.public && <Badge>{t('reviews.public')}</Badge>}
       </p>
       {feedback.comment && (
         <p dir="auto" className="text-start">
@@ -129,7 +135,9 @@ function One({ feedback }: { feedback: Feedback }) {
           {t('feedback.offered', { amount: format.money(feedback.offerFils) })}
         </p>
       )}
-      {feedback.handledAt ? (
+      {feedback.public ? (
+        <ReviewReply feedback={feedback} />
+      ) : feedback.handledAt ? (
         <p className="text-sm text-ink-soft">
           {t('feedback.answered', { name: feedback.handledBy ?? '', note: feedback.handledNote ?? '' })}
         </p>

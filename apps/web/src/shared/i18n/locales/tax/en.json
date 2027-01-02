@@ -379,7 +379,7 @@
   "free.empty": "Nothing recorded in the last 12 months.",
   "audit.free_supply_added": "Recorded free goods",
   "doc.method_owner": "Owner’s account",
-  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of changing the bill.",
+  "errors.walked_out_bill": "This guest left without paying, so the bill is not opened again. To correct it, make a credit note from the invoice.",
   "vat.filed_every": "VAT is filed",
   "vat.every_month": "Every month",
   "vat.every_quarter3": "Every 3 months, from March",
@@ -394,5 +394,7 @@
   "vat.find_cash_over_limit": "Purchases paid in cash above the limit, so their VAT is left out: {count}.",
   "vat.find_late_documents": "Documents from periods already filed, in this return: {count}, VAT {amount}.",
   "vat.find_einvoices_not_sent": "E-invoices that have not been delivered: {count}.",
-  "notice.vat_health": "The VAT check found things to put right: {count}"
+  "notice.vat_health": "The VAT check found things to put right: {count}",
+  "errors.walk_out_closed": "This walk-out’s debt is already paid or written off. The bill stays as it is.",
+  "errors.walk_out_at_venue": "Correct this bill at the venue’s own computer."
 }

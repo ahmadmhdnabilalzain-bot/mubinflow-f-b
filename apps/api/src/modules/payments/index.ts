@@ -38,6 +38,7 @@ export {
   openDrawers,
   paymentsOfDays,
 } from './application/export.ts'
+export { type Credited, followCredit } from './application/followers.ts'
 export {
   type AccountPayment,
   payFromAccount,

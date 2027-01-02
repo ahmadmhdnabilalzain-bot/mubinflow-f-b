@@ -3,7 +3,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { useAlcoholAge } from '../compliance/index.ts'
 import { getBranch } from '../identity/index.ts'
 import { addSettleGuard, onGiveAway, onOrderChanged } from '../ordering/index.ts'
-import { guardReopen, guardShiftClose, referToDeposits } from '../payments/index.ts'
+import { followCredit, guardReopen, guardShiftClose, referToDeposits } from '../payments/index.ts'
 import { describeNightlifeApprovals } from './application/approval-subjects.ts'
 import { assertNoTabsLeft } from './application/closing.ts'
 import { followOrder } from './application/follow.ts'
@@ -12,7 +12,7 @@ import { noteDocument, noteOrderOver, voidRefunded } from './application/listene
 import { assertMinimumMet } from './application/minimum.ts'
 import { readSettings } from './application/shared.ts'
 import { remindCoal } from './application/shisha.ts'
-import { assertNotWalkedOut } from './application/tabs.ts'
+import { assertNotWalkedOut, followWalkOutCredit } from './application/tabs.ts'
 import { bookingsOfOrder } from './application/vip.ts'
 import { nightlifeRoutes } from './http/routes.ts'
 
@@ -32,6 +32,7 @@ onGiveAway('nightlife.comp_limit', { given: noteGiven, takenBack: takeBack })
 referToDeposits('nightlife.bookings', bookingsOfOrder)
 // The debt of a walk-out follows the invoice it was written for.
 guardReopen('nightlife.walk_outs', assertNotWalkedOut)
+followCredit('nightlife.walk_outs', followWalkOutCredit)
 guardShiftClose('nightlife.open_tabs', assertNoTabsLeft)
 
 describeNightlifeApprovals()

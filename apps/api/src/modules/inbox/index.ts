@@ -61,3 +61,5 @@ export const inboxModule: AppModule = {
 }
 // For the connections page: which text message companies can be chosen.
 export { smsCompanies } from './infrastructure/sms/registry.ts'
+// For the connections page: which telephone services can be chosen.
+export { voiceCompanies } from './infrastructure/voice/registry.ts'
