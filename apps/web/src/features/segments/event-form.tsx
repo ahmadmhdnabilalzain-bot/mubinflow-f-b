@@ -1,10 +1,11 @@
-import { type CateringEvent, cateringApi, EMIRATES, type Emirate } from '@mubinflow/contracts'
+import { type CateringEvent, EMIRATES, type Emirate, floorApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
-import { useAction } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog, SelectField, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
 import { CountField, todayDate } from './common.tsx'
+import { useEventKind } from './events/kind.ts'
 
 /** Notes an inquiry, or changes an event. */
 export function EventForm({
@@ -17,6 +18,9 @@ export function EventForm({
   onSaved: (id: string) => void
 }) {
   const t = useT('segments')
+  const { api, atVenue } = useEventKind()
+  const localName = useLocalName()
+  const areas = useApi(floorApi.getPlan, { enabled: atVenue })
   const toast = useToast()
   const errorText = useErrorText('segments')
   const [id] = useState(() => start?.id ?? newId())
@@ -31,10 +35,12 @@ export function EventForm({
     day: start?.day ?? todayDate(),
     startTime: start?.startTime ?? '',
     place: start?.place ?? '',
+    areaId: start?.areaId ?? '',
+    endTime: start?.endTime ?? '',
     note: start?.note ?? '',
   })
   const [guests, setGuests] = useState<number | null>(start?.guests ?? null)
-  const save = useAction(cateringApi.saveEvent, { refreshes: [cateringApi.events, cateringApi.event] })
+  const save = useAction(api.saveEvent, { refreshes: [api.events, api.event] })
   const field = (key: keyof typeof v) => ({
     value: v[key],
     onChange: (e: { target: { value: string } }) => setV((old) => ({ ...old, [key]: e.target.value })),
@@ -42,7 +48,15 @@ export function EventForm({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     save.mutate(
-      { params: { id }, body: { ...v, emirate: v.emirate as Emirate | '', guests: guests ?? 0 } },
+      {
+        params: { id },
+        body: {
+          ...v,
+          areaId: atVenue && v.areaId ? v.areaId : null,
+          emirate: v.emirate as Emirate | '',
+          guests: guests ?? 0,
+        },
+      },
       { onSuccess: () => onSaved(id), onError: (e) => toast('error', errorText(e)) },
     )
   }
@@ -55,7 +69,21 @@ export function EventForm({
           <TextField label={t('catering.start')} type="time" {...field('startTime')} />
         </div>
         <CountField label={t('how_many')} value={guests} onChange={setGuests} />
-        <TextField label={t('catering.place')} {...field('place')} />
+        {atVenue ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField
+              label={t('private.area')}
+              options={[
+                { value: '', label: '—' },
+                ...(areas.data?.areas ?? []).map((a) => ({ value: a.id, label: localName(a) })),
+              ]}
+              {...field('areaId')}
+            />
+            <TextField label={t('private.end')} type="time" {...field('endTime')} />
+          </div>
+        ) : (
+          <TextField label={t('catering.place')} {...field('place')} />
+        )}
         <TextField label={t('catering.client')} required {...field('clientName')} />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label={t('phone')} type="tel" dir="ltr" {...field('phone')} />

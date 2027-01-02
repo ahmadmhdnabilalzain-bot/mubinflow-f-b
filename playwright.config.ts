@@ -32,6 +32,39 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
   }
 }
 
+const here = { locale: 'en-AE' }
+const office = { width: 1366, height: 768 }
+
+/** What staff and guests hold in their hands, for the journeys they walk with it. */
+const MAIN_JOURNEYS = /handheld\.spec\.ts/
+const handheld = (name: string, device: string) => ({
+  name,
+  testMatch: MAIN_JOURNEYS,
+  use: { ...devices[device], ...here },
+})
+
+/**
+ * Normally desktop Chrome. MF_E2E_WEBKIT=1 runs Safari's engine, with an iPhone and an iPad for the main journeys,
+ * and MF_E2E_DEVICES=1 an Android phone and tablet. WebKit has to be installed for the first.
+ */
+function projects() {
+  // Playwright's WebKit cannot watch a page that a service worker serves.
+  const safari = { serviceWorkers: 'block' as const }
+  if (process.env.MF_E2E_WEBKIT) {
+    return [
+      { name: 'safari', use: { ...devices['Desktop Safari'], ...here, viewport: office, ...safari } },
+      ...[handheld('iphone', 'iPhone 15'), handheld('ipad', 'iPad (gen 11)')].map((p) => ({
+        ...p,
+        use: { ...p.use, ...safari },
+      })),
+    ]
+  }
+  if (process.env.MF_E2E_DEVICES) {
+    return [handheld('android-phone', 'Pixel 7'), handheld('android-tablet', 'Galaxy Tab S9')]
+  }
+  return [{ name: 'desktop', use: { ...devices['Desktop Chrome'], ...here, viewport: office } }]
+}
+
 /**
  * Runs the production build on a fresh database, the way a customer meets it.
  * MF_E2E_PORT lets several people or agents run at the same time.
@@ -58,12 +91,7 @@ export default defineConfig({
       })),
     },
   },
-  projects: [
-    {
-      name: 'desktop',
-      use: { ...devices['Desktop Chrome'], locale: 'en-AE', viewport: { width: 1366, height: 768 } },
-    },
-  ],
+  projects: projects(),
   // The cloud, and next to it fresh servers as they would stand in a venue. A server is connected only once, so each
   // journey that connects one has its own: sync the first, the team the second.
   webServer: [

@@ -1,4 +1,11 @@
-import type { Batch, BatchDetail, BodyOf, complianceApi, EventPayload } from '@mubinflow/contracts'
+import type {
+  Batch,
+  BatchDetail,
+  BodyOf,
+  complianceApi,
+  EventPayload,
+  RecallContact,
+} from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
 import { deliveryLimits, outside } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
@@ -8,6 +15,8 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
+import { guestContact } from '../../guests/index.ts'
+import { ingredientsOfDishes } from '../../stock/index.ts'
 import { idOf } from './setup.ts'
 import { own, today } from './shared.ts'
 
@@ -112,6 +121,65 @@ function window(ctx: Ctx, batch: Row, blockedOn: string | null) {
 const menuNames = async (ctx: Ctx) =>
   new Map((await itemIndex(ctx)).map((i) => [i.id, own(i.name, i.nameAr)]))
 
+/** What was sent to the kitchen in those days, without the dishes whose recipe says they had none of it. */
+async function linesFrom(ctx: Ctx, batch: Row, from: string, to: string) {
+  const sent = await ctx.tx
+    .selectFrom('compliance.sentLine')
+    .select(['orderId', 'menuItemId', 'qty', 'businessDay'])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', from)
+    .where('businessDay', '<=', to)
+    .orderBy('businessDay')
+    .execute()
+  const recipes = await ingredientsOfDishes(ctx)
+  const lines = sent.filter((l) => {
+    const known = l.menuItemId ? recipes.get(l.menuItemId) : undefined
+    return !known || known.has(batch.ingredientId)
+  })
+  return { lines, recipes }
+}
+
+/** The guests with a profile among those orders. Who else ate there is not known to anybody. */
+export async function batchContacts(ctx: Ctx, id: string): Promise<RecallContact[]> {
+  const row = await batchRow(ctx, id)
+  const { usedFrom, usedTo } = window(ctx, row, null)
+  const { lines } = await linesFrom(ctx, row, usedFrom, usedTo)
+  if (lines.length === 0) return []
+  const dayOf = new Map(lines.map((l) => [l.orderId, l.businessDay]))
+  const visits = await ctx.tx
+    .selectFrom('compliance.orderGuest')
+    .select(['orderId', 'guestId'])
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', 'in', [...dayOf.keys()])
+    .execute()
+  const contacts: RecallContact[] = []
+  for (const [guestId, seen] of Map.groupBy(visits, (v) => v.guestId)) {
+    const guest = await guestContact(ctx, { id: guestId })
+    if (!guest) continue
+    const lastOn = seen
+      .map((v) => dayOf.get(v.orderId) as string)
+      .sort()
+      .at(-1) as string
+    contacts.push({ guestId, name: guest.name, phone: guest.phone, language: guest.language, lastOn })
+  }
+  await ctx.audit('compliance.recall_contacts_seen', {
+    entity: 'batch',
+    entityId: id,
+    details: { count: contacts.length },
+  })
+  return contacts.sort((a, b) => b.lastOn.localeCompare(a.lastOn))
+}
+
+export async function noteGuest(ctx: Ctx, orderId: string, guestId: string | null): Promise<void> {
+  const branchId = ctx.branchId
+  if (!branchId || !guestId) return
+  await ctx.tx
+    .insertInto('compliance.orderGuest')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId, orderId, guestId })
+    .onConflict((c) => c.columns(['branchId', 'orderId', 'guestId']).doNothing())
+    .execute()
+}
+
 export async function batchDetail(ctx: Ctx, id: string): Promise<BatchDetail> {
   const row = await batchRow(ctx, id)
   const recall = await ctx.tx
@@ -134,14 +202,7 @@ export async function batchDetail(ctx: Ctx, id: string): Promise<BatchDetail> {
     row,
     recall && !recall.releasedAt ? localDate(new Date(recall.blockedAt)) : null,
   )
-  const lines = await ctx.tx
-    .selectFrom('compliance.sentLine')
-    .select(['orderId', 'menuItemId', 'qty', 'businessDay'])
-    .where('branchId', '=', ctx.branch)
-    .where('businessDay', '>=', usedFrom)
-    .where('businessDay', '<=', usedTo)
-    .orderBy('businessDay')
-    .execute()
+  const { lines, recipes } = await linesFrom(ctx, row, usedFrom, usedTo)
   const names = await menuNames(ctx)
   const days = [...Map.groupBy(lines, (l) => l.businessDay)].map(([businessDay, dayLines]) => ({
     businessDay,
@@ -151,6 +212,7 @@ export async function batchDetail(ctx: Ctx, id: string): Promise<BatchDetail> {
         menuItemId,
         name: menuItemId ? (names.get(menuItemId) ?? null) : null,
         qty: sold.reduce((sum, l) => sum + l.qty, 0),
+        ...(menuItemId && !recipes.has(menuItemId) ? { noRecipe: true } : {}),
       }))
       .sort((a, b) => b.qty - a.qty),
   }))
@@ -517,6 +579,7 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
 export async function noteSentLines(ctx: Ctx, payload: EventPayload<'ordering.lines_sent'>, sentAt: string) {
   const branchId = ctx.branchId
   if (!branchId) return
+  await noteGuest(ctx, payload.orderId, payload.guestId)
   await ctx.tx
     .insertInto('compliance.sentLine')
     .values(

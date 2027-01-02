@@ -17,6 +17,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
 import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
+import { assertUnlocked } from './recipe-book.ts'
 import { bookInUse, refreshAllSubstituteAllergens } from './substitutes.ts'
 
 type SoldItem = EventPayload<'ordering.lines_sent'>['lines'][number]
@@ -242,6 +243,7 @@ export async function saveRecipe(
   input: ReturnType<typeof RecipeInput.parse>,
 ): Promise<RecipeDetail> {
   await ctx.lock('stock.recipes')
+  if (kind === 'item') await assertUnlocked(ctx, id)
   const book = await loadBook(ctx)
   for (const line of input.lines) {
     if (!book.ingredients.has(line.ingredientId)) throw notFound('Ingredient')
@@ -353,4 +355,51 @@ export async function alertPriceRises(ctx: Ctx, before: readonly DishCost[], bil
       dedupeKey: `stock.dish_cost_up:${billId}:${dish.menuItemId}`,
     })
   }
+}
+
+/**
+ * Every ingredient each dish with a recipe can ever have contained: every version of its recipe, of its extras
+ * and of what is prepared for it, and every stand-in the kitchen has used. A recall leaves out only what this
+ * rules out, so it looks back rather than at today. A dish that is not in the map has no recipe.
+ */
+export async function ingredientsOfDishes(ctx: Ctx): Promise<Map<string, ReadonlySet<string>>> {
+  const versions = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .select(['kind', 'targetId', 'lines'])
+    .execute()
+  const lines = new Map<string, Set<string>>()
+  for (const version of versions) {
+    const key = `${version.kind}:${version.targetId}`
+    const found = lines.get(key) ?? new Set<string>()
+    for (const line of version.lines as RecipeInput['lines']) {
+      if (line.mode !== 'remove') found.add(line.ingredientId)
+    }
+    lines.set(key, found)
+  }
+  const standIns = await ctx.tx
+    .selectFrom('stock.substitution as s')
+    .innerJoin('stock.substitute as r', 'r.id', 's.substituteRuleId')
+    .select(['r.ingredientId', 'r.substituteId'])
+    .execute()
+  const prepared = new Set(
+    (await ctx.tx.selectFrom('stock.ingredient').select('id').where('kind', '=', 'prepared').execute()).map(
+      (i) => i.id,
+    ),
+  )
+  // A set grows while it is walked, so what is inside a prepared ingredient is reached as well.
+  const open = (found: Set<string>) => {
+    for (const id of found) {
+      if (prepared.has(id)) for (const inner of lines.get(`prep:${id}`) ?? []) found.add(inner)
+      for (const s of standIns) if (s.ingredientId === id) found.add(s.substituteId)
+    }
+    return found
+  }
+  const result = new Map<string, ReadonlySet<string>>()
+  for (const item of await itemIndex(ctx)) {
+    const base = lines.get(`item:${item.id}`)
+    if (!base) continue
+    const extras = item.options.flatMap((o) => [...(lines.get(`option:${o.id}`) ?? [])])
+    result.set(item.id, open(new Set([...base, ...extras])))
+  }
+  return result
 }

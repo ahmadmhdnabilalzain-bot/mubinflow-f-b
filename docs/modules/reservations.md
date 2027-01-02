@@ -64,7 +64,6 @@ Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that addre
 
 ## Open
 
-- Ordering at `/t/<code>` comes with the guest ordering package. Do not hand out cards before that.
 - `infrastructure/guests.ts` is to call `findOrCreateGuest` of the guests module.
 - A fee without a deposit cannot be collected: no card is held. Staff are told.
 - A fee stays when staff cancel late; to waive it, give the fee's invoice back.

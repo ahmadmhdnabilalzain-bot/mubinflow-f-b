@@ -5,6 +5,7 @@ import * as counts from '../application/counts.ts'
 import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
 import { checkPrice } from '../application/price-check.ts'
+import * as cooks from '../application/recipe-book.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
 import * as substitutes from '../application/substitutes.ts'
@@ -22,6 +23,11 @@ export function stockRoutes(implement: Implement): void {
 
   implement(api.dishes, (ctx) => recipes.dishCosts(ctx))
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
+  implement(api.recipeBook, (ctx) => cooks.recipeBook(ctx))
+  implement(api.recipeBookPage, (ctx, { params }) => cooks.recipeBookPage(ctx, params.id))
+  implement(api.approveRecipe, (ctx, { params, body }) => cooks.approveRecipe(ctx, params.id, body.approved))
+  implement(api.addRecipePhoto, (ctx, { params, body }) => cooks.addRecipePhoto(ctx, params.id, body.fileId))
+  implement(api.removeRecipePhoto, (ctx, { params }) => cooks.removeRecipePhoto(ctx, params.id))
   implement(api.saveRecipe, (ctx, { params, body }) => recipes.saveRecipe(ctx, params.kind, params.id, body))
   implement(api.priceCheck, (ctx, { params, query }) =>
     checkPrice(ctx, { ingredientId: params.id, ...query }),

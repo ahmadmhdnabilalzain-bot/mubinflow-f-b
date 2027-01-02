@@ -178,6 +178,8 @@ export type ConsentRecord = z.infer<typeof ConsentRecord>
 
 /** Stands for the guest's cashback among the rewards of a bill. Not a reward somebody set up. */
 export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
+/** A reward somebody set up, or the cashback, whose marker is not an id anything else would accept. */
+export const RewardRef = z.union([z.literal(CASHBACK_REWARD), Id])
 
 export const LoyaltyState = z.object({
   cashbackFils: z.int(),
@@ -191,7 +193,7 @@ export const LoyaltyState = z.object({
   ),
   rewards: z.array(
     z.object({
-      rewardId: Id,
+      rewardId: RewardRef,
       name: z.string(),
       nameAr: z.string().nullable(),
       paysWith: z.enum(['points', 'stamps']),

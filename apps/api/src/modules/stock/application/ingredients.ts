@@ -333,8 +333,9 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
     .execute()
   const prices = ctx.can('stock.view_cost')
     ? await ctx.tx
-        .selectFrom('stock.price')
+        .selectFrom('stock.priceNet')
         .select(['id', 'date', 'netFils', 'qty', 'supplierName', 'source'])
+        .$narrowType<{ id: string; date: string; netFils: number; qty: number }>()
         .where('ingredientId', '=', id)
         .orderBy('date', 'desc')
         .orderBy('createdAt', 'desc')

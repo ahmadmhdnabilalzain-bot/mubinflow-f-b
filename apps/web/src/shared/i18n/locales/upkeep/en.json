@@ -162,5 +162,11 @@
   "broke.write.help": "Who to call, and their number:",
   "bundle": "File for support",
   "uptime.title": "Running in the last 30 days",
-  "uptime.note": "Measured by the server itself since {since}. Minutes not running: {minutes}. A cut internet line in front of it is not seen here."
+  "uptime.note": "Measured by the server itself since {since}. Minutes not running: {minutes}. A cut internet line in front of it is not seen here.",
+  "check.disk_encryption": "Disk encryption",
+  "health.disk_encryption.on": "The disk that holds the database is encrypted.",
+  "health.disk_encryption.off": "The disk that holds the database is not encrypted.",
+  "health.disk_encryption.unknown": "It is not known whether the disk that holds the database is encrypted.",
+  "advice.disk_encryption.off": "Whoever takes this computer can read everything. Turn on BitLocker in Windows, or volume encryption at your host.",
+  "advice.disk_encryption.unknown": "On Windows, turn on BitLocker. At a host, turn on volume encryption, then set MF_DISK_ENCRYPTED=yes. See the installation guide."
 }

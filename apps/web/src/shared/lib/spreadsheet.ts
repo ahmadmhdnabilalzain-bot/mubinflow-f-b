@@ -12,6 +12,9 @@ export interface SheetColumn<T> {
 export async function saveSheet<T>(fileName: string, columns: SheetColumn<T>[], rows: T[]): Promise<void> {
   const { default: write } = await import('write-excel-file/browser')
   await write<T>(rows, {
+    // The library's worker is made from a blob, which the page's content policy refuses: the export never ended.
+    // Spread, because the library reads it but its types do not name it.
+    ...{ worker: false },
     columns: columns.map((c) => ({
       header: { value: c.header, fontWeight: 'bold' as const },
       width: c.width ?? (c.kind === 'text' || !c.kind ? 28 : 14),

@@ -111,6 +111,12 @@ function PlanOf({ data }: { data: Subscription }) {
         ) : (
           <p className="text-ink-soft">{t('subscription.no_contact')}</p>
         )}
+        {support.urgentHours !== null && (
+          <p className="mt-2">{t('subscription.urgent_within', { hours: support.urgentHours })}</p>
+        )}
+        {support.normalHours !== null && (
+          <p>{t('subscription.normal_within', { hours: support.normalHours })}</p>
+        )}
         <p className="mt-3">
           <a className="font-medium text-brand underline underline-offset-4" href="/status">
             {t('status.title')}

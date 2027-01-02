@@ -229,6 +229,7 @@
   "receipt.emailed": "We will email it in a few minutes.",
   "error.messages_unavailable": "We cannot send messages. Please ask our staff.",
   "error.receipt_too_often": "This receipt was sent several times. Please ask our staff.",
+  "rate.public": "Tell others too, on our public page",
   "rate.title": "How was your visit?",
   "rate.stars_one": "{count} star",
   "rate.stars_two": "{count} stars",
@@ -302,5 +303,6 @@
   "kiosk.raise": "♿ Use the whole screen",
   "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
-  "picture_made_short": "Computer picture"
+  "picture_made_short": "Computer picture",
+  "offer.off_amount": "{amount} comes off your bill."
 }

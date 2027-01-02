@@ -347,7 +347,7 @@ async function arrived(ctx: Ctx, app: Account, row: AppOrderRow): Promise<void> 
     {
       totalFils: row.totalFils,
       note: [row.note, ...linesOf(row).map((l) => l.note)].filter(Boolean).join(' ') || null,
-      problems: (row.problems as AppOrderProblem[]).filter((p) => p !== 'price_differs'),
+      problems: row.problems as AppOrderProblem[],
     },
     { cooking: Number(count), storeOpen: (await storeState(ctx, app.id)).state !== 'closed' },
   )

@@ -62,7 +62,7 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
     select ingredient_id, date, net_fils, qty from (
       select ingredient_id, date, net_fils, qty, created_at, line_key,
              row_number() over (partition by ingredient_id order by date desc, created_at desc, line_key desc) as n
-      from stock.price) p
+      from stock.price_net) p
     where n <= 12 order by ingredient_id, date, created_at, line_key`.execute(ctx.tx)
   // Bills entered under a joined name count for the ingredient that stayed.
   const merged = await mergedInto(ctx)

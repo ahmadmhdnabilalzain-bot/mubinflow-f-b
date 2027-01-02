@@ -45,5 +45,12 @@
   "label_printer.name": "Label printer",
   "label_printer.must": "Thermal, understand ESC/POS commands, and connect as the receipt printer does.",
   "terminal.name": "Card terminal",
-  "terminal.must": "The one your bank or payment company gives you. It is not connected to MubinFlow yet: the cashier types the amount into it. Ask for one with its own battery and SIM."
+  "terminal.must": "The one your bank or payment company gives you. It is not connected to MubinFlow yet: the cashier types the amount into it. Ask for one with its own battery and SIM.",
+  "buying.title": "What to look for when buying",
+  "buying.network": "Network cable (Ethernet): the best for printers. It works from any till and stays put.",
+  "buying.usb": "USB: the printer or scale then hangs on one computer, which must stay on.",
+  "buying.serial": "Serial or USB-serial: for scales. Ask which speed it sends at; it must be 9600.",
+  "buying.wireless": "Wi-Fi and Bluetooth: a printer on Bluetooth only works if the computer lists it as its own printer or as a serial port. Prefer a cable.",
+  "buying.paper80": "80 mm paper: more words on a line. Take this unless you have no room.",
+  "buying.paper58": "58 mm paper: small and cheap, with shorter lines. It works too."
 }

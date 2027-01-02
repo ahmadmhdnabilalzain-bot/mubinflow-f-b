@@ -23,7 +23,11 @@ beforeAll(async () => {
   app = await seedApp(company, { mode: 'by_hand' })
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: driver },
-    body: { name: 'Bilal Khan', phone: '050 000 0000', expires: { licence: '2027-06-01' } },
+    body: {
+      name: 'Bilal Khan',
+      phone: '050 000 0000',
+      expires: { licence: '2027-06-01', rider_permit: '2027-06-01' },
+    },
   })
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: other },
@@ -157,7 +161,7 @@ it('shows a driver their own deliveries only, and lets them change only those', 
   const mine = newId()
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: mine },
-    body: { name: 'Sami', userId: person.userId },
+    body: { name: 'Sami', userId: person.userId, expires: { rider_permit: '2027-06-01' } },
   })
   const first = (await order()).orderId as string
   const second = (await order()).orderId as string
@@ -193,12 +197,36 @@ it('warns about papers that ran out or soon will, once', async () => {
   expect(notices).toEqual([{ kind: 'channels.licence_expired' }])
 })
 
+it('sends nobody out without a rider permit in date, unless the branch drives cars', async () => {
+  const rider = newId()
+  const save = (expires: Record<string, string>) =>
+    company.owner.call(channelsApi.saveDriver, { params: { id: rider }, body: { name: 'Rashid', expires } })
+  const taken = await order()
+  const params = { id: taken.orderId as string }
+  const give = () => company.owner.call(channelsApi.assign, { params, body: { driverId: rider } })
+
+  await save({})
+  await failsWith(give(), 'driver_permit_missing')
+  await save({ rider_permit: '2020-01-01' })
+  await failsWith(give(), 'driver_permit_expired')
+  expect((await board()).drivers.find((d) => d.id === rider)?.blocked).toBe('permit_expired')
+
+  await company.owner.call(channelsApi.saveDriverRules, { body: { permitNeeded: false } })
+  await give()
+  await company.owner.call(channelsApi.saveDriverRules, { body: { permitNeeded: true } })
+})
+
 it('gives change out of a drawer, pays for trips and hours, and asks for proof when told to', async () => {
   t.clock.set('2027-01-10T08:00:00Z')
   const rider = newId()
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: rider },
-    body: { name: 'Nadia', payPerTripFils: 500, payPerHourFils: 1_200 },
+    body: {
+      name: 'Nadia',
+      payPerTripFils: 500,
+      payPerHourFils: 1_200,
+      expires: { rider_permit: '2027-06-01' },
+    },
   })
   // Whatever drawer an earlier test left open.
   await company.owner
@@ -249,17 +277,17 @@ it('gives change out of a drawer, pays for trips and hours, and asks for proof w
   ])
 })
 
-it('keeps a driver with a lapsed permit at home', async () => {
+it('keeps a driver with a lapsed vehicle registration at home', async () => {
   const lapsed = newId()
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: lapsed },
-    body: { name: 'Hamid', expires: { permit: '2026-01-01' } },
+    body: { name: 'Hamid', expires: { registration: '2026-01-01', rider_permit: '2027-06-01' } },
   })
   await failsWith(
     company.owner.call(channelsApi.assign, {
       params: { id: (await order()).orderId as string },
       body: { driverId: lapsed },
     }),
-    'driver_permit_expired',
+    'driver_registration_expired',
   )
 })
