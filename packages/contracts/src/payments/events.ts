@@ -27,6 +27,8 @@ export const paymentsEvents = {
     tipOf: Id.optional(),
     invoiceId: Id.optional(),
   }),
+  /** Owed money is to be sent back by itself. */
+  'payments.send_back': z.object({ owedId: Id }),
   'payments.refunded': Payment.extend({
     refundId: Id,
     reason: z.string(),
@@ -41,6 +43,13 @@ export const paymentsEvents = {
     /** Positive adds to the drawer. */
     amountFils: z.int(),
     reason: z.string(),
+    businessDay: IsoDate,
+  }),
+  /** The drawer was opened without a sale. No money moved. */
+  'payments.drawer_opened': z.object({
+    movementId: Id,
+    reason: z.string(),
+    byName: z.string(),
     businessDay: IsoDate,
   }),
   'payments.shift_closed': z.object({

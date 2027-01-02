@@ -1,4 +1,4 @@
-import { complianceApi as api, identityApi } from '@mubinflow/contracts'
+import { complianceApi as api, finesApi, identityApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
@@ -174,6 +174,43 @@ describe('compliance with a server in the venue', () => {
     expect(await itemsIn(servers.cloud)).toHaveLength(before.length)
   }, 60_000)
 
+  it('pays a fine at the venue without a line, and the books have it once in the cloud', async () => {
+    await servers.unplug()
+    const { id } = await kitchen.call(finesApi.add, {
+      body: {
+        authority: 'Dubai Municipality',
+        reference: 'FN-7',
+        category: 'food_safety',
+        what: 'No lids',
+        issuedOn: '2027-01-01',
+        amountFils: 100_000,
+        payBy: '2027-02-01',
+      },
+    })
+    await kitchen.call(finesApi.step, {
+      params: { id },
+      body: { kind: 'paid', on: '2027-01-01', amountFils: 100_000, paidFrom: 'petty_cash' },
+    })
+    await servers.venue.drainEvents()
+    servers.cable.plugIn()
+    await servers.settled()
+    const booked = (t: TestApp) =>
+      t.as(servers.company, (ctx) =>
+        ctx.tx.selectFrom('ledger.entry').select('id').where('sourceType', '=', 'fine').execute(),
+      )
+    await until('the cloud to have the entry', async () => (await booked(servers.cloud)).length === 1)
+    expect((await servers.company.owner.call(finesApi.book)).fines).toMatchObject([
+      { id, status: 'paid', amountFils: 100_000 },
+    ])
+    await expect(
+      servers.company.owner.call(finesApi.step, {
+        params: { id },
+        body: { kind: 'paid', on: '2027-01-01', amountFils: 100_000, paidFrom: 'bank' },
+      }),
+    ).rejects.toMatchObject({ code: 'fine_not_open' })
+    expect(await booked(servers.cloud)).toHaveLength(1)
+  }, 60_000)
+
   it('blocks a recalled lot in the other branches once the venue’s block arrives', async () => {
     const [chicken] = await kitchen.call(api.batches, { query: {} })
     await servers.unplug()
@@ -213,4 +250,23 @@ describe('compliance with a server in the venue', () => {
       return lists.every((l) => l.items.some((i) => i.ruleKey === 'alcohol_licence_dxb'))
     })
   })
+
+  it('carries the plan, the visits and a sealed illness report from the venue to the cloud', async () => {
+    await servers.unplug()
+    await kitchen.call(api.addContractorVisit, {
+      body: { kind: 'pest', contractor: 'Gulf Pest', visitedOn: '2027-01-01', fileIds: [] },
+    })
+    await kitchen.call(api.startHaccp, { body: { language: 'en' } })
+    await kitchen.call(api.addIllness, {
+      body: { person: 'Ravi', symptoms: 'Fever', reportedOn: '2027-01-01', action: 'excluded' },
+    })
+    servers.cable.plugIn()
+    await servers.settled()
+    const owner = servers.company.owner
+    await until('the cloud to have them', async () => (await owner.call(api.illnesses)).length === 1)
+    expect(await owner.call(api.illnesses)).toMatchObject([{ person: 'Ravi', symptoms: 'Fever' }])
+    await until('the visit to arrive', async () => (await owner.call(api.contractorVisits)).length === 1)
+    await until('the plan to arrive', async () => (await owner.call(api.haccp)).steps.length > 0)
+    expect((await owner.call(api.haccp)).steps).toEqual((await kitchen.call(api.haccp)).steps)
+  }, 60_000)
 })

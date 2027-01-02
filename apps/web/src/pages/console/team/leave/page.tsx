@@ -1,9 +1,17 @@
-import { type HolidayYearView, type LeaveBalance, type LeaveRequest, peopleApi } from '@mubinflow/contracts'
+import {
+  type HolidayYearView,
+  type LeaveBalance,
+  type LeaveRequest,
+  type LeaveType,
+  peopleApi,
+} from '@mubinflow/contracts'
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { today } from '@/features/people/common'
+import { DaysOwed } from '@/features/people/days-owed'
 import { LeaveForm } from '@/features/people/leave-form'
+import { useLeaveKindName } from '@/features/people/leave-kind'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -59,16 +67,24 @@ export default function LeavePage() {
             label: t('leave.balances'),
             content: <QueryView query={leave}>{(data) => <Balances items={data.balances} />}</QueryView>,
           },
+          { key: 'owed', label: t('owed.tab'), content: <DaysOwed /> },
           { key: 'holidays', label: t('leave.holidays'), content: <Holidays /> },
         ]}
       />
-      {adding && <AddDialog balances={leave.data?.balances ?? []} onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddDialog
+          balances={leave.data?.balances ?? []}
+          types={leave.data?.types ?? []}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </>
   )
 }
 
 function Requests({ items }: { items: LeaveRequest[] }) {
   const t = useT('people')
+  const kindName = useLeaveKindName()
   const localName = useLocalName()
   const format = useFormat()
   const toast = useToast()
@@ -88,7 +104,7 @@ function Requests({ items }: { items: LeaveRequest[] }) {
             {waiting.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3">
                 <span className="flex-1">
-                  <strong>{localName(r)}</strong> · {t(`leave.kinds.${r.kind}`)} · {period(r)} (
+                  <strong>{localName(r)}</strong> · {kindName(r)} · {period(r)} (
                   {t('my.daysValue', { count: r.days })})
                   {r.note && <span className="block text-sm text-ink-soft">{r.note}</span>}
                 </span>
@@ -120,7 +136,7 @@ function Requests({ items }: { items: LeaveRequest[] }) {
           rows={items}
           columns={[
             { header: t('staff.name'), value: (r) => localName(r) },
-            { header: t('leave.kind'), value: (r) => t(`leave.kinds.${r.kind}`) },
+            { header: t('leave.kind'), value: kindName },
             { header: t('leave.from'), kind: 'date', value: (r) => r.from },
             { header: t('leave.to'), kind: 'date', value: (r) => r.to },
             { header: t('leave.days'), kind: 'number', value: (r) => r.days },
@@ -135,7 +151,7 @@ function Requests({ items }: { items: LeaveRequest[] }) {
         rowKey={(r) => r.id}
         columns={[
           { key: 'name', header: t('staff.name'), cell: localName },
-          { key: 'kind', header: t('leave.kind'), cell: (r) => t(`leave.kinds.${r.kind}`), optional: true },
+          { key: 'kind', header: t('leave.kind'), cell: kindName, optional: true },
           { key: 'dates', header: t('leave.dates'), cell: period },
           {
             key: 'days',
@@ -246,7 +262,15 @@ function Balances({ items }: { items: LeaveBalance[] }) {
   )
 }
 
-function AddDialog({ balances, onClose }: { balances: LeaveBalance[]; onClose: () => void }) {
+function AddDialog({
+  balances,
+  types,
+  onClose,
+}: {
+  balances: LeaveBalance[]
+  types: LeaveType[]
+  onClose: () => void
+}) {
   const t = useT('people')
   const localName = useLocalName()
   const toast = useToast()
@@ -269,6 +293,7 @@ function AddDialog({ balances, onClose }: { balances: LeaveBalance[]; onClose: (
           options={balances.map((b) => ({ value: b.staffId, label: localName(b) }))}
         />
         <LeaveForm
+          types={types}
           action={t('leave.add')}
           busy={add.isPending}
           error={add.error}

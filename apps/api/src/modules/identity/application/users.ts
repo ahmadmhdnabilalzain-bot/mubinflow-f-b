@@ -65,6 +65,27 @@ export async function listNames(
   }))
 }
 
+/** The colleagues who hold this in the branch, by name. To choose who is put in charge of something. */
+export async function colleaguesWho(
+  ctx: Ctx,
+  permission: Permission,
+  branchId: string,
+): Promise<{ id: string; name: string }[]> {
+  const people = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select(['id', 'name'])
+    .where('status', '=', 'active')
+    .where('deletedAt', 'is', null)
+    .orderBy('name')
+    .execute()
+  const held = []
+  for (const person of people) {
+    const has = await permissionsOfUser(ctx.tx, person.id)
+    if (has.everywhere.has(permission) || has.byBranch.get(branchId)?.has(permission)) held.push(person)
+  }
+  return held
+}
+
 /** Whether this is a colleague who can be named for work in the branch, such as for a tip. */
 export async function mayWorkAt(ctx: Ctx, userId: string, branchId: string): Promise<boolean> {
   const row = await ctx.tx

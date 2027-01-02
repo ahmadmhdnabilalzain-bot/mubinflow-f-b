@@ -190,7 +190,7 @@ export async function sendQueuedQuotes(ctx: Ctx): Promise<void> {
         fromName: mail.fromName || company,
         subject: ar ? `عرض سعر ${row.number} من ${company}` : `Quotation ${row.number} from ${company}`,
         text: ar
-          ? `عزيزنا ${row.clientName}،\n\nيمكنكم الاطلاع على عرض السعر وقبوله هنا:\n${link}\n\n${company}`
+          ? `مرحباً ${row.clientName}،\n\nيمكنكم الاطلاع على عرض السعر وقبوله هنا:\n${link}\n\n${company}`
           : `Dear ${row.clientName},\n\nYou can read and accept our quotation here:\n${link}\n\n${company}`,
       })
     } catch (error) {

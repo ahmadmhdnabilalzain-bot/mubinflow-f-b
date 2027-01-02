@@ -78,6 +78,41 @@ export const InsightQuery = z.object({
 })
 export type InsightQuery = z.infer<typeof InsightQuery>
 
+const SALE_WHY = ['bills', 'covers', 'net', 'service', 'fee', 'vat', 'rounding', 'total', 'discount']
+const DISH_WHY = ['qty', 'discount', 'net', 'cost', 'profit_after_cost']
+
+/**
+ * The columns of a report whose figures open into the bills behind them. Lists of single events are already that, and
+ * what comes from the books opens in the books.
+ */
+export function whyColumns(report: ReportKind, by?: CustomGroup): readonly string[] {
+  switch (report) {
+    case 'days':
+    case 'hours':
+    case 'weekdays':
+    case 'channels':
+    case 'tables':
+    case 'staff':
+    case 'branches':
+      return SALE_WHY
+    case 'items':
+    case 'sections':
+    case 'brands':
+      return DISH_WHY
+    case 'profit_dishes':
+    case 'profit_channels':
+      return ['qty', 'net', 'cost']
+    case 'methods':
+      return ['payments', 'amount', 'tips']
+    case 'tax':
+      return ['net', 'vat']
+    case 'custom':
+      return by === 'dish' || by === 'section' ? DISH_WHY : SALE_WHY
+    default:
+      return []
+  }
+}
+
 export const InsightColumn = z.object({
   key: z.string(),
   kind: z.enum(['money', 'count', 'qty', 'percent', 'text', 'time']),
@@ -85,6 +120,53 @@ export const InsightColumn = z.object({
 export type InsightColumn = z.infer<typeof InsightColumn>
 
 const Cell = z.union([z.number(), z.string(), z.null()])
+
+export const WhyQuery = InsightQuery.omit({ compare: true, show: true }).extend({
+  report: ReportKind,
+  /** The row of the report. Leave out for its total. */
+  key: z.string().max(300).optional(),
+  column: z.string().max(30),
+})
+export type WhyQuery = z.infer<typeof WhyQuery>
+
+export const WhyAnswer = z.object({
+  kind: z.enum(['money', 'count', 'qty']),
+  /** The figure, as the report shows it. The bills below and the rest add up to exactly this. */
+  value: z.int(),
+  /** How many bills make it up. */
+  bills: z.int(),
+  rows: z.array(
+    z.object({
+      /** Opens the bill. Null for money given back, which has no bill of its own here. */
+      saleId: Id.nullable(),
+      number: z.string().nullable(),
+      creditNote: z.boolean(),
+      at: IsoDateTime,
+      channel: z.string().nullable(),
+      table: z.string().nullable(),
+      value: z.int(),
+    }),
+  ),
+  /** The bills not listed, and what they add up to. */
+  restCount: z.int(),
+  restValue: z.int(),
+})
+export type WhyAnswer = z.infer<typeof WhyAnswer>
+
+export const WhyBill = z.object({
+  number: z.string(),
+  creditNote: z.boolean(),
+  at: IsoDateTime,
+  lines: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), netFils: z.int() }),
+  ),
+  netFils: z.int(),
+  serviceChargeFils: z.int(),
+  municipalityFeeFils: z.int(),
+  vatFils: z.int(),
+  totalFils: z.int(),
+})
+export type WhyBill = z.infer<typeof WhyBill>
 
 export const InsightRow = z.object({
   key: z.string(),
@@ -172,6 +254,40 @@ export const BestSeller = z.object({
 })
 export type BestSeller = z.infer<typeof BestSeller>
 
+export const TODAY_KINDS = [
+  'raise_price',
+  'take_off',
+  'collect',
+  'send_home',
+  'sold_out',
+  'cash_short',
+] as const
+
+/** One thing worth an owner's time this morning, with what is behind it in money. */
+export const TodayThing = z.object({
+  /** Names this thing today, so that it can be put off until tomorrow. */
+  key: z.string(),
+  kind: z.enum(TODAY_KINDS),
+  /** What is at stake. Each kind says over what time, in its sentence. */
+  worthFils: z.int(),
+  /** Numbers and names for the sentence. */
+  params: z.record(z.string(), z.union([z.string(), z.number()])),
+  /** Where it is done. */
+  link: z.string(),
+  /** Set for a price or a dish the button changes at once. */
+  menuItemId: Id.nullable(),
+  /** The new price of a price rise. */
+  priceFils: z.int().nullable(),
+})
+export type TodayThing = z.infer<typeof TodayThing>
+
+export const TodayThree = z.object({
+  things: z.array(TodayThing).max(3),
+  /** How many more are worth something, beyond the three. */
+  more: z.int(),
+})
+export type TodayThree = z.infer<typeof TodayThree>
+
 export const OwnerHome = z.object({
   businessDay: IsoDate,
   /** Sales without VAT and charges, after refunds. */
@@ -203,7 +319,17 @@ export const OwnerHome = z.object({
       feesFils: z.int(),
       feesEstimated: z.boolean(),
       /** The sales that cover the whole day's wages and running costs. Null before anything is sold at a margin. */
-      breakEven: z.object({ salesFils: z.int(), reachedAt: z.string().nullable() }).nullable(),
+      /** The sales that cover the day's whole wages and running costs, and when: the break-even clock. */
+      breakEven: z
+        .object({
+          salesFils: z.int(),
+          reachedAt: z.string().nullable(),
+          /** When it should be reached, from the same day of the week before. Null: not known, or not on such a day. */
+          expectedAt: z.string().nullable(),
+          /** How many earlier days of this weekday the expectation rests on. Under two it is not made. */
+          usualDays: z.int(),
+        })
+        .nullable(),
       /** One thing worth doing tonight. Only said: nothing is done by itself. */
       hint: z.object({ job: z.string(), at: z.string(), savesFils: z.int() }).nullable(),
     })
@@ -657,7 +783,57 @@ export const MyContest = z.object({
 })
 export type MyContest = z.infer<typeof MyContest>
 
+export const EXCEPTION_KINDS = [
+  'void_after_bill',
+  'drawer_no_sale',
+  'repeat_discount',
+  'refund_no_guest',
+] as const
+export const ExceptionKind = z.enum(EXCEPTION_KINDS)
+export type ExceptionKind = z.infer<typeof ExceptionKind>
+
+/** One fact worth a look, as it stands in the records. Never a judgement. */
+export const Exception = z.object({
+  kind: ExceptionKind,
+  ref: z.string(),
+  at: IsoDateTime,
+  byName: z.string().nullable(),
+  /** The dish or the document it is about. */
+  subject: z.string().nullable(),
+  guestName: z.string().nullable(),
+  valueFils: z.int().nullable(),
+  count: z.int(),
+  reason: z.string().nullable(),
+  from: IsoDate,
+  to: IsoDate,
+  /** What the person concerned had to say. */
+  sides: z.array(z.object({ said: z.string(), writtenBy: z.string(), at: IsoDateTime })),
+})
+export type Exception = z.infer<typeof Exception>
+
 export const insightsApi = {
+  exceptions: endpoint({
+    method: 'GET',
+    path: '/insights/exceptions',
+    summary: 'What is worth a look in this branch',
+    access: 'insights.review_exceptions',
+    scope: 'branch',
+    query: z.object({ days: z.coerce.number().int().min(1).max(90).default(14) }),
+    response: z.array(Exception),
+  }),
+  addSide: endpoint({
+    method: 'POST',
+    path: '/insights/exceptions/side',
+    summary: 'Write the side of the person concerned beside a fact',
+    access: 'insights.review_exceptions',
+    scope: 'branch',
+    body: z.object({
+      about: ExceptionKind,
+      ref: z.string().min(1).max(200),
+      said: z.string().trim().min(3).max(500),
+    }),
+    response: Ok,
+  }),
   contests: endpoint({
     method: 'GET',
     path: '/insights/contests',
@@ -759,6 +935,22 @@ export const insightsApi = {
     params: IdParams,
     response: Ok,
   }),
+  today: endpoint({
+    method: 'GET',
+    path: '/insights/home/three',
+    summary: 'The three things worth most money this morning',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: TodayThree,
+  }),
+  putOffToday: endpoint({
+    method: 'POST',
+    path: '/insights/home/three/later',
+    summary: 'Leave one of the three things until tomorrow',
+    access: 'insights.view',
+    body: z.object({ key: z.string().min(1).max(100) }),
+    response: Ok,
+  }),
   home: endpoint({
     method: 'GET',
     path: '/insights/home',
@@ -775,6 +967,22 @@ export const insightsApi = {
     params: z.object({ report: ReportKind }),
     query: InsightQuery,
     response: InsightReport,
+  }),
+  why: endpoint({
+    method: 'GET',
+    path: '/insights/why',
+    summary: 'The bills behind one figure of a report',
+    access: 'insights.view',
+    query: WhyQuery,
+    response: WhyAnswer,
+  }),
+  whyBill: endpoint({
+    method: 'GET',
+    path: '/insights/why/bills/:id',
+    summary: 'What was on one of those bills',
+    access: 'insights.view',
+    params: IdParams,
+    response: WhyBill,
   }),
   forecast: endpoint({
     method: 'GET',

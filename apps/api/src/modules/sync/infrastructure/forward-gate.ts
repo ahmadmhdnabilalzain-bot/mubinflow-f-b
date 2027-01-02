@@ -47,7 +47,7 @@ function ask(url: URL, method: string, headers: IncomingHttpHeaders, body: strin
  */
 export function forwardingGate(primaryUrl: string): BranchGate {
   return async ({ endpoint, branch, request, reply }) => {
-    if (branch.runMode !== 'venue') return false
+    if (branch.runMode !== 'venue' || endpoint.only === 'cloud') return false
     const body = request.body === undefined || request.body === null ? null : JSON.stringify(request.body)
     const headers = {
       ...passed(request.headers),

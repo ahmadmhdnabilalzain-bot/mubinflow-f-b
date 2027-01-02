@@ -1,5 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { TakeBack } from '@/features/settings-history/take-back'
 import { useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -20,6 +21,7 @@ export default function ActivityPage() {
   return (
     <>
       <PageHeader title={t('activity.title')} intro={t('activity.intro')} />
+      <TakeBack />
       <QueryView query={log}>
         {({ items, nextCursor }) =>
           items.length === 0 ? (

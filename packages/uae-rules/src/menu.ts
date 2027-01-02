@@ -7,6 +7,7 @@ export type MenuRequirement =
   | 'arabic_names'
   | 'allergens_marked'
   | 'calories'
+  | 'calorie_evidence'
   | 'no_alcohol'
   | 'pork_apart'
   | 'healthy_option'
@@ -51,6 +52,15 @@ export const MENU_RULES: readonly MenuRule[] = [
     confidence: 'official',
   },
   {
+    // Calories are voluntary in Dubai, but a figure that is shown needs its evidence kept.
+    requirement: 'calorie_evidence',
+    emirates: ['DXB'],
+    blocks: false,
+    validFrom: '2020-11-01',
+    source: 'Dubai Municipality calorie labelling guide, November 2020 (research 02, §3.1 M7)',
+    confidence: 'official',
+  },
+  {
     // No free drinks, no several drinks for one price, no "all you can drink".
     requirement: 'single_drinks',
     emirates: ['AUH'],
@@ -85,6 +95,9 @@ export const MENU_RULES: readonly MenuRule[] = [
     confidence: 'reported',
   },
 ]
+
+/** Of the dishes for children, at least this share are healthy options. DCT Circular 7/2026, read from press. */
+export const HEALTHY_CHILD_SHARE = 0.5
 
 /** Outlets open for less than this need not show calories yet. Abu Dhabi menu labelling policy. */
 export const CALORIE_EXEMPT_MONTHS = 6

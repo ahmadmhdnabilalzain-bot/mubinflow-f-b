@@ -1,4 +1,4 @@
-import { ledgerApi } from '@mubinflow/contracts'
+import { ledgerApi, partnersApi } from '@mubinflow/contracts'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
@@ -22,6 +22,16 @@ import { closePeriod, getLock, journal, lateEntries, postManual } from '../appli
 import { addLoan, listLoans, payInstalment, settleLoan } from '../application/loans.ts'
 import { moneyBalances, transfer } from '../application/money.ts'
 import { monthEnd } from '../application/month-end.ts'
+import {
+  addPartner,
+  cancelPartnerPayment,
+  changePartner,
+  listPartners,
+  myShare,
+  partnerStatement,
+  payPartner,
+  setShare,
+} from '../application/partners.ts'
 import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
 import {
   budget,
@@ -83,6 +93,14 @@ export function ledgerRoutes(implement: Implement): void {
   })
 
   implement(ledgerApi.listExpenses, (ctx, { query }) => listExpenses(ctx, query))
+  implement(partnersApi.list, (ctx) => listPartners(ctx))
+  implement(partnersApi.add, (ctx, { body }) => addPartner(ctx, body))
+  implement(partnersApi.change, (ctx, { params, body }) => changePartner(ctx, params.id, body))
+  implement(partnersApi.share, (ctx, { params, body }) => setShare(ctx, params.id, body))
+  implement(partnersApi.pay, (ctx, { params, body }) => payPartner(ctx, params.id, body))
+  implement(partnersApi.cancelPayment, (ctx, { params }) => cancelPartnerPayment(ctx, params.id))
+  implement(partnersApi.statement, (ctx, { params, query }) => partnerStatement(ctx, params.id, query.month))
+  implement(partnersApi.mine, (ctx, { query }) => myShare(ctx, query.month))
   implement(ledgerApi.addExpense, (ctx, { body }) => addExpense(ctx, body))
   implement(ledgerApi.cancelExpense, async (ctx, { params, body }) => {
     await cancelExpense(ctx, params.id, await today(ctx), body?.unmatch)

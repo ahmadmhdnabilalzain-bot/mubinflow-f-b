@@ -1,4 +1,4 @@
-import { type BookPage, stockApi } from '@mubinflow/contracts'
+import { type BookPage, type CookLanguage, stockApi } from '@mubinflow/contracts'
 import { ImagePlus, Lock, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -6,6 +6,7 @@ import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { STAFF_LANGUAGES } from '@/shared/i18n/staff-languages.ts'
 import { cx } from '@/shared/lib/cx'
 import {
   Badge,
@@ -14,6 +15,8 @@ import {
   IconButton,
   QueryView,
   ScreenBody,
+  SelectField,
+  TextArea,
   TextField,
   useErrorText,
   useToast,
@@ -195,6 +198,72 @@ function Dish({ data }: { data: BookPage }) {
           </ol>
         </section>
       )}
+      <Languages data={data} mayEdit={mayEdit} />
     </article>
+  )
+}
+
+/** The steps again for cooks who read another language. The kitchen screen shows each cook their own. */
+function Languages({ data, mayEdit }: { data: BookPage; mayEdit: boolean }) {
+  const t = useT('stock')
+  const toast = useToast()
+  const errorText = useErrorText('stock')
+  const [language, setLanguage] = useState<CookLanguage>('hi')
+  const [draft, setDraft] = useState<Partial<Record<CookLanguage, string>>>({})
+  const save = useAction(stockApi.saveRecipeSteps, {
+    refreshes: [stockApi.recipeBookPage],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const written = data.translations.find((w) => w.language === language)
+  const nameOf = (code: CookLanguage) => STAFF_LANGUAGES.find((l) => l.code === code)?.name ?? code
+  if (!mayEdit && data.translations.length === 0) return null
+  const text = draft[language] ?? written?.text ?? ''
+  return (
+    <section className="grid gap-2" aria-label={t('book.languages')}>
+      <h3 className="font-semibold">{t('book.languages')}</h3>
+      <p className="text-base text-ink-soft">{t('book.languages_hint')}</p>
+      {data.translations.length > 0 && (
+        <ul className="flex flex-wrap gap-2 text-base">
+          {data.translations.map((w) => (
+            <li key={w.language}>
+              <Badge tone={w.stale ? 'warn' : 'good'}>
+                {w.stale ? t('book.stale', { language: nameOf(w.language) }) : nameOf(w.language)}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {mayEdit && (
+        <>
+          <SelectField
+            label={t('book.language')}
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as CookLanguage)}
+            options={STAFF_LANGUAGES.map((l) => ({ value: l.code, label: l.name }))}
+          />
+          <TextArea
+            label={t('book.steps_in', { language: nameOf(language) })}
+            rows={5}
+            dir="auto"
+            value={text}
+            onChange={(e) => setDraft({ ...draft, [language]: e.target.value })}
+          />
+          <div>
+            <Button
+              size="lg"
+              busy={save.isPending}
+              onClick={() =>
+                save.mutate(
+                  { params: { id: data.menuItemId, language }, body: { text } },
+                  { onError: (e) => toast('error', errorText(e)) },
+                )
+              }
+            >
+              {t('book.save_steps')}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
   )
 }

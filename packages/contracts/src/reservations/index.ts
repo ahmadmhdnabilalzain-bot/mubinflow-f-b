@@ -190,6 +190,14 @@ export const BookingRules = z.object({
   graceMinutes: z.int().min(0).max(120).default(15),
   deposits: z.array(DepositRule).max(10).default([]),
   /**
+   * With a server in the venue: what an online booking for the next 24 hours is while that server has not been heard
+   * from. request: somebody must say yes by a time the guest is told. confirm: confirmed as always.
+   */
+  whenCutOff: z.enum(['request', 'confirm']).default('request'),
+  cutOffMinutes: z.int().min(2).max(120).default(10),
+  /** How long a request waits for its answer. */
+  answerMinutes: z.int().min(5).max(180).default(15),
+  /**
    * Whether VAT is inside a no-show or late-cancellation fee that is kept. The FTA treats such charges of hotels as
    * taxable; restaurants are not named (docs/research/01, VATP001), so it can be switched off.
    */
@@ -216,6 +224,8 @@ export const Reservation = z.object({
   notes: z.string().nullable(),
   /** What somebody in the party must not eat. It goes onto the order when they sit down. */
   allergies: z.array(Allergen).default([]),
+  /** Whether the guest agreed that they are kept. */
+  allergyConsent: z.boolean().default(false),
   occasion: Occasion.nullable(),
   highChairs: z.int(),
   seating: SeatingWish,
@@ -229,6 +239,10 @@ export const Reservation = z.object({
   minSpendFils: z.int().default(0),
   /** Food and drinks ordered and paid before coming. */
   aheadFils: z.int().default(0),
+  /** A request still waiting for a yes, until then. */
+  confirmBy: IsoDateTime.nullable().default(null),
+  /** Confirmed while the venue's server could not be reached. */
+  blind: z.boolean().default(false),
   /** Something was ordered ahead, paid or about to be. */
   ahead: z.boolean().default(false),
   /** The guest picked the table on the plan. */
@@ -251,6 +265,11 @@ export type Reservation = z.infer<typeof Reservation>
 const Details = {
   notes: z.string().trim().max(500).nullish(),
   allergies: z.array(Allergen).default([]),
+  /**
+   * The guest said yes to keeping their allergies, which say something about health. Without it they are there for
+   * the visit, so that the kitchen is warned, and removed after it.
+   */
+  allergyConsent: z.boolean().optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).default(0),
   seating: SeatingWish.default('any'),
@@ -284,6 +303,7 @@ export const ChangeInput = z.object({
   durationMinutes: Minutes.optional(),
   notes: z.string().trim().max(500).nullish(),
   allergies: z.array(Allergen).optional(),
+  allergyConsent: z.boolean().optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).optional(),
 })
@@ -394,6 +414,8 @@ export const ChannelBook = z.object({
   notes: z.string().trim().max(500).nullish(),
   /** What somebody in the party cannot eat, where the partner asks for it. */
   allergies: z.array(Allergen).max(20).default([]),
+  /** The guest's own yes to keeping them past the visit. */
+  allergyConsent: z.boolean().optional(),
 })
 export type ChannelBook = z.infer<typeof ChannelBook>
 export const ChannelChange = z.object({
@@ -403,6 +425,7 @@ export const ChannelChange = z.object({
   partySize: Party,
   /** Left out, what the booking says stays. */
   allergies: z.array(Allergen).max(20).optional(),
+  allergyConsent: z.boolean().optional(),
 })
 export type ChannelChange = z.infer<typeof ChannelChange>
 export const ChannelRef = z.object({ ref: PartnerRef })
@@ -477,6 +500,15 @@ export type GuestPicture = z.infer<typeof GuestPicture>
 
 /** What a guest sees of their own booking, through their private link. */
 export const GuestBooking = z.object({
+  /** Not confirmed yet: the venue answers by this time. */
+  confirmBy: IsoDateTime.nullable().default(null),
+  /** The venue could not confirm the request. */
+  declined: z.boolean().default(false),
+  /** Money for food paid ahead that is going back, as the payment company has it. */
+  refund: z
+    .object({ fils: z.int(), state: z.enum(['sending', 'sent', 'problem']), sentAt: IsoDateTime.nullable() })
+    .nullable()
+    .default(null),
   branchId: Id,
   at: IsoDateTime,
   partySize: z.int(),
@@ -488,6 +520,9 @@ export const GuestBooking = z.object({
   canMove: z.boolean(),
   depositFils: z.int(),
   depositPaidFils: z.int(),
+  /** Of the deposit: what paid the bill, and what is left of it and still to be given back. */
+  depositUsedFils: z.int().default(0),
+  depositBackFils: z.int().default(0),
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
@@ -625,6 +660,8 @@ export const OrderAhead = z.object({
   latest: IsoDateTime,
   /** Null: no refund once paid. */
   freeHours: z.int().nullable(),
+  /** The food can be asked for exactly as the fast is broken, at this moment. Null: not that day or hour. */
+  maghrib: IsoDateTime.nullable(),
   order: AheadOrder.nullable(),
 })
 export type OrderAhead = z.infer<typeof OrderAhead>
@@ -725,6 +762,18 @@ export const reservationsApi = {
     params: IdParams,
     body: z.object({ task: z.string().max(80), done: z.boolean() }),
     response: OccasionList,
+  }),
+  confirmRequest: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/confirm',
+    summary: 'Say yes or no to a booking request',
+    access: 'reservations.manage',
+    scope: 'branch',
+    // Requests wait precisely while the venue cannot be reached, so the cloud answers them.
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ yes: z.boolean() }),
+    response: Ok,
   }),
   setStatus: endpoint({
     method: 'POST',
@@ -1089,6 +1138,8 @@ export const reservationsApi = {
     body: z.object({
       lines: z.array(GuestLineInput).min(1).max(40),
       readyAt: IsoDateTime,
+      /** On the table as the fast is broken, whatever `readyAt` says. */
+      atMaghrib: z.boolean().optional(),
       /** The guest has read the refund rule and agrees. */
       acceptRule: z.literal(true),
       language: Language,
@@ -1104,7 +1155,7 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
-    body: z.object({ readyAt: IsoDateTime }),
+    body: z.object({ readyAt: IsoDateTime, atMaghrib: z.boolean().optional() }),
     response: OrderAhead,
   }),
   onlineWait: endpoint({
@@ -1134,6 +1185,8 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
+    /** What the guest was shown before saying yes. Nothing is cancelled if it is no longer so. */
+    body: z.object({ keptFils: z.int(), backFils: z.int(), aheadBackFils: z.int() }).partial().nullish(),
     response: GuestBooking,
   }),
 }

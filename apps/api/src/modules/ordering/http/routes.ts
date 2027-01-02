@@ -1,4 +1,4 @@
-import { orderingApi, returnsApi } from '@mubinflow/contracts'
+import { fairSplitApi, iftarApi, orderingApi, returnsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
@@ -6,9 +6,11 @@ import { bill, closeFree, printBill, setBuyer, split } from '../application/chec
 import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { spendPerGuest } from '../application/export.ts'
+import { fairSplit, saveFairSplit, whoseShare } from '../application/fair-split.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
 import { answerIdCheck } from '../application/id-check.ts'
+import { iftarBoard, iftarSetup, saveIftar } from '../application/iftar.ts'
 import {
   bumpLine,
   bumpTicket,
@@ -83,6 +85,10 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.boughtTogether, boughtTogetherHere)
+  implement(iftarApi.iftarKitchen, (ctx) => iftarBoard(ctx), { sharedAnswer: true })
+  implement(iftarApi.iftarRunners, (ctx) => iftarBoard(ctx), { sharedAnswer: true })
+  implement(iftarApi.iftarSetup, (ctx) => iftarSetup(ctx))
+  implement(iftarApi.saveIftar, (ctx, { body }) => saveIftar(ctx, body))
   implement(returnsApi.record, (ctx, { params, body }) => recordReturn(ctx, params.id, body))
   implement(returnsApi.book, (ctx, { query }) => returnsBook(ctx, query.month))
   implement(returnsApi.mine, (ctx) => myReturns(ctx))
@@ -198,6 +204,12 @@ export function orderingRoutes(implement: Implement): void {
     payUrl: (await payQr(ctx, params.id)).url,
   }))
   implement(api.payQr, (ctx, { params }) => payQr(ctx, params.id))
+  implement(fairSplitApi.read, (ctx, { params }) => fairSplit(ctx, params.id))
+  implement(fairSplitApi.save, (ctx, { params, body }) => saveFairSplit(ctx, params.id, body))
+  implement(fairSplitApi.whose, async (ctx, { params, body }) => {
+    await whoseShare(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.setBuyer, async (ctx, { params, body }) =>
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
@@ -232,7 +244,7 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
   implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
   implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))
-  implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
+  implement(api.recipeCard, (ctx, { params, query }) => recipeCard(ctx, params.id, query.language))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok

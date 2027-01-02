@@ -13,6 +13,7 @@ import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, Dialog, IconButton, TextField, useErrorText, useToast } from '@/shared/ui'
+import { useSettled } from './use-settled.ts'
 
 type Step = SellableItem['comboSteps'][number]
 type Counts = Record<string, Record<string, number>>
@@ -39,10 +40,14 @@ export function BottlePackages({ orderId }: { orderId: string }) {
   const settings = useApi(nightlifeApi.settings)
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
   const [choosing, setChoosing] = useState<SellableItem | null>(null)
+  const [settled, settle] = useSettled()
   const sell = useAction(nightlifeApi.sellPackage, {
     refreshes: [orderingApi.order, nightlifeApi.tabs, nightlifeApi.vipBoard],
     once: true,
-    onDone: () => setChoosing(null),
+    onDone: () => {
+      settle()
+      setChoosing(null)
+    },
   })
   const id = useIdQuestion(null)
   const ids = settings.data?.settings.packageItemIds ?? []
@@ -83,6 +88,7 @@ export function BottlePackages({ orderId }: { orderId: string }) {
             key={item.id}
             size="lg"
             variant="secondary"
+            disabled={sell.isPending || settled}
             icon={<Wine className="size-5" aria-hidden />}
             onClick={() => (fixed(item) ? send(item, defaults(item)) : setChoosing(item))}
           >

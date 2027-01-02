@@ -1,8 +1,11 @@
 import type { EventDetail, EventInput, NightEvent, Permit, PromoterInput } from '@mubinflow/contracts'
+import { performersNeeded } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { eventReadiness } from '../../compliance/index.ts'
+import { eventPermitNumbers, eventReadiness } from '../../compliance/index.ts'
+import { getBranch } from '../../identity/index.ts'
 import { headcount, type Movement } from '../domain/rules.ts'
+import { performersOf } from './performers.ts'
 import { type EventRow, eventRow, minimumAge, tradingDay } from './shared.ts'
 
 /** What a performer or a promoter is paid is for those who plan nights or read their figures. */
@@ -94,15 +97,20 @@ async function permitsOf(ctx: Ctx, row: EventRow): Promise<Permit[]> {
   })
   return needed
     .filter((n) => row.entertainment || !n.ruleKey.startsWith('entertainment_'))
-    .filter((n) => row.special || !n.ruleKey.startsWith('event_permit'))
+    .filter(
+      (n) => row.special || !(n.ruleKey.startsWith('event_permit') || n.ruleKey === 'licence_before_event'),
+    )
     .map((n) => ({
       title: n.title,
+      number: n.number,
       ready: n.ready,
       applyBy: n.applyBy,
       // Licences of the venue itself are watched by compliance and stop sales there. Here they only warn.
       blocks:
         n.ruleKey.startsWith('entertainment_') ||
         n.ruleKey.startsWith('event_permit') ||
+        n.ruleKey === 'licence_before_event' ||
+        n.ruleKey === 'nightclub_ramadan' ||
         n.ruleKey === 'ticketing_permit',
     }))
 }
@@ -110,8 +118,18 @@ async function permitsOf(ctx: Ctx, row: EventRow): Promise<Permit[]> {
 export async function eventDetail(ctx: Ctx, id: string): Promise<EventDetail> {
   const row = await eventRow(ctx, id)
   const [event] = await viewEvents(ctx, [row])
-  return { event: event as NightEvent, permits: await permitsOf(ctx, row) }
+  const numbers = await eventPermitNumbers(ctx)
+  return {
+    event: event as NightEvent,
+    permits: await permitsOf(ctx, row),
+    performers: await performersOf(ctx, id),
+    performersNeeded: await needsPerformers(ctx, row),
+    permitNumber: numbers.get(row.name.toLowerCase()) ?? null,
+  }
 }
+
+const needsPerformers = async (ctx: Ctx, row: EventRow) =>
+  performersNeeded((await getBranch(ctx, ctx.branch)).emirate, row)
 
 const columns = (input: EventInput) => {
   if (input.creditFils > input.coverFils && input.coverFils > 0) {
@@ -173,6 +191,9 @@ export async function publishEvent(ctx: Ctx, id: string): Promise<void> {
     throw conflict('permit_missing', 'A permit for this night is missing', {
       permits: missing.map((p) => p.title),
     })
+  }
+  if ((await needsPerformers(ctx, row)) && (await performersOf(ctx, id)).length === 0) {
+    throw conflict('performer_missing', 'Record who performs before publishing this night')
   }
   await ctx.tx.updateTable('nightlife.event').set({ status: 'published' }).where('id', '=', id).execute()
   await ctx.audit('nightlife.event_published', { entity: 'event', entityId: id, details: { name: row.name } })

@@ -4,7 +4,7 @@ import type { PermissionDefs } from '../shared/permission.ts'
 export const devicesPermissions = {
   'devices.manage': {
     en: 'Set up printers, card terminals and scales',
-    ar: 'إعداد الطابعات وأجهزة الدفع والموازين',
+    ar: 'إعداد الطابعات وأجهزة البطاقات والموازين',
     roles: ['manager'],
   },
   'devices.print': {

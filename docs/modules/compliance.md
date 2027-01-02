@@ -10,8 +10,22 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 | A branch's own list, made from its record and a few questions | `application/setup.ts`, `items.ts`, page Licences and permits |
 | Checks, equipment, schedules, limits, chemicals | `application/checks.ts`, pages Food safety and `/safety` on a tablet |
 | Batches, tracing, recalls | `application/trace.ts`, page Traceability |
+| HACCP plan, visits, illness, cameras, rating | `application/haccp.ts`, `records-book.ts` |
 | Incidents, inspection visits, inspection mode | `incidents.ts`, `visits.ts`, `inspection.ts` |
 | May the branch serve now, ID checks | `application/serving.ts` |
+
+## Fines book
+
+`/compliance/fines` (E90). A fine is a row (`compliance.fine`); objection, its answer, payment, the action against a repeat and a withdrawal are steps that are only added (`compliance.fine_step`), one of each kind per fine with a stable id, so a fine is not paid twice, not even from two servers. A violation with a fine, typed at an inspection visit (or read from a report, E89), comes into the book by itself. The state is worked out in `domain/fines.ts`.
+
+- One notice number per authority is taken once. Alerts go out 7, 3, 1 and 0 days before the day to object or pay, and once when it has passed.
+- A payment from bank, safe, petty cash or the owner's own money emits `compliance.fine_paid`; the ledger books it to 6370 "Fines and penalties". "Already in the books" books nothing.
+- Fines carry no VAT. They are not added back in the corporate tax paper by themselves: the accountant types the add-back there.
+- Deadlines are typed from the notice. No law figure about objection periods is assumed.
+
+## Walk round the walls
+
+`/compliance/walk` (E93). What must be seen is in `packages/uae-rules/src/wall.ts`, each with source and confidence; the research found a duty to hang only a few (Zadna rating, RAK food safety in-charge, shisha age sign, pork sign, allergen and price information), so the rest say so and a manager can mark them not needed. A venue adds its own. A look is a row only added (`compliance.wall_check`) with a photo; "it is there" without one is refused. A renewed certificate, an expired one, or 30 days (a product choice) ask for a new look. Staff with `compliance.record` can walk.
 
 ## For other modules
 
@@ -49,10 +63,28 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - Ramadan is applied only once the branch has typed the dates and hours of that year's circular (page Alcohol and shisha).
 - The alcohol sales report is filled from the tax events, so it starts with the first sale after this version. "In stock" is now, not the end of the period. A set menu counts only when the item itself is marked as containing alcohol.
 
+## Food safety system
+
+- HACCP plan (`application/haccp.ts`, tab on Safety records): steps with hazards the owner judges. It is signed off only when every hazard has likelihood, severity and control, and every critical point a limit, monitoring and action. Each signature keeps the plan as it was.
+- Contractor visits, illness reports (sealed, `compliance.manage` only, never deleted), camera flags (Dubai, warns at 3 a day unless changed) and the Zadna rating with its sign (`application/records-book.ts`).
+- A blocked lot reminds daily until "Authority informed" is recorded.
+- A branch can save the tablet's position with each check. It is off until switched on.
+- Food sent out for delivery has its own check, and another company's riders are held to the same 30 minutes.
+- Menu rules and the pork station are in catalog and ordering: calorie evidence, children's healthy share, recipe approval (cleared by a recipe change), Nutri-Mark.
+
+## Papers, drink and Ramadan
+
+- A line can carry a warning while in order: refresher a year on, insurance shorter than the work permit, contract with no approved firm, person in charge to replace. Dubai's 45 days are counted from when the leaving is seen.
+- A vehicle is stopped at dispatch only where the branch says it moves food in its own vehicles, the permit rule is certain (Dubai) and the driver has a plate.
+- Table code and kiosk menus leave drink out until the owner lets guests order it.
+- Alcohol hours can differ by weekday and be extended for one date. "Food available" (Abu Dhabi) is the kitchen hours the owner types. Dubai nightclubs close in Ramadan only when the owner says the circular does.
+
 ## Open
 
+- Zadna level names, FoodWatch's record layout, the MoHAP sodium, sugar and fat figures and the camera programme's own flags: not available.
+- The inspection page does not yet gather the HACCP plan, visits or camera flags. They print from their tabs.
+
 - Temperature sensors. Readings are typed.
-- Rota warnings for a certified person in charge (Dubai), the food safety in-charge (RAK) and two managers with GHP (Sharjah) are not built: they belong to the rota.
 - Courier riders' time on the way is not watched, only our own drivers.
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.

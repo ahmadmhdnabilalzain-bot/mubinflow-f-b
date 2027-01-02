@@ -524,8 +524,16 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
       max: 1,
       options: [
         option('Full fat', 'كامل الدسم', 0, { isDefault: true }),
-        option('Oat', 'حليب الشوفان', 5, { addsAllergens: ['gluten'], removesAllergens: ['milk'] }),
-        option('Almond', 'حليب اللوز', 5, { addsAllergens: ['tree_nuts'], removesAllergens: ['milk'] }),
+        option('Oat', 'حليب الشوفان', 5, {
+          addsAllergens: ['gluten'],
+          removesAllergens: ['milk'],
+          calories: -30,
+        }),
+        option('Almond', 'حليب اللوز', 5, {
+          addsAllergens: ['tree_nuts'],
+          removesAllergens: ['milk'],
+          calories: -70,
+        }),
       ],
     },
     {
@@ -536,9 +544,9 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
       min: 0,
       max: 3,
       options: [
-        option('Extra patty', 'قطعة لحم إضافية', 18, { maxQty: 2 }),
-        option('Cheddar', 'شيدر', 6, { addsAllergens: ['milk'] }),
-        option('Avocado', 'أفوكادو', 10),
+        option('Extra patty', 'قطعة لحم إضافية', 18, { maxQty: 2, calories: 250 }),
+        option('Cheddar', 'شيدر', 6, { addsAllergens: ['milk'], calories: 110 }),
+        option('Avocado', 'أفوكادو', 10, { calories: 80 }),
       ],
     },
     {
@@ -548,7 +556,7 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
       nameAr: 'بدون',
       min: 0,
       max: 1,
-      options: [option('No onion', 'بدون بصل', 0, { removesTag: 'onion' })],
+      options: [option('No onion', 'بدون بصل', 0, { removesTag: 'onion', calories: -15 })],
     },
   ]
   for (const { on, ...group } of groups) {

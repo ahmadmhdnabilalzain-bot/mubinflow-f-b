@@ -102,6 +102,14 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
               <Code value={result.code} printable />
             </div>
           )}
+          {result.cardReopened && (
+            <p className="font-medium" data-testid="card-reopened">
+              {t('refund.card_until', {
+                end: result.cardReopened.codeEnd,
+                date: format.date(result.cardReopened.until),
+              })}
+            </p>
+          )}
           {result.inDoubt && <p className="font-medium text-danger">{t('refund.in_doubt')}</p>}
         </div>
       )}

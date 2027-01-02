@@ -47,6 +47,8 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 **A dearer bill.** A bill line is compared with the quantity-weighted unit price of the last three bills of that ingredient. Above the set share (10% unless changed) the bill form says so before saving and a notification follows saving, naming the dishes whose food cost share at the new price is over the target. Sizes and options are not costed for this.
 
+**Price shock** (`/stock/price-shock`, E65). For each ingredient whose newest bill of the last 30 days is above the usual by more than the "dearer bill" share: the dishes it pushed past the cost target, what they cost at the usual and at the new price, and the menu price that puts them back on target (up to 25 fils). The usual is the last three bills before those 30 days. Dishes are costed at what it costs to buy now, whatever costing method the reports use. The button is the ordinary price change (`catalog.applyPrices`, right `catalog.manage_prices`, whole company), so it is in the price history and an old screen cannot press twice. The dearer-bill message links here. Not covered: extras and set menus, and prices set for one branch, channel or time.
+
 **Counting on a phone.** Lines follow the walking order set per branch on the count sheet (`branch_ingredient.walk_order`). A code on a pack (`stock.barcode`) leads to its line: typed, from a hand scanner, or read by the camera where the browser has `BarcodeDetector` and the page is on https (Chrome on Android; not Safari, and not a venue address on plain http). Entries are kept on the phone (`features/stock/count-outbox.ts`) and sent when the connection is back, each with its age, so it is compared with what the books held then. Not covered: opening the app with no connection at all; the sheet must already be open. The camera was never tried on a real phone.
 
 **Recipe changes on a day.** A version carries `effective_from`; the recipe is the latest one to have started (company day, UAE date). A scheduled change is called off by a later row marked `withdrawn`, since versions are only added. Costs of past sales are already frozen and never change.
@@ -67,7 +69,15 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 **Spot weighing** (`/portion-check`, `/stock/portions`). The kitchen weighs an ingredient on a plate and says who cooked; the recipe's figure is read on the server. The report is by cook and by dish over four weeks, and the cost is the average difference times every plate sold: an estimate from a sample, not a measurement. Nothing is weighed by itself, and shifts are not told apart.
 
+**What else can I use** (E66, top of `/stock/substitutes`). Choose what cannot be had: the same thing from other suppliers (for whoever may see purchasing), then other things measured the same way and of the same category, or agreed as a swap, each with the allergens it would add to each dish, what is on the shelf, its price and each dish's cost with it (costs only for `stock.view_cost`). "Use this instead" saves a swap for every recipe if none is agreed (needs `stock.recipes`) and starts it; a cook can start only agreed swaps. A replacement with no allergens marked says so, and to check its label. Nothing is guessed from names.
+
 ## Recipe book
 
 `/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.
+
+## The right plate (E61)
+
+The recipe card of the kitchen screen (a branch switches cards on under Order rules) starts with the recipe book's photos of the finished dish, and gives the steps in the language the cook's screen is set to where somebody wrote them on the book page (`stock.recipe_steps`, nine languages, `stock.recipes` to write). Steps remember the method they were written from: after the recipe changes they are not shown, the book says to write them again, and the card gives the new recipe's own steps. An approved recipe locks them with the rest.
+
+Open: the steps are typed, there is no machine translation; set-menu dishes have their own card and steps; recipes of options and prepared items have neither.
 

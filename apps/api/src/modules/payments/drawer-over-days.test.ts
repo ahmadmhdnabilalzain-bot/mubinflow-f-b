@@ -74,3 +74,45 @@ it('keeps each day report adding up, and names the drawer still open', async () 
   // What was taken is still by the day it was taken.
   expect(dayTwo.taken).toMatchObject([{ method: 'cash', amountFils: second + third }])
 })
+
+it('counts the float of one drawer once, however many shifts it had that day', async () => {
+  t.clock.set('2027-01-05T06:00:00Z')
+  company = await t.company()
+  menu = await seedMenu(t, company)
+  await giveTrn(company)
+  const till = company.owner
+  /** A shift on the one drawer: sells one dish, is counted (so much short), and leaves the float behind. */
+  const shift = async (floatFils: number, shortFils = 0, leftFils = 50_000) => {
+    const { id } = await till.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils } })
+    const order = await counterOrder(till, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    await till.call(paymentsApi.pay, {
+      params: { id: order.checkId },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: order.totalFils },
+    })
+    const counted = floatFils + order.totalFils - shortFils
+    await till.call(paymentsApi.countShift, {
+      params: { id },
+      body: { notes: [{ fils: 1, count: counted }] },
+    })
+    await till.call(paymentsApi.closeShift, {
+      params: { id },
+      body: { toSafeFils: counted - leftFils, ...(shortFils ? { reason: 'Miscounted change' } : {}) },
+    })
+    t.clock.advance({ hours: 2 })
+    return order.totalFils
+  }
+  const sold = (await shift(50_000)) + (await shift(50_000, 300)) + (await shift(50_000))
+  const { cash } = await till.call(paymentsApi.dayReport, { params: { day: '2027-01-05' } })
+  expect(cash.floatFils).toBe(50_000)
+  expect(cash.salesFils).toBe(sold)
+  // What went to the safe between shifts left the drawer; what went after the last count is said apart.
+  expect(cash.droppedFils + cash.closingDropFils).toBe(sold - 300)
+  expect(cash.floatFils + cash.salesFils - cash.droppedFils).toBe(cash.expectedFils)
+  expect(cash.differenceFils).toBe(-300)
+  expect((cash.countedFils ?? 0) - cash.expectedFils).toBe(-300)
+
+  // Money put into the drawer between two shifts is money it started with.
+  await shift(60_000)
+  const topped = await till.call(paymentsApi.dayReport, { params: { day: '2027-01-05' } })
+  expect(topped.cash.floatFils).toBe(60_000)
+})

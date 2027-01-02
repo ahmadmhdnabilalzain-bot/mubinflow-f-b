@@ -2,7 +2,9 @@ import type { Allergen, EventPayload, OrderGuest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
+import { moneyWaiting } from '../../payments/index.ts'
 import { knownAllergies, type OrderRow } from './state.ts'
+import { assertWaitingCovered } from './waiting-money.ts'
 
 /** The part every ordering event carries. */
 /** What a guest ordered that nobody of the staff has looked at yet. */
@@ -76,8 +78,39 @@ async function watch(ctx: Ctx, orderId: string): Promise<void> {
   }
 }
 
-export async function touched(ctx: Ctx, orderId: string): Promise<void> {
+/**
+ * A payment came to nothing: offers that stood still for the part of a split it was to pay follow the order again.
+ * Any bill of the order may be the last one waited for, also the one that holds the rest.
+ */
+export async function partNotPaid(ctx: Ctx, checkId: string): Promise<void> {
+  const check = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('orderId')
+    .where('id', '=', checkId)
+    .where('status', '=', 'open')
+    .executeTakeFirst()
+  if (!check) return
+  // Another part may still be waited for, and a watcher could be refused: the answer of this payment must be kept.
+  const checks = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('id')
+    .where('orderId', '=', check.orderId)
+    .execute()
+  const waiting = await moneyWaiting(ctx)
+  if (checks.some((c) => waiting.has(c.id))) return
+  await watch(ctx, check.orderId)
+  await ctx.live('ordering', { id: check.orderId })
+}
+
+export async function touched(
+  ctx: Ctx,
+  orderId: string,
+  /** Money is being written down: the payment that settles still counts as waiting, and nothing got smaller. */
+  settling = false,
+): Promise<void> {
   await watch(ctx, orderId)
+  // After the offers and charges that follow the order: what they changed counts too.
+  if (!settling) await assertWaitingCovered(ctx, orderId)
   if (ctx.actor.kind === 'user') {
     await ctx.tx
       .updateTable('ordering.guestOrder')
@@ -110,4 +143,10 @@ export async function markChanged(ctx: Ctx, order: OrderRow): Promise<{ afterBil
     .where('id', '=', order.id)
     .execute()
   return { afterBill: true }
+}
+
+/** The moment an order is wanted, when that is still ahead. */
+export const wantedLater = (ctx: Ctx, order: { dueAt: string | null }): Date | undefined => {
+  const due = order.dueAt ? new Date(order.dueAt) : undefined
+  return due && due > ctx.now ? due : undefined
 }

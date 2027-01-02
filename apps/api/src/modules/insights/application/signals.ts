@@ -166,6 +166,22 @@ export async function noteDiscountRemoved(
     .execute()
 }
 
+export async function noteDrawerOpened(ctx: Ctx, event: EventPayload<'payments.drawer_opened'>, meta: Event) {
+  await ctx.tx
+    .insertInto('insights.drawerOpen')
+    .values({
+      id: event.movementId,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      businessDay: event.businessDay,
+      at: meta.occurredAt,
+      reason: event.reason,
+      byName: event.byName,
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+}
+
 export async function noteDrawerCount(ctx: Ctx, event: EventPayload<'payments.shift_closed'>, meta: Event) {
   const inserted = await ctx.tx
     .insertInto('insights.drawerCount')

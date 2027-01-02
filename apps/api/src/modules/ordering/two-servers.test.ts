@@ -4,6 +4,7 @@ import {
   guestOrderingApi,
   guestsApi,
   identityApi,
+  iftarApi,
   orderingApi,
   phoneOrderApi,
 } from '@mubinflow/contracts'
@@ -291,5 +292,18 @@ describe('a receipt asked for by email on the venue server', () => {
     expect(testMail.map((m) => m.to)).toEqual(['noor@example.com'])
     expect(testMail[0]?.text).toContain(`/receipt/${token}`)
     await until('the venue to hear that it went', async () => (await statusOn(venue))[0] === 'sent')
+  })
+
+  it('takes an official Maghrib time typed at the venue while the line is down', async () => {
+    const { company } = servers
+    await servers.unplug()
+    const official = { '2027-02-09': '18:12' }
+    await till.call(iftarApi.saveIftar, { body: { enabled: true, place: null, runMinutes: 7, official } })
+    expect((await till.call(iftarApi.iftarSetup)).settings.official).toEqual(official)
+    servers.cable.plugIn()
+    await until(
+      'the cloud to hear the time',
+      async () => (await company.owner.call(iftarApi.iftarSetup)).settings.official['2027-02-09'] === '18:12',
+    )
   })
 })

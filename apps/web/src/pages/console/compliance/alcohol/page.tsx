@@ -72,7 +72,10 @@ export default function ServingPage() {
               </div>
               {licensed && can('compliance.manage') && <Settings settings={data.settings} />}
               {(branch.emirate === 'DXB' || branch.emirate === 'SHJ') && can('compliance.manage') && (
-                <Ramadan settings={data.settings} />
+                <Ramadan
+                  settings={data.settings}
+                  display={{ from: data.displayFrom, caseCm: data.displayCaseCm }}
+                />
               )}
               {can('compliance.alcohol_report') && branch.alcoholLicensed && <AlcoholSales />}
               <h2 className="font-semibold">{t('serving.log')}</h2>
@@ -146,7 +149,10 @@ function Settings({ settings }: { settings: ServingSettings }) {
     refreshes: [complianceApi.serving],
     onDone: () => toast('done', t('saved')),
   })
-  const time = (key: 'alcoholFrom' | 'alcoholTo' | 'shishaFrom' | 'shishaTo', label: string) => (
+  const time = (
+    key: 'alcoholFrom' | 'alcoholTo' | 'foodFrom' | 'foodTo' | 'shishaFrom' | 'shishaTo',
+    label: string,
+  ) => (
     <TextField
       type="time"
       label={label}
@@ -169,6 +175,17 @@ function Settings({ settings }: { settings: ServingSettings }) {
               {time('alcoholFrom', t('serving.alcohol_from'))}
               {time('alcoholTo', t('serving.alcohol_to'))}
             </div>
+            <Week values={values} onChange={setValues} />
+            <Extensions values={values} onChange={setValues} />
+            {branch.emirate === 'AUH' && (
+              <div className="grid gap-1">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {time('foodFrom', t('serving.food_from'))}
+                  {time('foodTo', t('serving.food_to'))}
+                </div>
+                <p className="text-sm text-ink-soft">{t('serving.food_hint')}</p>
+              </div>
+            )}
             <TextArea
               label={t('serving.alcohol_areas')}
               value={values.alcoholAreas}
@@ -284,8 +301,113 @@ function Settings({ settings }: { settings: ServingSettings }) {
   )
 }
 
+const WEEK = [1, 2, 3, 4, 5, 6, 0]
+
+/** Hours that differ by day of the week. A day left empty keeps the usual hours. */
+function Week({ values, onChange }: { values: ServingSettings; onChange: (v: ServingSettings) => void }) {
+  const t = useT('compliance')
+  const people = useT('people')
+  const set = (day: number, key: 'from' | 'to', value: string) => {
+    const old = values.alcoholWeek.find((w) => w.day === day) ?? { day, from: '', to: '' }
+    const next = { ...old, [key]: value }
+    const others = values.alcoholWeek.filter((w) => w.day !== day)
+    onChange({ ...values, alcoholWeek: next.from || next.to ? [...others, next] : others })
+  }
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm font-medium">{t('serving.week')}</summary>
+      <p className="text-sm text-ink-soft">{t('serving.week_hint')}</p>
+      {WEEK.map((day) => (
+        <div key={day} className="grid gap-3 sm:grid-cols-2">
+          {(['from', 'to'] as const).map((key) => (
+            <TextField
+              key={key}
+              type="time"
+              label={t(`serving.day_${key}`, { day: people(`weekday.${day}`) })}
+              value={values.alcoholWeek.find((w) => w.day === day)?.[key] ?? ''}
+              onChange={(e) => set(day, key, e.target.value)}
+            />
+          ))}
+        </div>
+      ))}
+    </details>
+  )
+}
+
+/** A later end the authority granted for a date. */
+function Extensions({
+  values,
+  onChange,
+}: {
+  values: ServingSettings
+  onChange: (v: ServingSettings) => void
+}) {
+  const t = useT('compliance')
+  const format = useFormat()
+  const [date, setDate] = useState('')
+  const [until, setUntil] = useState('')
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm font-medium">{t('serving.extensions')}</legend>
+      <ul className="flex flex-wrap gap-2">
+        {values.alcoholExtensions.map((x) => (
+          <li key={x.date} className="flex items-center rounded-control border border-line ps-3">
+            {t('serving.extension', { date: format.date(x.date), until: x.until })}
+            <IconButton
+              size="sm"
+              label={t('serving.remove_day', { date: format.date(x.date) })}
+              onClick={() =>
+                onChange({
+                  ...values,
+                  alcoholExtensions: values.alcoholExtensions.filter((e) => e.date !== x.date),
+                })
+              }
+            >
+              ×
+            </IconButton>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-end gap-2">
+        <TextField
+          type="date"
+          label={t('serving.extension_date')}
+          min={dubaiToday()}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <TextField
+          type="time"
+          label={t('serving.extension_until')}
+          value={until}
+          onChange={(e) => setUntil(e.target.value)}
+        />
+        <Button
+          variant="secondary"
+          disabled={!date || !until}
+          onClick={() => {
+            const others = values.alcoholExtensions.filter((e) => e.date !== date)
+            onChange({ ...values, alcoholExtensions: [...others, { date, until }] })
+            setDate('')
+            setUntil('')
+          }}
+        >
+          {t('serving.extension_add')}
+        </Button>
+      </div>
+    </fieldset>
+  )
+}
+
 /** Only in Dubai and Sharjah: what this year's circular says about Ramadan. */
-function Ramadan({ settings }: { settings: ServingSettings }) {
+function Ramadan({
+  settings,
+  display,
+}: {
+  settings: ServingSettings
+  /** As saved: from when food may be shown, and in what. */
+  display: { from: string | null; caseCm: number }
+}) {
   const t = useT('compliance')
   const toast = useToast()
   const errorText = useErrorText('compliance')
@@ -297,6 +419,8 @@ function Ramadan({ settings }: { settings: ServingSettings }) {
       noLiveMusic: false,
       dineInClosedFrom: null as string | null,
       dineInClosedTo: null as string | null,
+      nightclubsClosed: false,
+      iftarAt: null as string | null,
     },
   )
   const save = useAction(complianceApi.saveServing, {
@@ -328,11 +452,20 @@ function Ramadan({ settings }: { settings: ServingSettings }) {
           />
         </div>
         {branch.emirate === 'DXB' ? (
-          <Toggle
-            label={t('ramadan.no_music')}
-            checked={values.noLiveMusic}
-            onChange={(noLiveMusic) => setValues({ ...values, noLiveMusic })}
-          />
+          <>
+            <Toggle
+              label={t('ramadan.no_music')}
+              checked={values.noLiveMusic}
+              onChange={(noLiveMusic) => setValues({ ...values, noLiveMusic })}
+            />
+            {branch.venueTypes.includes('nightclub') && (
+              <Toggle
+                label={t('ramadan.nightclubs_closed')}
+                checked={values.nightclubsClosed}
+                onChange={(nightclubsClosed) => setValues({ ...values, nightclubsClosed })}
+              />
+            )}
+          </>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {(['dineInClosedFrom', 'dineInClosedTo'] as const).map((key) => (
@@ -346,6 +479,21 @@ function Ramadan({ settings }: { settings: ServingSettings }) {
               />
             ))}
           </div>
+        )}
+        {branch.emirate === 'SHJ' && (
+          <>
+            <TextField
+              type="time"
+              label={t('ramadan.iftar')}
+              value={values.iftarAt ?? ''}
+              onChange={(e) => setValues({ ...values, iftarAt: e.target.value || null })}
+            />
+            {display.from && (
+              <p className="font-medium">
+                {t('ramadan.display', { time: display.from, height: display.caseCm })}
+              </p>
+            )}
+          </>
         )}
         {save.error && (
           <p role="alert" className="text-danger">

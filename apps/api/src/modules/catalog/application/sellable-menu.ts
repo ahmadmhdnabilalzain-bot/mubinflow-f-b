@@ -43,11 +43,19 @@ export async function sellableMenu(
     brandId?: string | undefined
     areaId?: string | undefined
     guestTags?: readonly string[] | string | undefined
+    /** When the order is wanted, if that is later: menus and offers of that hour apply. */
+    at?: Date | undefined
   },
 ): Promise<SellableMenu> {
   const { tx } = ctx
   const guestTags = typeof input.guestTags === 'string' ? input.guestTags.split(',') : input.guestTags
-  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now, areaId: input.areaId, guestTags }
+  const where = {
+    branchId: ctx.branch,
+    channel: input.channel,
+    at: input.at ?? ctx.now,
+    areaId: input.areaId,
+    guestTags,
+  }
   const menus = (await tx.selectFrom('catalog.menu').selectAll().where('status', '=', 'live').execute())
     .filter((m) => !input.brandId || m.brandId === input.brandId)
     .filter((m) => appliesHere({ ...m, schedule: m.schedule as WeeklySchedule | null }, where))
@@ -239,9 +247,13 @@ async function loadItems(
     isDefault: o.isDefault,
     maxQty: o.maxQty,
     soldOut: isOut(o.id),
-    addsAllergens: o.addsAllergens as Allergen[],
+    // What the recipe of an extra holds counts as much as what was ticked on it.
+    addsAllergens: [
+      ...new Set([...(o.addsAllergens as Allergen[]), ...(marks.options.get(o.id)?.allergens ?? [])]),
+    ],
     removesAllergens: o.removesAllergens as Allergen[],
     removesTag: o.removesTag,
+    calories: o.calories,
   })
   const groupShape = (g: (typeof followGroups)[number]) => ({
     id: g.id,
@@ -323,6 +335,7 @@ async function loadItems(
       tags: row.tags,
       containsAlcohol: row.containsAlcohol || type === 'alcohol',
       containsPork: row.containsPork,
+      ...(row.forChildren ? { forChildren: true } : {}),
       // The law's age where it is higher than, or missing from, the item's: screens ask for ID by this.
       minAge:
         row.containsAlcohol || type === 'alcohol'
@@ -331,6 +344,8 @@ async function loadItems(
             ? (row.minAge ?? SERVING.shisha.minAge)
             : row.minAge,
       calories: row.calories,
+      ...(row.healthyApprovedOn && row.diets.includes('healthy') ? { healthyApproved: true } : {}),
+      ...(row.nutriMark ? { nutriMark: row.nutriMark as NonNullable<SellableItem['nutriMark']> } : {}),
       prepMinutes: row.prepMinutes,
       barcode: row.barcode,
       soldOut: isOut(row.id),

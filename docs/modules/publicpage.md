@@ -32,7 +32,7 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - Signed in, `/book` has the allergies ticked and the shop carries them on the order and leaves those dishes off (`POST /my-at/<branch>`). The menu counts what each recipe holds as it is today (`recipeMarks`), so the filter does too.
 - A guest downloads their data and deletes it; deletion is the same erasure staff use (bookings lose the person, invoices stay), refused while a booking is coming or money is left.
 - Taking a number off the guest's profile ends every sign-in proved with it.
-- A booking made with a typed, unproved number already joins that number's profile (reservations does this), so whoever later proves the number sees it.
+- A booking with a number nobody proved joins no profile (reservations). Whoever later proves the number sees it listed, and deleting their data clears it; it still joins none.
 
 ## Open
 

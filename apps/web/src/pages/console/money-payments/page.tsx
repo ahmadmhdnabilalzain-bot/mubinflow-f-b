@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, type PaymentRow, paymentsApi } from '@mubinflow/contracts'
+import { PAID_BEFORE, PAYMENT_METHODS, type PaymentRow, paymentsApi } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -18,6 +18,9 @@ import {
   Table,
   TextField,
 } from '@/shared/ui'
+
+const isNewMoney = (method: PaymentRow['method']) =>
+  method !== 'house_account' && !PAID_BEFORE.includes(method)
 
 export default function PaymentsPage() {
   const t = useT('payments')
@@ -99,7 +102,11 @@ export default function PaymentsPage() {
               <div className="mb-4 lg:w-1/3">
                 <Stat
                   label={t('list.total')}
-                  value={format.money(rows.reduce((sum, r) => sum + signed(r), 0))}
+                  value={format.money(
+                    // Asked for one way of paying, its sum is what is wanted; otherwise only money that came in.
+                    rows.filter((r) => method || isNewMoney(r.method)).reduce((sum, r) => sum + signed(r), 0),
+                  )}
+                  {...(method ? {} : { note: t('list.total_hint') })}
                 />
               </div>
               <Table
