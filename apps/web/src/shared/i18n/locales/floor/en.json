@@ -74,6 +74,7 @@
   "print.button_zero": "Print cards",
   "print.empty": "No tables yet",
   "print.preview": "Preview of the sheets",
+  "card.no_internet": "No internet? Join our Wi-Fi and scan here",
   "card.room": "Room {name}",
   "card.sunbed": "Sunbed {name}",
   "card.vip": "VIP table {name}",

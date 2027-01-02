@@ -185,7 +185,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.7.10 | S | Code survives table rename or move | done | the code lives on the table row; floor.test.ts "keeps a table's code when it is renamed and moved" | "New code" on purpose replaces it |
 | 7.7.11 | S | Recognition by phone code with allergies and favourites | done | guest:known.tsx, usual.tsx; guest/past.ts; domain/usual.test.ts; guest.test.ts ("a known guest and their usual"); e2e/guest-rest.spec.ts | |
 | 7.7.12 | S | Takeaway and pick-up QR | done | shop QR on web:pages/console/guest-ordering; guest.test.ts; e2e/guest-ordering.spec.ts | No print layout for that QR |
-| 7.7.13 | D | QR works on venue Wi-Fi without internet | partly | docs/modules/ordering.md ("answers by itself"); cards carry `guestUrl()` = cloud address (api:sync/index.ts:57) | A guest scanning a card reaches the cloud, which cannot reach the venue then; no local address or test for it |
+| 7.7.13 | D | QR works on venue Wi-Fi without internet | done | table cards carry a second code for the venue computer's address on its Wi-Fi (Guest ordering settings); the venue server takes guest orders itself (ordering/two-servers.test.ts); e2e/floor.spec.ts "a second code" | The venue types its computer's address, which has to stay the same. Not tried on a real venue network |
 
 ## 7.8 Own online ordering, kiosk and phone
 

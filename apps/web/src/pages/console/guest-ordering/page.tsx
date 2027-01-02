@@ -129,6 +129,14 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
         />
         <TextField
+          label={t('guests.venue_url')}
+          hint={t('guests.venue_url_hint')}
+          type="url"
+          dir="ltr"
+          value={form.venueUrl ?? ''}
+          onChange={(e) => setForm({ ...form, venueUrl: e.target.value.trim() || null })}
+        />
+        <TextField
           label={t('guests.review_url')}
           hint={t('guests.review_url_hint')}
           type="url"
