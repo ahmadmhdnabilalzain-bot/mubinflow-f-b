@@ -30,9 +30,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11 Reservations, waitlist and events | 9 | 6 | 3 | 0 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 12 | 2 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
-| 7.14 Inventory | 15 | 12 | 3 | 0 | 0 |
+| 7.14 Inventory | 15 | 14 | 1 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
-| 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 10 | 3 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 11 | 2 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
-| **Total** | 298 | 229 | 63 | 5 | 1 |
+| **Total** | 298 | 232 | 60 | 5 | 1 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 100 | 21 | 0 | 1 |
-| Should | 148 | 110 | 35 | 3 | 0 |
+| Should | 148 | 113 | 32 | 3 | 0 |
 | Differentiator | 28 | 19 | 7 | 2 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -293,8 +293,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.14.7 | M | Actual against theoretical variance | done | /stock/usage; stock.test.ts:306-345 | - |
 | 7.14.8 | S | Batch, expiry, FEFO, labels | done | domain.test.ts:205; purchasing.test.ts:103; /print/label; e2e/compliance.spec.ts:183 | Label is typed by hand, not printed from a batch or production |
 | 7.14.9 | S | Scale link and scale barcodes | partly | devices `domain/barcode.ts` (weight, and price for the prefixes a venue names); devices.test "reads the weight"; e2e/devices.spec (label read back, price label) | Only the test scale; no real scale or its labels tried |
-| 7.14.10 | S | Open bottles by weight or tenths | partly | `bottleQty`; web:features/stock/units.tsx; /stock/count starts in bottles, decimals accepted | No test; no weighing with tare |
-| 7.14.11 | S | Negative-stock policy and back-dated recalculation | partly | `toFix` flag, api:stock/application/ingredients.ts:157; stock.test.ts:214 | No policy setting, no recalculation of earlier costs |
+| 7.14.10 | S | Open bottles by weight or tenths | done | Full and empty bottle weights on the ingredient; "weigh" on the count sheet; packages/core/test/bottle.test.ts; e2e/stock "an open bottle is weighed" | Never tried with a real scale connected; the weight is typed |
+| 7.14.11 | S | Negative-stock policy and back-dated recalculation | done | `belowZero` in the costing rules; `stock.recost`; stock.test "what may go below zero", "a bill entered late" | Prepared items made before a late bill keep their cost |
 | 7.14.12 | S | Transfers between stores and branches | done | /stock/transfers; between store rooms on /stock; refusal with reason and pictures; stock.test, stock/two-servers.test, e2e/stock | A move inside a branch has no dispatch and receipt step. On claude/supply-rest. |
 | 7.14.13 | S | Returnables | done | /purchasing/returnables; api:purchasing/application/returnables.ts; returnables.test "books the deposit...", "turns what goes back into a claim...", "writes off...", "reminds once..."; e2e/returnables.spec.ts | The deposit is a bill line "Container deposits". Containers are not scanned and have no serial numbers |
 | 7.14.14 | S | Non-food stock and breakage | done | Categories smallware, uniform, packaging, cleaning; waste reason "broken"; stock.test "keeps plates and uniforms, and takes out what breaks" | |
@@ -330,8 +330,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | done | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order; standing orders: purchasing.test "makes the same order again", e2e/purchasing | Real email service and WhatsApp template never tried. On claude/supply-rest. |
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - On claude/supply-rest. |
 | 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; PDF text read on our own server; purchasing/reading.test, pdf-text.test; e2e/purchasing "photographs a bill" | A photo or scan is typed beside the picture unless a reading key is set; the Claude API was never tried. On claude/supply-rest. |
-| 7.16.9 | S | Compare quotes; preferred and backup supplier | partly | /purchasing/prices compares suppliers per kg, litre or piece; tonight's order takes the cheapest | No preferred or backup supplier. On claude/supply-rest. |
-| 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs on a delivery, /purchasing/consignment, /purchasing/rebates; purchasing.test "free goods, consignment and rebates"; e2e/purchasing | Rebate receipts are not booked in the ledger yet. No accrual for used, unbilled consignment. On claude/supply-rest. |
+| 7.16.9 | S | Compare quotes; preferred and backup supplier | done | /purchasing/prices with "Buy from"; purchasing.test "preferred supplier"; e2e/purchasing | |
+| 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs, /purchasing/consignment, /purchasing/rebates; rebates are booked by ledger and tax; e2e/purchasing | No accrual in the books for consignment used and not yet billed (accounts) |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill; purchasing/einvoice-bill.test.ts | A person says which line is which ingredient. Test provider only |
 | 7.16.13 | D | Supplier portal and price benchmark | partly | /supplier/:token (link per supplier, can be withdrawn), /purchasing/from-suppliers; purchasing/portal.test.ts; e2e/purchasing "a supplier answers from their own page" | No price benchmark between customers, on purpose: it would share their data. Cloud only. On claude/supply-rest. |

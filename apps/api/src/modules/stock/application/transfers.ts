@@ -7,7 +7,7 @@ import { getBranch } from '../../identity/index.ts'
 import { assertStorable } from './apart.ts'
 import { loadBook } from './book.ts'
 import { ingredientIndex } from './ingredients.ts'
-import { post, today } from './movements.ts'
+import { post, requireInStock, today } from './movements.ts'
 
 type Lines = { ingredientId: string; qty: number }[]
 
@@ -73,6 +73,7 @@ export async function listTransfers(ctx: Ctx): Promise<Transfer[]> {
 
 /** Takes goods out of this branch, at today's cost, and records what left. */
 async function dispatch(ctx: Ctx, transferId: string, toBranchId: string, lines: Lines) {
+  await requireInStock(ctx, lines)
   const book = await loadBook(ctx)
   const day = await today(ctx)
   let micro = 0
