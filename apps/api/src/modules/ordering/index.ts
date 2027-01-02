@@ -21,7 +21,6 @@ import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
-/** The only file other modules may import from ordering. */
 export {
   type AppOrderInput,
   type AppOrderPlaced,
@@ -37,6 +36,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  guardSplit,
   type PaymentOptions,
   type PaymentResult,
 } from './application/checks.ts'
@@ -70,13 +70,14 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { removeLine, setPrice } from './application/lines.ts'
-
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
+/** The only file other modules may import from ordering. */
+export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
 export { branchOfHost, ownAddressPage } from './application/web-address.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'

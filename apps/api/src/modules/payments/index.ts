@@ -1,7 +1,10 @@
 import type { Ctx } from '../../platform/context.ts'
+import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { guardSplit } from '../ordering/index.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
+import { reservedFils } from './application/money.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
@@ -53,6 +56,16 @@ export { cashRounding } from './application/settings.ts'
 export { useDrawer } from './application/shift.ts'
 export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
 
+/** A bill somebody is paying stays as it is until the money has arrived or the payment is stopped. */
+const holdSplit = () =>
+  guardSplit('payments.money_on_the_way', async (ctx, checkIds) => {
+    for (const checkId of checkIds) {
+      if ((await reservedFils(ctx, checkId)) > 0) {
+        throw conflict('payment_in_progress', 'Somebody else is paying this bill right now')
+      }
+    }
+  })
+
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)
   await checkBack(ctx)
@@ -60,7 +73,11 @@ async function checkOnPayments(ctx: Ctx) {
 
 export const paymentsModule: AppModule = {
   name: 'payments',
-  routes: paymentsRoutes,
+  routes: (implement) => {
+    // Registered once every module is loaded: ordering and payments import each other.
+    holdSplit()
+    paymentsRoutes(implement)
+  },
   rawRoutes: paymentWebhooks,
   handlers: [
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),

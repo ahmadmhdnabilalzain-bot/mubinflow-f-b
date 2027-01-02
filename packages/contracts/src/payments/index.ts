@@ -101,6 +101,8 @@ export type GatewayInput = z.input<typeof GatewayInput>
 export const GatewayCheck = z.object({
   ok: z.boolean(),
   problem: z.enum(['keys', 'unreachable']).nullable(),
+  /** When the company turned the keys away: the fields to copy again. It does not say which of them. */
+  fields: z.array(z.string()),
 })
 export type GatewayCheck = z.infer<typeof GatewayCheck>
 
@@ -218,6 +220,8 @@ export const MoneyReport = z.object({
     foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
+    /** Of what is expected, what is in drawers that nobody has closed and counted yet. */
+    stillOpenFils: z.int(),
     /** Moved to the safe as drawers were closed, after they were counted. */
     closingDropFils: z.int(),
     /** Counted less expected, over the drawers closed. Null until all are. */
@@ -954,6 +958,8 @@ export const paymentsApi = {
     access: 'payments.manage',
     wholeCompany: true,
     only: 'cloud',
+    /** Empty: the card company that is on. */
+    body: z.object({ provider: GatewayProvider.optional() }).default({}),
     response: GatewayCheck,
   }),
   till: endpoint({
@@ -1071,6 +1077,8 @@ export const paymentsApi = {
     body: z.object({
       /** taken, not_taken: did the money move? apply, refund: what to do with money that is on no bill. */
       decision: z.enum(['taken', 'not_taken', 'apply', 'refund']),
+      /** Why a person says "taken" for a sale the card machine never answered. */
+      reason: Reason.optional(),
     }),
     response: AttemptResult,
   }),

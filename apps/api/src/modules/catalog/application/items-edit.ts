@@ -1,5 +1,5 @@
 import type { Diet, ItemChanges, ItemsEdit, PlannedChangeRow } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { localDate, localTime } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -24,7 +24,8 @@ async function apply(ctx: Ctx, itemIds: readonly string[], changes: ItemChanges)
         const diets = new Set([...item.diets, ...(changes.addDiets ?? [])])
         for (const diet of changes.removeDiets ?? []) diets.delete(diet)
         // A dish whose price the cashier types has none to set.
-        const priceFils = item.soldBy === 'open' ? undefined : changes.priceFils
+        const priceFils =
+          item.soldBy === 'open' ? undefined : (changes.prices?.[item.id] ?? changes.priceFils)
         if (priceFils !== undefined && priceFils !== item.priceFils) {
           prices.push({ itemId: item.id, itemName: item.name, oldFils: item.priceFils, newFils: priceFils })
         }
@@ -50,21 +51,42 @@ async function apply(ctx: Ctx, itemIds: readonly string[], changes: ItemChanges)
   return items.length
 }
 
-const changesPrice = (changes: ItemChanges) => changes.priceFils !== undefined
+const changesPrice = (changes: ItemChanges) => changes.priceFils !== undefined || changes.prices !== undefined
+
+/** Refuses when a dish no longer costs what the person saw, so that nobody's newer price is written over. */
+async function assertAsSeen(ctx: Ctx, expected: Readonly<Record<string, number>>) {
+  const ids = Object.keys(expected)
+  if (ids.length === 0) return
+  const items = await ctx.tx
+    .selectFrom('catalog.item')
+    .select(['id', 'priceFils'])
+    .where('id', 'in', ids)
+    .forUpdate()
+    .execute()
+  if (items.length !== ids.length || items.some((i) => expected[i.id] !== i.priceFils)) {
+    throw conflict('prices_changed', 'Prices changed in the meantime. Look again')
+  }
+}
 
 export async function editItems(ctx: Ctx, input: z.output<typeof ItemsEdit>) {
   if (changesPrice(input.changes)) ctx.require('catalog.manage_prices')
   await lockMenus(ctx)
   const itemIds = [...new Set(input.itemIds)]
-  if (!input.onDate) return { changed: await apply(ctx, itemIds, input.changes), planned: false }
-  if (input.onDate <= localDate(ctx.now))
-    throw invalid('date_passed', 'Choose a day to come, or change them now')
+  if (!input.onDate) {
+    if (input.expected) await assertAsSeen(ctx, input.expected)
+    return { changed: await apply(ctx, itemIds, input.changes), planned: false }
+  }
+  const now = `${localDate(ctx.now)} ${localTime(ctx.now)}`
+  if (`${input.onDate} ${input.atTime ?? '00:00'}` <= now) {
+    throw invalid('date_passed', 'Choose a time to come, or change them now')
+  }
   await ctx.tx
     .insertInto('catalog.plannedChange')
     .values({
       id: ctx.newId(),
       companyId: ctx.companyId,
       onDate: input.onDate,
+      atTime: input.atTime,
       itemIds,
       changes: json(input.changes),
       byName: ctx.actor.name,
@@ -80,6 +102,7 @@ export async function listPlanned(ctx: Ctx): Promise<PlannedChangeRow[]> {
     .selectFrom('catalog.plannedChange')
     .selectAll()
     .orderBy('onDate', 'desc')
+    .orderBy('atTime', 'desc')
     .orderBy('createdAt', 'desc')
     .limit(100)
     .execute()
@@ -97,6 +120,7 @@ export async function listPlanned(ctx: Ctx): Promise<PlannedChangeRow[]> {
   return rows.map((r) => ({
     id: r.id,
     onDate: r.onDate,
+    atTime: r.atTime?.slice(0, 5) ?? null,
     changes: r.changes as ItemChanges,
     items: r.itemIds.flatMap((id) => names.get(id) ?? []),
     byName: r.byName,
@@ -134,8 +158,17 @@ export async function applyDueChanges(ctx: Ctx): Promise<void> {
     .selectFrom('catalog.plannedChange')
     .selectAll()
     .where('status', '=', 'waiting')
-    .where('onDate', '<=', localDate(ctx.now))
+    .where((eb) =>
+      eb.or([
+        eb('onDate', '<', localDate(ctx.now)),
+        eb.and([
+          eb('onDate', '=', localDate(ctx.now)),
+          eb.or([eb('atTime', 'is', null), eb('atTime', '<=', localTime(ctx.now))]),
+        ]),
+      ]),
+    )
     .orderBy('onDate')
+    .orderBy(sql`at_time nulls first`)
     .orderBy('createdAt')
     .execute()
   for (const change of due) {
