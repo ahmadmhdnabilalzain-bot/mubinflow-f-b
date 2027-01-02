@@ -298,5 +298,9 @@
   "settings/rules.body": "Changes in the law that concern your branches, each with its official source, the day it applies and the screens to check. Confirm once you have read it.",
   "settings/rules.first": "Open the newest and confirm.",
   "worth-a-look.body": "Cancellations after the bill, drawer openings, repeated discounts and refunds without a guest, as facts with a way to check each. Write the person's own side beside it before you decide anything.",
-  "worth-a-look.first": "Open the records of the newest."
+  "worth-a-look.first": "Open the records of the newest.",
+  "returns.body": "Dishes that came back this month, against the month before: by dish, reason, station, person and time of day. Food made again is in the waste book once; dishes taken off show under taken off bills.",
+  "returns.first": "Pick the month, then start with the dish at the top.",
+  "came-back.body": "Only dishes you served or cooked. Write your side; managers read it beside the record.",
+  "came-back.first": "Write what happened and tap Add my side."
 }

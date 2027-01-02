@@ -496,6 +496,8 @@ export type OrderingSettings = z.infer<typeof OrderingSettings>
 
 export const TicketLine = z.object({
   id: Id,
+  /** The line of the order this is. */
+  lineId: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
   qty: z.int(),
