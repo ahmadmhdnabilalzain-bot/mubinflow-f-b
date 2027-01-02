@@ -32,7 +32,7 @@ import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { addToWaitlist, availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
-import { today } from './floor.ts'
+import { minutesFor, today } from './floor.ts'
 import { offeredOccasions, tellOccasion } from './occasion.ts'
 import { addressHash, assertMayBookUnproven, checkBookingCode, sendBookingCode } from './phone-proof.ts'
 import {
@@ -45,6 +45,7 @@ import {
   planAt,
   releaseHold,
 } from './plan.ts'
+import { onlineTerms } from './requests.ts'
 import { loadRules } from './rules.ts'
 import { fullTimes, want } from './wanted.ts'
 
@@ -290,7 +291,9 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       row.status === 'booked' && Date.parse(row.startsAt) - rules.noticeMinutes * MINUTE > ctx.now.getTime(),
     depositFils: row.depositFils,
     depositPaidFils: paid,
-    canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
+    confirmBy: row.status === 'booked' ? row.confirmBy : null,
+    declined: row.declined,
+    canPay: row.status === 'booked' && !row.confirmBy && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
     waitAhead: row.status === 'waiting' ? await waitingBefore(ctx, row) : null,
     waitMinutes: row.status === 'waiting' ? row.quotedMinutes : null,
@@ -512,6 +515,10 @@ export async function onlineBook(
     await limitPerPhone(c, phone, 'web')
     const madeFrom = await addressHash(c, ctx.request.ip)
     if (!proven) await assertMayBookUnproven(c, rules, input.date, madeFrom)
+    const terms = await onlineTerms(
+      c,
+      instant(input.date, await minutesFor(c, rules, input.date, input.time)),
+    )
     const made = await book(
       c,
       {
@@ -531,6 +538,7 @@ export async function onlineBook(
         payWithinMinutes: rules.holdMinutes,
         email,
         phone: { proven, madeFrom },
+        ...terms,
       },
     )
     if (details.allergies.length > 0) {

@@ -4,6 +4,7 @@ import { describeReservationsApprovals } from './application/approval-subjects.t
 import { bookingsOfOrder, letUnpaidGo } from './application/expiry.ts'
 import { listeners } from './application/listeners.ts'
 import { sendDueReminders } from './application/reminders.ts'
+import { lapseRequests } from './application/requests.ts'
 import { forgetOldBookings } from './application/retention.ts'
 import { reservationsRoutes } from './http/routes.ts'
 import { reservationsWebhooks } from './http/webhooks.ts'
@@ -26,5 +27,7 @@ export const reservationsModule: AppModule = {
     { name: 'reservations.retention', every: { day: '03:30' }, each: 'branch', run: forgetOldBookings },
     // Online money arrives in the cloud, so only there is it certain that nothing was paid.
     { name: 'reservations.unpaid', every: { minutes: 1 }, run: letUnpaidGo },
+    // Made in the cloud, and given up there: the venue's server cannot be reached to do it.
+    { name: 'reservations.requests', every: { minutes: 1 }, run: lapseRequests },
   ],
 }
