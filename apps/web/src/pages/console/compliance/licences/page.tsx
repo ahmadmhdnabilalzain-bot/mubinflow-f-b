@@ -104,6 +104,11 @@ export default function LicencesPage() {
                 { header: t('licences.number'), value: (i) => i.number ?? '' },
                 { header: t('licences.expires'), value: (i) => i.expiresOn ?? '' },
                 { header: t('licences.responsible'), value: (i) => i.responsibleName ?? '' },
+                { header: t('item.firm'), value: (i) => i.firm ?? '' },
+                {
+                  header: t('licences.warnings'),
+                  value: (i) => i.warnings.map((w) => t(`warning.${w}`)).join(' · '),
+                },
               ]}
             />
             <PrintButton />
@@ -117,6 +122,31 @@ export default function LicencesPage() {
           return (
             <>
               <ReadinessLine readiness={list.readiness} />
+              {data.lowGrade && (
+                <p className="mb-4 rounded-card border border-line bg-warn-soft px-5 py-3 font-medium">
+                  {t('licences.low_grade', { grade: data.lowGrade })}
+                </p>
+              )}
+              {data.uncovered.length > 0 && (
+                <Card title={t('licences.uncovered')} className="mb-4">
+                  <ul className="grid gap-1">
+                    {data.uncovered.map((p) => (
+                      <li key={p.name}>
+                        {p.insuredUntil
+                          ? t('licences.uncovered_until', {
+                              name: p.name,
+                              insured: format.date(p.insuredUntil),
+                              permit: format.date(p.permitUntil),
+                            })
+                          : t('licences.uncovered_none', {
+                              name: p.name,
+                              permit: format.date(p.permitUntil),
+                            })}
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
               {data.bans.map((ban) => (
                 <p key={ban.en} className="mb-4 rounded-card border border-line bg-sunken px-5 py-3">
                   {text(ban)}
@@ -170,6 +200,12 @@ export default function LicencesPage() {
                           <span className="text-sm font-normal text-ink-soft">
                             {group ? branchName(i.branchId) : i.authority ? text(i.authority) : ''}
                           </span>
+                          {i.firm && <span className="text-sm font-normal text-ink-soft">{i.firm}</span>}
+                          {i.warnings.map((w) => (
+                            <span key={w} className="text-sm font-normal text-warn">
+                              {t(`warning.${w}`)}
+                            </span>
+                          ))}
                         </span>
                       ),
                     },
@@ -330,7 +366,13 @@ function ItemBody({
         <StateBadge item={item} />
         {item.expiresOn && <span>{t('item.valid_until', { date: format.date(item.expiresOn) })}</span>}
         {item.number && <span dir="ltr">{item.number}</span>}
+        {item.firm && <span>{item.firm}</span>}
       </div>
+      {item.warnings.map((w) => (
+        <p key={w} className="rounded-control bg-warn-soft px-3 py-2 font-medium">
+          {t(`warning.${w}`)}
+        </p>
+      ))}
 
       <dl className="grid gap-3">
         {item.needsCheck && (
@@ -394,7 +436,14 @@ function ItemBody({
         </section>
       )}
 
-      {manage && <NewRecord id={item.id} needsExpiry={item.kind === 'paper' && item.renewMonths !== null} />}
+      {manage && (
+        <NewRecord
+          id={item.id}
+          needsExpiry={item.kind === 'paper' && item.renewMonths !== null && !item.countsFromIssue}
+          contract={item.category === 'contract'}
+          fitted={item.countsFromIssue}
+        />
+      )}
 
       {item.records.length > 0 && (
         <section className="grid gap-2">
@@ -469,7 +518,17 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
 const empty = (v: string) => v || null
 
 /** A new or renewed certificate. The old one stays in the history. */
-function NewRecord({ id, needsExpiry }: { id: string; needsExpiry: boolean }) {
+function NewRecord({
+  id,
+  needsExpiry,
+  contract,
+  fitted,
+}: {
+  id: string
+  needsExpiry: boolean
+  contract: boolean
+  fitted: boolean
+}) {
   const t = useT('compliance')
   const errorText = useErrorText('compliance')
   const toast = useToast()
@@ -489,11 +548,12 @@ function NewRecord({ id, needsExpiry }: { id: string; needsExpiry: boolean }) {
       onSubmit={form.handleSubmit((body) => add.mutate({ params: { id }, body: { ...body, fileIds } }))}
     >
       <h3 className="font-semibold">{t('item.new_record')}</h3>
+      {contract && <TextField label={t('item.firm')} hint={t('item.firm_hint')} {...form.register('firm')} />}
       <TextField label={t('licences.number')} {...form.register('number')} />
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           type="date"
-          label={t('item.issued')}
+          label={fitted ? t('item.fitted') : t('item.issued')}
           max={dubaiToday()}
           {...form.register('issuedOn', { setValueAs: empty })}
         />

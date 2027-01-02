@@ -14,6 +14,13 @@ export const Holder = z.enum(['branch', 'staff', 'vehicle', 'event'])
 
 const RenewalStepKey = z.enum(['documents', 'apply', 'pay', 'upload'])
 
+/**
+ * Something to look at on a line that is otherwise in order. refresher_due: a year since the food safety course.
+ * insurance_short: the health insurance ends before the work permit. firm_missing: the contract names no approved firm.
+ */
+export const ItemWarning = z.enum(['refresher_due', 'insurance_short', 'firm_missing'])
+export type ItemWarning = z.infer<typeof ItemWarning>
+
 export const ComplianceItem = z.object({
   id: Id,
   branchId: Id,
@@ -35,6 +42,9 @@ export const ComplianceItem = z.object({
   responsibleUserId: Id.nullable(),
   responsibleName: z.string().nullable(),
   fileIds: z.array(Id),
+  /** The approved company, on a contract. */
+  firm: z.string().nullable(),
+  warnings: z.array(ItemWarning),
 })
 export type ComplianceItem = z.infer<typeof ComplianceItem>
 
@@ -46,6 +56,8 @@ export const ComplianceItemDetail = ComplianceItem.extend({
   source: z.string().nullable(),
   confidence: z.enum(['official', 'reported', 'unclear']).nullable(),
   renewMonths: z.number().nullable(),
+  /** The date asked is the day it was fitted: the end date is worked out from it. */
+  countsFromIssue: z.boolean(),
   leadDays: z.number(),
   note: z.string().nullable(),
   records: z.array(
@@ -54,6 +66,7 @@ export const ComplianceItemDetail = ComplianceItem.extend({
       number: z.string().nullable(),
       issuedOn: IsoDate.nullable(),
       expiresOn: IsoDate.nullable(),
+      firm: z.string().nullable(),
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
@@ -91,6 +104,10 @@ export const Overview = z.object({
   readiness: BranchReadiness,
   items: z.array(ComplianceItem),
   people: z.array(z.object({ id: Id, name: z.string() })),
+  /** The grade of the last visit, when it is too low for municipality permits. */
+  lowGrade: z.string().nullable(),
+  /** People whose health insurance in the staff file ends before their work permit does. */
+  uncovered: z.array(z.object({ name: z.string(), permitUntil: IsoDate, insuredUntil: IsoDate.nullable() })),
 })
 export type Overview = z.infer<typeof Overview>
 
@@ -118,6 +135,7 @@ export const RecordInput = z
     number: OptionalText,
     issuedOn: IsoDate.nullish(),
     expiresOn: IsoDate.nullish(),
+    firm: OptionalText,
     note: OptionalText,
     fileIds: Files,
   })

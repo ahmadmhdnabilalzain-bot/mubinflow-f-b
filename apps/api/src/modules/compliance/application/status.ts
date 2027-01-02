@@ -7,11 +7,12 @@ import { listItems, readiness, visibleBranches } from './items.ts'
 import { ramadanAt } from './serving.ts'
 import { profileOf, storedAnswers } from './setup.ts'
 import { own, type Text, today } from './shared.ts'
+import { lowGradeOf } from './visits.ts'
 
 export interface Attention {
   branchId: string
   severity: 'critical' | 'warning' | 'info'
-  kind: 'set_up' | 'licence' | 'checks' | 'violation' | 'batch' | 'incident'
+  kind: 'set_up' | 'grade' | 'licence' | 'checks' | 'violation' | 'batch' | 'incident'
   title: Text
   state: 'missing' | 'expired' | 'due_soon' | 'missed' | 'overdue' | 'open' | 'blocked'
   /** Expiry date or deadline. */
@@ -67,6 +68,22 @@ export async function complianceStatus(
         dueOn: null,
         count: 1,
         link: '/compliance/licences',
+      })
+    }
+    const grade = await lowGradeOf(ctx, await getBranch(ctx, branchId))
+    if (grade) {
+      attention.push({
+        branchId,
+        severity: 'critical',
+        kind: 'grade',
+        title: own(
+          `Inspection grade ${grade} is too low for municipality permits`,
+          `درجة التفتيش ${grade} لا تكفي لتصاريح البلدية`,
+        ),
+        state: 'open',
+        dueOn: null,
+        count: 1,
+        link: '/compliance/inspection',
       })
     }
     const one = await readiness(ctx, [branchId], [])

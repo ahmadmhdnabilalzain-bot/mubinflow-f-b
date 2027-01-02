@@ -63,6 +63,7 @@
   "question.marketing": "We pay influencers or run promotions",
   "question.tourism_licence": "We are licensed by a tourism department",
   "question.ramadan_daytime": "We serve during the day in Ramadan",
+  "question.extended_hours": "We stay open late, around the clock or longer in Ramadan and Eid",
   "item.valid_until": "Valid until {date}",
   "item.check_authority": "Check with the authority: this rule is not certain.",
   "item.who": "Who needs it",
@@ -612,5 +613,19 @@
   "serving.reason.licence_missing": "No alcohol licence on file",
   "serving.reason.not_self_order": "Guests may not order it themselves",
   "serving.self_order": "May guests order alcohol by table QR code or kiosk?",
-  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff."
+  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff.",
+  "warning.refresher_due": "A year since this course: consider a refresher",
+  "warning.insurance_short": "Health insurance ends before the work permit",
+  "warning.firm_missing": "The approved firm is not named",
+  "licences.warnings": "To look at",
+  "licences.low_grade": "The last inspection grade was {grade}. Municipality permits need A, B or C.",
+  "licences.uncovered": "Health insurance that does not cover the work permit",
+  "licences.uncovered_until": "{name}: insured until {insured}, work permit until {permit}",
+  "licences.uncovered_none": "{name}: no insurance on file, work permit until {permit}",
+  "item.firm": "Approved firm",
+  "item.firm_hint": "The company the authority approved for this work.",
+  "item.fitted": "Fitted on",
+  "notice.grade_low": "Inspection grade {grade} is too low for municipality permits",
+  "notice.refresher_due": "Food safety refresher worth booking: {name}",
+  "notice.insurance_short": "Health insurance ends before the work permit: {name}"
 }

@@ -1114,6 +1114,7 @@ export interface ComplianceItemRecord {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  firm: string | null
 }
 
 export interface ComplianceOilCollection {

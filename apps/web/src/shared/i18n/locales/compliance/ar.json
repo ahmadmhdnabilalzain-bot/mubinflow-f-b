@@ -91,6 +91,7 @@
   "question.marketing": "نتعاون مع مؤثرين أو نقيم عروضاً ترويجية",
   "question.tourism_licence": "لدينا ترخيص من دائرة السياحة",
   "question.ramadan_daytime": "نقدم الطعام نهاراً في رمضان",
+  "question.extended_hours": "نعمل حتى وقت متأخر أو على مدار الساعة أو لساعات أطول في رمضان والعيد",
   "item.valid_until": "ساري حتى {date}",
   "item.check_authority": "تأكد من الجهة المختصة: هذا الشرط غير مؤكد.",
   "item.who": "من يحتاجه",
@@ -656,5 +657,19 @@
   "serving.reason.licence_missing": "لا توجد رخصة كحول مسجلة",
   "serving.reason.not_self_order": "لا يطلبه الضيوف بأنفسهم",
   "serving.self_order": "هل يمكن للضيوف طلب الكحول عبر رمز الطاولة أو الكشك؟",
-  "serving.self_order_hint": "حتى تجيبوا بنعم، يطلبه الضيوف من أحد الموظفين."
+  "serving.self_order_hint": "حتى تجيبوا بنعم، يطلبه الضيوف من أحد الموظفين.",
+  "warning.refresher_due": "مرت سنة على هذه الدورة: يستحسن تجديدها",
+  "warning.insurance_short": "ينتهي التأمين الصحي قبل تصريح العمل",
+  "warning.firm_missing": "لم تذكر الشركة المعتمدة",
+  "licences.warnings": "للمتابعة",
+  "licences.low_grade": "درجة آخر تفتيش {grade}. تصاريح البلدية تتطلب A أو B أو C.",
+  "licences.uncovered": "تأمين صحي لا يغطي مدة تصريح العمل",
+  "licences.uncovered_until": "{name}: التأمين ساري حتى {insured} وتصريح العمل حتى {permit}",
+  "licences.uncovered_none": "{name}: لا يوجد تأمين في الملف، وتصريح العمل حتى {permit}",
+  "item.firm": "الشركة المعتمدة",
+  "item.firm_hint": "الشركة التي اعتمدتها الجهة لهذا العمل.",
+  "item.fitted": "تاريخ التركيب",
+  "notice.grade_low": "درجة التفتيش {grade} لا تكفي لتصاريح البلدية",
+  "notice.refresher_due": "يستحسن حجز دورة تنشيطية في سلامة الغذاء: {name}",
+  "notice.insurance_short": "ينتهي التأمين الصحي قبل تصريح العمل: {name}"
 }
