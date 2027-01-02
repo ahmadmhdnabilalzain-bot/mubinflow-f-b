@@ -82,14 +82,16 @@ function Problem({ job }: { job: PrintJob }) {
         <p className="text-sm text-ink-soft">{t('problem.on', { name: job.printerName })}</p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="lg"
-          busy={retry.isPending}
-          onClick={() => retry.mutate({ params: { id: job.id }, body: {} }, { onError })}
-        >
-          {job.state === 'unsure' ? t('problem.copy') : t('problem.again')}
-        </Button>
-        {others.length > 0 && (
+        {job.kind !== 'drawer' && (
+          <Button
+            size="lg"
+            busy={retry.isPending}
+            onClick={() => retry.mutate({ params: { id: job.id }, body: {} }, { onError })}
+          >
+            {job.state === 'unsure' ? t('problem.copy') : t('problem.again')}
+          </Button>
+        )}
+        {job.kind !== 'drawer' && others.length > 0 && (
           <select
             aria-label={t('problem.elsewhere')}
             className="min-h-14 rounded-control border border-line bg-surface px-3"

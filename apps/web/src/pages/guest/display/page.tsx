@@ -99,8 +99,12 @@ function Facing({ display }: { display: Display }) {
         aria-live="polite"
         className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-line bg-surface px-6 py-5"
       >
-        <span className="text-2xl sm:text-3xl">{display.mode === 'pay' ? t('display.pay') : t('display.total')}</span>
-        <span className="text-5xl font-semibold whitespace-nowrap num sm:text-6xl">{format.money(display.totalFils)}</span>
+        <span className="text-2xl sm:text-3xl">
+          {display.mode === 'pay' ? t('display.pay') : t('display.total')}
+        </span>
+        <span className="text-5xl font-semibold whitespace-nowrap num sm:text-6xl">
+          {format.money(display.totalFils)}
+        </span>
       </p>
     </main>
   )

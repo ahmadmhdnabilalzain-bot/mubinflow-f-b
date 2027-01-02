@@ -165,7 +165,8 @@ export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
 export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) {
   await ctx.lock(`devices.job:${id}`)
   const job = await jobRow(ctx, id)
-  if (!job || !PAPER.includes(job.kind as JobKind)) throw notFound('Print job')
+  // A drawer is opened with a reason that is written down, never by trying an old job again.
+  if (!job || job.kind === 'drawer' || !PAPER.includes(job.kind as JobKind)) throw notFound('Print job')
   const printers = await rowsOfBranch(ctx)
   const target = printers.find((p) => p.id === (printerId ?? job.peripheralId) && p.kind === 'printer')
   if (!target) throw notFound('Printer')
@@ -187,6 +188,8 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
         tried: [],
         attempt: job.attempt + 1,
         queuedAt: ctx.now.toISOString(),
+        // Only the first try opens the drawer: it was written down for that moment.
+        ...(job.doc ? { doc: json({ ...(job.doc as Doc), openDrawer: false }) } : {}),
       })
       .where('id', '=', id)
       .execute()

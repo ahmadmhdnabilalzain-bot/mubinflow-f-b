@@ -375,6 +375,18 @@ describe('receipts and the drawer', () => {
     ).rejects.toMatchObject({ status: 403 })
   })
 
+  it('never opens the drawer by trying again', async () => {
+    await counter.unplug()
+    await t.as(company, (ctx) => openDrawer(ctx, { reason: 'float' }))
+    await bridge.work()
+    await counter.plugIn()
+    const [failed] = await waiter.call(devicesApi.jobs, { query: {} })
+    expect(failed).toMatchObject({ kind: 'drawer', state: 'failed' })
+    await expect(
+      waiter.call(devicesApi.retryJob, { params: { id: failed?.id ?? '' }, body: {} }),
+    ).rejects.toMatchObject({ status: 404 })
+  })
+
   it("prints another module's report once", async () => {
     const report = {
       title: { en: 'Shift report', ar: 'تقرير الوردية' },

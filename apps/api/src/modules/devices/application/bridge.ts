@@ -40,7 +40,7 @@ async function bytesOf(ctx: Ctx, job: JobRow, printer: PeripheralRow): Promise<U
   const doc = job.doc as Doc | null
   if (!doc) return null
   const dots = await render(await rowsToPrint(ctx, job), printer.widthDots)
-  return page(dots, { cut: printer.cuts, drawer: doc.openDrawer ?? false })
+  return page(dots, { cut: printer.cuts, drawer: (doc.openDrawer ?? false) && printer.drawer })
 }
 
 /**
@@ -115,7 +115,11 @@ async function failed(ctx: Ctx, job: JobRow, error: string | null): Promise<void
   const printers = await rowsOfBranch(ctx)
   const printer = printers.find((p) => p.id === job.peripheralId)
   const tried = [...job.tried, ...(job.peripheralId ? [job.peripheralId] : [])]
-  const spare = printers.find((p) => p.id === printer?.spareId && !tried.includes(p.id))
+  // Opening another printer's drawer helps nobody.
+  const spare =
+    job.kind === 'drawer'
+      ? undefined
+      : printers.find((p) => p.id === printer?.spareId && !tried.includes(p.id))
   await ctx.tx
     .updateTable('devices.job')
     .set(
