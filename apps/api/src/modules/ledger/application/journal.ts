@@ -14,6 +14,8 @@ export interface EntryLine {
   branchId?: string | null | undefined
   brandId?: string | null | undefined
   partyId?: string | null | undefined
+  /** Which of the companies the money is, where no branch says it. Left out: the branch's, or the business itself. */
+  entityId?: string | null | undefined
 }
 
 export interface NewEntry {
@@ -56,7 +58,7 @@ async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
 export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Promise<string | null> {
   const merged = new Map<string, EntryLine>()
   for (const line of entry.lines) {
-    const key = [line.accountId, line.branchId, line.brandId, line.partyId].join('|')
+    const key = [line.accountId, line.branchId, line.brandId, line.partyId, line.entityId].join('|')
     const found = merged.get(key)
     if (found) found.fils += line.fils
     else merged.set(key, { ...line })
@@ -121,6 +123,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
         forBranchId: line.branchId ?? branchId,
         brandId: line.brandId ?? null,
         partyId: line.partyId ?? null,
+        forEntityId: line.entityId ?? null,
         // biome-ignore lint/complexity/useMathMinMax: reads as the debit column, beside the credit one
         debitFils: line.fils > 0 ? line.fils : 0,
         creditFils: line.fils < 0 ? -line.fils : 0,
@@ -183,6 +186,7 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
         branchId: l.forBranchId,
         brandId: l.brandId,
         partyId: l.partyId,
+        entityId: l.forEntityId,
       })),
     },
     true,

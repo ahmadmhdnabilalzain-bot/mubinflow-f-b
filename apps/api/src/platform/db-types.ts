@@ -2711,6 +2711,7 @@ export interface LedgerLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  forEntityId: string | null
 }
 
 export interface LedgerLoan {
@@ -2784,6 +2785,7 @@ export interface LedgerReceipt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  entityId: string | null
 }
 
 export interface LedgerRecurring {
@@ -4052,6 +4054,7 @@ export interface PaymentsOwedRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  parts: DefaultedJson
 }
 
 export interface PaymentsPayment {
@@ -4086,6 +4089,7 @@ export interface PaymentsPayment {
   foreignCurrency: string | null
   foreignMinor: number | null
   foreignFils: number | null
+  tipsPaymentId: string | null
 }
 
 export interface PaymentsReceipt {

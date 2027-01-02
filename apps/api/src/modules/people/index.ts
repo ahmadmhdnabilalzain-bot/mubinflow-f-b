@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import {
+  noteAddedTip,
   noteCreditNote,
   noteSale,
   remindExpiringDocuments,
@@ -24,6 +25,7 @@ export const peopleModule: AppModule = {
   handlers: [
     on('tax.invoice_issued', 'people.note_sale', noteSale),
     on('tax.credit_note_issued', 'people.note_credit_note', noteCreditNote),
+    on('payments.captured', 'people.note_added_tip', noteAddedTip),
   ],
   schedules: [
     {

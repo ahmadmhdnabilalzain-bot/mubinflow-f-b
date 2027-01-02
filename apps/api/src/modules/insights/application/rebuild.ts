@@ -1,10 +1,10 @@
 import { daysBetween } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { billRefundsFor } from '../../payments/index.ts'
+import { addedTipsFor, billRefundsFor } from '../../payments/index.ts'
 import { saleCostsFor } from '../../stock/index.ts'
 import { documentsFor } from '../../tax/index.ts'
-import { recordCosts, recordCreditNote, recordInvoice, recordRefunds } from './facts.ts'
+import { recordAddedTips, recordCosts, recordCreditNote, recordInvoice, recordRefunds } from './facts.ts'
 
 /** One run is one transaction: longer periods are worked out a quarter at a time. */
 const MOST_DAYS = 92
@@ -34,6 +34,7 @@ export async function rebuild(ctx: Ctx, range: { from: string; to: string }): Pr
   for (const invoice of invoices) await recordInvoice(ctx, invoice)
   for (const { note, staffId } of creditNotes) await recordCreditNote(ctx, note, staffId)
   await recordRefunds(ctx, await billRefundsFor(ctx, { days: range }))
+  await recordAddedTips(ctx, await addedTipsFor(ctx, { days: range }))
   await ctx.audit('insights.rebuilt', {
     details: { from: range.from, to: range.to, documents: invoices.length + creditNotes.length },
   })
