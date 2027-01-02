@@ -10,7 +10,7 @@ import { allocate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { getBranch, getCompany, listNames } from '../../identity/index.ts'
 import { issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
@@ -533,10 +533,11 @@ export async function settleShort(ctx: Ctx, checkId: string, reason: string): Pr
       .where('id', '=', existing.id)
       .execute()
   }
+  const id = ctx.newId()
   await ctx.tx
     .insertInto('ordering.discount')
     .values({
-      id: ctx.newId(),
+      id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
       orderId: order.id,
@@ -549,6 +550,25 @@ export async function settleShort(ctx: Ctx, checkId: string, reason: string): Pr
       approvedByName: null,
     })
     .execute()
+  // Money given up is a discount like any other: reports and alerts learn who gave it and why.
+  const tables = await tableIdsOf(ctx, order.id)
+  if (existing) {
+    await announce(ctx, order, 'ordering.discount_removed', {
+      ...about(order, tables),
+      discountId: existing.id,
+    })
+  }
+  await announce(ctx, order, 'ordering.discount_given', {
+    ...about(order, tables),
+    discountId: id,
+    kind: 'amount',
+    value: (existing?.value ?? 0) + missing,
+    reason,
+    byName: ctx.actor.name,
+    approvedByName: ctx.approvedBy
+      ? ((await listNames(ctx)).find((p) => p.id === ctx.approvedBy)?.name ?? null)
+      : null,
+  })
   await ctx.audit('ordering.written_off', {
     entity: 'order',
     entityId: order.id,

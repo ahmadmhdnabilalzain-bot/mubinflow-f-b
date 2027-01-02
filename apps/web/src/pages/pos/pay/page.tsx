@@ -1,4 +1,10 @@
-import { type PayView, paymentsApi, type TakePayment, type TillMethod } from '@mubinflow/contracts'
+import {
+  orderingApi,
+  type PayView,
+  paymentsApi,
+  type TakePayment,
+  type TillMethod,
+} from '@mubinflow/contracts'
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -141,6 +147,7 @@ function Take({
   const [paymentId, setPaymentId] = useState(newId)
 
   const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
+  const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
   const card = useAction(paymentsApi.startCard, { refreshes: REFRESH })
   const send = useAction(paymentsApi.sendToTerminal, { refreshes: REFRESH })
   const addReward = useAction(paymentsApi.addReward, { refreshes: REFRESH })
@@ -191,6 +198,8 @@ function Take({
   const busy = pay.isPending || card.isPending || send.isPending
   // What a guest is likely to hand over: the amount, or the next whole number of each note.
   const quick = [...new Set([cashDue, ...NOTES.map((n) => Math.ceil(cashDue / n) * n)])].slice(0, 5)
+  // Given free in full, or by a reward: there is no money to take, only an invoice to issue.
+  const nothingToPay = view.totalFils === 0
   const nothingFree = view.freeFils === 0
   const chip = (on: boolean) =>
     cx(
@@ -234,7 +243,17 @@ function Take({
         </LinkButton>
       </section>
 
-      {nothingFree ? (
+      {nothingToPay ? (
+        <div className="grid content-start gap-3">
+          <Button
+            size="lg"
+            busy={free.isPending}
+            onClick={() => free.mutate({ params: { id: view.checkId } }, { onError })}
+          >
+            {t('ordering:bill.close_free')}
+          </Button>
+        </div>
+      ) : nothingFree ? (
         <p className="rounded-card border border-line bg-surface p-4">{t('pay.all_held')}</p>
       ) : (
         <div className="grid content-start gap-4">

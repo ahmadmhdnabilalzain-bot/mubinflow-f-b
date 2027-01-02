@@ -368,7 +368,14 @@ test('a call from a table reaches every till screen, and a paid table waits to b
     .getByRole('button', { name: /^Send to the kitchen/ })
     .click()
   await page.getByRole('link', { name: '1 table is waiting' }).click()
-  await expect(table(page, 'T5')).toBeVisible()
+
+  // Whoever accepts the drink is asked for the ID, and it reaches the bar only after that.
+  await table(page, 'T5').click()
+  await page.getByRole('button', { name: 'Accept and send' }).click()
+  const idCheck = page.getByRole('dialog', { name: 'Check the ID' })
+  await expect(idCheck).toContainText('21 or older')
+  await idCheck.getByRole('button', { name: 'Emirates ID' }).click()
+  await expect(page.getByRole('button', { name: 'Accept and send' })).toHaveCount(0)
 })
 
 test('a counter sale is held and picked up again, and a price is changed with a manager', async ({
@@ -390,6 +397,30 @@ test('a counter sale is held and picked up again, and a price is changed with a 
   await expect(dialog).toHaveCount(0)
   const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders[0]?.totalFils).toBe(1_500)
+})
+
+test('a free meal is closed on the pay screen', async ({ page }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const order = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    branchId,
+  })
+  const free = await api(page.request, orderingApi.addDiscount, {
+    params: { id: order.id },
+    body: { kind: 'free', value: 0, reason: 'On the house' },
+    branchId,
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 0 }, branchId })
+  await page.goto(`/pos/pay/${free.checks[0]?.id}`)
+  await expect(page.getByText('being paid')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close, nothing to pay' }).click()
+  await expect(page.getByRole('status').getByRole('heading')).toBeVisible()
 })
 
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
@@ -451,6 +482,8 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await screen.goto('/device')
   await screen.getByLabel('Pairing code').fill(pairingCode)
   await screen.getByRole('button', { name: 'Connect' }).click()
+  // Leaving before the answer is back would leave the screen unpaired.
+  await expect(screen.getByRole('button', { name: 'Connect' })).toHaveCount(0)
   await screen.goto('/pickup')
   await expect(screen.getByRole('region', { name: 'Preparing' }).getByRole('listitem')).toHaveText(['1'])
   await page.goto('/pos/kitchen')

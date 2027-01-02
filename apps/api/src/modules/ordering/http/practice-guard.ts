@@ -8,8 +8,8 @@ import { isPractising } from '../application/practice.ts'
  * For modules whose records, card holds and postings are all real: somebody practising may look at them and change
  * nothing. except: operations that do no more than make an order, which is then a practice order.
  */
-export const lookOnlyWhilePractising = (implement: Implement, except: readonly Endpoint[] = []): Implement =>
-  ((endpoint: Endpoint, handler: (ctx: Ctx, input: unknown) => unknown) =>
+export function lookOnlyWhilePractising(implement: Implement, except: readonly Endpoint[] = []): Implement {
+  const guarded = ((endpoint: Endpoint, handler: (ctx: Ctx, input: unknown) => unknown) =>
     (implement as (e: Endpoint, h: typeof handler) => void)(
       endpoint,
       endpoint.method === 'GET' || except.includes(endpoint)
@@ -21,3 +21,7 @@ export const lookOnlyWhilePractising = (implement: Implement, except: readonly E
             return handler(ctx, input)
           },
     )) as Implement
+  // Nobody practising stands behind a public address.
+  guarded.public = implement.public
+  return guarded
+}
