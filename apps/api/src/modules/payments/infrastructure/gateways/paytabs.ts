@@ -210,6 +210,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'profileId',
+      shape: '\\d+',
       label: { en: 'Profile ID', ar: 'رقم الملف التعريفي (Profile ID)' },
       hint: {
         en: 'PayTabs dashboard: Developers, Key management',

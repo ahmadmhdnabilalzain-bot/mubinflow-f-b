@@ -368,6 +368,8 @@ export type MenuVersionRow = z.infer<typeof MenuVersionRow>
 export const ItemChanges = z
   .object({
     priceFils: Price.optional(),
+    /** A new price for each dish by its id, when many change by different amounts. */
+    prices: z.record(Id, Price).optional(),
     prepArea: PrepArea.optional(),
     vatCategory: VatCategory.optional(),
     status: z.enum(['active', 'archived']).optional(),
@@ -382,12 +384,17 @@ export const ItemsEdit = z.object({
   changes: ItemChanges,
   /** Wait for this day. Without it the change is made now. */
   onDate: z.iso.date().nullable().default(null),
+  /** With a day: the time on that day, such as 18:00. Without it the change is made as the day starts. */
+  atTime: z.iso.time({ precision: -1 }).nullable().default(null),
+  /** The prices the person saw. A change made now is refused when one of them is different by then. */
+  expected: z.record(Id, Price).optional(),
 })
 export type ItemsEdit = z.infer<typeof ItemsEdit>
 
 export const PlannedChangeRow = z.object({
   id: Id,
   onDate: z.string(),
+  atTime: z.string().nullable(),
   changes: ItemChanges,
   items: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
   byName: z.string(),

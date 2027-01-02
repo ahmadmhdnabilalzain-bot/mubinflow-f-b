@@ -89,12 +89,49 @@ describe('the Arabic words', () => {
   })
 })
 
-/** Names of products, file kinds, keys and things that are typed exactly so. */
-const asWritten = new Set(
-  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude API POST Xero QuickBooks Zoho Tally Odoo Books Nano Banana fal ai Anthropic Google Gemini OpenAI Fal PAX Nomod Worldline Webhook Manager kg ml pc dozen'.split(
-    ' ',
-  ),
-)
+/** Brands, which keep their own spelling, each with why it stands on an Arabic screen. */
+const brands: Record<string, string> = {
+  MubinFlow: 'this product',
+  Excel: 'the program a person opens the file in',
+  WhatsApp: 'the messaging service',
+  'WhatsApp Manager': 'the page of Meta’s own site, named as it is found there',
+  Meta: 'the company behind WhatsApp',
+  Developers: 'part of the name “Meta for Developers”',
+  Windows: 'the operating system',
+  Linux: 'the operating system',
+  Docker: 'the program the server runs in',
+  Chrome: 'the browser',
+  Google: 'the company',
+  Gemini: 'Google’s model',
+  Nano: 'part of Google’s name “Nano Banana”',
+  Banana: 'part of Google’s name “Nano Banana”',
+  fal: 'the picture service “fal.ai”',
+  Fal: 'the same, as the model settings name it',
+  ai: 'the picture service “fal.ai”',
+  OpenAI: 'the model provider',
+  Anthropic: 'the model provider',
+  Claude: 'Anthropic’s model',
+  PAX: 'a maker of card machines',
+  Nomod: 'a payment company',
+  Worldline: 'a payment company',
+  Yeastar: 'a maker of phone systems',
+  Genius: 'part of the payment service “N-Genius”',
+  'N-Genius': 'the payment service',
+  Xero: 'accounting software',
+  QuickBooks: 'accounting software',
+  Zoho: 'accounting software',
+  Books: 'part of the name “Zoho Books”',
+  Tally: 'accounting software',
+  Odoo: 'accounting software',
+  BitLocker: 'the Windows disk encryption, named as it is found in settings',
+}
+
+/** File kinds, short technical names, units and keys that are typed exactly so. */
+const asTyped = (
+  'PDF CSV TXT USB PIN QR POS TRN Ethernet ESC HMAC sha kcal UPS COM CX CRM AC API POST ' + 'kg ml pc dozen'
+).split(' ')
+
+const asWritten = new Set([...Object.keys(brands).flatMap((name) => name.split(' ')), ...asTyped])
 
 /** Texts that show an English word on purpose, and why. */
 const onPurpose: Record<string, string> = {

@@ -2,6 +2,7 @@ import { Currency, type GatewaySettings, paymentsApi, type TillSettings } from '
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { DecimalField } from '@/features/payments/foreign.tsx'
+import { KeyCheck, useKeyError } from '@/features/payments/key-check.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import {
@@ -170,17 +171,21 @@ function Online({ settings }: { settings: GatewaySettings }) {
   // What is stored belongs to the company that is on, not to one just picked from the list.
   const current = provider === settings.provider
   const shownValue = (key: string) => typed[key] ?? (current ? (settings.values[key] ?? '') : '')
+  const check = useAction(paymentsApi.checkGateway)
+  const keyError = useKeyError(company)
   const save = useAction(paymentsApi.saveGateway, {
     refreshes: [paymentsApi.gateway, paymentsApi.till],
-    onDone: () => {
+    onDone: (saved) => {
       setTyped({})
       toast('done', t('settings.saved'))
+      // The company is asked at once whether it takes the keys.
+      if (saved.provider && saved.missing.every((key) => key === 'webhookSecret')) check.mutate({ body: {} })
     },
   })
-  const check = useAction(paymentsApi.checkGateway)
   return (
     <Card title={t('settings.online')}>
       <form
+        aria-label={t('settings.online')}
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault()
@@ -193,7 +198,7 @@ function Online({ settings }: { settings: GatewaySettings }) {
           )
           save.mutate(
             { body: { provider: provider || null, testMode, fields } },
-            { onError: (e) => toast('error', errorText(e)) },
+            { onError: (e) => toast('error', keyError(e)) },
           )
         }}
       >
@@ -279,20 +284,13 @@ function Online({ settings }: { settings: GatewaySettings }) {
             <Button
               variant="secondary"
               busy={check.isPending}
-              onClick={() => check.mutate({}, { onError: (e) => toast('error', errorText(e)) })}
+              onClick={() => check.mutate({ body: {} }, { onError: (e) => toast('error', errorText(e)) })}
             >
               {t('settings.check')}
             </Button>
           )}
         </div>
-        {check.data && (
-          <p
-            role="status"
-            className={`rounded-control p-2 ${check.data.ok ? 'bg-good-soft text-good' : 'bg-warn-soft text-warn'}`}
-          >
-            {t(`settings.check_${check.data.ok ? 'ok' : check.data.problem}`)}
-          </p>
-        )}
+        {check.data && <KeyCheck result={check.data} company={company} />}
       </form>
     </Card>
   )
@@ -328,67 +326,81 @@ function OneBeside({
 }) {
   const t = useT('payments')
   const toast = useToast()
-  const errorText = useErrorText('payments')
   const { lang } = useI18n()
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [testMode, setTestMode] = useState(on?.testMode ?? false)
+  const check = useAction(paymentsApi.checkGateway)
+  const keyError = useKeyError(company)
+  // The form exists only once it is opened, so that nothing hidden is on the page.
+  const [open, setOpen] = useState(false)
   const save = useAction(paymentsApi.saveGateway, {
     refreshes: [paymentsApi.gateway],
-    onDone: () => {
+    onDone: (saved) => {
       setTyped({})
       toast('done', t('settings.saved'))
+      if (saved.beside.some((entry) => entry.provider === company.id)) {
+        check.mutate({ body: { provider: company.id } })
+      }
     },
   })
-  const onError = (e: unknown) => toast('error', errorText(e))
+  const onError = (e: unknown) => toast('error', keyError(e))
   const value = (key: string) => typed[key] ?? on?.values[key] ?? ''
   return (
-    <details className="rounded-control border border-line p-3" data-way={company.id}>
+    <details
+      className="rounded-control border border-line p-3"
+      data-way={company.id}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary className="min-h-10 cursor-pointer font-semibold">
         {company.name[lang]}
         {on && <span className="ms-2 text-good">{t('settings.on')}</span>}
       </summary>
-      <form
-        className="mt-2 grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const fields = Object.fromEntries(company.fields.map((field) => [field.key, value(field.key)]))
-          save.mutate({ body: { provider: company.id, testMode, fields } }, { onError })
-        }}
-      >
-        {!company.confirmed && (
-          <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
-        )}
-        {company.fields.map((field) => (
-          <TextField
-            key={field.key}
-            label={field.label[lang]}
-            hint={
-              [field.hint?.[lang], on?.saved.includes(field.key) && t('settings.secret_saved')]
-                .filter(Boolean)
-                .join(' · ') || undefined
-            }
-            type={field.secret ? 'password' : 'text'}
-            dir="ltr"
-            autoComplete="off"
-            value={value(field.key)}
-            onChange={(e) => setTyped({ ...typed, [field.key]: e.target.value })}
-          />
-        ))}
-        <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" busy={save.isPending}>
-            {t('common:save')}
-          </Button>
-          {on && (
-            <Button
-              variant="secondary"
-              onClick={() => save.mutate({ body: { provider: company.id, off: true } }, { onError })}
-            >
-              {t('settings.switch_off')}
-            </Button>
+      {open && (
+        <form
+          aria-label={company.name[lang]}
+          className="mt-2 grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const fields = Object.fromEntries(company.fields.map((field) => [field.key, value(field.key)]))
+            save.mutate({ body: { provider: company.id, testMode, fields } }, { onError })
+          }}
+        >
+          {!company.confirmed && (
+            <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
           )}
-        </div>
-      </form>
+          {company.fields.map((field) => (
+            <TextField
+              key={field.key}
+              label={field.label[lang]}
+              hint={
+                [field.hint?.[lang], on?.saved.includes(field.key) && t('settings.secret_saved')]
+                  .filter(Boolean)
+                  .join(' · ') || undefined
+              }
+              type={field.secret ? 'password' : 'text'}
+              dir="ltr"
+              autoComplete="off"
+              value={value(field.key)}
+              onChange={(e) => setTyped({ ...typed, [field.key]: e.target.value })}
+            />
+          ))}
+          <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" busy={save.isPending}>
+              {t('common:save')}
+            </Button>
+            {on && (
+              <Button
+                variant="secondary"
+                onClick={() => save.mutate({ body: { provider: company.id, off: true } }, { onError })}
+              >
+                {t('settings.switch_off')}
+              </Button>
+            )}
+          </div>
+          {on && check.data && <KeyCheck result={check.data} company={company} />}
+        </form>
+      )}
     </details>
   )
 }

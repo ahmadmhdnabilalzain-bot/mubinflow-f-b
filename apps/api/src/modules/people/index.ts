@@ -2,6 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import {
   noteAddedTip,
   noteCreditNote,
+  noteReturnedTip,
   noteSale,
   remindExpiringDocuments,
   remindOpenTasks,
@@ -27,6 +28,7 @@ export const peopleModule: AppModule = {
     on('tax.invoice_issued', 'people.note_sale', noteSale),
     on('tax.credit_note_issued', 'people.note_credit_note', noteCreditNote),
     on('payments.captured', 'people.note_added_tip', noteAddedTip),
+    on('payments.refunded', 'people.note_returned_tip', noteReturnedTip),
   ],
   schedules: [
     {

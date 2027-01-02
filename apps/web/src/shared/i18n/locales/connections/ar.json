@@ -18,7 +18,7 @@
   "disconnect": "قطع الاتصال",
   "disconnect_title": "قطع اتصال {name}؟",
   "saved_by": "حفظه {name} في {when}",
-  "webhook": "عنوان الإشعارات الآلية (Webhooks)",
+  "webhook": "عنوان الإشعارات الآلية",
   "verify": "كلمة التحقق",
   "copy": "نسخ",
   "copied": "تم النسخ",

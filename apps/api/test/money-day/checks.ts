@@ -1,4 +1,13 @@
-import { guestsApi, insightsApi, ledgerApi, paymentsApi, type ReportKind, taxApi } from '@mubinflow/contracts'
+import {
+  guestsApi,
+  insightsApi,
+  ledgerApi,
+  paymentsApi,
+  type ReportKind,
+  stockApi,
+  taxApi,
+} from '@mubinflow/contracts'
+
 import { expect } from 'vitest'
 import type { Client } from '../harness.ts'
 import type { Tally } from './day.ts'
@@ -8,6 +17,8 @@ import type { Venue } from './venue.ts'
 
 const FROM = '2027-01-01'
 const TO = '2027-01-02'
+/** The end of the month, which is where the payroll is booked. */
+const CLOSED = '2027-01-31'
 
 const add = (into: Record<string, number>, key: string, fils: number) => {
   into[key] = (into[key] ?? 0) + fils
@@ -48,7 +59,7 @@ export async function figures(who: Client) {
       sum.rounding += document.totals.roundingFils
     }
   }
-  const { trialBalance } = await who.call(ledgerApi.statements, { query: { from: FROM, to: TO } })
+  const { trialBalance } = await who.call(ledgerApi.statements, { query: { from: FROM, to: CLOSED } })
   const books: Record<string, number> = {}
   for (const a of trialBalance) add(books, a.name, a.debitFils - a.creditFils)
   const vat = await who.call(taxApi.vatReturn, { query: { from: FROM, to: '2027-03-31' } })
@@ -122,7 +133,30 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
     add(byMethod, m.method, sign * (m.amountFils + m.tipFils))
     tips += sign * m.tipFils
   }
-  expect(0 - book('Tips belonging to staff'), 'tips owed').toBe(tips)
+  // Card and online tips go through the payroll. Cash tips were taken by whoever received them.
+  const cashTips = tally.money
+    .filter((m) => m.method === 'cash')
+    .reduce((s, m) => s + (m.refund ? -m.tipFils : m.tipFils), 0)
+  expect(tally.payrollTipsFils, 'tips in the payroll').toBe(Math.max(0, tips - cashTips))
+  expect(0 - book('Tips belonging to staff'), 'tips owed').toBe(tips - tally.payrollTipsFils)
+  expect(book('Wages to pay'), 'wages').toBe(0)
+
+  // Bought, owed to the supplier and on the shelf.
+  const bills = await who.call(ledgerApi.openBills)
+  // More credited than is left to pay shows in the books only, until the next bill takes it.
+  expect(Math.max(0, 0 - book('Owed to suppliers')), 'owed to suppliers').toBe(
+    bills.reduce((s, b) => s + b.openFils, 0),
+  )
+  expect(book('VAT to claim back'), 'input VAT').toBe(tally.bought.vatFils)
+  const claimed = (await who.call(taxApi.vatReturn, { query: { from: FROM, to: '2027-03-31' } })).boxes.find(
+    (b) => b.box === '9',
+  )
+  expect(claimed?.vatFils ?? 0, 'input VAT on the return').toBe(tally.bought.vatFils)
+  expect(claimed?.amountFils ?? 0, 'purchases on the return').toBe(tally.bought.netFils)
+  const shelf = (await who.call(stockApi.list)).reduce((s, i) => s + (i.valueFils ?? 0), 0)
+  // Each ingredient's worth is rounded to a fils by itself.
+  expect(Math.abs(book('Food and drink in stock') - shelf), `stock ${shelf}`).toBeLessThanOrEqual(2)
+  expect(book('Goods received, bill not yet in'), 'goods without a bill').toBe(0)
   expect(book('Card payments on the way to the bank'), 'card money').toBe(byMethod.card ?? 0)
   expect(book('Online payments on the way to the bank'), 'online money').toBe(byMethod.online ?? 0)
 

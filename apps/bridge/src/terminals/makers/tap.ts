@@ -53,15 +53,18 @@ function connect({ values }: MachineSetup, deps: TerminalDeps): Terminal {
       }
       const make = () => call('POST', '/intent/', body, reference)
       let intent: Intent
+      let lost = false
       try {
         // Sent once more after a lost answer: Tap makes one intent for one "idempotent" string.
         intent = await make().catch((error) => {
-          if (error instanceof NoAnswer) return make()
-          throw error
+          if (!(error instanceof NoAnswer)) throw error
+          lost = true
+          return make()
         })
       } catch (error) {
-        if (error instanceof Refused) throw neverSent(`Tap refused the request (${error.status})`)
-        if (!(error instanceof NoAnswer)) throw error
+        // A "no" to the second try says nothing about the first, which may have reached the machine.
+        if (error instanceof Refused && !lost) throw neverSent(`Tap refused the request (${error.status})`)
+        if (!lost && !(error instanceof NoAnswer)) throw error
         return { result: 'unsure', error: 'no_answer' }
       }
       const id = intent.id
