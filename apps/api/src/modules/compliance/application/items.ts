@@ -209,10 +209,11 @@ export async function addItem(ctx: Ctx, body: BodyOf<typeof complianceApi.addIte
     if (existing) return { id: existing.id }
   }
   const id = ctx.newId()
-  await ctx.tx
+  const stored = await ctx.tx
     .insertInto('compliance.item')
     .values({
-      id,
+      // A permit from the rule book has the same id wherever it is made, as the staff file makes them too.
+      id: rule ? idOf(ctx, branch.id, 'item', rule.key, ...(holderName ? [holderName] : [])) : id,
       companyId: ctx.companyId,
       branchId: branch.id,
       ruleKey: rule?.key ?? null,
@@ -222,14 +223,15 @@ export async function addItem(ctx: Ctx, body: BodyOf<typeof complianceApi.addIte
       essential: rule?.essential ?? false,
       leadDays: rule?.leadDays ?? body.leadDays,
     })
-    .execute()
+    .returning('id')
+    .executeTakeFirstOrThrow()
   await ctx.audit('compliance.item_added', {
     entity: 'compliance_item',
-    entityId: id,
+    entityId: stored.id,
     details: { rule: rule?.key, title: body.title, holder: holderName },
   })
   await ctx.live('compliance')
-  return { id }
+  return { id: stored.id }
 }
 
 async function itemRow(ctx: Ctx, id: string, lock = false) {

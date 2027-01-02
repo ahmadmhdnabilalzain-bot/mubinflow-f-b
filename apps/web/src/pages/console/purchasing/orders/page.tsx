@@ -7,6 +7,8 @@ import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
+import { SendButtons, SendState } from '@/features/purchasing/send'
+import { SendingSettingsPanel } from '@/features/purchasing/sending-settings'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -92,6 +94,7 @@ export default function OrdersPage() {
       />
       <div className="grid gap-6">
         <Approval />
+        <SendingSettingsPanel />
         <QueryView query={suggestions}>
           {(groups) =>
             groups.length === 0 ? null : (
@@ -127,6 +130,19 @@ export default function OrdersPage() {
                           <bdi className="num">
                             {t('orders.packs', { count: format.number(l.packs / 1_000), pack: l.packName })}
                           </bdi>
+                          {l.why && (
+                            <span className="w-full text-sm text-ink-soft">
+                              {l.why.suppliers === 1
+                                ? t('orders.why.only')
+                                : l.why.nextMorePercent
+                                  ? t('orders.why.cheapest', {
+                                      count: l.why.suppliers,
+                                      next: name({ name: l.why.nextName ?? '', nameAr: l.why.nextNameAr }),
+                                      percent: l.why.nextMorePercent,
+                                    })
+                                  : t('orders.why.same', { count: l.why.suppliers })}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -166,21 +182,39 @@ function Approval() {
   const { can } = useSession()
   const settings = useApi(purchasingApi.settings)
   const [value, setValue] = useState<number | null | undefined>(undefined)
+  const [percent, setPercent] = useState<string | undefined>(undefined)
   const save = useAction(purchasingApi.saveSettings, {
     refreshes: [purchasingApi.settings],
     onDone: () => toast('done', t('common:saved')),
   })
   if (!can('purchasing.approve_order') || !settings.data) return null
   const shown = value === undefined ? settings.data.approvalAboveFils : value
+  const saved = settings.data.billAboveOrderPercent
+  const typed = percent ?? (saved === null ? '' : String(saved))
   return (
     <details className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">{t('approval.title')}</summary>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <MoneyField label={t('approval.above')} value={shown} onChange={setValue} />
-        <Button busy={save.isPending} onClick={() => save.mutate({ body: { approvalAboveFils: shown } })}>
+        <TextField
+          label={t('approval.bill_above')}
+          inputMode="numeric"
+          dir="ltr"
+          value={typed}
+          onChange={(e) => setPercent(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        />
+        <Button
+          busy={save.isPending}
+          onClick={() =>
+            save.mutate({
+              body: { approvalAboveFils: shown, billAboveOrderPercent: typed === '' ? null : Number(typed) },
+            })
+          }
+        >
           {t('common:save')}
         </Button>
         <p className="w-full text-sm text-ink-soft">{t('approval.hint')}</p>
+        <p className="w-full text-sm text-ink-soft">{t('approval.bill_hint')}</p>
       </div>
     </details>
   )
@@ -196,7 +230,8 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
   const { can } = useSession()
   const message = useOrderMessage()
   const move = useAction(purchasingApi.moveOrder, { refreshes })
-  const act = (action: 'approve' | 'sent' | 'cancel') =>
+  const suppliers = useApi(purchasingApi.suppliers)
+  const act = (action: 'approve' | 'sent' | 'cancel' | 'close') =>
     move.mutate({ params: { id: order.id }, body: { action } })
   const open = ['awaiting_approval', 'approved', 'sent'].includes(order.status)
   const copy = async () => {
@@ -229,6 +264,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
           </li>
         ))}
       </ul>
+      <SendState order={order} />
       {move.error && (
         <p role="alert" className="text-danger">
           {errorText(move.error)}
@@ -240,6 +276,13 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
         )}
         {(order.status === 'approved' || order.status === 'sent') && (
           <>
+            {can('purchasing.order') && (
+              <SendButtons
+                order={order}
+                supplier={suppliers.data?.find((s) => s.id === order.supplierId)}
+                message={message(order, from)}
+              />
+            )}
             <Button variant="secondary" onClick={copy}>
               {t('orders.copy')}
             </Button>
@@ -255,6 +298,11 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
               </Button>
             )}
           </>
+        )}
+        {order.status === 'partly_received' && can('purchasing.order') && (
+          <Button variant="secondary" onClick={() => act('close')}>
+            {t('orders.close')}
+          </Button>
         )}
         {open && can('purchasing.order') && (
           <Button variant="quiet" onClick={() => act('cancel')}>

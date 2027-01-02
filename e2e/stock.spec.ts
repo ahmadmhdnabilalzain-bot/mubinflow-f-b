@@ -1,4 +1,4 @@
-import { stockApi } from '@mubinflow/contracts'
+import { identityApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { addDish } from './support/stock-dish.ts'
 
@@ -62,6 +62,54 @@ test('an owner imports stock, costs a dish, records waste and counts', async ({ 
   expect(stock.find((s) => s.name === 'Chicken')?.onHandQty).toBe(3_500_000)
 })
 
+test('a branch refuses warm goods with a picture, and the sender sees why', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const { id: other } = await api(page.request, identityApi.createBranch, {
+    body: { name: 'Downtown', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6, openingPrice: 18 }] },
+  })
+  const [chicken] = await api(page.request, stockApi.list, { branchId })
+  await api(page.request, stockApi.createTransfer, {
+    branchId,
+    body: {
+      direction: 'send',
+      otherBranchId: other,
+      lines: [{ ingredientId: chicken?.id ?? '', qty: 2_000_000 }],
+    },
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/stock/transfers')
+  await page.evaluate((id) => localStorage.setItem('mf.branch', id), other)
+  await page.reload()
+  await page.getByRole('button', { name: 'Refuse the goods' }).click()
+  const dialog = page.getByRole('dialog')
+  const confirm = dialog.getByRole('button', { name: 'Refuse all of it' })
+  await expect(confirm).toBeDisabled()
+  await dialog.getByLabel('What is wrong?').fill('The chicken is warm')
+  await dialog.getByLabel('Take a picture').setInputFiles({
+    name: 'warm.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await expect(dialog.getByRole('img', { name: 'Picture 1' })).toBeVisible()
+  await expectGoodPage(page)
+  await confirm.click()
+  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible()
+
+  await page.evaluate((id) => localStorage.setItem('mf.branch', id), branchId)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.reload()
+  await expect(page.getByText('Huda: The chicken is warm')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Picture 1' })).toBeVisible()
+  await expectGoodPage(page)
+  const stock = await api(page.request, stockApi.list, { branchId })
+  expect(stock[0]?.onHandQty).toBe(6_000_000)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`stock pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -94,6 +142,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/stock/count',
       '/stock/log',
       '/stock/transfers',
+      '/stock/decide',
       '/stock/usage',
       '/stock/menu-engineering',
     ]
@@ -111,3 +160,50 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('an owner joins an ingredient that was entered twice under two names', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: {
+      rows: [
+        { name: 'Mozzarella', unit: 'kg', openingQty: 3, openingPrice: 30 },
+        { name: 'Mozzarella cheese', unit: 'kg', openingQty: 2, openingPrice: 30 },
+      ],
+    },
+  })
+  await page.goto('/stock/decide')
+  await expect(page.getByText('Nothing to decide')).toBeVisible()
+  await page.getByLabel('Keep', { exact: true }).selectOption({ label: 'Mozzarella' })
+  await page.getByLabel('Join into it').selectOption({ label: 'Mozzarella cheese' })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Join into one' }).click()
+  await page.goto('/stock')
+  await expect(page.getByRole('row', { name: /Mozzarella.*5\skg/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Mozzarella cheese/ })).toHaveCount(0)
+})
+
+test('the photo taken of wasted food can be seen again', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6 }] },
+  })
+  await page.goto('/stock/log')
+  await page.getByRole('button', { name: 'Record waste' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('What', { exact: true }).selectOption({ label: 'Chicken' })
+  await panel.getByLabel('How much', { exact: true }).fill('1')
+  await panel.getByLabel('Reason').selectOption('spoiled')
+  await panel.locator('input[type="file"]').setInputFiles({
+    name: 'bin.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await panel.getByRole('button', { name: 'Save' }).click()
+  const photo = page.getByRole('link', { name: 'See the photo' })
+  await expect(photo).toBeVisible()
+  const opened = await page.request.get((await photo.getAttribute('href')) ?? '')
+  expect(opened.headers()['content-type']).toContain('image/')
+  await expectGoodPage(page)
+})

@@ -25,6 +25,7 @@ States of a server: **waiting** (code not used yet), **copying**, **live** (in c
 - **A row that cannot be stored yet waits** in `sync_waiting` and is tried again. It never holds up the rest.
 - **Events do not travel.** A module that keeps worked-out figures listens to `sync.rows_arrived`.
 - **Tills in the venue use the venue server. Everybody else uses the cloud**, which passes requests for that Branch on. While the venue is away, reads come from the cloud's copy with the header `x-mf-copy`, and changes are refused.
+- **A restored cloud takes its records back** (`restore` in `docs/INSTALL.md`, `recovery.test.ts`). The cloud sets `recover_id` on each venue; the pull answer carries it (an optional field, so older venues are refused with "update" rather than misled); the venue sends all its branch's server holds to `/sync/node/recover`, then copies again. A venue that the backup does not know connects again with a new code and says which branch it holds.
 - **A lost server** is replaced with "The computer is lost or broken". Invoices go on with a new prefix, because nobody knows which numbers the lost server still used. It may deliver sales from before for 30 days, but it gets no data and cannot change people or rights.
 
 ## What a venue server may do

@@ -9,6 +9,8 @@ export const stockEvents = {
   /** Nothing left. These menu items cannot be made. */
   'stock.depleted': z.object({ ingredientId: Id, menuItemIds: z.array(Id) }),
   'stock.replenished': z.object({ ingredientId: Id, menuItemIds: z.array(Id) }),
+  /** Two ingredients turned out to be one. Whatever refers to the first should now mean the second. */
+  'stock.ingredients_joined': z.object({ fromId: Id, toId: Id }),
   /** What the sold lines cost, frozen at this moment. */
   'stock.sale_costed': z.object({
     orderId: Id,

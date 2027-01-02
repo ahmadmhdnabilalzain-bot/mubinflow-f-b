@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
 import { recognise } from './application/recurring.ts'
@@ -7,6 +8,7 @@ import { matchStock } from './application/stock-worth.ts'
 import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
+export { receiveFromCustomer } from './application/receipts.ts'
 export { profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',
@@ -24,6 +26,8 @@ export const ledgerModule: AppModule = {
     on('purchasing.goods_received', 'ledger.goods_received', h.onGoods),
     on('purchasing.bill_posted', 'ledger.bill', h.onBill),
     on('purchasing.supplier_credit_posted', 'ledger.supplier_credit', h.onSupplierCredit),
+    on('purchasing.bill_posted', 'ledger.assets', assetsFromBill),
+    on('purchasing.supplier_credit_posted', 'ledger.asset_credit', assetsAfterCredit),
     on('people.payroll_approved', 'ledger.payroll', h.onPayroll),
     on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
     on('people.advance_paid', 'ledger.advance', h.onAdvance),

@@ -1,10 +1,10 @@
 import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
-import { uploadFile, useAction, useApi } from '@/shared/api'
+import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -67,6 +67,8 @@ const fromOrder = (order: PurchaseOrder): Line[] =>
       : []
   })
 
+const inDays = (days: number) => localDate(new Date(Date.now() + days * 86_400_000))
+
 export default function ReceivePage() {
   const t = useT('purchasing')
   const supplierName = useSupplierName()
@@ -104,7 +106,17 @@ export default function ReceivePage() {
                           {supplierName(r)}
                           <span className="block text-sm text-ink-soft">{format.date(r.receivedOn)}</span>
                         </span>
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-2">
+                          {r.photoFileId && (
+                            <a
+                              className="font-medium text-brand underline"
+                              href={fileUrl(r.photoFileId)}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {t('receive.see_photo')}
+                            </a>
+                          )}
                           {r.lines.some((l) => l.refusedPacks > 0) && (
                             <Badge tone="warn">{t('receive.refused_some')}</Badge>
                           )}
@@ -255,6 +267,7 @@ function DeliveryLine({
 }) {
   const t = useT('purchasing')
   const name = useLocalName()
+  const format = useFormat()
   const item = ingredients.find((x) => x.id === line.ingredientId)
   const cold = item && item.storage !== 'ambient'
   const standard = item
@@ -355,6 +368,20 @@ function DeliveryLine({
               onChange={(e) => onChange({ refused: e.target.value })}
             />
           </div>
+          {item.traceable && !line.expiresOn && !line.batchCode && (
+            <div className="grid gap-2 text-sm text-ink-soft">
+              <p>{t('receive.no_batch')}</p>
+              {item.shelfLifeDays !== null && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => onChange({ expiresOn: inDays(item.shelfLifeDays ?? 0) })}
+                >
+                  {t('receive.use_by_guess', { date: format.date(inDays(item.shelfLifeDays)) })}
+                </Button>
+              )}
+            </div>
+          )}
           {refused && (
             <TextField
               label={t('receive.reason')}

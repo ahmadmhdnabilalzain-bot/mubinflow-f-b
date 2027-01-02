@@ -27,5 +27,7 @@ export const peopleEvents = {
     employeePensionFils: z.int().optional(),
   }),
   'people.payroll_paid': z.object({ payrollId: Id, paidOn: IsoDate, netFils: z.int() }),
+  /** Health cards, training or who works where changed, for these people. */
+  'people.certificates_changed': z.object({ staffIds: z.array(Id) }),
   'people.advance_paid': z.object({ advanceId: Id, staffId: Id, amountFils: z.int(), paidOn: IsoDate }),
 } satisfies EventDefs

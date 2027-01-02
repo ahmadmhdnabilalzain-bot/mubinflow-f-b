@@ -8,7 +8,16 @@ import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 
 /** The only file other modules may import from inbox. */
 export { deliverOutbox } from './application/delivery.ts'
-export { canMessageGuests, canSendCodes, sendReceiptLink, sendSignInCode } from './application/outbox.ts'
+export {
+  canMessageGuests,
+  canMessageSupplier,
+  canSendCodes,
+  messageStates,
+  sendReceiptLink,
+  sendSignInCode,
+  sendSupplierMessage,
+  sendTrackingLink,
+} from './application/outbox.ts'
 
 export const inboxModule: AppModule = {
   name: 'inbox',

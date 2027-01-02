@@ -9,6 +9,16 @@ import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
 export {
+  type AppOrderInput,
+  type AppOrderPlaced,
+  type DeliveryOrder,
+  deliveryOrders,
+  handOverFood,
+  type OrderProgress,
+  orderProgress,
+  placeAppOrder,
+} from './application/app-orders.ts'
+export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
@@ -29,6 +39,7 @@ export {
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractised, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
+export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'

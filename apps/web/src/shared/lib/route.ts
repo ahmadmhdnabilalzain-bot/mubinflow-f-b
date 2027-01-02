@@ -1,4 +1,4 @@
-import type { Permission } from '@mubinflow/contracts'
+import type { Permission, VenueType } from '@mubinflow/contracts'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 
@@ -28,6 +28,10 @@ export interface PageRoute {
   path: string
   /** About the whole company, so it is worked on in the cloud. A venue's own server says so and hides the menu entry. */
   only?: 'cloud'
+  /** Only for these kinds of venue. In every other branch the page and its menu entry do not exist. */
+  venues?: readonly VenueType[]
+  /** Only for companies with more than one branch. */
+  group?: boolean
   /** Hides the page and its menu entry from people without it. */
   permission?: Permission
   /** Adds an entry to the side menu. The label is a text key such as "identity:people.title". */
@@ -43,4 +47,12 @@ export interface PageRoute {
 }
 
 /** Each page folder has a route.ts that default-exports this. Pages are found automatically. */
+/** Whether a page belongs in the branch somebody is working in. */
+export const fitsVenue = (
+  route: Pick<PageRoute, 'venues' | 'group'>,
+  branch: { venueTypes: readonly VenueType[] },
+  branches: number,
+): boolean =>
+  (!route.venues || route.venues.some((v) => branch.venueTypes.includes(v))) && (!route.group || branches > 1)
+
 export const defineRoute = (route: PageRoute): PageRoute => route
