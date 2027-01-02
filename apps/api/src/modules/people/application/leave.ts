@@ -11,6 +11,7 @@ import { labourRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { annualBalanceMilli, leaveDays, sickUsed } from '../domain/leave.ts'
 import type { StaffRow } from '../infrastructure/mappers.ts'
 import {
@@ -131,6 +132,8 @@ async function insert(ctx: Ctx, staff: StaffRow, input: LeaveInput, status: 'req
         : 366
   if (days > most)
     throw invalid('leave_too_long', 'This is more days than the law gives for this kind of leave')
+  // A doctor's note is nobody's business but that of the person who decides.
+  if (input.fileId) await protectFile(ctx, input.fileId, 'people.approve_leave')
   await ctx.tx
     .insertInto('people.leaveRequest')
     .values({

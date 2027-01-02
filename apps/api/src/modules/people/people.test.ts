@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { saveFile } from '../../platform/files.ts'
 import { noteCreditNote, noteSale, remindExpiringDocuments, remindWages } from './application/reminders.ts'
 
 let t: TestApp
@@ -97,6 +98,52 @@ describe('staff files', () => {
       rival.owner.call(peopleApi.saveStaff, { params: { id }, body: staffInput(rival.branchId) }),
     ).rejects.toThrow()
     expect(await rival.owner.call(peopleApi.listStaff)).toEqual([])
+  })
+
+  it('opens a passport scan or a doctor’s note only for those it concerns', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const upload = () =>
+      t.as(company, (ctx) =>
+        saveFile(ctx, {
+          data: Buffer.from('scan'),
+          mime: 'application/pdf',
+          origin: 'document',
+          isPublic: false,
+        }),
+      )
+    const open = async (client: Client, id: string) =>
+      (
+        await t.app.http.inject({
+          url: `/api/files/${id}`,
+          headers: { authorization: `Bearer ${client.token}` },
+        })
+      ).statusCode
+    const { client: waiter, staffId } = await member(company, 'Sara')
+    const manager = await t.person(company, 'manager')
+    const accountant = await t.person(company, 'accountant')
+
+    const passport = (await upload()).id
+    await company.owner.call(peopleApi.saveDocument, {
+      params: { id: newId() },
+      body: { staffId, kind: 'passport', fileId: passport },
+    })
+    expect(await open(manager, passport)).toBe(200)
+    expect(await open(waiter, passport)).toBe(404)
+
+    const note = (await upload()).id
+    await waiter.call(peopleApi.requestLeave, {
+      body: { kind: 'sick', from: '2027-01-05', to: '2027-01-06', fileId: note },
+    })
+    expect(await open(manager, note)).toBe(200)
+    expect(await open(accountant, note)).toBe(404)
+
+    // Nobody gets at a passport by handing it in as their own note.
+    await expect(
+      waiter.call(peopleApi.requestLeave, {
+        body: { kind: 'sick', from: '2027-02-05', to: '2027-02-06', fileId: passport },
+      }),
+    ).rejects.toMatchObject({ status: 404 })
   })
 
   it('shows a branch manager only their own branch', async () => {

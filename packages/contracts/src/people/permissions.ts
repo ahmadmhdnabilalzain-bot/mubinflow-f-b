@@ -44,6 +44,10 @@ export const peoplePermissions = {
     ar: 'إعداد الرواتب وملف الأجور',
     roles: ['accountant'],
   },
-  'people.approve_payroll': { en: 'Approve payroll', ar: 'اعتماد الرواتب', roles: [] },
+  'people.approve_payroll': {
+    en: 'Approve payroll (needs “Prepare payroll” too)',
+    ar: 'اعتماد الرواتب (مع صلاحية إعداد الرواتب)',
+    roles: [],
+  },
   'people.manage_tasks': { en: 'Set up checklists', ar: 'إعداد قوائم المهام', roles: ['manager'] },
 } satisfies PermissionDefs

@@ -30,7 +30,7 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - Rota, clocking, corrections, leave and checklists work there without internet.
 - Staff files, pay, bank details, documents, holidays and everything about payroll are changed in the cloud (`only: 'cloud'`).
 - `people.pay`, `bank`, `staff_terms`, `payroll`, `payroll_line`, `adjustment`, `advance` and `advance_repayment` are `'up'` with no `branch_id`, so no venue holds them. Never add a column with that name to them.
-- Account and document numbers are sealed.
+- Account and document numbers are sealed. Scans and doctor's notes need a permission to open (`protectFile`) and are not handed to a venue server.
 - Without those figures a venue server shows no labour cost and no Emirati target.
 - A venue only has its own branch's punches. Someone who works in two branches can clock out in either. Hours are worked out in the cloud.
 
@@ -39,6 +39,5 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - Announcements to staff in several languages, training records beyond the food handler document, a rota suggested from expected guests, and importing staff from a spreadsheet are not built.
 - A venue does not see shifts of other branches, so its 48 hour and rest day warnings count its own only.
 - Hours that arrive late do not change the month's sharing of tips and service charge by hours.
-- A document's file can be opened by any signed-in person of the company who has its address.
 - To confirm with a labour adviser: deduction limits, probation, parental and bereavement days (not in `docs/research`), and the 2027 holiday and Ramadan dates (estimates until the company confirms them).
 - National pension rates are settings. The wage file layout should be tried with the company's bank.

@@ -13,6 +13,7 @@ import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { emiratiRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import { listBranches, listNames } from '../../identity/index.ts'
 import { toStaff } from '../infrastructure/mappers.ts'
@@ -248,14 +249,7 @@ export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
     .where('id', '=', id)
     .executeTakeFirst()
   if (before && before.staffId !== staff.id) throw notFound('Document')
-  if (input.fileId) {
-    const file = await ctx.tx
-      .selectFrom('platform.file')
-      .select('id')
-      .where('id', '=', input.fileId)
-      .executeTakeFirst()
-    if (!file) throw notFound('File')
-  }
+  if (input.fileId) await protectFile(ctx, input.fileId, 'people.view_staff')
   const values = {
     kind: input.kind,
     // Left out keeps the number. Empty removes it.
