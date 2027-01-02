@@ -46,6 +46,10 @@ export function purchasingRoutes(implement: Implement): void {
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))
-  implement(api.postBill, (ctx, { body }) => postBill(ctx, body))
+  implement(api.postBill, (ctx, { body }) => {
+    // A manager's PIN stands in for the price, not for the right to enter bills.
+    ctx.require('purchasing.bills')
+    return postBill(ctx, body)
+  })
   implement(api.creditBill, (ctx, { params, body }) => creditBill(ctx, params.id, body))
 }

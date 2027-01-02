@@ -182,21 +182,39 @@ function Approval() {
   const { can } = useSession()
   const settings = useApi(purchasingApi.settings)
   const [value, setValue] = useState<number | null | undefined>(undefined)
+  const [percent, setPercent] = useState<string | undefined>(undefined)
   const save = useAction(purchasingApi.saveSettings, {
     refreshes: [purchasingApi.settings],
     onDone: () => toast('done', t('common:saved')),
   })
   if (!can('purchasing.approve_order') || !settings.data) return null
   const shown = value === undefined ? settings.data.approvalAboveFils : value
+  const saved = settings.data.billAboveOrderPercent
+  const typed = percent ?? (saved === null ? '' : String(saved))
   return (
     <details className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">{t('approval.title')}</summary>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <MoneyField label={t('approval.above')} value={shown} onChange={setValue} />
-        <Button busy={save.isPending} onClick={() => save.mutate({ body: { approvalAboveFils: shown } })}>
+        <TextField
+          label={t('approval.bill_above')}
+          inputMode="numeric"
+          dir="ltr"
+          value={typed}
+          onChange={(e) => setPercent(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        />
+        <Button
+          busy={save.isPending}
+          onClick={() =>
+            save.mutate({
+              body: { approvalAboveFils: shown, billAboveOrderPercent: typed === '' ? null : Number(typed) },
+            })
+          }
+        >
           {t('common:save')}
         </Button>
         <p className="w-full text-sm text-ink-soft">{t('approval.hint')}</p>
+        <p className="w-full text-sm text-ink-soft">{t('approval.bill_hint')}</p>
       </div>
     </details>
   )

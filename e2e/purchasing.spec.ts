@@ -88,6 +88,13 @@ test('an owner sends an order by email and the supplier confirms it', async ({ p
   })
 
   await page.goto('/purchasing/orders')
+  await page.getByText('Manager approval', { exact: true }).click()
+  await page.getByLabel('Bills above the ordered price by more than (%)').fill('5')
+  await page.getByRole('button', { name: 'Save' }).first().click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByText('Manager approval', { exact: true }).click()
+  await expect(page.getByLabel('Bills above the ordered price by more than (%)')).toHaveValue('5')
   // Nothing is connected yet: the person can still open a chat by hand.
   await expect(page.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute(
     'href',

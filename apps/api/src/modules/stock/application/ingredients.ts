@@ -348,7 +348,7 @@ export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<
   const { qty: now } = await usable(ctx, ingredientId, await blockedStock(ctx))
   const was = old?.reorderQty ?? null
   if (input.reorderQty !== null && now < input.reorderQty && (was === null || now >= was)) {
-    await announceLow(ctx, ingredientId, now, input.reorderQty)
+    await announceLow(ctx, [{ ingredientId, now, reorderQty: input.reorderQty }])
   }
   await ctx.audit('stock.level_saved', { entity: 'ingredient', entityId: ingredientId, details: values })
   await ctx.live('stock')

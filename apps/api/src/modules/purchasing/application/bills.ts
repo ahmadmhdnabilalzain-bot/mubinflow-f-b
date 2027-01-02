@@ -6,8 +6,9 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
-import { billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
+import { aboveOrder, billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
 import { useDraft } from './drafts.ts'
+import { buyingSettings } from './orders.ts'
 import { receive } from './receipts.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
@@ -53,7 +54,10 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
             .selectFrom('purchasing.receiptLine as l')
             .innerJoin('purchasing.receipt as r', 'r.id', 'l.receiptId')
             .leftJoin('purchasing.billLine as b', 'b.receiptLineId', 'l.id')
+            .leftJoin('purchasing.orderLine as o', 'o.id', 'l.orderLineId')
             .select([
+              'o.priceFils as orderPriceFils',
+              'o.packQty as orderPackQty',
               'l.id',
               'l.ingredientId',
               'l.packName',
@@ -77,6 +81,18 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     if (!from || from.ingredientId !== line.ingredientId) throw notFound('Delivery line')
     if (from.billed) throw conflict('already_billed', 'These goods are already on a bill')
   }
+
+  // A price well above what was ordered needs somebody who may approve orders, where the company asks for it.
+  const { billAboveOrderPercent } = await buyingSettings(ctx)
+  const dearer =
+    billAboveOrderPercent !== null &&
+    input.lines.some((line) => {
+      const from = line.receiptLineId ? received.get(line.receiptLineId) : undefined
+      if (!from || !line.qty || from.orderPriceFils === null || from.orderPackQty === null) return false
+      const ordered = { priceFils: from.orderPriceFils, packQty: from.orderPackQty }
+      return aboveOrder({ qty: line.qty, netFils: line.netFils }, ordered, billAboveOrderPercent)
+    })
+  if (dearer) await ctx.allow('purchasing.approve_order')
 
   const fileId = input.fileId ?? readFile
   // A scan of a bill shows prices: only people who may see bills can open it. It stays off venue servers once it is in

@@ -108,7 +108,8 @@ it('takes dishes off the menu when the only batch is blocked, and asks to buy mo
   // It is still on the shelf, but nobody can count on it.
   expect(await shelf()).toMatchObject({ onHandQty: 4 * KILO, blockedQty: 4 * KILO, low: true, toFix: false })
   expect(await soldOut()).toBe(true)
-  // The morning list has it.
+  expect(await warnings('stock.low')).toHaveLength(1)
+  // The morning list has it too.
   const now = t.clock.now().toISOString()
   t.clock.set('2027-01-02T05:30:00Z')
   await t.app.worker.runDueSchedules()

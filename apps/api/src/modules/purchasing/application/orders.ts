@@ -1,5 +1,6 @@
 import {
   BuyingSettings,
+  type BuyingSettingsChange,
   type OrderInput,
   type OrderSuggestion,
   type PurchaseOrder,
@@ -15,11 +16,21 @@ import { getSupplier, listSuppliers } from './suppliers.ts'
 
 const SETTINGS_KEY = 'purchasing.settings'
 export const buyingSettings = (ctx: Ctx) =>
-  ctx.setting(SETTINGS_KEY, BuyingSettings, { approvalAboveFils: null })
-export async function saveBuyingSettings(ctx: Ctx, input: z.output<typeof BuyingSettings>) {
-  await ctx.saveSetting(SETTINGS_KEY, input, null)
-  await ctx.audit('purchasing.settings_saved', { details: input })
-  return input
+  ctx.setting(SETTINGS_KEY, BuyingSettings, { approvalAboveFils: null, billAboveOrderPercent: null })
+export async function saveBuyingSettings(ctx: Ctx, change: z.output<typeof BuyingSettingsChange>) {
+  await ctx.lock('purchasing.settings')
+  const before = await buyingSettings(ctx)
+  const next = {
+    approvalAboveFils:
+      change.approvalAboveFils === undefined ? before.approvalAboveFils : change.approvalAboveFils,
+    billAboveOrderPercent:
+      change.billAboveOrderPercent === undefined
+        ? before.billAboveOrderPercent
+        : change.billAboveOrderPercent,
+  }
+  await ctx.saveSetting(SETTINGS_KEY, next, null)
+  await ctx.audit('purchasing.settings_saved', { details: next })
+  return next
 }
 
 export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]> {

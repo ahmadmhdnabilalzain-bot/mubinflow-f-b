@@ -1,5 +1,5 @@
 import type { MovementKind } from '@mubinflow/contracts'
-import { businessDay, costOf, type UnitCostMicro } from '@mubinflow/core'
+import { businessDay, costOf, readableQty, type UnitCostMicro } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
@@ -200,7 +200,11 @@ export async function alertCrossings(
   blocked: ReadonlySet<string>,
 ): Promise<void> {
   let book: LoadedBook | undefined
+  const fallen: Fallen[] = []
+  // A joined ingredient is emptied into its keeper. That is not running low.
+  const joined = await mergedInto(ctx)
   for (const [ingredientId, was] of before) {
+    if (joined.has(ingredientId)) continue
     const { qty: now } = await usable(ctx, ingredientId, blocked)
     const level = await ctx.tx
       .selectFrom('stock.branchIngredient')
@@ -211,7 +215,7 @@ export async function alertCrossings(
     const reorderQty = level?.reorderQty ?? null
     const crossed = crossings(was, now, reorderQty)
     if (!crossed.low && !crossed.depleted && !crossed.replenished) continue
-    if (crossed.low) await announceLow(ctx, ingredientId, now, reorderQty ?? 0)
+    if (crossed.low) fallen.push({ ingredientId, now, reorderQty: reorderQty ?? 0 })
     if (crossed.depleted || crossed.replenished) {
       book ??= await loadBook(ctx)
       const dishes = await dishesWith(ctx, book, ingredientId, blocked)
@@ -222,14 +226,65 @@ export async function alertCrossings(
       }
     }
   }
+  await announceLow(ctx, fallen)
 }
 
-/** Other modules hear of it at once. People get one message for the whole branch in the morning (`alertLow`). */
-export async function announceLow(ctx: Ctx, ingredientId: string, now: number, reorderQty: number) {
-  const ingredient = await ctx.tx
+export interface Fallen {
+  ingredientId: string
+  now: number
+  reorderQty: number
+}
+
+/**
+ * Tells at once that ingredients fell under their level: one message, also when one sale took several under. The morning
+ * list (`alertLow`) repeats everything still to order.
+ */
+export async function announceLow(ctx: Ctx, fallen: readonly Fallen[]) {
+  if (fallen.length === 0) return
+  const rows = await ctx.tx
     .selectFrom('stock.ingredient')
-    .select('name')
-    .where('id', '=', ingredientId)
-    .executeTakeFirstOrThrow()
-  await ctx.emit('stock.low', { ingredientId, name: ingredient.name, onHandQty: now, reorderQty })
+    .select(['id', 'name', 'nameAr', 'baseUnit'])
+    .where(
+      'id',
+      'in',
+      fallen.map((f) => f.ingredientId),
+    )
+    .execute()
+  const text = (qty: number, baseUnit: string) => {
+    const { value, unit } = readableQty(qty, baseUnit as 'g' | 'ml' | 'pc')
+    return `${Math.round(value * 1_000) / 1_000} ${unit === 'pc' ? '×' : unit}`
+  }
+  const items = []
+  for (const f of fallen) {
+    const row = rows.find((r) => r.id === f.ingredientId)
+    if (!row) continue
+    await ctx.emit('stock.low', {
+      ingredientId: f.ingredientId,
+      name: row.name,
+      onHandQty: f.now,
+      reorderQty: f.reorderQty,
+    })
+    items.push({
+      ...f,
+      name: row.name,
+      nameAr: row.nameAr ?? row.name,
+      onHand: text(f.now, row.baseUnit),
+      level: text(f.reorderQty, row.baseUnit),
+    })
+  }
+  const [first] = items
+  if (!first) return
+  const one = items.length === 1
+  await ctx.notify({
+    kind: one ? 'stock.low' : 'stock.low_several',
+    severity: 'warning',
+    params: one
+      ? { name: first.name, nameAr: first.nameAr, onHand: first.onHand, level: first.level }
+      : {
+          names: items.map((i) => `${i.name} (${i.onHand})`).join(', '),
+          namesAr: items.map((i) => `${i.nameAr} (${i.onHand})`).join('، '),
+        },
+    link: one ? `/stock?item=${first.ingredientId}` : '/stock?show=low',
+    permission: 'stock.manage',
+  })
 }

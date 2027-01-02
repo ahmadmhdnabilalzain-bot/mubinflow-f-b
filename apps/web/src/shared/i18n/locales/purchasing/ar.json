@@ -39,7 +39,7 @@
   "order_status.partly_received": "استُلم جزئياً",
   "order_status.received": "مستلم",
   "order_status.cancelled": "ملغى",
-  "approval.title": "اعتماد الطلبات الكبيرة",
+  "approval.title": "موافقة المدير",
   "approval.above": "الطلبات التي تتجاوز هذا المبلغ تحتاج مديراً",
   "approval.hint": "اتركه فارغاً إذا لم تكن الطلبات بحاجة إلى اعتماد.",
   "message.greeting": "مرحباً {supplier}،",
@@ -292,5 +292,7 @@
   "errors.draft_not_ready": "لم تُقرأ هذه الفاتورة أو تم حذفها.",
   "orders.why.only": "المورد الوحيد الذي لديه سعر له",
   "orders.why.cheapest": "الأرخص بين {count} موردين. يطلب {next} أكثر بنسبة {percent}%.",
-  "orders.why.same": "السعر نفسه لدى {count} موردين"
+  "orders.why.same": "السعر نفسه لدى {count} موردين",
+  "approval.bill_above": "فواتير تزيد على سعر الطلب بأكثر من (%)",
+  "approval.bill_hint": "اتركه فارغاً للاكتفاء بعرض الفرق في الفاتورة."
 }

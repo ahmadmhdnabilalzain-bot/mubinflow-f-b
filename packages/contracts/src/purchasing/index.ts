@@ -459,6 +459,16 @@ export type CreditInput = z.input<typeof CreditInput>
 export const BuyingSettings = z.object({
   /** Orders above this need approval. Null means never. */
   approvalAboveFils: Money.nullable(),
+  /**
+   * A bill that asks more than this many percent above the ordered price needs a manager before it is saved. Null means
+   * the difference is only shown.
+   */
+  billAboveOrderPercent: z.int().min(0).max(1_000).nullable().default(null),
+})
+/** Only what is given changes. */
+export const BuyingSettingsChange = z.object({
+  approvalAboveFils: Money.nullable().optional(),
+  billAboveOrderPercent: z.int().min(0).max(1_000).nullable().optional(),
 })
 
 export const SupplierImportRow = SupplierInput.pick({
@@ -694,7 +704,7 @@ export const purchasingApi = {
     summary: 'Change buying rules',
     access: 'purchasing.approve_order',
     only: 'cloud',
-    body: BuyingSettings,
+    body: BuyingSettingsChange,
     response: BuyingSettings,
   }),
 
@@ -739,6 +749,8 @@ export const purchasingApi = {
     summary: 'Enter a supplier bill',
     access: 'purchasing.bills',
     scope: 'branch',
+    // A price above the order can need a manager's PIN.
+    approval: true,
     body: BillInput,
     response: z.object({ id: Id }),
   }),
