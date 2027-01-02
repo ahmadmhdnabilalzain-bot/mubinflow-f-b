@@ -43,6 +43,7 @@ const ALSO: Record<VenueType, Partial<Record<Device, Need>>> = {
   hotel_outlet: { server: 'needed', kitchen_screen: 'useful', kitchen_printer: 'useful' },
   beach_club: { server: 'needed', kitchen_printer: 'useful' },
   canteen: { scanner: 'useful', scale: 'useful', customer_screen: 'useful' },
+  store: { scanner: 'useful', scale: 'useful' },
 }
 
 /** The list for a venue that is of these kinds: needed wins over useful, in the order of DEVICES. */

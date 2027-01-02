@@ -289,5 +289,8 @@
   "problem.name_taken": "somebody here already has this name",
   "problem.pin_taken": "choose another PIN",
   "tills.equipment": "What to buy, and power and internet failures",
-  "charges.inside": "{rate} inside your prices"
+  "charges.inside": "{rate} inside your prices",
+  "menu.no_alcohol": "No drinks with alcohol are included: this branch is not marked as licensed for alcohol.",
+  "menu.no_shisha": "No shisha is included: this branch is not marked as permitted for shisha.",
+  "menu.licence_where": "Change it under Company and branches"
 }

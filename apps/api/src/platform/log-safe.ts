@@ -3,7 +3,7 @@
  * and phone numbers; whoever reads the log of a server must get neither.
  */
 const PRIVATE_AFTER =
-  /(\/(?:receipt|manage|unsubscribe|join|feedback|bill|do-not-call|rate|pickup|t|track|supplier-order|supplier|public\/portal|public\/orders|gift-cards\/[^/?]+\/orders)\/)[^/?]+/g
+  /(\/(?:receipt|manage|unsubscribe|meal-plan|join|feedback|bill|do-not-call|rate|pickup|t|track|supplier-order|supplier|public\/portal|public\/orders|gift-cards\/[^/?]+\/orders)\/)[^/?]+/g
 /** A quotation names its branch first, and the key after it. */
 const QUOTE_KEY = /(\/quote\/[^/?]+\/)[^/?]+/g
 

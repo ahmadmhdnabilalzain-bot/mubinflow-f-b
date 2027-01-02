@@ -1,4 +1,5 @@
 import { type Count, type CountLine, stockApi } from '@mubinflow/contracts'
+import { openBottleQty } from '@mubinflow/core'
 import { ArrowDown, ArrowUp, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -21,6 +22,7 @@ import {
   QueryView,
   SelectField,
   Table,
+  TextField,
   useErrorText,
 } from '@/shared/ui'
 
@@ -357,7 +359,20 @@ function Shelf({ line, onEntered }: { line: CountLine; onEntered: (qty: number |
   const name = useLocalName()
   const format = useFormat()
   const units = useUnits()
+  const t = useT('stock')
   const [value, setValue] = useState(line.countedQty)
+  const [weighed, setWeighed] = useState('')
+  const { bottleQty, bottleFullG: fullG, bottleTareG: tareG } = line
+  // What is on the scale is added to the full bottles already entered.
+  const addWeighed =
+    bottleQty && fullG && tareG
+      ? () => {
+          const next = (value ?? 0) + openBottleQty(Number(weighed), { bottleQty, fullG, tareG })
+          setValue(next)
+          setWeighed('')
+          onEntered(next)
+        }
+      : null
   return (
     <li id={boxId(line)} className="grid gap-2 rounded-card border border-line bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
@@ -381,6 +396,20 @@ function Shelf({ line, onEntered }: { line: CountLine; onEntered: (qty: number |
           if (value !== line.countedQty) onEntered(value)
         }}
       />
+      {addWeighed && (
+        <div className="flex items-end gap-2">
+          <TextField
+            label={t('count.weigh', { name: name(line) })}
+            inputMode="numeric"
+            dir="ltr"
+            value={weighed}
+            onChange={(e) => setWeighed(e.target.value.replace(/\D/g, ''))}
+          />
+          <Button size="lg" variant="secondary" disabled={!weighed} onClick={addWeighed}>
+            {t('count.weigh_add')}
+          </Button>
+        </div>
+      )}
     </li>
   )
 }
