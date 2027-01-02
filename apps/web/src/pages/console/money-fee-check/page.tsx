@@ -183,7 +183,7 @@ function Payouts({ report }: { report: FeeCheckReport }) {
     <Card title={t('fee.over_title')}>
       {unknown > 0 && (
         <p className="mb-3 rounded-control bg-warn-soft p-2 text-warn">
-          {t('fee.unknown', { count: unknown })}
+          {t('fee.unknown', { payouts: unknown })}
         </p>
       )}
       {over.length === 0 ? (

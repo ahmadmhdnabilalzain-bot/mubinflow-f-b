@@ -123,7 +123,7 @@ function Missing({ rows }: { rows: LateMoney[] }) {
     <Frame
       to={names.join(', ') || t('fee.card_company')}
       subject={t('fee.late_subject')}
-      body={t('fee.late_body', { amount: format.money(total), count: rows.length })}
+      body={t('fee.late_body', { amount: format.money(total), payments: rows.length })}
     >
       <table className="w-full text-sm">
         <thead>
