@@ -16,6 +16,7 @@ import {
 } from '../application/chargebacks.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { feeCheck, feeRules, removeFeeRule, saveFeeClaim, saveFeeRule } from '../application/fee-check.ts'
 import {
   buyGiftCard,
   giftOrderStatus,
@@ -67,6 +68,20 @@ export function paymentsRoutes(register: Implement): void {
   const ok = { ok: true } as const
 
   implement(api.gateway, (ctx) => gatewaySettings(ctx))
+  implement(api.feeRules, (ctx) => feeRules(ctx))
+  implement(api.saveFeeRule, async (ctx, { params, body }) => {
+    await saveFeeRule(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(api.removeFeeRule, async (ctx, { params }) => {
+    await removeFeeRule(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(api.feeCheck, (ctx) => feeCheck(ctx))
+  implement(api.saveFeeClaim, async (ctx, { params, body }) => {
+    await saveFeeClaim(ctx, params.id, body.state)
+    return { ok: true as const }
+  })
   implement(api.saveGateway, (ctx, { body }) => saveGateway(ctx, body))
   implement(api.checkGateway, (ctx) => checkGateway(ctx))
 

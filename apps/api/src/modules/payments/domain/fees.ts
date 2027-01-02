@@ -1,35 +1,9 @@
+import type { CardArea, CardScheme, FeeRule as Rule } from '@mubinflow/contracts'
 import { applyRate } from '@mubinflow/core'
 
 /** What a payment company was agreed to charge, against what it did charge. Pure rules: no database, no clock. */
 
-export const SCHEMES = [
-  'visa',
-  'mastercard',
-  'amex',
-  'jaywan',
-  'unionpay',
-  'diners',
-  'jcb',
-  'discover',
-  'mada',
-  'other',
-] as const
-export type CardScheme = (typeof SCHEMES)[number]
-/** domestic: a card issued in the UAE. */
-export type CardArea = 'domestic' | 'international'
-
-export interface FeeRule {
-  method: 'card' | 'online'
-  /** Empty: every company. */
-  provider: string
-  /** Null: every card. */
-  scheme: CardScheme | null
-  area: CardArea | null
-  rateBp: number
-  fixedFils: number
-  /** Days after the sale by which the money is due in the bank. */
-  payoutDays: number
-}
+export type FeeRule = Omit<Rule, 'id'>
 
 export interface MoneyIn {
   id: string
@@ -60,6 +34,12 @@ export function ruleFor(rules: readonly FeeRule[], payment: MoneyIn): FeeRule | 
   return fitting.sort((a, b) => weight(b) - weight(a))[0] ?? null
 }
 
+/** The agreed fee of one payment, without VAT. Null: nothing agreed covers it. */
+export function agreedFee(rules: readonly FeeRule[], payment: MoneyIn): number | null {
+  const rule = ruleFor(rules, payment)
+  return rule ? applyRate(payment.amountFils, rule.rateBp) + rule.fixedFils : null
+}
+
 export interface FeeCheck {
   /** Without VAT. Only of the payments a rule covers. */
   expectedFeeFils: number
@@ -78,9 +58,9 @@ export function checkPayout(
   let expectedFeeFils = 0
   let notCovered = 0
   for (const payment of payments) {
-    const rule = ruleFor(rules, payment)
-    if (!rule) notCovered++
-    else expectedFeeFils += applyRate(payment.amountFils, rule.rateBp) + rule.fixedFils
+    const fee = agreedFee(rules, payment)
+    if (fee === null) notCovered++
+    else expectedFeeFils += fee
   }
   // A fils of rounding on each payment is not worth a letter.
   const excess = charged.feeFils - expectedFeeFils

@@ -258,5 +258,7 @@
   "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
   "private-events.first": "Add your next inquiry.",
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
-  "settings/connections.first": "Open the first one that needs attention."
+  "settings/connections.first": "Open the first one that needs attention.",
+  "money/fee-check.body": "Write down the fee each company agreed to. Payouts that kept more and money that has not arrived are listed, with a letter ready to send.",
+  "money/fee-check.first": "Add the fee from your agreement."
 }

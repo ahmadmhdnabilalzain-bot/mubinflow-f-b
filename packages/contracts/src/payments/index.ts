@@ -730,6 +730,94 @@ export const ChargebackInput = z.object({
 })
 export type ChargebackInput = z.input<typeof ChargebackInput>
 
+export const CardScheme = z.enum([
+  'visa',
+  'mastercard',
+  'amex',
+  'jaywan',
+  'unionpay',
+  'diners',
+  'jcb',
+  'discover',
+  'mada',
+  'other',
+])
+export type CardScheme = z.infer<typeof CardScheme>
+/** domestic: a card issued in the UAE. */
+export const CardArea = z.enum(['domestic', 'international'])
+export type CardArea = z.infer<typeof CardArea>
+
+/** What a company agreed to charge, and by when the money is due in the bank. The most precise rule counts. */
+export const FeeRule = z.object({
+  id: Id,
+  method: z.enum(['card', 'online']),
+  /** Empty: every company. Online: its short name. Card: the name payouts are recorded under. */
+  provider: z.string().trim().max(80),
+  scheme: CardScheme.nullable(),
+  area: CardArea.nullable(),
+  /** 250 is 2.5%. Without VAT. */
+  rateBp: z.int().min(0).max(2000),
+  fixedFils: z.int().min(0).max(10_000),
+  payoutDays: z.int().min(0).max(60),
+})
+export type FeeRule = z.infer<typeof FeeRule>
+
+export const FeeClaimState = z.enum(['claimed', 'recovered', 'accepted'])
+export type FeeClaimState = z.infer<typeof FeeClaimState>
+
+export const CheckedPayout = z.object({
+  id: Id,
+  provider: z.string(),
+  method: z.enum(['card', 'online']),
+  date: IsoDate,
+  grossFils: z.int(),
+  /** Fee without VAT, as the company kept it. */
+  feeFils: z.int(),
+  feeVatFils: z.int(),
+  /** Without VAT, of the payments an agreed fee covers. */
+  expectedFeeFils: z.int(),
+  /** Payments no agreed fee covers: then nothing can be claimed for this payout. */
+  notCovered: z.int(),
+  /** Taken above the agreement, VAT included. */
+  overFils: z.int(),
+  state: FeeClaimState.nullable(),
+  /** The payments behind a claim. Empty unless something was kept above the agreement. */
+  lines: z.array(
+    z.object({
+      takenAt: IsoDateTime,
+      reference: z.string().nullable(),
+      invoiceNumber: z.string().nullable(),
+      scheme: CardScheme.nullable(),
+      amountFils: z.int(),
+      agreedFeeFils: z.int(),
+    }),
+  ),
+})
+export type CheckedPayout = z.infer<typeof CheckedPayout>
+
+/** Money that should be in the bank by now and is in no payout. */
+export const LateMoney = z.object({
+  id: Id,
+  takenAt: IsoDateTime,
+  businessDay: IsoDate,
+  dueOn: IsoDate,
+  method: z.enum(['card', 'online']),
+  provider: z.string(),
+  /** What finds it at the company: its reference or slip number. */
+  reference: z.string().nullable(),
+  invoiceNumber: z.string().nullable(),
+  amountFils: z.int(),
+})
+export type LateMoney = z.infer<typeof LateMoney>
+
+export const FeeCheckReport = z.object({
+  payouts: z.array(CheckedPayout),
+  late: z.array(LateMoney),
+  /** The companies money has come from, to choose among when writing down a fee. */
+  providers: z.array(z.string()),
+})
+export type FeeCheckReport = z.infer<typeof FeeCheckReport>
+
 export const Payout = z.object({
   id: Id,
   provider: z.string(),
@@ -1436,6 +1524,54 @@ export const paymentsApi = {
     only: 'cloud',
     params: IdParams,
     body: PayoutInput,
+    response: Ok,
+  }),
+  feeRules: endpoint({
+    method: 'GET',
+    path: '/payments/fee-rules',
+    summary: 'The fees agreed with payment companies',
+    access: 'payments.settle',
+    wholeCompany: true,
+    response: z.array(FeeRule),
+  }),
+  saveFeeRule: endpoint({
+    method: 'PUT',
+    path: '/payments/fee-rules/:id',
+    summary: 'Write down an agreed fee',
+    access: 'payments.settle',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: FeeRule.omit({ id: true }),
+    response: Ok,
+  }),
+  removeFeeRule: endpoint({
+    method: 'DELETE',
+    path: '/payments/fee-rules/:id',
+    summary: 'Remove an agreed fee',
+    access: 'payments.settle',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    response: Ok,
+  }),
+  feeCheck: endpoint({
+    method: 'GET',
+    path: '/payments/fee-check',
+    summary: 'Payouts against the agreed fees, and money that has not arrived',
+    access: 'payments.settle',
+    wholeCompany: true,
+    response: FeeCheckReport,
+  }),
+  saveFeeClaim: endpoint({
+    method: 'PUT',
+    path: '/payments/fee-check/:id',
+    summary: 'Record what became of a payout that kept too much',
+    access: 'payments.settle',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ state: FeeClaimState }),
     response: Ok,
   }),
 }
