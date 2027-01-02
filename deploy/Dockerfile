@@ -31,6 +31,8 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 # The words on receipts and tickets: printed paper says what the screens say.
 COPY apps/web/src/shared/i18n/locales ./apps/web/src/shared/i18n/locales
+# The front door for https in a venue (compose service "https-venue").
+COPY deploy/box ./deploy/box
 COPY --from=screens /app/apps/web/dist ./apps/web/dist
 RUN install -d -o node -g node /data
 USER node

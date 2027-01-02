@@ -3658,6 +3658,7 @@ export interface PlatformSyncPeer {
   clockSkewMs: number | null
   version: string | null
   lastError: string | null
+  recoverId: string | null
 }
 
 export interface PlatformSyncReference {
@@ -5037,6 +5038,21 @@ export interface TaxVatReturnItem {
   rowNode: string | null
 }
 
+export interface UpkeepRun {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate'
+  ok: boolean
+  at: string
+  detail: Generated<string>
+  sizeBytes: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DB {
   'catalog.availability': CatalogAvailability
   'catalog.comboChoice': CatalogComboChoice
@@ -5329,4 +5345,5 @@ export interface DB {
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
+  'upkeep.run': UpkeepRun
 }

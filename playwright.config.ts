@@ -21,6 +21,8 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       MF_ADMIN_DATABASE_URL: `postgres://mubinflow:mubinflow@${pg}/${db}`,
       MF_PUBLIC_URL: `http://localhost:${port}`,
       MF_DATA_DIR: `.data/e2e-${port}`,
+      // The cloud of the tests looks after itself, as one installed with deploy/ does.
+      MF_STATUS_DIR: kind === 'cloud' ? `.data/e2e-status-${port}` : '',
       MF_SCRYPT_COST: '1024',
       MF_LOG_LEVEL: 'error',
       NODE_ENV: 'test',
