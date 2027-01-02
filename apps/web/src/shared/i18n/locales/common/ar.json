@@ -122,5 +122,6 @@
   "import.action_many": "استيراد {count} صفاً",
   "import.action_other": "استيراد {count} صف",
   "import.not_in_file": "غير موجود في الملف",
-  "import.unreadable": "تعذرت قراءة هذا الملف."
+  "import.unreadable": "تعذرت قراءة هذا الملف.",
+  "branch_paused": "هذا الفرع متوقف مؤقتاً: لا يمكن البيع. يمكن دفع الفواتير المفتوحة."
 }

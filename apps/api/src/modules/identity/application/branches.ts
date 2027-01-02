@@ -1,6 +1,6 @@
 import type { BodyOf, Branch, BranchInput, Brand, Company, identityApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
-import { notFound } from '../../../platform/errors.ts'
+import { conflict, notFound } from '../../../platform/errors.ts'
 import { toBranch, toBrand, toCompany } from '../infrastructure/mappers.ts'
 
 const columns = (input: BranchInput) => ({
@@ -63,6 +63,13 @@ export async function getBranch(ctx: Ctx, id: string = ctx.branch): Promise<Bran
     .executeTakeFirst()
   if (!row) throw notFound('Branch')
   return toBranch(row)
+}
+
+/** Refuses to sell anything in a branch that is paused or closed. Money already owed can still be taken. */
+export async function assertSelling(ctx: Ctx): Promise<void> {
+  if ((await getBranch(ctx)).status !== 'active') {
+    throw conflict('branch_paused', 'This branch is paused and is not selling')
+  }
 }
 
 export async function listBranches(ctx: Ctx): Promise<Branch[]> {

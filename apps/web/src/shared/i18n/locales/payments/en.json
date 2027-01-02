@@ -369,5 +369,6 @@
   "pay.use_code": "Use this pass",
   "pay.pass_used": "{count} used from the pass",
   "pay.pass_code": "Pass code",
-  "errors.deposit_paid": "The deposit is already paid."
+  "errors.deposit_paid": "The deposit is already paid.",
+  "errors.branch_paused": "This branch is paused and is not selling."
 }

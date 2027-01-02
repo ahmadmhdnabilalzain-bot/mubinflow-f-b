@@ -20,6 +20,7 @@ import {
   returnPortions,
   takePortions,
 } from '../../catalog/index.ts'
+import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
 import { checkServing } from './serving.ts'
@@ -220,6 +221,7 @@ export async function insertLines(
   loggedBy = addedBy,
   fromGuest = false,
 ): Promise<string[]> {
+  await assertSelling(ctx)
   const { count } = await ctx.tx
     .selectFrom('ordering.orderLine')
     .select((eb) => eb.fn.countAll<number>().as('count'))

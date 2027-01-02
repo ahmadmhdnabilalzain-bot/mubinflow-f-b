@@ -2,7 +2,13 @@ import type { AppModule } from '../../platform/module.ts'
 import { identityRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from identity. */
-export { getBranch, getCompany, listBranches, listBrands } from './application/branches.ts'
+export {
+  assertSelling,
+  getBranch,
+  getCompany,
+  listBranches,
+  listBrands,
+} from './application/branches.ts'
 export { recoverFromServer } from './application/recovery.ts'
 export { createCompany } from './application/sign-up.ts'
 export { listNames } from './application/users.ts'

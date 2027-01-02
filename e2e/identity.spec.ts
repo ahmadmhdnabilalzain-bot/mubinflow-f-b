@@ -1,4 +1,4 @@
-import { identityApi } from '@mubinflow/contracts'
+import { identityApi, orderingApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('an owner signs up, adds a waiter and the waiter signs in on a connected till', async ({
@@ -98,6 +98,19 @@ test('a lost password is set again with a recovery code', async ({ page }) => {
   await page.getByLabel('Password').fill('a brand new password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible()
+})
+
+test('a paused branch says so on the till and takes no order', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, identityApi.updateBranch, {
+    params: { id: branchId },
+    body: { name: 'Marina', emirate: 'DXB', venueTypes: ['restaurant'], status: 'paused' },
+  })
+  await page.goto('/pos/till')
+  await expect(page.getByRole('status').filter({ hasText: 'This branch is paused' })).toBeVisible()
+  await expect(
+    api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId }),
+  ).rejects.toThrow('branch_paused')
 })
 
 test('company details are checked and saved', async ({ page }) => {

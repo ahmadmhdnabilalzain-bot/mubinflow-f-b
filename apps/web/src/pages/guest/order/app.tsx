@@ -249,6 +249,7 @@ function Visit({
       )}
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
+      {state.blocked === 'branch_paused' && <Note>{x.t('blocked.branch_paused')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
       {sent && (
         <div role="status" className="rounded-control bg-brand-soft p-3 font-semibold">

@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { codeForSale, issue, listValue } from '../../guests/index.ts'
+import { assertSelling } from '../../identity/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
@@ -28,6 +29,7 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
     await ctx.allow('guests.credit')
     if (!input.uses) throw invalid('uses_needed', 'Say how many times it can be used')
   }
+  await assertSelling(ctx)
   // A transfer is money the till never sees.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
   const shift = input.method === 'cash' ? await requireShift(ctx) : await myShift(ctx)

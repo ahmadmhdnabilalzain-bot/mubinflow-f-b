@@ -214,7 +214,7 @@ export const GuestState = z.object({
   visit: z.enum(['open', 'over']),
   mode: GuestMode,
   /** What still has to happen before this phone can order. */
-  blocked: z.enum(['staff_opens', 'daily_code']).nullable(),
+  blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused']).nullable(),
   callWaiter: z.boolean(),
   canPayOnline: z.boolean(),
   name: z.string().nullable(),

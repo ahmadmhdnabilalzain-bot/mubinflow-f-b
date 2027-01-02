@@ -112,5 +112,6 @@
   "import.action_one": "Import {count} row",
   "import.action_other": "Import {count} rows",
   "import.not_in_file": "Not in the file",
-  "import.unreadable": "This file could not be read."
+  "import.unreadable": "This file could not be read.",
+  "branch_paused": "This branch is paused: nothing new can be sold. Open bills can still be paid."
 }

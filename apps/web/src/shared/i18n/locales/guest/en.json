@@ -210,5 +210,7 @@
   "error.serve_outside_hours": "We cannot sell this right now. Take it off and send again.",
   "error.serve_dry_day": "We cannot sell this right now. Take it off and send again.",
   "error.serve_not_in_delivery": "We cannot sell this right now. Take it off and send again.",
-  "error.mobile_needed": "Enter a mobile number."
+  "error.mobile_needed": "Enter a mobile number.",
+  "blocked.branch_paused": "We are not taking orders at the moment. Please ask our staff.",
+  "error.branch_paused": "We are not taking orders at the moment."
 }

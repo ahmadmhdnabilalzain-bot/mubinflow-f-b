@@ -502,5 +502,6 @@
   "errors.mobile_needed": "Enter a mobile number.",
   "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
   "method.pass": "Prepaid pass",
-  "guest.blocked": "Do not serve: ask a manager"
+  "guest.blocked": "Do not serve: ask a manager",
+  "errors.branch_paused": "This branch is paused and is not selling."
 }

@@ -203,5 +203,7 @@
   "errors.link_expired": "This link no longer works. Ask for a new one.",
   "errors.wrong_recovery": "The email or the recovery code is not right.",
   "errors.wrong_password": "The password is not right.",
-  "errors.person_needed": "Sign in as yourself first."
+  "errors.person_needed": "Sign in as yourself first.",
+  "branch.status_hint": "Paused: no new orders, guest orders or card sales until it is active again.",
+  "errors.branch_paused": "This branch is paused and is not selling."
 }

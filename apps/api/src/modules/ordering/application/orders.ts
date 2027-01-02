@@ -6,7 +6,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
-import { getBranch, listNames } from '../../identity/index.ts'
+import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { giveBack, voidSent } from './lines.ts'
@@ -151,6 +151,7 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
 }
 
 export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderInput>): Promise<string> {
+  await assertSelling(ctx)
   const { order, opened } = await openOrder(ctx, input)
   if (!opened) await touched(ctx, order.id)
   return order.id
