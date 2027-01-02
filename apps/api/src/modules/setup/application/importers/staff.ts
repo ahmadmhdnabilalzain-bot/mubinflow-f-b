@@ -1,6 +1,6 @@
 import { StaffInput, UserInput } from '@mubinflow/contracts'
 import { runsCompanyWork } from '../../../../platform/responsibility.ts'
-import { createUser, listUsers, updateUser } from '../../../identity/index.ts'
+import { assertTellApart, createUser, listUsers, updateUser } from '../../../identity/index.ts'
 import { addPay, listStaff, saveStaff, takeBackImportedStaff } from '../../../people/index.ts'
 import { plain, readDate, readJob, readNumber, readRole, same } from '../../domain/parse.ts'
 import { bad, type Cells, eachRow, type Importer, onceEach, type Written } from './types.ts'
@@ -80,17 +80,16 @@ export const staffImporter: Importer = {
         }
         let userId: string | null = null
         if (role) {
-          const user = await createUser(
-            ctx,
-            UserInput.parse({
-              name,
-              nameAr: plain(cells.nameAr) || null,
-              email: email || null,
-              phone: plain(cells.phone) || null,
-              ...(pin ? { pin } : {}),
-              roles: [{ branchId: ctx.branch, builtinRole: role, roleId: null }],
-            }),
-          )
+          const person = UserInput.parse({
+            name,
+            nameAr: plain(cells.nameAr) || null,
+            email: email || null,
+            phone: plain(cells.phone) || null,
+            ...(pin ? { pin } : {}),
+            roles: [{ branchId: ctx.branch, builtinRole: role, roleId: null }],
+          })
+          await assertTellApart(ctx, person)
+          const user = await createUser(ctx, person)
           userId = user.id
           written.push({ what: 'user', recordId: user.id, name, action: 'created' })
         }

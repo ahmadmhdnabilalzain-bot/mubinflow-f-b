@@ -52,9 +52,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 27 | 13 | 12 | 1 | 1 |
+| Customer requests (PLAN section 2) | 27 | 14 | 12 | 0 | 1 |
 | Authority rules (PLAN section 3) | 73 | 52 | 16 | 2 | 3 |
-| Venue type features (PLAN section 4) | 54 | 38 | 6 | 2 | 8 |
+| Venue type features (PLAN section 4) | 54 | 39 | 6 | 1 | 8 |
 
 ## 7.1 POS and order taking
 

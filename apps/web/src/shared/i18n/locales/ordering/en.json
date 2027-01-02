@@ -683,5 +683,6 @@
   "method.pass": "Prepaid pass",
   "guest.blocked": "Do not serve: ask a manager",
   "errors.branch_paused": "This branch is paused and is not selling.",
-  "bill.company_known": "Known companies"
+  "bill.company_known": "Known companies",
+  "practice.no_money": "Gift cards, deposits, shifts, the cash drawer and real bills are refused until you end practising."
 }

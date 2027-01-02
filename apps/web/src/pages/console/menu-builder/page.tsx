@@ -106,7 +106,9 @@ function Builder({ menu }: { menu: MenuDetail }) {
         </div>
       </header>
       <div className="grid gap-5">
-        {checks.data && <CheckList problems={checks.data} onMenu={() => setSettings(true)} />}
+        {checks.data && (
+          <CheckList problems={checks.data} live={menu.status === 'live'} onMenu={() => setSettings(true)} />
+        )}
         {menu.sections.length === 0 && (
           <EmptyState title={t('sections.empty')} body={t('sections.empty_body')} />
         )}

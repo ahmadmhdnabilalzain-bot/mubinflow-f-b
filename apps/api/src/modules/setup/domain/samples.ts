@@ -132,6 +132,15 @@ const PLATTERS: Section = [
   ],
 ]
 
+const MILK = 'Milk: Full fat milk, Low fat milk, Oat milk 5, Almond milk 5'
+
+/** The questions a guest is asked about a coffee, from the first day. */
+const QUESTIONS: Record<string, { sizes?: string; choice?: string }> = {
+  'Flat white': { sizes: 'Regular 22, Large 26', choice: MILK },
+  'Spanish latte': { sizes: 'Regular 26, Large 30', choice: MILK },
+  'Iced Americano': { sizes: 'Regular 20, Large 24' },
+}
+
 const MENUS: Record<VenueType, Section[]> = {
   restaurant: [STARTERS, MAINS, SWEETS, SOFT, COFFEE],
   cafe: [COFFEE, BAKES, SOFT],
@@ -153,7 +162,10 @@ export function sampleDishes(venue: {
   venueTypes: readonly VenueType[]
   alcoholLicensed: boolean
   shishaLicensed: boolean
-}): { type: VenueType; dishes: (SampleDish & { type: Section[2] })[] } {
+}): {
+  type: VenueType
+  dishes: (SampleDish & { type: Section[2]; sizes?: string; choice?: string })[]
+} {
   const type = venue.venueTypes[0] ?? 'restaurant'
   const dishes = MENUS[type]
     .filter(([, , kind]) => kind !== 'alcohol' || venue.alcoholLicensed)
@@ -168,6 +180,7 @@ export function sampleDishes(venue: {
         allergens,
         containsAlcohol,
         type: kind,
+        ...QUESTIONS[name],
       })),
     )
   return { type, dishes }

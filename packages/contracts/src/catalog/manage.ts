@@ -423,6 +423,8 @@ export const ImportResult = z.object({
       row: z.int(),
       action: z.enum(['create', 'update', 'skip']),
       name: z.string(),
+      /** What the row says the dish costs, as it was read. */
+      priceFils: z.int().optional(),
       problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
     }),
   ),

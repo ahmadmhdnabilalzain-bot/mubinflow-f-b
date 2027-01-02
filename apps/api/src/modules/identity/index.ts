@@ -20,6 +20,7 @@ export { recoverFromServer } from './application/recovery.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
 export {
+  assertTellApart,
   createUser,
   listNames,
   listUsers,
