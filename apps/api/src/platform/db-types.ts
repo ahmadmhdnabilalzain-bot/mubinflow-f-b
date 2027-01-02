@@ -5149,6 +5149,18 @@ export interface PurchasingPayment {
   rowNode: string | null
 }
 
+export interface PurchasingPreference {
+  id: string
+  companyId: string
+  ingredientId: string
+  preferredId: string | null
+  backupId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPrice {
   id: string
   companyId: string
@@ -5357,6 +5369,8 @@ export interface PurchasingSupplierLink {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  lastUsedAt: string | null
+  endedAt: string | null
 }
 
 export interface PurchasingSupplierSubmission {
@@ -6085,6 +6099,16 @@ export interface StockConsigned {
   rowNode: string | null
 }
 
+export interface StockCorrected {
+  id: string
+  companyId: string
+  correctionId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockCount {
   id: string
   companyId: string
@@ -6251,6 +6275,34 @@ export interface StockPrice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface StockPriceCorrection {
+  id: string
+  companyId: string
+  priceId: string
+  creditId: string
+  fils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockPriceNet {
+  id: string | null
+  companyId: string | null
+  ingredientId: string | null
+  date: string | null
+  qty: number | null
+  supplierId: string | null
+  supplierName: string | null
+  source: string | null
+  sourceId: string | null
+  lineKey: string | null
+  receiptId: string | null
+  createdAt: string | null
+  netFils: number | null
 }
 
 export interface StockRecipeApproval {
@@ -7025,6 +7077,7 @@ export interface DB {
   'purchasing.orderLine': PurchasingOrderLine
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
+  'purchasing.preference': PurchasingPreference
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.rebate': PurchasingRebate
@@ -7079,6 +7132,7 @@ export interface DB {
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.consigned': StockConsigned
+  'stock.corrected': StockCorrected
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
@@ -7089,6 +7143,8 @@ export interface DB {
   'stock.pack': StockPack
   'stock.place': StockPlace
   'stock.price': StockPrice
+  'stock.priceCorrection': StockPriceCorrection
+  'stock.priceNet': StockPriceNet
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion

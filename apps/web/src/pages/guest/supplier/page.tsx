@@ -25,9 +25,16 @@ type Order = SupplierPortal['orders'][number]
 export default function SupplierPortalPage() {
   const { token = '' } = useParams()
   const portal = useApi(purchasingApi.portal, { params: { token } })
+  const t = useT('purchasing')
   return (
     <GuestPage>
-      <QueryView query={portal}>{(data) => <Portal token={token} data={data} />}</QueryView>
+      {portal.error && (portal.error as { code?: string }).code === 'link_ended' ? (
+        <p role="status" className="text-center text-lg font-medium">
+          {t('errors.link_ended')}
+        </p>
+      ) : (
+        <QueryView query={portal}>{(data) => <Portal token={token} data={data} />}</QueryView>
+      )}
     </GuestPage>
   )
 }
