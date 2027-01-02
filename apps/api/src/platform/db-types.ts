@@ -486,6 +486,19 @@ export interface CatalogUpsell {
   rowNode: string | null
 }
 
+export interface CatalogWaitingPlace {
+  id: string
+  companyId: string
+  menuId: string
+  itemId: string
+  section: string
+  sectionAr: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsAdSpend {
   id: string
   companyId: string
@@ -8434,6 +8447,7 @@ export interface DB {
   'catalog.stockState': CatalogStockState
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
+  'catalog.waitingPlace': CatalogWaitingPlace
   'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
   'channels.appConnection': ChannelsAppConnection
