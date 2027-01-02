@@ -76,7 +76,9 @@ function toRoute(route: PageRoute): RouteObject {
     </Suspense>
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
-  const planned = featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
+  // Only where somebody is signed in. A guest's page has no session; the server decides what it may do.
+  const signedIn = route.area === 'console' || route.area === 'pos' || route.area === 'print'
+  const planned = signedIn && featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
   const page =
     route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
   return {
