@@ -1206,5 +1206,7 @@
   "kept.order_other": "Order for {name}: {count} lines, not at the kitchen yet",
   "kept.refused": "Not accepted:",
   "kept.put_back": "Put back in the order",
-  "kept.seen": "I have seen it"
+  "kept.seen": "I have seen it",
+  "not_seated": "Not seated after all",
+  "errors.has_order": "Something was ordered at this table already."
 }

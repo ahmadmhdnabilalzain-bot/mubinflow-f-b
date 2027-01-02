@@ -25,7 +25,11 @@ const About = z.object({
 
 /** Events this module announces. Names start with "ordering.". */
 export const orderingEvents = {
-  'ordering.order_opened': About.extend({ covers: z.int().nullable() }),
+  'ordering.order_opened': About.extend({
+    covers: z.int().nullable(),
+    /** Set when the order was opened because the party of this booking sat down. */
+    reservationId: Id.optional(),
+  }),
   /** Lines went to the kitchen or bar. From here they use up stock. */
   'ordering.lines_sent': About.extend({ lines: z.array(SoldItem).min(1) }),
   'ordering.lines_ready': About.extend({ lineIds: z.array(Id) }),

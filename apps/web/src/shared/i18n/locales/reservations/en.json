@@ -607,5 +607,12 @@
   "ahead.add": "Add {name}",
   "ahead.note": "Note for {name}",
   "ahead.at_the_table": "Ask at the table",
-  "allergy_keep": "Ask the guest: may we keep this for next visits? They said yes."
+  "allergy_keep": "Ask the guest: may we keep this for next visits? They said yes.",
+  "action.unseat": "Not seated after all",
+  "other_day.title": "This booking is for another day",
+  "other_day.body": "It is booked for {date}. Seating it now takes a table tonight and puts its deposit on tonight's bill.",
+  "other_day.yes": "Seat them now anyway",
+  "errors.not_today": "This booking is for another day.",
+  "errors.has_order": "Something was ordered at this table already.",
+  "audit.unseat": "Took back a seating"
 }

@@ -1233,5 +1233,7 @@
   "kept.order_other": "طلب {name}: {count} بند لم يصل المطبخ بعد",
   "kept.refused": "لم يُقبل:",
   "kept.put_back": "أعده إلى الطلب",
-  "kept.seen": "اطّلعت عليه"
+  "kept.seen": "اطّلعت عليه",
+  "not_seated": "لم يجلسوا في النهاية",
+  "errors.has_order": "سبق الطلب على هذه الطاولة."
 }

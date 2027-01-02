@@ -106,6 +106,7 @@ export {
   type GiftWatcher,
   onGiveAway,
 } from './application/money-rules.ts'
+export { assertNothingOrdered, closeNotSeated, NOT_SEATED } from './application/not-seated.ts'
 export { openBillIds, openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export {

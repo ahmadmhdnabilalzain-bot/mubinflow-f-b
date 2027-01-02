@@ -2,6 +2,7 @@ import {
   type Allergen,
   devicesApi,
   guestsApi,
+  NOT_SEATED_REASON,
   type Order,
   type OrderLine,
   orderingApi,
@@ -393,20 +394,46 @@ export function OrderScreen({
     ],
   })
 
+  // A free table tapped by mistake, or a party that got up again before ordering.
+  const closeEmpty = useAction(orderingApi.cancelOrder, { onDone: () => navigate('/pos') })
+  const nothingYet =
+    open &&
+    order.tableIds.length > 0 &&
+    basket.lines.length === 0 &&
+    order.lines.every((l) => l.state === 'removed')
+
   const ticket = (
-    <TicketPane
-      amountOf={prices.amountOf}
-      order={order}
-      basket={basket.lines}
-      items={items}
-      allergies={allergies}
-      onEdit={(l) => setSheet({ ...l, isNew: false })}
-      onStep={(l, by) => {
-        if (l.qty + by * 1000 <= 0) basket.remove(l.key)
-        else basket.replace(l.key, { ...l, qty: l.qty + by * 1000 })
-      }}
-      onLine={setLine}
-    />
+    <>
+      {nothingYet && (
+        <Button
+          size="lg"
+          variant="secondary"
+          className="m-2"
+          busy={closeEmpty.isPending}
+          onClick={() =>
+            closeEmpty.mutate(
+              { params: { id: order.id }, body: { reason: NOT_SEATED_REASON, made: false } },
+              { onError: (error) => toast('error', errorText(error)) },
+            )
+          }
+        >
+          {t('not_seated')}
+        </Button>
+      )}
+      <TicketPane
+        amountOf={prices.amountOf}
+        order={order}
+        basket={basket.lines}
+        items={items}
+        allergies={allergies}
+        onEdit={(l) => setSheet({ ...l, isNew: false })}
+        onStep={(l, by) => {
+          if (l.qty + by * 1000 <= 0) basket.remove(l.key)
+          else basket.replace(l.key, { ...l, qty: l.qty + by * 1000 })
+        }}
+        onLine={setLine}
+      />
+    </>
   )
   const sheetItem = sheet && items.get(sheet.menuItemId)
   const select = 'min-h-14 min-w-0 flex-1 rounded-control border border-line bg-surface px-3'

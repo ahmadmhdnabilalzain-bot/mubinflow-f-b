@@ -15,11 +15,19 @@ export async function openForReservation(
   await ctx.lock(`ordering.reservation:${booking.reservationId}`)
   const done = await ctx.tx
     .selectFrom('ordering.guestOrder')
-    .select('id')
+    .select(['id', 'status'])
     .where('reservationId', '=', booking.reservationId)
     .executeTakeFirst()
   // Seated twice: the order is there, and may only not have heard what the booking says now.
-  if (done) return addBookingNotes(ctx, done.id, booking)
+  if (done && done.status !== 'cancelled') return addBookingNotes(ctx, done.id, booking)
+  // One closed because the party was not seated after all lets go of the booking, so that a new one can be opened.
+  if (done) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ reservationId: null })
+      .where('id', '=', done.id)
+      .execute()
+  }
   const seated = await openOrder(
     ctx,
     {

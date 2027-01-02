@@ -721,6 +721,9 @@ export const PracticeStatus = z.object({
 })
 export type PracticeStatus = z.infer<typeof PracticeStatus>
 
+/** The reason on an order closed because its party was not seated after all: the booking goes back to what it was. */
+export const NOT_SEATED_REASON = 'Not seated after all'
+
 export const orderingApi = {
   practice: endpoint({
     method: 'GET',

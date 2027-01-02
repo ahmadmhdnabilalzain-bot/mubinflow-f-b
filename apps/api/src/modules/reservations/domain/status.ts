@@ -10,6 +10,7 @@ const MOVES: Record<StatusAction, Partial<Record<ReservationStatus, ReservationS
   finish: { seated: 'left', arrived: 'left' },
   ready: { waiting: 'ready' },
   restore: { cancelled: 'booked', no_show: 'booked' },
+  unseat: { seated: 'booked', arrived: 'booked' },
 }
 
 export const nextStatus = (from: ReservationStatus, action: StatusAction): ReservationStatus | null =>

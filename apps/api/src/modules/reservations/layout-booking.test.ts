@@ -518,7 +518,10 @@ describe('a number nobody has shown to be theirs', () => {
     expect(await profiles(v)).toEqual([null, null])
     for (const [i, made] of (await v.day()).entries()) {
       const tableIds = [v.table(String(i + 1)).id]
-      await v.owner.call(api.setStatus, { params: { id: made.id }, body: { action: 'seat', tableIds } })
+      await v.owner.call(api.setStatus, {
+        params: { id: made.id },
+        body: { action: 'seat', tableIds, anyway: true },
+      })
     }
     const [typed, fresh] = await profiles(v)
     // Her passes, credit and points are not offered to whoever sits there.

@@ -646,5 +646,12 @@
   "notice.request": "{name} يطلب طاولة. أكّدوا الطلب أو ارفضوه.",
   "ahead.add": "أضف {name}",
   "ahead.note": "ملاحظة على {name}",
-  "ahead.at_the_table": "اطلبه على الطاولة"
+  "ahead.at_the_table": "اطلبه على الطاولة",
+  "action.unseat": "لم يجلسوا في النهاية",
+  "other_day.title": "هذا الحجز ليوم آخر",
+  "other_day.body": "موعده {date}. إجلاسهم الآن يشغل طاولة الليلة ويضع عربونهم على فاتورة الليلة.",
+  "other_day.yes": "أجلِسهم الآن على أي حال",
+  "errors.not_today": "هذا الحجز ليوم آخر.",
+  "errors.has_order": "سبق الطلب على هذه الطاولة.",
+  "audit.unseat": "تراجع عن إجلاس"
 }

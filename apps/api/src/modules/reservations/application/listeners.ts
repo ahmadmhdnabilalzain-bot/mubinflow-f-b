@@ -1,6 +1,8 @@
+import type { Ctx } from '../../../platform/context.ts'
 import { type EventHandler, on, onArrival } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
+import { closeNotSeated, NOT_SEATED } from '../../ordering/index.ts'
 import { undoBookingFee } from '../../payments/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 import { noteAheadPaid, refundAhead } from './ahead.ts'
@@ -9,10 +11,21 @@ import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
 import { WITHOUT_THE_PERSON } from './forgotten.ts'
 import { settleRequest } from './requests.ts'
+import { keepMinimum } from './terms.ts'
 import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
 const SEATED_AFTER_ORDER_MS = 60 * 60_000
+
+/** Nobody of this booking sits at a table: it is still to come, or it was a seating that was taken back. */
+async function notSeated(ctx: Ctx, reservationId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select(['status', 'cancelReason'])
+    .where('id', '=', reservationId)
+    .executeTakeFirst()
+  return row?.status === 'booked' || (row?.status === 'cancelled' && row.cancelReason === NOT_SEATED)
+}
 
 export const listeners: EventHandler[] = [
   on('reservations.cancelled', 'reservations.settle_cancelled', (ctx, e) =>
@@ -55,6 +68,8 @@ export const listeners: EventHandler[] = [
       if (!(await runsThisBranch(branch))) continue
       await undoBookingFee(branch, id)
       await refundAhead(branch, id)
+      // Unseated on the other server: the empty order opened here goes with it.
+      await closeNotSeated(branch, { reservationId: id, orderId: null })
     }
   }),
   onArrival(['reservations.reservation'], 'reservations.settle_arrivals', async (ctx, event) => {
@@ -92,6 +107,11 @@ export const listeners: EventHandler[] = [
   }),
 
   on('ordering.order_opened', 'reservations.table_in_use', async (ctx, event, meta) => {
+    // The party was said not to be seated before its order had been opened: close it now.
+    if (event.reservationId && (await notSeated(ctx, event.reservationId))) {
+      await closeNotSeated(ctx, { reservationId: event.reservationId, orderId: event.orderId })
+      return
+    }
     if (event.tableIds.length === 0) return
     await ctx.tx
       .insertInto('reservations.occupancy')
@@ -194,11 +214,35 @@ export const listeners: EventHandler[] = [
       .set({ closedAt: meta.occurredAt })
       .where('orderId', '=', event.orderId)
       .execute()
+    // Closed from its own screen as never seated: the party goes back to what it was before.
+    const unseated =
+      event.reason === NOT_SEATED && ctx.branchId && (await runsThisBranch(ctx))
+        ? await ctx.tx
+            .selectFrom('reservations.reservation')
+            .select(['id', 'source'])
+            .where('orderId', '=', event.orderId)
+            .where('status', 'in', ['arrived', 'seated'])
+            .execute()
+        : []
     await ctx.tx
       .updateTable('reservations.reservation')
       .set({ orderId: null })
       .where('orderId', '=', event.orderId)
       .execute()
+    for (const { id, source } of unseated) {
+      await ctx.tx
+        .updateTable('reservations.reservation')
+        .set({
+          seatedAt: null,
+          arrivedAt: null,
+          ...(source === 'walk_in'
+            ? { status: 'cancelled', cancelledAt: meta.occurredAt, cancelReason: NOT_SEATED }
+            : { status: 'booked' }),
+        })
+        .where('id', '=', id)
+        .execute()
+      await keepMinimum(ctx, await getRow(ctx, id))
+    }
     await ctx.live('reservations')
   }),
 

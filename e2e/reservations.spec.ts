@@ -379,3 +379,33 @@ for (const lang of ['en', 'ar'] as const) {
     expect((await day(page, branchId, tomorrow())).reservations).toHaveLength(1)
   })
 }
+
+test('another day’s booking is seated only when meant, and can be taken back', async ({ page }) => {
+  const { branchId } = await venue(page)
+  await api(page.request, reservationsApi.book, {
+    body: { date: tomorrow(), time: '20:00', partySize: 2, name: 'Nasser', phone: '0501230020' },
+    branchId,
+  })
+  await page.goto(`/host?date=${tomorrow()}`)
+  const row = page.locator('[data-reservation="Nasser"]')
+  await row.getByRole('button', { name: 'Arrived' }).click()
+  await expect(page.getByRole('dialog')).toContainText('This booking is for another day')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Seat them now anyway' }).click()
+  await expect
+    .poll(async () => (await day(page, branchId, tomorrow())).reservations[0]?.status)
+    .toBe('arrived')
+  await row.getByText('Nasser').click()
+  await page.getByRole('button', { name: 'Not seated after all' }).click()
+  await expect
+    .poll(async () => (await day(page, branchId, tomorrow())).reservations[0]?.status)
+    .toBe('booked')
+})
+
+test('a free table tapped by mistake is given back from the order screen', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos')
+  await page.getByRole('button', { name: /^1\b/ }).click()
+  await page.getByRole('button', { name: 'Not seated after all' }).click()
+  await expect(page).toHaveURL(/\/pos$/)
+})

@@ -7575,13 +7575,13 @@ export interface ReservationsReservation {
   aheadFils: Generated<number>
   aheadRule: NullableJson
   aheadRefund: 'due' | 'done' | null
-  beforeRaise: NullableJson
   occasionDone: Generated<string[]>
-  madeFrom: string | null
-  phoneProven: Generated<boolean>
+  beforeRaise: NullableJson
   confirmBy: string | null
   blind: Generated<boolean>
   declined: Generated<boolean>
+  madeFrom: string | null
+  phoneProven: Generated<boolean>
   allergyConsentAt: string | null
   needs: Generated<string[]>
 }

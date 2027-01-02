@@ -23,6 +23,10 @@ Off until switched on. Under the times, the booking page lists the full ones; a 
 
 In the booking rules the venue writes, per occasion (birthday, anniversary, business, other), what staff get ready, one task a line. Guests are offered the occasions that have tasks; booking one notifies the staff, and the booking on the host screen shows the tasks with ticks. Cake, flowers or a bottle that are paid ahead are menu items under "offered while booking"; music and decoration have no price of their own unless the venue makes a menu item for them.
 
+## Seated by mistake
+
+Seating or receiving a booking of another business day is refused (`not_today`) until staff say they mean it. While nothing was ordered, "Not seated after all" (on the booking, or on the empty order of the table) closes the order and puts the booking back; a walk-in is dropped. Once a dish is on the order it is refused.
+
 ## While the venue's server cannot be reached
 
 Only for a branch with its own server, and only for arrivals in the next 24 hours. When the cloud has not heard from that server for `cutOffMinutes` (10), an online booking is taken as a **request** (`whenCutOff: request`, the default): the table is held, `confirm_by` is `answerMinutes` (15) ahead, nothing is paid or ordered yet and no confirmation is sent. The guest's page says by when, gives the venue's phone and asks again by itself; staff get a notice and confirm or decline on the host screen (the cloud answers, `only: 'cloud'`). Unanswered, it is declined at that time by the cloud's schedule, the guest is told as of a cancellation and the page offers other times and the waiting list. When the line comes back first, the venue's own server confirms every request that still has a table and declines the rest. A venue may choose to confirm as always (`whenCutOff: confirm`); those bookings, and requests staff confirmed during the outage, are marked `blind` on the host screen.
