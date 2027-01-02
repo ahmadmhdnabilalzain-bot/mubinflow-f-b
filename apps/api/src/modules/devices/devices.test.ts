@@ -631,7 +631,13 @@ describe('allergies and the due time on kitchen paper', () => {
     t.clock.set('2027-01-05T12:00:00+04:00')
     const till = await t.person(company, 'waiter', { name: 'Noor' })
     const opened = await till.call(orderingApi.openOrder, {
-      body: { channel: 'phone', customerName: 'Mona', dueAt: '2027-01-05T12:05:00+04:00' },
+      body: {
+        channel: 'phone',
+        customerName: 'Mona',
+        dueAt: '2027-01-05T12:05:00+04:00',
+        handover: 'curbside',
+        car: 'Silver sedan 123',
+      },
     })
     await till.call(orderingApi.updateOrder, {
       params: { id: opened.id },
@@ -644,6 +650,8 @@ describe('allergies and the due time on kitchen paper', () => {
     await t.drainEvents()
     const paper = textOf((await newest(opened.id)) as never)
     expect(paper).toContain('ALLERGY: nuts')
+    expect(paper).toContain('CURBSIDE')
+    expect(paper).toContain('Silver sedan 123')
     expect(paper).toMatch(/Wanted at \/ مطلوب في\u200e?: 5 Jan 2027, 12:05/)
     waiter = await t.person(company, 'waiter', { name: 'Sara' })
   })

@@ -21,7 +21,9 @@ docker compose up -d db backup
 echo "Saving what is there now: $(in_backup bash /usr/local/bin/nightly now)"
 docker compose stop app
 # Into a second database first. The present one goes only when the backup was read completely.
-in_backup psql -qd postgres -c 'drop database if exists mubinflow_restore with (force)' -c 'create database mubinflow_restore'
+# Sorting as the app's own database does (apps/api/src/platform/migrate.ts), also if this server was made without it.
+in_backup psql -qd postgres -c 'drop database if exists mubinflow_restore with (force)' \
+  -c "create database mubinflow_restore template template0 locale_provider icu icu_locale 'en-US'"
 in_backup pg_restore --exit-on-error --no-owner --dbname=mubinflow_restore "/backups/$name"
 if [ "$(in_backup psql -qtAd mubinflow_restore -c "select count(*) from platform.sync_peer where kind = 'cloud' and revoked_at is null")" != 0 ]; then
   in_backup psql -qd postgres -c 'drop database mubinflow_restore with (force)'

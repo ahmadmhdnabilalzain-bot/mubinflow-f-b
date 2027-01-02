@@ -219,6 +219,8 @@ const clockScreen = async (page: Page, browser: Browser, branchId: string, baseU
   await door.goto('/device')
   await door.getByLabel('Pairing code').fill(pairingCode)
   await door.getByRole('button', { name: 'Connect' }).click()
+  // Leaving the page earlier would break off the connecting.
+  await expect(door.getByRole('button', { name: 'Sara' })).toBeVisible()
   await door.goto('/clock')
   return door
 }

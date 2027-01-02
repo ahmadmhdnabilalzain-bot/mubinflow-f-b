@@ -21,8 +21,10 @@ export interface Pace {
   ratePerMinute: number
   /** Share of parties that order from their own phone. */
   phones: number
-  /** From ordering until asking for the bill. */
+  /** From ordering until asking for the bill. Longer than the kitchen takes, or food piles up unserved. */
   eatSeconds: [number, number]
+  /** How long a ticket waits before the kitchen starts it, and then until it is ready. */
+  kitchenSeconds?: [[number, number], [number, number]]
 }
 
 /** What the server said yes to. The database must hold exactly this afterwards. */
@@ -69,6 +71,10 @@ class BranchEvening {
   readonly #bumping = new Set<string>()
   readonly #background = new Set<Promise<unknown>>()
   #open = true
+  #kitchenTimes: NonNullable<Pace['kitchenSeconds']> = [
+    [2, 8],
+    [5, 15],
+  ]
 
   constructor(
     base: string,
@@ -191,9 +197,9 @@ class BranchEvening {
       this.#bumping.add(ticket.id)
       this.#later('bumping', async () => {
         const params = { id: ticket.id }
-        await wait(between(2, 8))
+        await wait(between(...this.#kitchenTimes[0]))
         await seat.caller.call(orderingApi.bumpTicket, { params, body: { from: 'new' } })
-        await wait(between(5, 15))
+        await wait(between(...this.#kitchenTimes[1]))
         await seat.caller.call(orderingApi.bumpTicket, { params, body: { from: 'preparing' } })
       })
     }
@@ -314,6 +320,7 @@ class BranchEvening {
 
   /** Lets parties arrive for as long as the evening lasts, and waits until the last one has gone. */
   async play(pace: Pace): Promise<void> {
+    this.#kitchenTimes = pace.kitchenSeconds ?? this.#kitchenTimes
     const ends = Date.now() + pace.seconds * 1_000
     const parties: Promise<unknown>[] = []
     let number = 0

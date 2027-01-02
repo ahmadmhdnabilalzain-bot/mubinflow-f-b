@@ -3,7 +3,7 @@
  * line to the cloud pulled out, and how long it takes until the cloud has everything afterwards.
  *
  *   pnpm build
- *   node scripts/venue.ts [--screens 30] [--minutes 5] [--day-orders 1500] [--day-minutes 10]
+ *   node scripts/venue.ts [--screens 30] [--minutes 5] [--day-orders 1500] [--day-minutes 25]
  *
  * Empties and uses the databases mubinflow_load_cloud and mubinflow_load_venue.
  */
@@ -28,7 +28,7 @@ const { values } = parseArgs({
     screens: { type: 'string', default: '30' },
     minutes: { type: 'string', default: '5' },
     'day-orders': { type: 'string', default: '1500' },
-    'day-minutes': { type: 'string', default: '10' },
+    'day-minutes': { type: 'string', default: '25' },
     port: { type: 'string', default: process.env.MF_LOAD_PORT ?? '4980' },
   },
 })
@@ -211,7 +211,12 @@ try {
     seconds: minutes * 60,
     ratePerMinute: orders / minutes,
     phones: 0.25,
-    eatSeconds: [4, 8],
+    // A quick kitchen, and everybody stays until the food is there.
+    eatSeconds: [12, 18],
+    kitchenSeconds: [
+      [1, 2],
+      [3, 6],
+    ],
   })
   const dayLength = (Date.now() - dayFrom) / 1_000
   await drain(venue.admin.pool, 600)

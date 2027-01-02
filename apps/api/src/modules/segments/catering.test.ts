@@ -1,4 +1,4 @@
-import { cateringApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import { cateringApi, insightsApi, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { books, giveTrn } from '../../../test/payments-fixture.ts'
@@ -73,6 +73,17 @@ describe('a catering event from inquiry to books', () => {
     const leftover = total - (two.quotes[0]?.depositFils ?? 0) - 333_333
     const done = await pay(eventId, leftover)
     expect(done.invoices.map((i) => i.kind)).toEqual(['deposit', 'progress', 'final'])
+
+    // Paid in three parts, the guests still come once, and no part of the payment is a best seller.
+    await t.drainEvents()
+    const day = '2027-01-01'
+    const days = await co.owner.call(insightsApi.report, {
+      params: { report: 'days' },
+      query: { from: day, to: day },
+    })
+    expect(days.totals[days.columns.findIndex((c) => c.key === 'covers')]).toBe(80)
+    const home = await co.owner.call(insightsApi.home, { query: {} })
+    expect([...home.best.food, ...home.best.drinks]).toEqual([])
     expect(done.invoices.reduce((s, i) => s + i.totalFils, 0)).toBe(total)
     expect(done.paidFils).toBe(total)
 
@@ -142,6 +153,40 @@ describe('a catering event from inquiry to books', () => {
     const credited = await co.owner.call(cateringApi.event, { params: { id: eventId } })
     expect(credited).toMatchObject({ paidFils: 0, writtenOffFils: total })
     await expect(pay(eventId, 100)).rejects.toMatchObject({ code: 'overpayment' })
+  })
+
+  it('counts the guests once, names the buyer’s emirate and keeps Arabic names on the lists', async () => {
+    const eventId = id()
+    await co.owner.call(cateringApi.saveEvent, {
+      params: { id: eventId },
+      body: {
+        title: 'Gala',
+        clientName: 'Al Noor Events LLC',
+        trn: '100000000000033',
+        address: 'Deira',
+        emirate: 'DXB',
+        day: '2027-02-10',
+        guests: 100,
+      },
+    })
+    await co.owner.call(cateringApi.addQuote, {
+      params: { id: eventId },
+      body: {
+        id: id(),
+        guests: 100,
+        lines: [{ id: id(), kind: 'per_head', name: 'Dinner', nameAr: 'عشاء', unitFils: 5_000 }],
+      },
+    })
+    await co.owner.call(cateringApi.accept, { params: { id: eventId }, body: { version: 1 } })
+    await pay(eventId, 100_000)
+    const done = await pay(eventId, 400_000)
+    const documents = await Promise.all(
+      done.invoices.map((i) => co.owner.call(taxApi.getInvoice, { params: { id: i.invoiceId } })),
+    )
+    expect(documents.map((d) => d.invoice.covers)).toEqual([100, null])
+    expect(documents.map((d) => d.invoice.buyer?.emirate)).toEqual(['DXB', 'DXB'])
+    const plan = await co.owner.call(cateringApi.planFromQuote, { params: { id: eventId } })
+    expect(plan.plan).toMatchObject([{ name: 'Dinner', nameAr: 'عشاء' }])
   })
 
   it('asks before holding to a quotation that has expired', async () => {

@@ -1,9 +1,9 @@
-import { type CateringEvent, cateringApi } from '@mubinflow/contracts'
+import { type CateringEvent, cateringApi, EMIRATES, type Emirate } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { Button, Dialog, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Button, Dialog, SelectField, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
 import { CountField, todayDate } from './common.tsx'
 
 /** Notes an inquiry, or changes an event. */
@@ -27,6 +27,7 @@ export function EventForm({
     email: start?.email ?? '',
     trn: start?.trn ?? '',
     address: start?.address ?? '',
+    emirate: start?.emirate ?? '',
     day: start?.day ?? todayDate(),
     startTime: start?.startTime ?? '',
     place: start?.place ?? '',
@@ -41,7 +42,7 @@ export function EventForm({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     save.mutate(
-      { params: { id }, body: { ...v, guests: guests ?? 0 } },
+      { params: { id }, body: { ...v, emirate: v.emirate as Emirate | '', guests: guests ?? 0 } },
       { onSuccess: () => onSaved(id), onError: (e) => toast('error', errorText(e)) },
     )
   }
@@ -68,6 +69,14 @@ export function EventForm({
           {...field('trn')}
         />
         <TextField label={t('catering.address')} {...field('address')} />
+        <SelectField
+          label={t('catering.emirate')}
+          options={[
+            { value: '', label: '—' },
+            ...EMIRATES.map((e) => ({ value: e, label: t(`common:emirate.${e}`) })),
+          ]}
+          {...field('emirate')}
+        />
         <TextArea label={t('catering.note')} {...field('note')} />
         <Button
           type="submit"

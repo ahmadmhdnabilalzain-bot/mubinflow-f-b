@@ -364,9 +364,9 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/me/leave/:id/cancel',
   ],
   'works something out and saves nothing': [
+    'POST /library/photos/match',
     'POST /library/plan',
     'POST /library/prefill',
-    'POST /library/photos/match',
     'POST /library/photos/prepare', // makes a new picture beside the old one
     'POST /stock/costing/preview',
   ],
