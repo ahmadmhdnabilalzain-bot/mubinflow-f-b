@@ -62,6 +62,8 @@
   "grams": "{grams} g",
   "sheet.required": "Choose one",
   "sheet.quantity": "Quantity",
+  "sheet.less_of": "One less {name}",
+  "sheet.more_of": "One more {name}",
   "sheet.less": "One less",
   "sheet.more": "One more",
   "sheet.grams": "Weight in grams",

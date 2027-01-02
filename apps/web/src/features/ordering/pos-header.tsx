@@ -1,5 +1,5 @@
 import { identityApi } from '@mubinflow/contracts'
-import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
+import { Ban, Banknote, ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
@@ -61,6 +61,13 @@ export function PosHeader({
           <NavLink to="/pos/kitchen" className={tab} aria-label={t('nav.kitchen')}>
             <ChefHat className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nav.kitchen')}</span>
+          </NavLink>
+        )}
+        {/* A screen in the kitchen has no side menu, and this is where something runs out. */}
+        {can('catalog.mark_sold_out') && (
+          <NavLink to="/sold-out" className={tab} aria-label={t('catalog:nav.soldOut')}>
+            <Ban className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('catalog:nav.soldOut')}</span>
           </NavLink>
         )}
       </nav>

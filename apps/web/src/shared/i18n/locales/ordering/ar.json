@@ -62,6 +62,8 @@
   "grams": "{grams} غ",
   "sheet.required": "اختيار مطلوب",
   "sheet.quantity": "الكمية",
+  "sheet.less_of": "تقليل {name}",
+  "sheet.more_of": "زيادة {name}",
   "sheet.less": "إنقاص واحد",
   "sheet.more": "زيادة واحد",
   "sheet.grams": "الوزن بالغرام",

@@ -216,6 +216,60 @@ test('a lost answer does not order twice, and a pre-order shows when it is wante
   await expect(page.getByRole('button', { name: /Mona/ })).toContainText('Wanted at')
 })
 
+test('an extra is taken twice, and the kitchen marks a dish sold out from its own screen', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const branchId = company.branchId
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await menuItem(page, 'Margherita').click()
+  await page.getByRole('button', { name: /^Order \(/ }).click()
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /Margherita/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: /^Extra cheese/ }).click()
+  await page.getByRole('button', { name: 'One more Extra cheese' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  const { orders } = await api(page.request, orderingApi.board, { branchId })
+  const detail = await api(page.request, orderingApi.order, { params: { id: orders[0]?.id ?? '' }, branchId })
+  expect(detail.lines[0]?.options.map((o) => [o.name, o.qty])).toContainEqual(['Extra cheese', 2])
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Line screen', kind: 'kitchen' },
+    branchId,
+  })
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Chef',
+      pin: '1357',
+      language: 'en',
+      roles: [{ branchId, builtinRole: 'kitchen', roleId: null }],
+    },
+  })
+  const screen = await (await browser.newContext()).newPage()
+  await screen.goto('/device')
+  await screen.getByLabel('Pairing code').fill(pairingCode)
+  await screen.getByRole('button', { name: 'Connect' }).click()
+  await screen.getByRole('button', { name: 'Chef' }).click()
+  await screen.keyboard.type('1357')
+  await screen.keyboard.press('Enter')
+  await screen.getByRole('link', { name: 'Sold out' }).click()
+  await screen
+    .getByRole('listitem', { name: 'Latte' })
+    .getByRole('button', { name: 'Sold out', exact: true })
+    .click()
+  await expect(
+    screen.getByRole('listitem', { name: 'Latte' }).getByText('Sold out', { exact: true }),
+  ).toBeVisible()
+})
+
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
   await page.setViewportSize(PHONE)

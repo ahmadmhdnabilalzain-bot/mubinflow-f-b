@@ -10,6 +10,10 @@ import { Chip, Stepper } from './choice-chip.tsx'
 
 type Chosen = BasketLine['options']
 
+/** How much of the group is chosen: an extra taken twice counts twice. */
+const taken = (group: SellableGroup, chosen: Chosen) =>
+  chosen.filter((c) => group.options.some((o) => o.id === c.optionId)).reduce((sum, c) => sum + c.qty, 0)
+
 function toggle(group: SellableGroup, chosen: Chosen, optionId: string): Chosen {
   const inGroup = new Set(group.options.map((o) => o.id))
   if (chosen.some((c) => c.optionId === optionId)) {
@@ -17,7 +21,7 @@ function toggle(group: SellableGroup, chosen: Chosen, optionId: string): Chosen 
     return group.min === 1 && group.max === 1 ? chosen : chosen.filter((c) => c.optionId !== optionId)
   }
   const others = group.max === 1 ? chosen.filter((c) => !inGroup.has(c.optionId)) : chosen
-  if (others.filter((c) => inGroup.has(c.optionId)).length >= group.max) return chosen
+  if (taken(group, others) >= group.max) return chosen
   return [...others, { optionId, qty: 1 }]
 }
 
@@ -31,7 +35,7 @@ const defaults = (item: SellableItem): Chosen =>
 
 const complete = (item: SellableItem, chosen: Chosen) =>
   item.groups.every((g) => {
-    const count = chosen.filter((c) => g.options.some((o) => o.id === c.optionId)).length
+    const count = taken(g, chosen)
     return count >= g.min && count <= g.max
   })
 
@@ -56,19 +60,35 @@ function Options({
         )}
       </legend>
       <div className="flex flex-wrap gap-2">
-        {group.options.map((option) => (
-          <Chip
-            key={option.id}
-            on={chosen.some((c) => c.optionId === option.id)}
-            disabled={option.soldOut}
-            onClick={() => onChange(toggle(group, chosen, option.id))}
-          >
-            {localName(option)}
-            {option.priceFils > 0 && (
-              <span className="ms-2 text-sm opacity-80 num">+{format.amount(option.priceFils)}</span>
-            )}
-          </Chip>
-        ))}
+        {group.options.map((option) => {
+          const picked = chosen.find((c) => c.optionId === option.id)
+          // As many as the menu allows of this one, within what the group still has room for.
+          const most = picked ? Math.min(option.maxQty, group.max - taken(group, chosen) + picked.qty) : 0
+          return (
+            <div key={option.id} className="flex items-center gap-2">
+              <Chip
+                on={chosen.some((c) => c.optionId === option.id)}
+                disabled={option.soldOut}
+                onClick={() => onChange(toggle(group, chosen, option.id))}
+              >
+                {localName(option)}
+                {option.priceFils > 0 && (
+                  <span className="ms-2 text-sm opacity-80 num">+{format.amount(option.priceFils)}</span>
+                )}
+              </Chip>
+              {picked && option.maxQty > 1 && (
+                <Stepper
+                  value={picked.qty}
+                  max={most}
+                  onChange={(qty) => onChange(chosen.map((c) => (c === picked ? { ...c, qty } : c)))}
+                  label={localName(option)}
+                  less={t('sheet.less_of', { name: localName(option) })}
+                  more={t('sheet.more_of', { name: localName(option) })}
+                />
+              )}
+            </div>
+          )
+        })}
       </div>
     </fieldset>
   ))
