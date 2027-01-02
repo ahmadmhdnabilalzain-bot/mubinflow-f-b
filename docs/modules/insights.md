@@ -32,6 +32,7 @@
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
 - Lost sales (`/reports/lost`): three things the system sees. A dish off sale, from `insights.outage` (written from `catalog.availability_changed`): what it usually sold in those hours on that weekday over four weeks, at its own net price, leaving out days it was off too. Food cancelled after the kitchen kept it past its time plus 10 minutes (`ordering/application/lost.ts`). Parties who left the waiting list, at the usual spend per table guest. Not seen: a dish that was never marked sold out, a caller told the evening is full, a party that turned away at the door without being written down.
 - Plans (`/reports/plans`, needs `ledger.view`): against the last four full weeks of one branch's books. Opening hours are read from what sold (an hour counts when it sold on a quarter of the trading days). Wages are spread evenly over the selling hours. Earlier hours get a sales figure only from a branch already open then; otherwise only the added wages and the daily sales that pay for them. A new branch is a share of an existing one, with its own rent and set-up cost if typed. Nothing is saved.
+- A branch whose own server has been silent for three minutes is not in the cloud's figures (`/insights/reach`, faults 273 and 276): Home, every report whose period reaches the gap, the profit page and the scheduled report's message say which branch and since when; Home no longer says the whole day is counted; after closing time the cloud says that the day has not come in. A venue's own server shows its one branch by name, with the cloud address for the others.
 
 ## Three things today (E77)
 
@@ -117,3 +118,7 @@ A manager names a prize and the days, on sales without VAT or on portions of cho
 - One figure on the owner's home: sales and ingredients from the books, wages of those clocked in (their day's pay by the hours worked, extra time on top), rent and the rest by the share of the day that has passed, fees by the entered rates. Without anybody clocked in, wages come from the last payroll.
 - Estimates are marked. Break even: the sales whose margin covers the whole day's wages and running costs.
 - The one hint: who could stop at the end of their normal day instead of running into extra time until the usual last hour of sales. Salaried time already paid is never called a saving. Nothing is done by itself.
+
+## Worth a look (E74)
+
+`application/exceptions.ts` reads what the signals already noted: cancellations after the bill, drawers opened without a sale (`payments.drawer_opened`), three or more discounted bills by one person for one guest, and refunds with no guest. Facts with links, never a judgement; right `insights.review_exceptions`; the person’s side is written beside a fact by whoever has the right. Drawer openings are noted from this change on.

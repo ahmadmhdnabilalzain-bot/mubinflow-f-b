@@ -1,6 +1,7 @@
 import { REPORT_KINDS, type ReportKind } from '@mubinflow/contracts'
 import { useNavigate, useParams } from 'react-router'
 import { useLegalEntities } from '@/entities/legal-entity'
+import { MissingBranches } from '@/entities/reach'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
@@ -68,6 +69,8 @@ export function ReportsPage() {
           )}
         />
       </div>
+      {/* Reports with a filter bar say it there, for their own period. */}
+      {(OWN_VIEWS as readonly string[]).includes(current) && current !== 'lost' && <MissingBranches />}
       {current === 'forecast' ? (
         <ForecastView />
       ) : current === 'dishes' ? (

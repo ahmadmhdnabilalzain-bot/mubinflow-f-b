@@ -15,6 +15,10 @@ Staff files, training, rota, attendance, leave, payroll, the bank's wage file, a
 | Payroll: draft, what changed, approve, lock, wage file, payslips, advances, end of service | Team, Payroll |
 | Sales per person and hour, labour cost per day | Team, Performance |
 | Checklists with photos | Team, Checklists |
+| Shift handover: what broke, what ran out, who is unhappy, signed by the next shift | `/my`, Team, Handovers |
+| First shift of a new person: short tasks, signed off | `/my`, Team, First shift |
+| What each person will cost in the next twelve months | Team, Cost ahead |
+| Who worked too much: late nights, short rests, long weeks | Team, Attendance |
 | A person's own shifts, swaps, hours, leave, payslips and papers running out, as a phone app in nine languages | `/my`, `/clock`, payslip |
 
 Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `holidays.ts`.
@@ -41,6 +45,22 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - Health cards and training reach compliance by themselves (`people.certificates_changed`, `certificatesOfBranch`).
 
 - Staff screens (`/my`, `/clock`, the payslip) can be read in nine languages. The choice is kept on the device for each person. Texts are in `shared/i18n/staff/<language>.json`, and what is missing shows in English. A new text on these screens goes into all seven files (`staff.test.ts`).
+
+## Shift handover
+
+Whoever ends a shift writes on `/my`; anyone else who comes in signs "I have read it". Handovers and signatures are only added. Staff see the last three and any unsigned one from the past week; managers see thirty days with who signed (`/team/handover`). Telephone numbers and email addresses are refused; a guest's name cannot be detected, so the form asks for the table number. A manager is alerted when something broke or a guest is unhappy, with no details in the alert.
+
+## First shift
+
+A manager starts it for a new person who has a sign-in. The list is short and depends on the job. Clocking in and, for people who take orders, ordering, sending and paying on the practice till (`practisedSteps` in ordering) tick themselves; the rest the person confirms. A manager other than that person signs when all are done. Only practice shifts started after the first shift was started count.
+
+## Cost ahead
+
+Papers fall in the month they run out (the newest of each kind; an expired one falls now), the flight ticket on the anniversary of the start date from the first full year, and end of service as what the gratuity rule grows by each month, until the last day of somebody leaving. Prices are the company's own (`people.cost_prices`); a cost without a price is listed and left out of the totals. Nothing is guessed about a paper that is not in the file. It needs pay figures, so it is cloud only and for `people.view_pay`.
+
+## Too much
+
+From the clock of the last four weeks, wherever the person worked: days that ended after a late hour, rests shorter than a figure, and the most hours in any seven days. All limits are the venue's own (the research holds no legal shortest rest); the law's three-week limit stays in the rota and attendance warnings. A day with a missing clock-out counts for nothing. Managers are alerted once a fortnight per person. A venue server sees only its own branch's punches.
 
 ## Law on working time and wages
 

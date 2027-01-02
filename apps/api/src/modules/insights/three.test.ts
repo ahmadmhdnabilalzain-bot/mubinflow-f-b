@@ -159,6 +159,10 @@ describe('three things today', () => {
     const cash = before.things.find((x) => x.kind === 'cash_short')
     await co.owner.call(insightsApi.putOffToday, { body: { key: cash?.key ?? '' } })
     expect((await three()).things.map((x) => x.kind)).not.toContain('cash_short')
+    // Only for who said so: nobody can hide a short drawer from somebody else.
+    const manager = await t.person(co, 'manager')
+    const theirs = await manager.call(insightsApi.today, { query: { branchId: co.branchId } })
+    expect(theirs.things.map((x) => x.kind)).toContain('cash_short')
 
     const price = before.things.find((x) => x.kind === 'raise_price')
     await co.owner.call(insightsApi.raisePrice, {

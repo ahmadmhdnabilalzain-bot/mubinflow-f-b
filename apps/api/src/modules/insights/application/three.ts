@@ -19,7 +19,8 @@ import { tonightsProfit } from './tonight.ts'
  * behind them. Every figure is the one its own page shows.
  */
 
-const KEY = 'insights.put_off_today'
+/** Kept for each person: a manager who waves a short drawer away must not hide it from the owner. */
+const keyOf = (ctx: Ctx) => `insights.put_off_today.${ctx.actor.id ?? 'nobody'}`
 const PutOff = z.object({ day: z.string(), keys: z.array(z.string()) })
 
 type Thing = TodayThing
@@ -159,7 +160,7 @@ async function reachOf(ctx: Ctx, branchId: string | undefined): Promise<Reach> {
 
 export async function todayThree(ctx: Ctx, branchId?: string): Promise<TodayThree> {
   const reach = await reachOf(ctx, branchId)
-  const putOff = await ctx.setting(KEY, PutOff, { day: '', keys: [] })
+  const putOff = await ctx.setting(keyOf(ctx), PutOff, { day: '', keys: [] })
   const candidates: Thing[] = []
   // One after the other: they share the transaction.
   for (const find of [prices, overdue, sendHome, soldOut, cashShort]) {
@@ -171,8 +172,8 @@ export async function todayThree(ctx: Ctx, branchId?: string): Promise<TodayThre
 /** "Not today": the thing returns tomorrow if it is still there. */
 export async function putOffToday(ctx: Ctx, key: string): Promise<void> {
   const { day } = await reachOf(ctx, undefined)
-  await ctx.lock(KEY)
-  const before = await ctx.setting(KEY, PutOff, { day: '', keys: [] })
+  await ctx.lock(keyOf(ctx))
+  const before = await ctx.setting(keyOf(ctx), PutOff, { day: '', keys: [] })
   const keys = before.day === day ? before.keys : []
-  await ctx.saveSetting(KEY, { day, keys: [...new Set([...keys, key])] }, null)
+  await ctx.saveSetting(keyOf(ctx), { day, keys: [...new Set([...keys, key])] }, null)
 }

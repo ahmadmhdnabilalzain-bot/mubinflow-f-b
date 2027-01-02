@@ -3,7 +3,7 @@ import { sql } from 'kysely'
 import { withSystem } from '../../../platform/db.ts'
 import type { Services } from '../../../platform/services.ts'
 import { plannedWork, uptimeTarget } from '../../operator/index.ts'
-import { minuteOf, uptimeOf } from '../domain/uptime.ts'
+import { daysOf, minuteOf, uptimeOf } from '../domain/uptime.ts'
 
 const KEEP_DAYS = 92
 const BEAT_MS = 20_000
@@ -44,6 +44,12 @@ export async function uptime(services: Services): Promise<Uptime> {
       (sum, w) => sum + Math.round((w.to.getTime() - w.from.getTime()) / 60_000),
       0,
     )
-    return { ...uptimeOf(first, now, seen, minutes), targetPercent: await uptimeTarget(tx) }
+    const days = daysOf(
+      first,
+      now,
+      beats.rows.map((b) => new Date(b.minute)),
+      planned,
+    )
+    return { ...uptimeOf(first, now, seen, minutes), days, targetPercent: await uptimeTarget(tx) }
   })
 }

@@ -1,6 +1,7 @@
 import { type Figures, ledgerApi, PROFIT_PERIODS, type ProfitNow } from '@mubinflow/contracts'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { MissingBranches } from '@/entities/reach'
 import { useSession } from '@/entities/session'
 import { Behind } from '@/features/ledger/behind'
 import { BranchFilter, useStartBranch } from '@/features/ledger/common'
@@ -27,6 +28,7 @@ export default function ProfitPage() {
   return (
     <>
       <PageHeader title={t('profit.title')} intro={t('profit.intro')} actions={<PrintButton />} />
+      <MissingBranches {...(branchId ? { branchId } : {})} />
       <div className="mb-4 flex flex-wrap items-end gap-3" data-no-print>
         <ChipGroup
           label={t('profit.period')}

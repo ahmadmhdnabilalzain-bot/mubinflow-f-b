@@ -186,6 +186,27 @@ describe('staff with a server in the venue', () => {
     }
   }, 30_000)
 
+  it('hands a shift over without internet, and it is read in the cloud once with its signature', async () => {
+    const { cloud, venue, company } = servers
+    at('2027-01-28T19:00:00Z')
+    await servers.unplug()
+    const local = await signInOwner(venue, company.branchId)
+    const id = newId()
+    await local.call(peopleApi.writeHandover, { body: { id, broke: 'Card machine cable' } })
+    const { token } = await atVenue.call(identityApi.pinLogin, {
+      body: { userId: waiter.userId, pin: '2468' },
+    })
+    const next = new Client(venue.app, { token, branchId: company.branchId })
+    await next.call(peopleApi.signHandover, { params: { id } })
+    servers.cable.plugIn()
+    await servers.settled()
+    const owner = await signInOwner(cloud, company.branchId)
+    await until('the signed handover in the cloud', async () => {
+      const [first] = await owner.call(peopleApi.handoverBook)
+      return first?.id === id && first.signatures.length === 1
+    })
+  }, 30_000)
+
   it('clocks without internet, and hours that arrive after approval are paid in the next month', async () => {
     const { cloud, venue, company } = servers
     await servers.unplug()

@@ -2,6 +2,7 @@ import { type AttentionItem, insightsApi, type OwnerHome } from '@mubinflow/cont
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { MissingBranches, OneBranchHere, useReach } from '@/entities/reach'
 import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -20,7 +21,10 @@ export function Dashboard() {
   const localName = useLocalName()
   const { me, branch } = useSession()
   const everywhere = me.permissions.includes('insights.view')
-  const [branchId, setBranchId] = useState(everywhere && me.branches.length > 1 ? '' : branch.id)
+  const [chosen, setBranchId] = useState(everywhere && me.branches.length > 1 ? '' : branch.id)
+  // A venue's own server has one branch to show, and no other to choose.
+  const here = useReach()?.here
+  const branchId = here ?? chosen
   const query = useApi(insightsApi.home, {
     query: branchId ? { branchId } : {},
     live: ['tax', 'ordering', 'payments', 'notifications'],
@@ -30,7 +34,9 @@ export function Dashboard() {
   return (
     <div className="grid gap-4 lg:max-w-4xl">
       {/* Past a handful, buttons push the day's figures off a phone: a list takes one line. */}
-      {me.branches.length > 6 && everywhere && (
+      <OneBranchHere />
+      <MissingBranches {...(branchId ? { branchId } : {})} />
+      {me.branches.length > 6 && everywhere && !here && (
         <SelectField
           label={t('common:branch')}
           className="sm:max-w-xs"
@@ -42,7 +48,7 @@ export function Dashboard() {
           ]}
         />
       )}
-      {me.branches.length > 1 && me.branches.length <= 6 && everywhere && (
+      {me.branches.length > 1 && me.branches.length <= 6 && everywhere && !here && (
         <ChipGroup
           label={t('common:branch')}
           value={[branchId || 'all']}

@@ -1,6 +1,7 @@
 import type { OwnerHome } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { useReach } from '@/entities/reach'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, TextField } from '@/shared/ui'
@@ -11,6 +12,8 @@ const CARD = 'grid gap-1 rounded-card border border-line bg-surface p-4'
 export function ProfitSoFar({ home }: { home: OwnerHome }) {
   const t = useT('insights')
   const format = useFormat()
+  // Not a whole day while a branch has not sent its sales.
+  const complete = (useReach()?.missing.length ?? 0) === 0
   if (!home.profit) return null
   const before = home.yesterday?.profitFils
   return (
@@ -25,7 +28,7 @@ export function ProfitSoFar({ home }: { home: OwnerHome }) {
       <p className="text-sm text-ink-soft">
         {home.profit.dayShareBp < 10_000
           ? t('home.so_far', { percent: format.percent(home.profit.dayShareBp) })
-          : t('home.whole_day')}
+          : complete && t('home.whole_day')}
         {home.profit.wagesFrom === 'books' && home.profit.staffEstimated && ` ${t('home.staff_estimated')}`}
       </p>
       <Parts profit={home.profit} salesFils={home.profit.salesFils} />

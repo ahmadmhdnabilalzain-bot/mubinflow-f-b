@@ -9,6 +9,7 @@ import { changeReviews, noteChange, removeChange } from '../application/changes.
 import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
+import { addSide, exceptions } from '../application/exceptions.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
@@ -16,6 +17,7 @@ import { lostSales } from '../application/lost.ts'
 import { neighbourPrices, noteNeighbour, removeNeighbour } from '../application/neighbours.ts'
 import { plan } from '../application/plan.ts'
 import { prep } from '../application/prep.ts'
+import { reach } from '../application/reach.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
@@ -89,6 +91,7 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
   implement(insightsApi.plan, (ctx, { query }) => plan(ctx, query))
   implement(insightsApi.lost, (ctx, { query }) => lostSales(ctx, query))
+  implement(insightsApi.reach, (ctx) => reach(ctx))
   implement(insightsApi.branchCauses, (ctx) => branchCauses(ctx))
   implement(insightsApi.suggestedActions, (ctx) => suggestedActions(ctx))
   implement(insightsApi.raisePrice, async (ctx, { body }) => {
@@ -129,6 +132,11 @@ export function insightsRoutes(implement: Implement): void {
     return { ok: true as const }
   })
   implement(insightsApi.myContests, (ctx) => myContests(ctx))
+  implement(insightsApi.exceptions, (ctx, { query }) => exceptions(ctx, query.days))
+  implement(insightsApi.addSide, async (ctx, { body }) => {
+    await addSide(ctx, body.about, body.ref, body.said)
+    return { ok: true as const }
+  })
   implement(insightsApi.ask, (ctx, { query }) => ask(ctx, query.q))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)

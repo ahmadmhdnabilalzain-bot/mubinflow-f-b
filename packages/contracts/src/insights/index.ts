@@ -808,6 +808,18 @@ export const VenuePlan = z.object({
 })
 export type VenuePlan = z.infer<typeof VenuePlan>
 
+export const Reach = z.object({
+  /** On a venue's own server, the one branch it holds. Null in the cloud. */
+  here: Id.nullable(),
+  /** There: where the other branches are seen. */
+  cloudUrl: z.string().nullable(),
+  /** In the cloud: branches whose server has not been heard, and since when. Their newest sales are not counted. */
+  missing: z.array(
+    z.object({ branchId: Id, name: z.string(), nameAr: z.string().nullable(), since: IsoDateTime }),
+  ),
+})
+export type Reach = z.infer<typeof Reach>
+
 const Choice = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
 
 export const WhatIfResult = z.object({
@@ -988,7 +1000,57 @@ export const MyContest = z.object({
 })
 export type MyContest = z.infer<typeof MyContest>
 
+export const EXCEPTION_KINDS = [
+  'void_after_bill',
+  'drawer_no_sale',
+  'repeat_discount',
+  'refund_no_guest',
+] as const
+export const ExceptionKind = z.enum(EXCEPTION_KINDS)
+export type ExceptionKind = z.infer<typeof ExceptionKind>
+
+/** One fact worth a look, as it stands in the records. Never a judgement. */
+export const Exception = z.object({
+  kind: ExceptionKind,
+  ref: z.string(),
+  at: IsoDateTime,
+  byName: z.string().nullable(),
+  /** The dish or the document it is about. */
+  subject: z.string().nullable(),
+  guestName: z.string().nullable(),
+  valueFils: z.int().nullable(),
+  count: z.int(),
+  reason: z.string().nullable(),
+  from: IsoDate,
+  to: IsoDate,
+  /** What the person concerned had to say. */
+  sides: z.array(z.object({ said: z.string(), writtenBy: z.string(), at: IsoDateTime })),
+})
+export type Exception = z.infer<typeof Exception>
+
 export const insightsApi = {
+  exceptions: endpoint({
+    method: 'GET',
+    path: '/insights/exceptions',
+    summary: 'What is worth a look in this branch',
+    access: 'insights.review_exceptions',
+    scope: 'branch',
+    query: z.object({ days: z.coerce.number().int().min(1).max(90).default(14) }),
+    response: z.array(Exception),
+  }),
+  addSide: endpoint({
+    method: 'POST',
+    path: '/insights/exceptions/side',
+    summary: 'Write the side of the person concerned beside a fact',
+    access: 'insights.review_exceptions',
+    scope: 'branch',
+    body: z.object({
+      about: ExceptionKind,
+      ref: z.string().min(1).max(200),
+      said: z.string().trim().min(3).max(500),
+    }),
+    response: Ok,
+  }),
   contests: endpoint({
     method: 'GET',
     path: '/insights/contests',
@@ -1314,6 +1376,13 @@ export const insightsApi = {
     access: 'ledger.view',
     query: VenuePlanQuery,
     response: VenuePlan,
+  }),
+  reach: endpoint({
+    method: 'GET',
+    path: '/insights/reach',
+    summary: 'Which branches the figures here cover, and which have not been heard from',
+    access: 'insights.view',
+    response: Reach,
   }),
   branchCauses: endpoint({
     method: 'GET',

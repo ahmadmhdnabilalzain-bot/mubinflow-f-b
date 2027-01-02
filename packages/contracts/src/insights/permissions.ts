@@ -32,4 +32,11 @@ export const insightsPermissions = {
     ar: 'تدوين التغييرات وتجربة الأسعار وتسجيل فعاليات المدينة',
     roles: ['manager'],
   },
+  'insights.review_exceptions': {
+    en: 'See what is worth a look: cancellations after the bill, drawer openings, repeated discounts',
+    ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد الفاتورة وفتح الدرج والخصومات المتكررة',
+    roles: ['manager'],
+  },
+    roles: ['manager'],
+  },
 } satisfies PermissionDefs

@@ -50,18 +50,23 @@ cash rounding of a bill stayed on the books for ever after a refund that left a 
 
 ## Proof
 
-Last full run, on the merge of stage-5 `a4ce3ac4` (2 January 2027):
+On `ea245913` (2 January 2027, merged with stage-5 `b3e7fd11`):
 
 ```
-npx vitest run   Test Files 2 failed | 484 passed (486), Tests 2 failed | 3703 passed | 1 skipped
-pnpm build       ok
-pnpm e2e         416 passed
+pnpm typecheck, db:types, fix   ok
+npx vitest run                  Test Files 535 passed, Tests 3941 passed | 1 skipped
+pnpm build                      ok
+pnpm e2e                        501 passed, 3 failed
+bash deploy/test.sh             All good (24 ok)
 ```
 
-The two failures were the ledger's month-end accruals on stage-5 at that time. Stage-5 `8955f914` passes them. After
-merging `8955f914`: typecheck clean, `db:types` without a change, build ok, and the two tests with all payment, device,
-bridge and screen tests: 97 files, 813 passed, 1 skipped. The whole suite and the browser tests were not run again on
-that last merge. `deploy/test.sh` last passed on `76589254` ("All good", 24 ok), before the kiosk and tip work.
+The three browser failures also happen on stage-5 without the later commits of this branch. Receipt labels and the
+allergy journey pass on stage-5 `3e304101`. "The guest page stays light" still fails there (95,116 bytes, limit
+88,000) and was reported to the lead; the limit was not touched.
+
+Random evenings (`busy-evening.test.ts`): round-5 `5220126d` seeds 1000-1199, and the frozen release `2ba0c666` seeds
+2000-2049. Every money figure agreed. Seeds 1012 and 1047 first stopped on the night's limit of free food, a correct
+refusal the test did not expect; the release run, with the test taught that, was 51 of 51.
 
 Screens looked at (English and Arabic): pay screen, code dialog, guest bill page, till settings.
 
@@ -71,7 +76,8 @@ Asked by the lead. No public, checkable way from a web app (`docs/research/11-ta
 
 ## Open
 
-- Refunds, voids, tips on the machine and pre-authorisation are not sent from the till.
+- Refunds, voids, tips on the machine and pre-authorisation are not sent from the till. Agreed with the lead: not
+  built until there is a real account with a maker to try it on. Today the cashier does it on the machine.
 - The browser journey with a connected card machine covers the sale and the lost answer; "Stop on the card machine" has database tests only.
 - Pay later and Aani are only on the page of a bill's code.
 

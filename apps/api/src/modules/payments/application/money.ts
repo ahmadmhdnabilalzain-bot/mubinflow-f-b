@@ -70,29 +70,72 @@ export const takenBy = (ctx: Ctx) =>
 /** One thing happens to a check's money at a time: two tills, a double tap and a webhook all queue here. */
 export const lockCheckMoney = (ctx: Ctx, checkId: string) => ctx.lock(`payments.check:${checkId}`)
 
+/** Payments that may still take money for a bill: at a card machine, on a payment page, or not known yet. */
+const holding = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('payments.attempt')
+    .where('payments.attempt.kind', '=', 'charge')
+    .where('payments.attempt.state', 'in', ['waiting', 'in_doubt'])
+    // A sale the card machine says never happened holds nothing of the bill, though a manager still has to see it.
+    .where((eb) =>
+      eb.or([
+        eb('payments.attempt.problem', 'is', null),
+        eb('payments.attempt.problem', '<>', 'machine_declined'),
+      ]),
+    )
+    .where((eb) =>
+      // An online page holds its money for as long as it can still be paid, not a minute less.
+      eb.or([
+        eb('payments.attempt.method', '<>', 'online'),
+        eb('payments.attempt.state', '=', 'in_doubt'),
+        eb('payments.attempt.expiresAt', '>', ctx.now.toISOString()),
+      ]),
+    )
+
 /**
  * What is already being paid on a check and not yet known: a card the terminal has, a page a guest has open, money
  * that arrived and somebody must still look at. Nobody else may take that part.
  */
 export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string): Promise<number> {
-  let query = ctx.tx
-    .selectFrom('payments.attempt')
+  let query = holding(ctx)
     .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
     .where('checkId', '=', checkId)
-    .where('kind', '=', 'charge')
-    .where('state', 'in', ['waiting', 'in_doubt'])
-    // A sale the card machine says never happened holds nothing of the bill, though a manager still has to see it.
-    .where((eb) => eb.or([eb('problem', 'is', null), eb('problem', '<>', 'machine_declined')]))
-    .where((eb) =>
-      // An online page holds its money for as long as it can still be paid, not a minute less.
-      eb.or([
-        eb('method', '<>', 'online'),
-        eb('state', '=', 'in_doubt'),
-        eb('expiresAt', '>', ctx.now.toISOString()),
-      ]),
-    )
   if (exceptId) query = query.where('id', '<>', exceptId)
   return (await query.executeTakeFirstOrThrow()).fils
+}
+
+export interface WaitingMoney {
+  amountFils: number
+  at: string
+  /** The drawer of the till that asked for it. Null where whoever asked has no drawer open. */
+  till: string | null
+}
+
+/**
+ * What the card machines of this branch are still waited for, bill by bill, oldest first. A guest's own payment page
+ * may stay open for long and is left out: money that comes too late there is kept and put to a person.
+ */
+export async function moneyWaiting(ctx: Ctx): Promise<Map<string, WaitingMoney[]>> {
+  const rows = await holding(ctx)
+    .leftJoin('payments.shift', 'payments.shift.id', 'payments.attempt.shiftId')
+    .select([
+      'payments.attempt.checkId',
+      'payments.attempt.amountFils',
+      'payments.attempt.startedAt',
+      'payments.shift.drawer',
+    ])
+    .where('payments.attempt.branchId', '=', ctx.branch)
+    .where('payments.attempt.checkId', 'is not', null)
+    .where('payments.attempt.method', '=', 'card')
+    .orderBy('payments.attempt.startedAt')
+    .execute()
+  const bills = new Map<string, WaitingMoney[]>()
+  for (const row of rows) {
+    const id = row.checkId as string
+    const one = { amountFils: row.amountFils, at: row.startedAt, till: row.drawer }
+    bills.set(id, [...(bills.get(id) ?? []), one])
+  }
+  return bills
 }
 
 export const findPayment = (ctx: Ctx, paymentId: string) =>
