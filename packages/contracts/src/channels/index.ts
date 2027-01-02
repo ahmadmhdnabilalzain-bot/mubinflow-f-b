@@ -353,11 +353,33 @@ export const ProfitRow = z.object({
   commissionFils: z.int(),
   packagingFils: z.int(),
   foodFils: z.int(),
+  /** Advertising bought from the app in these days. */
+  adsFils: z.int(),
   profitFils: z.int(),
   /** Some dishes have no full recipe, so the food cost is too low. */
   costIncomplete: z.boolean(),
 })
 export type ProfitRow = z.infer<typeof ProfitRow>
+
+export const AdSpend = z.object({
+  id: Id,
+  appId: Id,
+  appName: z.string(),
+  day: IsoDate,
+  /** Without VAT. Negative on an entry that takes another back. */
+  amountFils: z.int(),
+  note: z.string(),
+  /** It takes another entry back, or was taken back itself. */
+  settled: z.boolean(),
+})
+export type AdSpend = z.infer<typeof AdSpend>
+
+export const AdSpendInput = z.object({
+  appId: Id,
+  day: IsoDate,
+  amountFils: z.int().min(1).max(100_000_000),
+  note: z.string().trim().max(200).default(''),
+})
 
 // Own drivers
 
@@ -782,6 +804,37 @@ export const channelsApi = {
     summary: 'Agree to a full refund: reverse the sale with a credit note',
     ...branch,
     access: 'channels.money',
+    params: IdParams,
+    response: Ok,
+  }),
+  adSpend: endpoint({
+    method: 'GET',
+    path: '/channels/ads',
+    summary: 'Advertising bought from delivery apps',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.array(AdSpend),
+  }),
+  addAdSpend: endpoint({
+    method: 'PUT',
+    path: '/channels/ads/:id',
+    summary: 'Write down advertising bought from an app',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    params: IdParams,
+    body: AdSpendInput,
+    response: Ok,
+  }),
+  reverseAdSpend: endpoint({
+    method: 'POST',
+    path: '/channels/ads/:id/reverse',
+    summary: 'Take back an advertising entry made by mistake',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
     params: IdParams,
     response: Ok,
   }),

@@ -121,7 +121,13 @@ test('a payout statement is read, matched, and entered into the books', async ({
 
   await page.getByRole('tab', { name: 'Profit' }).click()
   await expect(page.getByRole('row', { name: /Talabat/ })).toBeVisible()
+  const ads = page.getByTestId('ads')
+  await ads.getByLabel('Amount').fill('150')
+  await ads.getByRole('button', { name: 'Add' }).click()
+  await expect(ads.getByRole('cell', { name: '150.00' })).toBeVisible()
   await expectGoodPage(page)
+  await ads.getByRole('button', { name: 'Take back' }).click()
+  await expect(ads.getByRole('cell', { name: '-150.00' })).toBeVisible()
 })
 
 test('a driver takes an order out and hands in the cash, and the guest can follow it', async ({ page }) => {
