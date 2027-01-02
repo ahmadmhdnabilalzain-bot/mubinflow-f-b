@@ -300,5 +300,11 @@
   "notice.allergy_to_check": "{name} wrote about an allergy in a booking from {channel}: “{note}”. Ask them and add it to the booking.",
   "rules.widget": "On your own website",
   "rules.widget_hint": "Paste this where the booking form should appear. A deposit is paid in a new tab.",
-  "rules.widget_copy": "Copy the code"
+  "rules.widget_copy": "Copy the code",
+  "report.ahead": "Value booked ahead",
+  "report.ahead_note_one": "{count} guest still to come, at {each} a guest",
+  "report.ahead_note_two": "{count} guests still to come, at {each} a guest",
+  "report.ahead_note_few": "{count} guests still to come, at {each} a guest",
+  "report.ahead_note_many": "{count} guests still to come, at {each} a guest",
+  "report.ahead_note_other": "{count} guests still to come, at {each} a guest"
 }

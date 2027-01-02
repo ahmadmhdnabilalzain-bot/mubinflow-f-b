@@ -61,6 +61,26 @@ export async function coversByDay(ctx: Ctx, since: string): Promise<Map<string, 
   return new Map(rows.map((r) => [r.businessDay, Number(r.covers ?? 0)]))
 }
 
+/** What a guest at a table has spent on average over the last eight weeks, from paid orders that counted them. */
+export async function spendPerGuest(ctx: Ctx): Promise<{ fils: number | null }> {
+  const since = new Date(ctx.now.getTime() - 56 * 86_400_000).toISOString().slice(0, 10)
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder as o')
+    .innerJoin('ordering.guestCheck as c', 'c.orderId', 'o.id')
+    .select(['o.id', 'o.covers', 'c.totalFils'])
+    .where('o.branchId', '=', ctx.branch)
+    .where('o.businessDay', '>=', since)
+    .where('o.status', '=', 'closed')
+    .where('o.practice', '=', false)
+    .where('o.covers', 'is not', null)
+    .where('c.status', '=', 'paid')
+    .execute()
+  const guests = new Map(rows.map((r) => [r.id, r.covers ?? 0]))
+  const covers = [...guests.values()].reduce((sum, n) => sum + n, 0)
+  const money = rows.reduce((sum, r) => sum + (r.totalFils ?? 0), 0)
+  return { fils: covers > 0 ? Math.round(money / covers) : null }
+}
+
 export interface ExportedOrder {
   id: string
   number: number

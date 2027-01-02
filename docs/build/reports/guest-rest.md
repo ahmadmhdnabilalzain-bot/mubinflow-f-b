@@ -170,3 +170,11 @@ The browser run and the container test were made before the last change, which a
 - `guests`: marketing channel `app`, `app_subscription`, `app-offers.ts`, `joinPath` (migration 2158).
 - `reservations`: channels (migration 1553), `bookingPagePath`, raw route listed in the security test.
 - `platform/notices/send.ts`: `sendPush`. The push test helpers moved to `apps/api/test/push-fixture.ts`.
+
+# Fourth round: third audit and the "partly" rows of 7.8 and 7.11
+
+- Audit 3: **13** the bill adds up on phone, receipt, printed bill, bill window and pay screen; **21** the call card folds on a phone and stays closed (the allergy on it is the audit session's change); **5** sunbeds and day passes are off guest menus.
+- Booking partners name allergies; words about one in their notes go to staff.
+- The lead's stale-answer fault: times and beach places of the day before cannot be tapped (`e2e/stale-choices.spec.ts` fails without the fix).
+- Rows: 7.8.6 and 7.11.1 are done. The other rows of 7.8 and 7.11 say what each still waits for; **7.11.7** (private events for every venue) and **7.11.9** (prep from bookings) wait for nothing outside and are open.
+- Migrations: none new of mine beyond those listed; `2159` was too early for an inbox table and was dropped in favour of the audit session's `2201`.

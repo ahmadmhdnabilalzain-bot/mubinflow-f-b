@@ -7,6 +7,7 @@ import { mailReady } from '../../../../platform/mail/account.ts'
 import { receiptDocument } from '../../../tax/index.ts'
 import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
 import { guestLinkSender } from '../../infrastructure/receipts.ts'
+import { guestBase } from '../web-address.ts'
 import { guestBrand, lookOf } from './brand.ts'
 import { linkToken, withLink } from './links.ts'
 import { type Answer, notRatedYet, receiptNames, recordRating, visitOver } from './rating.ts'
@@ -53,7 +54,7 @@ export function sendReceiptByLink(
     await send(inside, {
       kind: 'receipt',
       phone: number,
-      link: `${inside.services.guestUrl()}/receipt/${token}`,
+      link: `${await guestBase(inside)}/receipt/${token}`,
       language: input.language,
       // The same receipt to the same number within ten minutes is one message.
       key: `${invoiceId}:${phoneHash}:${Math.floor(inside.now.getTime() / 600_000)}`,
