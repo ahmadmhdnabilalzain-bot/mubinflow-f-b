@@ -2,8 +2,9 @@ import { purchasingApi, type SendingState } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
+import { ConnectorFields } from '@/features/connectors/connector-fields'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import { Button, SelectField, TextField, useErrorText, useToast } from '@/shared/ui'
 
 /** Where email goes out from, and the WhatsApp text that may open a conversation with a supplier. */
@@ -27,10 +28,12 @@ function Loaded() {
 
 function Form({ saved }: { saved: SendingState }) {
   const t = useT('purchasing')
+  const { lang } = useI18n()
   const toast = useToast()
   const errorText = useErrorText('purchasing')
   const [f, setForm] = useState({
-    provider: saved.provider ?? ('http' as 'http' | 'test'),
+    provider: saved.provider ?? 'smtp',
+    fields: saved.values,
     url: saved.url,
     fromAddress: saved.fromAddress,
     fromName: saved.fromName,
@@ -38,10 +41,16 @@ function Form({ saved }: { saved: SendingState }) {
     whatsappTemplate: saved.whatsappTemplate,
   })
   const set = (change: Partial<typeof f>) => setForm((x) => ({ ...x, ...change }))
+  const company = saved.companies.find((c) => c.id === f.provider)
+  const secrets = new Set(company?.fields.filter((x) => x.secret).map((x) => x.key))
   const save = useAction(purchasingApi.saveSending, {
     refreshes: [purchasingApi.sending, purchasingApi.channels],
     onDone: () => {
-      set({ token: '' })
+      // Typed secrets leave the screen once saved.
+      set({
+        token: '',
+        fields: Object.fromEntries(Object.entries(f.fields).filter(([k]) => !secrets.has(k))),
+      })
       toast('done', t('common:saved'))
     },
   })
@@ -58,15 +67,23 @@ function Form({ saved }: { saved: SendingState }) {
           {errorText(save.error)}
         </p>
       )}
-      {saved.testAvailable && (
-        <SelectField
-          label={t('sending.provider')}
-          value={f.provider}
-          onChange={(e) => set({ provider: e.target.value as 'http' | 'test' })}
-          options={[
-            { value: 'http', label: t('sending.real') },
-            { value: 'test', label: t('sending.practice') },
-          ]}
+      <SelectField
+        label={t('sending.provider')}
+        value={f.provider}
+        onChange={(e) => set({ provider: e.target.value, fields: {} })}
+        options={[
+          ...[...saved.companies]
+            .sort((a, b) => Number(a.id === 'http') - Number(b.id === 'http'))
+            .map((c) => ({ value: c.id, label: c.name[lang] })),
+          ...(saved.testAvailable ? [{ value: 'test', label: t('sending.practice') }] : []),
+        ]}
+      />
+      {company && company.id !== 'http' && (
+        <ConnectorFields
+          company={company}
+          values={f.fields}
+          saved={f.provider === saved.provider ? saved.saved : []}
+          onChange={(fields) => set({ fields })}
         />
       )}
       {f.provider === 'http' && (
