@@ -47,7 +47,7 @@ import {
 
 type LineInput = z.output<typeof OrderLineInput>
 
-const requestOf = (line: LineInput): LineRequest => ({
+export const requestOf = (line: LineInput): LineRequest => ({
   menuItemId: line.menuItemId,
   qty: line.qty,
   options: line.options,
@@ -442,7 +442,12 @@ export async function setPrice(
   )
   await ctx.tx
     .updateTable('ordering.orderLine')
-    .set({ unitPriceFils: input.unitPriceFils, grossFils: Math.max(0, line.grossFils + more) })
+    .set({
+      unitPriceFils: input.unitPriceFils,
+      grossFils: Math.max(0, line.grossFils + more),
+      // Chosen by somebody: sending it later asks nothing about the menu's price.
+      priceSet: true,
+    })
     .where('id', '=', lineId)
     .execute()
   if (options.byStaff && more !== 0)
@@ -626,6 +631,31 @@ export async function cancelLine(
   return order.id
 }
 
+/** A stored line as it was asked for. */
+export function asInput(
+  line: LineRow,
+  extra: { confirmAllergy?: boolean; sawAllergens?: string[] | undefined } = {},
+): LineInput {
+  const chosen = (list: { optionId: string | null; qty: number; onSide?: boolean }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty, onSide: o.onSide }] : []))
+  return OrderLineInput.parse({
+    menuItemId: line.menuItemId,
+    qty: line.qty,
+    options: chosen(optionsOf(line)),
+    choices: partsOf(line).map((p) => ({
+      stepId: p.stepId,
+      menuItemId: p.menuItemId,
+      options: chosen(p.options),
+    })),
+    // Taken only where a person typed it: an open amount, or a market price not set today.
+    openPriceFils: line.unitPriceFils,
+    seat: line.seat,
+    course: line.course,
+    note: line.note,
+    ...extra,
+  })
+}
+
 /** Puts the same dishes on an order again at today's prices, unsent, so the waiter can check them first. */
 async function orderAgain(
   ctx: Ctx,
@@ -633,26 +663,7 @@ async function orderAgain(
   round: readonly LineRow[],
   allergy: (line: LineRow) => { confirmAllergy: boolean; sawAllergens?: string[] | undefined },
 ): Promise<void> {
-  const chosen = (list: { optionId: string | null; qty: number; onSide?: boolean }[]) =>
-    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty, onSide: o.onSide }] : []))
-  const inputs = round.map((line) =>
-    OrderLineInput.parse({
-      menuItemId: line.menuItemId,
-      qty: line.qty,
-      options: chosen(optionsOf(line)),
-      choices: partsOf(line).map((p) => ({
-        stepId: p.stepId,
-        menuItemId: p.menuItemId,
-        options: chosen(p.options),
-      })),
-      // Taken only where a person typed it: an open amount, or a market price not set today.
-      openPriceFils: line.unitPriceFils,
-      seat: line.seat,
-      course: line.course,
-      note: line.note,
-      ...allergy(line),
-    }),
-  )
+  const inputs = round.map((line) => asInput(line, allergy(line)))
   const { lines } = await priceLines(ctx, order, inputs)
   await insertLines(ctx, order, lines, 'draft')
 }

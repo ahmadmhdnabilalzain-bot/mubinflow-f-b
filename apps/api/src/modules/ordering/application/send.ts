@@ -4,6 +4,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { sendLines } from './kitchen.ts'
 import { confirmAllergies, insertLines, linesById, notYetTaken, priceLines, repeatRound } from './lines.ts'
+import { settlePrices } from './saved-prices.ts'
 import { allergiesOf, takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
 
@@ -32,6 +33,7 @@ export async function send(ctx: Ctx, orderId: string, input: BodyOf<typeof order
     ? drafts.filter((d) => input.lineIds?.includes(d.id)).map((d) => d.id)
     : drafts.map((d) => d.id)
   if (ids.length === 0) throw conflict('nothing_to_send', 'Everything is already sent')
+  await settlePrices(ctx, order, await linesById(ctx, ids), input)
   await checkAgain(ctx, order, ids, input.confirmAllergy)
   await sendLines(ctx, order, await linesById(ctx, ids), { ...input, askId: true })
   await touched(ctx, orderId)
@@ -44,6 +46,7 @@ export async function repeatAndSend(ctx: Ctx, orderId: string): Promise<void> {
   await takeOn(ctx, order)
   const ids = (await unsentLines(ctx, order)).map((d) => d.id)
   // One tap has no room for a question: what needs one is refused here, and asked on the order's own screen.
+  await settlePrices(ctx, order, await linesById(ctx, ids), {})
   await checkAgain(ctx, order, ids, false)
   await sendLines(ctx, order, await linesById(ctx, ids), { askId: true })
   await touched(ctx, orderId)
@@ -67,6 +70,7 @@ export async function addLines(
   }
   if (input.send) {
     const waiting = (await unsentLines(ctx, order)).map((d) => d.id).filter((id) => !added.includes(id))
+    await settlePrices(ctx, order, await linesById(ctx, waiting), input)
     await checkAgain(ctx, order, waiting, input.confirmAllergy)
     await sendLines(ctx, order, await linesById(ctx, [...waiting, ...added]), { ...input, askId: true })
   }

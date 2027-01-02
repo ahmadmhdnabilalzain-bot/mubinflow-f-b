@@ -594,5 +594,7 @@
   "tonight.ramadan": "رمضان",
   "tonight.holidayPercent": "في العطل الرسمية يتغير الاستهلاك بنسبة (%)",
   "tonight.ramadanPercent": "في رمضان يتغير الاستهلاك بنسبة (%)",
-  "tonight.percent_hint": "بالسالب إن كان أقل. 0 يبقيه كالمعتاد."
+  "tonight.percent_hint": "بالسالب إن كان أقل. 0 يبقيه كالمعتاد.",
+  "receive.already": "سبق حفظ التوريد {number} كما أرسلته أول مرة:",
+  "receive.already_then": "لم تُحفظ تعديلاتك اللاحقة. راجع المحفوظ قبل حفظ المزيد."
 }

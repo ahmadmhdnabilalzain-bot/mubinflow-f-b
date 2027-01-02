@@ -17,6 +17,17 @@
 - Campaign email is sent by this module through the company's mail account (`application/email-campaigns.ts`); WhatsApp and SMS by the inbox.
 
 - A coffee or meal plan is sold a month at a time, each month a prepaid pass (`application/subscriptions.ts`), so money, books and VAT on each use are a pass's. Pausing holds the pass and keeps its days; the guest does it from `/meal-plan/<token>`.
+- A guest keeps cards in the phone's wallet (`platform/wallet`, `application/wallet.ts`): the member card once the sign-up page has proven the number, a coffee or meal plan from its own page, a gift card from the buyer's page, a booking from its page. The barcode of a member card or plan is the regular number. No card carries a balance.
+
+## The marketing assistant
+
+From one sentence ("quiet Mondays", "new iftar menu") it proposes who, what and when (`domain/assistant.ts`, from words
+and the venue's takings, no model needed). The owner sees every name and both texts, takes people out, and approving
+makes an ordinary campaign: consent, sending hours, the weekly limit, the do-not-call list and the stop link all hold.
+Only the approved can be written to. With a list of 20 or more, one in ten can be left unwritten at random
+(`held`), and the campaign then says what was spent per head by both groups over the same seven days; under 30 a group
+it says that this may be chance. A language model, where one is set up, only words the message: it is given the
+sentence and the offer, never a guest.
 
 ## With a server in the venue
 
@@ -30,9 +41,13 @@
 
 ## Open
 
+- Wallet cards are made once and not updated: changing them needs Apple's and Google's update services and the seller's keys (`docs/INSTALL.md`). A member card is offered only where the sign-up code can be sent.
 - The guest is attached to an order, not to one seat. Their card code is read by a barcode reader, not by a camera.
 - A subscription renews when staff take the money: charging by itself needs a payment company that keeps the card. The guest cannot pay the next month online.
 - A card sale prints no receipt. VAT on what expires unused is not charged; ask a tax agent.
+- The assistant reads a sentence by its words: one it does not know becomes a message to everyone. It posts nothing
+  to social media. No campaign was sent through a real WhatsApp or SMS account.
+- WhatsApp sends offers only through a template Meta approved, so the exact words depend on that template.
 - Saved segments and campaigns cannot be edited or deleted. A favourite item cannot be chosen as a condition on screen.
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.
 - A merge does not move points earned at a venue for the old profile after the merge was made.

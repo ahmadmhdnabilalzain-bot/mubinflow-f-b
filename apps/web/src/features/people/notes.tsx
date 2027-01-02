@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Card, SelectField, TextArea, useErrorText, useToast } from '@/shared/ui'
+import { Button, Card, SelectField, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
 
 /** Notes between the team. Each person reads them in the language of their own screen. */
 export function StaffNotes() {
@@ -17,7 +17,10 @@ export function StaffNotes() {
   const notes = useApi(peopleApi.notes, { query: { lang }, live: ['people.notes'] })
   const refreshes = [peopleApi.notes]
   const [body, setBody] = useState('')
-  const [toJob, setToJob] = useState('')
+  // '' is everyone, otherwise a job, 'day' for the people on one day's shifts, or the person being answered.
+  const [to, setTo] = useState('')
+  const [day, setDay] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }))
+  const [answering, setAnswering] = useState<{ userId: string; name: string } | null>(null)
   // The form stays closed until asked for, so that the day's screen stays short.
   const [writing, setWriting] = useState(false)
   const write = useAction(peopleApi.writeNote, {
@@ -25,6 +28,7 @@ export function StaffNotes() {
     onDone: () => {
       setBody('')
       setWriting(false)
+      setAnswering(null)
     },
   })
   const translate = useAction(peopleApi.translateNote, { refreshes })
@@ -53,22 +57,46 @@ export function StaffNotes() {
               onChange={(e) => setBody(e.target.value)}
             />
             <div className="flex flex-wrap items-end gap-3">
-              <SelectField
-                label={t('notes.to')}
-                options={[
-                  { value: '', label: t('notes.everyone') },
-                  ...JOBS.map((j) => ({ value: j, label: t(`job.${j}`) })),
-                ]}
-                value={toJob}
-                onChange={(e) => setToJob(e.target.value)}
-              />
+              {answering ? (
+                <p className="font-medium">{t('notes.answering', { name: answering.name })}</p>
+              ) : (
+                <>
+                  <SelectField
+                    label={t('notes.to')}
+                    options={[
+                      { value: '', label: t('notes.everyone') },
+                      { value: 'day', label: t('notes.shift') },
+                      ...JOBS.map((j) => ({ value: j, label: t(`job.${j}`) })),
+                    ]}
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                  />
+                  {to === 'day' && (
+                    <TextField
+                      label={t('notes.day')}
+                      type="date"
+                      value={day}
+                      onChange={(e) => setDay(e.target.value)}
+                    />
+                  )}
+                </>
+              )}
               <Button
                 size="lg"
                 disabled={!body.trim()}
                 busy={write.isPending}
                 onClick={() =>
                   write.mutate(
-                    { body: { id: newId(), body, lang, toJob: (toJob || null) as Job | null } },
+                    {
+                      body: {
+                        id: newId(),
+                        body,
+                        lang,
+                        toJob: to && to !== 'day' ? (to as Job) : null,
+                        toDay: to === 'day' ? day : null,
+                        toUserId: answering?.userId ?? null,
+                      },
+                    },
                     { onError: fail },
                   )
                 }
@@ -82,8 +110,14 @@ export function StaffNotes() {
           {notes.data?.map((note) => (
             <li key={note.id} className="grid gap-1 border-line border-t pt-3" data-testid="staff-note">
               <span className="text-sm text-ink-soft">
-                {note.fromName} · {note.toJob ? t(`job.${note.toJob}`) : t('notes.everyone')} ·{' '}
-                {format.dateTime(note.at)}
+                {note.fromName} ·{' '}
+                {note.toName ??
+                  (note.toDay
+                    ? t('notes.shiftOf', { day: format.date(note.toDay) })
+                    : note.toJob
+                      ? t(`job.${note.toJob}`)
+                      : t('notes.everyone'))}{' '}
+                · {format.dateTime(note.at)}
               </span>
               {note.translation && (
                 <>
@@ -100,6 +134,18 @@ export function StaffNotes() {
               >
                 {note.body}
               </p>
+              {!note.mine && note.fromUserId && (
+                <Button
+                  variant="quiet"
+                  className="justify-self-start"
+                  onClick={() => {
+                    setAnswering({ userId: note.fromUserId as string, name: note.fromName })
+                    setWriting(true)
+                  }}
+                >
+                  {t('notes.answer')}
+                </Button>
+              )}
               {note.problem && (
                 <p role="alert" className="text-sm text-danger">
                   {lookup('ai', `errors.${note.problem}`) ?? t('notes.failed')}

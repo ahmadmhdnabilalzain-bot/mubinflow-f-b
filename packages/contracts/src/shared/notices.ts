@@ -58,6 +58,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     ar: 'تقرير مجدول جاهز',
   },
   'stock.low': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
+  'stock.cold_risk': {
+    permission: 'stock.view_cost',
+    en: 'A fridge or freezer is too warm',
+    ar: 'ثلاجة أو فريزر أدفأ من الحد',
+  },
   'stock.low_several': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
   'stock.low_list': { permission: 'stock.manage', en: 'What to order this morning', ar: 'قائمة الطلب صباحاً' },
   'stock.expiring': {
@@ -365,6 +370,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Checklist tasks still open',
     ar: 'مهام لم تُنجز بعد',
   },
+  'people.message': { permission: null, en: 'A message from the team', ar: 'رسالة من الفريق' },
   'people.lesson': { permission: null, en: 'A short lesson for you', ar: 'درس قصير لك' },
   'people.payslip_ready': { permission: null, en: 'Your payslip is ready', ar: 'قسيمة راتبك جاهزة' },
   'people.rota_published': { permission: null, en: 'Your rota is published', ar: 'نُشر جدول مناوباتك' },

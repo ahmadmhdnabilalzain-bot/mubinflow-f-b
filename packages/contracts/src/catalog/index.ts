@@ -221,7 +221,70 @@ export const IndexedItem = z.object({
 })
 export type IndexedItem = z.infer<typeof IndexedItem>
 
+/** What head office lets one branch change about the company's menu. */
+export const BranchFreedom = z.object({
+  branchId: Id,
+  /** How far a price may move from the company's, up or down. 1000 is 10%. */
+  priceBandBp: z.int().min(0).max(5000),
+  mayHide: z.boolean(),
+})
+export type BranchFreedom = z.infer<typeof BranchFreedom>
+
+export const BranchMenu = z.object({
+  priceBandBp: z.int(),
+  mayHide: z.boolean(),
+  items: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      companyPriceFils: z.int(),
+      priceFils: z.int(),
+      minFils: z.int(),
+      maxFils: z.int(),
+      hidden: z.boolean(),
+    }),
+  ),
+})
+export type BranchMenu = z.infer<typeof BranchMenu>
+
 export const catalogApi = {
+  branchFreedoms: endpoint({
+    method: 'GET',
+    path: '/catalog/branch-freedom',
+    summary: 'What each branch may change about the menu',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    response: z.array(BranchFreedom),
+  }),
+  saveBranchFreedom: endpoint({
+    method: 'PUT',
+    path: '/catalog/branch-freedom',
+    summary: 'Say what a branch may change about the menu',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    only: 'cloud',
+    body: BranchFreedom,
+    response: Ok,
+  }),
+  branchMenu: endpoint({
+    method: 'GET',
+    path: '/catalog/branch-menu',
+    summary: 'The dishes of this branch with its own prices',
+    access: 'catalog.manage_prices',
+    scope: 'branch',
+    response: BranchMenu,
+  }),
+  saveBranchItem: endpoint({
+    method: 'PUT',
+    path: '/catalog/branch-menu/:id',
+    summary: 'Change a price here, or take a dish off the menu here',
+    access: 'catalog.manage_prices',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ priceFils: z.int().min(0).max(100_000_000).nullable(), hidden: z.boolean() }),
+    response: Ok,
+  }),
   madePictures: endpoint({
     method: 'GET',
     path: '/catalog/made-pictures',
