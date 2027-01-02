@@ -351,5 +351,14 @@
   "assistant.last_call": "Last call: {at}",
   "errors.handover_needed": "Enter the number a caller is passed to",
   "audit.assistant_saved": "Connected the telephone assistant",
-  "audit.assistant_removed": "Switched off the telephone assistant"
+  "audit.assistant_removed": "Switched off the telephone assistant",
+  "mine.title": "Ask from my WhatsApp",
+  "mine.intro": "Ask about your sales, or change a price, by writing to the venue’s WhatsApp number. It does only what your account may do, and changes nothing before you answer yes.",
+  "mine.no_number": "No WhatsApp number of the business is connected yet.",
+  "mine.linked": "Linked number:",
+  "mine.send": "From your own WhatsApp, send this to the business number within 10 minutes:",
+  "mine.link": "Link my number",
+  "mine.again": "Link another number",
+  "mine.unlink": "Unlink",
+  "audit.assistant_unlinked": "Unlinked a WhatsApp number from the assistant"
 }

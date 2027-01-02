@@ -275,7 +275,41 @@ export const AssistantSettings = z.object({
 })
 export type AssistantSettings = z.infer<typeof AssistantSettings>
 
+export const MyAssistant = z.object({
+  /** The person's own linked WhatsApp number. */
+  phone: z.string().nullable(),
+  pairedAt: IsoDateTime.nullable(),
+  /** False while no WhatsApp number of the company is connected. */
+  available: z.boolean(),
+})
+export type MyAssistant = z.infer<typeof MyAssistant>
+
 export const inboxApi = {
+  myAssistant: endpoint({
+    method: 'GET',
+    path: '/inbox/my-assistant',
+    summary: 'Whether my own WhatsApp number is linked to the assistant',
+    access: 'session',
+    only: 'cloud',
+    response: MyAssistant,
+  }),
+  linkMyAssistant: endpoint({
+    method: 'POST',
+    path: '/inbox/my-assistant/code',
+    summary: 'A code to send from my WhatsApp, to link it',
+    access: 'session',
+    only: 'cloud',
+    secret: true,
+    response: z.object({ code: z.string() }),
+  }),
+  unlinkMyAssistant: endpoint({
+    method: 'DELETE',
+    path: '/inbox/my-assistant',
+    summary: 'End the link with my WhatsApp',
+    access: 'session',
+    only: 'cloud',
+    response: Ok,
+  }),
   assistant: endpoint({
     method: 'GET',
     path: '/inbox/assistant',

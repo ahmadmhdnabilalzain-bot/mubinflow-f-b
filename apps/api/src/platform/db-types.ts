@@ -2333,6 +2333,33 @@ export interface InboxOrderWait {
   rowNode: string | null
 }
 
+export interface InboxOwnerMessage {
+  id: string
+  companyId: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOwnerPhone {
+  id: string
+  companyId: string
+  userId: string
+  epoch: number
+  codeHash: string | null
+  codeExpiresAt: string | null
+  phone: string | null
+  pairedAt: string | null
+  pending: NullableJson
+  pendingExpiresAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InboxPhoneLine {
   id: string
   companyId: string
@@ -7542,6 +7569,8 @@ export interface DB {
   'inbox.message': InboxMessage
   'inbox.messageText': InboxMessageText
   'inbox.orderWait': InboxOrderWait
+  'inbox.ownerMessage': InboxOwnerMessage
+  'inbox.ownerPhone': InboxOwnerPhone
   'inbox.phoneLine': InboxPhoneLine
   'inbox.quickReply': InboxQuickReply
   'inbox.thread': InboxThread

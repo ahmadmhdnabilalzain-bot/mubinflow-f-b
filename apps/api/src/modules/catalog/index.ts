@@ -22,7 +22,7 @@ export { bareLibraryItems, getItem, setItemPicture, setItemStatus, updateItem } 
 export { pictureService } from './application/made-pictures.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
-export { archivePriceRule, savePriceRule } from './application/prices.ts'
+export { applyPrices, archivePriceRule, previewPrices, savePriceRule } from './application/prices.ts'
 export {
   addOrderCode,
   couponByCode,

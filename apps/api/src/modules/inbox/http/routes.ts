@@ -6,6 +6,7 @@ import type { Services } from '../../../platform/services.ts'
 import { assistantSettings, saveAssistant, voiceWebhook } from '../application/assistant.ts'
 import { phoneWebhook, ringingCalls, setCall, typedCall } from '../application/calls.ts'
 import { reply, retry, threadDetail } from '../application/conversation.ts'
+import { myAssistant, newLinkCode, unlinkMine } from '../application/owner-assistant.ts'
 import {
   addLine,
   connectedChannels,
@@ -49,6 +50,12 @@ export function inboxRoutes(implement: Implement): void {
   implement(inboxApi.assistant, (ctx) => assistantSettings(ctx))
   implement(inboxApi.saveAssistant, async (ctx, { body }) => {
     await saveAssistant(ctx, body)
+    return ok
+  })
+  implement(inboxApi.myAssistant, (ctx) => myAssistant(ctx))
+  implement(inboxApi.linkMyAssistant, (ctx) => newLinkCode(ctx))
+  implement(inboxApi.unlinkMyAssistant, async (ctx) => {
+    await unlinkMine(ctx)
     return ok
   })
   implement(inboxApi.unread, async (ctx) => ({ count: await unreadCount(ctx) }))
