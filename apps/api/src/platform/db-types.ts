@@ -3867,6 +3867,7 @@ export interface NightlifeCloak {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: string | null
 }
 
 export interface NightlifeCoalRound {
@@ -3960,6 +3961,20 @@ export interface NightlifeEvent {
   rowVersion: Generated<number>
   rowNode: string | null
   online: Generated<boolean>
+}
+
+export interface NightlifeLastCallTold {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  toldAt: string
+  toldByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface NightlifeListEntry {
@@ -4164,7 +4179,7 @@ export interface NightlifeValetTicket {
   plate: string
   car: string | null
   orderId: string | null
-  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned' | 'overnight'>
   parkedAt: string
   askedAt: string | null
   returnedAt: string | null
@@ -8923,6 +8938,7 @@ export interface DB {
   'nightlife.creditUse': NightlifeCreditUse
   'nightlife.doorBill': NightlifeDoorBill
   'nightlife.event': NightlifeEvent
+  'nightlife.lastCallTold': NightlifeLastCallTold
   'nightlife.listEntry': NightlifeListEntry
   'nightlife.lostItem': NightlifeLostItem
   'nightlife.nightSale': NightlifeNightSale

@@ -185,9 +185,9 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E95 | Last call: tables told in time, the bar closes by itself at the licensed hour | Licence kept safe | idea |
-| E96 | Safe way home: a taxi offered with the bill after drinks, and "leave the car here" | Care, and zero alcohol behind the wheel | idea |
-| E97 | Cloakroom by code: no paper tickets, bag and coat found at once | Quick at four in the morning | idea |
+| E95 | Last call: tables told in time, the bar closes by itself at the licensed hour | Licence kept safe | done (nightlife) |
+| E96 | Safe way home: a taxi offered with the bill after drinks, and "leave the car here" | Care, and zero alcohol behind the wheel | done (nightlife): the venue’s own taxi number at the till and on the car page; no taxi company connected |
+| E97 | Cloakroom by code: no paper tickets, bag and coat found at once | Quick at four in the morning | done (nightlife) |
 
 ## Running it
 

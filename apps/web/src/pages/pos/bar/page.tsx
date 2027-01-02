@@ -12,6 +12,7 @@ import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BottleRuns } from '@/features/nightlife/bottle-runs.tsx'
+import { LastCall } from '@/features/nightlife/last-call.tsx'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
@@ -61,6 +62,7 @@ export default function BarPage() {
         </IconButton>
       </NightHeader>
       <ScreenBody className="p-3 sm:p-4">
+        <LastCall />
         <PendingTerminalTasks />
         <BottleRuns />
         <QueryView query={tabs}>
@@ -272,8 +274,9 @@ function OpenTab({ tab }: { tab: Tab }) {
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const act = { refreshes: REFRESH }
   const adds = { ...act, once: true as const }
+  // Two mojitos are two taps. A whole round again is one button, pressed once.
   const drink = useAction(nightlifeApi.addDrink, { ...adds, perTap: true })
-  const repeat = useAction(nightlifeApi.repeatRound, { ...adds, perTap: true })
+  const repeat = useAction(nightlifeApi.repeatRound, adds)
   // What is then owed to the card terminal is read from the server, not from these answers.
   const terminal = { refreshes: [...REFRESH, nightlifeApi.terminalTasks] }
   const release = useAction(nightlifeApi.releaseHold, terminal)
@@ -709,7 +712,13 @@ function Tokens({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const [count, setCount] = useState('1')
   const [forName, setForName] = useState('')
-  const make = useAction(nightlifeApi.issueTokens, { refreshes: [nightlifeApi.compLeft], once: true })
+  // The form stays as it was: a second press would make as many again.
+  const [settled, settle] = useSettled()
+  const make = useAction(nightlifeApi.issueTokens, {
+    refreshes: [nightlifeApi.compLeft],
+    once: true,
+    onDone: settle,
+  })
   return (
     <Dialog open onClose={onClose} title={t('bar.tokens')}>
       <div className="grid gap-3">
@@ -723,7 +732,7 @@ function Tokens({ onClose }: { onClose: () => void }) {
         <TextField label={t('bar.tokens_for')} value={forName} onChange={(e) => setForName(e.target.value)} />
         <Button
           size="lg"
-          disabled={!Number(count)}
+          disabled={!Number(count) || settled}
           busy={make.isPending}
           onClick={() =>
             make.mutate(
