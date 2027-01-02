@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { addMonths, monthRange } from '../domain/periods.ts'
 import { within } from './accounts.ts'
+import { answersOf } from './accruals.ts'
 import { lockedThrough } from './journal.ts'
 import { balances, today as businessToday } from './reports.ts'
 
@@ -40,10 +41,8 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
   add('bills_in', grni === 0, { amountFils: grni, link: '/purchasing/bills' })
 
   // Rent, water and power, telephone: used in the month and billed later. Somebody has to say.
-  const asked = await count(sql<{ n: number; fils: number }>`
-    select count(*)::int as n, coalesce(sum(fils), 0)::bigint as fils
-      from ledger.accrual_answer where month = ${month}`)
-  add('accruals', asked.count > 0, { amountFils: asked.amountFils, link: null })
+  const answers = (await answersOf(ctx, month)).filter((a) => a.counts)
+  add('accruals', answers.length > 0, { amountFils: answers.reduce((s, a) => s + a.fils, 0), link: null })
 
   const unexplained = held('1260')
   add('cash_explained', unexplained === 0, { amountFils: unexplained, link: '/money/expenses' })
@@ -83,8 +82,9 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
     from,
     to,
     steps,
+    answeredBranches: answers.map((a) => a.branchId),
     closedThrough,
     closed,
-    canClose: over && !closed && asked.count > 0,
+    canClose: over && !closed && answers.length > 0,
   }
 }

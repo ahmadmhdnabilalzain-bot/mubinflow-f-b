@@ -487,13 +487,13 @@ describe('what a guest paid and said stays in sight', () => {
 
   it('lets the guest see and correct the allergy, and tells the staff at once', async () => {
     const v = await venue()
-    const made = await v.book('20:00', { allergies: ['milk'] })
+    const made = await v.book('20:00', { allergies: ['milk'], allergyConsent: true })
     expect(made.booking.allergies).toEqual(['milk'])
     // Also close to the time, when the booking itself can no longer be changed.
     t.clock.set('2027-01-03T15:45:00Z')
     const saved = await v.guest.call(api.myAllergies, {
       params: { token: made.token },
-      body: { allergies: ['peanuts', 'milk'] },
+      body: { allergies: ['peanuts', 'milk'], allergyConsent: true },
     })
     expect(saved.allergies.sort()).toEqual(['milk', 'peanuts'])
     expect((await v.day())[0]?.allergies.sort()).toEqual(['milk', 'peanuts'])

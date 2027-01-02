@@ -11,6 +11,7 @@ import {
   EmptyState,
   LinkButton,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -24,7 +25,7 @@ export default function LabelsPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('labels.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <ScreenBody className="p-4">
         <div className="mx-auto max-w-md">
           <p className="mb-4 text-ink-soft">{t('labels.intro')}</p>
           <QueryView query={menu}>
@@ -46,7 +47,7 @@ export default function LabelsPage() {
             }}
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

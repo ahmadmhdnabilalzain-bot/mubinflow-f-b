@@ -151,6 +151,7 @@ export interface TicketDish {
   soldBy: 'portion' | 'weight' | 'open'
   options: readonly { name: string; nameAr: string | null; qty: number }[]
   leaveOut: readonly string[]
+  holds?: readonly ('pork' | 'alcohol')[] | undefined
   note: string | null
   seat: number | null
   setName: string | null
@@ -193,6 +194,7 @@ function dishRows(dish: TicketDish, words: Words, crossed: boolean): Row[] {
       ? [text(`${crossed ? `${words('paper.cancel').ar} ` : ''}${dish.nameAr}`, { size: 2 })]
       : []),
     ...(dish.setName ? [text(`${both(words, 'paper.set')}: ${dish.setName}`)] : []),
+    ...(dish.holds ?? []).map((h) => text(both(words, `paper.holds_${h}`), { size: 2, bold: true })),
     ...dish.options.map((o) =>
       text(`+ ${o.qty > 1 ? `${o.qty}× ` : ''}${join(o.name, o.nameAr)}`, { size: 2 }),
     ),

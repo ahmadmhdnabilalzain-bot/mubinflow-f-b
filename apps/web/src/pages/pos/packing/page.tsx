@@ -11,6 +11,7 @@ import {
   CheckboxField,
   EmptyState,
   QueryView,
+  ScreenBody,
   TextField,
   useErrorText,
   useToast,
@@ -24,7 +25,7 @@ export default function PackingPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('packing.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={bags}>
           {(rows) =>
             rows.length === 0 ? (
@@ -38,7 +39,7 @@ export default function PackingPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

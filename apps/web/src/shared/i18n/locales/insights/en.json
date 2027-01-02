@@ -478,5 +478,16 @@
   "home.actions": "Suggested changes: {count}, worth about {amount}",
   "home.ask": "Ask about your business",
   "report.brands": "By brand",
-  "about.brands": "Sales of each brand."
+  "about.brands": "Sales of each brand.",
+  "home.estimate": "estimate",
+  "home.part_sales": "Sales",
+  "home.part_food": "Ingredients",
+  "home.part_wages": "Wages",
+  "home.part_wages_clock": "Wages of those clocked in",
+  "home.part_fixed": "Rent and running costs",
+  "home.part_fees": "Fees",
+  "home.even_unknown": "The day’s break even point shows once something is sold at a margin.",
+  "home.even_reached": "The day broke even at {time}.",
+  "home.even_needs": "To break even today: {amount} of sales, {more} more than now.",
+  "home.hint_send_home": "One idea: let one {job} go home at {time} and save {amount} of extra time. You decide."
 }

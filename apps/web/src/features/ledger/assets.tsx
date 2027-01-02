@@ -2,6 +2,7 @@ import { type Asset, type DisposalInput, ledgerApi } from '@mubinflow/contracts'
 import { extractVat, type Fils } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { CashLimitWarning } from '@/entities/cash-limit'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -235,6 +236,9 @@ function AddAsset({ onClose }: { onClose: () => void }) {
           <p role="alert" className="text-danger">
             {errorText(save.error)}
           </p>
+        )}
+        {(paidFrom === 'petty_cash' || paidFrom === 'cash_safe') && hasVat && (
+          <CashLimitWarning date={boughtOn} branchId={branchId} supplies={[{ amountFils: gross ?? 0 }]} />
         )}
       </form>
     </Dialog>

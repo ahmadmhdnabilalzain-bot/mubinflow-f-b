@@ -181,6 +181,8 @@ export async function reverse(ctx: Ctx, entryId: string, date: string, unmatch =
     .where('id', '=', entryId)
     .executeTakeFirst()
   if (!entry) throw notFound('Entry')
+  // Taking an accrual back is a reversal itself: reversing it would book the cost again.
+  if (entry.sourceType === 'accrual_back') throw conflict('already_reversed', 'This entry is a reversal')
   const lines = await ctx.tx
     .selectFrom('ledger.line')
     .selectAll()
@@ -317,7 +319,8 @@ export async function journal(
       memo: e.memo as JournalEntry['memo'],
       note: e.note,
       sourceType: e.sourceType,
-      reversesId: e.reversesId,
+      // An accrual taken back says which entry it undoes, though only one entry may be its formal reversal.
+      reversesId: e.reversesId ?? (e.sourceType === 'accrual_back' ? e.sourceKey : null),
       reversed: reversed.some((r) => r.reversesId === e.id),
       bankMatched: matched.has(e.id),
       lines: lines.filter((l) => l.entryId === e.id).map(({ entryId: _, ...l }) => l),

@@ -124,6 +124,16 @@ function Form({ view }: { view: NightSettingsView }) {
             ]}
           />
           <SelectField
+            label={t('settings.credit_alcohol')}
+            hint={t('settings.credit_alcohol_hint')}
+            value={settings.creditForAlcohol}
+            onChange={(e) => set({ creditForAlcohol: e.target.value as NightSettings['creditForAlcohol'] })}
+            options={(['unasked', 'allow', 'block'] as const).map((v) => ({
+              value: v,
+              label: t(`settings.credit_alcohol.${v}`),
+            }))}
+          />
+          <SelectField
             label={t('settings.hold')}
             value={settings.holdProvider}
             onChange={(e) => set({ holdProvider: e.target.value as NightSettings['holdProvider'] })}

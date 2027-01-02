@@ -31,6 +31,7 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -57,7 +58,7 @@ export default function BarPage() {
           {night ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
         </IconButton>
       </NightHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <PendingTerminalTasks />
         <BottleRuns />
         <QueryView query={tabs}>
@@ -87,7 +88,7 @@ export default function BarPage() {
             )
           }}
         </QueryView>
-      </div>
+      </ScreenBody>
       {opening && (
         <NewTab
           onClose={() => setOpening(false)}

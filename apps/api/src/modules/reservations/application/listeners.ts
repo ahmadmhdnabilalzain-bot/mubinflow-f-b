@@ -3,9 +3,10 @@ import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 import { noteAheadPaid, refundAhead } from './ahead.ts'
-import { settleArrival } from './booking.ts'
+import { getRow, settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
+import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
 const SEATED_AFTER_ORDER_MS = 60 * 60_000
@@ -13,6 +14,12 @@ const SEATED_AFTER_ORDER_MS = 60 * 60_000
 export const listeners: EventHandler[] = [
   on('reservations.cancelled', 'reservations.settle_cancelled', (ctx, e) =>
     settleDeposit(ctx, e.reservationId),
+  ),
+  on('reservations.cancelled', 'reservations.offer_freed', async (ctx, e) =>
+    offerFreed(ctx, (await getRow(ctx, e.reservationId)).businessDay),
+  ),
+  on('reservations.no_show', 'reservations.offer_freed_no_show', async (ctx, e) =>
+    offerFreed(ctx, (await getRow(ctx, e.reservationId)).businessDay),
   ),
   on('reservations.cancelled', 'reservations.refund_ahead', (ctx, e) => refundAhead(ctx, e.reservationId)),
   on('reservations.no_show', 'reservations.settle_no_show', (ctx, e) => settleDeposit(ctx, e.reservationId)),

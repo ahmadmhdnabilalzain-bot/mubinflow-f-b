@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { BranchInput, UserInput } from '@mubinflow/contracts'
-import { identityApi } from '@mubinflow/contracts'
+import { complianceApi, identityApi } from '@mubinflow/contracts'
 import pg from 'pg'
 import { inject as provided } from 'vitest'
 import { type App, buildApp } from '../src/app.ts'
@@ -63,7 +63,10 @@ export class TestApp {
   }
 
   /** Signs up a new company and returns its owner. */
-  async company(branch: Partial<BranchInput> = {}): Promise<TestCompany> {
+  async company(
+    branch: Partial<BranchInput> = {},
+    { licenceOnFile = true }: { licenceOnFile?: boolean } = {},
+  ): Promise<TestCompany> {
     this.#count += 1
     const anonymous = this.anonymous()
     const { token } = await anonymous.call(identityApi.signUp, {
@@ -78,7 +81,20 @@ export class TestApp {
     const me = await new Client(this.app, { token }).call(identityApi.me)
     const branchId = me.branches[0]?.id ?? ''
     const companyId = me.company.id
-    return { companyId, branchId, owner: new Client(this.app, { token, branchId, companyId }) }
+    const company = { companyId, branchId, owner: new Client(this.app, { token, branchId, companyId }) }
+    // A licensed venue has its alcohol licence on file: without it nothing alcoholic is sold.
+    if (branch.alcoholLicensed && branch.emirate !== 'SHJ' && licenceOnFile) {
+      await this.recordAlcoholLicence(company)
+    }
+    return company
+  }
+
+  async recordAlcoholLicence(company: TestCompany, expiresOn = '2099-12-31'): Promise<void> {
+    await this.drainEvents()
+    const { items } = await company.owner.call(complianceApi.overview)
+    const licence = items.find((i) => i.ruleKey?.startsWith('alcohol_licence_'))
+    if (!licence) throw new Error('No alcohol licence is asked of this branch')
+    await company.owner.call(complianceApi.addRecord, { params: { id: licence.id }, body: { expiresOn } })
   }
 
   /** Adds a person with one built-in role and signs them in. */

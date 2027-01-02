@@ -54,6 +54,7 @@ async function venue(rules: Record<string, unknown> = {}, branch: Record<string,
         phone: `050123456${phone}`,
         language: 'en',
         allergies: ['milk'],
+        allergyConsent: true,
         requestKey: crypto.randomUUID(),
       },
     })

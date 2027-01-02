@@ -27,6 +27,7 @@ export type Problem =
   | 'too_many_options'
   | 'combo_incomplete'
   | 'price_needed'
+  | 'minimum_portions'
   | 'whole_portions_only'
 
 export class SelectionError extends Error {

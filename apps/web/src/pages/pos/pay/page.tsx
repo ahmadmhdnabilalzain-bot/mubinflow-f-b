@@ -41,6 +41,7 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
   TextField,
   useErrorText,
   useToast,
@@ -80,7 +81,7 @@ export default function PayPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
         <PendingTerminalTasks />
         {view.data && <BillCar orderId={view.data.orderId} />}
@@ -125,7 +126,7 @@ export default function PayPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

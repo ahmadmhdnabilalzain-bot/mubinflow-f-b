@@ -41,18 +41,18 @@ Every card machine maker, Tabby, Tamara and Aani. No live call was made. Each dr
 
 ## Proof
 
-On `76589254` (2 January 2027):
+Last full run, on the merge of stage-5 `a4ce3ac4` (2 January 2027):
 
 ```
-npx vitest run     Test Files 459 passed (459), Tests 3554 passed (3554)
-pnpm build         ok
-pnpm e2e           382 passed, 1 failed (ordering.spec "a waiter takes an order on a phone")
-deploy/test.sh     All good (24 ok)
+npx vitest run   Test Files 2 failed | 484 passed (486), Tests 2 failed | 3703 passed | 1 skipped
+pnpm build       ok
+pnpm e2e         416 passed
 ```
 
-The failing journey was a fault of stage-5 at that time (a "price changed" notice after choosing oat milk). After merging
-the newer stage-5 it passes (`e2e/ordering.spec.ts:53`, 1 passed); typecheck, `db:types` and build are clean. The whole
-suite, and the install test, were not run again on that last merge.
+The two failures were the ledger's month-end accruals on stage-5 at that time. Stage-5 `8955f914` passes them. After
+merging `8955f914`: typecheck clean, `db:types` without a change, build ok, and the two tests with all payment, device,
+bridge and screen tests: 97 files, 813 passed, 1 skipped. The whole suite and the browser tests were not run again on
+that last merge. `deploy/test.sh` last passed on `76589254` ("All good", 24 ok), before the kiosk and tip work.
 
 Screens looked at (English and Arabic): pay screen, code dialog, guest bill page, till settings.
 

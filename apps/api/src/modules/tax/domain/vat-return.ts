@@ -137,13 +137,31 @@ export function boxesOf(documents: readonly VatDocument[]): VatBoxRow[] {
   return [...rows.values()]
 }
 
+export interface CashPaid {
+  sourceId: string
+  paymentId: string
+  date: string
+  /** Negative when a cash purchase was cancelled. */
+  amountFils: number
+  /** The legal entity that bought. Each has limits of its own. */
+  entityId: string
+}
+
+/** Cash paid by each entity in the 12 months that end on a day. */
+export function cashInYear(payments: readonly CashPaid[], entityId: string, day: string): number {
+  const since = addDays(day, -365)
+  return payments
+    .filter((p) => p.entityId === entityId && p.date >= CASH_PURCHASE_LIMIT.validFrom)
+    .filter((p) => p.date > since && p.date <= day)
+    .reduce((s, p) => s + p.amountFils, 0)
+}
+
 /**
  * Ids of purchases whose VAT cannot be claimed because too much was paid in cash: over the limit for one
- * purchase, or after the total cash of the last 12 months passed the yearly limit.
+ * purchase, or after the entity's total cash of the last 12 months passed the yearly limit. A cancellation of such
+ * a purchase is listed under its own id too, so that it gives back nothing that was never claimed.
  */
-export function blockedCashPurchases(
-  payments: readonly { sourceId: string; date: string; amountFils: number }[],
-): Set<string> {
+export function blockedCashPurchases(payments: readonly CashPaid[]): Set<string> {
   const counted = payments
     .filter((p) => p.date >= CASH_PURCHASE_LIMIT.validFrom)
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -152,13 +170,14 @@ export function blockedCashPurchases(
   for (const p of counted) {
     const own = (bySource.get(p.sourceId) ?? 0) + p.amountFils
     bySource.set(p.sourceId, own)
-    const since = addDays(p.date, -365)
-    const year = counted
-      .filter((o) => o.date > since && o.date <= p.date)
-      .reduce((s, o) => s + o.amountFils, 0)
-    if (own > CASH_PURCHASE_LIMIT.perSupplyFils || year > CASH_PURCHASE_LIMIT.perYearFils) {
+    if (p.amountFils <= 0) continue
+    if (
+      own > CASH_PURCHASE_LIMIT.perSupplyFils ||
+      cashInYear(counted, p.entityId, p.date) > CASH_PURCHASE_LIMIT.perYearFils
+    ) {
       blocked.add(p.sourceId)
     }
   }
+  for (const p of counted) if (p.amountFils < 0 && blocked.has(p.sourceId)) blocked.add(p.paymentId)
   return blocked
 }

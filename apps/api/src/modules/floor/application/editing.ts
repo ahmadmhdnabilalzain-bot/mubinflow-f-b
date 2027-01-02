@@ -3,6 +3,7 @@ import {
   type AreaInput,
   type BodyOf,
   type floorApi,
+  type Noise,
   type QuickSetupInput,
   Room,
   type TableInput,
@@ -110,6 +111,9 @@ export async function quickSetup(ctx: Ctx, input: QuickSetupInput) {
           smoking: wanted.smoking,
           outdoor: wanted.outdoor,
           licensed: wanted.licensed,
+          sunFrom: wanted.sunFrom,
+          sunTo: wanted.sunTo,
+          noise: wanted.noise,
           position: await nextPosition(ctx),
         })
         .returning('id')
@@ -132,6 +136,9 @@ export async function saveArea(ctx: Ctx, id: string, input: AreaInput) {
     smoking: input.smoking,
     outdoor: input.outdoor,
     licensed: input.licensed,
+    sunFrom: input.sunFrom,
+    sunTo: input.sunTo,
+    noise: input.noise,
   }
   // Insert if new, then change: an id that belongs to another branch or company is reported as missing.
   await ctx.tx
@@ -151,12 +158,25 @@ export async function saveArea(ctx: Ctx, id: string, input: AreaInput) {
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
-    .returning(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'licensed', 'position', 'room', 'roomVersion'])
+    .returning([
+      'id',
+      'name',
+      'nameAr',
+      'smoking',
+      'outdoor',
+      'licensed',
+      'sunFrom',
+      'sunTo',
+      'noise',
+      'position',
+      'room',
+      'roomVersion',
+    ])
     .executeTakeFirst()
   if (!row) throw notFound('Area')
   await ctx.audit('floor.area_saved', { entity: 'area', entityId: id, details: values })
   await changed(ctx, id)
-  return { ...row, room: Room.parse(row.room) }
+  return { ...row, noise: row.noise as Noise | null, room: Room.parse(row.room) }
 }
 
 /**

@@ -96,5 +96,12 @@ export function feeFor(branch: FeeContext, day: string): FeeRule | undefined {
   return inForce(matching, day)
 }
 
-/** VAT, in force since 2018. */
-export const VAT_RATE_BP: BasisPoints = 500
+export const VAT_RATE: Dated & { rateBp: BasisPoints } = {
+  rateBp: 500,
+  validFrom: '2018-01-01',
+  source:
+    'Federal Decree-Law 8 of 2017, https://mof.gov.ae/wp-content/uploads/2025/12/Federal-Decree-Law-No.-8-of-2017-and-amendments-en-3.12.25.pdf',
+  confidence: 'official',
+}
+/** The standard rate, for the sums. */
+export const VAT_RATE_BP: BasisPoints = VAT_RATE.rateBp

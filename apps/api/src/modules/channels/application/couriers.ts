@@ -25,7 +25,7 @@ import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { expectedCost } from '../../stock/index.ts'
-import { dispatchBlock } from '../domain/rules.ts'
+import { dispatchBlock, middayBlocked } from '../domain/rules.ts'
 import type { Courier, CourierStatus, CourierTrip } from '../infrastructure/couriers.ts'
 import { courierFor, courierSummary, saveCourierConnection } from './courier-connections.ts'
 import { driverRules } from './drivers.ts'
@@ -360,7 +360,7 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
 async function driverFree(ctx: Ctx): Promise<boolean> {
   const drivers = await ctx.tx
     .selectFrom('channels.driver')
-    .select(['id', 'expires'])
+    .select(['id', 'expires', 'middayConsentOn'])
     .where('branchId', '=', ctx.branch)
     .where('active', '=', true)
     .execute()
@@ -378,13 +378,14 @@ async function driverFree(ctx: Ctx): Promise<boolean> {
     .where('startedAt', '>', new Date(ctx.now.getTime() - 86_400_000).toISOString())
     .execute()
   const atWork = new Set(duty.filter((d) => d.endedAt === null).map((d) => d.driverId))
-  const { permitNeeded } = await driverRules(ctx)
+  const { permitNeeded, middayBan } = await driverRules(ctx)
   return drivers.some(
     (d) =>
       (duty.length === 0 || atWork.has(d.id)) &&
       !busy.some((b) => b.driverId === d.id) &&
       // Somebody who may not be sent out is not a free driver: a courier is called instead.
-      dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null,
+      dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null &&
+      !middayBlocked(ctx.now, d.middayConsentOn, middayBan),
   )
 }
 
