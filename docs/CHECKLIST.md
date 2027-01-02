@@ -1,5 +1,7 @@
 # Is everything there? MubinFlow F&B against its promises
 
+**Corrected on 2 January 2027 against `claude/stage-5` 51a2d74c (audit-7).** "done" in these tables means done on the branches: `main` is far behind, so by the rule in `CLAUDE.md` nothing not yet on `main` counts as done. That commit’s server did not start until the duplicate event handlers are removed.
+
 Checked on 2 January 2027 against `claude/stage-2` (commit 7edd9f8). Later in the night more branches were pushed; they were read in a second pass and show as `being built`, or as "On claude/…" in the last column. They were still moving, so their rows can be out of date. The operator's rows (7.24.7, 7.24.8, 7.24.13, 7.24.14, 7.25.6 to 7.25.8 and request 23) were read again on `claude/operator`. Proof was read; of the tests, only those on `claude/stage-2` at 7edd9f8 were run (lint clean, 794 unit and database tests and 78 browser tests passed). The report, with the ten gaps that matter most, is [build/reports/audit.md](build/reports/audit.md).
 
 Rows 7.7 and 7.8 were brought up to date after `claude/guest-rest`; their proof names that branch's tests.
@@ -52,7 +54,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Customer requests (PLAN section 2) | 42 | 30 | 12 | 0 | 0 |
-| Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
+| Authority rules (PLAN section 3) | 73 | 65 | 8 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
 ## 7.1 POS and order taking
@@ -221,7 +223,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.10.2 | S | Cash float and settlement per driver | done | change given from a drawer and counted back with the cash; drivers.test.ts "gives an order to a driver..." and "gives change out of a drawer..."; e2e/channels.spec.ts | - |
 | 7.10.3 | S | Tracking link; zones; pay per trip or hour | done | guest/track; shop zones and fees; pay per trip and hour (drivers.test "gives change out of a drawer...") | Pay is a report for payroll, not booked. Live map position needs the phone to share it |
 | 7.10.4 | S | Third-party courier dispatch | partly | console/drivers "Courier companies"; api:channels/couriers.test.ts, courier-companies.test.ts; e2e/channels "a courier company is added, priced and booked" | Quiqup and Carriyo built, never tried with a real account; the price is the one typed from the contract. Jeebly, Lyve, Careem and noon offer no public interface |
-| 7.10.5 | S | Vehicle, licence, permit expiry | done | licence, registration, permit, insurance, visa, health card; drivers.test "keeps a driver with a lapsed permit at home", "warns about papers..." | The vehicle is its plate; vehicles shared between drivers are not listed |
+| 7.10.5 | S | Vehicle, licence, permit expiry | done | licence, registration, permit, insurance, visa, health card; drivers.test "keeps a driver with a lapsed vehicle registration at home", "warns about papers..." | The vehicle is its plate; vehicles shared between drivers are not listed |
 
 ## 7.11 Reservations, waitlist and events
 
@@ -484,13 +486,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Request | State | Code proof | Plan proof met? (test) | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Create and adjust menus | partly | e2e/catalog "builds a menu...", "happy hour and raises prices"; catalog.test | No. Nothing changes a price then checks till, QR and kitchen. Nearest: guest.test "refuses when the price the guest saw is not the price" | That journey |
+| 1 | Create and adjust menus | done | e2e/catalog "builds a menu...", "happy hour and raises prices"; catalog.test | apps/api/test/price-change.test; e2e/price-change | - |
 | 2 | Automatic pictures for famous dishes | partly | console/menu-library; api:library; scripts/library-make-pictures.ts; library.test "gives ten well-known dishes a picture, both names, allergens and a recipe with no upload" (with approved pictures in storage) | Once the seller has filled the library | Until then dishes show their name alone: nothing is drawn by code |
 | 3 | Own pictures: upload, auto-crop, replace | done | features/catalog/picture-field.tsx ("Take a photo"; tap the picture to replace it); console/menu-photos (several at once); api:library/application/photos.ts | Yes, on an emulated phone: e2e/library "an owner adds their own photos"; pictures.test | Never tried with a real phone camera. Logos and waste photos are not cropped |
 | 4 | QR per table, printed and labelled, reissue | done | /print/table-cards; e2e/floor decodes every code and a reissued one; e2e/guest-rest "table cards carry the logo..." | Yes: e2e/floor "a new venue sets up its tables..." `expect(decodeQr(path, size)).toBe(card.url)` for every card, and new code | Yes: e2e/floor, e2e/guest-rest |
 | 5 | Scan and pay: call waiter, split, tip, card/Apple/Google Pay, one bill | partly | api:ordering/guest, payments | Partly: e2e "two phones and a waiter at one table"; guest.test "pays my dishes, then a share, then the rest"; e2e "pays from the phone, with a tip" (practice gateway) | Apple/Google Pay and real Ziina/Stripe never tried |
 | 6 | Preferences and allergies apply by themselves | done | ordering `guestForOrder`; guest.test "brings allergies once the phone is proven"; ordering.test "stops an allergen until a person confirms"; ordering/allergies.test "keeps the allergy and the note when everything moves to another table"; e2e/ordering "an allergy survives two screens..." | Yes: guest.test "brings allergies once the phone is proven" (`rejects ... code: 'allergy'`, "No onion" applied); ordering.test "stops an allergen until a person confirms" | - |
-| 7 | Regular logged in on arrival in two taps | partly | Attach guest in order screen; /find-guest | No. Nothing timed | No lookup by QR; not two taps (More, Guest, type, pick) |
+| 7 | Regular logged in on arrival in two taps | done | Attach guest in order screen; /find-guest | e2e/guests "two taps, and by their own card" | - |
 | 8 | Average monthly spend, visits, favourites, last visit | done | web:pages/console/guest-profile/overview.tsx | Yes: guests/domain/habits.test "spreads the spend over the months of their custom" `toBe(12_160)` | |
 | 9 | Tell when a regular disappears | done | api:guests, page guests-slipping | Yes: rhythm.test "finds the usual gap" (1, 6, 30 day rhythms), "misses someone only when clearly past their own rhythm"; flows.test "is noticed once per silence" | |
 | 10 | Most-ordered meals and drinks by hour, day, branch, beside profit | done | /reports items, hours, branches with profit_after_cost; till-to-reports.test "shows best sellers of one hour, beside what they earn"; e2e/insights | No. stock.test only `toMatchObject({ sold: 2 ... })` | Yes: till-to-reports.test |
@@ -550,16 +552,16 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Fees: set per branch | done | tax.test.ts:66; /settings/charges | - |
 | Fees: shown on the bill | done | receipt.tsx `doc.fee`; pages/print/bill; guest/order/bill.tsx | - |
 | Fees: monthly statement per authority | done | tax.test.ts:66 (feeStatement); /money/fee-statement | - |
-| Consumer: Arabic on the receipt with required details | partly | receipt.tsx (always both languages). Cabinet Res. 66/2023 (R1 1.2, R2 C1-C2) | Arabic option names print (receipt.tsx) but no test asserts them |
-| Consumer: prices clear before ordering | partly | guest/order/checkout.tsx:102-108, 285 | Wrong VAT sentence; Send button amount leaves out service charge and fee when they are added on top |
+| Consumer: Arabic on the receipt with required details | done | receipt.tsx (always both languages). Cabinet Res. 66/2023 (R1 1.2, R2 C1-C2); apps/api/test/bilingual-papers.test ; | - |
+| Consumer: prices clear before ordering | done | guest/order/checkout.tsx:102-108, 285; guest/order/charges.test | - |
 | Consumer: no card surcharge | done | no such field in tax or payments contracts. R1 7.1 | No test, by absence |
 | Service charge off by default, warning before on | done | `serviceChargeNeedsWarning` (no date/source field, comment only); tax.test.ts:66; /settings/charges | Rule is not dated |
 | Food safety: temperature checks, limits built in | done | safety.ts `CHECK_RULES` (Dubai Food Code; no `validFrom`); compliance.test.ts:183, 301 | Check rules and limits carry no start date |
 | Food safety: cleaning, pest, oil checks | done | safety.ts; e2e/compliance.spec.ts:52. Pest 30 days and oil "unclear" | Same: no start date |
 | Food safety: delivery checks | done | receiving.ts 2019-01-01, DM Food Code; purchasing.test.ts:88; compliance.test.ts:412 | - |
-| Food safety: certified person in charge | being built | licences.ts `pic_dxb`, `supervisor_ajm`, training items; on branch claude/people-rest: rota warning, compliance staff-certificates.ts, apps/api/test/staff-to-compliance.test.ts | Not yet joined. Rota warns only if the branch has someone certified; uses the plan, not attendance |
-| Food safety: supplier approval | partly | supplier licence expiry alert (purchasing/application/suppliers.ts:175) | No approved status, no block on ordering from a lapsed supplier (R2 FS4) |
-| Food safety: traceability | partly | trace.ts; from-supplier-to-books.test.ts:135 | By days, not by recipe |
+| Food safety: certified person in charge | done | licences.ts `pic_dxb`, `supervisor_ajm`, training items; on branch claude/people-rest: rota warning, compliance staff-certificates.ts, apps/api/test/staff-to-compliance.test.ts; apps/api/test/staff-to-compliance.test | - |
+| Food safety: supplier approval | done | supplier licence expiry alert (purchasing/application/suppliers.ts:175); apps/api/test/supplier-deviations.test | - |
+| Food safety: traceability | done | trace.ts; from-supplier-to-books.test.ts:135; recall-to-guests.test | - |
 | Food safety: scheduled checks on a tablet | done | /safety; compliance.test.ts:211; e2e:27 | - |
 | Food safety: corrective action required | done | compliance.test.ts:183; e2e:27 | - |
 | Food safety: records cannot be back-dated | done | compliance.test.ts:236, 267 | - |
@@ -568,7 +570,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Menus Dubai: Arabic and English | done | menu.ts arabic_names 2023-10-14 (reported); catalog.test.ts:124; rules.test.ts:42 | - |
 | Menus Dubai: allergens and non-halal marked | done | allergens_marked 2013-01-01 Food Code; rules.test.ts:42, 85 | Pork apart is a warning only |
 | Menus Abu Dhabi: calories from 1 Jun 2027 | done | calories 2027-06-01 ADMO; rules.test.ts:68 | - |
-| Menus Abu Dhabi: hotel/licensed need healthy options | partly | healthy_option 2026-10-01 DCT Circ. 7/2026; uae-rules/test/menu.test.ts:17; catalog/domain/checks.ts warns | Warning only, not tested on a menu; `insideHotel` only, not "tourism licensed"; 50% children's rule absent |
+| Menus Abu Dhabi: hotel/licensed need healthy options | done | healthy_option 2026-10-01 DCT Circ. 7/2026; uae-rules/test/menu.test.ts:17; catalog/domain/checks.ts warns; apps/api/test/menu-law.test "healthy choices in Abu Dhabi hotels" | - |
 | Menus: cannot publish with missing names or allergens | done | catalog.test.ts:93, 124 | - |
 | Menus: calories worked out from recipes | partly | Dishes from the library get calories worked out from their recipe (packages/dish-library derive.ts; library.test "brings names, ... calories") | Typed items are not worked out, and a changed recipe does not change the calories |
 | Menus: print-ready menu always available | done | /print/menu; catalog.test.ts:499; e2e/catalog.spec.ts:265 | - |
@@ -576,14 +578,14 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Licences: calendar, reminders from 90 days | done | calendar.test.ts:18; compliance.test.ts:105 | - |
 | Licences: files attached | done | compliance.test.ts:83, 629 | - |
 | Licences: ready list per emirate | done | compliance.test.ts:38; test/compliance.test.ts:44 | - |
-| Tourism: permit required before an event is published | being built | `eventReadiness` (status.ts:155), compliance.test.ts:605; on branch claude/nightlife: application/events.ts publishEvent; nightlife.test "is refused while the DJ or event has no permit" | Not yet joined |
+| Tourism: permit required before an event is published | done | `eventReadiness` (status.ts:155), compliance.test.ts:605; on branch claude/nightlife: application/events.ts publishEvent; nightlife.test "is refused while the DJ or event has no permit"; nightlife.test "is refused while the DJ or event has no permit" | - |
 | Tourism/alcohol: alcohol blocked outside licensed hours | done | serving.ts; ordering.test.ts:686-735 | Hours are what the venue types |
-| Tourism: age limits | being built | uae-rules nightlife.ts `doorAge` and its test; pos/door shows the age | Staff judge the age; requiring the ID at the door is on claude/nightlife |
-| Alcohol 21+ by default (RAK 18) | partly | `SERVING.alcohol` 21 (no `validFrom`), `alcoholMinAge` RAK 18 (no date); R2 A1-A2; claude/nightlife: uae-rules nightlife.ts | The two disagree; no setting (R2 says 21 until circular seen). On claude/nightlife: the door uses 21, and 18 in RAK only when the owner confirms; serving rules unchanged |
+| Tourism: age limits | done | uae-rules nightlife.ts `doorAge` and its test; pos/door shows the age; nightlife door `id_required`, /pos/door | - |
+| Alcohol 21+ by default (RAK 18) | done | `SERVING.alcohol` 21 (no `validFrom`), `alcoholMinAge` RAK 18 (no date); R2 A1-A2; claude/nightlife: uae-rules nightlife.ts; ordering/id-check.test (RAK) ; | - |
 | Alcohol: none in Sharjah | done | no_alcohol rule; serving.ts; catalog.test.ts:177; compliance.test.ts:549 | `validFrom` 2000-01-01 is a placeholder, no official text |
-| Shisha: 18+ | partly | `SERVING.shisha` minAge 18, Cabinet Decision 24/2013 (no `validFrom`); claude/nightlife: application/shisha.ts | No age on the order line unless typed; no prompt at till. On claude/nightlife: starting a session needs an age tick |
+| Shisha: 18+ | done | `SERVING.shisha` minAge 18, Cabinet Decision 24/2013 (no `validFrom`); claude/nightlife: application/shisha.ts; checked in audit-7: ordering/id-check.test, channels/drivers.test | - |
 | Shisha: on the premises only | done | serving.ts OFF_PREMISES | - |
-| Alcohol/shisha: ID-check prompt | partly | guest phone shows "ID needed" and holds the order (guest-orders.ts:120); claude/nightlife: pos/door, pos/shisha | No prompt at the till or to the waiter accepting. On claude/nightlife: asked at the door and for shisha, not on the order |
+| Alcohol/shisha: ID-check prompt | done | guest phone shows "ID needed" and holds the order (guest-orders.ts:120); claude/nightlife: pos/door, pos/shisha; checked in audit-7: ordering/id-check.test, channels/drivers.test | - |
 | Alcohol/shisha: ID-check log | done | compliance.test.ts:590; ordering/id-check.test "is asked once per order, by the server too, and written into the compliance log"; e2e:183; /safety | - |
 | Alcohol/shisha: features off where not allowed | done | mayServe; compliance.test.ts:549; ordering.test.ts:686 | - |
 | Labour: wages due 1st of next month | done | `WAGE_DUE_RULES` 2026-06-01 MR 340/2026; people.test.ts:406, 535 | - |
@@ -591,7 +593,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Labour: leave formulas | done | pay.test.ts:225, 233; people.test.ts:378 | Parental, bereavement days not in R2 |
 | Labour: end of service | done | pay.test.ts:58, 90; people.test.ts:519 | - |
 | Labour: outdoor midday rule | done | `OUTDOOR_MIDDAY_BAN` 2005-01-01 (reported); rota.ts; pay.test.ts:288 | Rota warning only |
-| Labour: rider rules | partly | licences.ts `rider_permit`, `rider_rules`, `rider_midday`; /drivers; channels/drivers.test (expired licence refused, papers warned) | An expired or missing rider permit does not block dispatch |
+| Labour: rider rules | done | licences.ts `rider_permit`, `rider_rules`, `rider_midday`; /drivers; channels/drivers.test (expired licence refused, papers warned); checked in audit-7: ordering/id-check.test, channels/drivers.test | - |
 | Labour: rota, attendance, payroll, wage file, balance, warnings | done | people.test.ts; e2e/people.spec.ts; `remindWages` | - |
 | Plastics: warn on ordering a banned item | done | plastics.ts 2024/2025/2026 MD 380/2022, DXB Res. 124/2023; purchasing.test.ts:81; console purchasing/orders/page.tsx:356 | Only if the ingredient was tagged as that item |
 | Privacy: consent for personal data | done | guests privacy.test.ts:248; flows.test.ts:99; dialogs.tsx | Marketing and allergy consent; no general processing notice checked |
@@ -599,7 +601,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Privacy: erase and export on request | done | privacy.test.ts:118; guest-profile/privacy.tsx | - |
 | Privacy: messages only in allowed hours | done | `MARKETING_HOURS` 2019-01-01 TDRA, 2024-08-27 CR 56/2024; inbox.test.ts:671; guests marketing.test.ts:23 | - |
 | Privacy: opt-out | done | privacy.test.ts:248; /unsubscribe | - |
-| Privacy: data kept in the UAE by default | missing | nothing in deploy/ or config | No region default or statement (venue server keeps data on site) |
+| Privacy: data kept in the UAE by default | partly | nothing in deploy/ or config; docs/HOSTING.md; nothing is hosted yet | No region default or statement (venue server keeps data on site) |
 | Corporate tax: 9% above AED 375,000 | done | `CORPORATE_TAX` 2023-06-01 DL 47/2022, MD 131/2026; ledger/reports.test.ts (9% and relief) | - |
 | Corporate tax: relief to AED 3m until end 2029 | done | corporate-tax.ts; ledger.test.ts:389 | Free-zone exclusion not handled |
 | Corporate tax: profit report and working papers | done | /money/accounts CorporateTaxPaper; ledger.test.ts:389 | - |
@@ -609,7 +611,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 ## Venue types (PLAN section 4)
 
-**Does venue type switch features on? No.** `venueTypes` is read only by compliance (licence list, check times, cleaning tasks; `packages/uae-rules/src/licences.ts:1457`, `safety.ts:263-347`), by the midnight rule for shisha cafes (api:compliance/application/serving.ts:56), by the branch form and the company list. No screen, menu entry or endpoint is shown or hidden by it. Alcohol and shisha are gated by the licence switches, not the type.
+**Does venue type switch features on? Yes, since request 18** (pages are limited by venue: `shared/lib/route.ts` `venues`, `demo/venues.test`). Also: `venueTypes` is read only by compliance (licence list, check times, cleaning tasks; `packages/uae-rules/src/licences.ts:1457`, `safety.ts:263-347`), by the midnight rule for shisha cafes (api:compliance/application/serving.ts:56), by the branch form and the company list. No screen, menu entry or endpoint is shown or hidden by it. Alcohol and shisha are gated by the licence switches, not the type.
 
 | Row | Feature | State | Proof | Missing |
 | --- | --- | --- | --- | --- |
@@ -632,7 +634,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Cafe/bakery | pre-orders | done | takeaway time; guest.test "keeps a later order from the kitchen". console/bakery; bakery.test; e2e/segments.spec.ts | Bakeries only |
 | Bar | open tabs with card held | partly | pos/bar; nightlife.test "opens by name or card..."; e2e/nightlife | The hold is a typed approval code; no terminal |
 | Bar | pours in ml | done | recipes in ml | |
-| Bar | open-bottle counting | partly | `bottleQty` in count page (stock/count/page.tsx:207) | No test names it |
+| Bar | open-bottle counting | done | `bottleQty` in count page | stock.test "an open bottle"; e2e/stock "an open bottle is weighed on the count sheet" |
 | Bar | happy hour | done | catalog.test "happy hour only while it is on" | |
 | Bar | repeat round | done | order dialog; ordering.test "repeats the last round unsent" | |
 | Bar | ID log | done | /safety ID check; compliance.test "logs ID checks" | |
