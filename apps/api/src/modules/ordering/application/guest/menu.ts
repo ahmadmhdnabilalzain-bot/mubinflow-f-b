@@ -42,6 +42,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
         noVat: i.vatCategory !== 'S',
         imageFileId: i.imageFileId,
         pictureCredit: i.pictureCredit,
+        ...(i.pictureMade ? { pictureMade: true } : {}),
         allergens: i.allergens,
         substituteAllergens: i.substituteAllergens,
         diets: i.diets,

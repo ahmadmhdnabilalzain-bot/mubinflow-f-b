@@ -176,5 +176,7 @@
   "menu/translations.body": "Names and descriptions of your menu in more languages for guest pages. A guest sees a translation only after somebody here approves it. Allergy words come from a fixed list.",
   "menu/translations.first": "Choose which languages your guests can pick.",
   "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
-  "pos/my-deliveries.first": "Press Start work."
+  "pos/my-deliveries.first": "Press Start work.",
+  "menu/made-pictures.body": "Pictures made by a computer for dishes that have no photo. Nothing reaches guests until you approve it, and guests are told what it is. A photo of your own always wins.",
+  "menu/made-pictures.first": "Switch it on, then make a picture for one dish."
 }

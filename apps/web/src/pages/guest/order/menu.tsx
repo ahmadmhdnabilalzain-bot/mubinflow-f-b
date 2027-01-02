@@ -92,14 +92,17 @@ function Dish({ item, onPick }: { item: GuestItem; onPick: () => void }) {
         </span>
       </span>
       {item.imageFileId && (
-        <img
-          src={picture(item.imageFileId, 160)}
-          alt=""
-          loading="lazy"
-          width={80}
-          height={80}
-          className="size-20 shrink-0 rounded-control object-cover"
-        />
+        <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
+          <img
+            src={picture(item.imageFileId, 160)}
+            alt=""
+            loading="lazy"
+            width={80}
+            height={80}
+            className="size-20 rounded-control object-cover"
+          />
+          {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
+        </span>
       )}
     </button>
   )

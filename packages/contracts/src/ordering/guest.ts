@@ -181,6 +181,8 @@ export const GuestItem = z.object({
   imageFileId: Id.nullable(),
   /** Shown with the picture when its licence asks for it. */
   pictureCredit: z.string().nullable(),
+  /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
+  pictureMade: z.boolean().optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen),

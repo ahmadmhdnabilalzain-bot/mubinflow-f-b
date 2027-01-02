@@ -290,5 +290,7 @@
   "error.offers_off": "Offers are not available here.",
   "diet.halal": "Halal",
   "substitute_contains": "Made with a substitute today. It also contains: {list}",
-  "menu_language": "Menu language"
+  "menu_language": "Menu language",
+  "picture_made": "Picture made by a computer, not a photo of this dish",
+  "picture_made_short": "Computer picture"
 }

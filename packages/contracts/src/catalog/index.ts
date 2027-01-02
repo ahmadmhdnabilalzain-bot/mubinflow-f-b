@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
+import { MadePictures } from './made-pictures.ts'
 import {
   AvailabilityBoard,
   BulkPriceChange,
@@ -39,6 +40,7 @@ import {
   TranslationSettings,
 } from './translations.ts'
 
+export * from './made-pictures.ts'
 export * from './manage.ts'
 export * from './translations.ts'
 
@@ -99,6 +101,8 @@ export const SellableItem = z.object({
   imageFileId: Id.nullable(),
   /** Shown with the picture when its licence asks for it. */
   pictureCredit: z.string().nullable(),
+  /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
+  pictureMade: z.boolean().optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen).default([]),
@@ -197,6 +201,50 @@ export const IndexedItem = z.object({
 export type IndexedItem = z.infer<typeof IndexedItem>
 
 export const catalogApi = {
+  madePictures: endpoint({
+    method: 'GET',
+    path: '/catalog/made-pictures',
+    summary: 'Dishes without a photo, and pictures waiting to be approved',
+    access: 'catalog.manage_menu',
+    response: MadePictures,
+  }),
+  saveMadePictures: endpoint({
+    method: 'PUT',
+    path: '/catalog/made-pictures',
+    summary: 'Switch pictures made by a computer on or off',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ enabled: z.boolean() }),
+    response: Ok,
+  }),
+  makePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/make',
+    summary: 'Have a picture made for one dish, to be looked at',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: z.object({ fileId: Id }),
+  }),
+  approvePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/approve',
+    summary: 'A person approves the picture they see',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ fileId: Id }),
+    response: Ok,
+  }),
+  refusePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/refuse',
+    summary: 'Throw a waiting picture away, or take an approved one off',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
   translationSettings: endpoint({
     method: 'GET',
     path: '/catalog/translations/settings',
