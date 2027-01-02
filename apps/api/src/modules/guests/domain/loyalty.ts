@@ -1,4 +1,4 @@
-import type { Tier } from '@mubinflow/contracts'
+import { CASHBACK_REWARD, type Tier } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 
 /** The rates in force when a sale was made. */
@@ -6,6 +6,8 @@ export interface EarnTerms {
   pointsPerAed: number
   pointValueFils: number
   multiplierBp: number
+  /** Not on sales frozen before cashback existed. */
+  cashbackBp?: number
   expiresOn: string | null
   /** Stamp cards and the menu items that fill them. */
   cards: { rewardId: string; menuItemIds: string[]; cost: number; valueFils: number }[]
@@ -41,6 +43,11 @@ export function earned(
   const result: Earned[] = [
     { rewardId: null, amount: points, valueFils: Math.round(points * terms.pointValueFils) },
   ]
+  // Money back is counted in fils, one for one.
+  if (terms.cashbackBp) {
+    const fils = Math.floor((spend * terms.cashbackBp) / 10_000)
+    result.push({ rewardId: CASHBACK_REWARD, amount: fils, valueFils: fils })
+  }
   const back = new Map<string, number>()
   for (const credit of credits) {
     for (const line of credit.lines) back.set(line.lineId, (back.get(line.lineId) ?? 0) + line.qty)

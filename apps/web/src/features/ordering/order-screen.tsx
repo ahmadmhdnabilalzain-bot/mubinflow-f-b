@@ -1,6 +1,7 @@
 import {
   type Allergen,
   devicesApi,
+  guestsApi,
   type Order,
   type OrderLine,
   orderingApi,
@@ -8,10 +9,12 @@ import {
   type SellableMenu,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { Ellipsis, ReceiptText, Send, TriangleAlert } from 'lucide-react'
+import { Ellipsis, ReceiptText, Send, TriangleAlert, UserPlus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useDueText, useFoodWords } from '@/entities/order'
+import { useSession } from '@/entities/session'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
@@ -35,9 +38,11 @@ import {
 } from './basket.ts'
 import { BillDialog } from './bill-dialog.tsx'
 import { Chip } from './choice-chip.tsx'
+import { FindGuest } from './find-guest.tsx'
 import { ageAsked, useIdQuestion } from './id-question.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { MenuPane } from './menu-pane.tsx'
+import { useOrderAction } from './order-action.ts'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
@@ -266,10 +271,31 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     ? `${order.tableNames.join(' + ')} · #${order.number}`
     : `#${order.number} · ${order.customerName ?? t(`channel.${order.channel}`)}`
 
+  const { can } = useSession()
+  const has = useHasFeature()
+  const mayAttach = open && !order.guest && can('guests.find') && has('guests')
+  const [finding, setFinding] = useState(false)
+  const attach = useAction(
+    orderingApi.attachGuest,
+    useOrderAction(() => setFinding(false)),
+  )
+  const attachCard = (number: string) => {
+    if (!mayAttach) return
+    void call(guestsApi.lookup, { query: { q: number } })
+      .then(([guest]) => {
+        if (!guest || String(guest.regularNumber) !== number) return toast('error', t('guest.card_unknown'))
+        attach.mutate({ params: { id: order.id }, body: { guestId: guest.id } })
+      })
+      .catch((e) => toast('error', errorText(e)))
+  }
+
   // A barcode from the scanner adds its item, with the weight when a scale label says it.
   const devices = useT('devices')
   useScanner((code) => {
     if (!open) return
+    // A guest's own card: their regular number behind "G-".
+    const card = /^G-(\d{4,10})$/.exec(code)?.[1]
+    if (card) return attachCard(card)
     void call(devicesApi.scanned, { params: { code } })
       .then(({ menuItemId, grams }) => {
         const item = items.get(menuItemId)
@@ -331,6 +357,17 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={title} compact>
+        {mayAttach && (
+          <Button
+            size="lg"
+            variant="secondary"
+            aria-label={t('guest.add')}
+            onClick={() => setFinding(true)}
+            icon={<UserPlus className="size-5" aria-hidden />}
+          >
+            <span className="hidden sm:inline">{t('guest.add')}</span>
+          </Button>
+        )}
         <Button
           size="lg"
           variant="secondary"
@@ -351,6 +388,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </Button>
       </PosHeader>
       <OrderSpendMeter orderId={order.id} />
+      {finding && mayAttach && (
+        <Dialog open size="sm" onClose={() => setFinding(false)} title={t('guest.add')}>
+          <FindGuest order={order} onDone={() => setFinding(false)} />
+        </Dialog>
+      )}
 
       {allergies.length > 0 && (
         <p className="flex items-center gap-2 bg-danger-soft px-4 py-2 font-semibold text-danger">
