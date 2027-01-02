@@ -422,6 +422,20 @@ export interface ChannelsApp {
   rowNode: string | null
 }
 
+export interface ChannelsAppConnection {
+  id: string
+  companyId: string
+  appId: string
+  connector: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsAppOrder {
   id: string
   companyId: string
@@ -6892,6 +6906,7 @@ export interface DB {
   'catalog.upsell': CatalogUpsell
   'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
+  'channels.appConnection': ChannelsAppConnection
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded

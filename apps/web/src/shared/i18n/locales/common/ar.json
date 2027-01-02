@@ -157,5 +157,7 @@
   "connector.kept": "يوجد مفتاح محفوظ. اتركوه فارغاً للإبقاء عليه.",
   "paper_head.trn": "رقم التسجيل الضريبي: {trn}",
   "paper_head.period": "الفترة: من {from} إلى {to}",
-  "paper_head.printed": "طُبع في {date}"
+  "paper_head.printed": "طُبع في {date}",
+  "errors.connect_in_cloud": "اربطوا التطبيق من النظام السحابي لا من جهاز الفرع.",
+  "errors.connection_incomplete": "أكملوا كل ما تطلبه هذه الشركة."
 }

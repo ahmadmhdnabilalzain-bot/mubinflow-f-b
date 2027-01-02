@@ -14,6 +14,7 @@ export interface Connector {
   abilities: string[]
   confirmed: boolean
   note?: Words
+  partnerOnly?: boolean
   /** Where the interface was taken from, with the date it was read, and what could not be confirmed. */
   sources: string[]
 }
@@ -28,13 +29,22 @@ export async function companiesIn<T extends Connector>(folder: URL): Promise<rea
   return modules.map((m) => m.default)
 }
 
-export const infoOf = ({ id, name, fields, abilities, confirmed, note }: Connector): ConnectorInfo => ({
+export const infoOf = ({
+  id,
+  name,
+  fields,
+  abilities,
+  confirmed,
+  note,
+  partnerOnly,
+}: Connector): ConnectorInfo => ({
   id,
   name,
   fields,
   abilities,
   confirmed,
   ...(note ? { note } : {}),
+  ...(partnerOnly ? { partnerOnly } : {}),
 })
 
 export const missingFields = (company: Connector, values: Record<string, string>): string[] =>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
@@ -62,6 +63,10 @@ export const AppInput = z.object({
   mode: AppMode,
   /** The app's own number for this outlet. */
   storeRef: OptionalText,
+  /** With mode "connected": which company's interface the orders come through. */
+  connector: z.string().max(40).nullish(),
+  /** What that company asks for. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   vatSeller: VatSeller,
   /** The app company, when the invoice is made out to it. */
   appCompany: z
@@ -85,6 +90,10 @@ export const DeliveryAppAccount = z.object({
   name: z.string(),
   mode: AppMode,
   storeRef: z.string().nullable(),
+  connector: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
   vatSeller: VatSeller,
   appCompany: z.object({ name: z.string(), trn: z.string(), address: z.string() }).nullable(),
   rules: AppRules,
@@ -648,6 +657,7 @@ export const channelsApi = {
     ...view,
     response: z.object({
       apps: z.array(DeliveryAppAccount),
+      companies: z.array(ConnectorInfo),
       kinds: z.array(AppKind),
       testAllowed: z.boolean(),
     }),
