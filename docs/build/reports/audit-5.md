@@ -428,3 +428,20 @@ Changing December after closing:
 - Refund of a December invoice after closing (the accountant's role has no refund right); a supplier credit note was opened, not saved.
 - Payroll, stock and cost of goods, loans, cheques, equipment and depreciation, customer accounts, e-invoicing, budget.
 - A VAT refund; re-filing; Excel files opened in Excel itself; a real printer (PDF from the browser only).
+
+---
+
+## The guest's path again, with the connection cut at each step
+
+On `claude/ordering-faults` at 75d28457, production build, 2 January 2027. Each request was dropped, or delivered with its answer dropped.
+
+| Step | Result |
+| --- | --- |
+| Scan, menu | says so, offers another try or shows the saved menu |
+| Send: answer lost, then reload, add a dish, raise a quantity, delivery order | nothing ordered twice (faults 5 held) |
+| Allergy after ordering: answer lost, offline, back online | reaches the order; the phone claims it only once answered (fault 1 held) |
+| Call a waiter: answer lost, tapped again | one call on the floor |
+| Pay: answer lost, tapped again; return with no connection | paid once, shown after reload |
+| Receipt with no connection | no way to try again: **fixed** on `claude/audit`, with a test |
+
+Still open: fault 11 (set meal shows no "Contains") is not on that branch. Going offline after an allergy was already told says "This has not reached the kitchen" (a false alarm, on the safe side). Not cut: rating, sign-in code, offer code, tablet kiosk.

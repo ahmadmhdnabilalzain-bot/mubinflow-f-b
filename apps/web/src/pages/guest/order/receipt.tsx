@@ -1,5 +1,5 @@
 import type { GuestReceipt } from '@mubinflow/contracts'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
@@ -13,11 +13,22 @@ export function Receipt({ token }: { token: string }) {
   const x = useText()
   const [receipt, setReceipt] = useState<GuestReceipt | null>(null)
   const [error, setError] = useState<unknown>(null)
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(null)
     api.receipt(token).then(setReceipt, setError)
   }, [token])
+  useEffect(load, [load])
   useBrand(receipt?.brand)
-  if (error) return <Problem>{problemText(x, error)}</Problem>
+  if (error) {
+    return (
+      <div className="grid gap-3 py-4">
+        <Problem>{problemText(x, error)}</Problem>
+        <Button look="secondary" wide onClick={load}>
+          {x.t('again')}
+        </Button>
+      </div>
+    )
+  }
   if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals } = receipt
   const row = (label: string, value: number, strong = false) => (

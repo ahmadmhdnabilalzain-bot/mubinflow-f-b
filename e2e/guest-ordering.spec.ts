@@ -251,10 +251,15 @@ test('a guest pays from the phone, with a tip, and keeps the receipt', async ({ 
   await expect(guest.getByText('The bill is paid.', { exact: false })).toBeVisible()
   await expectGoodPage(guest)
 
+  // The receipt is asked for where the connection is bad: it offers another try.
+  await guest.context().route('**/api/guest/receipt/**', (route) => route.abort())
   const [receipt] = await Promise.all([
     guest.waitForEvent('popup'),
     guest.getByRole('link', { name: 'Open the receipt' }).click(),
   ])
+  await expect(receipt.getByText('No connection.', { exact: false })).toBeVisible()
+  await guest.context().unroute('**/api/guest/receipt/**')
+  await receipt.getByRole('button', { name: 'Try again' }).click()
   await expect(receipt.getByText('Latte')).toBeVisible()
   await expectGoodPage(receipt)
   expect(errors).toEqual([])
