@@ -213,7 +213,7 @@ function Delivery({
         packName: l.packName,
         packQty: l.packQty,
         packs,
-        priceFils: board.prices ? (l.priceFils ?? 0) : null,
+        priceFils: board.prices ? l.priceFils : null,
         batchCode: l.batchCode || null,
         expiresOn: l.expiresOn || null,
         temperatureTenthC: degrees === null || !Number.isFinite(degrees) ? null : Math.round(degrees * 10),
