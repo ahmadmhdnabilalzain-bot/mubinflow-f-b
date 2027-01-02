@@ -998,5 +998,7 @@
   "waiting.title": "دفعة بالبطاقة قيد الانتظار",
   "waiting.at": "{amount} الساعة {time}، {till}.",
   "waiting.no_till": "من شاشة أخرى",
-  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية"
+  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية",
+  "errors.already_came_back": "سُجِّل هذا للتو لهذا الطبق.",
+  "errors.note_needed": "اكتب شيئًا أولًا."
 }

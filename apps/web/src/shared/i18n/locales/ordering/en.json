@@ -974,5 +974,7 @@
   "waiting.title": "A card payment is waiting",
   "waiting.at": "{amount} at {time}, {till}.",
   "waiting.no_till": "another screen",
-  "waiting.settle": "Ask the machine or stop it"
+  "waiting.settle": "Ask the machine or stop it",
+  "errors.already_came_back": "This was just recorded for this dish.",
+  "errors.note_needed": "Write something first."
 }
