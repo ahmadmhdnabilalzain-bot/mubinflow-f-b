@@ -6836,6 +6836,55 @@ export interface SegmentsCalibration {
   rowNode: string | null
 }
 
+export interface SegmentsContainer {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  nameAr: string | null
+  depositFils: number
+  owned: number
+  archived: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsContainerLoan {
+  id: string
+  companyId: string
+  branchId: string
+  containerId: string
+  qty: number
+  holderName: string
+  holderPhone: string | null
+  note: string | null
+  outAt: string
+  outByName: string
+  dueOn: string | null
+  depositPaymentId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsContainerReturn {
+  id: string
+  companyId: string
+  branchId: string
+  loanId: string
+  back: number
+  lost: number
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsCup {
   id: string
   companyId: string
@@ -8525,6 +8574,9 @@ export interface DB {
   'segments.buffetSitting': SegmentsBuffetSitting
   'segments.cakeOrder': SegmentsCakeOrder
   'segments.calibration': SegmentsCalibration
+  'segments.container': SegmentsContainer
+  'segments.containerLoan': SegmentsContainerLoan
+  'segments.containerReturn': SegmentsContainerReturn
   'segments.cup': SegmentsCup
   'segments.event': SegmentsEvent
   'segments.eventInvoice': SegmentsEventInvoice

@@ -302,5 +302,7 @@
   "returns.body": "Dishes that came back this month, against the month before: by dish, reason, station, person and time of day. Food made again is in the waste book once; dishes taken off show under taken off bills.",
   "returns.first": "Pick the month, then start with the dish at the top.",
   "came-back.body": "Only dishes you served or cooked. Write your side; managers read it beside the record.",
-  "came-back.first": "Write what happened and tap Add my side."
+  "came-back.first": "Write what happened and tap Add my side.",
+  "containers.body": "Trays, pots and other things that go out with food. See who has one, since when, and the deposit held.",
+  "containers.first": "List your pots and trays, then lend one out."
 }
