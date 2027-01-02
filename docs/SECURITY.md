@@ -34,8 +34,8 @@ Weaknesses still open are described by their effect, without the way to use them
 - **Company isolation** is in the database. **Branch isolation** is in the code: `scope: 'branch'` endpoints take the Branch
   from the request and check the permission in it; records are looked up with that Branch.
 - **`wholeCompany: true`** on an endpoint in `packages/contracts` means it changes or shows what all Branches share.
-- **Secrets at rest:** passwords and PINs are scrypt hashes; session and device tokens are stored as SHA-256; allergies, bank
-  details, two-step secrets and gateway keys are encrypted with the Company's key (AES-256-GCM), which is encrypted with the
+- **Secrets at rest:** passwords and PINs are scrypt hashes; session and device tokens are stored as SHA-256; allergies, illness details and
+  phone numbers of incidents, bank details, two-step secrets and gateway keys are encrypted with the Company's key (AES-256-GCM), which is encrypted with the
   server's `MF_SECRET_KEY`. Card numbers never reach the system.
 - **Uploads:** pictures are re-encoded (which removes location data). Only JPEG, PNG, WebP, AVIF and GIF are shown by the
   browser; everything else is sent to be saved, with a sandbox policy. Only menu and company managers publish, only pictures.
@@ -113,7 +113,7 @@ Decisions for the owner, and work for other packages.
   of the day for a few hours.
 
 **Data**
-- Incident reports, including illness and a guest's phone number, are not encrypted in the database.
+- A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.
 
 **Outside systems**
 - No payment, messaging or phone integration has been tried against the real service. 3CX proves itself with a fixed secret and
