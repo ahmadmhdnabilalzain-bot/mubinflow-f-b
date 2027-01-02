@@ -1,5 +1,6 @@
 import { peopleApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
 import * as leave from '../application/leave.ts'
@@ -85,4 +86,13 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.tasks, (ctx) => tasks.tasks(ctx))
   implement(peopleApi.tick, (ctx, { params, body }) => tasks.tick(ctx, params.id, body.photoFileId ?? null))
   implement(peopleApi.untick, (ctx, { params }) => tasks.untick(ctx, params.id))
+
+  implement(peopleApi.listAnnouncements, (ctx) => announcements.list(ctx))
+  implement(peopleApi.announcementReaders, (ctx, { params }) => announcements.readers(ctx, params.id))
+  implement(peopleApi.publishAnnouncement, (ctx, { params, body }) =>
+    announcements.publish(ctx, params.id, body),
+  )
+  implement(peopleApi.withdrawAnnouncement, (ctx, { params }) => announcements.withdraw(ctx, params.id))
+  implement(peopleApi.myAnnouncements, (ctx) => announcements.mine(ctx))
+  implement(peopleApi.readAnnouncement, (ctx, { params }) => announcements.markRead(ctx, params.id))
 }

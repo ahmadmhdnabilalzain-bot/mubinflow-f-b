@@ -2,6 +2,7 @@ import { identityApi } from '@mubinflow/contracts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -73,6 +74,7 @@ export default function ClockPage() {
         </ul>
       ) : (
         <>
+          {signedIn && <MyAnnouncements unreadOnly />}
           {signedIn ? (
             <ClockPanel
               onDone={(name, kind) => {

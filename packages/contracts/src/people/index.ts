@@ -2,28 +2,14 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 
-/** Public contract of the people module: staff, rota, attendance, leave, payroll and checklists. */
+import { announcementsApi } from './announcements.ts'
+import { Job, Person } from './jobs.ts'
 
-export const JOBS = [
-  'manager',
-  'supervisor',
-  'chef',
-  'cook',
-  'kitchen_helper',
-  'barista',
-  'bartender',
-  'waiter',
-  'host',
-  'cashier',
-  'cleaner',
-  'driver',
-  'store_keeper',
-  'shisha',
-  'security',
-  'other',
-] as const
-export const Job = z.enum(JOBS)
-export type Job = z.infer<typeof Job>
+export * from './announcements.ts'
+export * from './jobs.ts'
+
+/** Public contract of the people module: staff, rota, attendance, leave, payroll, checklists and announcements. */
+
 export const CONTRACT_TYPES = ['full_time', 'part_time', 'temporary', 'flexible'] as const
 export const ContractType = z.enum(CONTRACT_TYPES)
 /** Only what the wage file, pension and Emiratisation need. */
@@ -234,9 +220,6 @@ export const Need = z.object({
   count: z.int().min(1).max(50),
 })
 export type Need = z.infer<typeof Need>
-
-export const Person = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), job: Job })
-export type Person = z.infer<typeof Person>
 
 export const Swap = z.object({
   id: Id,
@@ -721,6 +704,7 @@ const Week = z.object({ week: IsoDate })
 const StaffId = z.object({ staffId: Id })
 
 export const peopleApi = {
+  ...announcementsApi,
   overview: endpoint({
     method: 'GET',
     path: '/people/overview',
