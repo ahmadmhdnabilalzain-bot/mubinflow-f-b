@@ -7,38 +7,85 @@ import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
 
-export const GATEWAY_PROVIDERS = ['ziina', 'stripe', 'test'] as const
-export const GatewayProvider = z.enum(GATEWAY_PROVIDERS)
+/** A payment company's short name, such as "stripe". The server knows which ones there are. */
+export const GatewayProvider = z.string().regex(/^[a-z0-9_]{2,30}$/)
 export type GatewayProvider = z.infer<typeof GatewayProvider>
 
 export const OnlinePaymentState = z.enum(['waiting', 'paid', 'failed', 'in_doubt'])
 export type OnlinePaymentState = z.infer<typeof OnlinePaymentState>
 
+const Words = z.object({ en: z.string(), ar: z.string() })
+
+/** One thing the venue types in from its own account with a payment company. */
+export const GatewayField = z.object({
+  key: z.string(),
+  label: Words,
+  hint: Words.optional(),
+  secret: z.boolean(),
+  /** pay: nothing works without it. callback: payments work, and are only heard of by asking. */
+  need: z.enum(['pay', 'callback', 'optional']),
+  options: z.array(z.object({ value: z.string(), label: Words })).optional(),
+})
+export type GatewayField = z.infer<typeof GatewayField>
+
+/** What a payment company is and can do, as its driver declares it. The settings page is built from this. */
+export const GatewayCompanyInfo = z.object({
+  id: GatewayProvider,
+  name: Words,
+  kind: z.enum(['card', 'pay_later']),
+  fields: z.array(GatewayField),
+  can: z.object({
+    hostedPage: z.boolean(),
+    refunds: z.enum(['full_and_part', 'full', 'none']),
+    repeatableRefunds: z.boolean(),
+    holdAndCapture: z.boolean(),
+    wallets: z.array(z.enum(['apple_pay', 'google_pay', 'samsung_pay'])),
+    payByLink: z.boolean(),
+    news: z.enum(['webhook', 'polling']),
+    webhookByHand: z.boolean().optional(),
+    payLater: z.boolean(),
+  }),
+  /** False: not yet tried with a real account. */
+  confirmed: z.boolean(),
+})
+export type GatewayCompanyInfo = z.infer<typeof GatewayCompanyInfo>
+
 export const GatewaySettings = z.object({
   /** Null: guests cannot pay online. */
   provider: GatewayProvider.nullable(),
-  /** The gateway's own practice mode: no money moves. */
+  /** The company's own practice mode: no money moves. */
   testMode: z.boolean(),
   /** The last characters of the stored key, to recognise it. The key itself is never shown again. */
   keyHint: z.string().nullable(),
-  hasWebhookSecret: z.boolean(),
-  /** To be entered at the gateway. Null until a gateway is saved. */
+  /** The stored fields that are not secret. */
+  values: z.record(z.string(), z.string()),
+  /** The secret fields that are stored. */
+  saved: z.array(z.string()),
+  /** To be entered at the company, or sent with each payment. Null until one is saved. */
   webhookUrl: z.string().nullable(),
-  /** What is still needed before it works. */
-  missing: z.array(z.enum(['secret_key', 'webhook_secret'])),
-  /** The built-in practice gateway is not offered on a live system. */
-  testAvailable: z.boolean(),
+  /** The fields still needed before everything works. */
+  missing: z.array(z.string()),
+  /** Every payment company that can be chosen. */
+  companies: z.array(GatewayCompanyInfo),
 })
 export type GatewaySettings = z.infer<typeof GatewaySettings>
 
 export const GatewayInput = z.object({
   provider: GatewayProvider.nullable(),
   testMode: z.boolean().default(false),
-  /** Empty keeps the stored one. */
+  /** By field key. An empty secret keeps the stored one. */
+  fields: z.record(z.string().max(40), z.string().trim().max(5000)).default({}),
+  /** The same as fields.secretKey and fields.webhookSecret. */
   secretKey: z.string().trim().max(300).optional(),
   webhookSecret: z.string().trim().max(300).optional(),
 })
 export type GatewayInput = z.input<typeof GatewayInput>
+
+export const GatewayCheck = z.object({
+  ok: z.boolean(),
+  problem: z.enum(['keys', 'unreachable']).nullable(),
+})
+export type GatewayCheck = z.infer<typeof GatewayCheck>
 
 const Fils = z.int().min(0).max(100_000_000)
 const Note = z.string().trim().max(200)
@@ -53,6 +100,7 @@ export const TILL_METHODS = [
   'room_charge',
   'house_account',
   'staff_meal',
+  'owner',
   'bank_transfer',
 ] as const
 export const TillMethod = z.enum(TILL_METHODS)
@@ -742,6 +790,15 @@ export const paymentsApi = {
     secret: true,
     body: GatewayInput,
     response: GatewaySettings,
+  }),
+  checkGateway: endpoint({
+    method: 'POST',
+    path: '/payments/gateway/check',
+    summary: 'Ask the payment company whether it takes the saved keys',
+    access: 'payments.manage',
+    wholeCompany: true,
+    only: 'cloud',
+    response: GatewayCheck,
   }),
   till: endpoint({
     method: 'GET',

@@ -102,6 +102,9 @@ for (const api of Object.values(contracts)) {
   }
 }
 
+const twoGuests = (await admin.pool.query(`select id from guests.guest order by id desc limit 2`)).rows
+const mergeOfTwo = { fromId: twoGuests[0]?.id as string, intoId: twoGuests[1]?.id as string }
+
 /** Queries a screen would send: the last month, or the whole first year where a person may ask for one. */
 const queries = (): Record<string, string>[] => [
   {},
@@ -117,6 +120,11 @@ const queries = (): Record<string, string>[] => [
   { method: 'card', until: today },
   { channel: 'waiter' },
   { from: daysAgo(30), to: today, format: 'csv' },
+  { from: daysAgo(30), to: today, format: 'general' },
+  { year: today.slice(0, 4) },
+  { date: today, partySize: '2' },
+  mergeOfTwo,
+  { day: today, shift: 'evening' },
 ]
 
 interface Result {

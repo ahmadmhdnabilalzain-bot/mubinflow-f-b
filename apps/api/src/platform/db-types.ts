@@ -1206,7 +1206,7 @@ export interface DevicesPeripheral {
   drawer: Generated<boolean>
   spareId: string | null
   tillId: string | null
-  provider: 'test' | 'ngenius' | null
+  provider: string | null
   routes: DefaultedJson
   status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
   statusAt: string | null
@@ -1216,6 +1216,8 @@ export interface DevicesPeripheral {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
+  testMode: Generated<boolean>
 }
 
 export interface FloorArea {
@@ -2711,6 +2713,7 @@ export interface LedgerLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  forEntityId: string | null
 }
 
 export interface LedgerLoan {
@@ -2784,6 +2787,7 @@ export interface LedgerReceipt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  entityId: string | null
 }
 
 export interface LedgerRecurring {
@@ -3570,6 +3574,7 @@ export interface OrderingGuestOrder {
   leaveBy: string | null
   guestNewsAt: string | null
   guestSeenAt: string | null
+  statedAllergies: Generated<string[]>
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
@@ -3914,6 +3919,7 @@ export interface PaymentsAttempt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  payPage: NullableJson
 }
 
 export interface PaymentsCashMovement {
@@ -3976,7 +3982,7 @@ export interface PaymentsDepositSlip {
 export interface PaymentsGateway {
   id: string
   companyId: string
-  provider: 'ziina' | 'stripe' | 'test'
+  provider: string
   active: Generated<boolean>
   testMode: Generated<boolean>
   secretSealed: string | null
@@ -3986,6 +3992,7 @@ export interface PaymentsGateway {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
 }
 
 export interface PaymentsGatewayEvent {
@@ -4002,6 +4009,7 @@ export interface PaymentsGatewayEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  currency: string | null
 }
 
 export interface PaymentsGiftOrder {
@@ -4052,6 +4060,7 @@ export interface PaymentsOwedRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  parts: DefaultedJson
 }
 
 export interface PaymentsPayment {

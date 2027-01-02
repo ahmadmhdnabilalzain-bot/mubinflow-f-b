@@ -161,6 +161,43 @@ describe('a credit note made away from the till', () => {
     expect(await owed()).toEqual([])
   })
 
+  it('sets the owed money aside in the very payment it came from, whatever is refunded after', async () => {
+    const order = await counterOrder(cashier, [
+      { menuItemId: menu.items.margherita, qty: 1_000 },
+      { menuItemId: menu.items.latte, qty: 1_000, options: [{ optionId: menu.options['Full fat'] ?? '' }] },
+    ])
+    const path = { params: { id: order.checkId } }
+    const deposit = id()
+    await cashier.call(paymentsApi.takeDeposit, {
+      body: { paymentId: deposit, method: 'cash', amountFils: 2_000, detail: 'Party' },
+    })
+    await cashier.call(paymentsApi.pay, {
+      ...path,
+      body: { paymentId: id(), method: 'deposit', amountFils: 2_000, depositId: deposit },
+    })
+    t.clock.advance({ minutes: 1 })
+    const paid = await cashier.call(paymentsApi.pay, {
+      ...path,
+      body: { paymentId: id(), method: 'cash', amountFils: order.totalFils - 2_000 },
+    })
+    const invoiceId = paid.invoiceId as string
+    const view = await cashier.call(paymentsApi.refundView, { params: { id: invoiceId } })
+    const [first, second] = [...view.invoice.lines].sort((a, b) => b.amountFils - a.amountFils)
+    const note = await credit(invoiceId, first?.lineId ?? '')
+
+    // The till gives back the rest of the bill before anybody hands the owed money over.
+    await manager.call(paymentsApi.openShift, { body: { drawer: 'Till 2', floatFils: 20_000 } })
+    const rest = await manager.call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: { refundId: id(), reason: 'All of it', lines: [{ lineId: second?.lineId ?? '' }] },
+    })
+    const [row] = await owed()
+    const given = await give(row?.id ?? '')
+    expect(given.cashFils).toBe(note.owedFils)
+    expect(rest.totalFils + given.totalFils).toBe(order.totalFils)
+    expect(await owed()).toEqual([])
+  })
+
   it('does not let the till give the same money a second time', async () => {
     const bill = await sale()
     const note = await credit(bill.invoiceId, bill.line.lineId)

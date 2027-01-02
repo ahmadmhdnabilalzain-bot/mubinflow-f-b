@@ -5,11 +5,13 @@ import type {
   Peripheral,
   PeripheralInput,
   PrintRoute,
+  TerminalMakerInfo,
 } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { getDevice, listDevices } from '../../identity/index.ts'
+import { makerNamed, makers, type TerminalMaker } from '../infrastructure/makers.ts'
 
 /** A bridge not heard from for this long is taken to be off. It says hello every 20 seconds. */
 export const BRIDGE_SILENT_SECONDS = 60
@@ -26,6 +28,46 @@ export const rowsOfBranch = (ctx: Ctx) =>
 
 export type PeripheralRow = Awaited<ReturnType<typeof rowsOfBranch>>[number]
 
+/** Stored fields of a card machine: secret ones sealed, the others as typed. */
+const storedFields = (r: PeripheralRow) => r.fields as Record<string, string>
+
+const maker = (r: PeripheralRow) => (r.provider ? makerNamed(r.provider) : undefined)
+
+const shownFields = (r: PeripheralRow) => {
+  const secret = new Set(
+    maker(r)
+      ?.fields.filter((f) => f.secret)
+      .map((f) => f.key) ?? [],
+  )
+  return {
+    fields: Object.fromEntries(Object.entries(storedFields(r)).filter(([key]) => !secret.has(key))),
+    saved: Object.keys(storedFields(r)).filter((key) => secret.has(key)),
+  }
+}
+
+/** What was typed in, opened, for the bridge that talks to the machine. Never for a screen or a log. */
+export async function openedFields(ctx: Ctx, r: PeripheralRow): Promise<Record<string, string>> {
+  const { fields } = shownFields(r)
+  const sealed = shownFields(r).saved.map((key) => [key, storedFields(r)[key] as string] as const)
+  const opened = await ctx.unseal(sealed.map(([, text]) => text))
+  sealed.forEach(([key], index) => {
+    fields[key] = opened[index] as string
+  })
+  return fields
+}
+
+/** A live system never offers the practice machine. */
+const offered = (ctx: Ctx, m: TerminalMaker) => !m.practice || ctx.services.config.env !== 'production'
+
+const described = (m: TerminalMaker): TerminalMakerInfo => ({
+  id: m.id,
+  name: m.name,
+  fields: m.fields,
+  reach: m.reach,
+  can: m.can,
+  confirmed: m.confirmed,
+})
+
 export const toPeripheral = (r: PeripheralRow): Peripheral => ({
   id: r.id,
   kind: r.kind as Peripheral['kind'],
@@ -38,7 +80,9 @@ export const toPeripheral = (r: PeripheralRow): Peripheral => ({
   drawer: r.drawer,
   spareId: r.spareId,
   tillId: r.tillId,
-  provider: r.provider as Peripheral['provider'],
+  provider: r.provider,
+  ...shownFields(r),
+  testMode: r.testMode,
   routes: r.routes as PrintRoute[],
   status: r.status as Peripheral['status'],
   statusAt: r.statusAt,
@@ -68,7 +112,18 @@ export async function hardware(ctx: Ctx): Promise<Hardware> {
     }
   })
   const tills = paired.filter((d) => d.kind === 'till').map(({ id, name }) => ({ id, name }))
-  return { tills, peripherals: (await rowsOfBranch(ctx)).map(toPeripheral), bridges }
+  return {
+    tills,
+    peripherals: (await rowsOfBranch(ctx)).map(toPeripheral),
+    bridges,
+    makers: makers
+      .filter((m) => offered(ctx, m))
+      .map(described)
+      // By name, the practice machine last.
+      .sort(
+        (a, b) => Number(a.id === 'test') - Number(b.id === 'test') || a.name.en.localeCompare(b.name.en),
+      ),
+  }
 }
 
 const HOST_PORT = /^[A-Za-z0-9.-]+(:\d{1,5})?$/
@@ -78,13 +133,15 @@ const PORT =
 const PRINTER_NAME = /^[^-\p{Cc}][^\p{Cc}]*$/u
 
 async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promise<void> {
-  if (input.connection === 'network' && !HOST_PORT.test(input.address)) {
+  const service = input.kind === 'terminal' && makerNamed(input.provider ?? '')?.reach === 'cloud'
+  if (input.connection === 'network' && !service && !HOST_PORT.test(input.address)) {
     throw invalid('printer_address', 'Write the address like 192.168.1.50 or 192.168.1.50:9100')
   }
   if (input.kind === 'pager' && input.connection === 'system') {
     throw invalid('device_address', 'Choose a port or a printer of the venue computer')
   }
-  if (input.connection !== 'test' && !input.address) throw invalid('address_needed', 'Say how to reach it')
+  if (input.connection !== 'test' && !input.address && !service)
+    throw invalid('address_needed', 'Say how to reach it')
   const unfit =
     ((input.connection === 'usb' || input.connection === 'serial') && !PORT.test(input.address)) ||
     (input.connection === 'system' && !PRINTER_NAME.test(input.address))
@@ -94,8 +151,9 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
   if (practice && ctx.services.config.env === 'production') {
     throw invalid('test_device', 'Practice devices only work on a practice server')
   }
-  if (input.kind === 'terminal' && !input.provider)
+  if (input.kind === 'terminal' && !(input.provider && makerNamed(input.provider))) {
     throw invalid('provider_needed', 'Choose the card terminal')
+  }
   if (input.bridgeId) {
     const bridge = await getDevice(ctx, input.bridgeId)
     if (bridge?.kind !== 'bridge' || bridge.branchId !== ctx.branch) throw notFound('Bridge')
@@ -112,7 +170,25 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
   }
 }
 
-function columns(input: PeripheralInput) {
+/** A card machine's fields: secrets sealed, an empty secret keeps the stored one. */
+async function machineFields(ctx: Ctx, input: PeripheralInput, before?: PeripheralRow) {
+  if (input.kind !== 'terminal') return {}
+  const chosen = makerNamed(input.provider ?? '')
+  const kept = before && before.provider === input.provider ? storedFields(before) : {}
+  const result: Record<string, string> = {}
+  for (const field of chosen?.fields ?? []) {
+    const typed = input.fields[field.key]?.trim()
+    if (typed && field.options && !field.options.some((o) => o.value === typed)) {
+      throw invalid('bad_choice', 'Choose one of the choices offered')
+    }
+    const value = typed ? (field.secret ? await ctx.seal(typed) : typed) : field.secret ? kept[field.key] : ''
+    if (value) result[field.key] = value
+    else if (!field.optional) throw invalid('terminal_field_needed', 'Fill in what the card machine needs')
+  }
+  return result
+}
+
+function columns(input: PeripheralInput, fields: Record<string, string>) {
   const printer = input.kind === 'printer'
   return {
     kind: input.kind,
@@ -126,6 +202,8 @@ function columns(input: PeripheralInput) {
     spareId: printer ? input.spareId : null,
     tillId: printer ? null : input.tillId,
     provider: input.kind === 'terminal' ? input.provider : null,
+    fields: json(fields),
+    testMode: input.kind === 'terminal' && input.testMode,
     routes: json(printer ? input.routes : []),
   }
 }
@@ -134,7 +212,12 @@ export async function addPeripheral(ctx: Ctx, input: PeripheralInput): Promise<P
   await check(ctx, input, null)
   const row = await ctx.tx
     .insertInto('devices.peripheral')
-    .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branch, ...columns(input) })
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      ...columns(input, await machineFields(ctx, input)),
+    })
     .returningAll()
     .executeTakeFirstOrThrow()
   await ctx.audit('devices.added', { entity: 'peripheral', entityId: row.id, details: { name: input.name } })
@@ -144,9 +227,10 @@ export async function addPeripheral(ctx: Ctx, input: PeripheralInput): Promise<P
 
 export async function updatePeripheral(ctx: Ctx, id: string, input: PeripheralInput): Promise<Peripheral> {
   await check(ctx, input, id)
+  const before = (await rowsOfBranch(ctx)).find((p) => p.id === id)
   const row = await ctx.tx
     .updateTable('devices.peripheral')
-    .set(columns(input))
+    .set(columns(input, await machineFields(ctx, input, before)))
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)

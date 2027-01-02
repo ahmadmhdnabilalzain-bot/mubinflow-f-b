@@ -2,7 +2,8 @@ import type { VatPayment, VatPaymentInput } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, invalid } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { listLegalEntities } from '../../identity/index.ts'
 import { accountIds, within } from './accounts.ts'
 import { writeEntry } from './journal.ts'
 
@@ -40,6 +41,9 @@ export async function recordVatPayment(ctx: Ctx, input: VatPaymentInput): Promis
     (p) => p.periodTo === input.periodTo && (p.entityId ?? undefined) === input.entityId,
   )
   if (done) throw conflict('vat_paid_already', 'The payment of this return is already recorded')
+  // The company itself needs no name on the line; another one does, or the money would count as the first one's.
+  const other = input.entityId === ctx.companyId ? undefined : input.entityId
+  if (other && !(await listLegalEntities(ctx)).some((e) => e.id === other)) throw notFound('Company')
   const ids = await accountIds(ctx)
   await writeEntry(
     ctx,
@@ -51,9 +55,9 @@ export async function recordVatPayment(ctx: Ctx, input: VatPaymentInput): Promis
       memo: { date: input.periodTo },
       branchId: null,
       lines: [
-        { accountId: ids.vat_output, fils: input.amountFils + input.claimedFils },
-        { accountId: ids.vat_input, fils: -input.claimedFils },
-        { accountId: ids.bank, fils: -input.amountFils },
+        { accountId: ids.vat_output, fils: input.amountFils + input.claimedFils, entityId: other },
+        { accountId: ids.vat_input, fils: -input.claimedFils, entityId: other },
+        { accountId: ids.bank, fils: -input.amountFils, entityId: other },
       ],
     },
     true,

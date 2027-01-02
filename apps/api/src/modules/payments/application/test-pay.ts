@@ -74,7 +74,8 @@ export async function testPay(services: Services, ref: string, action: 'pay' | '
   if (work) {
     const message = testWebhook(work.secret, { ref, state, amountFils: work.amountFils })
     // A webhook that does not get through is made up for by the check-back.
-    await receiveWebhook(services, work.accountId, message.body, message.headers).catch((error: Error) =>
+    const callback = { rawBody: message.body, headers: message.headers, query: '' }
+    await receiveWebhook(services, work.accountId, callback).catch((error: Error) =>
       services.log.warn({ error: error.message }, 'The practice webhook did not get through'),
     )
   }

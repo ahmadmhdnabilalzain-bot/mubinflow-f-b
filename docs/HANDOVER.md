@@ -43,8 +43,8 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | dishes | Arabic wording; then pictures made by image models only, drawn ones removed |
 | pay-online (new) | A registry of payment companies and a driver for each one used in the UAE |
 | pay-venue (new) | QR for one bill, card machines, Aani, Tabby, Tamara |
-| people-rest | the rest of 7.4, 7.20.2, 7.20.5 |
-| operator | 7.18.6, 7.24.5, 7.24.13, 7.24.14, 7.25.6 |
+| people-rest | AI services: one place for keys, limits, cost; reading menus and bills; translation |
+| operator | Real connectors for delivery apps, SMS, e-mail, couriers, Reserve with Google |
 | setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone; one page for all connections of a venue |
 | insights | Done; splits one long browser journey, then what an owner still misses |
 | supply-rest | 7.14.10, 7.14.11, 7.16.9, 7.16.10; supplier links that end |
@@ -53,10 +53,31 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | installer | 7.23.1 (Safari), 7.24.16, 7.24.1, 7.24.10 |
 | accounts-rest | Payments and VAT with several legal companies; a month of such a group |
 | guest-money | Random venue days from a seed: every figure of money agrees everywhere |
-| guest-rest | Why three tests with two servers fail now and then |
+| guest-rest | Cause of the three unsteady two-server tests; then the guest's own account with one sign-in |
+| venue-booking (new) | Layout editor with pictures, choosing the table on it, minimum spend paid online |
 | speed | Load on today's code: 30 branches, a year of data |
 | audit | Four people who never saw the system: waiter, guest, accountant, bar owner |
 | security | Guests who are staff earn nothing; review of what joins |
+
+### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
+
+| Session | Extras, in this order |
+| --- | --- |
+| guest-rest | E4, E5, E3 |
+| venue-booking | E1, E2, E9, E8 |
+| ordering-faults | E6, E21, E7 |
+| supply-rest | E15, E16, E17, E18, E19 |
+| accounts-rest | E23, E24, E35, E27 |
+| insights | E22, E25, E11, E26 |
+| people-rest | E30, E29, E28, E31 |
+| segments | E33, E32, E34, E14 |
+| nightlife | E36, E37, E38, E10 |
+| guest-money | E12, E13 |
+| installer | E20 |
+| operator | E39 |
+| setup | E40 |
+
+What the second sweep of competitors finds missing goes before these.
 
 ## Rules agreed with the owner of the project
 

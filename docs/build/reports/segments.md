@@ -17,7 +17,7 @@ $ pnpm typecheck   (no errors)
 $ npx vitest run
  Test Files  366 passed (366)
       Tests  2770 passed (2770)
-(browser tests, image and deploy/test.sh were running when this was committed)
+Final run on ca74dfb0: `pnpm build` ok, browser tests 293 passed (16.4m), image built, `deploy/test.sh` "All good". Vitest 366 files, 2770 tests passed; lint and typecheck clean.
 ```
 
 ## Fourth round

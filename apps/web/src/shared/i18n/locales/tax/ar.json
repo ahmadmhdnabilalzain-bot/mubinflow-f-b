@@ -256,6 +256,7 @@
   "doc.method_deposit": "عربون",
   "doc.method_house_account": "على الحساب",
   "doc.method_room_charge": "على الغرفة",
+  "doc.method_owner": "حساب المالك",
   "doc.method_staff_meal": "وجبة موظف",
   "doc.method_bank_transfer": "تحويل بنكي",
   "doc.method_other": "أخرى",
@@ -342,5 +343,6 @@
   "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار.",
   "errors.future_date": "التاريخ في المستقبل.",
   "errors.period_closed": "الدفاتر مقفلة لهذا التاريخ.",
-  "refund.done_owed": "صدر الإشعار الدائن {number}. ما زال يجب رد {amount}: انظر المالية، المدفوعات."
+  "refund.done_owed": "صدر الإشعار الدائن {number}. ما زال يجب رد {amount}: انظر المالية، المدفوعات.",
+  "errors.walked_out_bill": "غادر هذا الضيف دون أن يدفع. سوِّ الدين بدلًا من تعديل الفاتورة."
 }
