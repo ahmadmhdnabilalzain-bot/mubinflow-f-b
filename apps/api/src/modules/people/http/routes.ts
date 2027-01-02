@@ -5,6 +5,7 @@ import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
 import * as leave from '../application/leave.ts'
 import * as lessons from '../application/lessons.ts'
+import * as staffNotes from '../application/notes.ts'
 import * as payroll from '../application/payroll.ts'
 import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
@@ -87,6 +88,11 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.readLesson, (ctx, { params }) => lessons.readLesson(ctx, params.id))
   implement(peopleApi.lessons, (ctx) => lessons.branchLessons(ctx))
   implement(peopleApi.giveLesson, (ctx, { body }) => lessons.giveLesson(ctx, body))
+  implement(peopleApi.notes, (ctx, { query }) => staffNotes.notes(ctx, query.lang))
+  implement(peopleApi.writeNote, (ctx, { body }) => staffNotes.writeNote(ctx, body))
+  implement(peopleApi.translateNote, (ctx, { params, body }) =>
+    staffNotes.translateNote(ctx, params.id, body.lang),
+  )
   implement(peopleApi.myTips, (ctx) => myTips(ctx))
   implement(peopleApi.myPayslips, (ctx) => payroll.myPayslips(ctx))
   implement(peopleApi.payslip, (ctx, { params }) => payroll.payslip(ctx, params.payrollId, params.staffId))

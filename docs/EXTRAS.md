@@ -61,7 +61,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E28 | Training that follows mistakes: a wrong void or missed upsell brings a one-minute lesson in the person's language | Staff change often here | building (people-rest) |
 | E29 | Fair tips seen by everyone: how the pool is shared, each person's part at once | Fewer fights, people stay | building (people-rest) |
 | E30 | Shift swap with law check: rest hours, midday break, overtime, cost | No fines | building (people-rest) |
-| E31 | Translate between staff: kitchen notes and messages in each person's language | Mixed teams | idea |
+| E31 | Translate between staff: kitchen notes and messages in each person's language | Mixed teams | building (people-rest) |
 
 ## The law of the UAE
 

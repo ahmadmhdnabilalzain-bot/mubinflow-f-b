@@ -849,5 +849,16 @@
   "lesson.given": "أُعطي الدرس",
   "lesson.afterMistake": "بعد خطأ",
   "lesson.read": "قرأه",
-  "lesson.unread": "لم يقرأه بعد"
+  "lesson.unread": "لم يقرأه بعد",
+  "notes.title": "ملاحظات الفريق",
+  "notes.write": "اكتب ملاحظة",
+  "notes.noGuests": "لا تكتب اسم ضيف ولا رقمه.",
+  "notes.to": "إلى",
+  "notes.everyone": "الجميع",
+  "notes.send": "أرسل الملاحظة",
+  "notes.translate": "بلغتي",
+  "notes.translating": "جارٍ الترجمة",
+  "notes.byMachine": "ترجمة آلية. النص كما كُتب:",
+  "notes.failed": "تعذّرت الترجمة. حاول مجدداً",
+  "errors.note_personal": "تحتوي هذه الملاحظة على رقم هاتف أو بريد إلكتروني، لذلك لا تُرسل للترجمة"
 }

@@ -234,5 +234,15 @@
   "people:lesson.allergy.p2": "الرجی آرڈر پر لکھیں، صرف یاد نہ رکھیں۔",
   "people:lesson.allergy.p3": "ڈش میں کیا ہے، اندازہ نہ لگائیں۔ چیک کریں یا کچن سے پوچھیں۔",
   "people:my.lessonRead": "میں نے پڑھ لیا",
-  "people:notice.lesson": "آپ کے لیے ایک مختصر سبق ہے۔"
+  "people:notice.lesson": "آپ کے لیے ایک مختصر سبق ہے۔",
+  "people:notes.title": "ٹیم کے نوٹ",
+  "people:notes.write": "نوٹ لکھیں",
+  "people:notes.noGuests": "کسی مہمان کا نام یا نمبر نہ لکھیں۔",
+  "people:notes.to": "کس کے لیے",
+  "people:notes.everyone": "سب",
+  "people:notes.send": "نوٹ بھیجیں",
+  "people:notes.translate": "میری زبان میں",
+  "people:notes.translating": "ترجمہ ہو رہا ہے",
+  "people:notes.byMachine": "مشینی ترجمہ۔ جیسے لکھا گیا:",
+  "people:notes.failed": "ترجمہ نہیں ہو سکا۔ دوبارہ کوشش کریں"
 }
