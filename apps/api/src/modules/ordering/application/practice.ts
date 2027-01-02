@@ -40,7 +40,19 @@ export async function myTraining(ctx: Ctx): Promise<{ id: string; endsAt: string
 }
 
 export async function isPractising(ctx: Ctx): Promise<boolean> {
-  return (await myTraining(ctx)) !== null
+  if (ctx.branchId) return (await myTraining(ctx)) !== null
+  // Selling a card or changing the company's records names no branch, and is still done on the screen that practises.
+  const screen = screenOf(ctx)
+  if (ctx.actor.kind !== 'user' || !ctx.actor.id || !screen) return false
+  const row = await ctx.tx
+    .selectFrom('ordering.training')
+    .select('id')
+    .where('userId', '=', ctx.actor.id)
+    .where('screenId', '=', screen)
+    .where('endedAt', 'is', null)
+    .where('endsAt', '>', ctx.now.toISOString())
+    .executeTakeFirst()
+  return row !== undefined
 }
 
 /** The training shift a new order of this kind belongs to. Null: it is a real order. */
@@ -141,6 +153,7 @@ async function finish(ctx: Ctx, which: { userId: string } | { expired: true }): 
   const ended = await query.returning(['id', 'userName', 'live']).execute()
   for (const shift of ended) {
     const made = await madeIn(ctx, shift.id)
+    await putAwayShift(ctx, shift.id)
     await ctx.audit('ordering.practice_stopped', { details: { name: shift.userName, ...made } })
     if (!shift.live) continue
     await ctx.notify({
@@ -231,7 +244,8 @@ export async function discardPractice(ctx: Ctx, orderIds: readonly string[]): Pr
     .set({ status: 'cancelled', closedAt: now })
     .where('id', 'in', [...orderIds])
     .where('practice', '=', true)
-    .where('status', '=', 'open')
+    // A practice bill that was paid closed its order, and its ticket would still wait in the kitchen.
+    .where('status', '!=', 'cancelled')
     .returning('id')
     .execute()
   const ids = closed.map((o) => o.id)
@@ -243,6 +257,19 @@ export async function discardPractice(ctx: Ctx, orderIds: readonly string[]): Pr
     .where('releasedAt', 'is', null)
     .execute()
   for (const id of ids) await ctx.live('ordering', { id })
+}
+
+/** What was made in a shift goes with it, paid or not. */
+async function putAwayShift(ctx: Ctx, trainingId: string): Promise<void> {
+  const made = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select('id')
+    .where('trainingId', '=', trainingId)
+    .execute()
+  await discardPractice(
+    ctx,
+    made.map((o) => o.id),
+  )
 }
 
 /** Shifts that ran out are closed and reported. Once nobody is practising, what was left open is put away. */
@@ -258,7 +285,7 @@ async function clearPracticeOrders(ctx: Ctx): Promise<void> {
     .select('id')
     .where('branchId', '=', ctx.branch)
     .where('practice', '=', true)
-    .where('status', '=', 'open')
+    .where('status', '!=', 'cancelled')
     .execute()
   await discardPractice(
     ctx,

@@ -30,6 +30,7 @@ export default function PracticePage() {
               <ul className="grid list-disc gap-1 ps-5 text-ink-soft">
                 <li>{t('practice.no_sale')}</li>
                 <li>{t('practice.kitchen')}</li>
+                <li>{t('practice.no_money')}</li>
                 <li>{t('practice.ends')}</li>
                 <li>{t('practice.owner_told')}</li>
               </ul>

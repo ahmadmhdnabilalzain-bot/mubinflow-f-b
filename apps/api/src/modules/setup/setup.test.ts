@@ -333,6 +333,56 @@ describe('imports', () => {
     expect((await staff()).every((s) => s.endDate !== null)).toBe(true)
   })
 
+  it('reads a decimal comma in a price, shows every price in the check and refuses a guess', async () => {
+    const company = await t.company()
+    const checked = await bring(
+      company,
+      'menu',
+      [
+        { name: 'Cinnamon roll', price: '1,5' },
+        { name: 'Lamb ouzi', price: '1,250.00' },
+        { name: 'Machboos', price: '12,50' },
+        { name: 'Unclear', price: '1.250,50' },
+      ],
+      false,
+    )
+    expect(checked.rows.map((r) => [r.priceFils, r.problems[0]?.code])).toEqual([
+      [150, undefined],
+      [125_000, undefined],
+      [1_250, undefined],
+      [undefined, 'not_a_price'],
+    ])
+  })
+
+  it('refuses a name or a PIN that somebody else in the guide or the file has', async () => {
+    const company = await t.company()
+    const add = (name: string, pin: string) =>
+      company.owner.call(setupApi.addPerson, {
+        body: {
+          name,
+          language: 'en',
+          status: 'active',
+          pin,
+          roles: [{ branchId: company.branchId, builtinRole: 'waiter', roleId: null }],
+        },
+      })
+    await add('Ravi', '4826')
+    await expect(add('ravi ', '9753')).rejects.toThrow('name_taken')
+    await expect(add('Sara', '4826')).rejects.toThrow('pin_taken')
+    const run = await bring(company, 'staff', [{ name: 'Noor', role: 'cashier', pin: '4826' }])
+    expect(run.rows[0]?.problems[0]?.code).toBe('pin_taken')
+  })
+
+  it('gives a café sample sizes and milk', async () => {
+    const company = await t.company({ venueTypes: ['cafe'] })
+    await company.owner.call(setupApi.takeSample)
+    const groups = await company.owner.call(catalogApi.listGroups)
+    expect(groups.map((g) => [g.name, g.nameAr]).sort()).toEqual(expect.arrayContaining([['Milk', 'الحليب']]))
+    const milk = groups.find((g) => g.name === 'Milk')
+    expect(milk?.options.find((o) => o.name === 'Oat milk')?.addsAllergens).toEqual(['gluten'])
+    expect(milk?.options.filter((o) => o.isDefault).map((o) => o.name)).toEqual(['Full fat milk'])
+  })
+
   it('brings in a guest list and leaves those who have since visited', async () => {
     const company = await t.company()
     const run = await bring(company, 'guests', [

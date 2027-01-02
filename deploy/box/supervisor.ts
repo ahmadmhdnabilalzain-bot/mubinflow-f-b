@@ -6,12 +6,25 @@
 import path from 'node:path'
 import { AppProcess, migrate, openShifts } from './app.ts'
 import { backupNow, nightly } from './backup.ts'
+import { OwnBridge } from './bridge.ts'
 import { type CertificateSetup, ensureCertificate, setupFor, useCloudCertificate } from './certificates.ts'
 import { createCluster, replaceDatabase, startCluster, stopCluster } from './database.ts'
+import { fetchNewer } from './download.ts'
 import { type Front, openFront } from './front.ts'
+import { linkPackages } from './release.ts'
 import { folders, type Settings } from './settings.ts'
-import { readStatus } from './status.ts'
-import { currentRelease, type Outcome, type UpdateSteps, update, waitingRelease } from './update.ts'
+import { readStatus, writeStatus } from './status.ts'
+import {
+  currentRelease,
+  inWindow,
+  type Outcome,
+  stage,
+  type UpdateSteps,
+  update,
+  versionOf,
+  waitingRelease,
+} from './update.ts'
+import { pruneVersions } from './versions.ts'
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
@@ -66,6 +79,7 @@ export async function startSupervisor(
   const release = currentRelease(s)
   if (!release) throw new Error('No version is installed. Run "setup" first.')
   const app = new AppProcess(s)
+  const bridge = new OwnBridge(s)
   const front = await openFront({ target: s.appPort, httpPort: s.httpPort, httpsPort: s.httpsPort })
   await migrate(s, release)
   app.start(release)
@@ -96,6 +110,25 @@ export async function startSupervisor(
     },
   }
 
+  let asked = 0
+  /** Off unless set up. Asks once a night, in the window, and only stages: the usual rules put it in. */
+  const fetchUpdate = async (at: Date) => {
+    if (!s.updateUrl || !s.updateKey || waitingRelease(s) || !inWindow(s, at)) return
+    if (at.getTime() - asked < 12 * HOUR) return
+    asked = at.getTime()
+    const release = await fetchNewer({
+      address: s.updateUrl,
+      publicKey: s.updateKey,
+      have: versionOf(currentRelease(s)),
+      directory: folders(s.home).versions,
+    })
+    // One that was taken back is still on the disk, and fetchNewer leaves it alone.
+    if (release) {
+      linkPackages(release)
+      stage(s, release)
+    }
+  }
+
   let busy: Promise<Outcome> | null = null
   const look = async (at: Date): Promise<Outcome> => {
     let outcome: Outcome = 'nothing'
@@ -106,7 +139,14 @@ export async function startSupervisor(
         process.stderr.write(`Backup failed: ${(error as Error).message}\n`),
       )
     }
+    await bridge
+      .keep(currentRelease(s))
+      .catch((error) => process.stderr.write(`No bridge yet: ${(error as Error).message}\n`))
+    await fetchUpdate(at).catch((error) => {
+      writeStatus(folders(s.home).status, 'update', false, `not_fetched:${(error as Error).message}`)
+    })
     if (waitingRelease(s)) outcome = await update(s, steps, { at })
+    if (outcome === 'installed') pruneVersions(s, folders(s.home).versions)
     // Without a name of its own, the certificate the app got from the cloud is used, as soon as it is there.
     if (!certificateSetup) {
       const directory = folders(s.home).certificates
@@ -134,6 +174,7 @@ export async function startSupervisor(
     },
     async stop() {
       await busy?.catch(() => undefined)
+      await bridge.stop()
       await app.stop()
       await front.close()
       if (s.managedDatabase) await stopCluster(s)

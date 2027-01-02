@@ -428,5 +428,6 @@
   "errors.deposit_already": "لهذا الحجز عربون بالفعل",
   "errors.bill_closed": "هذه الفاتورة أُغلقت",
   "notice.shisha_unbilled": "انتهت جلسة {name} والشيشة ليست على فاتورة",
-  "audit.credit_returned": "أُعيد رصيد الدخول"
+  "audit.credit_returned": "أُعيد رصيد الدخول",
+  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا."
 }
