@@ -1,6 +1,7 @@
 // Keeps promotion discounts in step with what is on each order.
 
 import { describeOrderingApprovals } from './application/approval-subjects.ts'
+import { remindFeeRefunds } from './application/guest/fee-refunds.ts'
 import { forgetOldOrders } from './application/retention.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import { learnBoughtTogether } from './application/together.ts'
@@ -57,6 +58,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  closedBills,
   guardSplit,
   type PaymentOptions,
   type PaymentResult,
@@ -86,6 +88,7 @@ export { shopLocation, shopWays } from './application/guest/shop.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'
+export { iftarAt, readIftar, saveIftar } from './application/iftar.ts'
 export {
   listStations,
   type PrintedLine,
@@ -104,10 +107,17 @@ export {
 } from './application/money-rules.ts'
 export { openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
-export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
+export {
+  hasPractisedSale,
+  isPractising,
+  practiceShift,
+  practiceStatus,
+  practisedSteps,
+} from './application/practice.ts'
+export { preOrders } from './application/pre-orders.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
-export { onOrderChanged } from './application/shared.ts'
+export { onOrderChanged, partNotPaid } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 /** The only file other modules may import from ordering. */
 export { leftoversOffered } from './application/surplus.ts'
@@ -161,6 +171,7 @@ export const orderingModule: AppModule = {
     },
     { name: 'ordering.learn_together', every: { day: '04:20' }, each: 'branch', run: learnBoughtTogether },
     { name: 'ordering.retention', every: { day: '03:40' }, each: 'branch', run: forgetOldOrders },
+    { name: 'ordering.fee_refunds', every: { day: '09:00' }, each: 'branch', run: remindFeeRefunds },
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
     // Training shifts that ran out leave their orders behind.

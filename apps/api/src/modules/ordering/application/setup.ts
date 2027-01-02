@@ -17,6 +17,7 @@ export async function saveStation(ctx: Ctx, id: string, input: StationInput): Pr
     areas: input.areas,
     printer: input.printer || null,
     backupPrinter: input.backupPrinter || null,
+    ...(input.takesPork === undefined ? {} : { takesPork: input.takesPork }),
     archivedAt: input.archived ? ctx.now.toISOString() : null,
   }
   // An area is made in one place: giving it to a station takes it from the others.
@@ -28,6 +29,16 @@ export async function saveStation(ctx: Ctx, id: string, input: StationInput): Pr
       })
       .where('branchId', '=', ctx.branch)
       .where('id', '<>', id)
+      .execute()
+  }
+  // Pork is prepared in one place.
+  if (input.takesPork && !input.archived) {
+    await ctx.tx
+      .updateTable('ordering.station')
+      .set({ takesPork: false })
+      .where('branchId', '=', ctx.branch)
+      .where('id', '<>', id)
+      .where('takesPork', '=', true)
       .execute()
   }
   const { count } = await ctx.tx

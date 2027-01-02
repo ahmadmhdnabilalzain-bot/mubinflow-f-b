@@ -161,6 +161,14 @@ async function writeMovement(
     })
     .execute()
   if (kind !== 'no_sale') await cashMoved(ctx, shift, kind, id, amountFils, reason)
+  else {
+    await ctx.emit('payments.drawer_opened', {
+      movementId: id,
+      reason,
+      byName: ctx.actor.name,
+      businessDay: await today(ctx),
+    })
+  }
 }
 
 async function startShift(

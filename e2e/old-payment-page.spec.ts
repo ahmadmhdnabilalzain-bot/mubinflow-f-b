@@ -4,7 +4,7 @@ import { stockVenue } from './support/venue.ts'
 
 const WORDS = {
   en: { pay: /^Pay /, practice: 'Pay', paid: 'This bill is already paid', back: 'Go back', locale: 'en-AE' },
-  ar: { pay: /^ادفع /, practice: 'ادفع', paid: 'هذه الفاتورة مدفوعة بالفعل', back: 'رجوع', locale: 'ar-AE' },
+  ar: { pay: /^ادفع /, practice: 'ادفع', paid: 'هذا الحساب مدفوع بالفعل', back: 'رجوع', locale: 'ar-AE' },
 }
 
 for (const lang of ['en', 'ar'] as const) {

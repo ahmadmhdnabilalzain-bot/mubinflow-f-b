@@ -1,17 +1,31 @@
-import { orderingApi, type Ticket } from '@mubinflow/contracts'
+import { orderingApi, type Ticket, type TicketLine } from '@mubinflow/contracts'
 import { Undo2, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useHasFeature } from '@/entities/account'
 import { useNow, useQtyText } from '@/entities/order'
+import { useSession } from '@/entities/session'
+import { Arrivals } from '@/features/ordering/arrivals.tsx'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
+import { KitchenIftarBar } from '@/features/ordering/iftar.tsx'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
+import { ReturnForm } from '@/features/ordering/return-form.tsx'
 import { TicketCard } from '@/features/ordering/ticket-card.tsx'
 import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
-import { Button, Dialog, EmptyState, QueryView, ScreenBody, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  LinkButton,
+  QueryView,
+  ScreenBody,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 const STATION_KEY = 'mf.kitchen.station'
 const SOUND_KEY = 'mf.kitchen.sound'
@@ -22,11 +36,14 @@ export default function KitchenPage() {
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const now = useNow()
+  const { can } = useSession()
+  const hasFeature = useHasFeature()
   const [station, setStation] = useState(() => localStorage.getItem(STATION_KEY) ?? '')
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === 'on')
   const [view, setView] = useState<'done' | 'all_day' | null>(null)
   const [recipe, setRecipe] = useState<{ ticketId: string; lineId: string } | null>(null)
   const [packing, setPacking] = useState<string | null>(null)
+  const [returned, setReturned] = useState<TicketLine | null>(null)
   const board = useApi(orderingApi.kitchen, {
     query: station ? { stationId: station } : {},
     live: ['ordering'],
@@ -97,6 +114,19 @@ export default function KitchenPage() {
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
+      <Arrivals
+        items={
+          board.data && !board.isPlaceholderData
+            ? board.data.tickets
+                .filter((ticket) => ticket.state === 'new')
+                .map((ticket) => ({
+                  id: ticket.id,
+                  name: ticket.tableNames.join(' + ') || `#${ticket.orderNumber}`,
+                }))
+            : undefined
+        }
+        say={(names) => t('arrivals.ticket', { names })}
+      />
       <PosHeader title={t('kds.title')}>
         <Button
           size="lg"
@@ -110,6 +140,11 @@ export default function KitchenPage() {
           <span className="hidden sm:inline">{sound ? t('kds.sound_on') : t('kds.sound_off')}</span>
           <span className="sr-only sm:hidden">{sound ? t('kds.sound_on') : t('kds.sound_off')}</span>
         </Button>
+        {can('stock.waste') && hasFeature('stock') && (
+          <LinkButton to="/pos/prep-plan" size="lg" variant="secondary">
+            {t('purchasing:prep.nav')}
+          </LinkButton>
+        )}
         <Button size="lg" variant="secondary" onClick={() => setView('all_day')}>
           {t('kds.all_day')}
         </Button>
@@ -122,6 +157,7 @@ export default function KitchenPage() {
           {t('kds.done')}
         </Button>
       </PosHeader>
+      <KitchenIftarBar />
       <SubstituteBanner />
       {stations.length > 1 && (
         <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">
@@ -174,7 +210,26 @@ export default function KitchenPage() {
         <RecipeDialog ticket={cardFor} lineId={recipe.lineId} onClose={() => setRecipe(null)} />
       )}
       {packing && <PackDialog orderId={packing} onClose={() => setPacking(null)} />}
-      {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
+      {view === 'done' && (
+        <DoneDialog
+          done={done}
+          onRecall={recallTicket}
+          onReturn={(line) => {
+            setView(null)
+            setReturned(line)
+          }}
+          onClose={() => setView(null)}
+        />
+      )}
+      {returned && (
+        <Dialog open onClose={() => setReturned(null)} title={`${t('back.title')}: ${localName(returned)}`}>
+          <ReturnForm
+            lineId={returned.lineId}
+            portions={returned.soldBy === 'portion' ? Math.round(returned.qty / 1000) : 1}
+            onDone={() => setReturned(null)}
+          />
+        </Dialog>
+      )}
       {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
     </div>
   )
@@ -210,10 +265,12 @@ function HandOut({ tickets, onDone }: { tickets: readonly Ticket[]; onDone: (tic
 function DoneDialog({
   done,
   onRecall,
+  onReturn,
   onClose,
 }: {
   done: readonly Ticket[]
   onRecall: (id: string) => void
+  onReturn: (line: TicketLine) => void
   onClose: () => void
 }) {
   const t = useT('ordering')
@@ -229,9 +286,25 @@ function DoneDialog({
               <p className="font-semibold">
                 #{ticket.orderNumber} {ticket.tableNames.join(' + ')}
               </p>
-              <p className="truncate text-sm text-ink-soft">
-                {ticket.lines.map((l) => `${qtyText(l)} ${localName(l)}`).join(t('list_comma'))}
-              </p>
+              <ul className="text-ink-soft">
+                {ticket.lines.map((l) => (
+                  <li key={l.id} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">
+                      {qtyText(l)} {localName(l)}
+                    </span>
+                    {!l.cancelled && (
+                      <button
+                        type="button"
+                        onClick={() => onReturn(l)}
+                        aria-label={t('back.of', { name: localName(l) })}
+                        className="grid size-14 shrink-0 place-items-center"
+                      >
+                        <Undo2 className="size-6" aria-hidden />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
             <Button size="lg" variant="secondary" onClick={() => onRecall(ticket.id)}>
               {t('kds.recall')}

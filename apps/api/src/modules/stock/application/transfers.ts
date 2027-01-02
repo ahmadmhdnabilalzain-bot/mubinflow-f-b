@@ -8,6 +8,7 @@ import { assertStorable } from './apart.ts'
 import { loadBook } from './book.ts'
 import { ingredientIndex } from './ingredients.ts'
 import { post, requireInStock, today } from './movements.ts'
+import { refuseUnderAge } from './under-age.ts'
 
 type Lines = { ingredientId: string; qty: number }[]
 
@@ -160,6 +161,12 @@ export async function createTransfer(
   if (lines.length === 0) throw invalid('transfer_lines', 'Enter a quantity')
   await checkLines(ctx, lines)
   const sending = input.direction === 'send'
+  // Asking another branch for bottles is paperwork; sending them is handling them.
+  if (sending)
+    await refuseUnderAge(
+      ctx,
+      lines.map((l) => l.ingredientId),
+    )
   const id = ctx.newId()
   await ctx.tx
     .insertInto('stock.transfer')
@@ -427,6 +434,10 @@ export async function moveTransfer(
     const sending = given.filter((l) => l.qty > 0)
     if (sending.length === 0) throw invalid('transfer_lines', 'Enter a quantity')
     await checkLines(ctx, sending)
+    await refuseUnderAge(
+      ctx,
+      sending.map((l) => l.ingredientId),
+    )
     await dispatch(ctx, id, transfer.toBranchId, sending)
     await set('sent')
     await receiveFromStore(ctx, transfer)
@@ -436,6 +447,10 @@ export async function moveTransfer(
     }
     const day = await today(ctx)
     const sent = lines.filter((l) => (l.sentQty ?? 0) > 0)
+    await refuseUnderAge(
+      ctx,
+      sent.map((l) => l.ingredientId),
+    )
     // Nothing of it was taken: the same as refusing it.
     if (sent.every((l) => given.find((g) => g.ingredientId === l.ingredientId)?.qty === 0)) {
       await refuse(ctx, transfer, lines)

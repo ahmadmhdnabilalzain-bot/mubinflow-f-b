@@ -307,6 +307,20 @@ export const ApprovalRequestRow = z.object({
 })
 export type ApprovalRequestRow = z.infer<typeof ApprovalRequestRow>
 
+export const SettingChange = z.object({
+  id: Id,
+  /** Which setting, such as "ordering.settings". */
+  key: z.string(),
+  branchId: Id.nullable(),
+  byName: z.string(),
+  at: IsoDateTime,
+  takenBackBy: z.string().nullable(),
+  takenBackAt: IsoDateTime.nullable(),
+  /** Only the newest standing change of a setting can be taken back. */
+  canTakeBack: z.boolean(),
+})
+export type SettingChange = z.infer<typeof SettingChange>
+
 export const identityApi = {
   signUp: endpoint({
     method: 'POST',
@@ -718,6 +732,21 @@ export const identityApi = {
     response: Ok,
   }),
 
+  settingChanges: endpoint({
+    method: 'GET',
+    path: '/identity/setting-changes',
+    summary: 'Settings changed in the last day that I could have changed',
+    access: 'session',
+    response: z.array(SettingChange),
+  }),
+  takeBackSetting: endpoint({
+    method: 'POST',
+    path: '/identity/setting-changes/:id/take-back',
+    summary: 'Put a setting back as it was before that change',
+    access: 'session',
+    params: IdParams,
+    response: Ok,
+  }),
   listAudit: endpoint({
     method: 'GET',
     path: '/identity/audit',

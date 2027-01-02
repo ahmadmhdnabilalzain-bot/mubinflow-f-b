@@ -228,11 +228,12 @@ describe('food safety checks', () => {
     const { missed } = await c.owner.call(complianceApi.records, {
       query: { from: '2027-01-01', to: '2027-01-02', kind: 'fridge' },
     })
-    // The fridge was added at 09:00: 17:00 and 23:00 on the 1st and 10:00 on the 2nd were never read.
+    // The fridge was added at 09:00: 14:00, 19:00 and 23:00 on the 1st and 10:00 on the 2nd were never read.
     expect(missed.map((m) => m.dueAt)).toEqual([
       '2027-01-02T06:00:00.000Z',
       '2027-01-01T19:00:00.000Z',
-      '2027-01-01T13:00:00.000Z',
+      '2027-01-01T15:00:00.000Z',
+      '2027-01-01T10:00:00.000Z',
     ])
   })
 

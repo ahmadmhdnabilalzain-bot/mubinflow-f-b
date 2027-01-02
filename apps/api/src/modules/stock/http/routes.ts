@@ -1,5 +1,6 @@
 import { stockApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { alternatives } from '../application/alternatives.ts'
 import { costingSettings } from '../application/book.ts'
 import { coldReport, setUnitPlace } from '../application/cold.ts'
 import * as counts from '../application/counts.ts'
@@ -7,6 +8,7 @@ import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
 import { portionChoices, portionReport, recordPortionCheck } from '../application/portion-checks.ts'
 import { checkPrice } from '../application/price-check.ts'
+import { priceShock } from '../application/price-shock.ts'
 import * as cooks from '../application/recipe-book.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
@@ -33,6 +35,9 @@ export function stockRoutes(implement: Implement): void {
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
   implement(api.recipeBook, (ctx) => cooks.recipeBook(ctx))
   implement(api.recipeBookPage, (ctx, { params }) => cooks.recipeBookPage(ctx, params.id))
+  implement(api.saveRecipeSteps, (ctx, { params, body }) =>
+    cooks.saveRecipeSteps(ctx, params.id, params.language, body.text),
+  )
   implement(api.approveRecipe, (ctx, { params, body }) => cooks.approveRecipe(ctx, params.id, body.approved))
   implement(api.addRecipePhoto, (ctx, { params, body }) => cooks.addRecipePhoto(ctx, params.id, body.fileId))
   implement(api.removeRecipePhoto, (ctx, { params }) => cooks.removeRecipePhoto(ctx, params.id))
@@ -43,6 +48,8 @@ export function stockRoutes(implement: Implement): void {
   implement(api.withdrawRecipe, (ctx, { params, body }) =>
     recipes.withdrawRecipe(ctx, params.kind, params.id, body.effectiveFrom),
   )
+  implement(api.priceShock, (ctx) => priceShock(ctx))
+  implement(api.alternatives, (ctx, { params }) => alternatives(ctx, params.id))
   implement(api.substitutes, (ctx) => substitutes.listSubstitutes(ctx))
   implement(api.saveSubstitute, (ctx, { params, body }) => substitutes.saveSubstitute(ctx, params.id, body))
   implement(api.startSubstitute, (ctx, { params }) => substitutes.startSubstitute(ctx, params.id))

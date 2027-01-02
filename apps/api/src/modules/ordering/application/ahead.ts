@@ -10,11 +10,13 @@ import { checkAgainstMenu } from './guest/send.ts'
 import { shopSettings } from './guest/shop.ts'
 import { placeGuestOrder } from './guest-orders.ts'
 import { ageAsked } from './id-check.ts'
-import { releaseDueTickets, warnKitchen } from './kitchen.ts'
+import { releaseDueTickets, soldItems, warnKitchen } from './kitchen.ts'
 import { cancelOrder } from './orders.ts'
 import { kitchenFull } from './pace.ts'
+import { announce } from './practice.ts'
 import { readSettings } from './settings.ts'
-import { loadState, lockOrder } from './state.ts'
+import { about, tableIdsOf } from './shared.ts'
+import { loadState, lockOrder, type OrderRow } from './state.ts'
 import { orderView } from './view.ts'
 
 const LEAST_NOTICE_MINUTES = 20
@@ -35,7 +37,7 @@ export interface AheadAllows {
  * things and what needs a person are ordered at the table.
  */
 export async function aheadMenu(ctx: Ctx, allows: AheadAllows): Promise<GuestMenu> {
-  const menu = await menuFor(ctx, 'table')
+  const menu = await menuFor(ctx, 'table', undefined, allows.alcohol)
   const items = menu.items.flatMap((i) => {
     const alcohol = i.containsAlcohol || i.type === 'alcohol'
     const shisha = i.type === 'shisha'
@@ -134,29 +136,107 @@ export async function aheadIdSeen(
 
 /** What the venue cannot serve is taken off the tickets the kitchen has not started. */
 export async function dropAheadLines(ctx: Ctx, orderId: string, lineIds: string[]): Promise<void> {
-  const held = await ctx.tx
-    .selectFrom('ordering.ticket')
-    .select('id')
-    .where('orderId', '=', orderId)
-    .where('state', 'in', ['held', 'new'])
+  await giveUpLines(ctx, await lockOrder(ctx, orderId), lineIds, 'The venue cannot serve it')
+}
+
+/**
+ * Lines of a paid order that will not be served. The money is the credit note's business; here the kitchen is told and
+ * stock hears whether anybody had cooked them. What nobody started goes back to the shelf, what was started is waste.
+ * `started` says whether the kitchen already had something on its screen.
+ */
+async function giveUpLines(
+  ctx: Ctx,
+  order: OrderRow,
+  lineIds: readonly string[] | null,
+  reason: string,
+): Promise<{ started: boolean }> {
+  let query = ctx.tx
+    .selectFrom('ordering.orderLine')
+    .selectAll()
+    .where('orderId', '=', order.id)
+    .where('state', 'not in', ['removed', 'cancelled', 'draft', 'pending'])
+    // Given up once already: marked, though the line itself stays on the paid bill.
+    .where('cancelReason', 'is', null)
+  if (lineIds) query = query.where('id', 'in', [...lineIds])
+  const lines = await query.orderBy('position').execute()
+  if (lines.length === 0) return { started: false }
+  const ids = lines.map((l) => l.id)
+  const onTickets = await ctx.tx
+    .selectFrom('ordering.ticketLine as l')
+    .innerJoin('ordering.ticket as t', 't.id', 'l.ticketId')
+    .select(['l.id', 'l.lineId', 'l.ticketId', 't.state'])
+    .where('l.lineId', 'in', ids)
     .execute()
-  const ids = held.map((t) => t.id)
-  if (ids.length === 0) return
-  await ctx.tx
-    .deleteFrom('ordering.ticketLine')
-    .where('ticketId', 'in', ids)
-    .where('lineId', 'in', lineIds)
-    .execute()
-  for (const id of ids) {
-    const left = await ctx.tx
-      .selectFrom('ordering.ticketLine')
-      .select('id')
-      .where('ticketId', '=', id)
-      .limit(1)
-      .executeTakeFirst()
-    if (!left) await ctx.tx.deleteFrom('ordering.ticket').where('id', '=', id).execute()
+  const now = ctx.now.toISOString()
+  const held = onTickets.filter((t) => t.state === 'held')
+  const seen = onTickets.filter((t) => t.state !== 'held')
+  // Nobody has seen a held ticket, so nothing of it is left to show.
+  if (held.length > 0) {
+    await ctx.tx
+      .deleteFrom('ordering.ticketLine')
+      .where(
+        'id',
+        'in',
+        held.map((t) => t.id),
+      )
+      .execute()
+    for (const id of new Set(held.map((t) => t.ticketId))) {
+      await ctx.tx
+        .deleteFrom('ordering.ticket')
+        .where('id', '=', id)
+        .where((eb) =>
+          eb.not(
+            eb.exists(eb.selectFrom('ordering.ticketLine as l').select('l.id').where('l.ticketId', '=', id)),
+          ),
+        )
+        .execute()
+    }
   }
-  await ctx.live('ordering', { id: orderId })
+  // What the kitchen has in front of it stays there, marked as cancelled.
+  if (seen.length > 0) {
+    await ctx.tx
+      .updateTable('ordering.ticketLine')
+      .set({ cancelledAt: now })
+      .where(
+        'id',
+        'in',
+        seen.map((t) => t.id),
+      )
+      .execute()
+  }
+  const cooked = new Set(seen.filter((t) => t.state !== 'new').map((t) => t.lineId))
+  const tables = await tableIdsOf(ctx, order.id)
+  for (const line of lines) {
+    const made = cooked.has(line.id)
+    await ctx.tx
+      .updateTable('ordering.orderLine')
+      .set({ cancelReason: reason, cancelledBy: ctx.actor.name, made })
+      .where('id', '=', line.id)
+      .execute()
+    for (const item of soldItems(line)) {
+      await announce(ctx, order, 'ordering.line_voided', {
+        ...about(order, tables),
+        line: item,
+        made,
+        thrownAway: made,
+        reason,
+        // No money moves here.
+        valueFils: 0,
+        byName: ctx.actor.name,
+        mistake: false,
+        name: line.name,
+        nameAr: line.nameAr,
+        afterBill: false,
+      })
+    }
+  }
+  await ctx.audit('ordering.ahead_given_up', {
+    entity: 'order',
+    entityId: order.id,
+    details: { number: order.number, reason, lines: lines.length, cooked: cooked.size },
+  })
+  await ctx.live('ordering', { id: order.id })
+  return { started: seen.length > 0 }
 }
 
 export interface AheadOrderInput {
@@ -168,6 +248,8 @@ export interface AheadOrderInput {
   allergic: Parameters<typeof placeGuestOrder>[1]['allergic']
   payBy: string
   allows: AheadAllows
+  /** To be on the table as the fast is broken: `readyAt` is then Maghrib. */
+  atMaghrib?: boolean | undefined
 }
 
 export async function placeAheadOrder(ctx: Ctx, input: AheadOrderInput) {
@@ -175,8 +257,9 @@ export async function placeAheadOrder(ctx: Ctx, input: AheadOrderInput) {
     await aheadMenu(ctx, input.allows),
     input.lines.map((l) => GuestLineInput.parse(l)),
   )
-  await checkRoom(ctx, input.readyAt)
-  return placeGuestOrder(ctx, {
+  // Everybody breaks the fast in the same minute, so the quarter-hour limit of the online shop does not hold.
+  if (!input.atMaghrib) await checkRoom(ctx, input.readyAt)
+  const made = await placeGuestOrder(ctx, {
     idAtTable: true,
     channel: 'table_qr',
     lines: input.lines,
@@ -186,6 +269,14 @@ export async function placeAheadOrder(ctx: Ctx, input: AheadOrderInput) {
     ...(input.allergic ? { allergic: input.allergic } : {}),
     payBy: input.payBy,
   })
+  if (input.atMaghrib) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ atMaghrib: true })
+      .where('id', '=', made.orderId)
+      .execute()
+  }
+  return made
 }
 
 /** Opens the payment company's page for all of the order. */
@@ -237,10 +328,20 @@ export async function aheadOrder(ctx: Ctx, orderId: string) {
 }
 
 /** The guest is on the way or late: what is not being cooked yet waits for the new time. */
-export async function moveAheadOrder(ctx: Ctx, orderId: string, readyAt: string): Promise<void> {
+export async function moveAheadOrder(
+  ctx: Ctx,
+  orderId: string,
+  readyAt: string,
+  atMaghrib = false,
+): Promise<void> {
   await lockOrder(ctx, orderId)
   const { releaseLeadMinutes } = await readSettings(ctx)
-  await ctx.tx.updateTable('ordering.guestOrder').set({ dueAt: readyAt }).where('id', '=', orderId).execute()
+  // A time the guest chose is no longer Maghrib's.
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ dueAt: readyAt, atMaghrib })
+    .where('id', '=', orderId)
+    .execute()
   await ctx.tx
     .updateTable('ordering.ticket')
     .set({ releaseAt: new Date(Date.parse(readyAt) - releaseLeadMinutes * 60_000).toISOString() })
@@ -263,18 +364,7 @@ export async function withdrawAheadOrder(ctx: Ctx, orderId: string): Promise<{ s
     await cancelOrder(ctx, orderId, { reason: 'Booking cancelled', made: false })
     return { started: false }
   }
-  const tickets = await ctx.tx
-    .selectFrom('ordering.ticket')
-    .select(['id', 'state'])
-    .where('orderId', '=', orderId)
-    .execute()
-  const held = tickets.filter((t) => t.state === 'held').map((t) => t.id)
-  if (held.length > 0) {
-    await ctx.tx.deleteFrom('ordering.ticketLine').where('ticketId', 'in', held).execute()
-    await ctx.tx.deleteFrom('ordering.ticket').where('id', 'in', held).execute()
-    await ctx.live('ordering', { id: orderId })
-  }
-  return { started: held.length < tickets.length }
+  return giveUpLines(ctx, order, null, 'Booking cancelled')
 }
 
 /** An allergy told after ordering: written on the order, and the kitchen is warned about what it is making. */

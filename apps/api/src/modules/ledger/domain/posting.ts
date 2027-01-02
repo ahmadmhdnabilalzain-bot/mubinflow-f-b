@@ -618,6 +618,21 @@ export function advanceDraft(advance: EventPayload<'people.advance_paid'>): Draf
   }
 }
 
+/** A fine paid from the fines book. It carries no VAT and is not deducted for corporate tax. */
+export function fineDraft(fine: EventPayload<'compliance.fine_paid'>): Draft {
+  return {
+    sourceType: 'fine',
+    sourceKey: fine.fineId,
+    date: fine.paidOn,
+    memoKey: 'fine',
+    memo: { authority: fine.authority },
+    lines: [
+      debit('fines', fine.amountFils, { branchId: fine.branchId }),
+      credit(fine.paidFrom, fine.amountFils, { branchId: fine.branchId }),
+    ],
+  }
+}
+
 /** Points earned are a promise with a value; points used or expired release it. */
 export function pointsDraft(
   change: EventPayload<'guests.points_changed'>,

@@ -147,6 +147,8 @@ export const TillSettings = z.object({
   terminal: z.enum(['manual', 'connected']),
   /** Money back on one bill above this needs a manager. 0 sets no limit. */
   refundLimitFils: Fils.default(50_000),
+  /** Money given back onto a gift card that has run out is good for this many months from that day. */
+  refundedCardMonths: z.int().min(6).max(120).default(12),
   /** A pay-out from the drawer above this needs a manager. 0 sets no limit. */
   payOutLimitFils: Fils.default(20_000),
   /** None: only dirhams are taken. */
@@ -263,6 +265,8 @@ export const Till = z.object({
   shift: ShiftSummary.nullable(),
   /** Payments somebody has to decide about. */
   doubts: z.int(),
+  /** Deposits left over from a paid bill, not yet given back. */
+  depositsToReturn: z.int().default(0),
   settings: TillSettings,
   onlineEnabled: z.boolean(),
   /** Foreign notes my open shift has taken, to be counted when it closes. No amounts: counting is blind. */
@@ -316,6 +320,11 @@ export const Deposit = z.object({
   detail: z.string().nullable(),
   /** It belongs to the reservation or guest of this bill. */
   matches: z.boolean(),
+  /** Whose booking it was taken for, and when that is. Null: taken at the till under `detail`. */
+  who: z.string().nullable().default(null),
+  forAt: IsoDateTime.nullable().default(null),
+  /** The bill it was for is paid, and this much was not needed: it is the guest's. */
+  toReturn: z.boolean().default(false),
 })
 export type Deposit = z.infer<typeof Deposit>
 
@@ -667,6 +676,8 @@ export const RefundResult = z.object({
   code: z.string().nullable(),
   /** The payment company did not answer: somebody has to check. */
   inDoubt: z.boolean(),
+  /** A card that had run out and can be spent again, and until when. */
+  cardReopened: z.object({ codeEnd: z.string(), until: IsoDate }).nullable().default(null),
 })
 export type RefundResult = z.infer<typeof RefundResult>
 

@@ -67,6 +67,32 @@ test('the recipe card reads in Arabic', async ({ page }) => {
   await expectGoodPage(page)
 })
 
+test('the chef shows the right plate and a cook reads the steps in Hindi', async ({ page }) => {
+  const { branchId } = await kitchen(page)
+  const now = await api(page.request, orderingApi.settings, { branchId })
+  await api(page.request, orderingApi.saveSettings, { body: { ...now, recipeCards: true }, branchId })
+
+  await page.goto('/pos/recipes')
+  await page.getByRole('button', { name: 'Latte' }).click()
+  await page.getByLabel('Add a photo').setInputFiles('e2e/support/practice-picture.jpg')
+  await expect(page.getByRole('img', { name: 'Photo 1 of Latte' })).toBeVisible()
+  await page.getByLabel('Steps in हिन्दी').fill('डबल शॉट निकालें\nदूध गरम करें')
+  await page.getByRole('button', { name: 'Keep these steps' }).click()
+  await expect(page.getByRole('region', { name: 'Steps in your cooks’ languages' })).toContainText('हिन्दी')
+  await expectGoodPage(page)
+
+  const { user } = await api(page.request, identityApi.me)
+  await page.addInitScript((id) => localStorage.setItem(`mf.staffLang.${id}`, 'hi'), user.id)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/pos/kitchen')
+  await page.getByRole('button', { name: /Latte/ }).last().click()
+  const card = page.getByRole('dialog')
+  await expect(card.getByText('दूध गरम करें')).toBeVisible()
+  await expect(card.getByRole('img', { name: 'तैयार प्लेट की फ़ोटो 1' })).toBeVisible()
+  await expectGoodPage(page)
+  await card.screenshot({ path: process.env.MF_SHOT ?? 'test-results/plate.png' })
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`the cook is told when to start each dish of a ticket (${lang})`, async ({ page }) => {
     const company = await signUp(page)
@@ -107,7 +133,7 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(
       page.getByText(ar ? 'يبدأ بعد الأول بـ 6 دقائق' : 'Start 6 minutes after the first'),
     ).toBeVisible()
-    await page.getByRole('button', { name: ar ? 'ابدأ' : 'Start', exact: true }).click()
+    await page.getByRole('button', { name: ar ? 'بدء' : 'Start', exact: true }).click()
     await expect(page.getByText(ar ? 'ابدأ الآن' : 'Start now')).toBeVisible()
     await expect(page.getByText(ar ? 'ابدأ بعد 6 دقائق' : 'Start in 6 minutes')).toBeVisible()
     await expectGoodPage(page)
@@ -148,7 +174,7 @@ for (const lang of ['en', 'ar'] as const) {
     const ar = lang === 'ar'
     if (ar) await useArabic(page)
     await page.goto('/pos/kitchen')
-    await page.getByRole('button', { name: ar ? /راجع الكيس/ : /Check the bag/ }).click()
+    await page.getByRole('button', { name: ar ? /مراجعة الكيس/ : /Check the bag/ }).click()
     const bag = page.getByRole('dialog')
     await expect(bag.getByRole('alert')).toContainText(ar ? 'الفول السوداني' : /peanuts/i)
     const close = bag.getByRole('button', {
@@ -195,6 +221,6 @@ test('the kitchen ticket and the bill a guest sees carry both languages', async 
   const checkId = order.checks[0]?.id ?? ''
   await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId: branch })
   await page.goto(`/print/bill/${checkId}`)
-  await expect(page.getByText(/فاتورة مبدئية/)).toBeVisible()
+  await expect(page.getByText(/حساب مبدئي/)).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Latte' })).toContainText('لاتيه')
 })

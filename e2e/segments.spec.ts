@@ -176,6 +176,13 @@ test('a bakery takes a cake order with a deposit, and sells sweets by weight', a
   await button(page, 'Save order').click()
   await expect(page.getByText('Order 1 · Mariam')).toBeVisible()
   await expect(page.getByText('About AED\u00a045.00 · deposit AED\u00a020.00')).toBeVisible()
+  // Calling off asks first, and says that the deposit is owed.
+  await button(page, 'Call off').click()
+  await expect(
+    page.getByRole('dialog').getByText(/AED\u00a020\.00 was paid as deposit and is owed/),
+  ).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByText('Order 1 · Mariam')).toBeVisible()
   await page.getByRole('tab', { name: 'To make' }).click()
   await expect(page.getByText('1 × Margherita')).toBeVisible()
   await expectGoodPage(page)

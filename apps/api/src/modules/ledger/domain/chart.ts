@@ -23,7 +23,7 @@ const money = (code: string, en: string, ar: string): Standard => ({
 
 /** The chart every food and beverage business starts with, named the way an owner would say it. */
 export const CHART = {
-  cash_drawer: money('1010', 'Cash in the tills', 'النقد في صناديق البيع'),
+  cash_drawer: money('1010', 'Cash in the tills', 'النقد في أدراج النقد'),
   cash_safe: money('1020', 'Cash in the safe', 'النقد في الخزنة'),
   petty_cash: money('1030', 'Petty cash', 'العهدة النقدية'),
   bank: money('1100', 'Bank', 'البنك'),
@@ -54,7 +54,7 @@ export const CHART = {
     'asset',
     'balance',
     'Bills not yet matched to a payment',
-    'فواتير لم تُطابق مع دفعة',
+    'حسابات لم تُطابق مع دفعة',
   ),
   chargebacks_disputed: a(
     '1270',
@@ -69,7 +69,7 @@ export const CHART = {
     'asset',
     'balance',
     'Cash taken from tills, to be explained',
-    'نقد مأخوذ من الصندوق بانتظار التوضيح',
+    'نقد مأخوذ من درج النقد بانتظار التوضيح',
   ),
   staff_advances: a('1300', 'asset', 'balance', 'Advances to staff', 'سلف الموظفين'),
   returnable_deposits: a(
@@ -112,7 +112,7 @@ export const CHART = {
     'liability',
     'balance',
     'Consignment used, bill not yet in',
-    'أمانة مستخدمة لم تصل فاتورتها',
+    'بضاعة أمانة مستخدمة لم تصل فاتورتها',
   ),
   accruals: a(
     '2030',
@@ -185,7 +185,7 @@ export const CHART = {
   repairs: a('6140', 'expense', 'other', 'Repairs and maintenance', 'الإصلاح والصيانة'),
   cleaning: a('6150', 'expense', 'other', 'Cleaning and hygiene', 'التنظيف والنظافة'),
   card_fees: a('6200', 'expense', 'other', 'Card and payment fees', 'رسوم البطاقات والدفع'),
-  chargeback_losses: a('6220', 'expense', 'other', 'Money lost to chargebacks', 'خسائر المبالغ المستردة'),
+  chargeback_losses: a('6220', 'expense', 'other', 'Money lost to chargebacks', 'خسائر اعتراضات البطاقات'),
   commission: a('6210', 'expense', 'other', 'Delivery app commission', 'عمولة تطبيقات التوصيل'),
   supplies: a('6300', 'expense', 'other', 'Small equipment and supplies', 'الأدوات واللوازم الصغيرة'),
   professional: a(
@@ -206,6 +206,7 @@ export const CHART = {
     'Loss or gain on equipment sold or scrapped',
     'ربح أو خسارة بيع أو إتلاف المعدات',
   ),
+  fines: a('6370', 'expense', 'other', 'Fines and penalties', 'الغرامات والمخالفات'),
   loyalty_cost: a('6400', 'expense', 'other', 'Loyalty rewards', 'مكافآت الولاء'),
   given_away: a('6410', 'expense', 'other', 'Credit and gift cards given away', 'أرصدة وبطاقات هدايا مجانية'),
   other_costs: a('6900', 'expense', 'other', 'Other costs', 'مصروفات أخرى'),

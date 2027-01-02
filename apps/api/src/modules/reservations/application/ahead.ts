@@ -13,6 +13,7 @@ import {
   aheadTiming,
   aheadWaitsForId,
   dropAheadLines,
+  iftarAt,
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
@@ -40,6 +41,8 @@ const ruleOf = (row: Row) => (row.aheadRule as Rule | null) ?? null
 export async function canOrderAhead(ctx: Ctx, row: Row): Promise<boolean> {
   return (
     row.status === 'booked' &&
+    // Nothing is ordered for a table that is not confirmed.
+    row.confirmBy === null &&
     // The table itself is paid for first.
     row.payBy === null &&
     Date.parse(row.startsAt) - (await aheadTiming(ctx)).noticeMinutes * MINUTE > ctx.now.getTime() &&
@@ -53,6 +56,28 @@ async function window(ctx: Ctx, row: Row) {
   const { noticeMinutes } = await aheadTiming(ctx)
   const earliest = Math.max(Date.parse(row.startsAt), ctx.now.getTime() + noticeMinutes * MINUTE)
   return { earliest, latest: earliest + AFTER_MINUTES * MINUTE }
+}
+
+/**
+ * Maghrib for a booking that spans it: the guest sits from up to two hours before until half an hour after, and the
+ * kitchen still has its usual notice.
+ */
+async function maghribFor(ctx: Ctx, row: Row): Promise<string | null> {
+  const starts = Date.parse(row.startsAt)
+  const maghrib = await iftarAt(ctx, new Date(starts))
+  if (!maghrib) return null
+  const at = maghrib.getTime()
+  const { noticeMinutes } = await aheadTiming(ctx)
+  if (starts < at - 120 * MINUTE || starts > at + 30 * MINUTE) return null
+  return at - noticeMinutes * MINUTE >= ctx.now.getTime() ? maghrib.toISOString() : null
+}
+
+/** The time asked for: Maghrib itself, or a moment inside the range shown. */
+async function wanted(ctx: Ctx, row: Row, input: { readyAt: string; atMaghrib?: boolean | undefined }) {
+  if (!input.atMaghrib) return within(ctx, row, input.readyAt)
+  const maghrib = await maghribFor(ctx, row)
+  if (!maghrib) throw invalid('ready_time', 'Choose a time in the range shown')
+  return maghrib
 }
 
 /** Alcohol and shisha ahead need the owner's yes, a licence in date at that hour and the right kind of table. */
@@ -101,6 +126,7 @@ export async function orderAheadView(ctx: Ctx, row: Row): Promise<OrderAhead> {
     earliest: new Date(earliest).toISOString(),
     latest: new Date(latest).toISOString(),
     freeHours: order?.state === 'paid' && rule ? rule.freeHours : (await loadRules(ctx)).aheadFreeHours,
+    maghrib: await maghribFor(ctx, row),
     order,
   }
 }
@@ -116,7 +142,9 @@ export async function sendAhead(
   }
   if (row.aheadOrderId) {
     const before = await aheadOrder(ctx, row.aheadOrderId)
-    if (before.state === 'paid') throw conflict('ahead_paid', 'You have already ordered ahead')
+    if (before.state === 'paid' && row.aheadRefund !== 'done') {
+      throw conflict('ahead_paid', 'You have already ordered ahead')
+    }
     // An order left unpaid is replaced by what the guest chose now.
     if (before.state === 'unpaid') await withdrawAheadOrder(ctx, row.aheadOrderId)
   }
@@ -128,7 +156,8 @@ export async function sendAhead(
   const made = await placeAheadOrder(ctx, {
     allows,
     lines: input.lines,
-    readyAt: await within(ctx, row, input.readyAt),
+    readyAt: await wanted(ctx, row, input),
+    atMaghrib: input.atMaghrib,
     customerName: [row.name, names.join(', ')].filter(Boolean).join(' · '),
     phone: row.phone,
     allergic: row.allergies as never,
@@ -138,6 +167,7 @@ export async function sendAhead(
     .updateTable('reservations.reservation')
     .set({
       aheadOrderId: made.orderId,
+      aheadRefund: null,
       aheadRule: JSON.stringify({
         freeHours: rules.aheadFreeHours,
         acceptedAt: ctx.now.toISOString(),
@@ -149,11 +179,15 @@ export async function sendAhead(
   return payAheadOrder(ctx, made.orderId, returnPath, input.language)
 }
 
-export async function retimeAhead(ctx: Ctx, row: Row, readyAt: string): Promise<void> {
+export async function retimeAhead(
+  ctx: Ctx,
+  row: Row,
+  input: { readyAt: string; atMaghrib?: boolean | undefined },
+): Promise<void> {
   if (!row.aheadOrderId || row.status !== 'booked') {
     throw conflict('ahead_off', 'Ordering ahead is not open for this booking')
   }
-  await moveAheadOrder(ctx, row.aheadOrderId, await within(ctx, row, readyAt))
+  await moveAheadOrder(ctx, row.aheadOrderId, await wanted(ctx, row, input), input.atMaghrib)
 }
 
 /** The bill ahead was paid: it counts towards what the table agreed to spend. */
@@ -212,6 +246,33 @@ export async function endAhead(
   })
 }
 
+/**
+ * A party brought back after its booking ended: the food paid ahead was taken from the kitchen then and is not made by
+ * itself, so its money goes back and staff take the order again. Says whether there was such food.
+ */
+export async function returnGivenUpFood(ctx: Ctx, before: Row): Promise<boolean> {
+  if (!before.aheadOrderId || before.aheadRefund) return false
+  if (before.status !== 'cancelled' && before.status !== 'no_show') return false
+  if ((await aheadOrder(ctx, before.aheadOrderId)).state !== 'paid') return false
+  if ((await standing(ctx, before.aheadOrderId)).totalFils <= 0) return false
+  await ctx.tx
+    .updateTable('reservations.reservation')
+    .set({ aheadRefund: 'due' })
+    .where('id', '=', before.id)
+    .execute()
+  await refundAhead(ctx, before.id)
+  await keepMinimum(ctx, await getRow(ctx, before.id))
+  await ctx.notify({
+    kind: 'reservations.ahead_take_again',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: before.name },
+    link: `/host?date=${before.businessDay}`,
+    dedupeKey: `reservations.ahead_again:${before.id}`,
+  })
+  return true
+}
+
 /** Sends back what is due. Runs as often as it is asked and pays once: the request is named after the order. */
 export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
   if (!ctx.branchId || !(await runsThisBranch(ctx))) return
@@ -219,10 +280,12 @@ export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
   const row = await getRow(ctx, id)
   if (row.aheadRefund !== 'due' || !row.aheadOrderId) return
   const order = await aheadOrder(ctx, row.aheadOrderId)
-  if (order.invoiceId) {
+  // All of it may have been given back already, as things the venue could not serve.
+  if (order.invoiceId && (await standing(ctx, row.aheadOrderId)).totalFils > 0) {
     await creditInvoice(ctx, order.invoiceId, {
       refundId: row.aheadOrderId,
       reason: 'Booking cancelled: paid ahead',
+      byItself: true,
     })
   }
   await ctx.tx
@@ -269,6 +332,7 @@ export async function cannotServe(
     refundId: input.requestId,
     lines: input.lineIds.map((lineId) => ({ lineId })),
     reason: 'The venue cannot serve it',
+    byItself: true,
   })
   await dropAheadLines(ctx, row.aheadOrderId, input.lineIds)
   const left = (await standing(ctx, row.aheadOrderId)).totalFils
@@ -286,7 +350,8 @@ export async function cannotServe(
   })
   await ctx.emit('reservations.changed', {
     ...toEvent(after),
-    message: input.message ?? 'Something you ordered cannot be served. Its money has been sent back',
+    message:
+      input.message ?? 'Something you ordered cannot be served. Its money is being sent back to your card',
   })
   await ctx.live('reservations', { id })
   return { ok: true as const }

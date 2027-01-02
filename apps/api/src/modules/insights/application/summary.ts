@@ -110,7 +110,7 @@ function summaryText(f: Omit<DaySummary, 'branchId' | 'businessDay' | 'createdAt
     f.profitFils === null ? '' : `صافي الربح: ${dirhams(f.profitFils)} درهم.`,
     f.best ? `الأكثر مبيعاً: ${f.best.nameAr ?? f.best.name}.` : '',
     `الملغى ${dirhams(f.voidsFils)} درهم، الخصومات ${dirhams(f.discountsFils)} درهم، المسترد ${dirhams(f.refundsFils)} درهم.`,
-    f.cashShortFils > 0 ? `عجز الأدراج ${dirhams(f.cashShortFils)} درهم.` : '',
+    f.cashShortFils > 0 ? `العجز في أدراج النقد ${dirhams(f.cashShortFils)} درهم.` : '',
   ]
   return { en: en.filter(Boolean).join('\n'), ar: ar.filter(Boolean).join('\n') }
 }

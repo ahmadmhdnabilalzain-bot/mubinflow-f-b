@@ -5,7 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { previousMonth } from '../domain/time.ts'
 import { allStaff } from './common.ts'
 import { dueOn, standingOf, unpaidMonth } from './payroll.ts'
-import { payrollSettings } from './settings.ts'
+import { establishmentsOf } from './staff.ts'
 import { tasks } from './tasks.ts'
 
 /** Days before expiry at which a reminder goes out. */
@@ -163,24 +163,24 @@ async function remindFinalPay(ctx: Ctx): Promise<void> {
 /** Taking on the twentieth and the fiftieth person brings Emiratisation duties: say it once at each. */
 export async function remindEmiratisation(ctx: Ctx): Promise<void> {
   const today = localDate(ctx.now)
-  const headcount = (await allStaff(ctx)).filter(
+  const staff = (await allStaff(ctx)).filter(
     (s) => s.startDate <= today && (!s.endDate || s.endDate >= today),
-  ).length
+  )
   const rules = emiratiRules(today)
-  const reached =
-    headcount >= rules.largeFrom ? rules.largeFrom : headcount >= rules.smallFrom ? rules.smallFrom : 0
-  if (!reached) return
-  const { emiratiSector } = await payrollSettings(ctx)
-  if (reached === rules.smallFrom && emiratiSector === 'not_listed') return
-  await ctx.notify({
-    kind: reached === rules.largeFrom ? 'people.emiratis_large' : 'people.emiratis_small',
-    severity: 'warning',
-    permission: 'people.manage_staff',
-    branchId: null,
-    params: { count: reached },
-    link: '/team/staff',
-    dedupeKey: `people.emiratis:${reached}`,
-  })
+  // Each trade licence is an establishment of its own.
+  for (const establishment of await establishmentsOf(ctx, staff)) {
+    if (establishment.rule === 'none') continue
+    const reached = establishment.rule === 'large' ? rules.largeFrom : rules.smallFrom
+    await ctx.notify({
+      kind: establishment.rule === 'large' ? 'people.emiratis_large' : 'people.emiratis_small',
+      severity: 'warning',
+      permission: 'people.manage_staff',
+      branchId: null,
+      params: { count: reached, name: establishment.name },
+      link: '/team/staff',
+      dedupeKey: `people.emiratis:${establishment.id}:${reached}`,
+    })
+  }
 }
 
 export async function remindOpenTasks(ctx: Ctx): Promise<void> {

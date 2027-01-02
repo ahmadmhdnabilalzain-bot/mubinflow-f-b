@@ -93,7 +93,7 @@ test('a restaurant is opened from nothing, and the way is short', async ({ page 
   await type(page.getByLabel('PIN', { exact: true }), '2468')
   await tap(button('Add person'))
   await tap(page.locator('#step-practice'))
-  await tap(link('Open practise mode'))
+  await tap(link('Open practice mode'))
   screen()
   await tap(button('Start practising'))
   await tap(link('Go to the tables'))

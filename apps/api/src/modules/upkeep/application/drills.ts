@@ -1,9 +1,24 @@
 import type { Drill, Drills } from '../../../platform/drills.ts'
 import { venueServers } from '../../sync/index.ts'
+import { BACKUP_STALE_MS } from '../domain/checks.ts'
 import { latestRuns } from '../infrastructure/runs.ts'
 import { readStatusLines } from '../infrastructure/status-files.ts'
 
 export const restoreDrills: Drills = {
+  async backupsInOrder(services) {
+    const directory = services.config.statusDir
+    if (!directory) return null
+    const lines = (await readStatusLines(directory)).sort((a, b) => a.at.localeCompare(b.at))
+    const last = (kind: string) => lines.findLast((line) => line.kind === kind)
+    const backup = last('backup')
+    if (!backup) return null
+    return (
+      backup.ok &&
+      services.clock.now().getTime() - Date.parse(backup.at) <= BACKUP_STALE_MS &&
+      last('restore_test')?.ok !== false &&
+      last('drill')?.ok !== false
+    )
+  },
   async own(services) {
     const directory = services.config.statusDir
     if (!directory) return null

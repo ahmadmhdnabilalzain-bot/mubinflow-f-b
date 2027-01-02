@@ -166,7 +166,7 @@ const DESCRIPTIONS: Record<string, [en: string, ar: string]> = {
   'Cheese manakish': ['Flatbread with white cheese.', 'مناقيش بالجبنة البيضاء.'],
   'Date cake': ['Soft date sponge with a little caramel.', 'كيكة تمر طرية مع قليل من الكراميل.'],
   Fries: ['Crisp, with salt.', 'بطاطس مقرمشة مع الملح.'],
-  'Chicken wings': ['Six wings, house sauce.', 'ست أجنحة مع صوص المحل.'],
+  'Chicken wings': ['Six wings, house sauce.', 'ستة أجنحة مع صوص المحل.'],
   'Gin and tonic': ['Gin, tonic, lime.', 'جن وتونيك وليمون أخضر.'],
   'Virgin mojito': ['Lime, mint, soda. No alcohol.', 'ليمون أخضر ونعناع وصودا، بدون كحول.'],
   'Passion cooler': ['Passion fruit, lime, soda.', 'باشن فروت وليمون وصودا.'],

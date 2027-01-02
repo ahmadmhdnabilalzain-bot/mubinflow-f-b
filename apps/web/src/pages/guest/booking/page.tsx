@@ -5,6 +5,7 @@ import {
   type GuestBooking,
   reservationsApi,
 } from '@mubinflow/contracts'
+import { useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -18,6 +19,7 @@ import { OrderAheadCard } from '@/features/reservations/order-ahead'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PictureStrip } from '@/features/reservations/picture-strip'
 import { PriceTerms } from '@/features/reservations/price-terms'
+import { RequestNote } from '@/features/reservations/request-note'
 import { type GuestPlanTable, TablePicker } from '@/features/reservations/table-picker'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
@@ -37,14 +39,16 @@ import {
 export default function MyBookingPage() {
   const t = useT('reservations')
   const { token = '' } = useParams()
-  // Somebody in a queue watches their place: asked again every few seconds.
-  const [queued, setQueued] = useState(false)
+  // Somebody in a queue watches their place, and money on its way is watched until the payment company has it.
+  const [watching, setWatching] = useState(false)
   const booking = useApi(reservationsApi.myBooking, {
     params: { token },
-    ...(queued ? { every: 15_000 } : {}),
+    ...(watching ? { every: 15_000 } : {}),
   })
   const waiting = booking.data?.status === 'waiting' || booking.data?.status === 'ready'
-  if (waiting !== queued) setQueued(waiting)
+  // A request is watched until somebody answers it.
+  const watched = waiting || booking.data?.refund?.state === 'sending' || !!booking.data?.confirmBy
+  if (watched !== watching) setWatching(watched)
   return (
     <GuestShell>
       <h1 className="mb-4 text-2xl font-semibold">{t('guest.yours')}</h1>
@@ -70,6 +74,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
   const wallet = useApi(reservationsApi.myWallet, { params: { token }, enabled: booking.status === 'booked' })
   const refreshes = [reservationsApi.myBooking, reservationsApi.onlineTimes, reservationsApi.myWallet]
   const cancel = useAction(reservationsApi.myCancel, { refreshes, onDone: () => setAsking(false) })
+  const queries = useQueryClient()
   const v = venue.data
   return (
     <div className="grid gap-4">
@@ -170,6 +175,15 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
           </p>
         )}
+        <RequestNote booking={booking} />
+        {booking.refund && (
+          <p role="status" className="rounded-card border border-line bg-surface p-3" data-testid="refund">
+            {t(`refund.${booking.refund.state}`, {
+              amount: format.money(booking.refund.fils),
+              date: booking.refund.sentAt ? format.date(booking.refund.sentAt) : '',
+            })}
+          </p>
+        )}
         {(booking.depositFils > 0 || booking.depositPaidFils > 0) && (
           <p className="font-medium" data-testid="deposit">
             {booking.depositPaidFils >= booking.depositFils
@@ -179,6 +193,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
                 : booking.depositPaidFils > 0
                   ? t('guest.deposit_kept', { amount: format.money(booking.depositPaidFils) })
                   : null}
+          </p>
+        )}
+        {booking.depositUsedFils > 0 && (
+          <p>{t('guest.deposit_used', { amount: format.money(booking.depositUsedFils) })}</p>
+        )}
+        {booking.depositBackFils > 0 && (
+          <p className="font-semibold">
+            {t('guest.deposit_back', { amount: format.money(booking.depositBackFils) })}
           </p>
         )}
         {booking.canPay && (
@@ -219,7 +241,20 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         <ConfirmDialog
           open={asking}
           onClose={() => setAsking(false)}
-          onConfirm={() => cancel.mutate({ params: { token } })}
+          onConfirm={() =>
+            cancel.mutate(
+              {
+                params: { token },
+                body: {
+                  keptFils: booking.cancelKeptFils,
+                  backFils: booking.cancelBackFils,
+                  aheadBackFils: booking.aheadBackFils,
+                },
+              },
+              // Refused because the figures moved: read them again, the dialog stays open with the new ones.
+              { onError: () => void queries.invalidateQueries() },
+            )
+          }
           title={t(booking.status === 'booked' ? 'guest.cancel_title' : 'queue.leave')}
           body={`${
             booking.aheadFils > 0
@@ -240,7 +275,13 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           }`}
           action={t(booking.status === 'booked' ? 'guest.cancel' : 'queue.leave')}
           busy={cancel.isPending}
-        />
+        >
+          {cancel.error && (
+            <p role="alert" className="text-danger">
+              {errorText(cancel.error)}
+            </p>
+          )}
+        </ConfirmDialog>
       </BrandArea>
     </div>
   )

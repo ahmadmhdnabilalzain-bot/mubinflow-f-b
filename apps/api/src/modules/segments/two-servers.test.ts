@@ -1,4 +1,12 @@
-import { bakeryApi, canteenApi, groupsApi, hotelApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  bakeryApi,
+  canteenApi,
+  containersApi,
+  groupsApi,
+  hotelApi,
+  identityApi,
+  paymentsApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { books, counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
@@ -123,4 +131,29 @@ describe('the packs with a server in the venue', () => {
     expect(day.bookings).toMatchObject([{ name: 'Sara', paid: true }])
     expect(Object.values(await books(company, '2027-01-01')).reduce((s, x) => s + x, 0)).toBe(0)
   }, 60_000)
+})
+
+describe('trays and pots with a server in the venue', () => {
+  it('are lent and taken back with the line down, and the cloud then knows', async () => {
+    const { company } = servers
+    const tray = id()
+    const loan = id()
+    await servers.unplug()
+    await till.call(containersApi.save, {
+      params: { id: tray },
+      body: { name: 'Tray', depositFils: 5_000, owned: 4 },
+    })
+    await till.call(containersApi.lend, {
+      params: { id: loan },
+      body: { containerId: tray, qty: 2, holderName: 'Umm Ali' },
+    })
+    await till.call(containersApi.takeBack, { params: { id: loan }, body: { returnId: id(), back: 1 } })
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('the cloud to know who has the tray', async () => {
+      await servers.cloud.drainEvents()
+      const board = await company.owner.call(containersApi.board)
+      return board.loans[0]?.outstanding === 1 && board.containers[0]?.out === 1
+    })
+  })
 })

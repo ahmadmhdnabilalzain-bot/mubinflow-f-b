@@ -6,6 +6,7 @@ import {
   canteenApi,
   cateringApi,
   cateringPublicApi,
+  containersApi,
   type EventsApi,
   groupsApi,
   hotelApi,
@@ -26,6 +27,7 @@ import * as cafe from '../application/cafe.ts'
 import * as canteen from '../application/canteen.ts'
 import * as catering from '../application/catering.ts'
 import * as costs from '../application/catering-costs.ts'
+import * as containers from '../application/containers.ts'
 import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
 import * as many from '../application/many.ts'
@@ -37,6 +39,10 @@ import * as sending from '../application/quote-send.ts'
 export function segmentsRoutes(register: Implement): void {
   // Room charges, bookings, deposits and cake orders are real. Selling by weight only makes an order.
   const implement = lookOnlyWhilePractising(register, [bakeryApi.weighAndSell])
+  implement(containersApi.board, (ctx) => containers.board(ctx))
+  implement(containersApi.save, (ctx, { params, body }) => containers.saveContainer(ctx, params.id, body))
+  implement(containersApi.lend, (ctx, { params, body }) => containers.lend(ctx, params.id, body))
+  implement(containersApi.takeBack, (ctx, { params, body }) => containers.takeBack(ctx, params.id, body))
   implement(hotelApi.settings, (ctx) => hotel.hotelSettings(ctx))
   implement(hotelApi.saveSettings, (ctx, { body }) => hotel.saveHotelSettings(ctx, body))
   implement(hotelApi.bookEarlierCharges, (ctx) => hotel.bookEarlierCharges(ctx))
@@ -58,6 +64,7 @@ export function segmentsRoutes(register: Implement): void {
   implement(bakeryApi.takeOrder, (ctx, { params, body }) => bakery.takeCakeOrder(ctx, params.id, body))
   implement(bakeryApi.setStatus, (ctx, { params, body }) => bakery.setCakeStatus(ctx, params.id, body))
   implement(bakeryApi.collect, (ctx, { params }) => bakery.collect(ctx, params.id))
+  implement(bakeryApi.online, (ctx) => bakery.onlineOrders(ctx))
   implement(bakeryApi.production, (ctx, { query }) => bakery.production(ctx, query.day))
   implement(bakeryApi.weighAndSell, (ctx, { body }) => bakery.weighAndSell(ctx, body))
   implement(bakeryApi.scale, (ctx) => bakery.readScale(ctx))
