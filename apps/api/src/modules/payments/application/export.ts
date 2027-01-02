@@ -26,6 +26,30 @@ export async function billRefundsFor(
   return query.execute()
 }
 
+export interface AddedTip {
+  paymentId: string
+  branchId: string
+  businessDay: string
+  method: string
+  tipFils: number
+}
+
+/** Tips keyed in after the sale, for modules that keep figures worked out from it. */
+export async function addedTipsFor(
+  ctx: Ctx,
+  filter: { ids?: string[]; days?: { from: string; to: string } },
+): Promise<AddedTip[]> {
+  if (filter.ids && filter.ids.length === 0) return []
+  let query = ctx.tx
+    .selectFrom('payments.payment')
+    .select(['id as paymentId', 'branchId', 'businessDay', 'method', 'tipFils'])
+    .where('tipsPaymentId', 'is not', null)
+  if (filter.ids) query = query.where('id', 'in', filter.ids)
+  if (filter.days)
+    query = query.where('businessDay', '>=', filter.days.from).where('businessDay', '<=', filter.days.to)
+  return query.execute()
+}
+
 /** The drawers open now in this branch, and what each should hold. */
 export async function openDrawers(
   ctx: Ctx,

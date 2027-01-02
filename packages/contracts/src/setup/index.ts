@@ -15,6 +15,7 @@ export const STEP_KEYS = [
   'night',
   'team',
   'tills',
+  'connections',
   'licences',
   'stock',
   'practice',
@@ -229,7 +230,79 @@ export const OldTillDay = z.object({
 })
 export type OldTillDay = z.infer<typeof OldTillDay>
 
+export const CONNECTION_KEYS = [
+  'payments',
+  'card_terminal',
+  'printer',
+  'whatsapp',
+  'sms',
+  'phone',
+  'delivery_apps',
+  'email',
+  'einvoice',
+  'pictures',
+] as const
+export const ConnectionKey = z.enum(CONNECTION_KEYS)
+export type ConnectionKey = z.infer<typeof ConnectionKey>
+
+/** untried: filled in, and nobody has yet had an answer from the real service. */
+export const VenueConnectionState = z.enum(['not_connected', 'connected', 'needs_attention', 'untried'])
+export type VenueConnectionState = z.infer<typeof VenueConnectionState>
+
+export const VenueConnection = z.object({
+  key: ConnectionKey,
+  state: VenueConnectionState,
+  /** What is wrong or worth knowing, as codes the screen has words for. */
+  notes: z.array(z.string()),
+  /** The company or system chosen, when there is one. */
+  name: z.string().nullable(),
+  /** Who saved the account last, and when. */
+  connectedBy: z.string().nullable(),
+  connectedAt: IsoDateTime.nullable(),
+  /** Null: there is nothing harmless to ask. */
+  canCheck: z.boolean(),
+  canDisconnect: z.boolean(),
+  checked: z
+    .object({ ok: z.boolean(), problem: z.string().nullable(), at: IsoDateTime, by: z.string() })
+    .nullable(),
+  /** To copy into the other company's screen. */
+  webhookUrl: z.string().nullable(),
+  verifyToken: z.string().nullable(),
+  templates: z.array(z.object({ name: z.string(), status: z.string() })),
+})
+export type VenueConnection = z.infer<typeof VenueConnection>
+
 export const setupApi = {
+  connections: endpoint({
+    method: 'GET',
+    path: '/setup/connections',
+    summary: 'Every account the venue brings, and how each stands',
+    access: 'setup.manage',
+    scope: 'branch',
+    only: 'cloud',
+    response: z.array(VenueConnection),
+  }),
+  checkConnection: endpoint({
+    method: 'POST',
+    path: '/setup/connections/:key/check',
+    summary: 'Ask the other side whether a connection works',
+    access: 'setup.manage',
+    scope: 'branch',
+    only: 'cloud',
+    params: z.object({ key: ConnectionKey }),
+    body: z.object({ businessAccountId: z.string().trim().max(40).optional() }),
+    response: z.array(VenueConnection),
+  }),
+  disconnect: endpoint({
+    method: 'POST',
+    path: '/setup/connections/:key/disconnect',
+    summary: 'Take an account out',
+    access: 'setup.manage',
+    scope: 'branch',
+    only: 'cloud',
+    params: z.object({ key: ConnectionKey }),
+    response: z.array(VenueConnection),
+  }),
   makeDoorItems: endpoint({
     method: 'POST',
     path: '/setup/door-items',

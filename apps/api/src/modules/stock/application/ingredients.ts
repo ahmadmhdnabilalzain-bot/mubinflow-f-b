@@ -45,6 +45,12 @@ export async function ingredientIndex(ctx: Ctx, ids?: readonly string[]): Promis
 }
 
 export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInput): Promise<Ingredient> {
+  const { bottleFullG: full, bottleTareG: tare } = input
+  if (full != null || tare != null) {
+    if (full == null || tare == null || full <= tare) {
+      throw invalid('bottle_weights', 'Give both weights, the full one above the empty one')
+    }
+  }
   const { packs, ...data } = IngredientInput.parse(input)
   await ctx.lock('stock.ingredients')
   const old = await ctx.tx
@@ -77,6 +83,8 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
     densityMgPerMl: data.densityMgPerMl ?? null,
     shelfLifeDays: data.shelfLifeDays ?? null,
     bottleQty: data.bottleQty ?? null,
+    bottleFullG: data.bottleFullG ?? null,
+    bottleTareG: data.bottleTareG ?? null,
     plasticItem: data.plasticItem ?? null,
   }
   await ctx.tx

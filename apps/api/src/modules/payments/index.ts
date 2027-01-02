@@ -7,6 +7,9 @@ import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
+/** The only file other modules may import from payments. */
+export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
+export { QR_REFERENCE } from './application/attempts.ts'
 export {
   bookingMoney,
   checkBookingPayments,
@@ -14,11 +17,17 @@ export {
   settleBookingMoney,
   takesOnline,
 } from './application/booking-money.ts'
-/** The only file other modules may import from payments. */
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
 export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
-export { type BillRefund, billRefundsFor, openDrawers, paymentsOfDays } from './application/export.ts'
+export {
+  type AddedTip,
+  addedTipsFor,
+  type BillRefund,
+  billRefundsFor,
+  openDrawers,
+  paymentsOfDays,
+} from './application/export.ts'
 export {
   type AccountPayment,
   payFromAccount,

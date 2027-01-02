@@ -114,6 +114,11 @@ export function AttemptCard({ attempt, connected }: { attempt: Attempt; connecte
             {t('waiting.close_page')}
           </Button>
         )}
+        {doubt && kind === 'card' && attempt.provider === 'terminal' && (
+          <Button size="lg" busy={send.isPending} onClick={() => send.mutate(path, options)}>
+            {t('card.ask')}
+          </Button>
+        )}
         {doubt &&
           decisions.map(({ decision, label }) => (
             <Button key={decision} size="lg" variant="secondary" onClick={() => setConfirm(decision)}>

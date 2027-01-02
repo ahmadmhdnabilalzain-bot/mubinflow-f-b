@@ -3,7 +3,7 @@ import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
-import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
+import { activeAccount, checkGateway, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
 import { bankDeposits, confirmDeposit } from '../application/bank-deposits.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
@@ -45,6 +45,7 @@ import {
   useDrawer,
 } from '../application/shift.ts'
 import { renewSubscription, subscribe } from '../application/subscriptions.ts'
+import { addCardTip, cardTips } from '../application/tips.ts'
 import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(register: Implement): void {
@@ -67,6 +68,7 @@ export function paymentsRoutes(register: Implement): void {
 
   implement(api.gateway, (ctx) => gatewaySettings(ctx))
   implement(api.saveGateway, (ctx, { body }) => saveGateway(ctx, body))
+  implement(api.checkGateway, (ctx) => checkGateway(ctx))
 
   implement(api.till, async (ctx) => {
     const shift = await myShift(ctx)
@@ -170,6 +172,11 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
+  implement(api.cardTips, (ctx) => cardTips(ctx))
+  implement(api.addCardTip, async (ctx, { params, body }) => {
+    await addCardTip(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.list, (ctx, { query }) => moneyRows(ctx, { ...query, branchId: ctx.branch }))
   implement(api.sales, (ctx, { query }) => sales(ctx, query))
   implement(api.receipt, (ctx, { params }) => receipt(ctx, params.id))

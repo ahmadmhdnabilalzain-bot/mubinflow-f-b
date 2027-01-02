@@ -1,3 +1,4 @@
+import { aiPermissions } from './ai/permissions.ts'
 import { catalogPermissions } from './catalog/permissions.ts'
 import { channelsPermissions } from './channels/permissions.ts'
 import { compliancePermissions } from './compliance/permissions.ts'
@@ -26,6 +27,7 @@ import { upkeepPermissions } from './upkeep/permissions.ts'
 
 export const PERMISSIONS = {
   ...identityPermissions,
+  ...aiPermissions,
   ...catalogPermissions,
   ...floorPermissions,
   ...orderingPermissions,

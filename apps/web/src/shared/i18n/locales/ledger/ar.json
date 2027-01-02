@@ -28,7 +28,7 @@
   "profit.better_month": "أفضل بمقدار {amount} من الأيام نفسها في الشهر الماضي.",
   "profit.worse_month": "أقل بمقدار {amount} من الأيام نفسها في الشهر الماضي.",
   "profit.staff_estimated": "رواتب هذه الأيام تقديرية بناءً على آخر مسير رواتب.",
-  "profit.group_sales": "المبيعات",
+  "profit.group_sales": "المبيعات ورسوم الخدمة",
   "profit.group_food": "تكلفة الأطعمة والمشروبات",
   "profit.group_staff": "الموظفون",
   "profit.group_other": "مصروفات أخرى",
@@ -664,11 +664,12 @@
   "memo.returnable_returned": "إرجاع عبوات",
   "memo.returnable_missing": "عبوات لم تُرجع",
   "memo.returnable_settled": "استرداد عربون العبوات",
-  "books.company_only_profit": "تُحفظ الأموال والديون للنشاط كله. يمكنك لكل شركة على حدة عرض الأرباح والخسائر.",
   "books.all_companies": "جميع الشركات معاً",
   "memo.rebate": "حافز من المورد {supplier}",
   "statement.company": "الشركة",
   "memo.vat_payment": "ضريبة الإقرار حتى {date}",
   "source.vat_payment": "ضريبة مدفوعة أو مستردة",
-  "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار."
+  "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار.",
+  "accounts.paid_to": "دُفع إلى",
+  "audit.cost_paid": "دفع مصروفاً من البنك"
 }

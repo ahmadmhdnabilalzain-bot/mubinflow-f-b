@@ -46,6 +46,7 @@ import {
   updateOrder,
 } from '../application/orders.ts'
 import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
+import { payQr } from '../application/pay-qr.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
@@ -182,7 +183,11 @@ export function orderingRoutes(implement: Implement): void {
     await printBill(ctx, params.id)
     return ok
   })
-  implement(api.bill, (ctx, { params }) => bill(ctx, params.id))
+  implement(api.bill, async (ctx, { params }) => ({
+    ...(await bill(ctx, params.id)),
+    payUrl: (await payQr(ctx, params.id)).url,
+  }))
+  implement(api.payQr, (ctx, { params }) => payQr(ctx, params.id))
   implement(api.setBuyer, async (ctx, { params, body }) =>
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
