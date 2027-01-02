@@ -97,6 +97,15 @@ it('brings reviews into the feedback list once and publishes only what a person 
   await t.as(company, (ctx) => sendReplies(ctx))
   expect(practiceReplies.length).toBe(before)
 
+  // What is said in public in the venue's name is not for the floor.
+  const waiter = await t.person(company, 'waiter')
+  await expect(
+    waiter.call(guestsApi.replyToReview, { params: { id: poor.id }, body: { text: 'no' } }),
+  ).rejects.toMatchObject({ status: 403 })
+  await expect(waiter.call(guestsApi.draftReviewReply, { params: { id: poor.id } })).rejects.toMatchObject({
+    status: 403,
+  })
+
   await owner.call(guestsApi.replyToReview, { params: { id: poor.id }, body: { text: 'نعتذر منكم' } })
   await t.drainEvents()
   expect(practiceReplies.slice(before)).toEqual([{ reviewId: 'practice-2', text: 'نعتذر منكم' }])
