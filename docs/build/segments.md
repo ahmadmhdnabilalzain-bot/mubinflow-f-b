@@ -1,6 +1,6 @@
 # Packs for special venues (module `segments`, migrations 2650-2699)
 
-Checklist 7.22. Starts from `claude/till`. Turned on by the type of the venue, invisible for all others.
+Checklist 7.22. Starts from `claude/stage-2`. Turned on by the type of the venue, invisible for all others.
 
 - Hotel outlet and beach club: charge to a room through an interface for the hotel system (built-in test one; name what Opera and others
   need), package inclusions, day passes, sunbed map with booking. The hotel fee stays right.
