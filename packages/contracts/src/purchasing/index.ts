@@ -12,6 +12,7 @@ import {
   Ok,
   OptionalText,
 } from '../shared/fields.ts'
+import { Sending } from '../shared/sending.ts'
 import { BaseUnitCode, Pack, PlasticItem, Storage } from '../stock/index.ts'
 
 /** Public contract of the purchasing module: endpoints, schemas and types. */
@@ -109,8 +110,7 @@ export const PurchaseOrderLineInput = z.object({
   priceFils: Money,
 })
 export const OrderInput = z.object({
-  /** Made by the screen once per form and kept until an answer comes. */
-  sendingKey: Id.nullish(),
+  ...Sending,
   supplierId: Id,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
@@ -624,8 +624,7 @@ export const ReceiptLineInput = z.object({
   refuseReason: OptionalText,
 })
 export const ReceiptInput = z.object({
-  /** Made by the screen once per form and kept until an answer comes. */
-  sendingKey: Id.nullish(),
+  ...Sending,
   supplierId: Id,
   orderId: Id.nullish(),
   /** The delivery note number. */
@@ -1472,7 +1471,7 @@ export const purchasingApi = {
       id: Id,
       valueFils: z.int().nullable(),
       /** Set when this form had already been saved: what is there. */
-      already: z.object({ number: z.int(), lines: z.array(z.string()) }).optional(),
+      already: z.object({ number: z.int(), lines: z.array(z.string()), at: IsoDateTime }).optional(),
     }),
   }),
 
