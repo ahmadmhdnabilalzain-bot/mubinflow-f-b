@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
+import { isPractising } from '../../ordering/index.ts'
 import { testHoldAvailable } from '../infrastructure/card-hold.ts'
 import { houseItems } from './house.ts'
 import { minimumAge, readSettings, SETTINGS_KEY, tradingDay } from './shared.ts'
@@ -17,6 +18,8 @@ const MADE = 'nightlife.items_made'
 async function makeItemsOnce(ctx: Ctx): Promise<void> {
   // Only the server in charge of the branch may write its settings; another one only looks.
   if (!ctx.can('nightlife.manage') || !(await runsThisBranch(ctx))) return
+  // Practising leaves nothing behind, so nothing is made while somebody practises.
+  if (await isPractising(ctx)) return
   await ctx.lock(MADE)
   if (await ctx.setting(MADE, z.boolean(), false)) return
   const settings = await readSettings(ctx)
