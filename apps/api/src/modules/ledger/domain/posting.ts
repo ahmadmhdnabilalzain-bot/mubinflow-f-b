@@ -376,6 +376,18 @@ export function stockWorthDraft(gap: { branchId: string; day: string; fils: numb
   }
 }
 
+/** Goods left on consignment and used are owed for before their bill comes. The bill takes it back the same way. */
+export function consignmentAccrualDraft(change: { branchId: string; day: string; fils: number }): Draft {
+  return {
+    sourceType: 'consignment_used',
+    sourceKey: `${change.branchId}:${change.day}`,
+    date: change.day,
+    memoKey: 'consignment_used',
+    memo: {},
+    lines: [debit('inventory', change.fils), credit('consignment_used', change.fils)],
+  }
+}
+
 export function goodsReceivedDraft(receipt: EventPayload<'purchasing.goods_received'>): Draft {
   const about = { partyId: receipt.supplierId }
   return {
