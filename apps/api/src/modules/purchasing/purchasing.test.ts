@@ -648,3 +648,67 @@ describe('what to order tonight', () => {
     })
   })
 })
+
+describe('purchase requests', () => {
+  it('lets the kitchen ask without seeing prices, and a buyer order or say no', async () => {
+    const company = await t.company()
+    const cook = await t.person(company, 'kitchen')
+    const ingredient = async (name: string) => {
+      const id = crypto.randomUUID()
+      await company.owner.call(stockApi.saveIngredient, {
+        params: { id },
+        body: { name, category: 'dry', baseUnit: 'g', storage: 'ambient' },
+      })
+      return id
+    }
+    const flour = await ingredient('Flour')
+    const sugar = await ingredient('Sugar')
+    const supplier = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, { params: { id: supplier }, body: { name: 'Mill' } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: flour, packName: 'Sack 25 kg', packQty: 25_000_000, priceFils: 7_500 },
+    })
+    const ask = (...ids: string[]) =>
+      cook.call(api.createRequest, {
+        body: { lines: ids.map((ingredientId) => ({ ingredientId, qty: 30_000_000 })) },
+      })
+    await ask(flour, sugar)
+    const { requests, ingredients } = await cook.call(api.requests)
+    expect(ingredients.map((i) => i.name)).toEqual(expect.arrayContaining(['Flour', 'Sugar']))
+    expect(JSON.stringify({ requests, ingredients })).not.toContain('7500')
+    const id = requests[0]?.id as string
+    await expect(cook.call(api.orderRequest, { params: { id } })).rejects.toMatchObject({ status: 403 })
+    // Nobody sells us sugar yet.
+    await expect(company.owner.call(api.orderRequest, { params: { id } })).rejects.toMatchObject({
+      code: 'request_no_price',
+    })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: sugar, packName: 'Bag 10 kg', packQty: 10_000_000, priceFils: 4_000 },
+    })
+    const { orderNumbers } = await company.owner.call(api.orderRequest, { params: { id } })
+    expect(orderNumbers).toEqual([1])
+    const [order] = await company.owner.call(api.orders)
+    // 30 kg asked for: two sacks of flour, three bags of sugar.
+    expect(order?.lines.map((l) => [l.ingredientName, l.packs])).toEqual([
+      ['Flour', 2_000],
+      ['Sugar', 3_000],
+    ])
+    await expect(company.owner.call(api.orderRequest, { params: { id } })).rejects.toMatchObject({
+      code: 'request_answered',
+    })
+    t.clock.advance({ minutes: 1 })
+    await ask(flour)
+    const next = (await cook.call(api.requests)).requests.find((r) => r.status === 'open')?.id as string
+    await company.owner.call(api.declineRequest, {
+      params: { id: next },
+      body: { reason: 'Enough in store' },
+    })
+    expect((await cook.call(api.requests)).requests).toMatchObject([
+      { status: 'declined', reason: 'Enough in store' },
+      { status: 'ordered', orderNumbers: [1] },
+    ])
+    t.clock.advance({ minutes: -1 })
+  })
+})

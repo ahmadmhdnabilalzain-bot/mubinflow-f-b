@@ -106,6 +106,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A purchase order to approve',
     ar: 'أمر شراء بانتظار الاعتماد',
   },
+  'purchasing.request_made': {
+    permission: 'purchasing.order',
+    en: 'Something was asked to be bought',
+    ar: 'طلب شراء جديد',
+  },
   'purchasing.order_confirmed': {
     permission: 'purchasing.order',
     en: 'A supplier confirmed an order',

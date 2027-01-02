@@ -42,3 +42,5 @@
 **Comparing suppliers** (`/purchasing/prices`): each supplier's newest price list entry per ingredient, per kilogram, litre or piece; of a supplier's packs the cheapest counts.
 
 **Tonight's order** (`/purchasing/tonight`, rule in `domain/tonight.ts`). Goods must last from tomorrow to the day before the delivery after this one, by the supplier's notice and delivery days. Each day is the average of the same weekday in the last four weeks with history (sales, preparation, waste, staff meals), raised in proportion when more guests are booked than usual for that weekday (per guest served at tables). The reorder level is kept as a floor. A supplier's minimum is reached by adding packs of what runs out soonest, never past its shelf life; otherwise the gap is shown. Not used: public holidays, Ramadan, weather, catering events.
+
+**Purchase requests** (`/purchasing/requests`, `purchasing.request`: kitchen, store keeper, manager). A list of things and quantities, no prices. A buyer turns it into one order per cheapest supplier in whole packs, or says no with a reason. The orders carry the request's note; approval limits apply as usual.

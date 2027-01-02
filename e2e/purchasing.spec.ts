@@ -388,6 +388,32 @@ test('an owner sees what to order tonight, why, and makes the order', async ({ p
   await expect(page.getByText(/Order 1/)).toBeVisible()
 })
 
+test('something is asked for, ordered, and shown as ordered', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.savePrice, {
+    branchId,
+    params: { id: supplierId },
+    body: { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/purchasing/requests')
+  await page.getByLabel('Ingredient').selectOption(ingredientId)
+  await page.getByLabel('How much', { exact: true }).fill('15')
+  await page.getByRole('button', { name: 'Send request' }).click()
+  await expect(page.getByText('Waiting', { exact: true })).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Make the orders' }).click()
+  await expect(page.getByText('Ordered: 1')).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -441,6 +467,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/suppliers',
       '/purchasing/prices',
       '/purchasing/tonight',
+      '/purchasing/requests',
     ]
     for (const size of [
       { width: 1366, height: 768 },

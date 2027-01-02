@@ -104,6 +104,36 @@ export const OrderInput = z.object({
 })
 export type OrderInput = z.input<typeof OrderInput>
 
+export const RequestInput = z.object({
+  note: OptionalText,
+  lines: z
+    .array(z.object({ ingredientId: Id, qty: Qty.min(1) }))
+    .min(1)
+    .max(100),
+})
+export type RequestInput = z.input<typeof RequestInput>
+
+export const PurchaseRequest = z.object({
+  id: Id,
+  createdAt: IsoDateTime,
+  by: z.string().nullable(),
+  answeredBy: z.string().nullable(),
+  status: z.enum(['open', 'ordered', 'declined']),
+  note: z.string().nullable(),
+  reason: z.string().nullable(),
+  orderNumbers: z.array(z.int()),
+  lines: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+      qty: z.int(),
+    }),
+  ),
+})
+export type PurchaseRequest = z.infer<typeof PurchaseRequest>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -635,6 +665,52 @@ export const purchasingApi = {
     access: view,
     scope: 'branch',
     response: z.array(TonightOrder),
+  }),
+  requests: endpoint({
+    method: 'GET',
+    path: '/purchasing/requests',
+    summary: 'What was asked to be bought, and what can be asked for',
+    access: 'purchasing.request',
+    scope: 'branch',
+    response: z.object({
+      requests: z.array(PurchaseRequest),
+      ingredients: z.array(
+        z.object({
+          id: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          baseUnit: z.enum(['g', 'ml', 'pc']),
+        }),
+      ),
+    }),
+  }),
+  createRequest: endpoint({
+    method: 'POST',
+    path: '/purchasing/requests',
+    summary: 'Ask for something to be bought',
+    access: 'purchasing.request',
+    scope: 'branch',
+    body: RequestInput,
+    response: Ok,
+  }),
+  orderRequest: endpoint({
+    method: 'POST',
+    path: '/purchasing/requests/:id/order',
+    summary: 'Make purchase orders from a request',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ orderNumbers: z.array(z.int()) }),
+  }),
+  declineRequest: endpoint({
+    method: 'POST',
+    path: '/purchasing/requests/:id/decline',
+    summary: 'Say no to a request, and why',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ reason: Name }),
+    response: Ok,
   }),
   orders: endpoint({
     method: 'GET',
