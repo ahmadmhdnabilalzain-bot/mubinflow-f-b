@@ -1184,7 +1184,7 @@
   "fees.overdue": "متأخر",
   "fees.settled": "تاريخ الإغلاق",
   "fees.outcome": "كيف رُدّ المبلغ، أو سبب الرفض",
-  "notice.fee_refund_due": "الطلب {order}: رُدّ الرسم قبل {day}.",
+  "notice.fee_refund_due": "الطلب {order}: أعد الرسم قبل {day}.",
   "notice.fee_refund_late": "الطلب {order}: كان يجب رد الرسم يوم {day}.",
   "audit.fee_refund_saved": "سجّل رسماً مطلوباً استرداده",
   "errors.date_ahead": "هذا التاريخ لم يأتِ بعد.",

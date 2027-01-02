@@ -30,8 +30,10 @@ for (const lang of ['en', 'ar'] as const) {
         ? ['Sales', 'Ingredients', 'Wages', 'Rent and running costs', 'Fees']
         : ['المبيعات', 'المكوّنات', 'الأجور', 'الإيجار والتكاليف الجارية', 'الرسوم']
     for (const word of words) await expect(card).toContainText(word)
-    // The time it broke even stands on the clock beside it.
-    await expect(page.getByTestId('clock')).toContainText(lang === 'en' ? 'broke even' : 'التعادل')
+    // That the day has broken even stands on the clock beside it.
+    await expect(page.getByTestId('clock')).toContainText(
+      lang === 'en' ? 'paid for itself' : 'غطّى اليوم تكاليفه',
+    )
     await expectGoodPage(page)
   })
 }

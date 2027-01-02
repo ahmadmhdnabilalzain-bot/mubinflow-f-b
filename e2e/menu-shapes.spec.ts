@@ -141,7 +141,7 @@ for (const lang of ['en', 'ar'] as const) {
     if (lang === 'ar') await useArabic(page)
     await page.goto('/stock/recipes')
     const row = page.getByRole('row').filter({ hasText: lang === 'en' ? 'Flat white' : 'فلات وايت' })
-    await expect(row).toContainText(lang === 'en' ? 'Example prices' : 'أسعار مثال')
+    await expect(row).toContainText(lang === 'en' ? 'Example prices' : 'أسعار تقريبية')
     await expect(row).toContainText(/\d\.\d{2}/)
     await expectGoodPage(page)
   })
