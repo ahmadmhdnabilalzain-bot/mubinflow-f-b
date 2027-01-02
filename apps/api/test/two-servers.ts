@@ -16,6 +16,29 @@ export async function until(what: string, check: () => Promise<boolean>, ms = 15
   }
 }
 
+/** What a server knows about its line and what is stuck, for when a test waits in vain. */
+async function explain(t: TestApp): Promise<Record<string, unknown[]>> {
+  return withSystem(t.app.services.db, async (tx) => {
+    const rows = async (query: string) => (await sql.raw(query).execute(tx)).rows
+    return {
+      peers: await rows(
+        'select kind, state, acked_position, received_position, last_seen_at, last_error, now() from platform.sync_peer',
+      ),
+      waiting: await rows('select table_name, error, attempts from platform.sync_waiting'),
+      conflicts: await rows('select table_name, row_id, reason from platform.sync_conflict'),
+      log: await rows(
+        'select seq, txid::text, table_name, op, row_id, row_version, origin_node from platform.change_log order by seq desc limit 15',
+      ),
+      events: await rows(
+        "select status, attempts, last_error from platform.event_delivery where status <> 'done' limit 10",
+      ),
+      working: await rows(
+        "select state, now() - xact_start as since, left(query, 90) as query from pg_stat_activity where datname = current_database() and state <> 'idle' and pid <> pg_backend_pid()",
+      ),
+    }
+  })
+}
+
 export const linkOf = (t: TestApp) => t.anonymous().call(syncApi.link)
 
 /** A cloud with one company and its menu, and a fresh venue server with a cable between them. */
@@ -64,6 +87,17 @@ export async function createTwoServers(
       }).catch((error: Error) => {
         throw new Error(`${error.message}, but the line says ${JSON.stringify(link)}`)
       })
+    },
+    /** Waits until something holds on both sides, and says what each of them knows if it never does. */
+    async both(what: string, check: (t: TestApp) => Promise<boolean>): Promise<void> {
+      await until(what, async () => (await check(cloud)) && (await check(venue))).catch(
+        async (error: Error) => {
+          const [there, here] = [await explain(cloud), await explain(venue)]
+          throw new Error(
+            `${error.message}\nCloud ${(await check(cloud)) ? 'has' : 'lacks'} it: ${JSON.stringify(there)}\nVenue ${(await check(venue)) ? 'has' : 'lacks'} it: ${JSON.stringify(here)}`,
+          )
+        },
+      )
     },
     async close(): Promise<void> {
       await venue.close()
