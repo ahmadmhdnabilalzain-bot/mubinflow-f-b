@@ -6,6 +6,7 @@ import { dishMarks } from './application/dish-marks.ts'
 import { alertLow } from './application/ingredients.ts'
 import { levelsChanged, linkSoldAsBought, reportPortions } from './application/portions.ts'
 import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
+import { onDishReturned } from './application/returns.ts'
 import {
   alertExpiring,
   onBillPosted,
@@ -24,7 +25,7 @@ useRecipeMarks(dishMarks)
 /** The only file other modules may import from stock. */
 export { assertStorable } from './application/apart.ts'
 export { type DishRecipe, recipeAsOrdered } from './application/cards.ts'
-export { type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
+export { costsOfLines, type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
 export {
   consignedUsedWorth,
   dailyUse,
@@ -75,6 +76,7 @@ export const stockModule: AppModule = {
     ),
     on('ordering.lines_sent', 'stock.deduct_on_send', (ctx, event) => onLinesSent(ctx, event)),
     on('ordering.line_voided', 'stock.return_on_void', (ctx, event, { id }) => onLineVoided(ctx, event, id)),
+    on('ordering.dish_returned', 'stock.cooked_again', (ctx, event) => onDishReturned(ctx, event)),
     on('purchasing.goods_received', 'stock.take_in_delivery', (ctx, event) => onGoodsReceived(ctx, event)),
     on('purchasing.consignment_returned', 'stock.consignment_returned', (ctx, event) =>
       onConsignmentReturned(ctx, event),
