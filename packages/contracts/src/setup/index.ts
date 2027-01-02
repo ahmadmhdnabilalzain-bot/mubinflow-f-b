@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { User, UserInput } from '../identity/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 
@@ -230,6 +231,15 @@ export const OldTillDay = z.object({
 export type OldTillDay = z.infer<typeof OldTillDay>
 
 export const setupApi = {
+  addPerson: endpoint({
+    method: 'POST',
+    path: '/setup/people',
+    summary: 'Add somebody from the guide, refusing a name or PIN that somebody else has',
+    access: 'identity.manage_users',
+    scope: 'branch',
+    body: UserInput,
+    response: User,
+  }),
   makeDoorItems: endpoint({
     method: 'POST',
     path: '/setup/door-items',

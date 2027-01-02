@@ -46,7 +46,7 @@ export function BusinessStep() {
           phone: phone.trim() || null,
         },
       })
-      toast('done', t('common:saved'))
+      toast('done', licence.trim() && address.trim() ? t('common:saved') : t('business.saved_not_done'))
     } catch (error) {
       toast('error', errorText(error))
     }
@@ -68,6 +68,7 @@ export function BusinessStep() {
       />
       <TextField
         label={t('business.licence')}
+        hint={licence.trim() ? undefined : t('business.needed')}
         dir="ltr"
         value={licence}
         onChange={(e) => setLicence(e.target.value)}
@@ -91,6 +92,7 @@ export function BusinessStep() {
       <TextField
         className="sm:col-span-2"
         label={t('business.address')}
+        hint={address.trim() ? undefined : t('business.needed')}
         value={address}
         onChange={(e) => setAddress(e.target.value)}
       />

@@ -526,5 +526,6 @@
   "audit.countdown_set": "Started a portion countdown",
   "audit.marked_available": "Marked available again",
   "audit.settings_saved": "Changed menu settings",
-  "import.price": "Price"
+  "import.price": "Price",
+  "check.warnings_live": "Worth a look:"
 }

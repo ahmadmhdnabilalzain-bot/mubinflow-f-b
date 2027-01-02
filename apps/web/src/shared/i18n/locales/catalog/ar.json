@@ -526,5 +526,6 @@
   "audit.countdown_set": "بدأ عدّ الحصص",
   "audit.marked_available": "أعاده للتوفر",
   "audit.settings_saved": "غيّر إعدادات القائمة",
-  "import.price": "السعر"
+  "import.price": "السعر",
+  "check.warnings_live": "يستحق المراجعة:"
 }
