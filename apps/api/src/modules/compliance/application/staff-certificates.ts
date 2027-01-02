@@ -169,16 +169,27 @@ export async function followStaffCertificates(ctx: Ctx, branchId: string): Promi
     })
     changed = true
   }
-  const gone = new Set(certificates.gone)
+  // What came from the staff file and is no longer in it stops counting.
+  const working = new Set(certificates.working)
+  const held = new Set(certificates.current.flatMap((c) => rulesOf(c).map((key) => `${key}/${c.name}`)))
   for (const item of items) {
-    if (item.dismissedReason || !gone.has(item.holderName)) continue
+    if (item.dismissedReason || !item.holderName || held.has(`${item.ruleKey}/${item.holderName}`)) continue
     const latest = await latestRecord(ctx, item.id)
     if (latest?.recordedByName !== FROM_STAFF_FILE) continue
-    await ctx.tx
-      .updateTable('compliance.item')
-      .set({ dismissedReason: 'No longer works here' })
-      .where('id', '=', item.id)
-      .execute()
+    if (!working.has(item.holderName)) {
+      await ctx.tx
+        .updateTable('compliance.item')
+        .set({ dismissedReason: 'Not in the staff files under this name' })
+        .where('id', '=', item.id)
+        .execute()
+    } else if ((latest.expiresOn ?? '9999') >= today(ctx)) {
+      // The certificate was taken off the file.
+      await addRecord(ctx, branchId, item, latest.id, {
+        issuedOn: null,
+        expiresOn: addDays(today(ctx), -1),
+        note: 'Removed from the staff file',
+      })
+    } else continue
     changed = true
   }
   if (changed) await ctx.live('compliance', { branchId })

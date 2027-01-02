@@ -27,6 +27,10 @@ const reads = async (ctx: Ctx, announcementIds: string[]) =>
         .where('announcementId', 'in', announcementIds)
         .execute()
 
+/** The team a manager of some branches is told about: their own people. */
+const oversees = (allowed: Set<string> | null, staff: StaffRow[]) =>
+  allowed === null ? staff : staff.filter((s) => s.branchIds.some((b) => allowed.has(b)))
+
 const working = (ctx: Ctx, staff: StaffRow[]) => {
   const today = localDate(ctx.now)
   return staff.filter((s) => !s.endDate || s.endDate >= today)
@@ -47,7 +51,7 @@ export async function list(ctx: Ctx): Promise<Announcement[]> {
   const found = (
     await rows(ctx).orderBy('createdAt', 'desc').orderBy('id', 'desc').limit(100).execute()
   ).filter((r) => visible(allowed, r.branchId))
-  const staff = working(ctx, await allStaff(ctx))
+  const staff = oversees(allowed, working(ctx, await allStaff(ctx)))
   const seen = await reads(
     ctx,
     found.map((r) => r.id),
@@ -72,9 +76,7 @@ export async function list(ctx: Ctx): Promise<Announcement[]> {
 export async function readers(ctx: Ctx, id: string): Promise<AnnouncementReaders> {
   const row = await requireAnnouncement(ctx, id)
   const allowed = branchesWith(ctx, 'people.announce')
-  const audience = audienceOf(row, working(ctx, await allStaff(ctx))).filter(
-    (s) => allowed === null || s.branchIds.some((b) => allowed.has(b)),
-  )
+  const audience = audienceOf(row, oversees(allowed, working(ctx, await allStaff(ctx))))
   const seen = new Map((await reads(ctx, [id])).map((r) => [r.staffId, r.at]))
   return {
     read: audience.flatMap((s) => {

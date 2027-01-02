@@ -23,7 +23,7 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 
 ## Decisions
 
-- Health cards and training are typed once, in the staff file. Compliance adds them to the branch's list (`application/staff-certificates.ts`) on the server in charge of the branch: on `people.certificates_changed`, when rows arrive, and daily at 05:00. A newer certificate adds a record, a manual newer one stays. Numbers and scans are not copied. Someone who left no longer counts.
+- Health cards and training are typed once, in the staff file. Compliance adds them to the branch's list (`application/staff-certificates.ts`) on the server in charge of the branch: on `people.certificates_changed`, when rows arrive, and daily at 05:00. A newer certificate adds a record, a manual newer one stays. Numbers and scans are not copied. Someone who left, or a certificate taken off the file, no longer counts. Two people of one name get a mark each.
 
 - Every rule carries a source, a start date and how sure the research is. Unsure ones say "check with the authority".
 - A venue may make a limit or a schedule stricter, never looser than the rule.

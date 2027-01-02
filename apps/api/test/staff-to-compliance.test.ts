@@ -81,6 +81,22 @@ it('puts health cards and training on the branch list without typing them again'
   expect(detail.records).toHaveLength(3)
   expect(await items('health_card')).toHaveLength(1)
 
+  // A card taken off the file, as after a mistake, stops counting.
+  t.clock.advance({ minutes: 5 })
+  await company.owner.call(peopleApi.removeDocument, { params: { id: card } })
+  await t.drainEvents()
+  expect(await items('health_card')).toMatchObject([{ holderName: 'Ravi', state: 'expired' }])
+
+  // Two people of one name keep an entry each.
+  const namesake = await hire('Ravi')
+  await company.owner.call(peopleApi.saveDocument, {
+    params: { id: newId() },
+    body: { staffId: namesake, kind: 'health_card', expiresOn: '2028-01-01' },
+  })
+  await t.drainEvents()
+  const ravis = (await items('health_card')).filter((i) => !i.dismissedReason)
+  expect(ravis.map((i) => i.holderName)).toEqual([expect.stringMatching(/^Ravi \(.{4}\)$/)])
+
   // The certified person leaves: a replacement is needed, and their papers stop counting.
   await company.owner.call(peopleApi.addPay, {
     params: { id: huda },
@@ -94,13 +110,13 @@ it('puts health cards and training on the branch list without typing them again'
   await t.drainEvents()
   expect((await items('pic_dxb'))[0]).toMatchObject({ state: 'expired' })
   const huds = (await items('basic_training_dxb')).find((i) => i.holderName === 'Huda')
-  expect(huds?.dismissedReason).toBe('No longer works here')
+  expect(huds?.dismissedReason).toBe('Not in the staff files under this name')
 })
 
 it('keeps the training page to the people who may see the team', async () => {
   const overview = await company.owner.call(peopleApi.trainingOverview)
   expect(overview.branches[0]).toMatchObject({ needsPersonInCharge: true, certified: [] })
-  expect(overview.staff.find((s) => s.name === 'Ravi')?.healthCard?.expiresOn).toBe('2028-08-01')
+  expect(overview.staff.filter((s) => s.name === 'Ravi')).toHaveLength(2)
   const waiter = await t.person(company, 'waiter')
   await expect(waiter.call(peopleApi.trainingOverview)).rejects.toMatchObject({ status: 403 })
   const rival = await t.company()

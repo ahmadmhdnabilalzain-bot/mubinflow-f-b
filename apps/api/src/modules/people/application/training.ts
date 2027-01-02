@@ -113,10 +113,10 @@ export interface StaffCertificate {
 }
 
 export interface BranchCertificates {
-  /** Everyone who works in the branch now, with the certificates that count for them. */
+  /** The certificates that count, of everyone who works in the branch now. */
   current: StaffCertificate[]
-  /** Names of people who have left the branch or the company. */
-  gone: string[]
+  /** The names of everyone who works in the branch now, as used in `current`. */
+  working: string[]
 }
 
 /** The health cards and training of a branch's people: the longest lasting of each kind per person. */
@@ -125,7 +125,11 @@ export async function certificatesOfBranch(ctx: Ctx, branchId: string): Promise<
   const staff = await allStaff(ctx)
   const all = await certificates(ctx)
   const here = staff.filter((s) => s.branchIds.includes(branchId) && (!s.endDate || s.endDate >= today))
-  const names = new Set(here.map((s) => s.name))
+  // Two people of one name must not share one entry elsewhere, so each gets a mark of their own.
+  const named = (s: (typeof here)[number]) =>
+    here.some((other) => other.id !== s.id && other.name === s.name)
+      ? `${s.name} (${s.id.slice(-4)})`
+      : s.name
   const current = here.flatMap((s) => {
     const mine = all.filter((d) => d.staffId === s.id)
     const keys = new Set(mine.map((d) => `${d.kind}/${d.course ?? ''}`))
@@ -135,7 +139,7 @@ export async function certificatesOfBranch(ctx: Ctx, branchId: string): Promise<
       return [
         {
           staffId: s.id,
-          name: s.name,
+          name: named(s),
           kind: best.kind === 'health_card' ? 'health_card' : 'training',
           course:
             best.kind === 'health_card' ? null : ((best.course ?? 'basic_food_safety') as TrainingCourse),
@@ -145,6 +149,5 @@ export async function certificatesOfBranch(ctx: Ctx, branchId: string): Promise<
       ]
     })
   })
-  const gone = staff.filter((s) => !here.includes(s) && !names.has(s.name)).map((s) => s.name)
-  return { current, gone }
+  return { current, working: here.map(named) }
 }
