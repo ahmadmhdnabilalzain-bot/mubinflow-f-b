@@ -139,6 +139,8 @@ export const Reservation = z.object({
   depositPaidFils: z.int().default(0),
   noShowFeeFils: z.int(),
   overbooked: z.boolean(),
+  /** The guest is on the do-not-serve list. */
+  blocked: z.boolean().default(false),
   lateMinutes: z.int().nullable(),
   /** What the waiting guest was told, in minutes. */
   quotedMinutes: z.int().nullable(),

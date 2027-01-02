@@ -290,5 +290,8 @@
   "notice.deposit_to_return": "أعد {amountFils} إلى {name}: أُلغي الحجز.",
   "errors.deposit_paid": "العربون مدفوع بالفعل.",
   "errors.online_payments_off": "الدفع الإلكتروني غير متاح. يرجى الاتصال بنا.",
-  "errors.gateway_unreachable": "لم تستجب شركة الدفع. حاول مرة أخرى."
+  "errors.gateway_unreachable": "لم تستجب شركة الدفع. حاول مرة أخرى.",
+  "blocked": "لا تُقدَّم له الخدمة",
+  "blocked_note": "هذا الضيف مدرج في قائمة عدم الخدمة. راجع المدير قبل تجليسه.",
+  "notice.blocked_guest": "{name} المدرج في قائمة عدم الخدمة لديه حجز في {at}."
 }

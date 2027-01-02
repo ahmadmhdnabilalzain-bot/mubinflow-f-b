@@ -1,6 +1,7 @@
 import type { HostDay, ReservationReport, ReservationSource } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { blockedGuests } from '../../guests/index.ts'
 import { bookingMoney } from '../../payments/index.ts'
 import { type Row, toReservation } from '../infrastructure/mapping.ts'
 import { holdings, today } from './floor.ts'
@@ -11,7 +12,16 @@ async function withMoney(ctx: Ctx, rows: Row[]) {
     ctx,
     rows.filter((r) => r.depositFils > 0).map((r) => r.id),
   )
-  return rows.map((r) => toReservation(r, paid.get(r.id)))
+  const blocked = await blockedGuests(
+    ctx,
+    rows.flatMap((r) => (r.guestId ? [r.guestId] : [])),
+  )
+  return rows.map((r) =>
+    toReservation(r, {
+      depositPaidFils: paid.get(r.id),
+      blocked: r.guestId !== null && blocked.has(r.guestId),
+    }),
+  )
 }
 
 export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {

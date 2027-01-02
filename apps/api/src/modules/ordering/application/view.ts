@@ -151,7 +151,8 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     dueAt: row.dueAt,
     note: row.note,
     allergies: row.allergies as Allergen[],
-    guest: guest && { ...guest, blocked: ctx.can('ordering.view_history') && guest.blocked },
+    // Whoever is about to serve must know. The reason stays with the profile.
+    guest,
     waiterId: row.waiterId,
     waiterName: row.waiterName,
     openedAt: row.openedAt,

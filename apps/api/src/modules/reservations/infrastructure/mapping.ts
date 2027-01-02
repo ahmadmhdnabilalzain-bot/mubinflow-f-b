@@ -7,7 +7,10 @@ export type Row = Selectable<ReservationsReservation>
 export const termsOf = (r: Pick<Row, 'depositTerms'>): DepositRule | null =>
   r.depositTerms ? DepositRule.parse(r.depositTerms) : null
 
-export const toReservation = (r: Row, depositPaidFils = 0): Reservation => ({
+export const toReservation = (
+  r: Row,
+  about: { depositPaidFils?: number | undefined; blocked?: boolean } = {},
+): Reservation => ({
   id: r.id,
   businessDay: r.businessDay,
   at: r.startsAt,
@@ -27,7 +30,8 @@ export const toReservation = (r: Row, depositPaidFils = 0): Reservation => ({
   smoking: r.smoking,
   marketingConsent: r.marketingConsent,
   depositFils: r.depositFils,
-  depositPaidFils,
+  depositPaidFils: about.depositPaidFils ?? 0,
+  blocked: about.blocked ?? false,
   noShowFeeFils: r.noShowFeeFils,
   overbooked: r.overbooked,
   lateMinutes: r.lateMinutes,

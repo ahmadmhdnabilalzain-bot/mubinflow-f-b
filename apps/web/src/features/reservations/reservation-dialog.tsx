@@ -76,6 +76,11 @@ export function ReservationDialog({
   return (
     <Dialog open onClose={onClose} title={shownName(r, t('source.walk_in'))} kind="panel">
       <div className="grid gap-5">
+        {r.blocked && (
+          <p role="alert" className="rounded-card border-2 border-danger bg-danger-soft p-3 font-semibold">
+            {t('blocked_note')}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge reservation={r} late={late} />
           <span className="text-lg font-semibold num">

@@ -15,6 +15,7 @@ import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { blockedGuests } from '../../guests/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -251,7 +252,21 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
     })
   }
   await changed(ctx, row.id)
-  return toReservation(row)
+  return toReservation(row, { blocked: await flagBlocked(ctx, row) })
+}
+
+/** Tells the staff when somebody on the do-not-serve list is coming, however the booking was made. */
+async function flagBlocked(ctx: Ctx, row: Row): Promise<boolean> {
+  if (!row.guestId || !(await blockedGuests(ctx, [row.guestId])).has(row.guestId)) return false
+  await ctx.notify({
+    kind: 'reservations.blocked_guest',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: row.name, at: row.startsAt },
+    link: `/host?date=${row.businessDay}`,
+    dedupeKey: `reservations.blocked:${row.id}`,
+  })
+  return true
 }
 
 const OPEN = ['waiting', 'ready', 'booked', 'arrived', 'seated']
@@ -624,7 +639,7 @@ export async function walkIn(ctx: Ctx, input: PartyInput): Promise<Reservation> 
   const row = await insertNow(ctx, input, { status: 'seated', tableIds, quotedMinutes: null, duration })
   await ctx.emit('reservations.arrived', { ...toEvent(row), orderId: null })
   await changed(ctx, row.id)
-  return toReservation(row)
+  return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }
 
 export async function addToWaitlist(ctx: Ctx, input: WaitlistInput): Promise<Reservation> {
@@ -638,7 +653,7 @@ export async function addToWaitlist(ctx: Ctx, input: WaitlistInput): Promise<Res
     duration: stayMinutes(rules, input.partySize),
   })
   await changed(ctx, row.id)
-  return toReservation(row)
+  return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }
 
 /** The last date the public page offers. */

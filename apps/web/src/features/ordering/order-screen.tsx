@@ -244,6 +244,15 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           {t('allergy.table', { allergens: words.allergens(allergies) })}
         </p>
       )}
+      {order.guest?.blocked && (
+        <p
+          role="alert"
+          className="flex items-center gap-2 bg-danger-soft px-4 py-2 font-semibold text-danger"
+        >
+          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          {t('guest.blocked')}
+        </p>
+      )}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
           {order.guest.name}

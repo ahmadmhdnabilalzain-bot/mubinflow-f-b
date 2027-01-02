@@ -263,5 +263,8 @@
   "notice.deposit_to_return": "Give {amountFils} back to {name}: the booking is off.",
   "errors.deposit_paid": "The deposit is already paid.",
   "errors.online_payments_off": "Online payment is not available. Please call us.",
-  "errors.gateway_unreachable": "The payment company did not answer. Try again."
+  "errors.gateway_unreachable": "The payment company did not answer. Try again.",
+  "blocked": "Do not serve",
+  "blocked_note": "This guest is on the do-not-serve list. Ask a manager before seating them.",
+  "notice.blocked_guest": "{name}, on the do-not-serve list, is booked for {at}."
 }
