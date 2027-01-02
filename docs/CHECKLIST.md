@@ -33,7 +33,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.14 Inventory | 15 | 9 | 5 | 1 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 9 | 2 | 2 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 2 | 2 | 0 |
-| 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 6 | 1 | 0 |
+| 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 3 | 6 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 10 | 4 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 124 | 27 | 2 |
+| **Total** | 298 | 146 | 124 | 26 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
+| Should | 148 | 66 | 66 | 15 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -344,7 +344,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.17.2 | M | Central menu with local overrides | done | Menu branches, price rules per branch, item "not in branches"; catalog.test.ts:177,244 | - |
 | 7.17.3 | S | Several brands from one kitchen, separate menus and reports | partly | Brands, menus, items per brand; brand logo on table cards (e2e/guest-rest); brand on packing bags; /money/profit brand filter | Kitchen tickets show no brand; no test of profit by brand |
 | 7.17.4 | S | Central kitchen: plan, batch, order, dispatch, transfer price | done | /stock/transfers; /kitchen-orders, transfer prices, production plan; groups.test "takes orders from a branch..." and "leave the kitchen when sent and arrive at the branch when received, once"; e2e/segments.spec.ts | On claude/segments. Production plan is the day's totals, without batches or times |
-| 7.17.5 | S | Multiple legal entities and TRNs | missing | One `trn` on `identity.company` (migration 0002) | All |
+| 7.17.5 | S | Multiple legal entities and TRNs | done | Settings, Company; api:tax/entities.test "each write under their own name and number...", "moves a branch from a day on..."; entities-two-servers.test; e2e/entities.spec.ts | Ledger does not post VAT or the debt between two of the companies; payroll, purchase orders and house-account statements are not split; the law on transfers was read in secondary sources only |
 | 7.17.6 | S | Franchise: royalty, fee, locked menu, score | partly | On claude/segments: royalty and marketing fee per branch, monthly (groups.test "owes its fees on net sales..."; e2e/segments.spec.ts). Menu is closed to franchisee staff by company-wide permissions (groups.test "leaves the menu to head office...") | No audit score for a franchisee |
 | 7.17.7 | S | Branch groups, area managers, scheduled roll-outs | partly | A role can be given per branch (`identity.user_role`); identity tests :103 | No groups, no scheduled roll-out |
 | 7.17.8 | S | Food court, hotel outlets, shared stock | partly | On claude/segments: hotel outlet room charges and package inclusions (hotel.test) | No food court; no shared stock |
