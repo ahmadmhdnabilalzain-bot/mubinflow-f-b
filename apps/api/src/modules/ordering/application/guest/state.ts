@@ -11,6 +11,7 @@ import { CHANNEL_OF } from './menu.ts'
 import { guestTaste } from './past.ts'
 import { notRatedYet, visitNames, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
+import { takenKeys } from './resend.ts'
 import { shopSettings } from './shop.ts'
 import {
   blockedBy,
@@ -203,6 +204,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       visit?.orderId != null &&
       (await visitOver(ctx, visit.orderId)) &&
       (await notRatedYet(ctx, await visitNames(ctx, visit))),
+    taken: visit ? await takenKeys(ctx, visit) : [],
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }
