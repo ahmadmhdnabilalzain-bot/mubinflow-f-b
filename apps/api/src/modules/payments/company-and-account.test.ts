@@ -96,7 +96,9 @@ describe('money an account brings to the till', () => {
     const choices = await till.call(ledgerApi.houseAccountChoices)
     expect(choices).toMatchObject([{ id: accountId, owedFils: 15_000 }])
     const b = await books(company, '2027-01-01')
-    expect(b['Cash in the tills']).toBe(15_000)
+    // The float came out of the safe, and the account's money is on top of it in the drawer.
+    expect(b['Cash in the tills']).toBe(16_000)
+    expect(b['Cash in the safe']).toBe(-1_000)
     expect(b['Owed by account customers']).toBe(15_000)
 
     const counted = await till.call(paymentsApi.countShift, {
