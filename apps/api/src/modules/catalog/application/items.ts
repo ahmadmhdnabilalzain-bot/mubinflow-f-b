@@ -87,6 +87,10 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     minAge: row.minAge,
     calories: row.calories,
     calorieMethod: row.calorieMethod as ItemDetail['calorieMethod'],
+    portionGrams: row.portionGrams,
+    pieces: row.pieces,
+    serves: row.serves,
+    sizePhotoFileId: row.sizePhotoFileId,
     prepMinutes: row.prepMinutes,
     barcode: row.barcode,
     sku: row.sku,
@@ -359,6 +363,10 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   calories: input.calories,
   // Left out keeps what was there.
   ...(input.calorieMethod === undefined ? {} : { calorieMethod: input.calorieMethod }),
+  ...(input.portionGrams === undefined ? {} : { portionGrams: input.portionGrams }),
+  ...(input.pieces === undefined ? {} : { pieces: input.pieces }),
+  ...(input.serves === undefined ? {} : { serves: input.serves }),
+  ...(input.sizePhotoFileId === undefined ? {} : { sizePhotoFileId: input.sizePhotoFileId }),
   prepMinutes: input.prepMinutes,
   barcode: blankToNull(input.barcode),
   sku: blankToNull(input.sku),
@@ -432,6 +440,10 @@ export async function writeItem(
   }
   await assertReferences(ctx, id, input)
   if (input.picture) await savePicture(ctx, input.picture)
+  // Guests see it too, so it is held to the same rule as the dish's picture, and is the venue's own.
+  if (input.sizePhotoFileId) {
+    await savePicture(ctx, { fileId: input.sizePhotoFileId, origin: 'own' })
+  }
 
   const alcoholAge = Math.max(...(await openBranches(ctx)).map((b) => alcoholMinAge(b.emirate)))
   await keepingLiveMenusLawful(

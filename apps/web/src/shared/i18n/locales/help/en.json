@@ -13,7 +13,7 @@
   "setup/imports.first": "Choose what the file holds and download the empty template.",
   "menu/menus.body": "A menu is what guests can order, in which branches and in which ways of ordering. It stays a draft until you publish it. Archiving a menu hides it from guests at once.",
   "menu/menus.first": "Create one menu, such as Main menu, and add your dishes to it.",
-  "menu/items.body": "Everything you sell is listed here, with its price and where it appears. One dish can be on several menus. Changing a dish here changes it everywhere.",
+  "menu/items.body": "Everything you sell is listed here, with its price and where it appears. One dish can be on several menus. Changing a dish here changes it everywhere. Say how much comes, and guests see it before ordering.",
   "menu/items.first": "Add a dish, pick from the dish library or import your list from Excel.",
   "menu/library.body": "Well-known dishes and drinks come ready with English and Arabic names, allergens, calories, a picture and a starter recipe. You choose what you sell and set your own prices. Check allergens against your own recipe.",
   "menu/library.first": "Tick the dishes you sell, then set their prices.",

@@ -53,6 +53,10 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         imageFileId: i.imageFileId,
         pictureCredit: i.pictureCredit,
         ...(i.pictureMade ? { pictureMade: true } : {}),
+        ...(i.portionGrams ? { portionGrams: i.portionGrams } : {}),
+        ...(i.pieces ? { pieces: i.pieces } : {}),
+        ...(i.serves ? { serves: i.serves } : {}),
+        ...(i.sizePhotoFileId ? { sizePhotoFileId: i.sizePhotoFileId } : {}),
         // The menu counts what the recipe holds too, also where nobody marked the dish with it.
         allergens: i.allergens,
         allergensKnown: known(i),

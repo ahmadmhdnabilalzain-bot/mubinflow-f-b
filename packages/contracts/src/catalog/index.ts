@@ -132,6 +132,10 @@ export const SellableItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  serves: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen).default([]),

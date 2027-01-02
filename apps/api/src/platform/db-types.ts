@@ -126,6 +126,10 @@ export interface CatalogItem {
   minQty: Generated<number>
   perPerson: Generated<boolean>
   marketPrice: Generated<boolean>
+  portionGrams: number | null
+  pieces: number | null
+  serves: number | null
+  sizePhotoFileId: string | null
 }
 
 export interface CatalogItemOptionGroup {

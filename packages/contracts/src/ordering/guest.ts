@@ -225,6 +225,11 @@ export const GuestItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  /** How much comes, where the venue says. */
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  serves: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /**
    * Everything that can be in the dish has been checked: the dish, and each choice that adds food to it. Only then

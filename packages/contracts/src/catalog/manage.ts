@@ -98,6 +98,12 @@ const itemShape = {
   calories: z.int().min(0).max(20_000).nullable(),
   /** How the figure was worked out. */
   calorieMethod: CalorieMethod.nullish(),
+  /** What comes: the weight of one portion, how many pieces, for how many people. Left out keeps what was there. */
+  portionGrams: z.int().min(1).max(100_000).nullish(),
+  pieces: z.int().min(1).max(1_000).nullish(),
+  serves: z.int().min(1).max(100).nullish(),
+  /** The venue's own photo with a hand or a fork beside the dish. */
+  sizePhotoFileId: Id.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),

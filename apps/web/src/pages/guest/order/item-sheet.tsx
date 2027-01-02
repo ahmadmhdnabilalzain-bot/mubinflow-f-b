@@ -114,6 +114,36 @@ function Choices({
   })
 }
 
+/** How much comes, and the venue's photo with a hand or a fork beside it. */
+function Portion({ item }: { item: GuestItem }) {
+  const x = useText()
+  const said = [
+    item.portionGrams && x.t('portion.grams', { grams: item.portionGrams }),
+    item.pieces && x.t('portion.pieces', { count: item.pieces }),
+    item.serves && x.t('portion.serves', { count: item.serves }),
+  ].filter(Boolean)
+  return (
+    <>
+      {said.length > 0 && (
+        <p className="font-medium" data-testid="portion">
+          {said.join(' · ')}
+        </p>
+      )}
+      {item.sizePhotoFileId && (
+        <figure className="grid gap-1">
+          <img
+            src={picture(item.sizePhotoFileId, 640)}
+            alt={x.t('portion.photo')}
+            loading="lazy"
+            className="aspect-video w-full rounded-control object-cover"
+          />
+          <figcaption className="text-sm text-ink-soft">{x.t('portion.photo')}</figcaption>
+        </figure>
+      )}
+    </>
+  )
+}
+
 const complete = (item: GuestItem, picked: Picked) =>
   asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
 /** Only what is still asked: an answer to a question that went away is not sent. */
@@ -264,6 +294,7 @@ export function ItemSheet({
           </figure>
         )}
         {description && <p>{description}</p>}
+        <Portion item={item} />
         {(item.substituteAllergens?.length ?? 0) > 0 && (
           <p role="note" className="rounded-card border border-line p-3 font-semibold text-warn">
             {x.t('substitute_contains', {

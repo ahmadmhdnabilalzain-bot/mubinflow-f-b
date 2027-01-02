@@ -231,3 +231,39 @@ test('a guest’s spice level is remembered for the next dish and reaches the ki
   await expectGoodPage(arabic.page)
   expect([...guest.errors, ...arabic.errors]).toEqual([])
 })
+
+test('portion truth: the owner says how much comes, and the guest reads it before ordering', async ({
+  page,
+  browser,
+}) => {
+  const { menu, tables, address } = await venue(page)
+  await page.goto(`/menu/items/${menu.items.margherita}`)
+  await page.getByText('Food information', { exact: true }).click()
+  await page.getByLabel('Weight of one portion (g)').fill('420')
+  await page.getByLabel('Number of pieces').fill('8')
+  await page.getByLabel('For how many people').fill('2')
+  await page.getByLabel(/^Photo for size/).setInputFiles({
+    name: 'pizza.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+
+  const guest = await phone(browser)
+  await guest.page.goto(address(tables.T1))
+  await dish(guest.page, 'Margherita').click()
+  await expect(dialog(guest.page).getByTestId('portion')).toHaveText('About 420 g · 8 pieces · for 2 people')
+  await expect(dialog(guest.page).getByRole('img', { name: /eside a hand or a fork/ })).toBeVisible()
+  await expectGoodPage(guest.page)
+  const arabic = await phone(browser, true)
+  await arabic.page.goto(address(tables.T2))
+  await dish(arabic.page, 'مارغريتا').click()
+  await expect(dialog(arabic.page).getByTestId('portion')).toContainText('تكفي شخصين')
+  await expectGoodPage(arabic.page)
+  expect([...guest.errors, ...arabic.errors]).toEqual([])
+})

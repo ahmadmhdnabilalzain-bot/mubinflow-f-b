@@ -63,6 +63,7 @@ The number is not proven, so somebody could use a friend's. A code works at the 
 
 - **Build it as you like (E41).** Leaving out and swapping are the dish's "remove" and "choice" groups. Price, allergens, the allergy warning and calories follow each tap (`dishAllergens`, `dishCalories` in core, the same sum the server makes). An option's calories are what it adds; a minus figure takes away. A dish without its own figure shows none. An extra's recipe allergens count like ticked ones.
 - **My spice level (E44).** The owner marks a choice group "asks how spicy" (mildest first). The phone keeps the place of what was taken and picks it on the next dish that asks; nothing is kept on the server. The kitchen reads it as any other choice.
+- **Portion truth (E42).** An item may say its weight, number of pieces and for how many, and carry the venue's own photo with a hand or a fork for size (`catalog.item`, typed under Food information). The dish sheet shows them. Left empty, nothing is said.
 - **Not happy (E50).** At a table, a quiet button under the bill sends a call of kind `manager`. Only those with `ordering.answer_unhappy` (managers and the owner) are told, see it on Calls and can close it; it also goes to their phone where notices are connected. Off per branch under Settings, Guest ordering. A table code or "staff open first" applies to it as to the bill.
 
 ### Orders taken on the phone
