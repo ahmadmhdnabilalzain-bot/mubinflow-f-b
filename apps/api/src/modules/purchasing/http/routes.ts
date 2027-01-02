@@ -5,6 +5,7 @@ import { creditBill, getBill, listBills, postBill } from '../application/bills.t
 import * as consigned from '../application/consignment.ts'
 import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
+import * as portal from '../application/portal.ts'
 import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as requests from '../application/requests.ts'
@@ -36,6 +37,17 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.addRebate, (ctx, { body }) => rebates.addRebate(ctx, body))
   implement(api.endRebate, (ctx, { params, body }) => rebates.endRebate(ctx, params.id, body.toDate))
   implement(api.receiveRebate, (ctx, { params, body }) => rebates.receiveRebate(ctx, params.id, body))
+  implement(api.supplierLink, (ctx, { params }) => portal.supplierLink(ctx, params.id))
+  implement(api.makeSupplierLink, (ctx, { params }) => portal.makeSupplierLink(ctx, params.id))
+  implement(api.revokeSupplierLink, (ctx, { params }) => portal.revokeSupplierLink(ctx, params.id))
+  implement(api.submissions, (ctx) => portal.submissions(ctx))
+  implement(api.answerSubmission, (ctx, { params, body }) => portal.answerSubmission(ctx, params.id, body))
+  implement.public(api.portal, (ctx, { params }) => portal.openPortal(ctx, params.token))
+  implement.public(api.portalConfirm, (ctx, { params, body }) =>
+    portal.portalConfirm(ctx, params.token, body.orderId),
+  )
+  implement.public(api.portalChange, (ctx, { params, body }) => portal.portalChange(ctx, params.token, body))
+  implement.public(api.portalPrices, (ctx, { params, body }) => portal.portalPrices(ctx, params.token, body))
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))
   implement(api.orders, (ctx) => orders.listOrders(ctx))
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
