@@ -637,6 +637,9 @@ export interface ChannelsCourier {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  areas: Generated<string[]>
+  etaMinutes: number | null
+  priority: Generated<number>
 }
 
 export interface ChannelsCourierConnection {
