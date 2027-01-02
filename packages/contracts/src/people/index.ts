@@ -3,10 +3,12 @@ import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 
 import { announcementsApi } from './announcements.ts'
+import { importApi } from './import.ts'
 import { Job, Person, TrainingCourse } from './jobs.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
+export * from './import.ts'
 export * from './jobs.ts'
 export * from './training.ts'
 
@@ -715,6 +717,7 @@ const StaffId = z.object({ staffId: Id })
 export const peopleApi = {
   ...announcementsApi,
   ...trainingApi,
+  ...importApi,
   overview: endpoint({
     method: 'GET',
     path: '/people/overview',

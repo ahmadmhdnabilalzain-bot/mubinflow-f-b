@@ -711,3 +711,62 @@ describe('sales per person and checklists', () => {
     )
   })
 })
+
+describe('importing a team', () => {
+  const row = (more: Record<string, string> = {}) => ({
+    name: 'Nadia',
+    nameAr: 'نادية',
+    job: 'Waiter',
+    phone: '0501112222',
+    startDate: '05/01/2027',
+    basic: '2,500',
+    housing: '800',
+    transport: '',
+    ...more,
+  })
+
+  it('adds everyone or nobody, and says which rows are wrong', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const send = (rows: ReturnType<typeof row>[], as = company.owner) =>
+      as.call(peopleApi.importStaff, { body: { rows } })
+    const bad = await send([
+      row(),
+      row(),
+      row({ name: 'Omar', job: 'astronaut', startDate: 'soon' }),
+      row({ name: 'Sam', basic: '', housing: '500' }),
+    ])
+    expect(bad).toEqual({
+      added: 0,
+      problems: [
+        { row: 2, code: 'twice' },
+        { row: 3, code: 'job' },
+        { row: 3, code: 'start' },
+        { row: 4, code: 'amount' },
+      ],
+    })
+    expect(await company.owner.call(peopleApi.listStaff)).toEqual([])
+
+    expect(await send([row(), row({ name: 'Omar', job: 'طباخ', basic: '', housing: '' })])).toEqual({
+      added: 2,
+      problems: [],
+    })
+    const team = await company.owner.call(peopleApi.listStaff)
+    expect(team.map((s) => [s.name, s.job, s.startDate, s.homeBranchId])).toEqual([
+      ['Nadia', 'waiter', '2027-01-05', company.branchId],
+      ['Omar', 'cook', '2027-01-05', company.branchId],
+    ])
+    const pay = await company.owner.call(peopleApi.openSensitive, { params: { id: team[0]?.id ?? '' } })
+    expect(pay.pay).toMatchObject([{ basicFils: 250_000, housingFils: 80_000, fromDate: '2027-01-05' }])
+    // The same file again adds nobody twice.
+    expect((await send([row()])).problems).toEqual([{ row: 1, code: 'exists' }])
+
+    // A manager may add people and not their pay.
+    const manager = await t.person(company, 'manager')
+    expect((await send([row({ name: 'Rami' })], manager)).problems).toEqual([
+      { row: 1, code: 'pay_not_allowed' },
+    ])
+    const waiter = await t.person(company, 'waiter')
+    await expect(send([row({ name: 'Zed' })], waiter)).rejects.toMatchObject({ status: 403 })
+  })
+})

@@ -6,9 +6,11 @@ import type {
   Sensitive,
   Staff,
   StaffDetail,
-  StaffInput,
+  StaffImportResult,
+  StaffImportRow,
   TeamOverview,
 } from '@mubinflow/contracts'
+import { StaffInput } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { emiratiRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
@@ -16,8 +18,18 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import { listBranches, listNames } from '../../identity/index.ts'
+import { readDate, readDirhams, readJob } from '../domain/import.ts'
 import { toStaff } from '../infrastructure/mappers.ts'
-import { branchesWith, findStaff, reaches, refuseOwn, requireStaff, staffFor, unsealEach } from './common.ts'
+import {
+  allStaff,
+  branchesWith,
+  findStaff,
+  reaches,
+  refuseOwn,
+  requireStaff,
+  staffFor,
+  unsealEach,
+} from './common.ts'
 
 const documents = (ctx: Ctx) =>
   ctx.tx.selectFrom('people.document').where('removedAt', 'is', null).orderBy('expiresOn')
@@ -375,4 +387,59 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
     leaveWaiting: leave.filter((l) => ids.has(l.staffId)).length,
     correctionsWaiting: corrections.filter((c) => ids.has(c.staffId)).length,
   }
+}
+
+export async function importStaff(ctx: Ctx, rows: StaffImportRow[]): Promise<StaffImportResult> {
+  await ctx.lock('people.staff_import')
+  const known = new Set((await allStaff(ctx)).map((s) => s.name.trim().toLowerCase()))
+  const maySetPay = ctx.can('people.manage_pay')
+  const problems: StaffImportResult['problems'] = []
+  const seen = new Set<string>()
+  const people = rows.map((row, i) => {
+    const name = row.name.trim()
+    const job = readJob(row.job)
+    const startDate = row.startDate.trim() ? readDate(row.startDate) : localDate(ctx.now)
+    const money = [row.basic, row.housing, row.transport].map((cell) => (cell.trim() ? readDirhams(cell) : 0))
+    const paid = [row.basic, row.housing, row.transport].some((cell) => cell.trim())
+    const problem = (code: StaffImportResult['problems'][number]['code']) =>
+      problems.push({ row: i + 1, code })
+    const key = name.toLowerCase()
+    if (!name || name.length > 120) problem('name')
+    else if (known.has(key)) problem('exists')
+    else if (seen.has(key)) problem('twice')
+    seen.add(key)
+    if (!job) problem('job')
+    if (!startDate) problem('start')
+    if (money.includes(null) || (paid && !money[0])) problem('amount')
+    if (paid && !maySetPay) problem('pay_not_allowed')
+    return { name, nameAr: row.nameAr.trim(), job, phone: row.phone.trim(), startDate, paid, money }
+  })
+  if (problems.length > 0) return { added: 0, problems }
+  for (const person of people) {
+    const id = ctx.newId()
+    await saveStaff(
+      ctx,
+      id,
+      StaffInput.parse({
+        name: person.name,
+        nameAr: person.nameAr || null,
+        job: person.job,
+        phone: person.phone || null,
+        startDate: person.startDate,
+        homeBranchId: ctx.branch,
+        branchIds: [ctx.branch],
+      }),
+    )
+    if (person.paid) {
+      const [basicFils, housingFils, transportFils] = person.money as number[]
+      await addPay(ctx, id, {
+        fromDate: person.startDate as string,
+        basicFils: basicFils ?? 0,
+        housingFils: housingFils ?? 0,
+        transportFils: transportFils ?? 0,
+        otherFils: 0,
+      })
+    }
+  }
+  return { added: people.length, problems: [] }
 }

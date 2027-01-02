@@ -98,4 +98,5 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.readAnnouncement, (ctx, { params }) => announcements.markRead(ctx, params.id))
   implement(peopleApi.trainingOverview, (ctx) => training.overview(ctx))
   implement(peopleApi.recordTraining, (ctx, { body }) => training.record(ctx, body))
+  implement(peopleApi.importStaff, (ctx, { body }) => staff.importStaff(ctx, body.rows))
 }
