@@ -164,6 +164,6 @@ describe('a franchise', () => {
       elsewhere.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'Own', channels: [], branchIds: null, schedule: null },
       }),
-    ).rejects.toMatchObject({ code: 'forbidden' })
+    ).rejects.toMatchObject({ code: 'all_branches_needed' })
   })
 })
