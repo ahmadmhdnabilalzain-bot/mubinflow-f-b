@@ -81,6 +81,9 @@ come back is what was entered after the last night's backup. **That is up to 24 
 own server.** For less, use the host's disk snapshots every hour, or add PostgreSQL log shipping, which is not built.
 Venue servers send back what they hold (`docs/INSTALL.md`, "Restoring the cloud while venues are live").
 
+**Once a month the backup is drilled** (`./drill.sh`, also by itself): put back beside the running database and every
+total compared (`docs/INSTALL.md`, "Restore drill"). The operator's console shows the last good one.
+
 ## Knowing it is up
 
 - `https://…/api/health` answers when the program runs, `https://…/api/ready` when it also reaches its database.

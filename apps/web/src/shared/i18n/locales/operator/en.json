@@ -434,5 +434,14 @@
   "hold.start": "Keep everything",
   "hold.end": "End the hold",
   "audit.records_held": "Records held",
-  "audit.hold_ended": "Legal hold ended"
+  "audit.hold_ended": "Legal hold ended",
+  "drills.title": "Restore drills",
+  "drills.cloud": "This cloud:",
+  "drills.good": "Passed {when}",
+  "drills.never": "No drill has passed yet",
+  "drills.failing": "The latest one failed",
+  "drills.venues": "Venue servers",
+  "drills.company": "Customer",
+  "drills.branch": "Branch",
+  "drills.last": "Last good drill"
 }

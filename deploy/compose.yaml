@@ -152,6 +152,7 @@ services:
       TZ: Asia/Dubai
     volumes:
       - ./nightly.sh:/usr/local/bin/nightly:ro
+      - ./box/totals.sql:/usr/local/bin/totals.sql:ro
       - files:/data:ro
       - ${MF_BACKUP_DIR:-./backups}:/backups
       - ${MF_COPY_DIR:-copy-unused}:/copy

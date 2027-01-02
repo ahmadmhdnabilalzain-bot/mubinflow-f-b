@@ -62,6 +62,7 @@ Settings, Health warns until the disk is found or said to be encrypted.
 | --- | --- | --- |
 | Back up now (also each night at 04:30, keeps 14 days) | `./backup.sh` | Start menu, Back up now |
 | Put a backup back | `./restore.sh <name>` | Start menu, Put a backup back |
+| Restore drill (also by itself, once a month) | `./drill.sh` | `node deploy\box\cli.ts drill --home C:\ProgramData\MubinFlow` from the program folder |
 | New version | Copy the new folder `deploy` over the old one, then `./update.sh image.tar` | Run the new installer |
 | The owner is locked out: no password, no phone, no recovery codes | `docker compose exec app node apps/api/src/cli.ts recover <email>` | `node deploy\box\cli.ts unlock --home C:\ProgramData\MubinFlow <email>` from the program folder |
 | What is wrong | Settings, Health. `docker compose ps`, `docker compose logs --tail 100` | Settings, Health. `C:\ProgramData\MubinFlow\logs` |
@@ -71,6 +72,15 @@ Every night the backup is also **put back into a second database** to prove it c
 The copy is in `mubinflow-copy/` in that folder, in the format of `openssl enc -aes-256-cbc -pbkdf2`. On Linux, plug a drive back in and restart the computer, so that the backup container sees it again.
 
 The database sorts with ICU `en-US`, which the PostgreSQL in the Docker image and in the Windows installer both have. An installation made before this keeps its old sorting until a backup is put back, which makes the database anew.
+
+## Restore drill
+
+The nightly test shows that a backup opens. The drill shows that it holds **everything**: the backup is put back into a second database beside the running one, and the rows of every table and the totals of sales, VAT, payments, tips, stock and the ledger are compared with what was written down from the very instant the backup was made. It also looks that every stored file is in the backup. Nothing running is touched.
+
+- The dated report is in the backup folder, under `drills`, with what the running database holds now beside it.
+- It runs after the first nightly backup and then once a month. Settings, Health shows the last one, and the seller's console shows the cloud's and every venue's.
+- A drill that finds a difference alerts the owner. Do not rely on those backups; keep the report and ask for help.
+- It needs free space for a second copy of the database, as the nightly test does.
 
 ## New versions
 

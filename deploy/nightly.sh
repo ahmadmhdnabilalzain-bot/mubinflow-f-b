@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs in the backup container. Without arguments: each night at 04:30 makes a backup, tries that it can be put back,
-# and copies it away from the computer. With "now": does that once.
+# and copies it away from the computer. With "now": does that once. Once a month, and with "drill", the newest backup is
+# put back beside the running database and every total is compared with what it was when the backup was made.
 #
 # The database is saved first and the files after it, so every file a record speaks of is there. Files never change
 # once stored, so each is copied only once. What happened is written to status/status.jsonl, which the app shows.
@@ -35,11 +36,26 @@ encrypt() {
   mv "$2.partial" "$2"
 }
 
+# The dump alone, from the snapshot the totals are counted in.
+dump_one() {
+  pg_dump --format=custom --snapshot="$MF_SNAPSHOT" | crypt -e -out "/backups/$1.partial"
+}
+
 backup() {
   local name
   name="mubinflow-$(date +%Y-%m-%d-%H%M%S)${MF_KEY_MARK:+-$MF_KEY_MARK}.dump"
   rm -f /backups/*.partial
-  pg_dump --format=custom | crypt -e -out "/backups/$name.partial"
+  # The dump and its totals see the database at the same instant: one transaction stays open around both.
+  psql -qtA -v ON_ERROR_STOP=1 <<SQL
+begin isolation level repeatable read read only;
+select pg_export_snapshot() as snapshot \gset
+\setenv MF_SNAPSHOT :snapshot
+\! bash "$0" dump "$name"
+\o /backups/$name.totals.partial
+\i /usr/local/bin/totals.sql
+\o
+commit;
+SQL
   # A backup that cannot be read back is none.
   plain "/backups/$name.partial" | pg_restore --file=/dev/null
   # Names with a dot are smaller copies of pictures, which the server makes again, or files still being written.
@@ -49,8 +65,11 @@ backup() {
     # Left open by an earlier version.
     rm -f "/backups/$file"
   done
+  crypt -e -in "/backups/$name.totals.partial" -out "/backups/$name.totals"
+  rm "/backups/$name.totals.partial"
   mv "/backups/$name.partial" "/backups/$name"
-  find /backups -maxdepth 1 -name 'mubinflow-*.dump' -mtime "+${MF_BACKUP_KEEP_DAYS:-14}" -delete
+  find /backups -maxdepth 1 \( -name 'mubinflow-*.dump' -o -name 'mubinflow-*.dump.totals' \) \
+    -mtime "+${MF_BACKUP_KEEP_DAYS:-14}" -delete
   echo "$name"
 }
 
@@ -75,6 +94,75 @@ try_restore() {
   plain "/backups/$1" | pg_restore --exit-on-error --no-owner --dbname=$other
   [ "$(psql -qtAd $other -c 'select count(*) from public.migration')" -gt 0 ]
   psql -qd postgres -c "drop database $other with (force)"
+}
+
+figure() { awk -F'|' -v name="$2" '$1 == name { print $2 }' "$1"; }
+
+# Puts the newest backup (or the one named) back beside the running database, compares, and writes a dated report.
+drill() {
+  local name=${1:-} other=mubinflow_drill work report problems=0 started missing=0 total=0 linked
+  [ -n "$name" ] || name=$(cd /backups && ls mubinflow-*.dump | sort | tail -n 1)
+  [ -f "/backups/$name.totals" ] || { echo "No totals were written with $name: make a new backup first" >&2; return 1; }
+  started=$(date +%s)
+  work=$(mktemp -d)
+  mkdir -p /backups/drills
+  report=/backups/drills/drill-$(date +%Y-%m-%d-%H%M%S).txt
+  plain "/backups/$name.totals" > "$work/then"
+  psql -qd postgres -v ON_ERROR_STOP=1 -c "drop database if exists $other with (force)" \
+    -c "create database $other template template0 locale_provider icu icu_locale 'en-US'"
+  plain "/backups/$name" | pg_restore --exit-on-error --no-owner --dbname=$other
+  psql -qtA -v ON_ERROR_STOP=1 -d $other -f /usr/local/bin/totals.sql > "$work/restored"
+  psql -qtA -v ON_ERROR_STOP=1 -f /usr/local/bin/totals.sql > "$work/now"
+
+  # Every file a record speaks of must be in the backup. A venue that works with a cloud may leave some there.
+  linked=$(psql -qtA -d $other -c "select count(*) from platform.sync_peer where kind = 'cloud' and revoked_at is null")
+  while read -r id; do
+    total=$((total + 1))
+    [ -e "/backups/files/${id: -2}/$id.enc" ] || missing=$((missing + 1))
+  done < <(psql -qtA -d $other -c 'select id from platform.file')
+  psql -qd postgres -c "drop database $other with (force)"
+
+  {
+    echo "Restore drill $(date '+%Y-%m-%d %H:%M %Z')"
+    echo "Backup: $name"
+    echo
+    printf '%-48s %18s %18s %18s\n' 'total' 'at backup' 'restored' 'running now'
+    for key in $(cut -d'|' -f1 "$work/then" "$work/restored" | sort -u); do
+      a=$(figure "$work/then" "$key") b=$(figure "$work/restored" "$key") mark=''
+      [ "$a" = "$b" ] || { mark='  DIFFERS'; problems=$((problems + 1)); }
+      printf '%-48s %18s %18s %18s%s\n' "$key" "${a:--}" "${b:--}" "$(figure "$work/now" "$key")" "$mark"
+    done
+    echo
+    if [ "$(figure "$work/restored" ledger.debit_fils)" != "$(figure "$work/restored" ledger.credit_fils)" ]; then
+      echo 'The restored ledger does not balance.'
+      problems=$((problems + 1))
+    fi
+    echo "Stored files named by records: $total, missing from the backup: $missing"
+    if [ "$missing" != 0 ] && [ "$linked" = 0 ]; then problems=$((problems + 1)); fi
+    echo "Took $(($(date +%s) - started)) seconds."
+    if [ "$problems" = 0 ]; then echo 'PASSED'; else echo "FAILED: $problems differences"; fi
+  } > "$report"
+  rm -rf "$work"
+  cat "$report"
+  [ "$problems" = 0 ]
+}
+
+# The drill, and what the app is told about it.
+drill_and_say() {
+  local said
+  if said=$(bash "$0" drill-only "${1:-}" 2>&1); then
+    echo "$said"
+    report drill true "$(cd /backups/drills && ls drill-*.txt | sort | tail -n 1)"
+  else
+    echo "$said" >&2
+    report drill false "$(echo "$said" | tail -n 1)"
+    return 1
+  fi
+}
+
+# Due when none has passed for a month.
+drill_due() {
+  [ -z "$(grep -l '^PASSED$' $(find /backups/drills -name 'drill-*.txt' -mtime -30 2>/dev/null) /dev/null 2>/dev/null)" ]
 }
 
 copy_away() {
@@ -112,6 +200,7 @@ round() {
     echo "$said" >&2
     report restore_test false "$(echo "$said" | tail -n 1)"
   fi
+  if drill_due; then drill_and_say "$name" >/dev/null || true; fi
   if [ -n "${MF_COPY_ENABLED:-}" ]; then
     if said=$(bash "$0" copy "$name" 2>&1); then report copy true "$name"; else
       echo "$said" >&2
@@ -127,6 +216,9 @@ case ${1:-} in
   copy) copy_away "$2"; exit ;;
   plain) plain "/backups/$2"; exit ;;
   unpack) unpack; exit ;;
+  dump) dump_one "$2"; exit ;;
+  drill-only) drill "${2:-}"; exit ;;
+  drill) drill_and_say "${2:-}"; exit ;;
   now) round; exit ;;
 esac
 while true; do
