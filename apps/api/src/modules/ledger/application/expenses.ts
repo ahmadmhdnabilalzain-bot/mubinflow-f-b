@@ -5,6 +5,7 @@ import { protectFile } from '../../../platform/files.ts'
 import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { accountIds, listAccounts, within } from './accounts.ts'
 import { reverse, writeEntry } from './journal.ts'
+import { claimableVat } from './vat.ts'
 
 /** A venue server writes the books of its own branch only: the cloud would set anything else aside. */
 async function ownBranchOnly(ctx: Ctx, branchId: string | null): Promise<void> {
@@ -59,7 +60,8 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
   if (input.fileId) await protectFile(ctx, input.fileId, 'ledger.record_expenses')
   const ids = await accountIds(ctx)
   const id = ctx.newId()
-  const netFils = input.grossFils - input.vatFils
+  const vatFils = await claimableVat(ctx, input.vatFils)
+  const netFils = input.grossFils - vatFils
   const entryId = await writeEntry(
     ctx,
     {
@@ -72,7 +74,7 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
       branchId: input.branchId,
       lines: [
         { accountId: account.id, fils: netFils },
-        { accountId: ids.vat_input, fils: input.vatFils },
+        { accountId: ids.vat_input, fils: vatFils },
         { accountId: ids[input.paidFrom], fils: -input.grossFils },
       ],
     },
@@ -87,7 +89,7 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
       date: input.date,
       accountId: account.id,
       grossFils: input.grossFils,
-      vatFils: input.vatFils,
+      vatFils,
       paidFrom: input.paidFrom,
       supplierName: input.supplierName ?? null,
       note: input.note ?? null,
@@ -101,7 +103,7 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
     description: account.name,
     supplierName: input.supplierName ?? null,
     netFils,
-    vatFils: input.vatFils,
+    vatFils,
     paidInCashFils: input.paidFrom === 'bank' || input.paidFrom === 'owner_capital' ? 0 : input.grossFils,
   })
   await ctx.audit('ledger.expense_added', {
@@ -116,7 +118,7 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
     accountName: account.name,
     accountNameAr: account.nameAr,
     grossFils: input.grossFils,
-    vatFils: input.vatFils,
+    vatFils,
     paidFrom: input.paidFrom,
     supplierName: input.supplierName ?? null,
     note: input.note ?? null,

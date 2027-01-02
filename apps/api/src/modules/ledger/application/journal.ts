@@ -31,6 +31,9 @@ export interface NewEntry {
   lines: EntryLine[]
 }
 
+/** The lock between writing entries and closing the books. */
+const BOOKS = 'ledger.books'
+
 export async function lockedThrough(ctx: Ctx): Promise<string | null> {
   const row = await ctx.tx
     .selectFrom('ledger.periodLock')
@@ -62,6 +65,11 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
   if (lines.length < 2) return null
   if (lines.reduce((s, l) => s + l.fils, 0) !== 0) throw invalid('unbalanced', 'Debits and credits differ')
 
+  // Held with other writers, but not while the books are being closed: else an entry still being written when a
+  // period closes would land in the closed days.
+  await sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${ctx.companyId}:${BOOKS}`}, 0))`.execute(
+    ctx.tx,
+  )
   const closed = await lockedThrough(ctx)
   let { date } = entry
   if (closed && date <= closed) {
@@ -272,7 +280,7 @@ export async function getLock(ctx: Ctx) {
 }
 
 export async function closePeriod(ctx: Ctx, through: string, today: string): Promise<void> {
-  await ctx.lock('ledger.close')
+  await ctx.lock(BOOKS)
   if (through >= today) throw invalid('period_open', 'Only days that are over can be closed')
   const closed = await lockedThrough(ctx)
   if (closed && through <= closed) throw conflict('already_closed', 'These days are already closed')

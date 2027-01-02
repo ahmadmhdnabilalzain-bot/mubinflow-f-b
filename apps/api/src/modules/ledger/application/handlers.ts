@@ -5,6 +5,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import type { AccountKey } from '../domain/chart.ts'
 import * as rules from '../domain/posting.ts'
 import { postDraft } from './journal.ts'
+import { claimableVat } from './vat.ts'
 
 /** Which brand sold a menu item, so that sales and food cost can be shown per brand. */
 async function brands(ctx: Ctx, menuItemIds: (string | null)[]) {
@@ -56,11 +57,14 @@ export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.
     const biggest = rows.sort((a, b) => Number(b.fils) - Number(a.fils))[0]
     if (biggest) from = biggest.key as AccountKey
   }
-  await postDraft(ctx, rules.settlementDraft(settlement, from))
+  const feeVatFils = await claimableVat(ctx, settlement.feeVatFils)
+  const feeFils = settlement.feeFils + settlement.feeVatFils - feeVatFils
+  await postDraft(ctx, rules.settlementDraft({ ...settlement, feeFils, feeVatFils }, from))
 }
 
 export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
-  await postDraft(ctx, rules.billDraft(bill))
+  const recoverableVatFils = await claimableVat(ctx, bill.recoverableVatFils)
+  await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }))
   await ctx.tx
     .insertInto('ledger.bill')
     .values({
@@ -79,7 +83,8 @@ export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_poste
 }
 
 export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
-  await postDraft(ctx, rules.supplierCreditDraft(credit))
+  const vatFils = await claimableVat(ctx, credit.vatFils)
+  await postDraft(ctx, rules.supplierCreditDraft({ ...credit, vatFils }))
   if (!credit.billId) return
   await ctx.tx
     .insertInto('ledger.settlement')

@@ -21,6 +21,10 @@ export const peopleEvents = {
     dueOn: IsoDate,
     /** Part of grossFils that is guests' tips passed on, not the company's own cost. */
     tipsFils: z.int().optional(),
+    /** Part of deductionsFils that pays salary advances back. */
+    advancesRepaidFils: z.int().optional(),
+    /** Part of deductionsFils that is the employees' own pension share, owed to the pension fund. */
+    employeePensionFils: z.int().optional(),
   }),
   'people.payroll_paid': z.object({ payrollId: Id, paidOn: IsoDate, netFils: z.int() }),
   'people.advance_paid': z.object({ advanceId: Id, staffId: Id, amountFils: z.int(), paidOn: IsoDate }),

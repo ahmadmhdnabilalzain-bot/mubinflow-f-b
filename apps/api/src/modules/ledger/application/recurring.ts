@@ -5,6 +5,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addMonths, monthOf, monthRange } from '../domain/periods.ts'
 import { accountIds, listAccounts, within } from './accounts.ts'
 import { writeEntry } from './journal.ts'
+import { claimableVat } from './vat.ts'
 
 const monthsOf = (startsOn: string, months: number) =>
   Array.from({ length: months }, (_, i) => addMonths(monthOf(startsOn), i))
@@ -47,7 +48,8 @@ export async function addRecurring(ctx: Ctx, input: RecurringInput, today: strin
     })
     .execute()
   if (input.asset) {
-    const net = input.totalFils - input.vatFils
+    const vatFils = await claimableVat(ctx, input.vatFils)
+    const net = input.totalFils - vatFils
     const paid = await writeEntry(ctx, {
       sourceType: 'recurring_pay',
       sourceKey: `${id}:asset`,
@@ -57,18 +59,18 @@ export async function addRecurring(ctx: Ctx, input: RecurringInput, today: strin
       branchId: input.branchId,
       lines: [
         { accountId: ids.equipment, fils: net },
-        { accountId: ids.vat_input, fils: input.vatFils },
+        { accountId: ids.vat_input, fils: vatFils },
         { accountId: ids.bank, fils: -input.totalFils },
       ],
     })
-    if (paid && input.vatFils > 0) {
+    if (paid && vatFils > 0) {
       await ctx.emit('ledger.expense_recorded', {
         sourceId: paid,
         date: input.startsOn,
         description: input.name,
         supplierName: input.name,
         netFils: net,
-        vatFils: input.vatFils,
+        vatFils,
         paidInCashFils: 0,
       })
     }
@@ -114,8 +116,9 @@ export async function recognise(ctx: Ctx, today: string): Promise<void> {
   const ids = await accountIds(ctx)
   const rows = await ctx.tx.selectFrom('ledger.recurring').selectAll().execute()
   for (const r of rows) {
-    const costs = equal(r.totalFils - r.vatFils, r.months)
-    const vats = equal(r.vatFils, r.months)
+    const claimable = await claimableVat(ctx, r.vatFils)
+    const costs = equal(r.totalFils - claimable, r.months)
+    const vats = equal(claimable, r.months)
     for (const [i, month] of monthsOf(r.startsOn, r.months).entries()) {
       const range = monthRange(month)
       if (range.from > today || (r.stoppedOn && range.from > r.stoppedOn)) break

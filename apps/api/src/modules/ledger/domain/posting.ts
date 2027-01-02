@@ -356,10 +356,14 @@ export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): 
     : [{ branchId: null, grossFils: payroll.grossFils }]
   // Tips passed on are the guests' money, not a cost: they clear what is owed to staff. Each branch gets its share.
   const tips = payroll.tipsFils ?? 0
-  const tipsOf = allocate(
-    tips,
-    byBranch.map((b) => b.grossFils),
-  )
+  const weights = byBranch.map((b) => b.grossFils)
+  const tipsOf = allocate(tips, weights)
+  // Deductions pay back advances, hand over the staff's pension share, or (fines, damage, meals, uniforms) leave
+  // the company with less cost.
+  const advances = payroll.advancesRepaidFils ?? payroll.deductionsFils
+  const ownPension = payroll.employeePensionFils ?? 0
+  const kept = payroll.deductionsFils - advances - ownPension
+  const keptOf = allocate(kept, weights)
   return {
     sourceType: 'payroll',
     sourceKey: payroll.payrollId,
@@ -369,7 +373,7 @@ export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): 
     spread: period,
     lines: [
       ...byBranch.flatMap((b, i) => [
-        debit('salaries', b.grossFils - (tipsOf[i] ?? 0), { branchId: b.branchId }),
+        debit('salaries', b.grossFils - (tipsOf[i] ?? 0) - (keptOf[i] ?? 0), { branchId: b.branchId }),
         debit('tips_payable', tipsOf[i] ?? 0, { branchId: b.branchId }),
       ]),
       debit('salaries', payroll.grossFils - byBranch.reduce((s, b) => s + b.grossFils, 0)),
@@ -377,11 +381,10 @@ export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): 
       debit('gratuity_cost', payroll.gratuityFils),
       debit('pension_cost', payroll.employerPensionFils),
       credit('wages_payable', payroll.netFils),
-      // Deductions are mostly advances being paid back.
-      credit('staff_advances', payroll.deductionsFils),
+      credit('staff_advances', advances),
       credit('wages_payable', payroll.grossFils - payroll.deductionsFils - payroll.netFils),
       credit('gratuity', payroll.gratuityFils),
-      credit('pension', payroll.employerPensionFils),
+      credit('pension', payroll.employerPensionFils + ownPension),
     ],
   }
 }

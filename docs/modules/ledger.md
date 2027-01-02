@@ -21,3 +21,10 @@
 - No loan schedule: enter instalments as repeating costs or expenses.
 - No screen listing what account customers owe.
 - Supplier bills arrive from purchasing; until it exists there is no way to enter a credit bill on screen.
+
+## Payroll, VAT and closing
+
+- Wages: tips passed on clear what is owed to staff and are not a cost. Advances paid back clear `staff_advances`, the employee's pension share is owed to the pension fund with the employer's, and other deductions (fines, damage, meals, uniforms) lower the cost of salaries. The gratuity figure is the change of the provision and is negative when a leaver was paid out.
+- Without a TRN no VAT is claimed: `application/vat.ts` is the one place, and every booking of money going out asks it.
+- Writing an entry and closing a period share a lock, so nothing lands in closed days while they are being closed.
+- The photo of a bill is protected: only people who may record expenses can open it.

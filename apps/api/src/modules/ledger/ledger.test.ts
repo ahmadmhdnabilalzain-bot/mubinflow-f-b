@@ -1,9 +1,11 @@
-import { type EventName, type EventPayload, identityApi, ledgerApi } from '@mubinflow/contracts'
+import { type EventName, type EventPayload, identityApi, ledgerApi, peopleApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
 import { feeProfile, issueCreditNote, issueInvoice } from '../tax/index.ts'
+import { accountIds } from './application/accounts.ts'
+import { closePeriod, writeEntry } from './application/journal.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -256,7 +258,7 @@ describe('the books themselves', () => {
 
 describe('paying suppliers', () => {
   it('never pays more than is open, also when two people pay together', async () => {
-    const company = await t.company()
+    const company = await registered()
     const posted = bill(10_500)
     await emit(company, 'purchasing.bill_posted', posted)
     await emit(company, 'purchasing.bill_posted', posted)
@@ -304,7 +306,7 @@ describe('paying suppliers', () => {
 
 describe('money, bank and what is coming', () => {
   it('records an expense, matches the bank statement and warns before money runs short', async () => {
-    const company = await t.company()
+    const company = await registered()
     const accounts = await company.owner.call(ledgerApi.accounts)
     const id = (code: string) => accounts.find((a) => a.code === code)?.id as string
     await company.owner.call(ledgerApi.transfer, {
@@ -479,5 +481,217 @@ describe('what people and photos bring', () => {
       ).statusCode
     expect(await open(await t.person(company, 'waiter'))).toBe(404)
     expect(await open(await t.person(company, 'accountant'))).toBe(200)
+  })
+})
+
+describe('what people and photos bring, from the real payroll', () => {
+  it('books advances, the pension share, fines, tips and a leaver where each belongs', async () => {
+    t.clock.set('2027-03-10T08:00:00Z')
+    const company = await registered()
+    const owner = company.owner
+    await owner.call(peopleApi.savePayrollSettings, {
+      body: {
+        serviceChargeShareBp: 0,
+        tipsThroughPayroll: true,
+        shareBy: 'equal',
+        pensionUaeEmployeeBp: 500,
+        pensionUaeEmployerBp: 1_250,
+      },
+    })
+    const hire = async (name: string, startDate: string, more: object = {}) => {
+      const id = ids()
+      await owner.call(peopleApi.saveStaff, {
+        params: { id },
+        body: {
+          name,
+          job: 'waiter',
+          homeBranchId: company.branchId,
+          branchIds: [company.branchId],
+          startDate,
+          ...more,
+        },
+      })
+      await owner.call(peopleApi.addPay, {
+        params: { id },
+        body: { fromDate: startDate, basicFils: 600_000, housingFils: 100_000 },
+      })
+      return id
+    }
+    const leaver = await hire('Ravi', '2023-12-01')
+    const waiter = await t.person(company, 'waiter', { name: 'Sara', pin: '2468' })
+    const sara = await hire('Sara', '2025-01-01', { nationality: 'uae', userId: waiter.userId })
+    await owner.call(peopleApi.giveAdvance, {
+      body: { staffId: sara, amountFils: 40_000, paidOn: '2027-03-05', months: 1 },
+    })
+    await owner.call(peopleApi.addAdjustment, {
+      body: { staffId: sara, month: '2027-03', kind: 'penalty', amountFils: 5_000, note: 'late' },
+    })
+    await owner.call(peopleApi.endEmployment, {
+      params: { id: leaver },
+      body: { lastDay: '2027-03-31', reason: 'resigned' },
+    })
+    // Sara worked the day a guest left a tip.
+    const till = await onTill(company, waiter.userId)
+    await till.call(peopleApi.clock, { body: { kind: 'in' } })
+    t.clock.advance({ hours: 4 })
+    await till.call(peopleApi.clock, { body: { kind: 'out' } })
+    const invoice = await sell(company, 10_500)
+    await emit(company, 'payments.captured', {
+      paymentId: invoice.payments[0]?.paymentId as string,
+      purpose: 'check',
+      referenceId: ids(),
+      method: 'card',
+      amountFils: 10_500,
+      tipFils: 500,
+      guestId: null,
+      staffId: null,
+      shiftId: null,
+      businessDay: invoice.businessDay,
+    })
+    await t.drainEvents()
+    expect((await balance(company)).of('2400')).toBe(-500)
+
+    t.clock.set('2027-04-01T08:00:00Z')
+    const draft = await owner.call(peopleApi.preparePayroll, { body: { month: '2027-03' } })
+    const taken = (kind: string) =>
+      draft.lines
+        .flatMap((l) => l.deductions)
+        .filter((i) => i.kind === kind)
+        .reduce((sum, i) => sum + i.amountFils, 0)
+    expect([taken('advance'), taken('penalty')]).toEqual([40_000, 5_000])
+    expect(taken('pension')).toBeGreaterThan(0)
+    expect(draft.gratuityFils).toBeLessThan(0)
+    await owner.call(peopleApi.approvePayroll, { params: { id: draft.id }, body: { netFils: draft.netFils } })
+    await t.drainEvents()
+
+    const books = await balance(company)
+    expect(books.of('2400')).toBe(0)
+    expect(books.of('1300')).toBe(0)
+    expect(books.of('2120')).toBe(-(draft.employerPensionFils + taken('pension')))
+    expect(books.of('6000')).toBe(draft.grossFils - 500 - 5_000)
+    expect(books.of('6010')).toBe(draft.gratuityFils)
+    expect(books.of('2100')).toBe(-draft.netFils)
+
+    await owner.call(peopleApi.markPaid, { params: { id: draft.id }, body: { paidOn: '2027-04-01' } })
+    await t.drainEvents()
+    expect((await balance(company)).of('2100')).toBe(0)
+  })
+})
+
+async function onTill(company: TestCompany, userId: string) {
+  const { pairingCode } = await company.owner.call(identityApi.createDevice, {
+    body: { name: 'Clock tablet', kind: 'till' },
+  })
+  const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
+  const login = await new Client(t.app, { deviceToken }).call(identityApi.pinLogin, {
+    body: { userId, pin: '2468' },
+  })
+  return new Client(t.app, { token: login.token, branchId: company.branchId })
+}
+
+describe('a company that is not registered for VAT', () => {
+  it('books the whole of what it pays as cost', async () => {
+    const company = await t.company()
+    const accounts = await company.owner.call(ledgerApi.accounts)
+    const expense = await company.owner.call(ledgerApi.addExpense, {
+      body: {
+        date: '2027-01-01',
+        accountId: accounts.find((a) => a.code === '6140')?.id as string,
+        grossFils: 10_500,
+        vatFils: 500,
+        paidFrom: 'bank',
+        branchId: company.branchId,
+      },
+    })
+    expect(expense.vatFils).toBe(0)
+    await emit(company, 'purchasing.bill_posted', bill(21_000))
+    await emit(company, 'payments.settled', {
+      settlementId: ids(),
+      provider: 'card machine',
+      date: '2027-01-01',
+      grossFils: 100_000,
+      feeFils: 2_000,
+      feeVatFils: 100,
+      netFils: 97_900,
+      paymentIds: [],
+    })
+    await t.drainEvents()
+    const books = await balance(company)
+    expect(books.of('1500')).toBe(0)
+    expect(books.of('6140')).toBe(10_500)
+    const recorded = await t.as(company, async (ctx) =>
+      (
+        await ctx.tx
+          .selectFrom('platform.event')
+          .select('payload')
+          .where('type', '=', 'ledger.expense_recorded')
+          .execute()
+      ).map((e) => e.payload),
+    )
+    expect(recorded).toMatchObject([{ netFils: 10_500, vatFils: 0 }])
+    const expenses = books.s.trialBalance.filter((r) => r.code.startsWith('6'))
+    // The expense, the bill and the card fee, each with its VAT.
+    expect(expenses.reduce((sum, r) => sum + r.debitFils - r.creditFils, 0)).toBe(10_500 + 21_000 + 2_100)
+  })
+})
+
+describe('closing the books while something is being written', () => {
+  const entry = async (ctx: Parameters<Parameters<TestApp['as']>[1]>[0], key: string) => {
+    const accounts = await accountIds(ctx)
+    return writeEntry(ctx, {
+      sourceType: 'test',
+      sourceKey: key,
+      date: '2027-01-05',
+      memoKey: 'manual',
+      lines: [
+        { accountId: accounts.bank, fils: 100 },
+        { accountId: accounts.owner_capital, fils: -100 },
+      ],
+    })
+  }
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+  it('makes the closing wait for the writer, and the writer for the closing', async () => {
+    const company = await registered()
+    await company.owner.call(ledgerApi.accounts)
+    const order: string[] = []
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const writer = t
+      .as(company, async (ctx) => {
+        await entry(ctx, 'first')
+        await held
+      })
+      .then(() => order.push('written'))
+    await pause()
+    const closing = t
+      .as(company, (ctx) => closePeriod(ctx, '2027-01-31', '2027-02-02'))
+      .then(() => order.push('closed'))
+    await pause()
+    expect(order).toEqual([])
+    release()
+    await Promise.all([writer, closing])
+    expect(order).toEqual(['written', 'closed'])
+
+    let finish = () => {}
+    const open = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const second = t.as(company, async (ctx) => {
+      await closePeriod(ctx, '2027-02-28', '2027-03-02')
+      await open
+    })
+    await pause()
+    const late = t.as(company, (ctx) => entry(ctx, 'late'))
+    await pause()
+    finish()
+    await second
+    await late
+    const { rows } = await t.as(company, (ctx) =>
+      sql<{ date: string }>`select date::text from ledger.entry where source_key = 'late'`.execute(ctx.tx),
+    )
+    expect(rows).toEqual([{ date: '2027-03-01' }])
   })
 })

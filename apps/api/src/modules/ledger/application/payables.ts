@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { accountIds, within } from './accounts.ts'
 import { writeEntry } from './journal.ts'
+import { claimableVat } from './vat.ts'
 
 export async function openBills(ctx: Ctx): Promise<OpenBill[]> {
   within(ctx, 'ledger.pay_suppliers', null)
@@ -226,6 +227,7 @@ export async function settleCheque(
   if (cheque.status !== 'pending') throw conflict('cheque_done', 'This cheque is already dealt with')
   const ids = await accountIds(ctx)
   const amount = cheque.amountFils
+  const vatFils = await claimableVat(ctx, cheque.vatFils)
   const cleared = action === 'clear'
   const lines: { accountId: string; fils: number }[] = []
   if (cheque.direction === 'received') {
@@ -240,8 +242,8 @@ export async function settleCheque(
     )
   } else if (cleared) {
     lines.push(
-      { accountId: ids.prepaid, fils: amount - cheque.vatFils },
-      { accountId: ids.vat_input, fils: cheque.vatFils },
+      { accountId: ids.prepaid, fils: amount - vatFils },
+      { accountId: ids.vat_input, fils: vatFils },
       { accountId: ids.bank, fils: -amount },
     )
   }
@@ -266,14 +268,14 @@ export async function settleCheque(
     })
     .where('id', '=', id)
     .execute()
-  if (cleared && cheque.purpose === 'recurring' && cheque.vatFils > 0) {
+  if (cleared && cheque.purpose === 'recurring' && vatFils > 0) {
     await ctx.emit('ledger.expense_recorded', {
       sourceId: id,
       date,
       description: cheque.party,
       supplierName: cheque.party,
-      netFils: amount - cheque.vatFils,
-      vatFils: cheque.vatFils,
+      netFils: amount - vatFils,
+      vatFils,
       paidInCashFils: 0,
     })
   }

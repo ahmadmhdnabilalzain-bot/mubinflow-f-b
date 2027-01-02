@@ -1,6 +1,7 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { getCompany } from '../../identity/index.ts'
 
 interface Purchase {
   sourceType: 'bill' | 'supplier_credit' | 'expense'
@@ -36,7 +37,8 @@ export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.
     party: bill.supplierName,
     netFils: bill.netFils,
     vatFils: bill.vatFils,
-    recoverableVatFils: bill.recoverableVatFils,
+    // Without a TRN there is no VAT to claim.
+    recoverableVatFils: (await getCompany(ctx)).trn ? bill.recoverableVatFils : 0,
   })
 }
 
