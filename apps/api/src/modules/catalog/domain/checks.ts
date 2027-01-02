@@ -35,7 +35,7 @@ export interface ItemFacts extends Named {
   notInBranches: readonly string[]
   groups: readonly (Named & { options: readonly { name: string; nameAr: string | null }[] })[]
   /** How many dishes can still be chosen in each step of a set menu. */
-  comboSteps: readonly { min: number; choices: number }[]
+  comboSteps: readonly { min: number; choices: number; alcoholChoices?: number }[]
 }
 
 export interface SectionFacts extends Named {
@@ -124,6 +124,9 @@ export function checkItem(item: ItemFacts, branches: readonly BranchFacts[], day
   if (!item.imageFileId) add('no_picture', 'warning')
   if (item.description && !item.descriptionAr) add('missing_arabic_description', 'warning')
   if (item.comboSteps.some((s) => s.choices < s.min)) add('combo_without_choices')
+  // A set that lets a guest have two drinks for one price.
+  const drinks = item.comboSteps.reduce((n, s) => n + (s.alcoholChoices ? Math.max(1, s.min) : 0), 0)
+  if (drinks > 1 && rules.has('single_drinks')) add('several_drinks', severity('single_drinks'))
   if (rules.has('arabic_names')) {
     for (const group of item.groups) {
       if (!hasArabic(group.nameAr) || group.options.some((o) => !hasArabic(o.nameAr))) {

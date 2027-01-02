@@ -708,5 +708,8 @@
   "calorie_method.food_database": "Food composition tables",
   "calorie_method.software": "Nutrition software",
   "calorie_method.other": "Another way",
-  "check.missing_calorie_method": "Say how the calories were worked out"
+  "check.missing_calorie_method": "Say how the calories were worked out",
+  "errors.alcohol_offer": "In Abu Dhabi alcohol may not be given free, several drinks for one price or without limit.",
+  "check.several_drinks": "In Abu Dhabi alcohol may not be given free, several drinks for one price or without limit.",
+  "errors.publish_several_drinks": "In Abu Dhabi alcohol may not be given free, several drinks for one price or without limit."
 }

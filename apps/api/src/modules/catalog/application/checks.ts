@@ -1,4 +1,5 @@
 import type { Branch, CheckProblem } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { porkStatusOf, storedAnswers } from '../../compliance/index.ts'
@@ -72,7 +73,13 @@ async function itemFacts(ctx: Ctx, ids: readonly string[]): Promise<Map<string, 
     .selectFrom('catalog.comboStep as s')
     .leftJoin('catalog.comboChoice as c', 'c.stepId', 's.id')
     .leftJoin('catalog.item as i', (j) => j.onRef('i.id', '=', 'c.itemId').on('i.status', '=', 'active'))
-    .select(({ fn }) => ['s.id', 's.itemId', 's.minChoices', fn.count<number>('i.id').as('choices')])
+    .select(({ fn }) => [
+      's.id',
+      's.itemId',
+      's.minChoices',
+      fn.count<number>('i.id').as('choices'),
+      sql<number>`count(i.id) filter (where i.contains_alcohol or i.type = 'alcohol')`.as('alcoholChoices'),
+    ])
     .where('s.itemId', 'in', ids)
     .groupBy(['s.id', 's.itemId', 's.minChoices'])
     .execute()
@@ -90,7 +97,11 @@ async function itemFacts(ctx: Ctx, ids: readonly string[]): Promise<Map<string, 
         })),
         comboSteps: choices
           .filter((c) => c.itemId === item.id)
-          .map((c) => ({ min: c.minChoices, choices: Number(c.choices) })),
+          .map((c) => ({
+            min: c.minChoices,
+            choices: Number(c.choices),
+            alcoholChoices: Number(c.alcoholChoices),
+          })),
       },
     ]),
   )

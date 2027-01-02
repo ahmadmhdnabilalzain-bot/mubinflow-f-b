@@ -1,4 +1,5 @@
 import type {
+  Branch,
   Channel,
   PromotionInput,
   PromotionKind,
@@ -6,15 +7,51 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
+import { isDrinkOffer, menuRules } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { getBranch, listBranches } from '../../identity/index.ts'
 import { appliesHere } from '../domain/pricing.ts'
 import { applyPromotions, type Promotion } from '../domain/promotions.ts'
 import { assertBranches, blankToNull, lockMenus, menuChanged } from './shared.ts'
 
 const rows = (ctx: Ctx) => ctx.tx.selectFrom('catalog.promotion').selectAll()
+
+type OfferTerms = {
+  kind: string
+  buyItemIds: readonly string[]
+  getItemIds: readonly string[]
+  percentOff: number
+  amountOff: number | null
+}
+
+/** The offers among these that a branch with the single-drinks rule may not give. */
+async function drinkOffers<T extends OfferTerms>(ctx: Ctx, offers: readonly T[]): Promise<Set<T>> {
+  const ids = [...new Set(offers.flatMap((o) => [...o.buyItemIds, ...o.getItemIds]))]
+  // A coupon with nothing named reaches every drink too.
+  const drinks = await ctx.tx
+    .selectFrom('catalog.item')
+    .select('id')
+    .where((eb) => eb.or([eb('containsAlcohol', '=', true), eb('type', '=', 'alcohol')]))
+    .where('id', 'in', ids.length > 0 ? ids : [null])
+    .execute()
+  const alcohol = new Set(drinks.map((d) => d.id))
+  return new Set(
+    offers.filter((o) =>
+      isDrinkOffer({
+        buysAlcohol: o.kind !== 'coupon' && o.buyItemIds.some((id) => alcohol.has(id)),
+        getsAlcohol: o.getItemIds.some((id) => alcohol.has(id)),
+        percentOff: o.percentOff,
+        amountOff: o.amountOff,
+      }),
+    ),
+  )
+}
+
+const singleDrinks = (branch: { emirate: Branch['emirate']; insideHotel: boolean }, day: string) =>
+  menuRules(branch, day).some((r) => r.requirement === 'single_drinks')
 
 /** How often each offer has been given, in all and today, leaving out one order. */
 async function usage(ctx: Ctx, exceptOrderId?: string) {
@@ -91,6 +128,15 @@ export async function savePromotion(ctx: Ctx, id: string, input: z.output<typeof
       .where('id', '!=', id)
       .executeTakeFirst()
     if (taken) throw invalid('code_taken', 'Another offer already has this code')
+  }
+  const reached = (await listBranches(ctx)).filter(
+    (b) => b.status !== 'closed' && (!input.branchIds || input.branchIds.includes(b.id)),
+  )
+  if (reached.some((b) => singleDrinks(b, localDate(ctx.now)))) {
+    const offer = { ...input, amountOff: input.kind === 'coupon' ? input.amountOff : null }
+    if ((await drinkOffers(ctx, [offer])).size > 0) {
+      throw invalid('alcohol_offer', 'Free drinks and several drinks for one price are not allowed here')
+    }
   }
   const values = {
     name: input.name,
@@ -212,9 +258,13 @@ export async function offersFor(
   if (lines.length === 0) return none
   // Those on now, and those that ended while something here could still have been ordered under them.
   const first = new Date(Math.min(...lines.map((l) => l.at.getTime()))).toISOString()
-  const active = await rows(ctx)
+  let active = await rows(ctx)
     .where((eb) => eb.or([eb('status', '=', 'active'), eb('endedAt', '>', first)]))
     .execute()
+  if (singleDrinks(await getBranch(ctx), localDate(ctx.now))) {
+    const banned = await drinkOffers(ctx, active)
+    active = active.filter((p) => !banned.has(p))
+  }
   if (active.length === 0) return none
   // Caps are counted under one lock, so that two tills cannot both give the last one.
   if (active.some((p) => p.maxPerDay !== null || p.maxTotal !== null))

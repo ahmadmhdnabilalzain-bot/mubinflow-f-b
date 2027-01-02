@@ -714,5 +714,8 @@
   "calorie_method.food_database": "جداول تركيب الأغذية",
   "calorie_method.software": "برنامج تغذية",
   "calorie_method.other": "طريقة أخرى",
-  "check.missing_calorie_method": "حدد كيف حُسبت السعرات"
+  "check.missing_calorie_method": "حدد كيف حُسبت السعرات",
+  "errors.alcohol_offer": "في أبوظبي لا يجوز تقديم الكحول مجاناً ولا عدة مشروبات بسعر واحد ولا بلا حدود.",
+  "check.several_drinks": "في أبوظبي لا يجوز تقديم الكحول مجاناً ولا عدة مشروبات بسعر واحد ولا بلا حدود.",
+  "errors.publish_several_drinks": "في أبوظبي لا يجوز تقديم الكحول مجاناً ولا عدة مشروبات بسعر واحد ولا بلا حدود."
 }

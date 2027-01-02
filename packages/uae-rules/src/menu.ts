@@ -4,7 +4,13 @@ import { SERVING } from './safety.ts'
 
 /** What a menu must show or keep to. Details: docs/research/02, section 3.1, and docs/research/01, section 4. */
 export type MenuRequirement =
-  'arabic_names' | 'allergens_marked' | 'calories' | 'no_alcohol' | 'pork_apart' | 'healthy_option'
+  | 'arabic_names'
+  | 'allergens_marked'
+  | 'calories'
+  | 'no_alcohol'
+  | 'pork_apart'
+  | 'healthy_option'
+  | 'single_drinks'
 
 export interface MenuRule extends Dated {
   requirement: MenuRequirement
@@ -43,6 +49,15 @@ export const MENU_RULES: readonly MenuRule[] = [
     validFrom: '2027-06-01',
     source: 'Abu Dhabi menu labelling policy, Abu Dhabi Media Office',
     confidence: 'official',
+  },
+  {
+    // No free drinks, no several drinks for one price, no "all you can drink".
+    requirement: 'single_drinks',
+    emirates: ['AUH'],
+    blocks: true,
+    validFrom: '2021-01-01',
+    source: 'DCT Abu Dhabi Circular 3/2021 (research 02, §9 A4); still in force not confirmed',
+    confidence: 'reported',
   },
   {
     requirement: 'no_alcohol',
@@ -143,4 +158,16 @@ export function porkStatus(
     return 'stand_alone'
   }
   return permitValid ? 'allowed' : 'no_permit'
+}
+
+/** Whether an offer gives alcoholic drinks away, or several for one price. */
+export function isDrinkOffer(offer: {
+  /** Which of the things bought and got are alcoholic. */
+  buysAlcohol: boolean
+  getsAlcohol: boolean
+  percentOff: number
+  amountOff: number | null
+}): boolean {
+  if (!offer.getsAlcohol) return false
+  return offer.buysAlcohol || (offer.amountOff === null && offer.percentOff >= 10_000)
 }
