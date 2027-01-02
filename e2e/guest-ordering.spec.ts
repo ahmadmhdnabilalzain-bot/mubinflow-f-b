@@ -470,3 +470,58 @@ test('an allergy said after ordering reaches the kitchen screen, and the phone o
   const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders).toHaveLength(1)
 })
+
+test('an answer lost on the way, and the page loaded anew, orders nothing twice', async ({
+  page,
+  browser,
+}) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  const basket = async () => {
+    await dish(guest, 'Latte').click()
+    await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+    await guest.getByRole('button', { name: /^See your order/ }).click()
+  }
+  const send = () =>
+    dialog(guest)
+      .getByRole('button', { name: /^Send to the kitchen/ })
+      .click()
+  // The venue takes the order, and the phone never hears of it.
+  const cut = () =>
+    guest.route('**/api/guest/orders', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+  const dishes = async () => {
+    const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+    expect(orders).toHaveLength(1)
+    const order = await api(page.request, orderingApi.order, {
+      params: { id: orders[0]?.id ?? '' },
+      branchId: company.branchId,
+    })
+    return order.lines.reduce((sum, l) => sum + l.qty / 1000, 0)
+  }
+
+  await basket()
+  await cut()
+  await send()
+  await expect(dialog(guest).getByRole('alert')).toBeVisible()
+  await guest.unroute('**/api/guest/orders')
+  await guest.reload()
+  // Asked of the venue on loading: it is there, so the basket is empty and says sent.
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  await expect(guest.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  expect(await dishes()).toBe(1)
+
+  // A second tap without loading anew is the same basket.
+  await guest.getByRole('button', { name: 'Menu', exact: true }).click()
+  await basket()
+  await cut()
+  await send()
+  await expect(dialog(guest).getByRole('alert')).toBeVisible()
+  await guest.unroute('**/api/guest/orders')
+  await send()
+  await expect(guest.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  expect(await dishes()).toBe(2)
+})
