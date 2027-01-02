@@ -303,6 +303,8 @@ export const OrderSummary = z.object({
   channel: Channel,
   practice: z.boolean(),
   tableIds: z.array(Id),
+  /** Where paid food goes: the tables the order had, once its bill is closed. Empty while it is open. */
+  servedTables: z.array(z.string()),
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),

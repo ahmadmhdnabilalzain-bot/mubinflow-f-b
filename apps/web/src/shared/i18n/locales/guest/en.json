@@ -308,5 +308,10 @@
   "bill.share": "How much of the bill",
   "bill.share_all": "All",
   "error.bill_code_old": "This code is old. Please ask our staff for a new bill.",
-  "error.check_changed": "The bill was split again. Please ask our staff for the new one."
+  "error.check_changed": "The bill was split again. Please ask our staff for the new one.",
+  "mine.save": "Done",
+  "mine.consent": "Yes, use this to prepare my food. It is health information: it is removed after my visit unless I ask to be remembered.",
+  "mine.title": "Your allergies",
+  "mine.told": "Allergic to: {list}",
+  "mine.open": "I have an allergy"
 }
