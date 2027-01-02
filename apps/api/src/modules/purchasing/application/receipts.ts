@@ -1,6 +1,6 @@
-import type { Receipt, ReceiptInput } from '@mubinflow/contracts'
+import type { EventPayload, Receipt, ReceiptInput } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
-import { receivingRange } from '@mubinflow/uae-rules'
+import { receivingRange, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -47,6 +47,22 @@ export async function receive(
   )
   const day = localDate(ctx.now)
   const { emirate } = await getBranch(ctx)
+  // A delivery checked at the door. A bill typed later records what already happened.
+  const licence = supplierLicence(supplier.licenceExpiresOn, emirate, day)
+  const takesGoods = input.lines.some((l) => l.packs > 0 || l.freePacks > 0)
+  if (options.checkTemperature && licence.blocks && takesGoods) {
+    if (!input.licenceOverride || !ctx.can('purchasing.approve_order')) {
+      throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {
+        name: supplier.name,
+      })
+    }
+    await ctx.audit('purchasing.lapsed_supplier_accepted', {
+      entity: 'supplier',
+      entityId: supplier.id,
+      details: { reason: input.licenceOverride },
+    })
+  }
+  const deviations: EventPayload<'purchasing.goods_deviation'>['lines'] = []
   const lines = input.lines.map((line) => {
     const ingredient = ingredients.get(line.ingredientId)
     if (!ingredient) throw notFound('Ingredient')
@@ -84,6 +100,37 @@ export async function receive(
         throw invalid('too_cold', `${ingredient.name} is too cold. Refuse it, or write why it was accepted`, {
           name: ingredient.name,
         })
+      }
+    }
+    if (options.checkTemperature) {
+      const about = {
+        lineNo: input.lines.indexOf(line),
+        ingredientName: ingredient.name,
+        temperatureTenthC: line.temperatureTenthC ?? null,
+        batchCode: line.batchCode || null,
+      }
+      if (line.refusedPacks > 0) {
+        deviations.push({ ...about, problem: 'refused', note: line.refuseReason ?? null })
+      }
+      if (line.packs > 0) {
+        const range =
+          ingredient.storage === 'chilled' || ingredient.storage === 'frozen'
+            ? receivingRange(ingredient.storage, day, emirate)
+            : undefined
+        const temp = line.temperatureTenthC
+        if (range && temp !== null && temp !== undefined) {
+          if (temp > range.maxTenthC)
+            deviations.push({ ...about, problem: 'too_warm', note: input.note ?? null })
+          if (range.minTenthC !== undefined && temp < range.minTenthC) {
+            deviations.push({ ...about, problem: 'too_cold', note: input.note ?? null })
+          }
+        }
+        if (line.expiresOn && line.expiresOn < day) {
+          deviations.push({ ...about, problem: 'expired', note: input.note ?? null })
+        }
+        if (licence.lapsed) {
+          deviations.push({ ...about, problem: 'supplier_licence', note: input.licenceOverride ?? null })
+        }
       }
     }
     return {
@@ -186,6 +233,15 @@ export async function receive(
         baseUnit: l.ingredient.baseUnit,
         storage: l.ingredient.storage,
       })),
+    })
+  }
+  if (deviations.length > 0) {
+    await ctx.emit('purchasing.goods_deviation', {
+      receiptId: id,
+      supplierId: input.supplierId,
+      supplierName: supplier.name,
+      receivedOn: options.came ?? day,
+      lines: deviations,
     })
   }
   await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })

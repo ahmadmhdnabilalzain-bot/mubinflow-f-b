@@ -3,6 +3,7 @@ import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
+import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -166,6 +167,7 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
   const [reference, setReference] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
+  const [licenceReason, setLicenceReason] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
   const save = useAction(purchasingApi.receive, {
     refreshes: [purchasingApi.receipts, purchasingApi.orders, purchasingApi.suggestions],
@@ -208,7 +210,9 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         supplierId,
         orderId: order?.id ?? null,
         reference: reference || null,
+        note: note || null,
         photoFileId,
+        licenceOverride: licenceReason || null,
         lines: ready,
       },
     })
@@ -223,6 +227,7 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         placeholder={t('choose')}
         options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: name(s) }))}
       />
+      <LicenceWarning supplierId={supplierId} reason={licenceReason} onReason={setLicenceReason} />
       {lines.map((line) => (
         <DeliveryLine
           key={line.key}

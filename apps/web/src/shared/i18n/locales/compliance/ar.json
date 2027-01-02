@@ -599,5 +599,9 @@
   "errors.never_recool": "الطعام المُعاد تسخينه لا يُبرَّد مرة أخرى. تخلص منه.",
   "errors.storage_needed": "حدد إن كان الطعام يُحفظ ساخناً أم بارداً.",
   "errors.method_needed": "حدد طريقة الإذابة.",
-  "notice.food_overdue": "تخلص منه الآن: {food} تجاوز الوقت الآمن. مخالفة اشتراطات سلامة الغذاء: غرامة من {breachFrom} إلى {breachTo} درهم. الغذاء الضار: من {harmFrom} درهم والحبس {harmMonths} أشهر."
+  "notice.food_overdue": "تخلص منه الآن: {food} تجاوز الوقت الآمن. مخالفة اشتراطات سلامة الغذاء: غرامة من {breachFrom} إلى {breachTo} درهم. الغذاء الضار: من {harmFrom} درهم والحبس {harmMonths} أشهر.",
+  "problem.refused": "رُفض عند الاستلام",
+  "problem.expired": "منتهي الصلاحية",
+  "problem.supplier_licence": "رخصة المورد كانت منتهية",
+  "problem.too_long": "مدة طويلة دون تحكم بالحرارة"
 }

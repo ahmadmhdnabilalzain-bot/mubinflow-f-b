@@ -555,5 +555,9 @@
   "errors.never_recool": "Reheated food is never cooled again. Throw it away.",
   "errors.storage_needed": "Say if the food is kept hot or cold.",
   "errors.method_needed": "Say how it is thawing.",
-  "notice.food_overdue": "Throw away now: {food} is past its safe time. Breaking food safety rules: fines of AED {breachFrom} to {breachTo}. Harmful food: from AED {harmFrom} and {harmMonths} months in prison."
+  "notice.food_overdue": "Throw away now: {food} is past its safe time. Breaking food safety rules: fines of AED {breachFrom} to {breachTo}. Harmful food: from AED {harmFrom} and {harmMonths} months in prison.",
+  "problem.refused": "Refused at the door",
+  "problem.expired": "Past its date",
+  "problem.supplier_licence": "Supplier licence had run out",
+  "problem.too_long": "Too long without temperature control"
 }

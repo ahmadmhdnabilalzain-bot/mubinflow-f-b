@@ -2,7 +2,13 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { dailyReminders, followBranches, refreshList, warnMissedChecks } from './application/reminders.ts'
 import { setUpCompliance } from './application/setup.ts'
 import { followStaffCertificatesHere } from './application/staff-certificates.ts'
-import { noteGuest, noteSentLines, receiveGoods, settleArrivals } from './application/trace.ts'
+import {
+  noteDeviations,
+  noteGuest,
+  noteSentLines,
+  receiveGoods,
+  settleArrivals,
+} from './application/trace.ts'
 import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
@@ -31,6 +37,9 @@ export const complianceModule: AppModule = {
     // Health cards and training are typed in the staff file only.
     on('people.certificates_changed', 'compliance.follow_staff', (ctx) => followStaffCertificatesHere(ctx)),
     on('purchasing.goods_received', 'compliance.note_batches', (ctx, payload) => receiveGoods(ctx, payload)),
+    on('purchasing.goods_deviation', 'compliance.note_deviations', (ctx, payload) =>
+      noteDeviations(ctx, payload),
+    ),
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),
     ),

@@ -98,6 +98,8 @@ export const PurchaseOrderLineInput = z.object({
 })
 export const OrderInput = z.object({
   supplierId: Id,
+  /** Why something is bought from a supplier whose licence has run out, where that is not allowed otherwise. */
+  licenceOverride: OptionalText,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
   lines: z.array(PurchaseOrderLineInput).min(1).max(100),
@@ -580,6 +582,8 @@ export const ReceiptLineInput = z.object({
 })
 export const ReceiptInput = z.object({
   supplierId: Id,
+  /** Why goods are taken from a supplier whose licence has run out. */
+  licenceOverride: OptionalText,
   orderId: Id.nullish(),
   /** The delivery note number. */
   reference: OptionalText,
@@ -916,7 +920,12 @@ export const purchasingApi = {
     summary: 'What can be bought',
     access: view,
     scope: 'branch',
-    response: z.object({ ingredients: z.array(BuyIngredient), banned: z.array(PlasticWarning) }),
+    response: z.object({
+      ingredients: z.array(BuyIngredient),
+      banned: z.array(PlasticWarning),
+      /** Suppliers whose licence has run out, and whether that stops buying from them in this emirate. */
+      lapsedSuppliers: z.array(z.object({ supplierId: Id, expiredOn: IsoDate, blocks: z.boolean() })),
+    }),
   }),
 
   suggestions: endpoint({

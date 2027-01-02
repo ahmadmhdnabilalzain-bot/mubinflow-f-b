@@ -5,9 +5,11 @@ import {
   type OrderSuggestion,
   type PurchaseOrder,
 } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import { supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
@@ -130,10 +132,18 @@ export async function createOrder(
   )
   const totalFils = input.lines.reduce((s, l) => s + priceOfPacks(l.priceFils, l.packs), 0)
   const { approvalAboveFils } = await buyingSettings(ctx)
+  const { emirate } = await getBranch(ctx)
+  const licence = supplierLicence(supplier.licenceExpiresOn, emirate, localDate(ctx.now))
+  const mayApprove = !unattended && ctx.can('purchasing.approve_order')
+  // Where a lapsed licence blocks, only somebody who may approve orders buys anyway, and says why.
+  if (licence.blocks && mayApprove && !input.licenceOverride) {
+    throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {
+      name: supplier.name,
+    })
+  }
   const waits =
-    approvalAboveFils !== null &&
-    totalFils > approvalAboveFils &&
-    (unattended || !ctx.can('purchasing.approve_order'))
+    (licence.blocks && !mayApprove) ||
+    (approvalAboveFils !== null && totalFils > approvalAboveFils && !mayApprove)
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
   await ctx.tx
@@ -181,7 +191,11 @@ export async function createOrder(
   await ctx.audit('purchasing.order_created', {
     entity: 'order',
     entityId: id,
-    details: { number, totalFils },
+    details: {
+      number,
+      totalFils,
+      ...(licence.lapsed ? { licenceLapsed: true, reason: input.licenceOverride ?? null } : {}),
+    },
   })
   await ctx.live('purchasing')
   const [order] = await listOrders(ctx, id)
