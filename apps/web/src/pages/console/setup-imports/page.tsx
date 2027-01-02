@@ -246,6 +246,7 @@ function Results({ rows, labels }: { rows: ImportRowResult[]; labels: Record<str
     lookup('setup', `errors.${code}`) ??
     lookup('common', `errors.${code}`) ??
     t('problem.not_valid')
+  const format = useFormat()
   return (
     <Table
       caption={t('import.results')}
@@ -255,6 +256,16 @@ function Results({ rows, labels }: { rows: ImportRowResult[]; labels: Record<str
       columns={[
         { key: 'row', header: t('import.row'), cell: (r) => r.row },
         { key: 'name', header: t('column.name'), cell: (r) => r.name },
+        ...(rows.some((r) => r.priceFils !== undefined)
+          ? [
+              {
+                key: 'price',
+                header: t('column.price'),
+                align: 'end' as const,
+                cell: (r: ImportRowResult) => (r.priceFils === undefined ? '' : format.money(r.priceFils)),
+              },
+            ]
+          : []),
         {
           key: 'action',
           header: t('import.outcome'),

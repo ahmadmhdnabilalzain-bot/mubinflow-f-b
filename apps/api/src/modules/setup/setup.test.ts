@@ -333,6 +333,27 @@ describe('imports', () => {
     expect((await staff()).every((s) => s.endDate !== null)).toBe(true)
   })
 
+  it('reads a decimal comma in a price, shows every price in the check and refuses a guess', async () => {
+    const company = await t.company()
+    const checked = await bring(
+      company,
+      'menu',
+      [
+        { name: 'Cinnamon roll', price: '1,5' },
+        { name: 'Lamb ouzi', price: '1,250.00' },
+        { name: 'Machboos', price: '12,50' },
+        { name: 'Unclear', price: '1.250,50' },
+      ],
+      false,
+    )
+    expect(checked.rows.map((r) => [r.priceFils, r.problems[0]?.code])).toEqual([
+      [150, undefined],
+      [125_000, undefined],
+      [1_250, undefined],
+      [undefined, 'not_a_price'],
+    ])
+  })
+
   it('brings in a guest list and leaves those who have since visited', async () => {
     const company = await t.company()
     const run = await bring(company, 'guests', [

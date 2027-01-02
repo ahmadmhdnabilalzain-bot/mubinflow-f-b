@@ -185,6 +185,8 @@ export const ImportRowResult = z.object({
   row: z.int(),
   action: z.enum(['create', 'update', 'skip']),
   name: z.string(),
+  /** For menus: what the row says the dish costs, as it was read. */
+  priceFils: z.int().optional(),
   problems: z.array(z.object({ field: z.string().nullable(), code: z.string() })),
 })
 export type ImportRowResult = z.infer<typeof ImportRowResult>

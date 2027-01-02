@@ -445,7 +445,7 @@
   "import.action.skip": "Left out",
   "import.problem.needed": "this is needed",
   "import.problem.too_long": "too long",
-  "import.problem.not_a_price": "not a price",
+  "import.problem.not_a_price": "not a price. Write it like 12.50",
   "import.problem.unknown_value": "unknown value",
   "import.problem.yes_or_no": "write yes or no",
   "import.problem.not_a_number": "not a valid number",
@@ -525,5 +525,6 @@
   "audit.marked_sold_out": "Marked sold out",
   "audit.countdown_set": "Started a portion countdown",
   "audit.marked_available": "Marked available again",
-  "audit.settings_saved": "Changed menu settings"
+  "audit.settings_saved": "Changed menu settings",
+  "import.price": "Price"
 }
