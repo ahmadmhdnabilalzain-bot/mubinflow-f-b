@@ -1,6 +1,7 @@
 import { catalogApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { availabilityBoard, getSettings, saveSettings, setAvailability } from '../application/availability.ts'
+import { dayPrices, setDayPrice } from '../application/day-prices.ts'
 import { archiveGroup, listGroups, saveGroup } from '../application/groups.ts'
 import { importItems } from '../application/import.ts'
 import { itemIndex } from '../application/item-index.ts'
@@ -97,6 +98,8 @@ export function catalogRoutes(implement: Implement): void {
 
   implement(api.availability, (ctx) => availabilityBoard(ctx))
   implement(api.setAvailability, (ctx, { body }) => setAvailability(ctx, body))
+  implement(api.dayPrices, (ctx) => dayPrices(ctx))
+  implement(api.setDayPrice, (ctx, { body }) => setDayPrice(ctx, body))
   implement(api.getSettings, (ctx) => getSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
 

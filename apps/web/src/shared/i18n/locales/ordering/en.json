@@ -915,5 +915,11 @@
   "takeOver.not_here": "Do this on a till or tablet that is connected to this branch.",
   "takeOver.pin": "PIN of somebody who may take money",
   "guests.brand_pages": "A page for each brand",
-  "guests.brand_code": "Code of {brand}"
+  "guests.brand_code": "Code of {brand}",
+  "errors.minimum_portions": "This dish is taken a few at a time. Raise the quantity.",
+  "menu.market_price": "Market price",
+  "menu.per_100g": "/ 100 g",
+  "menu.per_person": "per person",
+  "sheet.at_least": "At least {min}",
+  "sheet.per_100g": "{price} per 100 g"
 }

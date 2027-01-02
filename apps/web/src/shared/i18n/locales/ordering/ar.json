@@ -939,5 +939,11 @@
   "takeOver.not_here": "نفّذ ذلك على جهاز بيع أو جهاز لوحي مربوط بهذا الفرع.",
   "takeOver.pin": "رمز موظف مخوَّل باستلام المال",
   "guests.brand_pages": "صفحة لكل علامة تجارية",
-  "guests.brand_code": "رمز {brand}"
+  "guests.brand_code": "رمز {brand}",
+  "errors.minimum_portions": "يُطلب هذا الطبق بعدد أدنى من الحصص. زد الكمية.",
+  "menu.market_price": "سعر السوق",
+  "menu.per_100g": "/ 100 غ",
+  "menu.per_person": "للشخص",
+  "sheet.at_least": "الحد الأدنى: {min}",
+  "sheet.per_100g": "{price} لكل 100 غرام"
 }

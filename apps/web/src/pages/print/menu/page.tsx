@@ -102,7 +102,13 @@ function DishLine({ dish }: { dish: Dish }) {
     keys.map((k) => table[k] ?? k).join(join)
   const allergens = dish.allergens.map((a) => `allergen.${a}`)
   const diets = dish.diets.map((d) => `diet.${d}`)
-  const price = (fils: number) => `AED ${formatAed(fils)}${dish.soldBy === 'weight' ? ' / kg' : ''}`
+  // Paper outlives the day, so a market price is named and no figure printed.
+  const per100 = dish.soldBy === 'weight' && dish.priceUnit === '100g'
+  const unit = per100 ? ' / 100 g' : dish.soldBy === 'weight' ? ' / kg' : ''
+  const price = (fils: number) =>
+    dish.marketPrice
+      ? 'Market price · سعر السوق'
+      : `AED ${formatAed(per100 ? Math.round(fils / 10) : fils)}${unit}`
   return (
     <article className="break-inside-avoid">
       <div className="flex items-start justify-between gap-4 font-semibold">
@@ -130,6 +136,17 @@ function DishLine({ dish }: { dish: Dish }) {
           </span>
         </p>
       ))}
+      {(dish.perPerson || (dish.minQty ?? 1) > 1) && (
+        <Both
+          en={[dish.perPerson ? 'Per person' : '', (dish.minQty ?? 1) > 1 ? `At least ${dish.minQty}` : '']
+            .filter(Boolean)
+            .join(' · ')}
+          ar={[dish.perPerson ? 'للشخص' : '', (dish.minQty ?? 1) > 1 ? `الحد الأدنى: ${dish.minQty}` : '']
+            .filter(Boolean)
+            .join(' · ')}
+          className="text-sm"
+        />
+      )}
       {marks.length > 0 && (
         <Both en={words(marks, EN, ' · ')} ar={words(marks, AR, ' · ')} className="text-sm font-bold" />
       )}

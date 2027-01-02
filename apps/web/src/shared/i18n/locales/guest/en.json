@@ -341,5 +341,11 @@
   "bill.other_ways": "Other ways to pay",
   "bill.mobile": "Your mobile number",
   "error.phone_needed": "Give your UAE mobile number.",
-  "error.way_refused": "This way of paying was not accepted. Choose another, or pay our staff."
+  "error.way_refused": "This way of paying was not accepted. Choose another, or pay our staff.",
+  "error.minimum_portions": "One of your dishes is taken a few at a time. Raise its quantity.",
+  "market_price": "Market price",
+  "ask.market": "Ask our staff for today’s price",
+  "per_100g": "{price} / 100 g",
+  "per_person": "per person",
+  "at_least": "At least {min}"
 }

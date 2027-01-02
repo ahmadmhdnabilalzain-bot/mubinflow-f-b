@@ -129,7 +129,9 @@ export function ItemSheet({
   const words = useFoodWords()
   const [options, setOptions] = useState(() => (line.isNew ? defaultOptions(item) : line.options))
   const [choices, setChoices] = useState(() => line.choices ?? [])
-  const [qty, setQty] = useState(item.soldBy === 'weight' ? 1 : line.qty / 1000)
+  const least = item.soldBy === 'portion' ? (item.minQty ?? 1) : 1
+  const typed = item.soldBy === 'open' || item.priced === false
+  const [qty, setQty] = useState(item.soldBy === 'weight' ? 1 : Math.max(least, line.qty / 1000))
   const [grams, setGrams] = useState(item.soldBy === 'weight' && !line.isNew ? String(line.qty / 1000) : '')
   const [price, setPrice] = useState(line.openPriceFils ?? null)
   const [seat, setSeat] = useState(line.seat)
@@ -142,7 +144,7 @@ export function ItemSheet({
     qty: item.soldBy === 'weight' ? Math.round(Number(grams) * 1000) : qty * 1000,
     options,
     ...(item.comboSteps.length ? { choices } : {}),
-    ...(item.soldBy === 'open' && price !== null ? { openPriceFils: price } : {}),
+    ...(typed && price !== null ? { openPriceFils: price } : {}),
     seat,
     course,
     note,
@@ -163,7 +165,7 @@ export function ItemSheet({
       )
     }) &&
     (item.soldBy !== 'weight' || Number(grams) > 0) &&
-    (item.soldBy !== 'open' || price !== null)
+    (!typed || price !== null)
 
   const pick = (stepId: string, max: number, menuItemId: string) => {
     const dish = items.get(menuItemId)
@@ -226,13 +228,17 @@ export function ItemSheet({
             autoFocus
             value={grams}
             onChange={(e) => setGrams(e.target.value.replace(/\D/g, '').slice(0, 5))}
-            hint={t('sheet.per_kilo', { price: format.money(item.priceFils) })}
+            hint={
+              typed
+                ? undefined
+                : item.priceUnit === '100g'
+                  ? t('sheet.per_100g', { price: format.money(Math.round(item.priceFils / 10)) })
+                  : t('sheet.per_kilo', { price: format.money(item.priceFils) })
+            }
           />
         )}
         {item.soldBy === 'weight' && <ScaleButton onWeight={(read) => setGrams(String(read))} />}
-        {item.soldBy === 'open' && (
-          <MoneyField label={t('sheet.price')} value={price} onChange={setPrice} autoFocus />
-        )}
+        {typed && <MoneyField label={t('sheet.price')} value={price} onChange={setPrice} autoFocus />}
         <Options item={item} chosen={options} onChange={setOptions} />
         {item.comboSteps.map((step) => (
           <div key={step.id} className="grid gap-3">
@@ -285,6 +291,7 @@ export function ItemSheet({
         {item.soldBy !== 'weight' && (
           <Stepper
             value={qty}
+            min={least}
             onChange={setQty}
             label={t('sheet.quantity')}
             less={t('sheet.less')}

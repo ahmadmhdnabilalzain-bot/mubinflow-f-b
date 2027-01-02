@@ -83,6 +83,16 @@ export type SellableOption = z.infer<typeof SellableOption>
 export const SellableGroup = group(SellableOption)
 export type SellableGroup = z.infer<typeof SellableGroup>
 
+export const DayPrice = z.object({
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  soldBy: SoldBy,
+  priceUnit: z.enum(['kg', '100g']),
+  priceFils: z.int().nullable(),
+})
+export type DayPrice = z.infer<typeof DayPrice>
+
 export const SellableItem = z.object({
   id: Id,
   brandId: Id,
@@ -94,6 +104,12 @@ export const SellableItem = z.object({
   soldBy: SoldBy,
   /** What it costs now on this channel, after timed prices. Per kilogram when sold by weight. */
   priceFils: z.int(),
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  minQty: z.int().optional(),
+  perPerson: z.boolean().optional(),
+  marketPrice: z.boolean().optional(),
+  /** False for a market price that has not been set today: somebody types it. */
+  priced: z.boolean().optional(),
   /** The usual price, when a timed price is lower. */
   usualPriceFils: z.int().nullable(),
   /** The timed price that is on, so that staff and guests know until when it lasts. */
@@ -759,6 +775,23 @@ export const catalogApi = {
     access: 'catalog.mark_sold_out',
     scope: 'branch',
     response: AvailabilityBoard,
+  }),
+  dayPrices: endpoint({
+    method: 'GET',
+    path: '/catalog/day-prices',
+    summary: 'Dishes sold at the market price, with today’s figure',
+    access: 'catalog.manage_prices',
+    scope: 'branch',
+    response: z.array(DayPrice),
+  }),
+  setDayPrice: endpoint({
+    method: 'PUT',
+    path: '/catalog/day-prices',
+    summary: 'Set or take away the market price of a dish for today',
+    access: 'catalog.manage_prices',
+    scope: 'branch',
+    body: z.object({ itemId: Id, priceFils: z.int().min(1).max(100_000_000).nullable() }),
+    response: Ok,
   }),
   setAvailability: endpoint({
     method: 'POST',

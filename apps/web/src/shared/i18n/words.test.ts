@@ -102,6 +102,8 @@ const brands: Record<string, string> = {
   Docker: 'the program the server runs in',
   Chrome: 'the browser',
   Google: 'the company',
+  'Apple Wallet': 'the phone’s wallet for cards and passes',
+  'Google Wallet': 'the phone’s wallet for cards and passes',
   Gemini: 'Google’s model',
   Nano: 'part of Google’s name “Nano Banana”',
   Banana: 'part of Google’s name “Nano Banana”',

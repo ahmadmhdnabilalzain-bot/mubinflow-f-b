@@ -645,7 +645,8 @@ async function orderAgain(
         menuItemId: p.menuItemId,
         options: chosen(p.options),
       })),
-      openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
+      // Taken only where a person typed it: an open amount, or a market price not set today.
+      openPriceFils: line.unitPriceFils,
       seat: line.seat,
       course: line.course,
       note: line.note,

@@ -76,6 +76,10 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
       description: item.description,
       descriptionAr: item.descriptionAr,
       soldBy: item.soldBy as SoldBy,
+      priceUnit: item.priceUnit as 'kg' | '100g',
+      marketPrice: item.marketPrice,
+      minQty: item.minQty,
+      perPerson: item.perPerson,
       priceFils,
       sizes: (sizesOf.get(item.id) ?? []).map((s) => ({
         name: s.name,

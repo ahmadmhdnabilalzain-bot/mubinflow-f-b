@@ -147,11 +147,19 @@ export function MenuPane({
                     ? t('menu.sold_out')
                     : item.soldBy === 'open'
                       ? t('menu.open_price')
-                      : format.amount(item.priceFils)}
+                      : item.priced === false
+                        ? t('menu.market_price')
+                        : format.amount(
+                            item.priceUnit === '100g' ? Math.round(item.priceFils / 10) : item.priceFils,
+                          )}
                   {!item.soldOut && item.usualPriceFils !== null && (
                     <s className="ms-2">{format.amount(item.usualPriceFils)}</s>
                   )}
-                  {item.soldBy === 'weight' && ` / ${t('menu.kg')}`}
+                  {item.soldBy === 'weight' &&
+                    item.priced !== false &&
+                    (item.priceUnit === '100g' ? ` ${t('menu.per_100g')}` : ` / ${t('menu.kg')}`)}
+                  {item.perPerson && ` ${t('menu.per_person')}`}
+                  {(item.minQty ?? 1) > 1 && ` · ${t('sheet.at_least', { min: item.minQty ?? 1 })}`}
                 </span>
                 {!item.soldOut && item.remaining !== null && (
                   <span className="text-sm font-semibold text-warn">

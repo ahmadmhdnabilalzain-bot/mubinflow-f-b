@@ -199,6 +199,12 @@ export const GuestItem = z.object({
   descriptionAr: z.string().nullable(),
   type: ItemType,
   priceFils: z.int(),
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  minQty: z.int().optional(),
+  perPerson: z.boolean().optional(),
+  marketPrice: z.boolean().optional(),
+  priced: z.boolean().optional(),
+  soldBy: z.enum(['portion', 'weight', 'open']).optional(),
   usualPriceFils: z.int().nullable(),
   /** No VAT is charged on it, so that the basket can name the sum the bill will ask. */
   noVat: z.boolean(),
@@ -217,7 +223,7 @@ export const GuestItem = z.object({
   calories: z.int().nullable(),
   soldOut: z.boolean(),
   /** Why it cannot be ordered here although it is on the menu. */
-  askStaff: z.enum(['by_weight', 'not_now']).nullable(),
+  askStaff: z.enum(['by_weight', 'not_now', 'market']).nullable(),
   /** Staff check an ID before it is made. */
   needsId: z.boolean(),
   groups: z.array(GuestGroup),

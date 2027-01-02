@@ -72,6 +72,13 @@ const itemShape = {
   soldBy: SoldBy,
   /** Per portion, or per kilogram when sold by weight. Includes VAT. */
   priceFils: Price,
+  /** How a price by weight is shown and typed. priceFils is per kilogram either way. */
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  /** Portions that have to be taken together. */
+  minQty: z.int().min(1).max(50).optional(),
+  perPerson: z.boolean().optional(),
+  /** Set for the day; until then the till types it and guests are told to ask. */
+  marketPrice: z.boolean().optional(),
   vatCategory: VatCategory,
   prepArea: PrepArea,
   picture: Picture.nullable(),
@@ -623,6 +630,10 @@ export const PrintableMenu = z.object({
           descriptionAr: z.string().nullable(),
           soldBy: SoldBy,
           priceFils: z.int(),
+          priceUnit: z.enum(['kg', '100g']).optional(),
+          marketPrice: z.boolean().optional(),
+          minQty: z.int().optional(),
+          perPerson: z.boolean().optional(),
           /** Sizes with their full price, when the item has sizes. */
           sizes: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() })),
           allergens: z.array(Allergen),

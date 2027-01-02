@@ -86,16 +86,16 @@ function Dish({
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
         {contains && <span className="text-sm text-ink-soft">{contains}</span>}
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
-          <span className="font-semibold num">
-            {item.askStaff === 'by_weight'
-              ? x.t('per_kg', { price: x.money(item.priceFils) })
-              : x.money(item.priceFils)}
-          </span>
+          <span className="font-semibold num">{priceWords(x, item)}</span>
           {item.usualPriceFils !== null && (
             <s className="text-sm text-ink-soft num">{x.money(item.usualPriceFils)}</s>
           )}
           {item.calories !== null && (
             <span className="text-sm text-ink-soft num">{x.t('calories', { calories: item.calories })}</span>
+          )}
+          {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}
+          {(item.minQty ?? 1) > 1 && (
+            <span className="text-sm">{x.t('at_least', { min: item.minQty ?? 1 })}</span>
           )}
           {item.soldOut && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
           {item.askStaff && <span className="text-sm font-semibold">{x.t(`ask.${item.askStaff}`)}</span>}
@@ -116,4 +116,13 @@ function Dish({
       )}
     </button>
   )
+}
+
+/** "AED 12.00 / 100 g", "Market price", or the price alone. */
+function priceWords(x: ReturnType<typeof useText>, item: GuestItem): string {
+  if (item.priced === false) return x.t('market_price')
+  if (item.soldBy !== 'weight') return x.money(item.priceFils)
+  return item.priceUnit === '100g'
+    ? x.t('per_100g', { price: x.money(Math.round(item.priceFils / 10)) })
+    : x.t('per_kg', { price: x.money(item.priceFils) })
 }

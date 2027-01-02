@@ -9,7 +9,7 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { creditToShow } from '@mubinflow/contracts'
-import { endsAt, localDate } from '@mubinflow/core'
+import { businessDay, endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
@@ -258,18 +258,35 @@ async function loadItems(
   const choicesOf = groupBy(choices, 'stepId')
 
   const swapped = await stockAllergens(ctx)
+  const marketIds = rows.filter((r) => r.marketPrice).map((r) => r.id)
+  const today = new Map(
+    marketIds.length === 0
+      ? []
+      : (
+          await tx
+            .selectFrom('catalog.dayPrice')
+            .select(['itemId', 'priceFils'])
+            .where('branchId', '=', branch.id)
+            .where('businessDay', '=', businessDay(ctx.now, branch.closingHour))
+            .where('itemId', 'in', marketIds)
+            .execute()
+        ).map((p) => [p.itemId, p.priceFils]),
+  )
   const built = rows.map((row) => {
     const type = row.type as ItemType
-    const now = priceNow(
-      {
-        id: row.id,
-        type,
-        priceFils: row.priceFils,
-        sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
-      },
-      rules,
-      where,
-    )
+    // A market price is what was set for today: offers and channel prices do not reach it.
+    const now = row.marketPrice
+      ? { priceFils: today.get(row.id) ?? 0, rule: null }
+      : priceNow(
+          {
+            id: row.id,
+            type,
+            priceFils: row.priceFils,
+            sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+          },
+          rules,
+          where,
+        )
     return {
       id: row.id,
       brandId: row.brandId,
@@ -280,7 +297,12 @@ async function loadItems(
       type,
       soldBy: row.soldBy as SellableItem['soldBy'],
       priceFils: now.priceFils,
-      usualPriceFils: now.priceFils < row.priceFils ? row.priceFils : null,
+      usualPriceFils: !row.marketPrice && now.priceFils < row.priceFils ? row.priceFils : null,
+      priceUnit: row.priceUnit as 'kg' | '100g',
+      minQty: row.minQty,
+      perPerson: row.perPerson,
+      marketPrice: row.marketPrice,
+      priced: !row.marketPrice || today.has(row.id),
       offer: offerOf(now.rule, where.at),
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,

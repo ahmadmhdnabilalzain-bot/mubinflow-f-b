@@ -51,6 +51,19 @@ export interface CatalogComboStep {
   rowNode: string | null
 }
 
+export interface CatalogDayPrice {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  businessDay: string
+  priceFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogItem {
   id: string
   companyId: string
@@ -83,6 +96,10 @@ export interface CatalogItem {
   rowVersion: Generated<number>
   rowNode: string | null
   notInBranches: Generated<string[]>
+  priceUnit: Generated<'kg' | '100g'>
+  minQty: Generated<number>
+  perPerson: Generated<boolean>
+  marketPrice: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -7300,6 +7317,7 @@ export interface DB {
   'catalog.availability': CatalogAvailability
   'catalog.comboChoice': CatalogComboChoice
   'catalog.comboStep': CatalogComboStep
+  'catalog.dayPrice': CatalogDayPrice
   'catalog.item': CatalogItem
   'catalog.itemOptionGroup': CatalogItemOptionGroup
   'catalog.menu': CatalogMenu
