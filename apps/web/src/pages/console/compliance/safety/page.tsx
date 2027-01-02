@@ -128,7 +128,7 @@ function RecordsTab() {
           fileName={t('records.title')}
           rows={records.data?.entries ?? []}
           columns={[
-            { header: t('records.when'), value: (e) => format.dateTime(e.recordedAt) },
+            { header: t('records.when'), kind: 'datetime', value: (e) => e.recordedAt },
             { header: t('records.check'), value: what },
             { header: t('records.reading'), value: reading },
             { header: t('records.result'), value: (e) => t(`checks.result.${e.result}`) },

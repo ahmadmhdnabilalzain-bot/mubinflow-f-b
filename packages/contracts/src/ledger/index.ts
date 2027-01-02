@@ -71,7 +71,7 @@ export const Figures = z.object({
 })
 export type Figures = z.infer<typeof Figures>
 
-export const PROFIT_PERIODS = ['today', 'week', 'month'] as const
+export const PROFIT_PERIODS = ['today', 'week', 'month', 'last_month'] as const
 export const ProfitNow = z.object({
   periods: z.array(
     z.object({

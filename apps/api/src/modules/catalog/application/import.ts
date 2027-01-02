@@ -15,14 +15,15 @@ const same = (a: string) => a.trim().toLowerCase()
 async function findItem(ctx: Ctx, brandId: string, values: ImportValues) {
   const items = await ctx.tx
     .selectFrom('catalog.item')
-    .select(['id', 'name', 'barcode', 'sku'])
+    .select(['id', 'name', 'nameAr', 'barcode', 'sku'])
     .where('brandId', '=', brandId)
     .where('status', '=', 'active')
     .execute()
   return (
     items.find((i) => values.barcode && i.barcode === values.barcode) ??
     items.find((i) => values.sku && i.sku === values.sku) ??
-    items.find((i) => values.name && same(i.name) === same(values.name))
+    items.find((i) => values.name && same(i.name) === same(values.name)) ??
+    items.find((i) => !values.name && values.nameAr && i.nameAr?.trim() === values.nameAr.trim())
   )
 }
 
@@ -130,7 +131,7 @@ export async function importItems(
         ...(values.priceFils === undefined ? {} : { priceFils: values.priceFils }),
         problems: more,
       })
-    if (!values.name && !found) problems.push({ field: 'name', code: 'needed' })
+    if (!values.name && !values.nameAr && !found) problems.push({ field: 'name', code: 'needed' })
     const unread = problems.some((p) => p.field === 'price')
     if (!found && !unread && values.priceFils === undefined && values.soldBy !== 'open') {
       problems.push({ field: 'price', code: 'needed' })

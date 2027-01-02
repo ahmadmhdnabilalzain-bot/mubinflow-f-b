@@ -60,6 +60,7 @@ export function useZodForm<Output extends FieldValues, Input extends FieldValues
             (key, params) => translate('common', key, params),
             (message) =>
               lookup(namespace, `validation.${message}`) ??
+              lookup('common', `validation.${message}`) ??
               (lang === 'en' && isWritten(message) ? message : undefined),
           ),
         }
