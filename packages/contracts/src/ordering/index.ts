@@ -360,6 +360,8 @@ export const Bill = z.object({
   printedAt: IsoDateTime,
   /** This bill was printed before. */
   copy: z.boolean(),
+  /** It takes the place of a printed bill that no longer counts. */
+  replaces: z.boolean(),
   seller: z.object({
     name: z.string(),
     legalName: z.string(),

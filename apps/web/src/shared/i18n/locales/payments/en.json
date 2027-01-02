@@ -1,4 +1,5 @@
 {
+  "errors.second_person": "Somebody else has to confirm money you took to the bank",
   "errors.online_test_mode": "Online payment is in test mode. Please pay another way.",
   "errors.card_on_hold": "This card is on hold: a card company is taking its money back",
   "errors.not_that_much_here": "This branch did not take that much for this account. Give it back where it was paid in.",

@@ -3710,6 +3710,7 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  replacedBill: Generated<boolean>
   reopenedInvoiceId: string | null
 }
 
