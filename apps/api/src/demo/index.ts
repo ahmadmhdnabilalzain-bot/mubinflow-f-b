@@ -82,7 +82,6 @@ export async function seedDemo(
     )
     await announce(venue, team, door.read)
     await takeFromLibrary(venue)
-    await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
     await holdBrunch(venue)
