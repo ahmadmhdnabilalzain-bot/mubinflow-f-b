@@ -1,6 +1,7 @@
 import { identityApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { renderSVG } from 'uqr'
+import { AlertsSettings } from '@/features/notices/alerts-settings'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, Card, PageHeader, TextField, useErrorText, useToast } from '@/shared/ui'
@@ -17,6 +18,7 @@ export default function AccountPage() {
         <Card title={t('account.recovery')} className="w-full max-w-xl">
           <Recovery />
         </Card>
+        <AlertsSettings />
       </div>
     </>
   )

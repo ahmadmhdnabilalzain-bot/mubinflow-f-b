@@ -85,10 +85,18 @@ const commands: Record<string, () => Promise<void>> = {
       await app.close()
     }
   },
+  // pnpm seed [restaurant|cafe|hotel|bakery|nightclub]
   seed: async () => {
     await runMigrate()
-    const { seedDemo } = await import('./demo/index.ts')
-    await seedDemo(config, say)
+    const { DEMO_KINDS, seedVenue } = await import('./demo/venues.ts')
+    const kind = process.argv.slice(3).find((a) => a !== '--') ?? 'restaurant'
+    if (!(DEMO_KINDS as readonly string[]).includes(kind)) {
+      say(`Choose one of: ${DEMO_KINDS.join(', ')}`)
+      process.exitCode = 1
+      return
+    }
+    if (kind === 'restaurant') await (await import('./demo/index.ts')).seedDemo(config, say)
+    else await seedVenue(config, kind as 'cafe', say)
   },
 }
 

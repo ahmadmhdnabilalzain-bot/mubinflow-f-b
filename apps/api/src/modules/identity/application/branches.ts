@@ -67,9 +67,12 @@ export async function getBranch(ctx: Ctx, id: string = ctx.branch): Promise<Bran
   return toBranch(row)
 }
 
-/** Refuses to sell anything in a branch that is paused or closed. Money already owed can still be taken. */
+/**
+ * Refuses to sell anything in a paused branch. Money already owed can still be taken. A closed branch is refused by
+ * the account's own rules, which say so in their own words.
+ */
 export async function assertSelling(ctx: Ctx): Promise<void> {
-  if ((await getBranch(ctx)).status !== 'active') {
+  if ((await getBranch(ctx)).status === 'paused') {
     throw conflict('branch_paused', 'This branch is paused and is not selling')
   }
 }

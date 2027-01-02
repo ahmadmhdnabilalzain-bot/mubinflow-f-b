@@ -10,6 +10,7 @@ import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -205,6 +206,22 @@ function OpenTab({ tab }: { tab: Tab }) {
   const drink = useAction(nightlifeApi.addDrink, act)
   const repeat = useAction(nightlifeApi.repeatRound, act)
   const release = useAction(nightlifeApi.releaseHold, act)
+  const id = useIdQuestion(order.data ?? null)
+  // Alcohol asks for an ID once per tab, as on every other till screen. Then the same tap goes through.
+  const askOrFail = (retry: () => void) => ({
+    onError: (e: unknown) => {
+      if (!id.ask(e, retry, tab.orderId)) toast('error', errorText(e))
+    },
+  })
+  const again = () => repeat.mutate({ params }, askOrFail(again))
+  const pour = (menuItemId: string, name: string) =>
+    drink.mutate(
+      { params, body: { menuItemId } },
+      {
+        onSuccess: () => toast('done', t('bar.added', { name })),
+        ...askOrFail(() => pour(menuItemId, name)),
+      },
+    )
   const open = tab.status === 'open'
   const toPay = order.data?.checks.find((c) => c.status === 'open')
   const lines = (order.data?.lines ?? []).filter((l) => l.state === 'sent' || l.state === 'draft')
@@ -220,12 +237,7 @@ function OpenTab({ tab }: { tab: Tab }) {
         <div className="mt-2 flex flex-wrap gap-2">
           {open && (
             <>
-              <Button
-                size="lg"
-                busy={repeat.isPending}
-                disabled={lines.length === 0}
-                onClick={() => repeat.mutate({ params }, failed)}
-              >
+              <Button size="lg" busy={repeat.isPending} disabled={lines.length === 0} onClick={again}>
                 {t('bar.repeat')}
               </Button>
               <Button size="lg" variant="secondary" onClick={() => setAsk('move')}>
@@ -297,22 +309,14 @@ function OpenTab({ tab }: { tab: Tab }) {
         )}
       </section>
 
-      {open && (
-        <Drinks
-          onPick={(id, name) =>
-            drink.mutate(
-              { params, body: { menuItemId: id } },
-              { onSuccess: () => toast('done', t('bar.added', { name })), ...failed },
-            )
-          }
-        />
-      )}
+      {open && <Drinks onPick={pour} />}
       {open && can('nightlife.comp') && (
         <Button size="lg" variant="quiet" onClick={() => setAsk('tokens')}>
           {t('bar.tokens')}
         </Button>
       )}
 
+      {id.dialog}
       {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}

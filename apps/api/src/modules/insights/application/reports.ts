@@ -7,6 +7,7 @@ import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
+import { holidaysOf } from '../../people/index.ts'
 import { previousRange } from '../domain/periods.ts'
 import { basisPoints, besides, columns, type Draft, ratio, sumColumns } from '../domain/reports.ts'
 import { branchesFor } from './access.ts'
@@ -591,6 +592,16 @@ const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
 /** Lists of single events, where there is no row to set beside another. */
 const LISTS: readonly ReportKind[] = ['voids', 'discounts', 'refunds']
 
+/** The company's own holiday calendar for the years of the period and the year before each. */
+async function holidayDates(ctx: Ctx, range: { from: string; to: string }) {
+  const first = Number(range.from.slice(0, 4)) - 1
+  const days: { date: string; name: string }[] = []
+  for (let year = first; year <= Number(range.to.slice(0, 4)); year++) {
+    days.push(...(await holidaysOf(ctx, year)).days)
+  }
+  return days
+}
+
 export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): Promise<InsightReport> {
   if (input.to < input.from) throw invalid('bad_period', 'The period ends before it starts')
   const allowed = await branchesFor(ctx, 'insights.view', input.branchId)
@@ -598,7 +609,12 @@ export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): P
   if (NEEDS_COST.includes(kind) && !seeCost) throw forbidden('stock.view_cost')
   const branchIds = allowed.map((b) => b.id)
   const range = { from: input.from, to: input.to }
-  const previous = previousRange(range, input.compare)
+  const previous = previousRange(
+    range,
+    input.compare,
+    undefined,
+    input.compare === 'holiday' ? await holidayDates(ctx, range) : [],
+  )
   const build = (r: { from: string; to: string }) =>
     BUILDERS[kind](ctx, { scope: { ...r, branchIds }, group: input.group, hour: input.hour, seeCost })
   const now = await build(range)

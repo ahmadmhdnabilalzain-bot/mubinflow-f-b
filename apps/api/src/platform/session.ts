@@ -158,7 +158,7 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
   if (session.kind === 'operator') {
     const operator = await tx
       .selectFrom('operator.staff')
-      .select(['name', 'role'])
+      .select(['name', 'role', 'resellerId'])
       .where('id', '=', session.subjectId)
       .where('disabledAt', 'is', null)
       .executeTakeFirst()
@@ -167,7 +167,7 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
           ...base,
           kind: 'operator',
           name: operator.name,
-          data: { ...session.data, staffRole: operator.role },
+          data: { ...session.data, staffRole: operator.role, resellerId: operator.resellerId },
         }
       : null
   }

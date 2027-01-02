@@ -6,5 +6,7 @@ export default defineRoute({
   path: 'pos',
   permission: 'ordering.take_orders',
   nav: { group: 'sell', label: 'ordering:nav.tables', icon: LayoutGrid, order: 10 },
+  needsTables: true,
+  elsewhere: '/pos/counter',
   page: () => import('./page.tsx'),
 })

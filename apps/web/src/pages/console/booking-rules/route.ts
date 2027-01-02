@@ -6,5 +6,6 @@ export default defineRoute({
   path: 'settings/bookings',
   permission: 'reservations.settings',
   nav: { group: 'settings', label: 'reservations:rules.title', icon: CalendarCog, order: 16 },
+  needsTables: true,
   page: () => import('./page.tsx'),
 })

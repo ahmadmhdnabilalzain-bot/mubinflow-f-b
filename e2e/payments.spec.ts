@@ -22,6 +22,12 @@ async function tableOrder(page: Page, branchId: string, tableId: string, menuIte
     body: { channel: 'waiter', tableIds: [tableId], covers: 2 },
     branchId,
   })
+  // The waiter saw an ID: a mojito may be among them.
+  await api(page.request, orderingApi.idCheck, {
+    params: { id: order.id },
+    body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    branchId,
+  })
   return api(page.request, orderingApi.addLines, {
     params: { id: order.id },
     body: { lines: menuItemIds.map((menuItemId) => ({ menuItemId, qty: 1_000 })), send: true },

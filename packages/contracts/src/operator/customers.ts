@@ -51,6 +51,8 @@ export const CustomerSummary = z.object({
   id: Id,
   name: z.string(),
   createdAt: IsoDateTime,
+  /** null: the customer buys from the seller itself. */
+  resellerName: z.string().nullable(),
   status: z.enum(['none', 'trial', 'active']),
   plan: PlanCodeSchema.nullable(),
   level: AccountLevelSchema,

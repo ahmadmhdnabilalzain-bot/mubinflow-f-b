@@ -1,5 +1,6 @@
 import {
   customersApi,
+  featuresOf,
   identityApi,
   licenceApi,
   operatorAuthApi,
@@ -62,15 +63,7 @@ describe('a venue server and the account', () => {
       body: { plan: 'restaurant' },
     })
     await until('the licence to arrive', async () => (await licenceRows()).length === 1)
-    expect((await state()).features).toEqual([
-      'stock',
-      'compliance',
-      'reservations',
-      'guests',
-      'inbox',
-      'staff',
-    ])
-    // The plan has no accounting: refused by the venue's server itself.
+    expect((await state()).features).toEqual(featuresOf('restaurant', [])) // The plan has no accounting: refused by the venue's server itself.
     await servers.unplug()
     await expect(office()).resolves.toBeDefined()
     await expect(sellAtCounter()).resolves.toBeDefined()

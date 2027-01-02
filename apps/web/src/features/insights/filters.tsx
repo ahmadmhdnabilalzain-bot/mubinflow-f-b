@@ -1,12 +1,14 @@
 import { COMPARE_WITH, type CompareWith, type InsightQuery } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useLocalName, useT } from '@/shared/i18n'
 import { ChipGroup, SelectField, TextField } from '@/shared/ui'
 
 const PRESETS = ['today', 'yesterday', 'week', 'month', 'this_month', 'custom'] as const
 type Preset = (typeof PRESETS)[number]
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 function rangeOf(preset: Exclude<Preset, 'custom'>, today: string) {
   switch (preset) {
@@ -31,9 +33,13 @@ export function useReportFilter(permission = 'insights.view') {
   const everywhere = me.permissions.includes(permission)
   // At one in the morning a venue that closes at five is still in yesterday's business.
   const today = businessDay(new Date(), branch.closingHour)
-  const [preset, setPreset] = useState<Preset>('week')
-  const [custom, setCustom] = useState(rangeOf('week', today))
-  const [branchId, setBranchId] = useState(everywhere ? '' : branch.id)
+  // A link in a message, such as a scheduled report, opens on the days it was about.
+  const [search] = useSearchParams()
+  const asked = { from: search.get('from') ?? '', to: search.get('to') ?? '' }
+  const linked = ISO_DATE.test(asked.from) && ISO_DATE.test(asked.to)
+  const [preset, setPreset] = useState<Preset>(linked ? 'custom' : 'week')
+  const [custom, setCustom] = useState(linked ? asked : rangeOf('week', today))
+  const [branchId, setBranchId] = useState(search.get('branchId') ?? (everywhere ? '' : branch.id))
   const [compare, setCompare] = useState<CompareWith>('none')
   const range = preset === 'custom' ? custom : rangeOf(preset, today)
   const query: InsightQuery = {

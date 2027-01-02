@@ -1,3 +1,5 @@
+import type { Job } from '@mubinflow/contracts'
+
 /** Reading what people type into spreadsheets: Arabic digits, thousand commas, the currency, dates either way round. */
 
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
@@ -65,6 +67,33 @@ export function readRole(text: string | undefined): keyof typeof ROLES | undefin
   const value = plain(text).toLowerCase()
   return (Object.keys(ROLES) as (keyof typeof ROLES)[]).find((role) =>
     (ROLES[role] as readonly string[]).includes(value),
+  )
+}
+
+const JOB_WORDS: Record<Job, string[]> = {
+  manager: ['manager', 'مدير'],
+  supervisor: ['supervisor', 'مشرف'],
+  chef: ['chef', 'head chef', 'شيف'],
+  cook: ['cook', 'kitchen', 'طباخ', 'مطبخ'],
+  kitchen_helper: ['kitchen helper', 'helper', 'steward', 'مساعد مطبخ'],
+  barista: ['barista', 'باريستا'],
+  bartender: ['bartender', 'barman'],
+  waiter: ['waiter', 'waitress', 'server', 'captain', 'نادل'],
+  host: ['host', 'hostess', 'reception', 'مضيف'],
+  cashier: ['cashier', 'كاشير', 'أمين الصندوق'],
+  cleaner: ['cleaner', 'عامل نظافة'],
+  driver: ['driver', 'delivery', 'rider', 'سائق'],
+  store_keeper: ['store keeper', 'storekeeper', 'store_keeper', 'أمين المخزن'],
+  shisha: ['shisha', 'معلم شيشة'],
+  security: ['security', 'guard', 'حارس'],
+  other: ['other', 'accountant', 'محاسب', 'أخرى'],
+}
+
+/** The job on a staff file that a title means. */
+export function readJob(text: string | undefined): Job | undefined {
+  const value = plain(text).toLowerCase().replace(/_/g, ' ')
+  return (Object.keys(JOB_WORDS) as Job[]).find(
+    (job) => job.replace(/_/g, ' ') === value || JOB_WORDS[job].includes(value),
   )
 }
 

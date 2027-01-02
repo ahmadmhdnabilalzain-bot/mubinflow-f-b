@@ -1,4 +1,4 @@
-import { callOutside } from '../../../platform/outside.ts'
+import { callOutside } from '../outside.ts'
 
 /** The company that carries email, behind one small interface, with a test one that only remembers. */
 
@@ -8,6 +8,8 @@ export interface Email {
   fromName: string
   subject: string
   text: string
+  /** Files sent with the message, such as a report. */
+  attachments?: { filename: string; mime: string; contentBase64: string }[]
 }
 
 export interface EmailSender {
@@ -23,7 +25,8 @@ export class EmailError extends Error {
 }
 
 /**
- * An email service reached over https: POST {from, fromName, to, subject, text} with a bearer token, answering {id}.
+ * An email service reached over https: POST {from, fromName, to, subject, text, attachments?} with a bearer token,
+ * answering {id}.
  * Providers each have their own shape, so a named one is a few lines added here once its account exists.
  */
 export function httpEmail(

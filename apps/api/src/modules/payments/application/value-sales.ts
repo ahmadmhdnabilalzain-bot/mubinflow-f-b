@@ -1,10 +1,10 @@
 import type { PaymentMethod, SellValueInput, ValueSale } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { invalid } from '../../../platform/errors.ts'
+import { conflict, invalid } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
 import { codeForSale, issue, listValue } from '../../guests/index.ts'
-import { assertSelling } from '../../identity/index.ts'
+import { assertSelling, getBranch } from '../../identity/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
@@ -43,6 +43,9 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
     return { paymentId: input.paymentId, accountId: before.referenceId, code }
   }
   await assertSelling(ctx)
+  if ((await getBranch(ctx, ctx.branch)).status === 'closed') {
+    throw conflict('branch_paused', 'This branch is paused and is not selling')
+  }
   // A transfer is money the till never sees.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
   const shift = input.method === 'cash' ? await requireShift(ctx) : await myShift(ctx)

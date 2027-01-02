@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { seal, unseal } from '../../../platform/crypto.ts'
 import { type Tx, withSystem } from '../../../platform/db.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
+import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
 import { standingOn } from '../domain/account.ts'
 import { LICENCE, type LicenceBody, withLicenceAge } from '../domain/licence.ts'
@@ -108,7 +109,10 @@ const ownLicence = (tx: Tx) =>
     .select(['id', 'branchId', 'body', 'signature', 'publicKey'])
     .executeTakeFirst()
 
-/** Where the account stands according to the licence on this server. null: there is none, so nothing is limited. */
+/**
+ * Where the account stands according to the licence on this server. A server without one is never limited. One that also
+ * has no cloud to send it one says so.
+ */
 export async function licensed(
   tx: Tx,
   services: Services,
@@ -116,7 +120,11 @@ export async function licensed(
   closingHour: number,
 ): Promise<Account | null> {
   const row = await ownLicence(tx)
-  if (!row) return null
+  if (!row) {
+    if (services.config.cloudUrl || (await followsCloud(services))) return null
+    const warnings = [{ code: 'no_licence' as const, on: businessDay(now, closingHour) }]
+    return { level: 'full', reason: 'ok', warnings, features: [...PLAN_FEATURES] }
+  }
   const body = await read(services, row, true)
   if (!body) {
     // Only the office waits: food safety and the rest of service must not depend on a file being intact.

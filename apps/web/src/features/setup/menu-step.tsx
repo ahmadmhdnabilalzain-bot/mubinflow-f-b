@@ -87,6 +87,9 @@ export function MenuStep({ sample, refresh }: { sample: SetupStatus['sample']; r
             </Button>
           </>
         )}
+        <LinkButton to="/menu/library" variant="secondary">
+          {t('menu.library')}
+        </LinkButton>
         <LinkButton to="/setup/imports" variant="secondary">
           {t('menu.import')}
         </LinkButton>

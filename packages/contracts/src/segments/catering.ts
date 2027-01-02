@@ -125,12 +125,52 @@ export const CateringEvent = z.object({
 })
 export type CateringEvent = z.infer<typeof CateringEvent>
 
+export const QuoteSend = z.object({
+  id: Id,
+  version: z.int(),
+  channel: z.enum(['email', 'whatsapp']),
+  recipient: z.string(),
+  status: z.enum(['queued', 'sent', 'failed']),
+  problem: z.string().nullable(),
+  at: IsoDateTime,
+})
+
 export const CateringDetail = CateringEvent.extend({
   quotes: z.array(Quote),
   plan: z.array(PlanItem),
   invoices: z.array(EventInvoice),
+  sends: z.array(QuoteSend),
+  /** What is connected, so that only ways that work are offered. */
+  canSend: z.object({ email: z.boolean(), whatsapp: z.boolean() }),
+  /** Who accepted on the client's page, when the client did it themselves. */
+  acceptedBy: z.string().nullable(),
 })
 export type CateringDetail = z.infer<typeof CateringDetail>
+
+export const CateringCosts = z.object({
+  /** What the dishes of the quotation take from the store room, by their recipes. */
+  ingredients: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.string(),
+      /** Milli base units: 1500 g of rice is 1500000. */
+      qty: z.int(),
+    }),
+  ),
+  dishesWithoutRecipe: z.int(),
+  goodsTakenAt: IsoDateTime.nullable(),
+  /** The quotation without VAT. */
+  netSalesFils: z.int(),
+  /** Expected until the goods leave stock, actual afterwards. */
+  ingredientCostFils: z.int(),
+  costIncomplete: z.boolean(),
+  /** Hired things, extra staff, transport: typed in. */
+  otherCostFils: z.int(),
+  profitFils: z.int(),
+})
+export type CateringCosts = z.infer<typeof CateringCosts>
 
 export const PartPaymentInput = z.object({
   /** Made by the screen. The same id again takes nothing. */
@@ -139,7 +179,65 @@ export const PartPaymentInput = z.object({
   amountFils: z.int().min(1).max(1_000_000_000),
 })
 
+/** What a client sees on their own page. */
+export const ClientQuote = z.object({
+  company: z.string(),
+  branch: z.string(),
+  title: z.string(),
+  clientName: z.string(),
+  day: IsoDate,
+  startTime: z.string().nullable(),
+  place: z.string().nullable(),
+  guests: z.int(),
+  number: z.int(),
+  version: z.int(),
+  lines: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unitFils: z.int() }),
+  ),
+  totalFils: z.int(),
+  depositFils: z.int(),
+  validUntil: IsoDate.nullable(),
+  note: z.string().nullable(),
+  /** open: can be accepted. replaced: a newer version exists. */
+  state: z.enum(['open', 'accepted', 'replaced', 'expired', 'closed']),
+})
+export type ClientQuote = z.infer<typeof ClientQuote>
+
+const ClientParams = z.object({ branchId: Id, token: z.string().max(100) })
+
+export const cateringPublicApi = {
+  quote: endpoint({
+    method: 'GET',
+    path: '/public/segments/quote/:branchId/:token',
+    summary: 'A quotation, for the client it was sent to',
+    access: 'public',
+    limit: { max: 60, minutes: 10 },
+    params: ClientParams,
+    response: ClientQuote,
+  }),
+  accept: endpoint({
+    method: 'POST',
+    path: '/public/segments/quote/:branchId/:token/accept',
+    summary: 'The client accepts the quotation',
+    access: 'public',
+    limit: { max: 20, minutes: 10 },
+    params: ClientParams,
+    body: z.object({ name: Name }),
+    response: ClientQuote,
+  }),
+}
+
 export const cateringApi = {
+  send: endpoint({
+    method: 'POST',
+    path: '/segments/catering/events/:id/send',
+    summary: 'Send the newest quotation to the client with a page where it can be accepted',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ channel: z.enum(['email', 'whatsapp']), language: z.enum(['en', 'ar']) }),
+    response: CateringDetail,
+  }),
   events: endpoint({
     method: 'GET',
     path: '/segments/catering/events',
@@ -236,5 +334,33 @@ export const cateringApi = {
     scope: 'branch',
     params: z.object({ eventId: Id, id: Id }),
     response: Ok,
+  }),
+  costs: endpoint({
+    method: 'GET',
+    path: '/segments/catering/events/:id/costs',
+    summary: 'Ingredients of an event, what it costs and what it earns',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    response: CateringCosts,
+  }),
+  takeGoods: endpoint({
+    method: 'POST',
+    path: '/segments/catering/events/:id/goods',
+    summary: 'The goods leave the store room for this event',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    response: CateringCosts,
+  }),
+  setOtherCost: endpoint({
+    method: 'PUT',
+    path: '/segments/catering/events/:id/other-cost',
+    summary: 'What the event costs besides ingredients',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ otherCostFils: z.int().min(0).max(1_000_000_000) }),
+    response: CateringCosts,
   }),
 }

@@ -31,6 +31,13 @@ export interface NotificationInput {
   branchId?: string | null
   /** The same key is only ever sent once. */
   dedupeKey?: string
+  /**
+   * More to say in an email, beyond the few words that may show on a locked screen. Never a guest's name, an allergy or
+   * anything else private.
+   */
+  away?: { en: string; ar: string }
+  /** A stored file that an email about this carries with it. */
+  fileId?: string
 }
 
 /**
@@ -207,14 +214,22 @@ export class Ctx {
         permission: input.permission ?? null,
         kind: input.kind,
         severity: input.severity ?? 'info',
-        params: json(input.params ?? {}),
+        params: json({
+          ...input.params,
+          ...(input.away ? { awayEn: input.away.en, awayAr: input.away.ar } : {}),
+          ...(input.fileId ? { fileId: input.fileId } : {}),
+        }),
         link: input.link ?? null,
         dedupeKey: input.dedupeKey ?? null,
       })
       .onConflict((c) => c.columns(['companyId', 'dedupeKey']).doNothing())
       .returning('id')
       .executeTakeFirst()
-    if (inserted) await this.live('notifications', { id: inserted.id })
+    if (inserted) {
+      await this.live('notifications', { id: inserted.id })
+      // Who hears of it on their phone or by mail is worked out afterwards, so that nobody at a till waits for it.
+      await this.emit('identity.notification_raised', { notificationId: inserted.id })
+    }
   }
 
   /** Makes other transactions with the same key wait until this one ends. For rules that span several rows. */

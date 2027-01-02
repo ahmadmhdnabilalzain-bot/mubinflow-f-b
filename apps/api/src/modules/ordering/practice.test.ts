@@ -1,11 +1,11 @@
 import { floorApi, identityApi, nightlifeApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, useTestGateway } from '../../../test/payments-fixture.ts'
 import { startOnlinePayment } from '../payments/index.ts'
-import { openOrders } from './index.ts'
+import { openOrders, placeAppOrder } from './index.ts'
 
 // Practise mode: nothing a trainee does may be sold, cooked from stock or booked.
 
@@ -140,18 +140,17 @@ describe('a training shift', () => {
   })
 
   it('needs a manager to start, and another company sees nothing of it', async () => {
-    const { company, owner } = await venue()
+    const { company } = await venue()
     const waiter = await t.person(company, 'waiter')
     await expect(waiter.call(orderingApi.startPractice, { body: {} })).rejects.toMatchObject({
       code: 'forbidden',
     })
     expect((await waiter.call(orderingApi.practice)).on).toBe(false)
-    await owner.call(orderingApi.startPractice, { body: { userId: waiter.userId } })
-    expect((await waiter.call(orderingApi.practice)).on).toBe(true)
-    await expect(waiter.call(orderingApi.stopPractice, { body: { userId: id() } })).rejects.toMatchObject({
-      code: 'forbidden',
-    })
-    expect((await waiter.call(orderingApi.stopPractice, { body: {} })).on).toBe(false)
+    const manager = await t.person(company, 'manager')
+    await manager.call(orderingApi.startPractice, { body: {} })
+    await expect(
+      waiter.call(orderingApi.stopPractice, { body: { userId: manager.userId } }),
+    ).rejects.toMatchObject({ code: 'forbidden' })
     const other = await t.company()
     expect((await other.owner.call(orderingApi.practice)).people).toEqual([])
   })
@@ -203,7 +202,7 @@ describe('what other modules would hear', () => {
     const now = await t.as(company, (ctx) => openOrders(ctx))
     expect(now).toEqual({ tables: 0, orders: 0, openFils: 0 })
     await expect(owner.call(nightlifeApi.openTab, { body: { name: 'Sam' } })).rejects.toMatchObject({
-      code: 'practice_no_nightlife',
+      code: 'practice_not_here',
     })
     await expect(owner.call(nightlifeApi.tabs)).resolves.toEqual([])
   })
@@ -227,5 +226,89 @@ describe('after practising', () => {
     const b = await books({ owner } as TestCompany, '2027-01-01')
     expect(Object.values(b).reduce((s, n) => s + n, 0)).toBe(0)
     expect(Object.keys(b).length).toBeGreaterThan(0)
+  })
+})
+
+const notices = async (owner: TestCompany['owner']) =>
+  (await owner.call(identityApi.listNotifications, { query: {} })).items.filter((n) =>
+    n.kind.startsWith('ordering.practice'),
+  )
+
+describe('once the venue is selling', () => {
+  /** A venue with one real sale behind it, which is enough to count as selling. */
+  async function sellingVenue() {
+    const company = await t.company()
+    const menu = await seedMenu(t, company)
+    const owner = company.owner
+    await owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 0 } })
+    const sale = await counterOrder(owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    const due = (await owner.call(paymentsApi.check, { params: { id: sale.checkId } })).cashDueFils
+    await owner.call(paymentsApi.pay, {
+      params: { id: sale.checkId },
+      body: { paymentId: id(), method: 'cash', amountFils: due },
+    })
+    const manager = await t.person(company, 'manager', { name: 'Omar' })
+    return { company, menu, owner, manager, priceFils: sale.totalFils }
+  }
+
+  it('runs two hours on one screen, and the owner hears of the start and of what was made', async () => {
+    const { company, menu, owner, manager, priceFils } = await sellingVenue()
+    const started = await manager.call(orderingApi.startPractice, { body: {} })
+    expect(Date.parse(started.endsAt ?? '') - t.app.services.clock.now().getTime()).toBe(2 * 3_600_000)
+    expect(await notices(owner)).toMatchObject([
+      { kind: 'ordering.practice_started', params: { name: 'Omar', where: 'Main' } },
+    ])
+
+    // The same person on another screen sells for real.
+    const login = await t.anonymous().call(identityApi.login, {
+      body: {
+        email: (await owner.call(identityApi.listUsers)).find((u) => u.id === manager.userId)?.email ?? '',
+        password: 'correct horse battery',
+      },
+    })
+    if (login.next !== 'done') throw new Error('Sign-in did not finish')
+    const elsewhere = new Client(t.app, { token: login.token, branchId: company.branchId })
+    expect((await elsewhere.call(orderingApi.practice)).on).toBe(false)
+    const real = await counterOrder(elsewhere, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    expect(real.order.practice).toBe(false)
+
+    await counterOrder(manager, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    await counterOrder(manager, [{ menuItemId: menu.items.latte, qty: 2_000 }])
+    await manager.call(orderingApi.stopPractice, { body: {} })
+    const ended = (await notices(owner)).find((n) => n.kind === 'ordering.practice_ended')
+    expect(ended?.params).toMatchObject({
+      name: 'Omar',
+      orders: 2,
+      total: ((priceFils * 3) / 100).toFixed(2),
+    })
+    // The manager who practised is not the owner, and is not told about themselves.
+    expect(await notices(manager)).toEqual([])
+  })
+
+  it('reports a shift that ran out by itself, once', async () => {
+    const { menu, owner, manager } = await sellingVenue()
+    await manager.call(orderingApi.startPractice, { body: {} })
+    await counterOrder(manager, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    t.clock.advance({ hours: 2, minutes: 1 })
+    expect((await manager.call(orderingApi.practice)).on).toBe(false)
+    await t.app.worker.runDueSchedules()
+    t.clock.advance({ minutes: 20 })
+    await t.app.worker.runDueSchedules()
+    const ended = (await notices(owner)).filter((n) => n.kind === 'ordering.practice_ended')
+    expect(ended.map((n) => n.params.orders)).toEqual([1])
+  })
+
+  it('never makes an order from outside into practice', async () => {
+    const { manager, menu } = await sellingVenue()
+    await manager.call(orderingApi.startPractice, { body: {} })
+    const me = await manager.call(identityApi.me)
+    const placed = t.as({ companyId: me.company.id, branchId: me.branches[0]?.id ?? '' }, async (ctx) =>
+      placeAppOrder(ctx, {
+        appName: 'App',
+        lines: [{ menuItemId: menu.items.latte, qty: 1_000, unitPriceFils: 100 }],
+      }),
+    )
+    const order = await placed
+    expect((await manager.call(orderingApi.order, { params: { id: order.orderId } })).practice).toBe(false)
   })
 })

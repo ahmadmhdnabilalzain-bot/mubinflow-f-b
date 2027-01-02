@@ -3,7 +3,10 @@ import {
   guestsApi,
   type ImportInput,
   identityApi,
+  nightlifeApi,
   orderingApi,
+  paymentsApi,
+  peopleApi,
   purchasingApi,
   setupApi,
   stockApi,
@@ -79,6 +82,47 @@ describe('the guide', () => {
     const run = await bring(company, 'suppliers', [{ name: 'Gulf Foods' }])
     await expect(undo(other, run.runId)).rejects.toMatchObject({ code: 'not_found' })
     expect(await other.owner.call(setupApi.listImports)).toEqual([])
+  })
+})
+
+describe('the new parts in the guide', () => {
+  it('asks a night venue for its door items and makes them once', async () => {
+    const company = await t.company({ venueTypes: ['nightclub'] })
+    const owner = company.owner
+    expect(step(await owner.call(setupApi.status), 'extras')?.state).toBe('not_needed')
+    await expect(owner.call(setupApi.makeDoorItems)).rejects.toMatchObject({ code: 'menu_first' })
+    await owner.call(setupApi.takeSample)
+    const done = await owner.call(setupApi.makeDoorItems)
+    expect(step(done, 'night')?.state).toBe('done')
+    await owner.call(setupApi.makeDoorItems)
+    const items = await owner.call(catalogApi.listItems)
+    expect(items.filter((i) => i.name === 'Entry')).toHaveLength(1)
+    const settings = (await owner.call(nightlifeApi.settings)).settings
+    expect(settings.entryItemId).toBe(items.find((i) => i.name === 'Entry')?.id)
+    expect(settings.shortfallItemId).not.toBeNull()
+  })
+
+  it('counts practising as done only when an order went to the kitchen and was paid', async () => {
+    const company = await t.company({ venueTypes: ['cafe'] })
+    const owner = company.owner
+    await owner.call(setupApi.takeSample)
+    await owner.call(setupApi.publishSample)
+    expect(step(await owner.call(setupApi.status), 'night')?.state).toBe('not_needed')
+    await owner.call(orderingApi.startPractice, { body: {} })
+    const dish = (await owner.call(catalogApi.listItems)).find((i) => i.name === 'Espresso')
+    const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+    const full = await owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: dish?.id ?? '', qty: 1_000 }], send: true },
+    })
+    expect(step(await owner.call(setupApi.status), 'practice')?.state).toBe('todo')
+    const checkId = full.checks[0]?.id ?? ''
+    const due = (await owner.call(paymentsApi.check, { params: { id: checkId } })).cashDueFils
+    await owner.call(paymentsApi.pay, {
+      params: { id: checkId },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: due },
+    })
+    expect(step(await owner.call(setupApi.status), 'practice')?.state).toBe('done')
   })
 })
 
@@ -163,6 +207,30 @@ describe('imports', () => {
     expect((await recipe()).lines).toEqual([])
   })
 
+  it('takes sizes, a choice and extras with a menu, shares equal ones, and undoes the lot', async () => {
+    const company = await t.company()
+    const run = await bring(company, 'menu', [
+      { section: 'Coffee', name: 'Latte', sizes: 'Small 18, Large 22', extras: 'Extra shot 4' },
+      { section: 'Coffee', name: 'Mocha', price: '24', extras: 'Extra shot 4' },
+      { section: 'Coffee', name: 'Broken', price: '10', sizes: 'Big' },
+    ])
+    expect(run.rows.map((r) => r.problems[0]?.code ?? r.action)).toEqual([
+      'create',
+      'create',
+      'options_unreadable',
+    ])
+    const items = await company.owner.call(catalogApi.listItems)
+    const latte = items.find((i) => i.name === 'Latte')
+    expect(latte?.priceFils).toBe(1_800)
+    const groups = await company.owner.call(catalogApi.listGroups)
+    expect(groups.map((g) => [g.kind, g.usedBy]).sort()).toEqual([
+      ['extra', 2],
+      ['size', 1],
+    ])
+    expect(await undo(company, run.runId)).toMatchObject({ removed: 2, kept: [] })
+    expect(await company.owner.call(catalogApi.listGroups)).toEqual([])
+  })
+
   it('adds suppliers and fills in known ones, and gives both back', async () => {
     const company = await t.company()
     await bring(company, 'suppliers', [{ name: 'Gulf Foods', phone: '04 123 4567' }])
@@ -243,6 +311,26 @@ describe('imports', () => {
         body: { kind: 'staff', apply: true, rows: [{ name: 'X', role: 'waiter' }] },
       }),
     ).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('makes staff files and pay for the rota and payroll, and takes them back', async () => {
+    const company = await t.company()
+    const run = await bring(company, 'staff', [
+      { name: 'Reem', role: 'waiter', pin: '1357', startDate: '01/01/2027', basic: '3000', housing: '800' },
+      { name: 'Jose', job: 'Cleaner', startDate: '2026-06-01', basic: '2000' },
+      { name: 'No start', basic: '100' },
+    ])
+    expect(run.rows.map((r) => r.problems[0]?.code ?? r.action)).toEqual(['create', 'create', 'needed'])
+    const staff = () => company.owner.call(peopleApi.listStaff)
+    expect((await staff()).map((s) => [s.name, s.job]).sort()).toEqual([
+      ['Jose', 'cleaner'],
+      ['Reem', 'waiter'],
+    ])
+    expect((await company.owner.call(identityApi.listUsers)).map((u) => u.name)).not.toContain('Jose')
+    const again = await bring(company, 'staff', [{ name: 'Jose', job: 'Cleaner', startDate: '2026-06-01' }])
+    expect(again.rows[0]?.problems[0]?.code).toBe('exists')
+    expect(await undo(company, run.runId)).toMatchObject({ removed: 2, kept: [] })
+    expect((await staff()).every((s) => s.endDate !== null)).toBe(true)
   })
 
   it('brings in a guest list and leaves those who have since visited', async () => {

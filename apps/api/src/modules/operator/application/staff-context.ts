@@ -12,6 +12,8 @@ export interface Staff {
   name: string
   role: OperatorRole
   sessionId: string | null
+  /** null: one of the seller's own people. */
+  resellerId: string | null
 }
 
 /**
@@ -37,6 +39,12 @@ export class StaffCtx {
 
   require(capability: OperatorCapability): void {
     if (!operatorCan(this.staff.role, capability)) throw forbidden(`operator.${capability}`)
+  }
+
+  /** For what only the seller itself does, never a reseller. */
+  requireSeller(capability: OperatorCapability): void {
+    this.require(capability)
+    if (this.staff.resellerId) throw forbidden(`operator.${capability}`)
   }
 
   async log(

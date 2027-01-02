@@ -216,7 +216,7 @@ function Bubble({ message: m, guestId }: { message: Message; guestId: string | n
       {m.direction === 'in' && m.body && can('guests.edit') && (
         <KeepFeedback text={m.body} guestId={guestId} />
       )}
-      {failed && can('inbox.reply') && m.kind !== 'sign_in_code' && m.kind !== 'campaign' && (
+      {failed && can('inbox.reply') && !['sign_in_code', 'campaign', 'supplier_order'].includes(m.kind) && (
         <Button
           variant="secondary"
           size="sm"

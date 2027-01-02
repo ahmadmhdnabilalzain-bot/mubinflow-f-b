@@ -1,6 +1,7 @@
 import { paymentsApi, type ValueSale } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
+import { useHasFeature } from '@/entities/account'
 import { ItemChoice } from '@/features/guests/item-choice'
 import { GuestSearch } from '@/features/guests/parts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -97,6 +98,8 @@ function Sell() {
     setPaymentId(newId())
     sell.reset()
   }
+  // Without guest profiles in the plan there is nobody to search, and no credit to put on them.
+  const has = useHasFeature()
   const needsGuest = kind === 'store_credit' && !guest
   const passUnfinished = kind === 'pass' && (Number(uses) < 1 || items.length === 0)
   return (
@@ -126,7 +129,10 @@ function Sell() {
           label={t('cards.what')}
           value={kind}
           onChange={(e) => setKind(e.target.value as typeof kind)}
-          options={KINDS.map((k) => ({ value: k, label: t(`cards.kind.${k}`) }))}
+          options={KINDS.filter((k) => k !== 'store_credit' || has('guests')).map((k) => ({
+            value: k,
+            label: t(`cards.kind.${k}`),
+          }))}
         />
         <MoneyField
           label={t(kind === 'pass' ? 'cards.price' : 'drawer.amount')}
@@ -151,7 +157,7 @@ function Sell() {
           onChange={(e) => setMethod(e.target.value as (typeof METHODS)[number])}
           options={METHODS.map((m) => ({ value: m, label: t(`method.${m}`) }))}
         />
-        {guest ? (
+        {!has('guests') ? null : guest ? (
           <p className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{guest.name}</span>
             <Button variant="quiet" onClick={() => setGuest(null)}>

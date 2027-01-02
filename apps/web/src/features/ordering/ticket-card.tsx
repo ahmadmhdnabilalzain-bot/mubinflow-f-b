@@ -1,6 +1,6 @@
 import type { Ticket } from '@mubinflow/contracts'
 import { Check, TriangleAlert, Zap } from 'lucide-react'
-import { minutesSince, useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
+import { minutesSince, useDueText, useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 
@@ -23,6 +23,7 @@ export function TicketCard({
   const t = useT('ordering')
   const localName = useLocalName()
   const words = useFoodWords()
+  const dueText = useDueText()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
   const late = Boolean(ticket.dueBy && ticket.state !== 'held' && Date.parse(ticket.dueBy) < now)
@@ -30,8 +31,13 @@ export function TicketCard({
     ? ticket.tableNames.join(' + ')
     : (ticket.customerName ?? t(`channel.${ticket.channel}`))
   const allergic = ticket.allergies.length > 0 || ticket.lines.some((l) => l.allergyConflicts.length > 0)
-  const action =
-    ticket.state === 'new'
+  // Until somebody says they saw the allergy, that is the only thing the ticket can do.
+  const unseen = ticket.unseenAllergies.length > 0 && ticket.state !== 'held'
+  const action = unseen
+    ? ticket.state === 'new'
+      ? t('kds.seen_allergy')
+      : t('kds.saw_allergy')
+    : ticket.state === 'new'
       ? allergic
         ? t('kds.seen_allergy')
         : t('kds.start')
@@ -61,6 +67,7 @@ export function TicketCard({
               ` · ${localName({ name: ticket.stationName, nameAr: ticket.stationNameAr })}`}
             {ticket.waiterName && ` · ${ticket.waiterName}`}
           </p>
+          {ticket.dueAt && <p className="font-semibold">{dueText(ticket.dueAt)}</p>}
         </div>
         <div className="text-end">
           {ticket.firedAt ? (
@@ -86,7 +93,7 @@ export function TicketCard({
         </p>
       )}
       {ticket.allergies.length > 0 && (
-        <p className="flex items-center gap-2 bg-danger px-3 py-2 text-xl font-bold text-white dark:text-black">
+        <p className="flex items-center gap-2 bg-danger px-3 py-2 text-xl font-bold text-on-danger">
           <TriangleAlert className="size-7 shrink-0" aria-hidden />
           {t('allergy.kitchen', { allergens: words.allergens(ticket.allergies) })}
         </p>
@@ -97,7 +104,7 @@ export function TicketCard({
           <li key={line.id}>
             <button
               type="button"
-              disabled={line.cancelled || ticket.state === 'held'}
+              disabled={line.cancelled || ticket.state === 'held' || unseen}
               aria-pressed={line.ready}
               onClick={() => onLine(line.id, !line.ready)}
               className={cx(
@@ -120,7 +127,7 @@ export function TicketCard({
                 {line.note && <span className="block text-lg font-semibold">{line.note}</span>}
                 {line.allergyConflicts.length > 0 && (
                   <span className="block font-bold text-danger">
-                    {t('allergy.confirmed', {
+                    {t(line.allergyConfirmedBy ? 'allergy.confirmed' : 'allergy.unconfirmed', {
                       allergens: words.allergens(line.allergyConflicts),
                       name: line.allergyConfirmedBy ?? '',
                     })}
@@ -144,7 +151,11 @@ export function TicketCard({
           onClick={onBump}
           className={cx(
             'min-h-16 w-full text-xl font-semibold',
-            ticket.state === 'new' ? 'bg-sunken' : 'bg-brand text-on-brand',
+            unseen
+              ? 'bg-danger text-on-danger'
+              : ticket.state === 'new'
+                ? 'bg-sunken'
+                : 'bg-brand text-on-brand',
           )}
         >
           {action}
