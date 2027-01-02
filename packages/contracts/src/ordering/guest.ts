@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MenuStyle } from '../catalog/manage.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
@@ -241,6 +242,7 @@ export const GuestItem = z.object({
 export type GuestItem = z.infer<typeof GuestItem>
 
 export const GuestMenu = z.object({
+  style: MenuStyle.optional(),
   /** Approved names and descriptions in further languages, by language and then by the id of what they name. */
   translations: z
     .record(

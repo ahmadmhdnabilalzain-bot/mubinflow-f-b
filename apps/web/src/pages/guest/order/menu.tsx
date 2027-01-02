@@ -1,4 +1,5 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
+import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
 import { contained, containsText } from './allergens.ts'
 import { useText } from './text.ts'
 import { cx } from './ui.tsx'
@@ -10,6 +11,11 @@ export const picture = (id: string, width: 160 | 640) =>
 export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestItem) => void }) {
   const x = useText()
   const items = new Map(menu.items.map((i) => [i.id, i]))
+  // Written as the branch writes its menus.
+  const chosen: SignChoice[] = menu.style?.signs ?? []
+  const price = (fils: number) => (menu.style ? menuPrice(fils, menu.style.price, x.lang) : x.money(fils))
+  const legend = legendOf(menu.items, chosen)
+  const note = (x.lang === 'ar' ? menu.style?.noteAr : menu.style?.noteEn) || menu.style?.noteEn
   if (menu.sections.length === 0) return <p className="py-8 text-center">{x.t('menu.empty')}</p>
   // The small pictures in the list are credited together at the foot of the page.
   const credited = menu.items.filter((i) => i.imageFileId && i.pictureCredit)
@@ -37,13 +43,33 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
               const item = items.get(id)
               return item ? (
                 <li key={id}>
-                  <Dish items={items} item={item} onPick={() => onPick(item)} />
+                  <Dish
+                    items={items}
+                    item={item}
+                    price={price}
+                    signs={signsOf(item, chosen)}
+                    onPick={() => onPick(item)}
+                  />
                 </li>
               ) : null
             })}
           </ul>
         </section>
       ))}
+      {(legend.length > 0 || note) && (
+        <footer className="grid gap-1 border-t border-line py-3 text-sm text-ink-soft">
+          {legend.length > 0 && (
+            <p className="flex flex-wrap gap-x-3">
+              {legend.map((s) => (
+                <span key={s.sign}>
+                  <bdi className="font-semibold">({s.letter})</bdi> {x.t(`sign.${s.sign}`)}
+                </span>
+              ))}
+            </p>
+          )}
+          {note && <p>{note}</p>}
+        </footer>
+      )}
       {credited.length > 0 && (
         <footer className="pb-4 text-xs text-ink-soft">
           <h2 className="font-semibold">{x.t('photos')}</h2>
@@ -63,10 +89,14 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
 function Dish({
   item,
   items,
+  price,
+  signs,
   onPick,
 }: {
   item: GuestItem
   items: ReadonlyMap<string, GuestItem>
+  price: (fils: number) => string
+  signs: readonly SignChoice[]
   onPick: () => void
 }) {
   const x = useText()
@@ -82,14 +112,21 @@ function Dish({
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-semibold">{x.name(item)}</span>
+        <span className="font-semibold">
+          {x.name(item)}
+          {signs.length > 0 && (
+            <bdi className="ms-2 text-sm font-semibold text-ink-soft">
+              {signs.map((s) => `(${s.letter})`).join(' ')}
+            </bdi>
+          )}
+        </span>
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
         {contains && <span className="text-sm text-ink-soft">{contains}</span>}
-        <Sizes item={item} />
+        <Sizes item={item} price={price} />
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
-          <span className="font-semibold num">{priceWords(x, item)}</span>
+          <span className="font-semibold num">{priceWords(x, item, price)}</span>
           {item.usualPriceFils !== null && (
-            <s className="text-sm text-ink-soft num">{x.money(item.usualPriceFils)}</s>
+            <s className="text-sm text-ink-soft num">{price(item.usualPriceFils)}</s>
           )}
           {item.calories !== null && (
             <span className="text-sm text-ink-soft num">{x.t('calories', { calories: item.calories })}</span>
@@ -120,16 +157,16 @@ function Dish({
 }
 
 /** "AED 12.00 / 100 g", "Market price", or the price alone. */
-function priceWords(x: ReturnType<typeof useText>, item: GuestItem): string {
+function priceWords(x: ReturnType<typeof useText>, item: GuestItem, price: (fils: number) => string): string {
   if (item.priced === false) return x.t('market_price')
-  if (item.soldBy !== 'weight') return x.money(item.priceFils)
+  if (item.soldBy !== 'weight') return price(item.priceFils)
   return item.priceUnit === '100g'
-    ? x.t('per_100g', { price: x.money(Math.round(item.priceFils / 10)) })
-    : x.t('per_kg', { price: x.money(item.priceFils) })
+    ? x.t('per_100g', { price: price(Math.round(item.priceFils / 10)) })
+    : x.t('per_kg', { price: price(item.priceFils) })
 }
 
 /** Every size with what it costs, side by side: half and full, glass and bottle, alone and as a meal. */
-function Sizes({ item }: { item: GuestItem }) {
+function Sizes({ item, price }: { item: GuestItem; price: (fils: number) => string }) {
   const x = useText()
   const size = item.groups.find((g) => g.kind === 'size')
   if (!size || size.options.length < 2 || item.priced === false || item.soldBy === 'weight') return null
@@ -137,7 +174,7 @@ function Sizes({ item }: { item: GuestItem }) {
     <span className="flex flex-wrap gap-x-3 text-sm">
       {size.options.map((o) => (
         <span key={o.id}>
-          {x.name(o)} <span className="num">{x.money(item.priceFils + o.priceFils)}</span>
+          {x.name(o)} <span className="num">{price(item.priceFils + o.priceFils)}</span>
         </span>
       ))}
     </span>

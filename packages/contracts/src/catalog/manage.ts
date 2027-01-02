@@ -1,3 +1,4 @@
+import { MENU_SIGNS, PRICE_STYLES } from '@mubinflow/core'
 import { z } from 'zod'
 import {
   Channel,
@@ -608,7 +609,19 @@ export const ImportResult = z.object({
 })
 export type ImportResult = z.infer<typeof ImportResult>
 
+/** How this branch writes its menu. The signs the law wants show whether they are listed here or not. */
+export const MenuStyle = z.object({
+  price: z.enum(PRICE_STYLES),
+  signs: z
+    .array(z.object({ sign: z.enum(MENU_SIGNS), letter: z.string().trim().min(1).max(3) }))
+    .max(MENU_SIGNS.length),
+  noteEn: z.string().trim().max(300),
+  noteAr: z.string().trim().max(300),
+})
+export type MenuStyle = z.infer<typeof MenuStyle>
+
 export const PrintableMenu = z.object({
+  style: MenuStyle.optional(),
   name: z.string(),
   nameAr: z.string().nullable(),
   brandName: z.string(),

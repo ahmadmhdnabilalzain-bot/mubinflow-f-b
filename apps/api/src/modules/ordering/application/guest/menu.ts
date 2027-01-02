@@ -1,6 +1,6 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
-import { approvedTranslations, sellableMenu } from '../../../catalog/index.ts'
+import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
 import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
@@ -89,6 +89,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
     ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
   ])
   return {
+    style: await menuStyle(ctx),
     sections,
     items,
     ...(Object.keys(translations).length > 0 ? { translations } : {}),

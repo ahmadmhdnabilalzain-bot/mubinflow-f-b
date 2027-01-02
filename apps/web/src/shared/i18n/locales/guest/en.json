@@ -347,5 +347,13 @@
   "ask.market": "Ask our staff for today’s price",
   "per_100g": "{price} / 100 g",
   "per_person": "per person",
-  "at_least": "At least {min}"
+  "at_least": "At least {min}",
+  "sign.vegetarian": "Vegetarian",
+  "sign.vegan": "Vegan",
+  "sign.gluten_free": "Gluten free",
+  "sign.dairy_free": "Dairy free",
+  "sign.nuts": "Contains nuts",
+  "sign.spicy": "Spicy",
+  "sign.alcohol": "Contains alcohol",
+  "sign.pork": "Contains pork"
 }

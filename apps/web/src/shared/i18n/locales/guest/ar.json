@@ -351,5 +351,13 @@
   "ask.market": "اسأل فريقنا عن سعر اليوم",
   "per_100g": "{price} لكل 100 غ",
   "per_person": "للشخص",
-  "at_least": "الحد الأدنى: {min}"
+  "at_least": "الحد الأدنى: {min}",
+  "sign.vegetarian": "نباتي",
+  "sign.vegan": "نباتي صرف",
+  "sign.gluten_free": "خالٍ من الغلوتين",
+  "sign.dairy_free": "خالٍ من الألبان",
+  "sign.nuts": "يحتوي على المكسرات",
+  "sign.spicy": "حار",
+  "sign.alcohol": "يحتوي على كحول",
+  "sign.pork": "يحتوي على لحم الخنزير"
 }

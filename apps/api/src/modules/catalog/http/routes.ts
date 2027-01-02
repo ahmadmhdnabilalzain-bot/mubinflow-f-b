@@ -10,6 +10,7 @@ import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } fr
 import * as itemsEdit from '../application/items-edit.ts'
 import * as made from '../application/made-pictures.ts'
 import { applyMenuReading, menuReading, readMenu } from '../application/menu-reading.ts'
+import { menuStyle, saveMenuStyle } from '../application/menu-style.ts'
 import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
@@ -103,6 +104,8 @@ export function catalogRoutes(implement: Implement): void {
 
   implement(api.availability, (ctx) => availabilityBoard(ctx))
   implement(api.setAvailability, (ctx, { body }) => setAvailability(ctx, body))
+  implement(api.menuStyle, (ctx) => menuStyle(ctx))
+  implement(api.saveMenuStyle, (ctx, { body }) => saveMenuStyle(ctx, body))
   implement(api.dayPrices, (ctx) => dayPrices(ctx))
   implement(api.setDayPrice, (ctx, { body }) => setDayPrice(ctx, body))
   implement(api.getSettings, (ctx) => getSettings(ctx))
