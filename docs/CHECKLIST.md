@@ -20,7 +20,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1 POS and order taking | 17 | 14 | 2 | 1 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
-| 7.4 Menu, pricing and images | 14 | 9 | 5 | 0 | 0 |
+| 7.4 Menu, pricing and images | 14 | 10 | 4 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
@@ -31,7 +31,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 12 | 2 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 12 | 3 | 0 | 0 |
-| 7.15 Recipes, costing and menu engineering | 13 | 12 | 1 | 0 | 0 |
+| 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 224 | 68 | 5 | 1 |
+| **Total** | 298 | 226 | 66 | 5 | 1 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 98 | 23 | 0 | 1 |
-| Should | 148 | 107 | 38 | 3 | 0 |
+| Must | 122 | 99 | 22 | 0 | 1 |
+| Should | 148 | 108 | 37 | 3 | 0 |
 | Differentiator | 28 | 19 | 7 | 2 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -127,7 +127,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.4.4 | M | Happy hour with cut-off for open orders | done | menu-to-bill.test.ts (cut-off, repeat round); till shows "until" | - |
 | 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | done | halal label refused on pork or alcohol (catalog domain/rules.test.ts); allergens, diets, calories | - |
 | 7.4.6 | M | Scheduled menu changes, bulk edits | done | menu-history.test.ts; e2e/catalog.spec.ts "several dishes change at once"; /menu/items | - |
-| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | Crops per channel wait for the dishes package, which owns pictures |
+| 7.4.7 | M | Photo upload with auto-crop per channel | done | one photo, cut when asked for around what draws the eye: square in lists, wide on the dish sheet, 4:3 in the menu given to delivery apps (`/api/files/:id?crop=`); apps/api/test/picture-crops.test.ts; e2e/library.spec.ts "an owner adds their own photos" | The 4:3 shape for delivery apps is an assumption: check each app's rules when its account is opened. No preview of the shapes in the editor |
 | 7.4.8 | S | Seasonal menus, brunch, buffet, child price | done | menu schedules; package per head (catalog domain/promotions.test.ts); buffet adult and child price | Buffet counter only where its pack is on |
 | 7.4.9 | S | Draft, preview, approve, publish, history, rollback | done | menu-history.test.ts; e2e/catalog.spec.ts (what changed, go back); publish permission with PIN approval | Changes to a live menu show at once; a version is the way back, not a draft |
 | 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | done | catalog domain/promotions.test.ts; apps/api/test/offer-to-bill.test.ts; e2e/ordering.spec.ts "an offer on the order" | Caps are counted per server |
@@ -315,7 +315,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.15.9 | S | Price-rise alert with dishes and suggested price | done | api:stock/application/recipes.ts and price-check.ts; warning while a bill is typed (e2e/purchasing "a dearer bill is warned about"); stock.test "is warned about before and after saving" | Suggested price is on the page, not in the alert. On claude/supply-rest. |
 | 7.15.10 | S | Substitute ingredients | done | /stock/substitutes; test/substitutes.test.ts (shelf to kitchen ticket); domain/substitutes.test; e2e/stock "a substitute is agreed" | Printed menus are not changed. On claude/supply-rest. |
 | 7.15.11 | S | Allergen roll-up to dish | done | stock.test.ts:420; web:pages/console/menu-item/page.tsx:400-422 ("mark them"); /stock/recipes warning | Staff must press to copy it onto the menu item |
-| 7.15.12 | S | Recipe book with photos and method, locked | partly | Method text in recipe editor; `stock.recipes` locks editing | No photos; no book for cooks (/stock/recipes needs `stock.view_cost`, which kitchen lacks) |
+| 7.15.12 | S | Recipe book with photos and method, locked | done | Kitchen screens, Recipe book: amounts for one portion, steps and photos, no costs, for whoever holds "read the recipe book" (kitchen); an approved recipe and its photos are locked until unlocked; stock/recipe-book.test.ts; e2e/recipe-book.spec.ts | Approval is per dish; option and prepared-item recipes are not in the book or locked |
 | 7.15.13 | D | What-if simulator | done | Supplier price, portion and menu price changes against four weeks of sales: margin per dish and profit, nothing saved (api:insights/application/what-if.ts, stock/application/what-if.ts, web:reports/what_if) | One change of each kind at a time; assumes the same number is sold; option recipes do not scale with the portion |
 
 ## 7.16 Purchasing and suppliers
