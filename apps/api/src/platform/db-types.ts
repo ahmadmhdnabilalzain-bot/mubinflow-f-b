@@ -2766,6 +2766,34 @@ export interface InsightsBillPrint {
   rowNode: string | null
 }
 
+export interface InsightsComparisonConsent {
+  id: string
+  companyId: string
+  agreed: boolean
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsComparisonFigure {
+  id: string
+  companyId: string
+  month: string
+  venueType: string
+  emirate: string
+  avgBillFils: number
+  foodCostBp: number | null
+  discountBp: number
+  cancelledBp: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsContest {
   id: string
   companyId: string
@@ -8380,6 +8408,8 @@ export interface DB {
   'inbox.visit': InboxVisit
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
+  'insights.comparisonConsent': InsightsComparisonConsent
+  'insights.comparisonFigure': InsightsComparisonFigure
   'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary

@@ -1,10 +1,11 @@
-import { insightsApi } from '@mubinflow/contracts'
+import { comparisonApi, insightsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
 import { ask } from '../application/ask.ts'
 import { branchCauses } from '../application/branches.ts'
 import { cameraSettings, camerasHere, openCameras, saveCameraSettings } from '../application/cameras.ts'
+import { agreeToCompare, comparison } from '../application/comparison.ts'
 import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
@@ -25,6 +26,8 @@ import { whatIf } from '../application/what-if.ts'
 const ok = { ok: true as const }
 
 export function insightsRoutes(implement: Implement): void {
+  implement(comparisonApi.comparison, (ctx) => comparison(ctx))
+  implement(comparisonApi.agree, (ctx, { body }) => agreeToCompare(ctx, body))
   implement(insightsApi.home, (ctx, { query }) => home(ctx, query.branchId))
   implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))

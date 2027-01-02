@@ -57,6 +57,12 @@ A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`):
 - A till is noticed as offline only if it has called since the screens were updated, and while orders are open.
 - Holiday dates for 2026 are estimates. A company corrects them under Team, Leave.
 
+## How we compare
+
+`/reports/compare` (E85, cloud only). Each company that agreed (`identity.manage_company`) gets, on the 3rd and 4th of a month, one row per kind of venue for last month: average bill, food cost, discounts, cancellations (`insights.comparison_figure`). Venues under 50 bills and demo companies are left out. It is shown from the 5th, only with ten or more *other* companies of that kind (in the emirate, else in the whole UAE), as the middle and the middle half, rounded (`domain/comparison.ts`); no lowest, highest, count or name. Saying no deletes the company's rows. Reading other companies' rows happens in one place, `application/comparison.ts`, through the side pool.
+
+Open: a venue's main kind is the first one of its branch; with few customers on the product no group is shown yet.
+
 ## Cameras
 
 From a cancelled item, a refund, an opened drawer or a cash difference, one tap opens the venue's own camera system at that minute (`application/cameras.ts`). The owner writes one address per camera with `[start]`, `[end]`, `[date]` or `[time]` in it. Right `insights.cameras`; every opening is in the activity log; no picture is stored or passed on, no face recognition. An address with a password in it is refused. Never tried with a real camera system.

@@ -304,5 +304,7 @@
   "money/my-share.body": "Your own statement as a partner. It shows the profit of the business, your part and what was paid to you.",
   "money/my-share.first": "Choose a month to read its statement",
   "money/sale-folder.body": "A folder for a buyer or a franchise partner, with three years of figures, your licences and contracts. Once sealed it never changes, and you see who opened what.",
-  "money/sale-folder.first": "Make a folder and add your lease"
+  "money/sale-folder.first": "Make a folder and add your lease",
+  "reports/compare.body": "Your average bill, food cost, discounts and cancellations beside similar venues. Only companies that agreed take part, and nothing is shown with fewer than ten others.",
+  "reports/compare.first": "Read what is shared and take part"
 }
