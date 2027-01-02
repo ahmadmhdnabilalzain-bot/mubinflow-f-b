@@ -7,13 +7,14 @@ import {
   type RoomLookup,
   type RoomPosting,
 } from '@mubinflow/contracts'
+import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { chargeHouseAccount, paymentsOnNoAccount } from '../../ledger/index.ts'
-import { checkForPayment } from '../../ordering/index.ts'
+import { checkForPayment, orderView } from '../../ordering/index.ts'
 import { payFromAccount } from '../../payments/index.ts'
 import { packageUse } from '../domain/hotel.ts'
 import { hotelSystem, NEEDED_BY_PROVIDER } from '../infrastructure/hotel-system.ts'
@@ -132,7 +133,19 @@ export async function listPackages(ctx: Ctx) {
   await requireVenue(ctx, HOTEL)
   return ctx.tx
     .selectFrom('segments.package')
-    .select(['id', 'code', 'name', 'nameAr', 'perPersonFils', 'active'])
+    .select([
+      'id',
+      'code',
+      'name',
+      'nameAr',
+      'perPersonFils',
+      'active',
+      'excludedItemIds',
+      'limitPerBillFils',
+      'fromTime',
+      'toTime',
+      'childFils',
+    ])
     .where('branchId', '=', ctx.branch)
     .orderBy('code')
     .execute()
@@ -149,7 +162,14 @@ export async function savePackage(ctx: Ctx, id: string, input: z.output<typeof H
     .where('id', '<>', id)
     .executeTakeFirst()
   if (taken) throw conflict('package_code_taken', 'Another package already has this code')
-  const values = { ...input, nameAr: input.nameAr || null }
+  const values = {
+    ...input,
+    nameAr: input.nameAr || null,
+    limitPerBillFils: input.limitPerBillFils ?? null,
+    fromTime: input.fromTime || null,
+    toTime: input.toTime || null,
+    childFils: input.childFils ?? null,
+  }
   await ctx.tx
     .insertInto('segments.package')
     .values({ id, companyId: ctx.companyId, branchId: ctx.branch, ...values })
@@ -162,6 +182,41 @@ export async function savePackage(ctx: Ctx, id: string, input: z.output<typeof H
   })
   await ctx.live('segments')
   return { ok: true as const }
+}
+
+function assertInHours(ctx: Ctx, pack: { fromTime: string | null; toTime: string | null }): void {
+  const { fromTime: from, toTime: to } = pack
+  if (!from || !to) return
+  const now = new Date(ctx.now.getTime() + UAE_OFFSET_MINUTES * 60_000).toISOString().slice(11, 16)
+  // A window that runs past midnight is two pieces.
+  const inside = from <= to ? now >= from && now < to : now >= from || now < to
+  if (!inside) throw conflict('package_hours', `The package is good from ${from} to ${to}`, { from, to })
+}
+
+/** How much of what is still open a package may pay: the bill less its share of left-out dishes. */
+async function coveredOf(
+  ctx: Ctx,
+  check: { checkId: string; orderId: string; totalFils: number; openFils: number },
+  excluded: readonly string[],
+): Promise<number> {
+  if (excluded.length === 0) return check.openFils
+  const order = await orderView(ctx, check.orderId)
+  const itemOf = new Map(order.lines.map((l) => [l.id, l.menuItemId]))
+  const lines = order.checks.find((c) => c.id === check.checkId)?.lines ?? []
+  const all = lines.reduce((s, l) => s + l.amountFils, 0)
+  const left = lines
+    .filter((l) => excluded.includes(itemOf.get(l.lineId) ?? ''))
+    .reduce((s, l) => s + l.amountFils, 0)
+  if (all === 0) return 0
+  // What the package already paid on this bill counts against the covered part.
+  const paidByPackage = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+    .where('checkId', '=', check.checkId)
+    .where('kind', '=', 'package')
+    .executeTakeFirstOrThrow()
+  const covered = Math.round((check.totalFils * (all - left)) / all) - paidByPackage.fils
+  return Math.max(0, Math.min(covered, check.openFils))
 }
 
 async function usedToday(ctx: Ctx, room: string): Promise<number> {
@@ -207,7 +262,13 @@ export async function lookUpRoom(ctx: Ctx, room: string): Promise<RoomLookup> {
         openFils: 0,
       }).leftFils
     : null
-  return { connected: system !== null, stay, packageLeftFils: left, packageName: pack?.name ?? null }
+  return {
+    connected: system !== null,
+    stay,
+    packageLeftFils: left,
+    packageName: pack?.name ?? null,
+    childRate: pack?.childFils != null,
+  }
 }
 
 interface NewPosting {
@@ -317,11 +378,18 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
   await ctx.allow('payments.on_account')
   const { stay, pack } = await lookUp(ctx, input.room)
   if (!stay || !pack) throw invalid('no_package', 'This stay has no package that covers this outlet')
+  assertInHours(ctx, pack)
+  const covered = await coveredOf(ctx, check, pack.excludedItemIds)
+  if (covered === 0) throw conflict('package_covers_nothing', 'The package covers nothing on this bill')
   const { useFils } = packageUse({
     perPersonFils: pack.perPersonFils,
     persons: stay.persons,
+    children: input.children,
+    childFils: pack.childFils,
     usedFils: await usedToday(ctx, input.room),
     openFils: check.openFils,
+    coveredFils: covered,
+    limitPerBillFils: pack.limitPerBillFils,
   })
   if (useFils === 0) throw conflict('package_used', 'The package is already used up for today')
   const result = await payFromAccount(ctx, checkId, {

@@ -1,4 +1,5 @@
 import {
+  catalogApi,
   HOTEL_PROVIDERS,
   type HotelPackage,
   type HotelProvider,
@@ -282,11 +283,32 @@ function PackageForm({ start, onClose }: { start: HotelPackage | null; onClose: 
   const [nameAr, setNameAr] = useState(start?.nameAr ?? '')
   const [fils, setFils] = useState<Fils | null>(start?.perPersonFils ?? null)
   const [active, setActive] = useState(start?.active ?? true)
+  const [excluded, setExcluded] = useState(start?.excludedItemIds ?? [])
+  const [limit, setLimit] = useState<Fils | null>(start?.limitPerBillFils ?? null)
+  const [child, setChild] = useState<Fils | null>(start?.childFils ?? null)
+  const [from, setFrom] = useState(start?.fromTime ?? '')
+  const [to, setTo] = useState(start?.toTime ?? '')
+  const localName = useLocalName()
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' } })
   const save = useAction(hotelApi.savePackage, { refreshes: [hotelApi.packages], onDone: onClose })
   const submit = (event: FormEvent) => {
     event.preventDefault()
     save.mutate(
-      { params: { id }, body: { code, name, nameAr, perPersonFils: fils ?? 0, active } },
+      {
+        params: { id },
+        body: {
+          code,
+          name,
+          nameAr,
+          perPersonFils: fils ?? 0,
+          active,
+          excludedItemIds: excluded,
+          limitPerBillFils: limit,
+          childFils: child,
+          fromTime: from,
+          toTime: to,
+        },
+      },
       { onError: (e) => toast('error', errorText(e)) },
     )
   }
@@ -309,6 +331,39 @@ function PackageForm({ start, onClose }: { start: HotelPackage | null; onClose: 
           onChange={(e) => setNameAr(e.target.value)}
         />
         <MoneyField label={t('hotel.allowance')} value={fils} onChange={setFils} />
+        <MoneyField label={t('hotel.child_rate')} value={child} onChange={setChild} />
+        <MoneyField label={t('hotel.bill_limit')} value={limit} onChange={setLimit} />
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={t('hotel.from_time')}
+            type="time"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+          <TextField
+            label={t('hotel.to_time')}
+            type="time"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </div>
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium">
+            {t('hotel.excluded', { count: excluded.length })}
+          </legend>
+          <div className="grid max-h-48 overflow-y-auto sm:grid-cols-2">
+            {(menu.data?.items ?? []).map((item) => (
+              <CheckboxField
+                key={item.id}
+                label={localName(item)}
+                checked={excluded.includes(item.id)}
+                onChange={(on) =>
+                  setExcluded((all) => (on ? [...all, item.id] : all.filter((x) => x !== item.id)))
+                }
+              />
+            ))}
+          </div>
+        </fieldset>
         <CheckboxField label={t('in_use')} checked={active} onChange={setActive} />
         <Button type="submit" busy={save.isPending} disabled={!code.trim() || !name.trim() || !fils}>
           {t('common:save')}

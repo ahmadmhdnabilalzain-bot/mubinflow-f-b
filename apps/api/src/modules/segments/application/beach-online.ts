@@ -11,7 +11,7 @@ import { listBrands } from '../../identity/index.ts'
 import { checkForPayment, countAwaitingPayment } from '../../ordering/index.ts'
 import { onlinePaymentsOn, startOnlinePayment } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
-import { bookSpot, counterPrices } from './beach.ts'
+import { bookSpot, counterPrices, withPassNames } from './beach.ts'
 import { HOTEL, requireVenue, tradingDay } from './venue.ts'
 
 /** How far ahead guests may book. */
@@ -221,12 +221,26 @@ export function onlineStatus(ctx: PublicCtx, branchId: string, id: string): Prom
     const row = await c.tx
       .selectFrom('segments.spotBooking as b')
       .leftJoin('segments.spot as s', 's.id', 'b.spotId')
-      .select(['b.day', 'b.name', 's.name as spot', 'b.persons', 'b.status', 'b.paid'])
+      .select([
+        'b.day',
+        'b.name',
+        's.name as spot',
+        'b.persons',
+        'b.status',
+        'b.paid',
+        'b.spotId',
+        'b.menuItemId',
+      ])
       .where('b.id', '=', id)
       .where('b.branchId', '=', c.branch)
       .executeTakeFirst()
     if (!row) throw notFound('Booking')
-    const { paid, status, ...rest } = row
+    const [{ paid, status, spotId: _, ...rest }] = (await withPassNames(c, [row])) as [
+      typeof row & {
+        passName: string | null
+        passNameAr: string | null
+      },
+    ]
     return { ...rest, status: status === 'cancelled' ? 'cancelled' : paid ? 'paid' : 'waiting' }
   })
 }

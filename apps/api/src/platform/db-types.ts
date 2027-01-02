@@ -5541,6 +5541,11 @@ export interface SegmentsPackage {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  excludedItemIds: Generated<string[]>
+  limitPerBillFils: number | null
+  fromTime: string | null
+  toTime: string | null
+  childFils: number | null
 }
 
 export interface SegmentsPopup {
@@ -5670,6 +5675,7 @@ export interface SegmentsSpotBooking {
   rowVersion: Generated<number>
   rowNode: string | null
   returnedFils: Generated<number>
+  menuItemId: string | null
 }
 
 export interface SegmentsSupplyItem {
