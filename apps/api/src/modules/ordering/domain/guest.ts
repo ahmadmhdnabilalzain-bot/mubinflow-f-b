@@ -15,11 +15,10 @@ export const LIMITS = {
   /** Online orders one phone number can have open. */
   openPerNumber: 3,
   /**
-   * Online orders of a whole branch in an hour. A number given online is not proven, so past the first limit orders wait
-   * for somebody to look at them before the kitchen hears of them, and past the second no more are taken.
+   * Orders from unproven numbers that may wait for an answer at once. Past it nobody unproven can order online until
+   * staff have looked. How many go through without being looked at is a setting of the shop.
    */
-  shopOrdersUnwatched: 20,
-  shopOrdersPerHour: 60,
+  unprovenWaiting: 60,
   /** Wrong codes: per visit, and per table per day. */
   codeTries: 5,
   codeTriesPerTable: 40,

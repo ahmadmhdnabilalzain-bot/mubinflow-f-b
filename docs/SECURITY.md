@@ -20,7 +20,7 @@ Weaknesses still open are described by their effect, without the way to use them
 | Attacker | Has | What stops them |
 | --- | --- | --- |
 | Stranger on the internet | Public pages | Nothing private without a session. Limits per address on every public address. Passwords of 10 characters or more, guessing counted. Random codes in private links |
-| Guest with a table code or the shop | A guest session | Sees only their own visit. Prices come from the menu, never from the request. Only what stands in a section can be ordered. Limits per session, per address, per table and per Branch. A flood of online orders waits for staff, then stops |
+| Guest with a table code or the shop | A guest session | Sees only their own visit. Prices come from the menu, never from the request. Only what stands in a section can be ordered. Limits per session, per address, per table and per Branch. A flood of online orders from unproven numbers waits for staff, and stops when too many wait |
 | Waiter or cashier | A PIN on a registered till | Permissions checked on the server for every action. A PIN never gives the office rights (money, pay, people, exports). PIN tries counted before they are answered, with a daily end. Sensitive actions need a manager's PIN and are logged |
 | Manager or accountant | A password | Nobody gives, takes over or edits more rights than they hold. What all Branches share needs the right in all Branches. The activity log cannot be changed, also not by the server's own database account |
 | Former employee | An old password or session | Disabling a person, or changing their password or PIN, ends their sessions at once. A disconnected device ends every session opened on it |
@@ -105,9 +105,10 @@ Decisions for the owner, and work for other packages.
 
 **Guests**
 - Joining by a code records marketing consent for a number nobody proved to be theirs. Confirm by message before marketing to it.
-- The phone number of an online order is not proven. The limits bound the harm but a determined stranger can still
-  make staff look at made-up orders, use up the hour's allowance until staff cancel them, or block the code of the day for
-  a few hours.
+- The phone number of an online order is not proven unless the guest enters a code. Orders from unproven numbers are limited,
+  so a determined stranger can make staff look at made-up orders, and with 60 waiting unanswered nobody unproven can order
+  until staff answer. Somebody who knows a regular's number is treated as that regular. A stranger can also block the code
+  of the day for a few hours.
 
 **Data**
 - Incident reports, including illness and a guest's phone number, are not encrypted in the database.

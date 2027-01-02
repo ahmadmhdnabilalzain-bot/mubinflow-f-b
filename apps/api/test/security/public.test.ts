@@ -4,9 +4,12 @@ import {
   catalogApi,
   floorApi,
   guestOrderingApi,
+  orderingApi,
   type ShopSettings,
 } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { findOrCreateGuest } from '../../src/modules/guests/index.ts'
+import { json } from '../../src/platform/db.ts'
 import { seedTables } from '../floor-fixture.ts'
 import { phoneAt } from '../guest-fixture.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../harness.ts'
@@ -103,38 +106,134 @@ describe('ordering without staff', () => {
     acceptFirst: false,
     onlinePayment: false,
     maxOrderFils: 100_000,
+    unprovenPerHour: 20,
   }
 
-  it('does not let strangers fill the kitchen with made-up online orders', async () => {
+  /** A visitor of the online shop from their own address, as a crowd of real phones or a determined stranger has. */
+  let address = 0
+  async function online() {
+    address += 1
+    const started = await t.app.http.inject({
+      method: 'POST',
+      url: `/api/guest/shop/${company.branchId}/start`,
+      remoteAddress: `10.${Math.floor(address / 250)}.${address % 250}.1`,
+    })
+    const token = started.cookies.find((c) => c.name === 'mf_guest')?.value ?? ''
+    return new Client(t.app, { token })
+  }
+  const number = (i: number) => `050${3_000_000 + i}`
+  const order = (visitor: Client, phone: string) =>
+    visitor.call(guestOrderingApi.send, {
+      body: { lines: [latte()], fulfilment: { kind: 'pickup', name: 'Ali', phone, at: null } },
+    })
+  const stranger = async (i: number) => order(await online(), number(i))
+  const notices = () =>
+    t.as(company, ({ tx }) =>
+      tx
+        .selectFrom('platform.notification')
+        .select('kind')
+        .where('kind', '=', 'ordering.shop_holding')
+        .execute(),
+    )
+
+  /** Somebody who has eaten here: a guest profile with a visit behind it. */
+  const regular = (i: number) =>
+    t.as(company, async (ctx) => {
+      const { id } = await findOrCreateGuest(ctx, {
+        name: `Regular ${i}`,
+        phone: number(i),
+        language: 'en',
+        source: 'walk_in',
+      })
+      await ctx.tx
+        .insertInto('guests.habit')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          guestId: id,
+          computedAt: ctx.now.toISOString(),
+          visits: 3,
+          totalFils: 10_000,
+          averageFils: 3_333,
+          monthlyFils: 3_333,
+          yearFils: 10_000,
+          favourites: json([]),
+        })
+        .execute()
+    })
+
+  it('takes 150 orders in an hour from people it knows, and holds or refuses none', async () => {
     await company.owner.call(guestOrderingApi.saveShop, { body: shop })
-    const order = async (i: number) => {
-      // From many addresses, as somebody who means it would.
-      const started = await t.app.http.inject({
-        method: 'POST',
-        url: `/api/guest/shop/${company.branchId}/start`,
-        remoteAddress: `10.1.${i}.1`,
-      })
-      const token = started.cookies.find((c) => c.name === 'mf_guest')?.value ?? ''
-      const visitor = new Client(t.app, { token })
-      return visitor.call(guestOrderingApi.send, {
-        body: {
-          lines: [latte()],
-          fulfilment: { kind: 'pickup', name: 'Ali', phone: `05030${10000 + i}`, at: null },
-        },
-      })
+    const answers: boolean[] = []
+    // Regulars, and guests who prove their number with the code on their phone.
+    for (let i = 0; i < 80; i++) {
+      await regular(i)
+      answers.push((await order(await online(), number(i))).waiting)
     }
+    for (let i = 80; i < 150; i++) {
+      const visitor = await online()
+      const { testCode } = await visitor.call(guestOrderingApi.phoneCode, {
+        body: { phone: number(i), language: 'en' },
+      })
+      await visitor.call(guestOrderingApi.phoneVerify, {
+        body: { code: testCode ?? '', name: 'Noor', language: 'en' },
+      })
+      answers.push((await order(visitor, number(i))).waiting)
+    }
+    expect(answers).toHaveLength(150)
+    expect(answers.filter(Boolean)).toEqual([])
+    // Strangers arriving in the middle of it still have the whole allowance.
+    expect((await stranger(900)).waiting).toBe(false)
+  })
+
+  it('holds a flood for staff, tells them once, and refuses only when too many wait unanswered', async () => {
+    await company.owner.call(guestOrderingApi.saveShop, { body: shop })
     const waiting: boolean[] = []
-    let refused: string | null = null
-    for (let i = 0; i < 90 && !refused; i++) {
-      await order(i)
-        .then((a) => waiting.push(a.waiting))
-        .catch((e: { code: string }) => (refused = e.code))
-    }
-    // The first go to the kitchen as usual, a flood waits for a member of staff, and then there is an end.
-    expect([waiting[0], refused]).toEqual([false, 'too_many_orders'])
+    for (let i = 0; i < 80; i++) waiting.push((await stranger(i)).waiting)
     expect(waiting.indexOf(true)).toBe(20)
-    expect(refused).toBe('too_many_orders')
-    expect(waiting.length).toBe(60)
+    expect(waiting.slice(20).every(Boolean)).toBe(true)
+    expect(await code(stranger(80))).toBe('shop_busy')
+    expect(await notices()).toHaveLength(1)
+
+    // Somebody the venue knows is served as always.
+    await regular(500)
+    expect((await order(await online(), number(500))).waiting).toBe(false)
+
+    // Each answer from staff makes room again.
+    const held = (await company.owner.call(orderingApi.board)).orders.find((o) => o.pending > 0)
+    await company.owner.call(orderingApi.acceptGuestLines, {
+      params: { id: held?.id ?? '' },
+      body: { accept: true },
+    })
+    expect((await stranger(81)).waiting).toBe(true)
+
+    // A guest at a table is not part of any of this.
+    const table = await phoneAt(t, company, tables.T1)
+    await expect(table.call(guestOrderingApi.send, { body: { lines: [latte()] } })).resolves.toMatchObject({
+      waiting: false,
+    })
+  })
+
+  it('never refuses because of the orders that staff accepted', async () => {
+    await company.owner.call(guestOrderingApi.saveShop, { body: { ...shop, acceptFirst: true } })
+    for (let i = 0; i < 90; i++) {
+      const sent = await stranger(i % 30)
+      expect(sent.waiting).toBe(true)
+      const pending = (await company.owner.call(orderingApi.board)).orders.find((o) => o.pending > 0)
+      await company.owner.call(orderingApi.acceptGuestLines, {
+        params: { id: pending?.id ?? '' },
+        body: { accept: true },
+      })
+    }
+  })
+
+  it('lets the shop choose how many new numbers an hour go straight to the kitchen', async () => {
+    await company.owner.call(guestOrderingApi.saveShop, { body: { ...shop, unprovenPerHour: 2 } })
+    const waiting = []
+    for (let i = 0; i < 3; i++) waiting.push((await stranger(i)).waiting)
+    expect(waiting).toEqual([false, false, true])
+    t.clock.advance({ minutes: 61 })
+    expect((await stranger(3)).waiting).toBe(false)
   })
 
   it('sells only what stands in a section of the menu', async () => {
