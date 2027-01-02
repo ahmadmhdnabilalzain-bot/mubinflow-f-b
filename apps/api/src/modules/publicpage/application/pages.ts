@@ -17,6 +17,7 @@ import type { Services } from '../../../platform/services.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { shopWays } from '../../ordering/index.ts'
 import { bookingPagePath } from '../../reservations/index.ts'
+import { withHead } from '../domain/head.ts'
 import { slugFrom } from '../domain/slug.ts'
 
 const DAY = 24 * 60 * 60_000
@@ -55,34 +56,62 @@ async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Pr
   return runAs(ctx.services, { ...page, actor: GUEST }, work)
 }
 
-export function showPage(ctx: PublicCtx, slug: string): Promise<PublicPage> {
-  return atPage(ctx, slug, async (c) => {
-    const row = await pageOf(c)
-    const content = PageContent.parse(row?.content ?? {})
-    const branch = await getBranch(c)
-    const [brand] = await listBrands(c)
-    const offered = await offers(c)
-    return {
-      branchId: c.branch,
-      name: brand?.name ?? branch.name,
-      nameAr: brand?.nameAr ?? null,
-      branchName: branch.name,
-      branchNameAr: branch.nameAr,
-      address: branch.address,
-      addressAr: branch.addressAr,
-      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
-      coverFileId: content.coverFileId,
-      headlineEn: content.headlineEn,
-      headlineAr: content.headlineAr,
-      aboutEn: content.aboutEn,
-      aboutAr: content.aboutAr,
-      dineIn: content.dineIn && offered.dineIn,
-      delivery: content.delivery && offered.delivery,
-      pickup: content.pickup && offered.pickup,
-      whatsapp: (normalisePhone(content.whatsapp) ?? content.whatsapp).replace(/\D/g, '') || null,
-      phone: content.call ? branch.phone : null,
-    }
+/** The page with the venue's name in the address bar of whoever shares its link. */
+export async function previewPage(
+  services: Services,
+  slug: string,
+  template: string,
+): Promise<string | null> {
+  const found = await publishedPage(services, slug).catch(() => null)
+  if (!found) return null
+  const page = await runAs(services, { ...found, actor: GUEST }, pageView)
+  const picture = page.coverFileId ?? page.brand.logoFileId
+  const site = services.guestUrl()
+  return withHead(template, {
+    title: [page.name, page.branchName].join(' · '),
+    description: (
+      page.aboutEn ||
+      page.headlineEn ||
+      page.headlineAr ||
+      page.aboutAr ||
+      page.address ||
+      page.name
+    ).slice(0, 200),
+    url: `${site}/v/${slug}`,
+    imageUrl: picture ? `${site}/api/files/${picture}?w=1280` : null,
   })
+}
+
+export function showPage(ctx: PublicCtx, slug: string): Promise<PublicPage> {
+  return atPage(ctx, slug, pageView)
+}
+
+async function pageView(c: Ctx): Promise<PublicPage> {
+  const row = await pageOf(c)
+  const content = PageContent.parse(row?.content ?? {})
+  const branch = await getBranch(c)
+  const [brand] = await listBrands(c)
+  const offered = await offers(c)
+  return {
+    branchId: c.branch,
+    name: brand?.name ?? branch.name,
+    nameAr: brand?.nameAr ?? null,
+    branchName: branch.name,
+    branchNameAr: branch.nameAr,
+    address: branch.address,
+    addressAr: branch.addressAr,
+    brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+    coverFileId: content.coverFileId,
+    headlineEn: content.headlineEn,
+    headlineAr: content.headlineAr,
+    aboutEn: content.aboutEn,
+    aboutAr: content.aboutAr,
+    dineIn: content.dineIn && offered.dineIn,
+    delivery: content.delivery && offered.delivery,
+    pickup: content.pickup && offered.pickup,
+    whatsapp: (normalisePhone(content.whatsapp) ?? content.whatsapp).replace(/\D/g, '') || null,
+    phone: content.call ? branch.phone : null,
+  }
 }
 
 export function countVisit(

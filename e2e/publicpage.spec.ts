@@ -87,6 +87,9 @@ for (const arabic of [false, true]) {
     })
     const guest = await context.newPage()
     await guest.goto(`/v/${name}?from=instagram`)
+    // The link shows the venue's name where it is shared.
+    const shared = await (await page.request.get(`/v/${name}?from=instagram`)).text()
+    expect(shared).toContain('<meta property="og:title" content="Palm Kitchen · Marina" />')
     const dineIn = guest.getByRole('link', { name: words.dineIn })
     await expect(dineIn).toBeVisible()
     // Delivery is not offered by this venue, so the page does not mention it.
