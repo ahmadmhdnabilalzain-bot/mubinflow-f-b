@@ -4055,6 +4055,7 @@ export interface PaymentsOwedRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  parts: DefaultedJson
 }
 
 export interface PaymentsPayment {

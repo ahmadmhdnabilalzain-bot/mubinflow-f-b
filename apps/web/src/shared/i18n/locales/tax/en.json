@@ -343,9 +343,10 @@
   "errors.future_date": "The date is in the future.",
   "errors.period_closed": "The books are closed for this date.",
   "refund.done_owed": "Credit note {number} issued. {amount} is still to be given back: see Money, Payments.",
+  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of changing the bill.",
   "vat.filed_every": "VAT is filed",
   "vat.every_month": "Every month",
-  "vat.every_quarter1": "Every 3 months, from January",
+  "vat.every_quarter3": "Every 3 months, from March",
   "vat.every_quarter2": "Every 3 months, from February",
-  "vat.every_quarter3": "Every 3 months, from March"
+  "vat.every_quarter1": "Every 3 months, from January"
 }

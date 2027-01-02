@@ -166,5 +166,12 @@ test('an owner files a return and records the money that came back', async ({ pa
   await page.getByRole('button', { name: 'Record the payment' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Record the payment' }).click()
   await expect(page.getByText('Given back on')).toBeVisible()
+  // On paper the return says whose it is and for which days.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText('Palm Kitchen LLC')).toBeVisible()
+  await expect(page.getByText('TRN: 100000000000003').first()).toBeVisible()
+  await expect(page.getByText(/^Period: \d.* to /)).toBeVisible()
+  await page.emulateMedia({ media: 'screen' })
+  await expect(page.getByText(/^Period: /)).toBeHidden()
   await expectGoodPage(page)
 })

@@ -343,9 +343,10 @@
   "errors.future_date": "التاريخ في المستقبل.",
   "errors.period_closed": "الدفاتر مقفلة لهذا التاريخ.",
   "refund.done_owed": "صدر الإشعار الدائن {number}. ما زال يجب رد {amount}: انظر المالية، المدفوعات.",
+  "errors.walked_out_bill": "غادر هذا الضيف دون أن يدفع. سوِّ الدين بدلًا من تعديل الفاتورة.",
   "vat.filed_every": "يُقدَّم الإقرار",
   "vat.every_month": "كل شهر",
-  "vat.every_quarter1": "كل 3 أشهر ابتداءً من يناير",
+  "vat.every_quarter3": "كل 3 أشهر ابتداءً من مارس",
   "vat.every_quarter2": "كل 3 أشهر ابتداءً من فبراير",
-  "vat.every_quarter3": "كل 3 أشهر ابتداءً من مارس"
+  "vat.every_quarter1": "كل 3 أشهر ابتداءً من يناير"
 }

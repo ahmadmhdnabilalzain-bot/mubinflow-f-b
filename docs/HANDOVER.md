@@ -10,7 +10,8 @@
 | 1 Core | On `main` since pull request 4 |
 | 2 Front line | On `main` since pull request 6 (07:38 UTC): till, table QR ordering, phone and WhatsApp, printers, nightlife, owner reports, guest pages, security, allergies and ID |
 | 3 Ready to sell | **On `main`** since 09:49 (pull request 7). The next round, 242 of 298 checklist points done, is in pull request 9 (`claude/round-4`, draft until everything has run) |
-| 4 Pilot | Needs a venue, a hosting place and the accounts listed below |
+| 4 Look | After every function is proven: theme, components, pictures, every screen again |
+| 5 Pilot | Needs a venue, a hosting place and the accounts listed below |
 
 What is there and what is missing, point by point: [CHECKLIST.md](CHECKLIST.md). Faults found by the audit: [build/reports/audit.md](build/reports/audit.md).
 
@@ -39,10 +40,12 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 |---|---|
 | ordering-faults | 7.7.1, 7.7.2, 7.7.4, 7.7.9, 7.7.10, 7.7.13, 7.9.3, 7.9.4, 7.9.6 |
 | till-faults | audit 3 faults 9, 10, 11, 25, 26; 7.3.1, 7.3.7, 7.3.11, 7.3.13 |
-| dishes | Arabic wording and the look of every page, in both languages |
-| people-rest | the rest of 7.4, 7.20.2, 7.20.5 |
-| operator | 7.18.6, 7.24.5, 7.24.13, 7.24.14, 7.25.6 |
-| setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone |
+| dishes | Arabic wording; then pictures made by image models only, drawn ones removed |
+| pay-online (new) | A registry of payment companies and a driver for each one used in the UAE |
+| pay-venue (new) | QR for one bill, card machines, Aani, Tabby, Tamara |
+| people-rest | AI services: one place for keys, limits, cost; reading menus and bills; translation |
+| operator | Real connectors for delivery apps, SMS, e-mail, couriers, Reserve with Google |
+| setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone; one page for all connections of a venue |
 | insights | Done; splits one long browser journey, then what an owner still misses |
 | supply-rest | 7.14.10, 7.14.11, 7.16.9, 7.16.10; supplier links that end |
 | segments | Every rule of UAE authorities in `docs/research` against the product |
@@ -61,6 +64,9 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 - A venue must keep working without a connection. First customers are all venue types. Counter: a Windows touch PC or what is there.
 - Guests order from the table code without waiting for staff. Acceptance by staff is an option, off except where an ID check is needed.
 - Bookings by phone and WhatsApp are part of the system.
+- Every venue brings its own accounts: payment company, WhatsApp number, delivery apps. The guest's money goes straight to the venue's own merchant account; MubinFlow never holds it. Every payment company that UAE restaurants use must be offered, paying online above all, also by a QR for one bill.
+- No picture is drawn by code. Pictures come from an image model (fal.ai, Nano Banana), a real photo or the venue's own upload.
+- **Visuals are a phase of their own, last**, once the lead has confirmed that every function is built and proven: one theme, at the standard of Apple or Stripe. Today's look is a placeholder. Until then sessions correct only real faults of a screen (cut text, overflow, wrong words) and do no restyling.
 - Sub-sessions run on Sonnet 5.6, at most 20. The lead checks them every ten minutes and updates this file every hour.
 
 ## Known and open
