@@ -272,5 +272,7 @@
   "stock/portions.body": "See which cooks and dishes use more than the recipe says. It comes from plates weighed in the kitchen.",
   "stock/portions.first": "Ask the kitchen to weigh a few portions.",
   "weigh.body": "Weigh what goes on a plate now and then. The manager sees where portions run large.",
-  "weigh.first": "Weigh one portion at the pass."
+  "weigh.first": "Weigh one portion at the pass.",
+  "menu/branch.body": "Change the prices and dishes of this branch, as far as head office allows. Everything else follows the company's menu.",
+  "menu/branch.first": "Find a dish and set its price here."
 }

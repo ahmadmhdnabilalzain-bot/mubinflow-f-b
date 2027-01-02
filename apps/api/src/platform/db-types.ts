@@ -23,6 +23,31 @@ export interface CatalogAvailability {
   haveItSince: string | null
 }
 
+export interface CatalogBranchFreedom {
+  id: string
+  companyId: string
+  branchId: string
+  priceBandBp: Generated<number>
+  mayHide: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogBranchItem {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  priceFils: number | null
+  hidden: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogComboChoice {
   id: string
   companyId: string
@@ -3723,8 +3748,8 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
-  replacedBill: Generated<boolean>
   reopenedInvoiceId: string | null
+  replacedBill: Generated<boolean>
 }
 
 export interface OrderingGuestOrder {
@@ -7298,6 +7323,8 @@ export interface UpkeepRun {
 
 export interface DB {
   'catalog.availability': CatalogAvailability
+  'catalog.branchFreedom': CatalogBranchFreedom
+  'catalog.branchItem': CatalogBranchItem
   'catalog.comboChoice': CatalogComboChoice
   'catalog.comboStep': CatalogComboStep
   'catalog.item': CatalogItem
