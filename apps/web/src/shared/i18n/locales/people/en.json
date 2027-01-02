@@ -754,5 +754,6 @@
   "suggest.planned_two": "{count} shifts planned. Publish when ready.",
   "suggest.planned_few": "{count} shifts planned. Publish when ready.",
   "suggest.planned_other": "{count} shifts planned. Publish when ready.",
-  "audit.rota_suggestion_accepted": "Suggested shifts planned"
+  "audit.rota_suggestion_accepted": "Suggested shifts planned",
+  "perf.perBill": "Average bill"
 }

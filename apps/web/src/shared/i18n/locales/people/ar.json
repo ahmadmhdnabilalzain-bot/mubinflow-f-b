@@ -754,5 +754,6 @@
   "suggest.planned_two": "خُططت مناوبتان. انشرهما عندما تكون جاهزًا.",
   "suggest.planned_few": "خُططت {count} مناوبات. انشرها عندما تكون جاهزًا.",
   "suggest.planned_other": "خُططت {count} مناوبة. انشرها عندما تكون جاهزًا.",
-  "audit.rota_suggestion_accepted": "اعتُمدت مناوبات مقترحة"
+  "audit.rota_suggestion_accepted": "اعتُمدت مناوبات مقترحة",
+  "perf.perBill": "متوسط الفاتورة"
 }
