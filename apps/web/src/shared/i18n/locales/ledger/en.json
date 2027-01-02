@@ -648,5 +648,6 @@
   "pay.age.up_to_60": "31 to 60 days late",
   "pay.age.up_to_90": "61 to 90 days late",
   "pay.age.over_90": "Over 90 days late",
-  "notice.bills_due": "Supplier bills to pay: {count} (overdue: {overdue}), AED {amount}"
+  "notice.bills_due": "Supplier bills to pay: {count} (overdue: {overdue}), AED {amount}",
+  "statement.month": "Month"
 }

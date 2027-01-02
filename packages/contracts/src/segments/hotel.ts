@@ -15,6 +15,8 @@ export const HotelSettings = z.object({
   /** What is still needed before the chosen hotel system works. */
   missing: z.array(z.string()),
   testAvailable: z.boolean(),
+  /** The account of the hotel, which owes what is charged to its rooms and packages. */
+  accountId: Id.nullable(),
 })
 export type HotelSettings = z.infer<typeof HotelSettings>
 
@@ -261,7 +263,8 @@ export const hotelApi = {
     summary: 'Choose the hotel system',
     access: 'segments.setup',
     scope: 'branch',
-    body: z.object({ provider: HotelProvider }),
+    // Each is saved by its own control: what is left out stays as it was.
+    body: z.object({ provider: HotelProvider.optional(), accountId: Id.nullish() }),
     response: Ok,
   }),
   packages: endpoint({
