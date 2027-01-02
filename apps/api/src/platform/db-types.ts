@@ -5649,6 +5649,7 @@ export interface PurchasingReceipt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sendingKey: string | null
 }
 
 export interface PurchasingReceiptLine {

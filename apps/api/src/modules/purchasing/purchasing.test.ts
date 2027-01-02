@@ -1001,3 +1001,33 @@ describe('watching suppliers', () => {
     expect(rows.find((r) => r.supplierId === good)).toMatchObject({ score: null, deliveries: 0 })
   })
 })
+
+describe('a delivery sent again after its answer was lost', () => {
+  const key = () => crypto.randomUUID()
+  const boxes = async () => (await company.owner.call(api.receipts)).length
+
+  it('is booked once, also in part and without an order', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 2_000 })] },
+    })
+    const [sent] = order.lines
+    const part = {
+      sendingKey: key(),
+      supplierId: supplier,
+      orderId: order.id,
+      lines: [received({ packs: 1_000, orderLineId: sent?.id })],
+    }
+    const first = await company.owner.call(api.receive, { body: part })
+    const again = await company.owner.call(api.receive, { body: part })
+    expect(again.id).toBe(first.id)
+    expect(again.already).toMatchObject({ number: 1, lines: ['1 × Box 10 kg: Chicken'] })
+    expect(first.already).toBeUndefined()
+
+    const loose = { sendingKey: key(), supplierId: supplier, lines: [received({ packs: 1_000 })] }
+    await company.owner.call(api.receive, { body: loose })
+    await company.owner.call(api.receive, { body: loose })
+    expect(await boxes()).toBe(2)
+    await t.drainEvents()
+    expect((await stockRow(chicken))?.onHandQty).toBe(20_000_000)
+  })
+})
