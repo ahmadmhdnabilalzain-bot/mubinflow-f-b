@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `2b84554` (`claude/stage-2` at `01e52dd` merged in). Only this report comes after it.
+`claude/supply-rest`, code at `5414912` (`claude/stage-2` at `01e52dd` merged in, nothing newer there when tested). Only this report comes after it.
 
 ## 2. What a user can now do
 
@@ -10,7 +10,8 @@
 - Photograph a supplier bill or pick a PDF, check what was read beside the paper, and save it. Lines are joined to ingredients and deliveries, corrections are remembered per supplier, totals that do not add up are shown and left to the person.
 - Receive perishable food with no batch code or date and still be able to recall it. Expired goods need a written reason.
 - Refuse all or part of a transfer with a reason and pictures; the sending branch is told and sees them.
-- Get one low-stock message per branch at 09:00 with everything to order, instead of one per ingredient.
+- Hear at once when an ingredient falls under its level (one message when a sale takes several under), and get one list per branch at 09:00 of everything still to order.
+- Have a manager's PIN asked for a bill more than a chosen percentage above the ordered price. Off until the company sets it.
 - Decide, on one screen, between two versions of a recipe or ingredient changed on both servers, and join two ingredients that are one.
 - Buy equipment on a supplier bill and have it written off month by month; a credit reduces what is left.
 - Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest, and the order page says why.
@@ -18,11 +19,11 @@
 
 ## 3. Proof
 
-Run on `2b84554`:
+Run on `5414912`:
 
 ```
 $ pnpm lint
-Checked 1015 files in 589ms. No fixes applied.
+Checked 1015 files in 516ms. No fixes applied.
 
 $ pnpm typecheck
 tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .
@@ -34,10 +35,10 @@ Wrote apps/api/src/platform/db-types.ts
 
 $ npx vitest run
  Test Files  95 passed (95)
-      Tests  836 passed (836)
+      Tests  841 passed (841)
 
 $ pnpm build
-✓ built in 733ms
+✓ built in 693ms
 
 $ pnpm e2e --trace off
   84 passed (5.1m)
@@ -61,7 +62,7 @@ Open in checklist 7.14 to 7.16:
 | --- | --- | --- |
 | 7.14.3 (M) | Low-stock alert by push, email or WhatsApp: it is in the app only | No push service; not in the brief |
 | 7.15.5 (M) | Recipe changes dated ahead, and a screen of old versions | Not in the brief; needs costing by date |
-| 7.16.3 (M) | A separate purchase request; a price mismatch is shown but blocks nothing | Blocking is an owner decision, see section 6 |
+| 7.16.3 (M) | A separate purchase request. Only bill lines tied to a delivery of an order are compared with its price, so a bill entered without ticking the delivery is not checked | Not built |
 | 7.16.4 (M) | A substituted item is not linked to the line it replaces | Not built |
 | 7.16.5 (M) | Ageing buckets and due reminders | Belongs to `ledger` |
 | 7.14.10, 11, 13, 14 | Weighing open bottles, negative-stock policy, returnables, smallware and breakage | Not built |
@@ -88,7 +89,8 @@ Other limits:
 | `packages/core` | `totalsGap(lines, printed)` and type `PrintedTotals` |
 | `apps/api/src/app.ts` | Content security policy: `frame-src 'self' blob:`, so a PDF bill can be shown beside its form |
 | `apps/api/src/demo` | `supply.ts`: one confirmed order and one bill waiting to be checked |
-| `apps/api/test/recall.test.ts` | Asserts the morning list instead of the old instant alert, which the brief replaced |
+| `apps/api/test/recall.test.ts` | The instant alert is asserted as before, and the morning list beside it |
+| `docs/CHECKLIST.md` | Rows 7.14.3, 4, 6, 12 and 7.16.3, 4, 6, 7, 8, request rows 12 and 16, contradiction 8, and the count tables, recomputed from the rows |
 
 New exports of my modules: `deliverOrderEmails(services)`, `readWaitingBills(services)` from `purchasing/index.ts`.
 
@@ -98,7 +100,6 @@ No new dependencies. The Claude reader therefore calls the API over plain HTTPS 
 
 ## 6. For the lead to decide
 
-- **Behaviour changed:** the instant low-stock alert is gone, also when a recall blocks the only batch. Dishes still go off the menu at once. If a recall should alert immediately, that is a small addition.
-- Should a bill above the ordered price need a manager before it is saved? Today it is only shown.
 - Which email provider to use, so that its exact format can be added.
-- `docs/CHECKLIST.md` was left as it is. Its rows for 7.14.4, 7.14.6, 7.16.4, 7.16.6, 7.16.7 and 7.16.8, and audit faults C1 to C5, are out of date once this is merged.
+- `docs/build/reports/audit.md` is the audit's own report and was not edited; its C1 to C5 are fixed.
+- The activity log had no entry text for the low-stock alert before, so there was none to restore.

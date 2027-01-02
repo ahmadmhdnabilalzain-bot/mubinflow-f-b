@@ -39,7 +39,7 @@
   "order_status.partly_received": "Partly received",
   "order_status.received": "Received",
   "order_status.cancelled": "Cancelled",
-  "approval.title": "Approval of large orders",
+  "approval.title": "Manager approval",
   "approval.above": "Orders above this need a manager",
   "approval.hint": "Leave empty if orders never need approval.",
   "message.greeting": "Hello {supplier},",
@@ -292,5 +292,7 @@
   "errors.draft_not_ready": "This bill has not been read, or was thrown away.",
   "orders.why.only": "The only supplier with a price for it",
   "orders.why.cheapest": "Cheapest of {count} suppliers. {next} asks {percent}% more.",
-  "orders.why.same": "Same price at {count} suppliers"
+  "orders.why.same": "Same price at {count} suppliers",
+  "approval.bill_above": "Bills above the ordered price by more than (%)",
+  "approval.bill_hint": "Leave empty to only show the difference on the bill."
 }

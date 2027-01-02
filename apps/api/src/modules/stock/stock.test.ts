@@ -231,7 +231,49 @@ describe('selling takes ingredients out of stock', () => {
       (await events(w.company, 'stock.replenished')).some((e) => String(e.ingredientId) === w.beef),
     ).toBe(true)
     const alerts = await w.company.owner.call(identityApi.listNotifications, { query: {} })
-    expect(alerts.items.filter((n) => n.kind.startsWith('stock.low'))).toEqual([])
+    expect(alerts.items.filter((n) => n.kind === 'stock.low')).toHaveLength(1)
+  })
+
+  it('says at once that meat fell under 5 kg, once for each fall', async () => {
+    const level = (id: string, reorderQty: number) =>
+      w.company.owner.call(api.saveLevel, { params: { id }, body: { reorderQty } })
+    await level(w.beef, 5_000_000)
+    const told = async () =>
+      (await w.company.owner.call(identityApi.listNotifications, { query: {} })).items.filter(
+        (n) => n.kind === 'stock.low',
+      )
+    const sell = (pizzas: number) => send(w.company, sold(w.menu.items.margherita, pizzas * 1_000))
+    // 10 kg of mince, 100 g a pizza. 50 pizzas leave exactly 5 kg, which is not under it.
+    await sell(50)
+    expect(await told()).toEqual([])
+    await sell(1)
+    expect(await told()).toMatchObject([
+      {
+        params: { name: 'Beef mince', onHand: '4.9 kg', level: '5 kg' },
+        link: `/stock?item=${w.beef}`,
+      },
+    ])
+    await sell(10)
+    expect(await told()).toHaveLength(1)
+    // Filled up again, then sold down again: that is a new fall.
+    await bill(w, 'B3', [[w.beef, 8_000_000, 32_000]])
+    await sell(75)
+    expect(await told()).toHaveLength(2)
+  })
+
+  it('names everything one sale takes under its level in one message', async () => {
+    const level = (id: string, reorderQty: number) =>
+      w.company.owner.call(api.saveLevel, { params: { id }, body: { reorderQty } })
+    await level(w.beef, 9_950_000)
+    await level(w.cheese, 9_950_000)
+    await send(w.company, sold(w.menu.items.margherita))
+    const alerts = await w.company.owner.call(identityApi.listNotifications, { query: {} })
+    const low = alerts.items.filter((n) => n.kind.startsWith('stock.low'))
+    expect(low).toMatchObject([{ kind: 'stock.low_several', link: '/stock?show=low' }])
+    expect(String(low[0]?.params.names).split(', ').sort()).toEqual([
+      'Beef mince (9.9 kg)',
+      'Mozzarella (9.88 kg)',
+    ])
   })
 
   it('tells the branch once each morning, in one message, everything that has to be ordered', async () => {
@@ -240,8 +282,8 @@ describe('selling takes ingredients out of stock', () => {
     await level(w.beef, 20_000_000)
     await level(w.cheese, 30_000_000)
     const lowList = async () =>
-      (await w.company.owner.call(identityApi.listNotifications, { query: {} })).items.filter((n) =>
-        n.kind.startsWith('stock.low'),
+      (await w.company.owner.call(identityApi.listNotifications, { query: {} })).items.filter(
+        (n) => n.kind === 'stock.low_list',
       )
     // 08:00, before the message goes out.
     t.clock.set('2027-01-02T04:00:00Z')

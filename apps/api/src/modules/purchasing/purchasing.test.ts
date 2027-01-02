@@ -84,6 +84,63 @@ describe('ordering', () => {
   })
 })
 
+describe('a bill above the ordered price', () => {
+  /** 10 kg ordered at AED 180 and delivered, then billed at the given amount. */
+  async function billed(who: { call: TestCompany['owner']['call'] }, netFils: number, number = 'P-1') {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 1_000 })] },
+    })
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        lines: [received({ orderLineId: order.lines[0]?.id, packs: 1_000 })],
+      },
+    })
+    const receipt = (await company.owner.call(api.receipts)).find((r) => r.orderId === order.id)
+    return who.call(api.postBill, {
+      body: {
+        supplierId: supplier,
+        number,
+        date: '2027-01-01',
+        lines: [
+          {
+            account: 'stock',
+            description: 'Chicken',
+            ingredientId: chicken,
+            qty: 10_000_000,
+            netFils,
+            vatFils: 0,
+            receiptLineId: receipt?.lines[0]?.id,
+          },
+        ],
+      },
+    })
+  }
+
+  it('is only shown until the company says how much needs a manager', async () => {
+    const accountant = await t.person(company, 'accountant')
+    await billed(accountant, 30_000)
+  })
+
+  it('needs a manager above that percentage, and not at it', async () => {
+    await company.owner.call(api.saveSettings, { body: { billAboveOrderPercent: 5 } })
+    // Saving one rule leaves the other alone.
+    await company.owner.call(api.saveSettings, { body: { approvalAboveFils: null } })
+    expect(await company.owner.call(api.settings)).toEqual({
+      approvalAboveFils: null,
+      billAboveOrderPercent: 5,
+    })
+    const accountant = await t.person(company, 'accountant')
+    await billed(accountant, 18_900, 'AT')
+    await expect(billed(accountant, 18_901, 'OVER')).rejects.toMatchObject({
+      status: 403,
+      details: { permission: 'purchasing.approve_order' },
+    })
+    await billed(company.owner, 18_901, 'OWNER')
+  })
+})
+
 describe('receiving', () => {
   it('lets a short order be closed, so that the rest is suggested again', async () => {
     await company.owner.call(stockApi.saveLevel, {

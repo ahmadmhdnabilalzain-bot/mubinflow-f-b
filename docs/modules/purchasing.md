@@ -8,6 +8,7 @@
 - An order that arrived in part can be closed ("Nothing more is coming"); the rest is then suggested again.
 - Goods past their date need a written reason to be accepted. A bill shows what it asks above or below the order's price.
 - An order above the approval amount waits for someone with the approval right.
+- A company can also say that a bill asking more than so many percent above the ordered price needs that right (a manager's PIN) before it is saved. Off by default. Only lines tied to a delivery of an order are compared.
 - Receiving checks temperature and expiry, and can refuse packs. Stock takes the goods in from `purchasing.goods_received`.
 - The scan of a bill opens only for people who may see purchasing. Delivery photos are open to colleagues, because the venue needs them offline.
 - A bill is matched to what was received. `receiveNow` takes goods in with the bill. The same bill number cannot be entered twice.
