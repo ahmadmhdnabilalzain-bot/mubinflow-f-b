@@ -729,5 +729,6 @@
   "audit.fee_rule_saved": "حُفظت رسوم متفق عليها",
   "audit.fee_rule_removed": "حُذفت رسوم متفق عليها",
   "audit.fee_claim_saved": "حُدّثت مطالبة رسوم",
-  "errors.fee_rule_twice": "توجد رسوم مسجَّلة لهذه المدفوعات نفسها."
+  "errors.fee_rule_twice": "توجد رسوم مسجَّلة لهذه المدفوعات نفسها.",
+  "report.on_account": "على الحساب، لم يُدفع بعد"
 }

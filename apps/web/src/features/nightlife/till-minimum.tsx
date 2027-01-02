@@ -4,7 +4,7 @@ import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, useErrorText, useToast } from '@/shared/ui'
-import { LetGo } from './let-go.tsx'
+import { ReasonDialog } from './reason-dialog.tsx'
 
 /** On the pay screen: what a table is still short of its minimum spend, to be charged or let go. */
 export function TillMinimumPanel({ orderId }: { orderId: string }) {
@@ -45,7 +45,9 @@ export function TillMinimumPanel({ orderId }: { orderId: string }) {
         </Button>
       </div>
       {letting && (
-        <LetGo
+        <ReasonDialog
+          title={t('minimum.let_go')}
+          confirm={t('minimum.confirm')}
           busy={settle.isPending}
           onClose={() => setLetting(false)}
           onConfirm={(reason) => act({ action: 'waive', reason })}

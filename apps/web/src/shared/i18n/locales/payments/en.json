@@ -729,5 +729,6 @@
   "audit.fee_rule_saved": "Agreed fee saved",
   "audit.fee_rule_removed": "Agreed fee removed",
   "audit.fee_claim_saved": "Fee claim updated",
-  "errors.fee_rule_twice": "There is already a fee for exactly these payments."
+  "errors.fee_rule_twice": "There is already a fee for exactly these payments.",
+  "report.on_account": "On account, not yet paid"
 }

@@ -3244,6 +3244,8 @@ export interface NightlifeTab {
   rowVersion: Generated<number>
   rowNode: string | null
   holds: DefaultedJson
+  keptDay: string | null
+  keptReason: string | null
 }
 
 export interface NightlifeTablePrice {

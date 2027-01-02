@@ -281,6 +281,8 @@ export const TabInput = z
   .object({
     name: OptionalText,
     tableId: Id.nullish(),
+    /** How many sit at the table: needed where its minimum spend is per person. */
+    covers: z.int().min(1).max(500).optional(),
     /** The guest's wristband: an ID seen at the door is then not asked again. */
     wristband: Wristband.nullish(),
     /** A card held for the tab. */
@@ -301,6 +303,8 @@ export const Tab = z.object({
   /** Each time the card was held, with the code the terminal gave for it. */
   holds: z.array(z.object({ ref: z.string(), amountFils: Money })),
   holdState: z.enum(['none', 'held', 'captured', 'released']),
+  /** The code was typed in by hand: no machine has said the money is held. */
+  holdUnconfirmed: z.boolean(),
   /** Spent more than the card holds. */
   overHold: z.boolean(),
   walkoutFils: Money,
@@ -816,6 +820,26 @@ export const nightlifeApi = {
     summary: 'Give the held card back after the tab was paid another way',
     ...bar,
     params: IdParams,
+    response: Ok,
+  }),
+  keepTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/keep',
+    summary: 'Carry an open tab past closing, saying why',
+    ...manage,
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(1).max(200) }),
+    response: Ok,
+  }),
+  writeOffTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/give-up',
+    summary: 'Invoice an open tab nobody will pay and write it off, saying why',
+    ...manage,
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(1).max(200) }),
     response: Ok,
   }),
   walkOut: endpoint({

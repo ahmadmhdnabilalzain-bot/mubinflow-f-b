@@ -185,3 +185,121 @@ describe('what is given away', () => {
     expect((await manager.call(nightlifeApi.compLeft)).usedFils).toBe(85_500)
   })
 })
+
+const DAY_AFTER = '2027-01-02'
+/** 05:30 in Dubai the next morning: the night that began on 1 January is over. */
+const AFTER_CLOSING = '2027-01-02T01:30:00Z'
+
+/** A tab with two mojitos, and the shift of whoever takes its money. */
+async function openedTab(card = false) {
+  const c = await club()
+  const tab = await c.owner.call(nightlifeApi.openTab, {
+    body: { name: 'Samir', ...(card ? { card: { amountFils: 3_000, approvalCode: 'B777' } } : {}) },
+  })
+  await idChecked(c.owner, tab.orderId)
+  await c.owner.call(orderingApi.addLines, {
+    params: { id: tab.orderId },
+    body: { lines: [{ menuItemId: c.menu.items.mojito, qty: 2_000 }], send: true },
+  })
+  const row = async () => (await c.owner.call(nightlifeApi.tabs)).find((x) => x.id === tab.id)
+  const pay = async () => {
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    const check = order.checks[0]
+    await c.owner.call(paymentsApi.pay, {
+      params: { id: check?.id ?? '' },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: check?.openFils ?? 0, tipFils: 0 },
+    })
+    await t.drainEvents()
+  }
+  const closeShift = async () => {
+    const shift = (await c.owner.call(paymentsApi.till)).shift
+    if (!shift) throw new Error('no shift')
+    await c.owner.call(paymentsApi.countShift, {
+      params: { id: shift.id },
+      body: { notes: [{ fils: 1, count: 0 }] },
+    })
+    return c.owner.call(paymentsApi.closeShift, {
+      params: { id: shift.id },
+      body: { toSafeFils: 0, reason: 'Counted in the test' },
+    })
+  }
+  const notices = async () =>
+    t.as(c.company, (ctx) => ctx.tx.selectFrom('platform.notification').select(['kind', 'params']).execute())
+  return { ...c, tab, row, pay, closeShift, notices }
+}
+
+describe('a card hold typed by hand', () => {
+  it('is said to be unconfirmed, and staff are told what to do on the terminal', async () => {
+    const c = await openedTab(true)
+    expect(await c.row()).toMatchObject({ holdState: 'held', holdUnconfirmed: true })
+    await c.pay()
+    expect(await c.notices()).toContainEqual({
+      kind: 'nightlife.release_by_hand',
+      params: expect.objectContaining({ amountFils: 3_000, code: 'B777' }),
+    })
+  })
+
+  it('tells them to take the money after a walk-out', async () => {
+    const c = await openedTab(true)
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: c.tab.id }, body: {} })
+    expect(await c.notices()).toContainEqual({
+      kind: 'nightlife.take_by_hand',
+      params: expect.objectContaining({ amountFils: 3_000, code: 'B777' }),
+    })
+  })
+})
+
+describe('a tab on a table with a minimum spend', () => {
+  it('is held to the minimum, and the table is taken', async () => {
+    const c = await club()
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id: c.eventId },
+      body: { prices: [{ tableId: c.table, minSpendFils: 30_000, perPerson: true }] },
+    })
+    await expect(
+      c.owner.call(nightlifeApi.openTab, { body: { name: 'Nadia', tableId: c.table } }),
+    ).rejects.toMatchObject({ code: 'covers_needed' })
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Nadia', tableId: c.table, covers: 3 },
+    })
+    expect((await c.owner.call(nightlifeApi.vipBoard, {})).tables[0]?.booking).toMatchObject({
+      name: 'Nadia',
+      status: 'seated',
+      orderId: tab.orderId,
+      minSpendFils: 90_000,
+    })
+  })
+})
+
+describe('tabs left open at closing', () => {
+  it('are settled, carried over with a reason, or written off before the drawer is closed', async () => {
+    const c = await openedTab()
+    t.clock.set(AFTER_CLOSING)
+    await expect(c.closeShift()).rejects.toMatchObject({ code: 'tabs_open' })
+    await c.owner.call(nightlifeApi.keepTab, { params: { id: c.tab.id }, body: { reason: 'Pays tonight' } })
+    await expect(c.closeShift()).resolves.toMatchObject({ status: 'closed' })
+  })
+
+  it('can be written off, which says why and leaves no debt', async () => {
+    const c = await openedTab()
+    await c.owner.call(nightlifeApi.writeOffTab, { params: { id: c.tab.id }, body: { reason: 'Left' } })
+    expect((await c.owner.call(nightlifeApi.tabs)).filter((x) => x.status === 'open')).toEqual([])
+    t.clock.set(AFTER_CLOSING)
+    await expect(c.closeShift()).resolves.toMatchObject({ status: 'closed' })
+  })
+})
+
+describe('money taken after closing hour', () => {
+  it('belongs to the night whose shift is still open, and its bill to the night it was served', async () => {
+    const c = await openedTab()
+    t.clock.set(AFTER_CLOSING)
+    await c.pay()
+    const shift = (await c.owner.call(paymentsApi.till)).shift
+    const report = await c.owner.call(paymentsApi.dayReport, { params: { day: '2027-01-01' } })
+    expect(report.taken).toMatchObject([{ method: 'cash', amountFils: 11_000 }])
+    expect(shift?.businessDay).toBe('2027-01-01')
+    expect((await c.owner.call(paymentsApi.dayReport, { params: { day: DAY_AFTER } })).taken).toEqual([])
+    const night = await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })
+    expect(night.takingsFils).toBeGreaterThan(0)
+  })
+})

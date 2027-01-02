@@ -445,5 +445,12 @@
   "minimum.charge": "أضفه إلى الحساب",
   "minimum.let_go": "إعفاء",
   "minimum.confirm": "أعفِ من الحد الأدنى",
-  "minimum.reason": "ما السبب؟"
+  "minimum.reason": "ما السبب؟",
+  "notice.release_by_hand": "{name}: حرّر {amount} على جهاز الدفع (الرمز {code})",
+  "notice.take_by_hand": "{name}: خذ {amount} على جهاز الدفع (الرمز {code})",
+  "bar.unconfirmed": "حجز البطاقة غير مؤكد",
+  "bar.unconfirmed_note": "أُدخل الرمز يدوياً. تأكد على جهاز الدفع من أن المبلغ محجوز.",
+  "bar.keep_open": "أبقِه مفتوحاً",
+  "bar.give_up": "اشطب الحساب",
+  "bar.covers": "عدد الضيوف"
 }
