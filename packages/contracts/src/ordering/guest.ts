@@ -22,7 +22,7 @@ export type GuestMode = z.infer<typeof GuestMode>
 /** The extra check before a phone may order: none, staff open the table first, or today's code. */
 export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 
-export const GuestTableCheck = z.enum(['none', 'staff_opens', 'daily_code'])
+export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
 export const GuestSettings = z.object({

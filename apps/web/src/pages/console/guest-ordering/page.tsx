@@ -32,7 +32,7 @@ import {
 import { AreaShape } from './area-shape.tsx'
 
 const MODES: GuestMode[] = ['look', 'order', 'pay', 'pay_only']
-const CHECKS: GuestTableCheck[] = ['none', 'staff_opens', 'daily_code']
+const CHECKS: GuestTableCheck[] = ['none', 'first_order', 'staff_opens', 'daily_code']
 
 export default function GuestOrderingPage() {
   const t = useT('ordering')
