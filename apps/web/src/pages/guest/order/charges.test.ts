@@ -15,6 +15,16 @@ const charges = (change: Partial<GuestCharges> = {}): GuestCharges => ({
 const dish = { amountFils: 10_000, noVat: false }
 
 describe('the charges on the basket', () => {
+  it('never says a charge is added where the prices include everything', () => {
+    const said = notices(charges({ priceBasis: 'all_inclusive' })).map(([key]) => key)
+    expect(said).toEqual(['charge.service_included', 'charge.municipality_included', 'charge.vat_included'])
+    expect(notices(charges({ priceBasis: 'vat_inclusive' })).map(([key]) => key)).toEqual([
+      'charge.service_added',
+      'charge.municipality_added',
+      'charge.vat_included',
+    ])
+  })
+
   it('says VAT is added only where it is not in the prices (D1)', () => {
     expect(vatIsAdded('all_inclusive')).toBe(false)
     expect(vatIsAdded('vat_inclusive')).toBe(false)

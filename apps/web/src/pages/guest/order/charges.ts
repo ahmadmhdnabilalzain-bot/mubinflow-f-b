@@ -7,12 +7,23 @@ export const vatIsAdded = (priceBasis: GuestCharges['priceBasis']): boolean => p
 /** What is said under the basket before ordering: each charge with its rate. */
 export function notices(charges: GuestCharges) {
   const rate = (
-    key: 'charge.service_added' | 'charge.municipality_added' | 'charge.vat_added' | 'charge.vat_included',
+    key:
+      | 'charge.service_added'
+      | 'charge.service_included'
+      | 'charge.municipality_added'
+      | 'charge.municipality_included'
+      | 'charge.vat_added'
+      | 'charge.vat_included',
     bp: number,
   ) => (bp > 0 ? [[key, { percent: bp / 100 }] as const] : [])
+  // Where everything is included nothing is added, and the sentence says so.
+  const included = charges.priceBasis === 'all_inclusive'
   return [
-    ...rate('charge.service_added', charges.serviceChargeBp),
-    ...rate('charge.municipality_added', charges.municipalityFeeBp),
+    ...rate(included ? 'charge.service_included' : 'charge.service_added', charges.serviceChargeBp),
+    ...rate(
+      included ? 'charge.municipality_included' : 'charge.municipality_added',
+      charges.municipalityFeeBp,
+    ),
     ...rate(vatIsAdded(charges.priceBasis) ? 'charge.vat_added' : 'charge.vat_included', charges.vatBp),
   ]
 }

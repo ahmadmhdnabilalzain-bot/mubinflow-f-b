@@ -387,7 +387,9 @@ export const GuestState = z.object({
   /** Basket lines of this phone that have reached the venue. */
   taken: z.array(z.object({ key: Id, qty: z.int() })),
   /** Invoices paid from this phone or at this table during this visit. */
-  receipts: z.array(z.object({ number: z.string(), token: z.string(), totalFils: z.int() })),
+  receipts: z.array(
+    z.object({ number: z.string(), token: z.string(), totalFils: z.int(), refundedFils: z.int() }),
+  ),
 })
 export type GuestState = z.infer<typeof GuestState>
 
@@ -527,6 +529,8 @@ export const GuestReceipt = ReceiptDocument.extend({
   /** Whether the company can email it. */
   canEmail: z.boolean(),
   canRate: z.boolean(),
+  /** Credit notes issued on this invoice since. */
+  refunds: z.array(z.object({ number: z.string(), issuedAt: IsoDateTime, totalFils: z.int() })),
 })
 export type GuestReceipt = z.infer<typeof GuestReceipt>
 

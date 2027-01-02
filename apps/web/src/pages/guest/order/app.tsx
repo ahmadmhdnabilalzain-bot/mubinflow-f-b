@@ -560,7 +560,12 @@ function Visit({
         <>
           {state.charges.serviceChargeBp > 0 && (
             <p className="text-sm font-medium">
-              {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.service_included'
+                  : 'charge.service_note',
+                { percent: state.charges.serviceChargeBp / 100 },
+              )}
             </p>
           )}
           {!!state.minimumChargeFils && (

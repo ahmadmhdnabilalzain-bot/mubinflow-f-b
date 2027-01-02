@@ -6,7 +6,7 @@ import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { lineIsDown } from '../../../sync/index.ts'
-import { feeProfile } from '../../../tax/index.ts'
+import { feeProfile, refundsOfInvoices } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
@@ -101,6 +101,12 @@ async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receip
     .where('buyer', 'is', null)
     .orderBy('number')
     .execute()
+  const refunds = await refundsOfInvoices(
+    ctx,
+    checks.flatMap((c) => c.invoiceId ?? []),
+  )
+  const refunded = (invoiceId: string) =>
+    refunds.reduce((sum, r) => sum + (r.invoiceId === invoiceId ? r.totalFils : 0), 0)
   return Promise.all(
     checks.flatMap((c) =>
       c.invoiceId && c.invoiceNumber
@@ -109,6 +115,7 @@ async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receip
               number: c.invoiceNumber as string,
               token,
               totalFils: c.totalFils ?? 0,
+              refundedFils: refunded(c.invoiceId as string),
             })),
           ]
         : [],

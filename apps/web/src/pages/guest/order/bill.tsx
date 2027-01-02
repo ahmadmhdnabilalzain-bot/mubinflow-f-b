@@ -101,7 +101,14 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
           rel="noreferrer"
           className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 font-semibold text-brand"
         >
-          <span>{x.t('bill.receipt', { number: receipt.number })}</span>
+          <span>
+            {x.t('bill.receipt', { number: receipt.number })}
+            {receipt.refundedFils > 0 && (
+              <span className="block text-sm text-ink">
+                {x.t('bill.refunded', { amount: x.money(receipt.refundedFils) })}
+              </span>
+            )}
+          </span>
           <span className="num">{x.money(receipt.totalFils)}</span>
         </a>
       ))}

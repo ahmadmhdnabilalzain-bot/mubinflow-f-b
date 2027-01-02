@@ -400,5 +400,10 @@
   "add_dish": "Add {name}",
   "edit_dish": "Edit {name}",
   "edit": "Edit",
-  "save_line": "Save · {amount}"
+  "save_line": "Save · {amount}",
+  "charge.service_included": "A service charge of {percent}% is included in the prices",
+  "charge.municipality_included": "A municipality fee of {percent}% is included in the prices",
+  "bill.refunded": "Refunded: {amount}",
+  "receipt.refunded": "Refunded",
+  "receipt.credit_note": "Credit note"
 }
