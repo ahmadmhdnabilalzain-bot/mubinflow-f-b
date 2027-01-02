@@ -16,6 +16,7 @@ import {
 } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
+import { briefingApi } from './briefing.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -127,6 +128,8 @@ export const BookingRules = z.object({
   /** How long a table is kept for a guest who is deciding or paying. */
   holdMinutes: z.int().min(3).max(60).default(10),
   spend: z.array(SpendRule).max(100).default([]),
+  /** Guests at the door put themselves on the waiting list from their own phone. */
+  waitlistOnline: z.boolean().default(false),
   /** A number guests may write to. The booking page then has a button that opens WhatsApp; booking never needs it. */
   whatsapp: z.union([z.literal(''), Phone]).default(''),
   /** A booked guest orders and pays food and drinks before coming. */
@@ -137,6 +140,17 @@ export const BookingRules = z.object({
   aheadShisha: z.boolean().default(false),
   /** Alcohol ahead, at a table the licence covers, with the age confirmed and the ID seen at the table. */
   aheadAlcohol: z.boolean().default(false),
+  /** Menu items offered while booking, such as a set menu, a cake or a bottle. Paid as food ordered ahead. */
+  aheadExtras: z.array(Id).max(12).default([]),
+  /** Guests can ask to be told when a full time frees up. */
+  tellWhenFree: z.boolean().default(false),
+  /** What staff get ready for a booking with an occasion, such as flowers or a song. */
+  occasionTasks: z
+    .array(z.object({ occasion: Occasion, tasks: z.array(z.string().trim().min(1).max(80)).max(12) }))
+    .max(4)
+    .default([]),
+  /** After a guest takes a table, offer a free one with a view for its higher minimum spend. */
+  offerBetter: z.boolean().default(false),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -415,10 +429,31 @@ export const BookingVenue = z.object({
   lastDate: IsoDate,
   /** What a party of which size pays, shown before booking. */
   deposits: z.array(DepositRule),
+  /** Per guest, told before a table is booked. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
   brand: GuestBrand,
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
   pricedByTable: z.boolean().default(false),
+  /** What can be added while booking; empty unless ordering ahead is open. */
+  extras: z
+    .array(
+      z.object({
+        id: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        priceFils: z.int(),
+        allergens: z.array(Allergen),
+        needsId: z.boolean(),
+      }),
+    )
+    .default([]),
+  /** Occasions the venue gets something ready for, offered while booking. */
+  occasions: z.array(Occasion).default([]),
+  /** A guest can ask to be told when a full time frees up. */
+  tellWhenFree: z.boolean().default(false),
+  /** The waiting list can be joined from a phone now. */
+  waitlist: z.boolean().default(false),
   /** Digits only, with the country code. */
   whatsapp: z.string().nullable().default(null),
 })
@@ -452,6 +487,9 @@ export const GuestBooking = z.object({
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
+  /** For a party on the waiting list: how many wait before it, and the minutes it was told. */
+  waitAhead: z.int().nullable().default(null),
+  waitMinutes: z.int().nullable().default(null),
   /** Of what was paid, what cancelling now would keep and what would come back. */
   cancelKeptFils: z.int().default(0),
   cancelBackFils: z.int().default(0),
@@ -485,7 +523,10 @@ export const OnlineBookInput = z.object({
   phone: Phone,
   language: Language,
   allergies: z.array(Allergen).default([]),
+  /** A separate yes to keeping the allergies, which say something about health. Needed with them. */
+  allergyConsent: z.literal(true).optional(),
   marketingConsent: z.boolean().default(false),
+  occasion: Occasion.nullish(),
   /** Made up by the page, so that tapping twice books once. */
   requestKey: z.uuid(),
   /** The table picked on the plan. Left out, the best free one is given. */
@@ -516,6 +557,7 @@ export const GuestPlan = z.object({
   at: IsoDateTime,
   holdMinutes: z.int(),
   eventNight: z.boolean(),
+  offerBetter: z.boolean(),
   areas: z.array(
     z.object({
       id: Id,
@@ -523,6 +565,9 @@ export const GuestPlan = z.object({
       nameAr: z.string().nullable(),
       smoking: z.boolean(),
       outdoor: z.boolean(),
+      sunFrom: z.string().nullable(),
+      sunTo: z.string().nullable(),
+      noise: z.enum(['quiet', 'lively', 'loud']).nullable(),
       room: Room,
     }),
   ),
@@ -564,6 +609,9 @@ export const AheadOrder = z.object({
 })
 export type AheadOrder = z.infer<typeof AheadOrder>
 
+export const OccasionList = z.object({ tasks: z.array(z.object({ task: z.string(), done: z.boolean() })) })
+export type OccasionList = z.infer<typeof OccasionList>
+
 export const OrderAhead = z.object({
   menu: GuestMenu,
   /** The first and last moment the food can be asked for. */
@@ -582,6 +630,7 @@ const TokenParams = z.object({ token: z.string().min(20).max(200) })
 const Day = z.object({ date: IsoDate, partySize: z.coerce.number().int().min(1).max(500) })
 
 export const reservationsApi = {
+  ...briefingApi,
   day: endpoint({
     method: 'GET',
     path: '/reservations/day',
@@ -651,6 +700,25 @@ export const reservationsApi = {
     scope: 'branch',
     params: IdParams,
     response: z.object({ url: z.string() }),
+  }),
+  occasionList: endpoint({
+    method: 'GET',
+    path: '/reservations/:id/occasion',
+    summary: 'What is to be got ready for the occasion of a booking',
+    access: 'reservations.view',
+    scope: 'branch',
+    params: IdParams,
+    response: OccasionList,
+  }),
+  occasionTick: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/occasion',
+    summary: 'Tick off something got ready',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ task: z.string().max(80), done: z.boolean() }),
+    response: OccasionList,
   }),
   setStatus: endpoint({
     method: 'POST',
@@ -844,6 +912,33 @@ export const reservationsApi = {
     query: Day.extend({ token: z.string().max(200).optional() }),
     response: z.array(z.object({ time: z.string(), at: IsoDateTime })),
   }),
+  onlineFull: endpoint({
+    method: 'GET',
+    path: '/reservations/public/:branchId/full',
+    summary: 'Times that are full, for a guest to ask about',
+    access: 'public',
+    limit: LOOK,
+    params: BranchParams,
+    query: Day,
+    response: z.array(z.object({ time: z.string(), at: IsoDateTime })),
+  }),
+  onlineWant: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId/tell-me',
+    summary: 'A guest asks to be told when a table frees up',
+    access: 'public',
+    limit: WRITE,
+    params: BranchParams,
+    body: z.object({
+      date: IsoDate,
+      time: Hhmm,
+      partySize: Party,
+      name: Name,
+      phone: Phone,
+      language: Language,
+    }),
+    response: Ok,
+  }),
   onlineDays: endpoint({
     method: 'GET',
     path: '/reservations/public/:branchId/days',
@@ -951,7 +1046,11 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
-    body: z.object({ allergies: z.array(Allergen).max(20) }),
+    body: z.object({
+      allergies: z.array(Allergen).max(20),
+      /** The same yes as when booking or ordering. Needed to keep any allergy; none is needed to take them all off. */
+      allergyConsent: z.literal(true).optional(),
+    }),
     response: GuestBooking,
   }),
   myOrderAhead: endpoint({
@@ -991,6 +1090,26 @@ export const reservationsApi = {
     body: z.object({ readyAt: IsoDateTime }),
     response: OrderAhead,
   }),
+  onlineWait: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId/wait',
+    summary: 'A guest joins the waiting list from their own phone',
+    access: 'public',
+    limit: WRITE,
+    secret: true,
+    params: BranchParams,
+    body: z.object({
+      partySize: Party,
+      name: Name,
+      phone: Phone,
+      language: Language,
+      allergies: z.array(Allergen).default([]),
+      /** The same yes as when booking or ordering. Needed with any allergy. */
+      allergyConsent: z.literal(true).optional(),
+      requestKey: z.uuid(),
+    }),
+    response: z.object({ token: z.string(), booking: GuestBooking }),
+  }),
   myCancel: endpoint({
     method: 'POST',
     path: '/reservations/manage/:token/cancel',
@@ -1001,3 +1120,5 @@ export const reservationsApi = {
     response: GuestBooking,
   }),
 }
+
+export * from './briefing.ts'

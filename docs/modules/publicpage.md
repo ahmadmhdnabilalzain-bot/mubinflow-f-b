@@ -11,9 +11,30 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - Edited in the cloud (`publicpage.manage`), also for a branch with its own server: the name in the address is claimed across all companies.
 - Alcohol and shisha are left off the shop's menu by the server (`ordering/application/guest/menu.ts`).
 
+- A shared link shows the venue's name, words and picture: the server writes them into the page's head (`domain/head.ts`).
+- On the venue's own web address (Settings, Guest ordering), `/` opens the public page once one is published.
+
+## Search engines
+
+- One address per page and language: `/v/<name>` (English) and `/v/<name>?lang=ar`. The app follows `?lang=`.
+- `venueStructuredData` writes the venue out as a schema.org `Restaurant` from what the page shows: menu with prices (the online shop's, so no alcohol or shisha, and only where orders are offered), sittings, closed and special dates (only where tables can be booked), booking and order links, address, and the phone if the page shows it.
+- `/sitemap.xml` lists every published page in both languages; `/robots.txt` points to it. Both are served by the module (`siteRoutes`).
+- The menu is the one of the moment the page is read: a breakfast menu is not listed in the evening.
+
+## The guest's account (module `guestaccount`)
+
+- `/me/<name>`: sign in with name, mobile and a code; no password. One account per venue company, apart from the staff's sign-in. Only the cloud holds it.
+- Shows bookings (each with its own page), receipts and points of all branches; changes name and language; signs out here or everywhere.
+- Codes: 10 minutes, 5 tries, used once, 3 an hour to a number, 60 an hour per branch. Where nothing can send a code, the page says the number cannot be proved and shows only what this browser made.
+- A guest says their allergies there with the consent words staff use; tables, shop and the host's briefing read them from the profile (the first part of extra E3).
+- A guest downloads their data and deletes it; deletion is the same erasure staff use (bookings lose the person, invoices stay), refused while a booking is coming or money is left.
+- Taking a number off the guest's profile ends every sign-in proved with it.
+- A booking made with a typed, unproved number already joins that number's profile (reservations does this), so whoever later proves the number sees it.
+
 ## Open
 
-- The guest's own account: sign-in by code, their details, past bookings and orders, download and deletion.
-- Own web address opening this page, link preview and search data, opening hours, pictures beyond the cover, order of the parts.
-- Gift cards, tickets, waiting list and event requests on the page.
+- E3: prefill on the booking page and the shop before a code, and a check against each recipe.
+- Account: birthday, preferences, addresses, passes and gift cards, e-mail sign-in.
+- Gift cards, tickets, waiting list and event requests on the page; opening hours on it, pictures beyond the cover, order of the parts.
 - `booked` is not counted yet: the booking page has to report it.
+- The sitemap and the structured data use the system's address, the canonical link the venue's own once proved.

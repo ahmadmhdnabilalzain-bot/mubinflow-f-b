@@ -1,9 +1,15 @@
-import { CONSENT_WORDING, type GuestProfile, guestsApi, MARKETING_CHANNELS } from '@mubinflow/contracts'
+import {
+  CONSENT_WORDING,
+  type GuestProfile,
+  guestsApi,
+  MARKETING_CHANNELS,
+  privacyApi,
+} from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { MergeDialog } from '@/features/guests/merge-dialog'
-import { call, useAction } from '@/shared/api'
+import { call, useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Button, Card, CheckboxField, ConfirmDialog, useErrorText, useToast } from '@/shared/ui'
@@ -71,6 +77,7 @@ export function Privacy({ guest }: { guest: GuestProfile }) {
           )}
         </div>
       </Card>
+      {can('guests.marketing') && guest.marketing.includes('call') && <Calls guestId={guest.id} />}
       <Card title={t('consent.history')}>
         {guest.consents.length === 0 ? (
           <p className="text-ink-soft">{t('consent.none')}</p>
@@ -136,5 +143,59 @@ export function Privacy({ guest }: { guest: GuestProfile }) {
         />
       )}
     </div>
+  )
+}
+
+/** Telephone marketing has its own hours and limits: the call is written down before it is made. */
+function Calls({ guestId }: { guestId: string }) {
+  const t = useT('guests')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('guests')
+  const calls = useApi(privacyApi.calls, { params: { id: guestId }, live: ['guests'] })
+  const start = useAction(privacyApi.startCall, { refreshes: [privacyApi.calls] })
+  const outcome = useAction(privacyApi.callOutcome, { refreshes: [privacyApi.calls] })
+  const fail = (e: unknown) => toast('error', errorText(e))
+  return (
+    <Card title={t('calls.title')}>
+      <div className="grid gap-3">
+        <p className="text-sm text-ink-soft">{t('calls.intro')}</p>
+        <div>
+          <Button
+            busy={start.isPending}
+            onClick={() => start.mutate({ params: { id: guestId } }, { onError: fail })}
+          >
+            {t('calls.start')}
+          </Button>
+        </div>
+        {start.data && <p className="font-medium">{t('calls.dial', { phone: start.data.phone })}</p>}
+        <ul className="grid gap-2">
+          {calls.data?.map((made) => (
+            <li key={made.id} className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
+              <span className="flex-1">
+                {format.date(made.at)} {format.time(made.at)}
+              </span>
+              {made.answered === null ? (
+                ([true, false] as const).map((answered) => (
+                  <Button
+                    key={String(answered)}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      outcome.mutate({ params: { id: made.id }, body: { answered } }, { onError: fail })
+                    }
+                  >
+                    {t(answered ? 'calls.answered' : 'calls.unanswered')}
+                  </Button>
+                ))
+              ) : (
+                <span>{t(made.answered ? 'calls.answered' : 'calls.unanswered')}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {calls.data?.length === 0 && <p className="text-ink-soft">{t('calls.none')}</p>}
+      </div>
+    </Card>
   )
 }

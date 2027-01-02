@@ -40,7 +40,7 @@ export default function LoyaltyPage() {
     <>
       <PageHeader title={t('loyalty.title')} intro={t('loyalty.intro')} actions={add} />
       <QueryView query={setup}>
-        {({ settings, rewards, liability }) => (
+        {({ settings, rewards, liability, referrals }) => (
           <div className="grid gap-5">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label={t('loyalty.owed')} value={format.money(liability.totalFils)} />
@@ -86,6 +86,14 @@ export default function LoyaltyPage() {
               )}
             </Card>
             <Programme current={settings} />
+            {referrals.rewarded > 0 && (
+              <p className="text-ink-soft" data-testid="referrals">
+                {t('loyalty.friends_so_far', {
+                  count: referrals.rewarded,
+                  amount: format.money(referrals.givenFils),
+                })}
+              </p>
+            )}
           </div>
         )}
       </QueryView>
@@ -106,7 +114,20 @@ function Programme({ current }: { current: LoyaltySettings }) {
     expiryMonths: String(current.expiryMonths),
     birthdayPoints: String(current.birthdayPoints),
     cashbackPercent: String(current.cashbackBp / 100),
+    referralMonthlyMax: String(current.referralMonthlyMax),
   }))
+  const [friends, setFriends] = useState(() => ({
+    referralReferrerFils: current.referralReferrerFils,
+    referralFriendFils: current.referralFriendFils,
+    referralMinBillFils: current.referralMinBillFils,
+  }))
+  const money = (key: keyof typeof friends, label: string) => (
+    <MoneyField
+      label={label}
+      value={friends[key]}
+      onChange={(v) => setFriends({ ...friends, [key]: v ?? 0 })}
+    />
+  )
   const [tiers, setTiers] = useState(() =>
     current.tiers.map((tier) => ({ ...tier, key: newId(), times: String(tier.multiplierBp / 10_000) })),
   )
@@ -138,6 +159,8 @@ function Programme({ current }: { current: LoyaltySettings }) {
               expiryMonths: Number(values.expiryMonths),
               birthdayPoints: Number(values.birthdayPoints),
               cashbackBp: Math.round(Number(values.cashbackPercent) * 100),
+              ...friends,
+              referralMonthlyMax: Number(values.referralMonthlyMax) || 5,
               tiers: tiers.map(({ name, nameAr, minYearFils, times }) => ({
                 name,
                 nameAr: nameAr || null,
@@ -155,6 +178,14 @@ function Programme({ current }: { current: LoyaltySettings }) {
           {field('expiryMonths', t('loyalty.expiry'))}
           {field('birthdayPoints', t('loyalty.birthday'))}
           {field('cashbackPercent', t('loyalty.cashback'))}
+        </div>
+        <h3 className="font-semibold">{t('loyalty.friends')}</h3>
+        <p className="text-ink-soft">{t('loyalty.friends_body')}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {money('referralReferrerFils', t('loyalty.friends_member'))}
+          {money('referralFriendFils', t('loyalty.friends_friend'))}
+          {money('referralMinBillFils', t('loyalty.friends_min'))}
+          {field('referralMonthlyMax', t('loyalty.friends_max'))}
         </div>
         <h3 className="font-semibold">{t('loyalty.tiers')}</h3>
         {tiers.map((tier) => (

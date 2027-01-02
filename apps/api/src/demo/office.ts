@@ -264,8 +264,10 @@ export class Office {
     })
     const { items } = await this.#owner.call(complianceApi.overview)
     for (const [i, item] of items.entries()) {
-      if (i === 5) continue
-      const left = i === 2 ? 18 : i === 7 ? 41 : i === 9 ? -6 : 75 + i * 19
+      // A bar trades only with its alcohol licence on file and in date, so that one is always in order.
+      const alcohol = item.ruleKey?.startsWith('alcohol_licence_') ?? false
+      if (i === 5 && !alcohol) continue
+      const left = alcohol ? 220 : i === 2 ? 18 : i === 7 ? 41 : i === 9 ? -6 : 75 + i * 19
       await this.#owner.call(complianceApi.addRecord, {
         params: { id: item.id },
         body: {

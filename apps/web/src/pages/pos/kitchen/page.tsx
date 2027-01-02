@@ -11,7 +11,7 @@ import { TicketCard } from '@/features/ordering/ticket-card.tsx'
 import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
-import { Button, Dialog, EmptyState, QueryView, useErrorText, useToast } from '@/shared/ui'
+import { Button, Dialog, EmptyState, QueryView, ScreenBody, useErrorText, useToast } from '@/shared/ui'
 
 const STATION_KEY = 'mf.kitchen.station'
 const SOUND_KEY = 'mf.kitchen.sound'
@@ -142,7 +142,7 @@ export default function KitchenPage() {
           onDone={(ticket) => (ticket.toPack ? setPacking(ticket.orderId) : bumpTicket(ticket))}
         />
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <ScreenBody className="p-3">
         <QueryView query={board}>
           {() =>
             tickets.length === 0 ? (
@@ -169,7 +169,7 @@ export default function KitchenPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
       {cardFor && recipe && (
         <RecipeDialog ticket={cardFor} lineId={recipe.lineId} onClose={() => setRecipe(null)} />
       )}

@@ -50,6 +50,8 @@ export const PLASTIC_ITEMS = [
   'container',
   'table_cover',
   'cotton_bud',
+  'chopsticks',
+  'paper_bag',
 ] as const
 export const PlasticItem = z.enum(PLASTIC_ITEMS)
 
@@ -85,6 +87,8 @@ export const IngredientInput = z.object({
   plasticItem: PlasticItem.nullish(),
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
+  /** Bags: how thick, in microns. Thin bags are banned, paper ones too. */
+  thicknessMicrons: z.int().min(1).max(5000).nullish(),
   status: z.enum(['active', 'archived']).default('active'),
   /** Kept in a store room of its own. */
   containsPork: z.boolean().default(false),
@@ -113,6 +117,7 @@ export const Ingredient = z.object({
   bottleTareG: z.int().nullable(),
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
+  thicknessMicrons: z.int().nullable(),
   status: z.enum(['active', 'archived']),
   containsPork: z.boolean(),
   packs: z.array(Pack),

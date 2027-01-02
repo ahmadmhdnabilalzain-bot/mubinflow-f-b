@@ -18,13 +18,14 @@ export { addLibraryItem, libraryItems, lockMenus } from './application/from-libr
 export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
 export { importItems } from './application/import.ts'
-export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
+export { alcoholicItems, barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
 export { bareLibraryItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
 export { editItems } from './application/items-edit.ts'
 export { pictureService } from './application/made-pictures.ts'
+export { menuStyle } from './application/menu-style.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
-export { archivePriceRule, savePriceRule } from './application/prices.ts'
+export { applyPrices, archivePriceRule, previewPrices, savePriceRule } from './application/prices.ts'
 export {
   addOrderCode,
   couponByCode,
@@ -34,7 +35,9 @@ export {
   offersFor,
   offersMayMatter,
   recordUses,
+  singleDrinksHere,
 } from './application/promotions.ts'
+export { marksOfItems } from './application/recipe-marks.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,

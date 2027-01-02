@@ -28,6 +28,7 @@ Only the approved can be written to. With a list of 20 or more, one in ten can b
 (`held`), and the campaign then says what was spent per head by both groups over the same seven days; under 30 a group
 it says that this may be chance. A language model, where one is set up, only words the message: it is given the
 sentence and the offer, never a guest.
+- **Bringing a friend** (`application/referrals.ts`), off until the owner puts an amount on it. A member gets their own link after proving their number on the sign-up page. Both get money off (cashback) only for a friend who was new to us, proved their number and paid a bill of the smallest size within 90 days; a refund takes it back. Staff are left out, and a member is rewarded for a limited number of friends a month. The answer of the sign-up page is the same for a known number. Offers are not asked for in exchange.
 
 ## With a server in the venue
 
@@ -41,6 +42,7 @@ sentence and the offer, never a guest.
 
 ## Open
 
+- Bringing a friend: a referral does not follow a merge of profiles. A member gets the link again by signing up again with the same number. Two people sharing one phone, or a member with a second number, cannot be told apart from a friend.
 - Wallet cards are made once and not updated: changing them needs Apple's and Google's update services and the seller's keys (`docs/INSTALL.md`). A member card is offered only where the sign-up code can be sent.
 - The guest is attached to an order, not to one seat. Their card code is read by a barcode reader, not by a camera.
 - A subscription renews when staff take the money: charging by itself needs a payment company that keeps the card. The guest cannot pay the next month online.
@@ -52,3 +54,13 @@ sentence and the offer, never a guest.
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.
 - A merge does not move points earned at a venue for the old profile after the merge was made.
 - Withdrawing allergy consent does not remove an allergy added on the other server while the two were apart.
+
+## Personal data (Federal Decree-Law 45/2021)
+
+- Marketing calls are written down before they are made: 09:00 to 18:00, once a day, two unanswered in seven days, never to a do-not-call number.
+- Settings, Personal data: retention periods (off until set), processing record, breach log, breach contact.
+- Retention forgets guest profiles and takes names off old bookings. Open: online orders, deliveries and inbox messages keep their names and numbers.
+
+## Public reviews
+
+Google reviews stand in the feedback list (`application/reviews.ts`). Each has a prepared answer in the review's language; the shared assistant can write another from the words and stars alone. Nothing is published until somebody approves it, and the cloud sends it. Keys are in `guests.review_account`, which no venue computer receives. The Google driver (`infrastructure/reviews/companies/google.ts`) was written from search summaries of the reference and never tried: Google has to approve the project first. Public reviews are left out of the average of our own guests.

@@ -17,4 +17,14 @@ export const insightsPermissions = {
     ar: 'تحديد التنبيهات ومن يستلمها',
     roles: ['manager'],
   },
+  'insights.cameras': {
+    en: 'Look at the cameras from a cancellation, refund or cash difference',
+    ar: 'مشاهدة الكاميرات من إلغاء أو استرداد أو فرق نقدي',
+    roles: ['manager'],
+  },
+  'insights.manage_contests': {
+    en: 'Run sales contests for the staff',
+    ar: 'إدارة مسابقات المبيعات للموظفين',
+    roles: ['manager'],
+  },
 } satisfies PermissionDefs

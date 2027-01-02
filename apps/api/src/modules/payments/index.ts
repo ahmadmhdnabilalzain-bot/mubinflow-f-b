@@ -1,6 +1,6 @@
 import type { Ctx } from '../../platform/context.ts'
 import { conflict } from '../../platform/errors.ts'
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { guardSplit } from '../ordering/index.ts'
 import { describePaymentsApprovals } from './application/approval-subjects.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
@@ -38,6 +38,7 @@ export {
   openDrawers,
   paymentsOfDays,
 } from './application/export.ts'
+export { type Credited, followCredit } from './application/followers.ts'
 export {
   type AccountPayment,
   payFromAccount,
@@ -55,6 +56,7 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
+export { tipsOfOrders } from './application/order-tips.ts'
 /** The only file other modules may import from payments. */
 export { creditInvoice } from './application/owed-refunds.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
@@ -93,7 +95,9 @@ export const paymentsModule: AppModule = {
   rawRoutes: paymentWebhooks,
   handlers: [
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
-    on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
+    onArrival(['payments.gateway_event'], 'payments.gateway_news', (ctx, { table, ids }) =>
+      newsArrived(ctx, table, ids),
+    ),
   ],
   schedules: [
     { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },

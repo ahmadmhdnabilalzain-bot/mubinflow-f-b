@@ -23,6 +23,8 @@ export const ledgerEvents = {
     /** VAT that may be claimed back. */
     vatFils: z.int(),
     paidInCashFils: z.int(),
+    /** Set on a cancellation: the expense it takes back. */
+    cancelsSourceId: Id.optional(),
   }),
   /** Equipment was sold. The VAT return declares the sale. */
   'ledger.asset_sold': z.object({

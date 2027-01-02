@@ -33,6 +33,7 @@ import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { suggestionsFor } from '@/features/ordering/suggest.ts'
 import { Suggestions } from '@/features/ordering/suggestions.tsx'
 import { useNoteUnsent } from '@/features/ordering/unsent.tsx'
+import { useLearned } from '@/features/ordering/use-learned.ts'
 import { WordsDialog } from '@/features/ordering/words-dialog.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
@@ -150,8 +151,13 @@ function Counter({
   }, [heard, sheet, warning])
   // After the last dish tapped.
   const latest = basket.lines.at(-1)
+  const learned = useLearned(latest?.menuItemId)
   const offers = latest
-    ? suggestionsFor(latest.menuItemId, items, { allergies, taken: basket.lines.map((l) => l.menuItemId) })
+    ? suggestionsFor(latest.menuItemId, items, {
+        learned,
+        allergies,
+        taken: basket.lines.map((l) => l.menuItemId),
+      })
     : []
   const step = (line: BasketLine, by: number) => {
     if (line.qty + by <= 0) basket.remove(line.key)

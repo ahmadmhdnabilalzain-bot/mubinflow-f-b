@@ -1,6 +1,6 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import { allocate, applyRate, localDate, reverseCharged } from '@mubinflow/core'
-import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { vatRateOn } from '@mubinflow/uae-rules'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { itemIndex } from '../../catalog/index.ts'
@@ -111,7 +111,7 @@ export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.
 
 export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
   const recoverableVatFils = await claimableVat(ctx, bill.recoverableVatFils)
-  const rc = bill.reverseCharge ? reverseCharged(bill.lines, VAT_RATE_BP) : null
+  const rc = bill.reverseCharge ? reverseCharged(bill.lines, vatRateOn(bill.date)) : null
   await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }, rc))
   await ctx.tx
     .insertInto('ledger.bill')
@@ -138,11 +138,11 @@ async function givenBack(ctx: Ctx, credit: EventPayload<'purchasing.supplier_cre
   if (!credit.billId) return null
   const bill = await ctx.tx
     .selectFrom('ledger.bill')
-    .select(['rcVatFils', 'rcRecoverableFils'])
+    .select(['date', 'rcVatFils', 'rcRecoverableFils'])
     .where('id', '=', credit.billId)
     .executeTakeFirst()
   if (!bill?.rcVatFils) return null
-  const vatFils = applyRate(credit.netFils, VAT_RATE_BP)
+  const vatFils = applyRate(credit.netFils, vatRateOn(bill.date))
   return { vatFils, recoverableFils: Math.round((vatFils * bill.rcRecoverableFils) / bill.rcVatFils) }
 }
 

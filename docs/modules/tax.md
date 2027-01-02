@@ -4,6 +4,7 @@
 
 **Decisions**
 
+- Cash rounding goes back with the credit note that leaves nothing that cost money: a free dish left on the bill does not keep it.
 - Refunds are credit notes only. Two refunds at once queue on a named lock, and can never exceed the invoice.
 - A wrong buyer is corrected by a credit note plus a new invoice that carries `replacesInvoiceId`. Stock must not be deducted again for it.
 - A company without a TRN is not VAT registered: no VAT on its sales.
@@ -23,7 +24,6 @@
 - The audit file (FAF) layout and the VAT return boxes were checked against second-hand copies only, see below.
 - Imports and reverse charge: said on the supplier bill. Box 6 (goods), 3 (services and reverse charge), 7 (credits on imports), 10 (claimed). Box 6 must still be compared with what customs reports. A business without a TRN declares nothing.
 - VAT inside fees taken out of card and delivery payouts is claimed from the payout (box 9). Do not enter the same fee invoice again.
-- Working-day deadlines skip weekends, not public holidays.
 - The pro-forma bill belongs to ordering (`print/bill`). It carries no tax number and says it is not a tax invoice.
 
 ## Audit file and VAT return
@@ -33,6 +33,8 @@ Not filled: tax agency and agent (TAN, TAAN), permit numbers, foreign currency, 
 VAT 201: boxes 1a-1g, 3-14 are filled. Box 2 (tourist refunds) is not filled, and the questions after box 14 that some call box 15 are not answered: neither is certain from a source we could open, so the VAT page says to ask a tax agent.
 
 ## E-invoices against PINT AE
+
+`pnpm check:einvoice` (also in CI) writes ten documents with our code and runs them through the rules below; the rule and Saxon files are fetched from Maven Central by pinned checksum, so it needs Java and the first run needs the network.
 
 Checked on 2 January 2027. Ten documents (plain, service charge with fee, fee outside VAT, cash rounding, transfer, credit note, goods, buyer without TRN, unregistered seller, zero rated) were written with `domain/ubl.ts` and run through the OpenPeppol schematron 1.0.5 rules (release 2026.11, both rule files, taken from Maven Central): no failures. A broken copy did fail, so the rules were running. The UBL XSD was **not** run, and the official example files could not be reached (docs.peppol.eu is blocked): no comparison with them.
 The field list used for paths and cardinality is an unofficial transcription (PINT AE 1.0.4, Ministry field list 1.0). Version 1.1 of the Ministry's list is unchecked.
@@ -54,6 +56,13 @@ Gaps, term by term:
 | IBT-130 unit                 | C62 and GRM only                                                                                                    |
 | Used equipment               | Its sale has a printed tax invoice but is not sent as an e-invoice                                                  |
 | Self-billing                 | Not supported                                                                                                       |
+
+## Limits, deadlines and open questions
+
+- Cash purchases (MD 256/2026): limits per legal entity, warned on the pay, expense and asset screens (`tax/cash-limit`). The whole VAT of a breaching purchase is left out. Not counted: till paid-outs and "intended to be paid in cash".
+- Daily `tax.deadlines`: VAT registration (companies without a TRN), VAT return (periods follow the last filed one, else the last calendar quarter) and e-invoices (14 business days, unconfirmed lunar holidays count as working days). `ledger.corporate_tax_due` assumes the calendar year.
+- `tax.choices` asks: VAT on a bill paid wholly as staff meal, and a tax invoice for a booking deposit at receipt. Unanswered means as before. An advance invoice always equals what is left of its deposit (`payments.deposit_invoice`): it is credited whole and issued again at each use or refund, and only the payments module may credit it. A card chargeback of a deposit does not move it.
+- Free goods are a hand-kept register (`tax.free_supply`). Nothing is posted to the VAT return.
 
 ## Several companies (7.17.5)
 

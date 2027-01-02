@@ -132,7 +132,7 @@ Faults it found, each now with a small test of its own:
 
 Both were in the back office refund added in section 10.
 
-For the owner of walk-outs: there is no way to correct a walked-out bill (a wrong dish, say). It needs the debt and the credit note to move together.
+A walked-out bill can now be corrected: the credit note and the debt move together (`nightlife.test`, and the random days credit walk-outs too). Open: a debt already collected or written off cannot be corrected.
 
 Not covered: delivery app orders, hotel room charges, catering invoices, foreign cash, chargebacks, loyalty rewards, and re-opened bills are not played. Guests paying from their phones are not played on the two-server day.
 
@@ -146,3 +146,7 @@ The lead then took this work into `claude/stage-5`. On its head aa0b6f43: the mo
 - The days now also play: deliveries with their bills, price credits, supplier payments, the stock's worth after the night job, coupons, subscriptions, a waiter's hours and a payroll that pays the tips and wages; and two companies in one group (books and VAT return of each, and that they add up). They are checked against the supplier balances, input VAT and box 9, the stock account, tips through payroll and wages.
 - Found and fixed, outside my modules (`ledger`): a supplier's price credit on a bill already paid was listed nowhere and never set against the next bill, so the supplier could be paid twice over while the books showed less owed (`ledger/supplier-credit.test`). It is now taken off that supplier's open bills, due first first. A credit larger than everything open still shows only in the books until the next bill.
 - Still not played: automatic offers (only a coupon), subscription renewals, returns of goods to a supplier, delivery apps, hotel, catering, foreign cash, chargebacks, loyalty, re-opened bills. Payroll is not played on the venue server (it is cloud work).
+
+## Later: more of the money in the random days
+
+The days now also play payment links (whole and part of a bill), Tabby and Tamara from the code on the bill, food paid ahead of a booking (eaten, added to, or cancelled by the venue and paid back) with a minimum spend charged or let go, corrections of walked-out bills, and after each day the closing of the year: January's profit and loss stays and the new year starts at nothing. Over seeds 11 to 60 every move happened and every day agreed. No fault in the product was found by these additions.

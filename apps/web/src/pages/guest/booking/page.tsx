@@ -1,4 +1,10 @@
-import { type Allergen, type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
+import {
+  type Allergen,
+  type BookingVenue,
+  CONSENT_WORDING,
+  type GuestBooking,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { CalendarPlus, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -31,7 +37,14 @@ import {
 export default function MyBookingPage() {
   const t = useT('reservations')
   const { token = '' } = useParams()
-  const booking = useApi(reservationsApi.myBooking, { params: { token } })
+  // Somebody in a queue watches their place: asked again every few seconds.
+  const [queued, setQueued] = useState(false)
+  const booking = useApi(reservationsApi.myBooking, {
+    params: { token },
+    ...(queued ? { every: 15_000 } : {}),
+  })
+  const waiting = booking.data?.status === 'waiting' || booking.data?.status === 'ready'
+  if (waiting !== queued) setQueued(waiting)
   return (
     <GuestShell>
       <h1 className="mb-4 text-2xl font-semibold">{t('guest.yours')}</h1>
@@ -127,7 +140,32 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           </div>
         )}
         {booking.status === 'booked' && <AddToWallet links={wallet.data} file="booking" />}
-        {booking.status !== 'booked' && (
+        {(booking.status === 'waiting' || booking.status === 'ready') && (
+          <div
+            role="status"
+            data-testid="queue"
+            className="grid gap-1 rounded-card border border-brand bg-brand-soft p-3"
+          >
+            {booking.status === 'ready' ? (
+              <p className="text-lg font-semibold">{t('queue.ready')}</p>
+            ) : (
+              <>
+                <p className="text-lg font-semibold">
+                  {booking.waitAhead ? t('queue.ahead', { count: booking.waitAhead }) : t('queue.next')}
+                </p>
+                {booking.waitMinutes !== null && booking.waitMinutes > 0 && (
+                  <p>{t('queue.minutes', { count: booking.waitMinutes })}</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {(booking.status === 'waiting' || booking.status === 'ready') && (
+          <Button size="lg" variant="secondary" onClick={() => setAsking(true)}>
+            {t('queue.leave')}
+          </Button>
+        )}
+        {!['booked', 'waiting', 'ready'].includes(booking.status) && (
           <p role="status" className="font-medium">
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
           </p>
@@ -182,7 +220,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           open={asking}
           onClose={() => setAsking(false)}
           onConfirm={() => cancel.mutate({ params: { token } })}
-          title={t('guest.cancel_title')}
+          title={t(booking.status === 'booked' ? 'guest.cancel_title' : 'queue.leave')}
           body={`${
             booking.aheadFils > 0
               ? `${t(booking.aheadBackFils > 0 ? 'ahead.cancel_back' : 'ahead.cancel_kept', {
@@ -200,7 +238,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
                 )}`
               : t('guest.cancel_body')
           }`}
-          action={t('guest.cancel')}
+          action={t(booking.status === 'booked' ? 'guest.cancel' : 'queue.leave')}
           busy={cancel.isPending}
         />
       </BrandArea>
@@ -216,6 +254,8 @@ function Allergies({ token, saved }: { token: string; saved: Allergen[] }) {
   const errorText = useErrorText('reservations')
   const toast = useToast()
   const [value, setValue] = useState(saved)
+  const { lang } = useI18n()
+  const [agreed, setAgreed] = useState(false)
   const save = useAction(reservationsApi.myAllergies, {
     refreshes: [reservationsApi.myBooking],
     onDone: () => toast('done', t('guest.allergies_saved')),
@@ -230,11 +270,20 @@ function Allergies({ token, saved }: { token: string; saved: Allergen[] }) {
           {errorText(save.error)}
         </p>
       )}
+      {changed && value.length > 0 && (
+        <CheckboxField label={CONSENT_WORDING.allergy[lang]} checked={agreed} onChange={setAgreed} />
+      )}
       {changed && (
         <Button
           size="lg"
           busy={save.isPending}
-          onClick={() => save.mutate({ params: { token }, body: { allergies: value } })}
+          disabled={value.length > 0 && !agreed}
+          onClick={() =>
+            save.mutate({
+              params: { token },
+              body: { allergies: value, ...(value.length ? { allergyConsent: true as const } : {}) },
+            })
+          }
         >
           {t('guest.allergies_save')}
         </Button>

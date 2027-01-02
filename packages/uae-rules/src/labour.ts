@@ -1,4 +1,4 @@
-import type { BasisPoints, Fils } from '@mubinflow/core'
+import { type BasisPoints, type Fils, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { type Dated, inForce } from './rule.ts'
 
 /**
@@ -12,6 +12,9 @@ export interface LabourRules extends Dated {
   ramadanReductionMinutes: number
   breakAfterMinutes: number
   breakMinutes: number
+  /** Most working time in any three weeks, and most overtime in a day. */
+  threeWeekMinutes: number
+  maxOvertimeMinutes: number
   /** Rates are of the basic hourly wage: 12500 = 125%. */
   overtimeRateBp: BasisPoints
   nightOvertimeRateBp: BasisPoints
@@ -50,6 +53,8 @@ export const LABOUR_RULES: readonly LabourRules[] = [
     ramadanReductionMinutes: 120,
     breakAfterMinutes: 5 * 60,
     breakMinutes: 60,
+    threeWeekMinutes: 144 * 60,
+    maxOvertimeMinutes: 120,
     overtimeRateBp: 12_500,
     nightOvertimeRateBp: 15_000,
     nightFrom: '22:00',
@@ -107,6 +112,9 @@ export const JUVENILE = {
   confidence: 'official',
 } as const
 
+/** Jobs that sell, serve or handle drink. Which jobs those are is a reading of the words, not a list in the circular. */
+export const ALCOHOL_JOBS = ['bartender', 'waiter', 'cashier', 'store_keeper', 'supervisor'] as const
+
 /** Under-21s may not sell, serve or handle alcohol. */
 export const ALCOHOL_SERVICE_AGE = {
   age: 21,
@@ -125,6 +133,26 @@ export const OUTDOOR_MIDDAY_BAN = {
   source: 'MOHRE midday break (docs/research/02, L5)',
   confidence: 'reported',
 } as const
+
+/** What the ministry does when wages stay under the share, so many days after the due date. */
+export const WAGE_STAGES = [
+  { day: 2, code: 'alerts', uncertain: false },
+  { day: 5, code: 'permits', uncertain: false },
+  { day: 11, code: 'fine', uncertain: false },
+  { day: 16, code: 'dispute', uncertain: true },
+  // Secondary sources put attachment, travel ban and prosecution here, not at day 16: check Annex 1.
+  { day: 21, code: 'attachment', uncertain: true },
+] as const
+export type WageStage = (typeof WAGE_STAGES)[number]
+
+/** Whether a rider may be made to be out at this moment: 15 June to 15 September, 12:30 to 15:00 UAE time. */
+export function inMiddayBan(at: Date): boolean {
+  const local = new Date(at.getTime() + UAE_OFFSET_MINUTES * 60_000).toISOString()
+  const day = local.slice(5, 10)
+  const time = local.slice(11, 16)
+  const ban = OUTDOOR_MIDDAY_BAN
+  return day >= ban.from && day <= ban.to && time >= ban.start && time < ban.end
+}
 
 export interface WageDueRules extends Dated {
   /** Day of the following month by which wages are due. */
@@ -152,6 +180,8 @@ export interface EmiratiRules extends Dated {
   /** 20 to 49 staff in listed sectors. */
   smallFrom: number
   smallEmiratis: number
+  /** What a year that was missed costs, by the year missed (MR 455/2023). */
+  smallMissedFils: Readonly<Record<string, Fils>>
 }
 
 export const EMIRATI_RULES: readonly EmiratiRules[] = [
@@ -165,6 +195,7 @@ export const EMIRATI_RULES: readonly EmiratiRules[] = [
     largeShortfallFilsPerMonth: 1_000_000,
     smallFrom: 20,
     smallEmiratis: 2,
+    smallMissedFils: { '2024': 9_600_000, '2025': 10_800_000 },
   },
 ]
 

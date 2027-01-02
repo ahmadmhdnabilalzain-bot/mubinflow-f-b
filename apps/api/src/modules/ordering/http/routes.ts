@@ -53,6 +53,7 @@ import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { markChanged, touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
+import { boughtTogetherHere } from '../application/together.ts'
 import { noteCounterUnsent, noteUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
@@ -80,6 +81,7 @@ export function orderingRoutes(implement: Implement): void {
     await attachFound(ctx, params.id, body.guestId)
     return orderView(ctx, params.id)
   })
+  implement(api.boughtTogether, boughtTogetherHere)
   implement(api.addLines, async (ctx, { params, body }) => {
     await addLines(ctx, params.id, body)
     return orderView(ctx, params.id)

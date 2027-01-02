@@ -58,6 +58,7 @@ const WITHOUT_CONTRACT = [
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
+  'POST /api/inbox/voice/:id', // signed by the telephone service
   'POST /api/channels/webhook/:appId', // signed by the delivery app
   'GET /api/guest/app/:branchId/manifest.webmanifest', // public, as the shop page itself
   'GET /api/guest/app/:branchId/icon-:size.png', // public, as the shop page itself
@@ -327,12 +328,18 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /guests/:id/marketing',
     'PUT /guests/:id/status',
     'POST /guests/slipping/:id',
+    // A guest belongs to the company, and so does the limit on calling them.
+    'POST /guests/:id/calls',
+    'POST /guests/calls/:id/outcome',
     'POST /guests/credit',
     'POST /guests/credit/check',
     'POST /guests/segments/count',
     'POST /guests/feedback/:id',
   ],
   'the use case checks the branch of the person or record': [
+    'POST /insights/cameras/open',
+    'POST /guests/feedback/:id/draft',
+    'POST /guests/feedback/:id/reply',
     'PUT /public-page-settings/:branchId',
     'POST /identity/users',
     'POST /identity/users/:id/cards',
@@ -376,6 +383,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/payrolls',
     'POST /people/payrolls/:id/approve',
     'POST /people/payrolls/:id/paid',
+    'POST /people/payrolls/:id/transfers',
     'POST /people/payrolls/:id/wage-file',
     'POST /people/adjustments',
     'DELETE /people/adjustments/:id',
@@ -408,6 +416,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /library/prefill',
     'POST /library/photos/prepare', // makes a new picture beside the old one
     'POST /stock/costing/preview',
+    'POST /tax/cash-limit', // says whether a cash payment passes the legal limit
   ],
   'a printed code stands for the same product everywhere, and is learned while counting': [
     'PUT /stock/barcodes/:code',

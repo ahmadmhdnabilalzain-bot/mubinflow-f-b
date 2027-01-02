@@ -13,8 +13,9 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json, withSystem } from '../../../platform/db.ts'
 import { conflict, forbidden, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import type { Services } from '../../../platform/services.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { shopWays } from '../../ordering/index.ts'
+import { branchOfHost, shopWays } from '../../ordering/index.ts'
 import { bookingPagePath } from '../../reservations/index.ts'
 import { slugFrom } from '../domain/slug.ts'
 
@@ -34,9 +35,9 @@ async function offers(ctx: Ctx) {
   return { dineIn: (await bookingPagePath(ctx)) !== null, delivery, pickup }
 }
 
-/** Runs work in the branch a published page belongs to. Any other name looks the same: there is no page. */
-async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Promise<T>): Promise<T> {
-  const found = await withSystem(ctx.services.db, (tx) =>
+/** Whose page a name is. A name that is not published looks like one nobody has. */
+export async function publishedPage(services: Services, slug: string) {
+  const found = await withSystem(services.db, (tx) =>
     tx
       .selectFrom('publicpage.page')
       .select(['companyId', 'branchId'])
@@ -45,38 +46,61 @@ async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Pr
       .executeTakeFirst(),
   )
   if (!found) throw notFound('Page')
-  return runAs(ctx.services, { ...found, actor: GUEST }, work)
+  return found
 }
 
-export function showPage(ctx: PublicCtx, slug: string): Promise<PublicPage> {
-  return atPage(ctx, slug, async (c) => {
-    const row = await pageOf(c)
-    const content = PageContent.parse(row?.content ?? {})
-    const branch = await getBranch(c)
-    const [brand] = await listBrands(c)
-    const offered = await offers(c)
-    return {
-      branchId: c.branch,
-      name: brand?.name ?? branch.name,
-      nameAr: brand?.nameAr ?? null,
-      branchName: branch.name,
-      branchNameAr: branch.nameAr,
-      address: branch.address,
-      addressAr: branch.addressAr,
-      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
-      coverFileId: content.coverFileId,
-      headlineEn: content.headlineEn,
-      headlineAr: content.headlineAr,
-      aboutEn: content.aboutEn,
-      aboutAr: content.aboutAr,
-      dineIn: content.dineIn && offered.dineIn,
-      delivery: content.delivery && offered.delivery,
-      pickup: content.pickup && offered.pickup,
-      whatsapp: (normalisePhone(content.whatsapp) ?? content.whatsapp).replace(/\D/g, '') || null,
-      phone: content.call ? branch.phone : null,
-    }
-  })
+/** Runs work in the branch a published page belongs to. */
+async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Promise<T>): Promise<T> {
+  const page = await publishedPage(ctx.services, slug)
+  return runAs(ctx.services, { ...page, actor: GUEST }, work)
 }
+
+/** On a venue's own web address, the front door is its public page once one is published. */
+export async function frontDoor(services: Services, host: string, path: string): Promise<string | null> {
+  if (path !== '/') return null
+  const branchId = await branchOfHost(services, host)
+  if (!branchId) return null
+  const page = await withSystem(services.db, (tx) =>
+    tx
+      .selectFrom('publicpage.page')
+      .select('slug')
+      .where('branchId', '=', branchId)
+      .where('published', '=', true)
+      .executeTakeFirst(),
+  )
+  return page ? `/v/${page.slug}` : null
+}
+
+/** What the page of the context's branch shows. */
+export async function pageView(c: Ctx): Promise<PublicPage> {
+  const row = await pageOf(c)
+  const content = PageContent.parse(row?.content ?? {})
+  const branch = await getBranch(c)
+  const [brand] = await listBrands(c)
+  const offered = await offers(c)
+  return {
+    branchId: c.branch,
+    name: brand?.name ?? branch.name,
+    nameAr: brand?.nameAr ?? null,
+    branchName: branch.name,
+    branchNameAr: branch.nameAr,
+    address: branch.address,
+    addressAr: branch.addressAr,
+    brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+    coverFileId: content.coverFileId,
+    headlineEn: content.headlineEn,
+    headlineAr: content.headlineAr,
+    aboutEn: content.aboutEn,
+    aboutAr: content.aboutAr,
+    dineIn: content.dineIn && offered.dineIn,
+    delivery: content.delivery && offered.delivery,
+    pickup: content.pickup && offered.pickup,
+    whatsapp: (normalisePhone(content.whatsapp) ?? content.whatsapp).replace(/\D/g, '') || null,
+    phone: content.call ? branch.phone : null,
+  }
+}
+
+export const showPage = (ctx: PublicCtx, slug: string): Promise<PublicPage> => atPage(ctx, slug, pageView)
 
 export function countVisit(
   ctx: PublicCtx,

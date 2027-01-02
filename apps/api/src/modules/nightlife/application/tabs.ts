@@ -3,8 +3,10 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } from '../../ordering/index.ts'
 import {
+  type Credited,
   cardResult,
   chargeToAccount,
   noteUnconfirmed,
@@ -78,6 +80,21 @@ async function tellByHand(
   hold: Hold,
 ): Promise<TerminalTask> {
   const kind = `nightlife.${action}_by_hand` as const
+  // Written down in the same transaction: an answer that is lost on the way to the screen loses nothing.
+  await ctx.tx
+    .insertInto('nightlife.terminalTask')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      tabId,
+      action,
+      name,
+      amountFils: hold.amountFils,
+      code: hold.ref,
+      createdAt: ctx.now.toISOString(),
+    })
+    .execute()
   await ctx.notify({
     kind,
     severity: 'warning',
@@ -121,6 +138,7 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
       branchId: ctx.branch,
       orderId: order.id,
       name,
+      wristband: input.wristband || null,
       openedAt: ctx.now.toISOString(),
     })
     .execute()
@@ -196,25 +214,6 @@ export async function releaseTabHold(ctx: Ctx, id: string): Promise<TerminalTask
   await ctx.audit('nightlife.card_released', { entity: 'tab', entityId: id, details: { name: tab.name } })
   await ctx.live('nightlife')
   return byHand
-}
-
-/** The same for a bill at the till, once it is paid: the holds of its tab, to be released on the terminal. */
-export async function terminalTasks(ctx: Ctx, orderId: string): Promise<TerminalTask[]> {
-  const tab = await ctx.tx
-    .selectFrom('nightlife.tab')
-    .selectAll()
-    .where('branchId', '=', ctx.branch)
-    .where('orderId', '=', orderId)
-    .where('holdProvider', '=', 'manual')
-    .where('holdState', 'in', ['held', 'released'])
-    .executeTakeFirst()
-  if (!tab) return []
-  return holdsOf(tab).map((h) => ({
-    action: 'release' as const,
-    name: tab.name,
-    amountFils: h.amountFils,
-    code: h.ref,
-  }))
 }
 
 export async function moveTab(ctx: Ctx, id: string, tableId: string): Promise<void> {
@@ -429,6 +428,60 @@ export async function writeOff(ctx: Ctx, id: string): Promise<void> {
     details: { name: tab.name, amountFils: debt.amountFils },
   })
   await ctx.live('nightlife')
+}
+
+/**
+ * A credit note on a walk-out's bill: the debt comes down by what the note took off the guest's account, in the same
+ * step. A debt already paid or written off is closed, and its bill stays as it is.
+ */
+export async function followWalkOutCredit(ctx: Ctx, orderId: string) {
+  const found = await ctx.tx
+    .selectFrom('nightlife.walkOutDebt as d')
+    .innerJoin('nightlife.tab as t', 't.id', 'd.tabId')
+    .select(['d.id', 'd.tabId'])
+    .where('t.orderId', '=', orderId)
+    .where('t.branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!found) return null
+  await lockTab(ctx, found.tabId)
+  const debt = await ctx.tx
+    .selectFrom('nightlife.walkOutDebt')
+    .selectAll()
+    .where('id', '=', found.id)
+    .forUpdate()
+    .executeTakeFirstOrThrow()
+  // Nothing is owed any more, so what is credited now is an ordinary return of money.
+  if (debt.state === 'corrected') return null
+  if (debt.state !== 'owed') {
+    throw conflict('walk_out_closed', 'The debt of this walk-out is already paid or written off')
+  }
+  // The debt is the venue's to keep: another server's copy would be written over.
+  if (!(await runsThisBranch(ctx))) {
+    throw conflict('walk_out_at_venue', 'Correct this bill at the venue')
+  }
+  return async (credited: Credited) => {
+    const off = Math.min(credited.onAccountFils, debt.amountFils)
+    if (off <= 0) return
+    const left = debt.amountFils - off
+    const vatFils =
+      left === 0 ? 0 : Math.max(0, debt.vatFils - Math.round((credited.vatFils * off) / credited.totalFils))
+    await ctx.tx
+      .updateTable('nightlife.walkOutDebt')
+      .set({ amountFils: left, vatFils, state: left === 0 ? 'corrected' : 'owed' })
+      .where('id', '=', debt.id)
+      .execute()
+    await ctx.tx
+      .updateTable('nightlife.tab')
+      .set({ walkoutFils: left, ...(left === 0 ? { status: 'closed' as const } : {}) })
+      .where('id', '=', debt.tabId)
+      .execute()
+    await ctx.audit('nightlife.debt_corrected', {
+      entity: 'tab',
+      entityId: debt.tabId,
+      details: { name: debt.name, fromFils: debt.amountFils, amountFils: left },
+    })
+    await ctx.live('nightlife')
+  }
 }
 
 export async function assertNotWalkedOut(ctx: Ctx, orderId: string): Promise<void> {

@@ -40,10 +40,22 @@ export default function VenuePage() {
       </GuestShell>
     )
   }
-  return <GuestShell>{page.data ? <Venue page={page.data} onChoose={count} /> : <Loading />}</GuestShell>
+  return (
+    <GuestShell>
+      {page.data ? <Venue slug={slug} page={page.data} onChoose={count} /> : <Loading />}
+    </GuestShell>
+  )
 }
 
-function Venue({ page, onChoose }: { page: PublicPage; onChoose: (step: PageStep) => void }) {
+function Venue({
+  slug,
+  page,
+  onChoose,
+}: {
+  slug: string
+  page: PublicPage
+  onChoose: (step: PageStep) => void
+}) {
   const t = useT('publicpage')
   const { lang } = useI18n()
   const pick = (en: string | null, ar: string | null) => (lang === 'ar' ? ar || en : en || ar) ?? ''
@@ -103,6 +115,12 @@ function Venue({ page, onChoose }: { page: PublicPage; onChoose: (step: PageStep
         {offered.length === 0 && <EmptyState title={t('guest.nothing')} />}
       </nav>
       <YourBookings branchId={page.branchId} />
+      <a
+        href={`/me/${slug}`}
+        className="mt-4 flex min-h-12 items-center justify-center font-medium underline"
+      >
+        {t('guest.account')}
+      </a>
       <div className="mt-4 flex flex-wrap justify-center gap-3">
         {page.whatsapp && (
           <Contact href={`https://wa.me/${page.whatsapp}`} icon={MessageCircle} label={t('guest.chat')} />

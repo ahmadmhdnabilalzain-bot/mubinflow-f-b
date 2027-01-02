@@ -36,10 +36,18 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - Team messages on `/my` go to everyone, one job, the people on one day's shifts, or back to one person. A new one alerts only those at work at that moment (a published shift covers it); nobody's phone rings off duty. Managers can read all of them.
 - Staff write these short messages on `/my`. A reader has a note put into their own language by the company's model when they ask; the words as written stay beside it. A note with a telephone number or email address is never sent; a guest's name cannot be detected, so the form asks not to write one. Notes on order lines are not translated: they can hold a guest's allergy and name.
 - Help: managers write the venue's procedures (`/team/procedures`). On `/my`, Help searches them by words (no model needed) and walks through a printer or sign-in check, with the printers of the branch and whether the venue computer answers. With a model on, a question is answered from the procedures only; an answer that names none of them is not shown. The search works in the language the procedures are written in.
+- Hiring: an opening per branch with a public link (`/jobs/<id>`), a short form, a list, and Hire, which makes the staff file and deletes the application. Telephone and email are sealed, applicants are never copied to a venue server, and a daily job deletes those older than the company's choice (180 days unless changed).
 - A training record is a staff document of kind food training with its course and provider.
 - Health cards and training reach compliance by themselves (`people.certificates_changed`, `certificatesOfBranch`).
 
 - Staff screens (`/my`, `/clock`, the payslip) can be read in nine languages. The choice is kept on the device for each person. Texts are in `shared/i18n/staff/<language>.json`, and what is missing shows in English. A new text on these screens goes into all seven files (`staff.test.ts`).
+
+## Law on working time and wages
+
+- Rota warnings and the attendance rows check 144 hours in three weeks, two hours of overtime a day, the break after five hours and the limits on under-18s. Nobody under 15 can be taken on. In Abu Dhabi under-21s are kept off jobs that handle drink, and ordering refuses their alcohol sales.
+- After approval, what the bank moved is recorded per person. The month is paid when nobody is short; 85% of all of it keeps the ministry's steps away. Day 16 and 21 are marked as disputed between sources.
+- A delivery's card tip goes to its rider and stays out of the pool.
+- The books see wages leave only when the whole month is paid: `people.payroll_paid` is one event.
 
 ## With a server in the venue
 

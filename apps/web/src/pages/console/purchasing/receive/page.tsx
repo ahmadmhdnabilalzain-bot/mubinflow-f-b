@@ -1,5 +1,6 @@
 import {
   type BuyIngredient,
+  type PlasticWarning,
   purchasingApi,
   type ReceivingBoard,
   type ReceivingOrder,
@@ -8,7 +9,9 @@ import { localDate, newId, priceAtPack } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
+import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
+import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -180,6 +183,7 @@ function Delivery({
   const [reference, setReference] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
+  const [licenceReason, setLicenceReason] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
   const sending = useSending()
   const [changed, setChanged] = useState(false)
@@ -257,6 +261,7 @@ function Delivery({
       orderId: order?.id ?? null,
       reference: reference || null,
       note: note || null,
+      licenceOverride: licenceReason || null,
       lines: ready,
     }
     const form = sending.form(said)
@@ -276,12 +281,19 @@ function Delivery({
         placeholder={t('choose')}
         options={board.suppliers.map((s) => ({ value: s.id, label: name(s) }))}
       />
+      <LicenceWarning
+        supplierId={supplierId}
+        reason={licenceReason}
+        onReason={setLicenceReason}
+        lapsedSuppliers={board.lapsedSuppliers}
+      />
       {lines.map((line) => (
         <DeliveryLine
           key={line.key}
           line={line}
           ingredients={board.ingredients}
           prices={board.prices}
+          ban={board.banned.find((b) => b.ingredientId === line.ingredientId)}
           fromOrder={line.orderLineId !== null}
           priceNote={unlike.filter((u) => u.key === line.key).map(compared)[0]}
           onChange={(change) => set(line.key, change)}
@@ -364,6 +376,7 @@ function Delivery({
 function DeliveryLine({
   line,
   ingredients,
+  ban,
   prices,
   fromOrder: ordered,
   priceNote,
@@ -372,6 +385,7 @@ function DeliveryLine({
 }: {
   line: Line
   ingredients: BuyIngredient[]
+  ban: PlasticWarning | undefined
   prices: boolean
   fromOrder: boolean
   /** Ordered and typed price side by side, when they differ. */
@@ -533,6 +547,7 @@ function DeliveryLine({
               )}
             </div>
           )}
+          {ban && <PlasticBanWarning ban={ban} />}
           {refused && (
             <TextField
               label={t('receive.reason')}

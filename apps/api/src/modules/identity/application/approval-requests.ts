@@ -68,17 +68,10 @@ export async function describeAction(ctx: Ctx, action: Action): Promise<Subject 
   return null
 }
 
-/** What is at stake, read from the request. */
+/** The reason typed with the request. No amount is taken from it: whoever asks writes the request. */
 function figuresOf(action: Action | null): ApprovalRequestRow['figures'] {
-  const body = (action?.body ?? {}) as Record<string, unknown>
-  const number = (value: unknown) => (typeof value === 'number' ? Math.round(value) : undefined)
-  const amount = number(body.amountFils) ?? (body.kind === 'amount' ? number(body.value) : undefined)
-  const percent = body.kind === 'percent' ? number(body.value) : undefined
-  return {
-    ...(amount === undefined ? {} : { amountFils: amount }),
-    ...(percent === undefined ? {} : { percentBp: percent }),
-    ...(typeof body.reason === 'string' ? { reason: body.reason.slice(0, 200) } : {}),
-  }
+  const { reason } = (action?.body ?? {}) as { reason?: unknown }
+  return typeof reason === 'string' ? { reason: reason.slice(0, 200) } : {}
 }
 
 export async function askApproval(ctx: Ctx, input: BodyOf<typeof identityApi.askApproval>) {

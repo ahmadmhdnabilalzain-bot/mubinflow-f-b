@@ -101,6 +101,27 @@ test('a company invoice is made from a bill and shows on the e-invoicing page', 
   await form.getByRole('button', { name: 'Issue new invoice' }).click()
   await expect(page.getByText(/Invoice .* issued/).first()).toBeVisible()
 
+  // Printed on the narrow roll from the browser, a full tax invoice keeps quantity, unit price and VAT of each line.
+  await page.goto('/money/invoices')
+  await page
+    .getByRole('row', { name: /Gulf Trading/ })
+    .getByRole('button')
+    .first()
+    .click()
+  const [roll] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('dialog').getByRole('link', { name: 'Print receipt' }).click(),
+  ])
+  const line = roll.getByTestId('line-detail').first()
+  await expect(line).toContainText('Qty')
+  await expect(line).toContainText('2')
+  await expect(line).toContainText('25.00')
+  await expect(line).toContainText('5%')
+  await expect(line).toContainText('2.38')
+  await expect(line).toContainText('الكمية')
+  await expectGoodPage(roll)
+  await roll.close()
+
   await page.goto('/money/e-invoicing')
   await expect(page.getByText('Send e-invoices from')).toBeVisible()
   await page.getByLabel('Authority that issued').fill('DED')

@@ -49,5 +49,6 @@
   "errors.page_name_taken": "هذا الاسم مستخدم. اختر اسماً آخر.",
   "audit.saved": "حُفظت الصفحة العامة",
   "guest.yours": "حجوزاتك",
-  "guest.booking": "{date} الساعة {time} · عدد الضيوف: {people}"
+  "guest.booking": "{date} الساعة {time} · عدد الضيوف: {people}",
+  "guest.account": "حسابي"
 }

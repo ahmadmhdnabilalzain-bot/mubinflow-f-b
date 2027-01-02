@@ -171,6 +171,15 @@ export const SellerBusinessInput = z.object({
 })
 export type SellerBusinessInput = z.infer<typeof SellerBusinessInput>
 
+/** When backups last passed a restore drill: put back beside the running database with every total compared. */
+const Drill = z.object({ lastGoodAt: IsoDateTime.nullable(), failing: z.boolean() })
+export const RestoreDrills = z.object({
+  /** This cloud's own. Null for a reseller, and where somebody else looks after the backups. */
+  cloud: Drill.nullable(),
+  venues: z.array(Drill.extend({ companyName: z.string(), branchName: z.string() })),
+})
+export type RestoreDrills = z.infer<typeof RestoreDrills>
+
 const staff = { access: 'operator' } as const
 
 export const customersApi = {
@@ -337,6 +346,13 @@ export const customersApi = {
     params: z.object({ code: z.string().max(40) }),
     body: z.object({ monthlyFils: z.int().min(0), yearlyFils: z.int().min(0) }),
     response: Ok,
+  }),
+  restoreDrills: endpoint({
+    method: 'GET',
+    path: '/operator/drills',
+    summary: 'When the backups of this cloud and of venue servers last passed a restore drill',
+    ...staff,
+    response: RestoreDrills,
   }),
   sellerBusiness: endpoint({
     method: 'GET',

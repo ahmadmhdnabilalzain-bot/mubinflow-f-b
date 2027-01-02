@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
-import { Button, PageHeader, SelectField } from '@/shared/ui'
+import { Button, Card, PageHeader, SelectField } from '@/shared/ui'
 import { useGuideProgress } from './progress.ts'
 import { GUIDE_ROLES, GUIDES, type GuideRole } from './steps.ts'
 
@@ -11,8 +11,40 @@ import { GUIDE_ROLES, GUIDES, type GuideRole } from './steps.ts'
 function likelyRole(can: (permission: Permission) => boolean): GuideRole {
   if (can('identity.manage_company')) return 'owner'
   if (can('ledger.manage')) return 'accountant'
+  if (can('people.plan_rota')) return 'manager'
   if (can('ordering.run_kitchen') && !can('payments.take')) return 'kitchen'
   return can('payments.shifts') ? 'cashier' : 'waiter'
+}
+
+/** The guest's side of the same venue, each in a new tab so that the guide stays where it is. */
+function GuestPages() {
+  const t = useT('guides')
+  const { branch, can } = useSession()
+  if (!can('reservations.view')) return null
+  const pages = [
+    { key: 'book', to: `/book/${branch.id}` },
+    { key: 'gift', to: `/gift-card/${branch.id}` },
+  ]
+  return (
+    <Card title={t('guest.title')}>
+      <ul className="grid gap-2">
+        {pages.map((page) => (
+          <li key={page.key} className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t(`guest.${page.key}`)}</span>
+            <a
+              className="min-h-11 py-2 font-medium underline"
+              href={page.to}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('open')}
+              <span className="sr-only"> {t(`guest.${page.key}`)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
 }
 
 export function GuidePage() {
@@ -32,6 +64,7 @@ export function GuidePage() {
   return (
     <div className="grid gap-4 lg:max-w-2xl">
       <PageHeader title={t('title')} intro={t('intro')} />
+      <GuestPages />
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-56">
           <SelectField

@@ -5,6 +5,7 @@ import {
   queueInvoice,
   receiveEInvoices,
   sendDueEInvoices,
+  warnDueEInvoices,
 } from './application/einvoicing.ts'
 import { noteTransfer } from './application/intercompany.ts'
 import {
@@ -16,8 +17,10 @@ import {
   purchaseFromRebate,
   saleFromAsset,
 } from './application/purchases.ts'
+import { watchRegistration, watchVatReturns } from './application/reminders.ts'
 import { taxRoutes } from './http/routes.ts'
 
+export { taxChoices } from './application/choices.ts'
 /** The only file other modules may import from tax. */
 export { issueCreditNote } from './application/credit-note.ts'
 export { salesByDay } from './application/daily-sales.ts'
@@ -26,13 +29,14 @@ export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts
 export { type DocumentFilter, documentsFor, type TaxDocuments } from './application/export.ts'
 export { feeProfile } from './application/fee-profile.ts'
 export { feeSettings } from './application/fee-settings.ts'
-export { issueInvoice } from './application/issue-invoice.ts'
+export { issueAdvanceInvoice, issueInvoice } from './application/issue-invoice.ts'
 export { lastSales } from './application/last-sales.ts'
 
 import { reserveSeries } from './application/number-series.ts'
 import { warnVatHealth } from './application/vat-health.ts'
 
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
+export { invoicesOfGuests } from './application/of-guest.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
@@ -80,6 +84,17 @@ export const taxModule: AppModule = {
       each: 'company',
       run: async (ctx) => {
         await receiveEInvoices(ctx)
+      },
+    },
+    {
+      name: 'tax.deadlines',
+      every: { day: '07:30' },
+      // One company, one set of returns: the cloud's work.
+      each: 'company',
+      run: async (ctx) => {
+        await watchRegistration(ctx)
+        await watchVatReturns(ctx)
+        await warnDueEInvoices(ctx)
       },
     },
   ],

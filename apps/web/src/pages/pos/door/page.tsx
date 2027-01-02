@@ -22,6 +22,7 @@ import {
   IconButton,
   LinkButton,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -40,7 +41,7 @@ export default function DoorPage() {
   return (
     <div className="flex h-full flex-col">
       <NightHeader title={t('door.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={board}>
           {(data) =>
             data.event ? (
@@ -56,7 +57,7 @@ export default function DoorPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }
@@ -121,7 +122,7 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
       (code ? e.id === scanned.data?.entryId : e.name.toLowerCase().includes(needle)) ||
       (!code && (e.phone ?? '').includes(needle)),
   )
-  const full = night.inside >= night.capacity
+  const full = night.inside >= board.allowed
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2">
@@ -133,12 +134,15 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
             <span data-inside className="text-5xl font-semibold num">
               {night.inside}
             </span>
-            <span className="text-ink-soft">{t('door.of', { capacity: night.capacity })}</span>
+            <span className="text-ink-soft">{t('door.of', { capacity: board.allowed })}</span>
           </p>
           <p className={full ? 'font-medium text-danger' : 'text-ink-soft'}>
-            {t('door.free', { count: Math.max(0, night.capacity - night.inside) })}
+            {t('door.free', { count: Math.max(0, board.allowed - night.inside) })}
           </p>
           <p className="text-sm text-ink-soft">{t('door.refused', { count: board.refused })}</p>
+          {board.coversOnBills > night.inside && (
+            <p className="font-medium text-warn">{t('door.bills_show', { people: board.coversOnBills })}</p>
+          )}
         </div>
         {board.minAge !== null && (
           <p className="rounded-card border border-line bg-warn-soft p-3 font-medium text-warn">

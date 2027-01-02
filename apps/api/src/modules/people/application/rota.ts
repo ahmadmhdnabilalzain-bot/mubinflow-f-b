@@ -84,8 +84,8 @@ async function weekFacts(ctx: Ctx, branch: Awaited<ReturnType<typeof getBranch>>
   const staff = (await allStaff(ctx)).filter(
     (s) => s.branchIds.includes(branch.id) && s.startDate <= end && (!s.endDate || s.endDate >= week),
   )
-  // The days before show a missing rest day, and the day after a short night.
-  const surrounding = await shiftsBetween(ctx, addDays(week, -6), addDays(end, 1))
+  // The days before show a missing rest day, the day after a short night, and three weeks' hours.
+  const surrounding = await shiftsBetween(ctx, addDays(week, -20), addDays(end, 1))
   const leave = await approvedLeave(ctx)
   const leaveDays = staff.flatMap((s) =>
     days.flatMap((day) => {
@@ -101,7 +101,7 @@ async function weekFacts(ctx: Ctx, branch: Awaited<ReturnType<typeof getBranch>>
     .where('expiresOn', 'is not', null)
     .orderBy('expiresOn')
     .execute()
-  const cal = await calendar(ctx, addDays(week, -6), end)
+  const cal = await calendar(ctx, addDays(week, -20), end)
   const people = staff.map((s) => ({
     id: s.id,
     startDate: s.startDate,
@@ -112,12 +112,15 @@ async function weekFacts(ctx: Ctx, branch: Awaited<ReturnType<typeof getBranch>>
     job: s.job,
     // The card that lasts longest is the one in force.
     healthCardExpiresOn: cards.findLast((c) => c.staffId === s.id)?.expiresOn ?? null,
+    restDay: s.restDay,
   }))
   const context = {
     rules: labourRules(week),
     isRamadan: cal.isRamadan,
     onLeave: (id: string, day: string) => leaveDays.some((l) => l.staffId === id && l.day === day),
     alcoholBranch: branch.alcoholLicensed,
+    abuDhabi: branch.emirate === 'AUH',
+    holidays: new Set(cal.holidays.keys()),
   }
   return { week, days, end, staff, people, surrounding, leaveDays, cal, context }
 }

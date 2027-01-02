@@ -14,7 +14,8 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
-import { OrderTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
+import { BillCar } from '@/features/nightlife/bill-car.tsx'
+import { PendingTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
@@ -29,6 +30,7 @@ import { ReopenedBalance } from '@/features/payments/reopen.tsx'
 import { NextBill, TableBills } from '@/features/payments/table-bills.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { TipPrompt } from '@/features/payments/tip-prompt.tsx'
+import { markHanded, ToHand } from '@/features/payments/to-hand.tsx'
 import { PackPayActions, useCashless, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -40,6 +42,8 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
+  SelectField,
   TextField,
   useErrorText,
   useToast,
@@ -79,8 +83,10 @@ export default function PayPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
+        <PendingTerminalTasks />
+        {view.data && <BillCar orderId={view.data.orderId} />}
         <QueryView query={view}>
           {(data) =>
             data.status === 'paid' ? (
@@ -122,7 +128,7 @@ export default function PayPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }
@@ -197,24 +203,20 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
   const choice = useApi(devicesApi.receiptChoices).data?.mine
   const [answered, setAnswered] = useState(false)
   const invoiceId = view.invoiceId
+  // The next sale starting says the change was handed over.
+  const handedAll = () => view.change && markHanded(view.change.paymentId)
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-8 text-center" role="status">
       <h2 className="text-2xl font-semibold">{t('pay.paid')}</h2>
       {view.practice && <p className="font-semibold">{t('pay.practice_done')}</p>}
-      {done && done.changeFils > 0 && (
-        <p className="text-5xl font-bold">
-          <span className="block text-lg font-medium">{t('pay.change')}</span>
-          <span className="num">{format.money(done.changeFils)}</span>
-        </p>
-      )}
-      <OrderTerminalTasks orderId={view.orderId} />
+      <Change view={view} done={done} />
       <p className="text-ink-soft">
         {format.money(view.totalFils)}
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
       </p>
       <div className="grid w-full gap-2">
-        <NextBill orderId={view.orderId} checkId={view.checkId} />
-        <LinkButton to="/pos/counter" size="lg" focus>
+        <NextBill orderId={view.orderId} checkId={view.checkId} onNext={handedAll} />
+        <LinkButton to="/pos/counter" size="lg" focus onClick={handedAll}>
           {t('pay.next')}
         </LinkButton>
         {invoiceId && choice === 'ask' && !answered && (
@@ -246,6 +248,20 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         </LinkButton>
       </div>
     </div>
+  )
+}
+
+/** The change, from what the server recorded. Practice money is recorded nowhere: the answer is all there is. */
+function Change({ view, done }: { view: PayView; done: Done | null }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const fils = view.practice ? (done?.changeFils ?? 0) : (view.change?.fils ?? 0)
+  if (fils <= 0) return null
+  const id = view.change?.paymentId ?? view.checkId
+  return (
+    <ToHand key={id} id={id}>
+      {t('pay.change')}: <span className="num">{format.money(fils)}</span>
+    </ToHand>
   )
 }
 
@@ -419,11 +435,7 @@ function Take({
             </ul>
           )}
         </div>
-        {done && done.changeFils > 0 && (
-          <p className="rounded-card bg-brand-soft p-3 text-2xl font-bold" role="status">
-            {t('pay.change')}: <span className="num">{format.money(done.changeFils)}</span>
-          </p>
-        )}
+        <Change view={view} done={done} />
         {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (
           <section aria-label={t('pay.rewards')} className="grid gap-2">
             <h2 className={heading}>
@@ -774,6 +786,8 @@ function OtherMethod({
   const toast = useToast()
   const { can } = useSession()
   const [text, setText] = useState('')
+  /** Who of a company is signing, by account. */
+  const [signer, setSigner] = useState<Record<string, string>>({})
   const check = useAction(paymentsApi.giftCard)
   const localName = useLocalName()
   const accounts = useApi(ledgerApi.houseAccountChoices, {
@@ -874,14 +888,33 @@ function OtherMethod({
                       ? t('pay.account_no_limit')
                       : t('pay.account_can_take', { amount: format.money(account.availableFils) })}
                 </p>
+                {account.named && (
+                  <SelectField
+                    label={t('pay.who_signs', { name: localName(account) })}
+                    placeholder={t('pay.choose_signer')}
+                    value={signer[account.id] ?? ''}
+                    onChange={(e) => setSigner({ ...signer, [account.id]: e.target.value })}
+                    options={account.people.map((p) => ({
+                      value: p.id,
+                      label:
+                        p.leftFils === null
+                          ? p.name
+                          : t('pay.signer_left', { name: p.name, amount: format.money(p.leftFils) }),
+                    }))}
+                  />
+                )}
                 {button(
                   part,
-                  { accountId: account.id, detail: account.name },
+                  {
+                    accountId: account.id,
+                    detail: account.name,
+                    ...(account.named ? { personId: signer[account.id] } : {}),
+                  },
                   t('pay.on_account_of', {
                     name: localName(account),
                     amount: format.money(part + tipFils),
                   }),
-                  account.blocked || over,
+                  account.blocked || over || (account.named && !signer[account.id]),
                 )}
               </div>
             )

@@ -5,7 +5,7 @@ import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog, MoneyField, useErrorText, useToast } from '@/shared/ui'
 import { PRICE_REFRESHES } from './price-refreshes.ts'
-import { NOW, useOnceOnly, type When, WhenFields, whenBody } from './when-fields.tsx'
+import { NOW, useOnceOnly, useSayReplaced, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 /** A new price for one dish, from the list: tap the price, type, save. */
 export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => void }) {
@@ -15,10 +15,12 @@ export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => vo
   const errorText = useErrorText('catalog')
   const [price, setPrice] = useState<number | null>(item.priceFils)
   const [when, setWhen] = useState<When>(NOW)
+  const sayReplaced = useSayReplaced()
   const { onceOnly, plannedArrived } = useOnceOnly()
   const save = useAction(catalogApi.editItems, {
     refreshes: PRICE_REFRESHES,
-    onDone: ({ planned }) => {
+    onDone: ({ planned, replaced }) => {
+      sayReplaced(replaced)
       if (planned) plannedArrived()
       toast('done', t(planned ? 'several.planned' : 'several.done', { count: 1 }))
       onClose()
