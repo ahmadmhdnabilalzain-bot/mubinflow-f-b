@@ -16,6 +16,7 @@ import {
   tonight,
   tradingDay,
 } from './shared.ts'
+import { carryDoorId } from './wristband.ts'
 
 type Admit = z.output<typeof AdmitInput>
 
@@ -293,6 +294,8 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
       wristband,
       creditFils: credit,
       doorBillId: bill?.id ?? null,
+      // Only an ID that was seen, and only where the night asks for an age.
+      idAge: input.idDocument ? await minimumAge(ctx, event.businessDate) : null,
       byName: ctx.actor.name,
       at: ctx.now.toISOString(),
     })
@@ -492,6 +495,7 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
     // The guest paid for it at the door, so it is not the staff member's discount to be limited.
     { paidFor: true },
   )
+  await carryDoorId(ctx, orderId, wristband)
   await ctx.tx
     .insertInto('nightlife.creditUse')
     .values({

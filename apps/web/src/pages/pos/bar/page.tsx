@@ -12,6 +12,8 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
+import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
+import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -135,6 +137,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
   const tables = useTables()
   const [name, setName] = useState('')
   const [tableId, setTableId] = useState('')
+  const [wristband, setWristband] = useState('')
   const [hold, setHold] = useState<number | null>(null)
   const [code, setCode] = useState('')
   const open = useAction(nightlifeApi.openTab, { refreshes: REFRESH, onDone: (r) => onDone(r.id) })
@@ -147,13 +150,14 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
         <Button
           size="lg"
           busy={open.isPending}
-          disabled={!name.trim() && !tableId}
+          disabled={!name.trim() && !tableId && !wristband.trim()}
           onClick={() =>
             open.mutate(
               {
                 body: {
                   name,
                   tableId: tableId || null,
+                  wristband: wristband.trim() || null,
                   card: hold ? { amountFils: hold, approvalCode: code } : null,
                 },
               },
@@ -175,6 +179,12 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
             { value: '', label: t('bar.no_table') },
             ...(tables.data ?? []).map((x) => ({ value: x.id, label: x.name })),
           ]}
+        />
+        <TextField
+          label={t('door.wristband')}
+          value={wristband}
+          dir="ltr"
+          onChange={(e) => setWristband(e.target.value)}
         />
         <MoneyField label={t('bar.hold_amount')} value={hold} onChange={setHold} />
         {hold ? (
@@ -208,6 +218,22 @@ function OpenTab({ tab }: { tab: Tab }) {
   const repeat = useAction(nightlifeApi.repeatRound, act)
   const release = useAction(nightlifeApi.releaseHold, act)
   const collect = useAction(nightlifeApi.collectDebt, act)
+  const id = useIdQuestion(order.data ?? null)
+  // Alcohol asks for an ID once per tab, as on every other till screen. Then the same tap goes through.
+  const askOrFail = (retry: () => void) => ({
+    onError: (e: unknown) => {
+      if (!id.ask(e, retry, tab.orderId)) toast('error', errorText(e))
+    },
+  })
+  const again = () => repeat.mutate({ params }, askOrFail(again))
+  const pour = (menuItemId: string, name: string) =>
+    drink.mutate(
+      { params, body: { menuItemId } },
+      {
+        onSuccess: () => toast('done', t('bar.added', { name })),
+        ...askOrFail(() => pour(menuItemId, name)),
+      },
+    )
   const open = tab.status === 'open'
   const toPay = order.data?.checks.find((c) => c.status === 'open')
   const lines = (order.data?.lines ?? []).filter((l) => l.state === 'sent' || l.state === 'draft')
@@ -223,14 +249,10 @@ function OpenTab({ tab }: { tab: Tab }) {
         <div className="mt-2 flex flex-wrap gap-2">
           {open && (
             <>
-              <Button
-                size="lg"
-                busy={repeat.isPending}
-                disabled={lines.length === 0}
-                onClick={() => repeat.mutate({ params }, failed)}
-              >
+              <Button size="lg" busy={repeat.isPending} disabled={lines.length === 0} onClick={again}>
                 {t('bar.repeat')}
               </Button>
+              <WristbandButton orderId={tab.orderId} />
               <Button size="lg" variant="secondary" onClick={() => setAsk('move')}>
                 {t('bar.move')}
               </Button>
@@ -308,22 +330,14 @@ function OpenTab({ tab }: { tab: Tab }) {
 
       {open && <BottlePackages orderId={tab.orderId} />}
       {order.data && <KeepBottles order={order.data} guestName={tab.name} />}
-      {open && (
-        <Drinks
-          onPick={(id, name) =>
-            drink.mutate(
-              { params, body: { menuItemId: id } },
-              { onSuccess: () => toast('done', t('bar.added', { name })), ...failed },
-            )
-          }
-        />
-      )}
+      {open && <Drinks onPick={pour} />}
       {open && can('nightlife.comp') && (
         <Button size="lg" variant="quiet" onClick={() => setAsk('tokens')}>
           {t('bar.tokens')}
         </Button>
       )}
 
+      {id.dialog}
       {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}

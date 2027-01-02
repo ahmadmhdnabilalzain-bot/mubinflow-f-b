@@ -258,10 +258,12 @@ export const TabInput = z
   .object({
     name: OptionalText,
     tableId: Id.nullish(),
+    /** The guest's wristband: an ID seen at the door is then not asked again. */
+    wristband: Wristband.nullish(),
     /** A card held for the tab. */
     card: z.object({ amountFils: Money.min(100), approvalCode: OptionalText }).nullish(),
   })
-  .refine((v) => v.name || v.tableId, { path: ['name'], message: 'tab_needs_name' })
+  .refine((v) => v.name || v.tableId || v.wristband, { path: ['name'], message: 'tab_needs_name' })
 export type TabInput = z.input<typeof TabInput>
 
 export const Tab = z.object({
@@ -602,6 +604,15 @@ export const nightlifeApi = {
     params: IdParams,
     body: RefuseInput,
     response: Ok,
+  }),
+  linkWristband: endpoint({
+    method: 'POST',
+    path: '/nightlife/orders/:id/wristband',
+    summary: "Carry the door's ID check of a wristband onto a tab or table",
+    ...bar,
+    params: IdParams,
+    body: z.object({ wristband: Wristband }),
+    response: z.object({ checkedBy: z.string().nullable() }),
   }),
   credit: endpoint({
     method: 'GET',

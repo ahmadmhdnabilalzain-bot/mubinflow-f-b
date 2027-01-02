@@ -14,6 +14,7 @@ import { saveSettings, settingsView } from '../application/settings.ts'
 import * as shisha from '../application/shisha.ts'
 import * as tabs from '../application/tabs.ts'
 import * as vip from '../application/vip.ts'
+import { carryDoorId } from '../application/wristband.ts'
 
 /**
  * The door, tabs and tables of a night keep records and hold cards of their own, which are all real. Somebody
@@ -66,6 +67,7 @@ export function nightlifeRoutes(register: Implement): void {
     const { leftFils } = await door.creditOf(ctx, query.wristband)
     return { wristband: query.wristband, leftFils }
   })
+  implement(api.linkWristband, (ctx, { params, body }) => carryDoorId(ctx, params.id, body.wristband))
   implement(api.useCredit, (ctx, { params, body }) => door.useCredit(ctx, params.id, body.wristband))
 
   implement(api.vipBoard, (ctx, { query }) => vip.vipBoard(ctx, query.eventId))

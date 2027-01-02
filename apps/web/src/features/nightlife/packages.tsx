@@ -8,6 +8,7 @@ import {
 } from '@mubinflow/contracts'
 import { Minus, Plus, Wine } from 'lucide-react'
 import { useState } from 'react'
+import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -42,6 +43,7 @@ export function BottlePackages({ orderId }: { orderId: string }) {
     refreshes: [orderingApi.order, nightlifeApi.tabs, nightlifeApi.vipBoard],
     onDone: () => setChoosing(null),
   })
+  const id = useIdQuestion(null)
   const ids = settings.data?.settings.packageItemIds ?? []
   const packages = (menu.data?.items ?? []).filter((i) => ids.includes(i.id))
   if (packages.length === 0) return null
@@ -61,7 +63,11 @@ export function BottlePackages({ orderId }: { orderId: string }) {
       },
       {
         onSuccess: () => toast('done', t('bar.added', { name: localName(item) })),
-        onError: (e) => toast('error', errorText(e)),
+        // Alcohol asks for an ID once per tab or table. Then the same package goes through.
+        onError: (e) => {
+          setChoosing(null)
+          if (!id.ask(e, () => send(item, counts), orderId)) toast('error', errorText(e))
+        },
       },
     )
   // Nothing to choose: no step offers more than one thing.
@@ -92,6 +98,7 @@ export function BottlePackages({ orderId }: { orderId: string }) {
           onSend={(counts) => send(choosing, counts)}
         />
       )}
+      {id.dialog}
     </section>
   )
 }

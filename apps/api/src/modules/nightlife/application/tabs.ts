@@ -6,6 +6,7 @@ import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } 
 import { cardResult, chargeToAccount, receiveOnAccount, startCard } from '../../payments/index.ts'
 import { cardHold } from '../infrastructure/card-hold.ts'
 import { readSettings, tradingDay } from './shared.ts'
+import { carryDoorId } from './wristband.ts'
 
 async function lockTab(ctx: Ctx, id: string) {
   const tab = await ctx.tx
@@ -68,7 +69,7 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
         .executeTakeFirst()
   if (existing) return { id: existing.id, orderId: order.id }
   const id = ctx.newId()
-  const name = input.name || `#${order.number}`
+  const name = input.name || input.wristband || `#${order.number}`
   await ctx.tx
     .insertInto('nightlife.tab')
     .values({
@@ -81,6 +82,7 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
     })
     .execute()
   if (input.card) await holdCard(ctx, id, input.card)
+  if (input.wristband) await carryDoorId(ctx, order.id, input.wristband)
   await ctx.audit('nightlife.tab_opened', { entity: 'tab', entityId: id, details: { name } })
   await ctx.live('nightlife')
   return { id, orderId: order.id }
@@ -154,6 +156,7 @@ export async function addDrink(ctx: Ctx, id: string, menuItemId: string): Promis
       },
     ],
     send: true,
+    confirmAllergy: false,
     holdCourses: [],
     rush: false,
   })

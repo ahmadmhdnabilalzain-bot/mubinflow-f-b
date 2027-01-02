@@ -6,6 +6,7 @@ import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { TableBottles } from '@/features/nightlife/packages.tsx'
 import { SpendBar } from '@/features/nightlife/spend-bar.tsx'
 import { useSelectedTable, VipPlan } from '@/features/nightlife/vip-plan.tsx'
+import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -174,6 +175,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
         )}
         {b?.status === 'seated' && b.orderId && (
           <>
+            <WristbandButton orderId={b.orderId} />
             <LinkButton size="lg" variant="secondary" to={`/pos/order/${b.orderId}`}>
               {t('vip.order')}
             </LinkButton>

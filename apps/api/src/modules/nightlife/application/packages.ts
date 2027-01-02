@@ -29,6 +29,7 @@ export async function sellPackage(ctx: Ctx, orderId: string, input: PackageInput
     send: true,
     holdCourses: [],
     rush: false,
+    confirmAllergy: false,
   })
   await ctx.live('nightlife')
 }
