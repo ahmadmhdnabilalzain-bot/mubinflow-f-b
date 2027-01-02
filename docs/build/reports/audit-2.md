@@ -125,3 +125,112 @@ The real clock was Sat 2 Jan 2027, about 08:35 to 08:55 Dubai. The branch closin
 - Venue server offline, split bills on a VIP table, refunds of a cover, tips.
 - Arabic was looked at on door, VIP, shisha, night profit, home, shifts, invoice and guest menu; bar, till and cloakroom screens were played in English only.
 
+
+
+---
+
+## Day 4: full record
+## URGENT (money wrong or lost)
+1. A back-office credit note or "Correct buyer details" on a catering invoice makes the event ask for the money again; the client is invoiced and charged twice and VAT is declared twice.
+2. Refunding a meal that the hotel package paid sends a credit to the guest's room folio for money the guest never paid.
+3. Card money is taken for a company bill over AED 10,000 and then lands "on no bill" (audit D2: not fixed).
+4. "Refund" in Money > Invoices makes a credit note that says "Difference refunded", but gives no money back, and afterwards that money cannot be given back for that line.
+
+### Day 4: hotel outlet in Dubai, then a catering event (commit cfd884f, copy w5, 2027-01-02)
+
+#### What was played (steps, screen or API)
+- API: sign up, company TRN, branches "Palm Hotel" (hotel_outlet, beach_club, DXB, alcohol) and "Palm Catering", staff, stock opening (AED 7,840.00), menu and recipes, tables, sunbeds.
+- Screen: charges (service 10% on waiter/counter/phone, fee 7%, VAT on fee yes, fee on service yes, "VAT included, charges added"), hotel system "Practice", package BB AED 115 per person.
+- Orders by API as the waiter. Screen as cashier: package, room charge with manager PIN, cash, card, sunbed booking, X and blind close. Room 101/105/130 package and room charges by API. Day pass by API.
+- Screen as manager: refunds (room charge, package, full, sunbed).
+- Screen as owner: catering inquiry, quotation, accept, deposit / part / final (company TRN, AED 11,000 after the address rule), pick list, credit note, print pages, VAT return, fee statement, e-invoicing, profit, reports, orders, shifts, day report.
+- API: second event (AED 1,000) for e-invoicing. Screen: "Correct buyer details" on it, then "Take money" again.
+- Arabic looked at: room charges, tax invoice, quotation, event page, VAT return.
+
+#### Numbers (before the double-charge test and the AED 11,181.50 test, unless said)
+| Figure | Expected | Where read | Actual | Agrees |
+|---|---|---|---|---|
+| Breakfast ×2 + juice (menu 218.00) | 207.62 + service 20.76 + fee 15.99 + VAT 12.22 = 256.59 | order, pay screen, B1-000001 | same | yes |
+| Other hotel bills | 111.82, 32.96, 200.09, 64.73, 177.72, 141.25 | order | same (cash 177.75) | yes |
+| Sunbed 150 / 2 day passes 400 | 176.56 / 470.80 (cash 470.75) | pay screen | same | yes |
+| Cashier drawer | 500 + 177.75 + 470.75 = 1,148.50 | close, day report | 1,148.50, exact | yes |
+| Card / cash / account / room, day report | 317.81 / 648.50 / 345.00 / 331.19 | day report | same | yes |
+| Payments net, hotel | 1,297.64 | Money > payments | same | yes |
+| Hotel owes (room + package − reversals) | 507.89 | Room charges page, ledger 1230 | 507.89 both | yes |
+| Stock used: eggs, bread, juice, wine | 14, 11, 2.2 l, 0.45 l; cost 64.00 | stock movements, ledger 5000 | same | yes |
+| Catering parts 3,000 + 2,000 + 11,000 | 16,000.00; VAT 142.86 + 95.24 + 523.81 = 761.91 (761.90 on one invoice; rounding per part) | invoices | same | yes |
+| Credit note, chafing dishes | 687.50, VAT 32.74 | credit note print | same | yes |
+| VAT return box 1b | 15,809.67 / 790.49 | VAT return, ledger 2200 | same | yes |
+| Fee / service charge, January | 80.23 / 104.20 on 9 bills | fee statement, ledger | same | yes |
+| Net sales | 17,530.00 | home, reports | same | yes |
+| Profit page sales | net + service = 17,634.20 | profit | same | yes |
+| Guests (covers) | event guests once each (100 + 10 + tables) | report "by day" | 334: a 100-guest event counts 300 | NO (fault 10) |
+| After fault 1: bank / VAT for a 1,000.00 lunch | 1,000.00 received, VAT 47.62 | ledger | 2,000.00 received; two standing invoices B2-000005 and B2-000006; VAT 47.62 twice | NO |
+
+#### Faults, ordered by harm
+
+**1. Catering: a correction in the back office makes the event ask for the money again.** URGENT.
+Steps: catering event, accept, take all (B2-000004, 1,000.00). Money > Invoices > the invoice > Correct buyer details > choose emirate Dubai. Open the event.
+Seen: "Invoiced AED 0.00 · still to pay AED 1,000.00", with "Take money". Pressing it issues B2-000006 beside the replacement B2-000005; bank and VAT are booked again. Expected: the replacement invoice stays on the event, nothing due.
+The same happens after an ordinary credit note (B2-CN-000001: event says 687.50 still to pay for dishes that were not delivered).
+Files: segments/application/catering.ts `onEventCredit` (counts the credit, ignores `replacesInvoiceId`, treats a credited part as not yet invoiced). Fix: segments.
+
+**2. A package refund is sent to the guest's room as a credit.** URGENT.
+Steps: hotel system Practice; bill 256.59: package takes 230.00, 26.59 to room 104. Refund only the juice (32.96) on the till.
+Seen: two postings SENT to the hotel for room 104: 26.59 and 6.37 with package code BB (reference TEST-8c6962cd), shown "Given back · At the hotel". The 6.37 was never on the room (the hotel is billed for the package). Expected: the second one reduces what the hotel is billed and is not sent to the room.
+Files: segments/application/hotel.ts `onRefund` → `addPosting` (`send` excludes only kind 'package'; a reversal of a package is kind 'reversal'). Fix: segments.
+
+**3. Company bill over AED 10,000 at the till: card money on no bill.** URGENT. Audit D2: NOT fixed.
+Steps: order 100 × breakfast (11,181.50); on the bill give company name + TRN (there is no address field); Pay > Card > Approved.
+Seen: money is taken, then "Money received, on no bill … the bill was already paid or has changed", which is not the reason (stored problem: buyer_address_needed). "Put it on the bill" does nothing visible, every time. The way out found: remove the company from the bill (done by API), then "Put it on the bill" with a manager PIN: the company gets a simplified invoice without its TRN. Expected: the till asks for the address before any money is taken. Cash was not tried.
+Files: web features/ordering/bill-dialog.tsx; tax/application/issue-invoice.ts; the payment doubt text. Fix: till.
+
+**4. Back-office "Refund" returns no money and blocks returning it.** URGENT.
+Steps: Money > Invoices > B2-000003 > Refund > only "Chafing dish" > Issue credit note. Print it. Open /pos/refund/<that invoice>.
+Seen: the print says "Difference refunded 687.50"; no money moved. The till refund no longer offers that line (only by refunding everything else too). The 687.50 sits in "Bills not yet matched to a payment" with no screen that lists it. Expected: the dialog gives the money back or records it as owed and payable later, and the paper does not say refunded before it is.
+Files: web features/tax/invoice-panel.tsx, tax credit note print, payments/application/refunds.ts. Fix: guest-money (with accounts-rest).
+
+**5. Catering "Invoice" button is a dead link.** High.
+Steps: any event with money taken > "Invoice". Seen: "This no longer exists." The page links `/print/tax-invoice/:id`; the route is `/print/invoice/:id`.
+File: web pages/console/catering-event/page.tsx:179. Fix: segments.
+
+**6. Catering invoices can never be e-invoiced as they are.** High.
+Steps: Money > E-invoicing > switch on; take money on an event of a company with TRN and address.
+Seen: "Data missing: the buyer's emirate is missing". The event form has no emirate. The only remedy offered is the buyer correction, which triggers fault 1. (The test company also lacks its trade licence number: that part is setup.)
+Files: contracts/segments/catering.ts, web features/segments/event-form.tsx, segments/application/catering.ts (`buyer`). Fix: segments.
+
+**7. A refunded sunbed stays booked and paid.** High (lost sale).
+Steps: book A1, pay by card, manager refunds the whole bill on the till, Sunbeds > A1 > Cancel booking.
+Seen: "This is paid. Give the money back before cancelling" although it was; A1 cannot be booked again that day.
+Files: segments/application/beach.ts, listeners.ts (`paid` is set and never cleared; nothing listens to the refund). Fix: segments.
+
+**8. The room-charge Excel tells reception to type package meals onto the room.** Medium.
+Steps: Room charges > Excel after a package meal. Seen: status "Enter by hand" on package rows, where the screen says "Billed to the hotel". Typing them in charges the guest for what the package covers.
+File: web pages/console/hotel/page.tsx export column `state`. Fix: segments.
+
+**9. A room charge the hotel refused, then refunded, is still offered for sending.** Medium.
+Steps: charge room 130 (practice system refuses), refund the bill.
+Seen: the original still has "Send again" and "I typed it in", so a refunded bill can be put on the guest's folio; a reversal was also queued to the hotel for a charge it never accepted (refused too, here). Pressing "Send again" after the refund was not run.
+File: segments/application/hotel.ts `onRefund`, `retryPosting`. Fix: segments.
+
+**10. Catering guests are counted once per part invoice.** Medium.
+Steps: 100-guest event paid in three parts > Reports > Sales by day. Seen: Guests 334 in all, of which the 100-guest event gives 300. "Deposit: …" / "Part payment: …" lines also show as dishes in best AND slowest sellers on Home.
+Files: segments/application/catering.ts (`covers: quote.guests` on every part), insights. Fix: segments.
+
+**11. Smaller.** (a) "Charge to a room" has no tip field; the API takes one (segments). (b) Pick and hire lists show English names in Arabic although the quote has Arabic ones (segments). (c) Room charges "Total for the day" includes the refused 64.73 charge before its refund (segments).
+
+#### Gaps and questions (not counted as faults)
+- Who owes what: the hotel's 507.89 is right, but there is no statement per month and no screen to record the hotel's payment (only a manual journal or a received cheque). The ledger note already says no list of account customers exists. accounts-rest.
+- The package covers any item on the bill, wine included. Ask the owner whether breakfast packages need an item or hour limit.
+- Sunbeds and day passes carry service charge and municipality fee like food (150.00 shows on the map, 176.56 is charged). Ask a tax agent.
+
+#### Re-check of the first audit
+- D2: not fixed (fault 3). Other known faults are not on this day's path and were not re-run.
+
+#### Not played, and why
+- A real hotel system, e-invoice provider, card terminal, printer: none exists here.
+- E-invoice XML content: every document stayed "Data missing".
+- Filing the VAT return, closing the quarter: the quarter has not ended.
+- Catering stock: events take no stock (known, segments note), so event food cost is zero in profit.
+- Catering drawer close: not done; ledger cash in tills 3,248.50 = 1,148.50 + 2,100.00.
+- Guest phone, kitchen screens: not part of this day.
