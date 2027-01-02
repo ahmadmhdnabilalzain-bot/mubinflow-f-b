@@ -1,4 +1,4 @@
-import { guestOrderingApi as api, floorApi, orderingApi } from '@mubinflow/contracts'
+import { guestOrderingApi as api, floorApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { phoneAt } from '../../../test/guest-fixture.ts'
@@ -64,5 +64,20 @@ describe('a new code for a table', () => {
     await expect(kept.call(api.send, { body: { lines: [latte()] } })).resolves.toBeDefined()
     await newCode(tables.T2 ?? '')
     await expect(other.call(api.send, { body: { lines: [latte()] } })).resolves.toBeDefined()
+  })
+})
+
+describe('paying on the phone', () => {
+  it('is offered only while online payment is switched on', async () => {
+    await company.owner.call(api.saveSettings, {
+      body: { tableCheck: 'none', defaultMode: 'pay', areaModes: {}, callWaiter: true },
+    })
+    const guest = await phoneAt(t, company, tables.T4 ?? '')
+    const offered = async () => (await guest.call(api.state)).canPayOnline
+    expect(await offered()).toBe(false)
+    await company.owner.call(paymentsApi.saveGateway, { body: { provider: 'test' } })
+    expect(await offered()).toBe(true)
+    await company.owner.call(paymentsApi.saveGateway, { body: { provider: null } })
+    expect(await offered()).toBe(false)
   })
 })

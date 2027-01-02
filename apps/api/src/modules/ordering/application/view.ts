@@ -1,7 +1,7 @@
 import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
-import { depositLeftFor } from '../../payments/index.ts'
+import { billsInDoubt, depositLeftFor } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { billLines } from './lines-of-check.ts'
@@ -71,6 +71,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const rules = discountRules(state.discounts)
   const checks = visibleChecksOf(state)
   const totals = sumTotals(checks)
+  const unsure = await billsInDoubt(ctx)
 
   const amountOf = new Map<string, { discount: number; amount: number }>()
   for (const share of state.checks.flatMap((c) => c.shares)) {
@@ -172,6 +173,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     })),
     checks: checks.map((c) => checkView(state, c)),
     totals,
+    paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
     paidFils: checks.reduce((s, c) => s + c.paidFils, 0),
     openFils: checks.reduce((s, c) => s + c.openFils, 0),
   }

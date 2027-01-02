@@ -187,6 +187,23 @@ describe('cards', () => {
     expect(await count('payments.payment')).toBe(1)
   })
 
+  it('marks the order as unsure on the floor and on the order until it is settled', async () => {
+    const bill = await order()
+    await card(bill.checkId, bill.totalFils, 'unsure')
+    const { orderId } = await view(bill.checkId)
+    const marked = async () => ({
+      floor: (await cashier.call(orderingApi.board)).orders.find((o) => o.id === orderId)?.paymentUnsure,
+      order: (await cashier.call(orderingApi.order, { params: { id: orderId } })).paymentUnsure,
+    })
+    expect(await marked()).toEqual({ floor: true, order: true })
+    const [doubt] = await cashier.call(paymentsApi.doubts)
+    await manager.call(paymentsApi.resolve, {
+      params: { id: doubt?.id as string },
+      body: { decision: 'not_taken' },
+    })
+    expect(await marked()).toEqual({ floor: false, order: false })
+  })
+
   it('treats a card nobody reported back about as in doubt', async () => {
     const bill = await order()
     await cashier.call(paymentsApi.startCard, {
