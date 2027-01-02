@@ -33,6 +33,8 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
     page.waitForEvent('popup'),
     panel.getByRole('link', { name: 'Print on A4' }).click(),
   ])
+  // The paper reads left to right whatever the screen's language, or its English stops move to the front.
+  await expect(sheet.locator('main')).toHaveAttribute('dir', 'ltr')
   await expect(sheet.getByRole('heading', { level: 1 })).toContainText('Tax Invoice')
   await expect(sheet.getByRole('heading', { level: 1 })).toContainText('فاتورة ضريبية')
   await expect(sheet.getByText('100000000000003')).toBeVisible()

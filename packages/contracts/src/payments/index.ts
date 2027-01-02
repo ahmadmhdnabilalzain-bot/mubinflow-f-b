@@ -153,7 +153,20 @@ export const MoneyReport = z.object({
     foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
+    /** Moved to the safe as drawers were closed, after they were counted. */
+    closingDropFils: z.int(),
+    /** Counted less expected, over the drawers closed. Null until all are. */
+    differenceFils: z.int().nullable(),
   }),
+  /** Each closed drawer that was out, and what was said about it. */
+  differences: z.array(
+    z.object({
+      drawer: z.string(),
+      name: z.string(),
+      differenceFils: z.int(),
+      reason: z.string().nullable(),
+    }),
+  ),
   noSales: z.int(),
   movements: z.array(CashMovement),
 })
@@ -681,6 +694,8 @@ export const BankDeposit = z.object({
     .object({
       reference: z.string(),
       fileId: Id.nullable(),
+      /** What the slip says was paid in, when somebody typed it. */
+      bankedFils: z.int().nullable(),
       confirmedBy: z.string(),
       confirmedAt: IsoDateTime,
     })
@@ -1043,7 +1058,11 @@ export const paymentsApi = {
     access: 'payments.settle',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ reference: z.string().trim().min(1).max(60), slipFileId: Id.nullish() }),
+    body: z.object({
+      reference: z.string().trim().min(1).max(60),
+      slipFileId: Id.nullish(),
+      bankedFils: z.int().min(0).max(100_000_000_000).nullish(),
+    }),
     response: Ok,
   }),
   shiftReport: endpoint({

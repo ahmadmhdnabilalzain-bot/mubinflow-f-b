@@ -203,7 +203,7 @@ test('a company that requires two-step sign-in leads a manager through setting i
     await expect(manager.getByText('Your company requires two-step sign-in.')).toBeVisible()
   }
   await expectGoodPage(manager)
-  await manager.getByRole('button', { name: 'Turn on' }).click()
+  await manager.getByRole('button', { name: 'Turn on', exact: true }).click()
   const secret = (await manager.locator('code').innerText()).trim()
   await manager.getByLabel('Code from your phone').fill(totpCode(secret, new Date()))
   await manager.getByRole('button', { name: 'Confirm' }).click()

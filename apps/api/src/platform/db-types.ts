@@ -163,6 +163,18 @@ export interface CatalogOptionGroup {
   status: Generated<'active' | 'archived'>
 }
 
+export interface CatalogOrderCode {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogPicture {
   id: string
   companyId: string
@@ -243,6 +255,52 @@ export interface CatalogPriceRule {
   guestTags: Generated<string[]>
 }
 
+export interface CatalogPromotion {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  kind: 'buy_get' | 'package' | 'coupon'
+  buyItemIds: Generated<string[]>
+  buyQty: Generated<number>
+  getItemIds: Generated<string[]>
+  getQty: Generated<number>
+  percentOff: Generated<number>
+  amountOff: number | null
+  code: string | null
+  maxPerOrder: number | null
+  maxPerDay: number | null
+  maxTotal: number | null
+  stackable: Generated<boolean>
+  priority: Generated<number>
+  branchIds: string[] | null
+  channels: Generated<string[]>
+  schedule: NullableJson
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  since: string | null
+  endedAt: string | null
+  replacedBy: string | null
+}
+
+export interface CatalogPromotionUse {
+  id: string
+  companyId: string
+  branchId: string
+  promotionId: string
+  orderId: string
+  usedOn: string
+  times: number
+  discountIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogSection {
   id: string
   companyId: string
@@ -319,6 +377,23 @@ export interface CatalogUpsell {
   targetId: string
   targetKind: 'item' | 'section'
   itemIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsAdSpend {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  day: string
+  amountFils: number
+  note: string
+  reverses: string | null
+  enteredBy: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -409,6 +484,24 @@ export interface ChannelsCashHanded {
   orderIds: string[]
   takenBy: string | null
   takenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsComplaint {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  code: string
+  what: string
+  amountFils: number
+  fileId: string | null
+  state: 'open' | 'sent' | 'won' | 'lost'
+  loggedBy: string
+  loggedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -867,6 +960,18 @@ export interface ComplianceItemRecord {
   rowNode: string | null
 }
 
+export interface ComplianceOrderGuest {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  guestId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceProfile {
   id: string
   companyId: string
@@ -1127,6 +1232,7 @@ export interface FloorArea {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  licensed: Generated<boolean>
 }
 
 export interface FloorDiningTable {
@@ -3065,6 +3171,9 @@ export interface OperatorBusiness {
   supportPhone: string | null
   supportEmail: string | null
   supportHours: string | null
+  uptimeTargetPercent: string | null
+  supportUrgentHours: number | null
+  supportNormalHours: number | null
 }
 
 export interface OperatorCharge {
@@ -3089,6 +3198,8 @@ export interface OperatorCharge {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  resellerId: string | null
+  resellerShareFils: Generated<number>
 }
 
 export interface OperatorClosure {
@@ -3193,6 +3304,24 @@ export interface OperatorReseller {
   sellerCompanyId: string | null
   sellerBranchId: string | null
   disabledAt: string | null
+  createdAt: Generated<string>
+  supportUrgentHours: number | null
+  supportNormalHours: number | null
+  sharePercent: number | null
+}
+
+export interface OperatorResellerCharge {
+  id: string
+  resellerId: string
+  issuedOn: string
+  dueOn: string
+  netFils: number
+  totalFils: number
+  invoiceId: string
+  invoiceNumber: string
+  paidOn: string | null
+  paidMethod: string | null
+  paidReference: string | null
   createdAt: Generated<string>
 }
 
@@ -3811,6 +3940,7 @@ export interface PaymentsDepositSlip {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  bankedFils: number | null
 }
 
 export interface PaymentsGateway {
@@ -3967,6 +4097,7 @@ export interface PaymentsRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  roundingFils: Generated<number>
 }
 
 export interface PaymentsReopenedInvoice {
@@ -5512,6 +5643,9 @@ export interface SegmentsEvent {
   otherCostFils: Generated<number>
   acceptedBy: string | null
   emirate: string | null
+  atVenue: Generated<boolean>
+  areaId: string | null
+  endTime: string | null
 }
 
 export interface SegmentsEventInvoice {
@@ -5759,6 +5893,7 @@ export interface SegmentsRoomPosting {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allowanceDay: string | null
 }
 
 export interface SegmentsSpot {
@@ -6016,6 +6151,7 @@ export interface StockIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   mergedInto: string | null
+  containsPork: Generated<boolean>
 }
 
 export interface StockLevel {
@@ -6097,6 +6233,7 @@ export interface StockPlace {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  keeps: Generated<'any' | 'pork' | 'alcohol'>
 }
 
 export interface StockPrice {
@@ -6112,6 +6249,29 @@ export interface StockPrice {
   sourceId: string
   lineKey: Generated<string>
   receiptId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockRecipeApproval {
+  id: string
+  companyId: string
+  menuItemId: string
+  approvedBy: string
+  approvedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockRecipePhoto {
+  id: string
+  companyId: string
+  menuItemId: string
+  fileId: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6571,21 +6731,26 @@ export interface DB {
   'catalog.menuVersion': CatalogMenuVersion
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
+  'catalog.orderCode': CatalogOrderCode
   'catalog.picture': CatalogPicture
   'catalog.pictureDraft': CatalogPictureDraft
   'catalog.plannedChange': CatalogPlannedChange
   'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
+  'catalog.promotion': CatalogPromotion
+  'catalog.promotionUse': CatalogPromotionUse
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
+  'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded
+  'channels.complaint': ChannelsComplaint
   'channels.courier': ChannelsCourier
   'channels.courierInvoice': ChannelsCourierInvoice
   'channels.courierJob': ChannelsCourierJob
@@ -6611,6 +6776,7 @@ export interface DB {
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
   'compliance.recall': ComplianceRecall
   'compliance.recallAction': ComplianceRecallAction
@@ -6749,6 +6915,7 @@ export interface DB {
   'operator.plan': OperatorPlan
   'operator.reminder': OperatorReminder
   'operator.reseller': OperatorReseller
+  'operator.resellerCharge': OperatorResellerCharge
   'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
@@ -6924,6 +7091,8 @@ export interface DB {
   'stock.pack': StockPack
   'stock.place': StockPlace
   'stock.price': StockPrice
+  'stock.recipeApproval': StockRecipeApproval
+  'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid

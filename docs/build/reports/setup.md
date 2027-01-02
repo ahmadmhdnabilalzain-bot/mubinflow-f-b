@@ -82,3 +82,22 @@ journeys check accessibility and phone width.
 - Anything new that takes money or value must be refused while practising.
 - The People page should call `assertTellApart`: approvals go by PIN, and a shared one names the wrong person.
 - Needs a person: one real export file from each of the four systems, and one untrained person opening a venue.
+
+## Second round (the lead's three points)
+
+**Done.** Identity refuses two people who cannot be told apart, on every screen that adds or changes one. Sign-up takes
+an optional phone number, shown to the seller. The dish library offers no bar or shisha course without the licence.
+`/print/equipment`, linked from the equipment step, says what to buy by kind of venue and what keeps selling without
+power or internet, in English and Arabic; it names no model or price, because no maker's page could be opened from here,
+and says that no device has been tried. Playing the setup as a cloud kitchen, a food truck and a bar in Ras Al Khaimah
+led to clearer wording on the hours, kitchen and VAT lines and to spacing on the home page.
+
+**Proof on `97a6633a`** (`claude/stage-5` with this work): lint clean, typecheck and `db:types` exit 0, vitest 2638 of
+2638, build exit 0, e2e 258 of 259, image built, `deploy/test.sh` "All good". The one failing journey
+(`guest-ordering.spec.ts:43`) failed every time there; newer `claude/stage-5` commits fix it and it passed after merging
+them (`f326be52`), where the rest of the suite was not run again.
+
+**Not done or for others.** The night settings say 18 applies at the door in Ras Al Khaimah while the till asks 21
+before serving alcohol: both are deliberate until the circular is seen, but an owner there may wonder. A food truck's
+home page still shows "Tables open now" (insights).
+

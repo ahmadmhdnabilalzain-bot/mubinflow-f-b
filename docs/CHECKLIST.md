@@ -17,38 +17,38 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Chapter | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 POS and order taking | 17 | 14 | 2 | 1 | 0 |
+| 7.1 POS and order taking | 17 | 15 | 2 | 0 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
-| 7.4 Menu, pricing and images | 14 | 0 | 14 | 0 | 0 |
+| 7.4 Menu, pricing and images | 14 | 10 | 4 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
-| 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
+| 7.7 QR ordering and payment at the table | 13 | 8 | 5 | 0 | 0 |
 | 7.8 Own online ordering, kiosk and phone | 8 | 2 | 6 | 0 | 0 |
-| 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
+| 7.9 Delivery aggregators | 9 | 6 | 3 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 4 | 1 | 0 | 0 |
-| 7.11 Reservations, waitlist and events | 9 | 6 | 3 | 0 | 0 |
+| 7.11 Reservations, waitlist and events | 9 | 7 | 2 | 0 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 12 | 2 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
-| 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
-| 7.15 Recipes, costing and menu engineering | 13 | 11 | 2 | 0 | 0 |
+| 7.14 Inventory | 15 | 12 | 3 | 0 | 0 |
+| 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
-| 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
-| 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
+| 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 9 | 0 | 0 | 0 |
+| 7.18 Accounting, cash flow and tax | 14 | 12 | 2 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
-| 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
+| 7.20 Compliance and food safety hooks | 11 | 10 | 0 | 1 | 0 |
 | 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
-| 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 209 | 82 | 5 | 2 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 11 | 2 | 2 | 1 |
+| 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
+| **Total** | 298 | 238 | 55 | 4 | 1 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 90 | 31 | 0 | 1 |
-| Should | 148 | 100 | 44 | 3 | 1 |
-| Differentiator | 28 | 19 | 7 | 2 | 0 |
+| Must | 122 | 102 | 19 | 0 | 1 |
+| Should | 148 | 116 | 29 | 3 | 0 |
+| Differentiator | 28 | 20 | 7 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1.14 | S | Fast user switch PIN, card, fingerprint | partly | pos-header "Switch person"; a shared screen signs out when left (Order rules; e2e/ordering "a left screen signs out"); identity.test.ts 152 | Card and fingerprint wait for reader hardware |
 | 7.1.15 | S | Upsell prompts | done | catalog/upsells.test.ts; features/ordering/suggest.test.ts; e2e/payments.spec.ts; Menu, Suggestions | Till and order screen only, not the guest's phone. No sales figure for what was taken up |
 | 7.1.16 | S | Repeat round | done | order-dialogs "Repeat the last round"; o.test 636 | See fault 7 |
-| 7.1.17 | D | Voice or natural language entry | missing | - | Nothing |
+| 7.1.17 | D | Voice or natural language entry | done | Typed or spoken at the counter in English or Arabic, shown before adding; part names are asked, allergy words left to staff (core/order-words.ts, e2e/till-words.spec.ts) | At the counter only, not the waiter’s screen; speech only where the browser offers it |
 
 ## 7.2 Tables and floor service
 
@@ -121,19 +121,19 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.4.1 | M | Categories, sizes, variants, modifiers, day/time availability | partly | console/menu-builder, menu-options; e2e/catalog.spec.ts 92, 205; packages/core/test/schedule.test.ts | No use-case test that a timed menu is hidden outside its hours. On claude/dishes: library dishes bring sizes, extras, spice level and "without" in both languages (library.test "come with a dish in both languages...") |
-| 7.4.2 | M | Arabic and English names, descriptions, receipts, tickets | partly | publish refused without Arabic (catalog.test.ts 93); web:features/tax/receipt.tsx; e2e/tax.spec.ts 10; devices domain test "keeps long names on the paper, in both scripts" | Printed receipts, tickets and reports carry both languages. Pro-forma bill and kitchen screen show one |
-| 7.4.3 | M | Price lists per channel, branch, area, customer group | partly | console/menu-prices; catalog.test.ts 244 | No area or customer-group price |
-| 7.4.4 | M | Happy hour with cut-off for open orders | partly | catalog domain/pricing.ts; selling.test.ts 92; line stores its price | No test of the cut-off. Nothing tells staff; "Repeat round" reprices at today's price |
-| 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | partly | contracts shared/food.ts; domain/rules.test.ts 37-90; catalog.test.ts 143 | No halal flag (only "pork = non-halal") |
-| 7.4.6 | M | Scheduled menu changes, bulk edits | partly | menu and offer start/end dates; catalog.test.ts 215; e2e catalog 160 | Bulk edit is prices only; item changes cannot be scheduled |
-| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | One square crop, not one per channel. Screens crop the square further to fit. The phone camera is only emulated in the test |
-| 7.4.8 | S | Seasonal menus, brunch, buffet, child price | partly | menu schedules; set menus; console/buffet adult and child price and time (segments/counter.test.ts:46; e2e/segments.spec.ts:206) | No brunch package (per head with drinks); buffet only where the pack is on |
-| 7.4.9 | S | Draft, preview, approve, publish, history, rollback | partly | menu draft/publish; phone-preview.tsx; catalog.test.ts 93 | No approval or versions/rollback; edits to a live menu are instant |
-| 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | partly | price rules with priority; set menus | No buy-X-get-Y, coupons, caps or stacking |
-| 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (511 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | The library holds drawings only: no photo has been fetched (photo hosts are blocked) and scripts/library-pictures.ts has never run against the real service |
+| 7.4.1 | M | Categories, sizes, variants, modifiers, day/time availability | done | apps/api/test/menu-to-bill.test.ts (breakfast menu); console/menu-builder, menu-options; e2e/catalog.spec.ts | - |
+| 7.4.2 | M | Arabic and English names, descriptions, receipts, tickets | done | publish refused without Arabic (catalog.test.ts); receipts, printed tickets, the kitchen screen and the pro-forma bill carry both (devices domain test; apps/api/test/bilingual-papers.test.ts; e2e/kitchen-help "carry both languages") | The second language is there when the menu has it |
+| 7.4.3 | M | Price lists per channel, branch, area, customer group | done | price rules by channel, branch, floor area and guest group; menu-to-bill.test.ts | - |
+| 7.4.4 | M | Happy hour with cut-off for open orders | done | menu-to-bill.test.ts (cut-off, repeat round); till shows "until" | - |
+| 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | done | halal label refused on pork or alcohol (catalog domain/rules.test.ts); allergens, diets, calories | - |
+| 7.4.6 | M | Scheduled menu changes, bulk edits | done | menu-history.test.ts; e2e/catalog.spec.ts "several dishes change at once"; /menu/items | - |
+| 7.4.7 | M | Photo upload with auto-crop per channel | done | one photo, cut when asked for around what draws the eye: square in lists, wide on the dish sheet, 4:3 in the menu given to delivery apps (`/api/files/:id?crop=`); apps/api/test/picture-crops.test.ts; e2e/library.spec.ts "an owner adds their own photos" | The 4:3 shape for delivery apps is an assumption: check each app's rules when its account is opened. No preview of the shapes in the editor |
+| 7.4.8 | S | Seasonal menus, brunch, buffet, child price | done | menu schedules; package per head (catalog domain/promotions.test.ts); buffet adult and child price | Buffet counter only where its pack is on |
+| 7.4.9 | S | Draft, preview, approve, publish, history, rollback | done | menu-history.test.ts; e2e/catalog.spec.ts (what changed, go back); publish permission with PIN approval | Changes to a live menu show at once; a version is the way back, not a draft |
+| 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | done | catalog domain/promotions.test.ts; apps/api/test/offer-to-bill.test.ts; e2e/ordering.spec.ts "an offer on the order" | Caps are counted per server |
+| 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (511 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | No photo in the library: waits for the photo hosts to be reachable |
 | 7.4.12 | D | AI illustration, blocked from apps | partly | Menu, Pictures by computer (off until switched on): one picture per dish without a photo, private until a person approves the one looked at, marked on the guest page, never sent to delivery apps; catalog/made-pictures.test.ts; channels/orders.test.ts; e2e/made-pictures.spec.ts | No service that makes pictures is connected: it needs an account. A stand-in that writes "PRACTICE PICTURE" works outside production and is refused there |
-| 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import; catalog.test.ts 470; e2e catalog 182 | Spreadsheet only |
+| 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import: spreadsheet, or text pasted from a PDF or a phone photo; core menu-text.test.ts; e2e/catalog.spec.ts | Reading a PDF or photo file itself waits for a text-recognition service |
 | 7.4.14 | D | AI translation with approval, extra languages | partly | Menu, Menu languages: Russian, Hindi, Urdu, Tagalog and Chinese names and descriptions, typed, imported or drafted, shown to guests only after a person approves and only while the English is unchanged; allergens and warnings from a fixed list with the English beside it; catalog/translations.test.ts; guest translate.test.ts; e2e/translations.spec.ts | No real translating service is connected (practice stand-in, refused in production). Page texts around the menu stay English. The fixed list was not checked by native speakers. Combo step names are not translated |
 
 ## 7.5 Controls, approvals and cash
@@ -173,7 +173,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.7.1 | M | QR per table, seat, room, sunbed; branded cards | partly | web:pages/print/table-cards; api:floor/application/qr.ts; floor.test.ts; e2e/floor.spec.ts; e2e/guest-rest.spec.ts (logo on cards) | Cards carry the logo but not the colour; rooms and sunbeds print as "Table X" |
+| 7.7.1 | M | QR per table, seat, room, sunbed; branded cards | done | print/table-cards: brand logo and colour band, "Table", "Bar seat", "VIP table", "Sunbed" or "Room" in both languages; e2e/floor.spec.ts; floor.test.ts | Seats are bar seats; a single chair at a table has no card of its own |
 | 7.7.2 | M | Signed or rotating table token | partly | api:ordering/application/guest/visit.ts (`blockedBy`); guest.test.ts:284,295,342 | Token is static and unsigned. Protection (daily code, or staff opens table) is off by default. "Staff opens" lets a photo order while the table is occupied |
 | 7.7.3 | M | View, order, pay only or order-and-pay per area | done | GuestMode `look/order/pay/pay_only`; web:pages/console/guest-ordering; guest.test.ts ("an area where guests only pay"); e2e/guest-rest.spec.ts (pay only, Arabic) | |
 | 7.7.4 | M | No app; old phones; Arabic RTL | partly | guest: (own small entry); e2e/guest-ordering.spec.ts (320 px, Arabic); e2e/guest-rest.spec.ts (Arabic journeys) | Tailwind 4 and `target: es2022` need about iOS 16.4 / Chrome 111; no fallback. "Old phone" test only shrinks the window |
@@ -182,7 +182,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.7.7 | M | Waiter confirmation for first orders or alcohol | done | ordering/application/guest-orders.ts:119; web:pages/console/order-rules:86; `acceptGuestLines` in web:features/ordering/order-screen.tsx:181; guest.test.ts:214,228 | Alcohol always waits; the other switch holds all guest orders (no "first order only") |
 | 7.7.8 | M | No hidden diner fee; charges shown before payment | done | guest:checkout.tsx, charges.ts (the sum with charges); charges.test.ts; guest.test.ts (delivery fee) | |
 | 7.7.9 | S | Group names; call waiter; feedback before public review | partly | guest.test.ts ("the question on the phone"); guest:rate.tsx; e2e/guest-rest.spec.ts | Feedback is asked after the food; no link to a public review site anywhere |
-| 7.7.10 | S | Code survives table rename or move | partly | token is on the table row (floor/application/editing.ts:64, replaced only in qr.ts:35) | Works by design but no test renames or moves a table and rescans |
+| 7.7.10 | S | Code survives table rename or move | done | the code lives on the table row; floor.test.ts "keeps a table's code when it is renamed and moved" | "New code" on purpose replaces it |
 | 7.7.11 | S | Recognition by phone code with allergies and favourites | done | guest:known.tsx, usual.tsx; guest/past.ts; domain/usual.test.ts; guest.test.ts ("a known guest and their usual"); e2e/guest-rest.spec.ts | |
 | 7.7.12 | S | Takeaway and pick-up QR | done | shop QR on web:pages/console/guest-ordering; guest.test.ts; e2e/guest-ordering.spec.ts | No print layout for that QR |
 | 7.7.13 | D | QR works on venue Wi-Fi without internet | partly | docs/modules/ordering.md ("answers by itself"); cards carry `guestUrl()` = cloud address (api:sync/index.ts:57) | A guest scanning a card reaches the cloud, which cannot reach the venue then; no local address or test for it |
@@ -206,11 +206,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | --- | --- | --- | --- | --- | --- |
 | 7.9.1 | M | All apps' orders into one queue, KDS and stock | partly | pos/apps (channels/orders.ts); orders.test.ts:54,77; test/app-to-books.test.ts:166; e2e/channels.spec.ts:36 | No real app can send an order: only the pretend app and typing by hand. Deliveroo reader is guessed and off |
 | 7.9.2 | M | Menu, price, photo, availability push; open, close, busy | partly | delivery-apps menu and setup tabs (sendMenu, setStore); two-servers.test.ts:72,83 | Pushes reach the pretend app only; by-hand apps get an Excel export |
-| 7.9.3 | M | Auto-accept with limits, loud alert, escalation | partly | channels/domain/rules.ts; widgets/app-orders-alert; orders.test.ts:139,166; e2e/channels.spec.ts:76 | Pretend app only. Auto-accept ignores a price that differs; chime silent until the screen was tapped; no phone or SMS escalation |
-| 7.9.4 | M | Per-platform mark-up and item mapping report | partly | delivery-apps/menu-tab.tsx (own price, unmatched names, Export); orders.test.ts:151; e2e:36 | No report of which names are matched to which dish |
+| 7.9.3 | M | Auto-accept with limits, loud alert, escalation | partly | auto-accept holds a wrong price; unanswered orders are raised, then raised again with a message; api:channels/app-checks.test.ts, orders.test.ts; e2e/channels.spec.ts | Waits for delivery-app accounts (only the practice app calls) and, for the message, a WhatsApp account. A browser plays the chime only after the screen was tapped |
+| 7.9.4 | M | Per-platform mark-up and item mapping report | done | delivery-apps menu tab: own price per item, mark-up, unmatched names, and the matched names with their dishes, with Excel; api:channels/app-checks.test.ts | - |
 | 7.9.5 | S | Payout reconciliation | done | delivery-apps/payouts-tab.tsx; domain/statement.test.ts; test/app-to-books.test.ts:80,105; e2e/channels.spec.ts:92 | File import only; never tried on a real statement |
-| 7.9.6 | S | Missing-item and dispute log with photo evidence | partly | differences list with state and message to send (payouts-tab; e2e:92) | No photo upload; no entry for a complaint outside a statement |
-| 7.9.7 | S | Profit per platform after commission, packaging, ads | partly | delivery-apps/profit-tab.tsx; app-to-books.test.ts:166; e2e:92 | No advertising cost |
+| 7.9.6 | S | Missing-item and dispute log with photo evidence | done | payouts differences; "Complaints" tab with picture, amount and state; api:channels/app-checks.test.ts; e2e/channels "a complaint about an app order" | Sending it to the app is done by a person on the app's site |
+| 7.9.7 | S | Profit per platform after commission, packaging, ads | done | Commission, packaging, food and advertising per app (channels/ads.test.ts, web:delivery-apps profit tab, e2e/channels.spec.ts) | Advertising is typed in: no file or app feed brings it |
 | 7.9.8 | S | Manual entry fallback | done | features/channels/type-order.tsx; orders.test.ts:210,219; e2e/channels.spec.ts:36 | |
 | 7.9.9 | D | Commission audit against contract rate | done | statement against app terms (commission_differs); statement.test.ts; e2e/channels.spec.ts:92 | One flat rate and per-order fee per app |
 
@@ -234,7 +234,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | reservations/deposits.test "is paid by the guest on their own page", "goes onto the bill", "is kept from the deposit of a party that did not come", "cannot be dodged"; test/booking-to-books.test; e2e/reservations | Waits for a payment company that allows card holds: a fee is kept from a deposit already paid |
 | 7.11.5 | S | Table combinations, turn-time, pacing per 15 min | done | reservations/domain/availability.ts; availability.test.ts:66,75,83; reservations.test.ts:81 | |
 | 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. No real service connected or tried; Google needs its own adapter and a partner account; partners are not told of changes staff make |
-| 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only. Open in segments: no private room or area booking for other venues (nothing outside is waited for) |
+| 7.11.7 | S | Private events: enquiry to final invoice | done | private-events (every venue, with a room or area held) and catering; private-events.test; catering.test; quote-send.test; e2e/segments.spec.ts "a restaurant lets its private room..." | The table diary does not block the held area |
 | 7.11.8 | S | Occasion notes passed to service team | done | booking form; pos/host; the order's note carries occasion, notes and allergies to the waiter, kitchen screen and paper; api:test/booking-to-kitchen.test.ts | - |
 | 7.11.9 | D | Booking value forecast for prep and rota | done | Bookings are valued at the usual spend per guest in the forecast, catering events at their agreed price, and feed the prep list and missing shifts (api:insights/application/forecast.ts, prep.ts) | Catering guests do not raise the rota: events have no time of day |
 
@@ -292,12 +292,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.14.6 | M | Waste log with reason, photo, value | done | /stock/log with "See the photo"; stock.test.ts; e2e/stock "the photo taken of wasted food can be seen again" | - On claude/supply-rest. |
 | 7.14.7 | M | Actual against theoretical variance | done | /stock/usage; stock.test.ts:306-345 | - |
 | 7.14.8 | S | Batch, expiry, FEFO, labels | done | domain.test.ts:205; purchasing.test.ts:103; /print/label; e2e/compliance.spec.ts:183 | Label is typed by hand, not printed from a batch or production |
-| 7.14.9 | S | Scale link and scale barcodes | partly | devices `domain/barcode.ts`; devices.test "reads the weight"; e2e/devices.spec (label read back); web:features/devices/scale-button.tsx | Barcode carries weight only, not price. Only the test scale |
+| 7.14.9 | S | Scale link and scale barcodes | partly | devices `domain/barcode.ts` (weight, and price for the prefixes a venue names); devices.test "reads the weight"; e2e/devices.spec (label read back, price label) | Only the test scale; no real scale or its labels tried |
 | 7.14.10 | S | Open bottles by weight or tenths | partly | `bottleQty`; web:features/stock/units.tsx; /stock/count starts in bottles, decimals accepted | No test; no weighing with tare |
 | 7.14.11 | S | Negative-stock policy and back-dated recalculation | partly | `toFix` flag, api:stock/application/ingredients.ts:157; stock.test.ts:214 | No policy setting, no recalculation of earlier costs |
 | 7.14.12 | S | Transfers between stores and branches | done | /stock/transfers; between store rooms on /stock; refusal with reason and pictures; stock.test, stock/two-servers.test, e2e/stock | A move inside a branch has no dispatch and receipt step. On claude/supply-rest. |
 | 7.14.13 | S | Returnables | done | /purchasing/returnables; api:purchasing/application/returnables.ts; returnables.test "books the deposit...", "turns what goes back into a claim...", "writes off...", "reminds once..."; e2e/returnables.spec.ts | The deposit is a bill line "Container deposits". Containers are not scanned and have no serial numbers |
-| 7.14.14 | S | Non-food stock and breakage | partly | Categories `packaging`, `cleaning`, `other` | No uniforms or smallware, no breakage reason, no test |
+| 7.14.14 | S | Non-food stock and breakage | done | Categories smallware, uniform, packaging, cleaning; waste reason "broken"; stock.test "keeps plates and uniforms, and takes out what breaks" | |
 | 7.14.15 | D | Forecast by weekday, season, booking, event | done | Per dish and part of the day by weekday, Ramadan, Eid and holidays, season, bookings and catering events, saying what it rests on and how far off it was (api:insights/domain/demand.ts, web:reports/dishes) | Entertainment events do not raise it; the season needs a year of sales |
 
 ## 7.15 Recipes, costing and menu engineering
@@ -309,13 +309,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.15.3 | M | Yield and trim loss | done | `usableBp`, ingredient form; domain.test.ts:98; planned/actual batch stock.test.ts:347 | By-products of one fish not split |
 | 7.15.4 | M | Cost method choice | done | /stock/recipes costing dialog; stock.test.ts:252; stock/two-servers.test.ts:117 | - |
 | 7.15.5 | M | Recipe versions with effective dates | done | `effective_from`, scheduled and withdrawn changes, old versions in the recipe editor; stock.test "keeps selling by the old one until then"; e2e/stock | - On claude/supply-rest. |
-| 7.15.6 | S | Packaging, garnish, staff-meal cost | partly | Takeaway-only lines (domain.test.ts:79); staff meal on /stock/log | No test records a staff meal |
+| 7.15.6 | S | Packaging, garnish, staff-meal cost | done | takeaway-only lines (stock domain.test.ts); staff meal on /stock/log leaves stock at its cost (stock.test "takes a staff meal out of stock") | - |
 | 7.15.7 | S | Cost by channel incl. each app after commission | done | /delivery-apps profit tab (per app), app-to-books.test "shows what the app leaves..."; /reports profit_channels; till-to-reports.test | No per-dish view by channel; channel report uses one commission rate |
 | 7.15.8 | S | Menu engineering matrix | done | /stock/menu-engineering; stock.test.ts:167; domain.test.ts:235 | - |
 | 7.15.9 | S | Price-rise alert with dishes and suggested price | done | api:stock/application/recipes.ts and price-check.ts; warning while a bill is typed (e2e/purchasing "a dearer bill is warned about"); stock.test "is warned about before and after saving" | Suggested price is on the page, not in the alert. On claude/supply-rest. |
 | 7.15.10 | S | Substitute ingredients | done | /stock/substitutes; test/substitutes.test.ts (shelf to kitchen ticket); domain/substitutes.test; e2e/stock "a substitute is agreed" | Printed menus are not changed. On claude/supply-rest. |
 | 7.15.11 | S | Allergen roll-up to dish | done | stock.test.ts:420; web:pages/console/menu-item/page.tsx:400-422 ("mark them"); /stock/recipes warning | Staff must press to copy it onto the menu item |
-| 7.15.12 | S | Recipe book with photos and method, locked | partly | Method text in recipe editor; `stock.recipes` locks editing | No photos; no book for cooks (/stock/recipes needs `stock.view_cost`, which kitchen lacks) |
+| 7.15.12 | S | Recipe book with photos and method, locked | done | Kitchen screens, Recipe book: amounts for one portion, steps and photos, no costs, for whoever holds "read the recipe book" (kitchen); an approved recipe and its photos are locked until unlocked; stock/recipe-book.test.ts; e2e/recipe-book.spec.ts | Approval is per dish; option and prepared-item recipes are not in the book or locked |
 | 7.15.13 | D | What-if simulator | done | Supplier price, portion and menu price changes against four weeks of sales: margin per dish and profit, nothing saved (api:insights/application/what-if.ts, stock/application/what-if.ts, web:reports/what_if) | One change of each kind at a time; assumes the same number is sold; option recipes do not scale with the portion |
 
 ## 7.16 Purchasing and suppliers
@@ -347,7 +347,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.17.5 | S | Multiple legal entities and TRNs | done | Settings, Company; api:tax/entities.test "each write under their own name and number...", "moves a branch from a day on..."; entities-two-servers.test; e2e/entities.spec.ts | Ledger does not post VAT or the debt between two of the companies; payroll, purchase orders and house-account statements are not split; the law on transfers was read in secondary sources only |
 | 7.17.6 | S | Franchise: royalty, fee, locked menu, score | done | royalty and marketing fee per branch; franchise visits with a score; menu closed to franchisee staff by company-wide permissions; groups.test; many-branches.test "scores a franchise visit" | Fees are worked out, not invoiced between legal entities (7.17.5) |
 | 7.17.7 | S | Branch groups, area managers, scheduled roll-outs | done | head-office: branch groups, area manager of a group, price changes from a date (many-branches.test; e2e/segments.spec.ts) | Roll-outs change prices only, not new dishes or menus |
-| 7.17.8 | S | Food court, hotel outlets, shared stock | partly | hotel outlet room charges and package inclusions; a food court or shared kitchen as one branch with several brands (brands-one-kitchen.test) | Two branches drawing on one store room: a venue server may not write another branch's stock, so this needs a design decision first |
+| 7.17.8 | S | Food court, hotel outlets, shared stock | done | a branch of kind "store" whose transfers to outlets are received by themselves (store-room.test; store-room-two-servers.test); hotel outlet room charges and package inclusions; a food court as one branch with several brands (brands-one-kitchen.test) | An outlet cannot pull by itself: it asks, and the store sends |
 | 7.17.9 | D | Branch benchmarking with causes | done | Branches beside the best seller over 28 days, the gap split into fewer and smaller bills, with ingredients, discounts and cancellations in money a day (api:insights/domain/branches.ts, web:reports/why_branches) | Staff cost, waste and rent are not among the causes |
 
 ## 7.18 Accounting, cash flow and tax
@@ -359,11 +359,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.18.3 | M | Expenses, payables, receivables, bank and cash accounts | done | ledger/house-accounts.test.ts, apps/api/test/account-to-books.test.ts, payments/company-and-account.test.ts; e2e/ledger.spec.ts; /money/customer-accounts, /pos/accounts | No receipt or undo for account money taken at the till |
 | 7.18.4 | M | Card, cash, aggregator settlement matching to bank | done | /money/payouts, /money/bank, /delivery-apps payouts; app-to-books.test "enters the payout..."; ledger.test.ts:308; e2e/channels, e2e/ledger | No real gateway or app statement tried |
 | 7.18.5 | M | P&L by branch, balance sheet, cash-flow statement | done | ledger/reports.test.ts (balance sheet, cash flow); /money/accounts, /money/month-end | - |
-| 7.18.6 | M | Export to Xero, QuickBooks, Zoho, Tally, Odoo | partly | ledger/reports.test.ts (all six formats) | None tried in the target program |
+| 7.18.6 | M | Export to Xero, QuickBooks, Zoho, Tally, Odoo | partly | ledger/reports.test.ts; ledger/domain/export.test.ts (a sample file for each format) | The programs’ own pages could not be reached, so the formats are not checked against them, and none was tried in the program |
 | 7.18.7 | S | E-invoicing through accredited provider, B2B sales and purchases | partly | tax/einvoice.test.ts (PINT AE; XML passed the schematron by hand), purchasing/einvoice-bill.test.ts | Test provider only; official examples and data dictionary not reachable; gaps listed in docs/modules/tax.md |
 | 7.18.8 | S | Cash-flow forecast: rent cheques, payroll, suppliers, VAT, loans | done | ledger.test.ts, ledger/assets-loans.test.ts; e2e/ledger.spec.ts; /money/cash-flow | - |
 | 7.18.9 | S | Configurable levy stack with correct VAT order | done | packages/core/test/tax.test.ts:67; tax.test.ts:66; /settings/charges | One fee field per branch (no several levies at once) |
-| 7.18.10 | S | Budget vs actual; prime cost daily or weekly | partly | /money/budget; web:pages/console/profit/page.tsx (prime line); ledger.test.ts:394 | Budget against actual is tested only for saving; prime cost is tested and daily |
+| 7.18.10 | S | Budget vs actual; prime cost daily or weekly | done | Budget against actual by month and branch, and prime cost by day (ledger.test "budget against actual", till-to-reports.test "gives prime cost by day"; /money/budget, /reports/prime) | Weekly prime cost is the total of a week chosen in the report |
 | 7.18.11 | S | Fixed assets, depreciation, prepaid rent and fees | done | ledger/assets-loans.test.ts, bill-assets.test.ts, apps/api/test/equipment-to-books.test.ts; e2e/ledger.spec.ts | - |
 | 7.18.12 | S | Corporate-tax working papers; period lock | done | ledger.test.ts (lock), ledger/reports.test.ts (9% and relief), month-end.test.ts; /money/month-end | - |
 | 7.18.13 | S | Accountant login at no extra charge | done | built-in `accountant` role; tax.test.ts:207-252; plans are priced by branch, not by user | - |
@@ -389,15 +389,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.20.1 | M | Bilingual tax invoice and receipt, required fields, gapless numbers | partly | web:features/tax/receipt.tsx; tax/invoice.test.ts:77, 88; e2e/tax.spec.ts:10 | Modifier names print in English only |
-| 7.20.2 | M | Retention and export of records for the legal period | partly | append-only tables; /settings/subscription "Download everything"; operator/leaving.test; deploy/nightly.sh | No retention setting or legal hold; deleting after the legal years is not automated |
+| 7.20.1 | M | Bilingual tax invoice and receipt, required fields, gapless numbers | done | web:features/tax/receipt.tsx and the printer both carry modifier names in both languages (apps/api/test/bilingual-papers.test.ts); tax/invoice.test.ts; e2e/tax.spec.ts | An option typed without an Arabic name prints in English |
+| 7.20.2 | M | Retention and export of records for the legal period | done | append-only tables; closing keeps records (operator/leaving.test); legal hold; "Download everything" | Nothing is deleted when the period ends: removing books is left to the owner |
 | 7.20.3 | S | Fridge, freezer, cooking, delivery temperature logs, manual or sensor | done | compliance.test.ts:183, 325; purchasing.test.ts:88; e2e/compliance.spec.ts:27; /safety | Manual only, no sensors |
 | 7.20.4 | S | Opening, closing, cleaning checklists with photo and signature | done | e2e/compliance.spec.ts:52 (signature); people.test.ts:593 (photo); web:features/compliance/check-dialog.tsx | Two separate checklist systems: /safety signs, /team/tasks has no signature |
-| 7.20.5 | S | Batch trace supplier to dish to customer, recall report | partly | api:compliance/application/trace.ts; compliance.test.ts:412, 441; apps/api/test/from-supplier-to-books.test.ts:135; e2e:122 | Dishes are "all sold while the batch was in the house", not by recipe; no guests/customers to contact |
+| 7.20.5 | S | Batch trace supplier to dish to customer, recall report | done | compliance/application/trace.ts by recipe; apps/api/test/recall-to-guests.test.ts | A dish with no recipe stays listed; only guests with a profile are known |
 | 7.20.6 | S | Document vault with renewals | done | packages/uae-rules/src/licences.ts; compliance.test.ts:38, 83, 105; e2e:6; /compliance/licences | - |
 | 7.20.7 | S | Inspection mode | done | application/inspection.ts; compliance.test.ts:509; e2e:77 | - |
 | 7.20.8 | S | Incident log: illness, injury, allergen, complaint | done | compliance.test.ts:487; e2e:104; /compliance/incidents | - |
-| 7.20.9 | S | Alcohol controls: areas, hours, age check, pork and alcohol separation | being built | api:compliance/application/serving.ts; compliance.test.ts:545-590; ordering.test.ts:686 | ID prompt is on claude/ordering-faults; no licensed-area flag on tables; pork separation only warns |
+| 7.20.9 | S | Alcohol controls: areas, hours, age check, pork and alcohol separation | done | Floor: areas marked as licensed; /compliance/alcohol "only in the marked areas" (ordering/licensed-area.test); hours and dry days (compliance.test); ID question (ordering id-check); pork and alcohol store rooms (stock/apart.test); a menu mixing pork with other dishes cannot be published (catalog rules.test); e2e/kept-apart.spec.ts | A bill with no table is taken as served at the bar. Alcohol has a room of its own once one is marked |
 | 7.20.10 | S | Calorie and allergen display | done | catalog/domain/rules.test.ts:42, 68; web:pages/guest/order/item-sheet.tsx; pages/print/menu; e2e/catalog.spec.ts:265 | Calories are typed, not from recipes |
 | 7.20.11 | D | Food-safety submission to municipal platforms | missing | docs/modules/compliance.md "Open" | No official route (as the item expects) |
 
@@ -427,7 +427,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.22.4 | S | Catering: quotation, per head, pick list, hire, progress invoices | done | On claude/segments: catering.test; catering-to-stock.test; quote-send.test; e2e/segments.spec.ts (caterer, client accepts) | Hire supplier has no field on the screen. Email and WhatsApp tried with test senders only |
 | 7.22.5 | S | Hotel/beach: room posting, sunbed map, day passes, inclusions | partly | room charge, package inclusions, sunbed map, day passes, paid online booking (hotel.test; beach-online.test; e2e/segments.spec.ts) | Waits for a hotel's OPERA (OHIP) credentials: only the practice hotel system exists |
 | 7.22.6 | S | Buffet and brunch | done | On claude/segments: per head with children by age or height, beverage tier, time limit (counter.test "charges by age, keeps the time and warns once"; e2e/segments.spec.ts) | - |
-| 7.22.7 | S | Food truck and events: mobile data, battery, cashless, one-day branch | partly | a branch for a day, opened and closed; cards only at a stall (counter.test "opens a branch for a day...", "refuses cash at the till, and only there"; e2e/segments.spec.ts) | Mobile data and battery use wait for a real phone on a mobile network to measure on |
+| 7.22.7 | S | Food truck and events: mobile data, battery, cashless, one-day branch | partly | a branch for a day; cards only at a stall (counter.test); data measured: about 540 KB to open the till and 45 to 60 KB a sale, held under 2 MB and 300 KB by e2e/data-use.spec.ts | Battery use waits for a real phone to measure on |
 | 7.22.8 | S | Canteen: prepaid balance, company billing | done | On claude/segments: console/canteen prepaid and employer-paid plans, monthly bills, money given back, import and export (counter.test; e2e/segments.spec.ts) | - |
 
 ## 7.23 Hardware
@@ -442,7 +442,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | identity/cards.test; e2e/identity "a waiter gets a card"; devices/buzzers.test; e2e/devices "a guest takes a buzzer"; inbox.test "caller ID box" | Built, never tried with a real card reader, card, buzzer transmitter or caller ID box. The transmitter protocol (a number as a line of text) is an assumption |
 | 7.23.7 | S | Device health page, remote assistance | done | web:pages/console/health; upkeep.test "remote help"; operator/support.test (support sees health with the grant); e2e/upkeep "saves a file for support and restarts a screen"; devices test print | Support looks, the venue presses the buttons. No screen sharing or remote control of the computer |
 | 7.23.8 | S | UPS and 4G failover guidance | done | web:pages/print/equipment (EN, AR, printable); docs/research/04-hardware-and-power.md; e2e/setup.spec.ts | Nobody has tried it in a venue |
-| 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | partly | what each device must be able to do, by venue type: web:pages/print/equipment; features/setup/equipment.test.ts | No device tried; no models, suppliers or prices |
+| 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | partly | what to look for by interface and paper width, and what each device must do by venue type: web:pages/print/equipment; features/setup/equipment.test.ts | Not tried by us; no models, suppliers or prices |
 
 ## 7.24 Platform, offline, self-hosting and security
 
@@ -452,7 +452,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.2 | M | No lost/duplicated order on reconnect; visible sync status | being built | sync/chaos.test, two-servers tests; idempotency keys; widgets/server-status | Till can double an order after an allergy question or reload; fix on claude/ordering-faults |
 | 7.24.3 | M | No dependence on one main till | done | Browser tills against one server; payments/till.test "lets one of two tills take the same bill" | The venue server itself is a single point |
 | 7.24.4 | M | Automatic backup, tested restore | done | deploy/nightly.sh (tests each backup, copies it away); deploy/test.sh; deploy/box/install.test; /settings/health | Copy away needs a drive or folder to be set |
-| 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | sealed secrets; TOTP, which the owner can require (test/security/two-step.test); recovery codes and password reset (identity/recovery.test); revoke (identity.test); test/security/accounts.test; https possible | No database or local backup encryption |
+| 7.24.5 | M | Encryption, MFA for managers, device revocation | done | sealed secrets; two-step sign-in the owner can require; recovery codes; device revocation (test/security); backups encrypted on the computer and away from it (deploy/box/install.test, deploy/test.sh); Settings, Health warns about an unencrypted disk; docs/INSTALL.md, Encryption | The database is encrypted only by the disk under it. BitLocker detection never ran on a real Windows |
 | 7.24.6 | M | Card data never stored | done | Hosted gateway pages (api:payments/infrastructure), terminal external; no card columns in migrations | Shown by reading the code only; no test can name it |
 | 7.24.7 | M | Data export at any time, incl. on leaving | done | operator: Settings, Subscription, Your data; leaving.test "hands over the records readable, without passwords, and nobody else’s" and "closes on the day"; zip.test (large groups) | Download tried by the test and the browser journey, never with a real large group |
 | 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh; signed licence: operator/two-servers.test "receives a signed licence when the plan changes", "loads a licence file by hand..."; standalone.test "says so, and goes on selling" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image |
@@ -460,8 +460,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.10 | S | Hybrid; switch cloud/local later | done | e2e/sync.spec (cloud to venue and "Move to the cloud"); apps/api/src/move.test (a venue without a cloud moves into one, with sales, books, files, invoice numbers); docs/INSTALL.md | Moving a venue without a cloud is two server commands and a file, done by whoever runs the servers, not a screen |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | missing | only /api/openapi.json (identity.test); inbound webhooks for payments/phone | No API keys, no outgoing webhooks, no sandbox |
 | 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
-| 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; upkeep/domain/uptime.test and upkeep.test "measures uptime"; operator leaving.test (planned work) | Uptime is measured by the server itself, not from outside, and counts planned work as down. No target is stated: that is the seller's promise to make. Notices are written by hand |
-| 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
+| 7.24.13 | S | Status page, uptime target | done | web:pages/public/status; operator/promises.test "counts announced work apart from down time, and says the target"; upkeep.test | Measured by the server itself, not from outside. Notices are written by hand |
+| 7.24.14 | S | White-label and reseller console | partly | Reseller console: operator/resellers.test; what a reseller owes and its invoice: operator/promises.test "is its share of what it invoices..."; e2e/operator | The product a restaurant sees keeps its own name and logo |
 | 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
 | 7.24.16 | D | Spare till takeover under a minute | done | web:pages/pos/take-over; ordering/take-over.test (unsent items, once only; printers, drawer, terminal); e2e/devices.spec "a spare till carries on from one that broke, in under a minute" (times pairing to cash in the drawer) | Timed by a script (about 3 s), not by a person. A printer cabled to the broken computer is moved by hand; the guest screen is re-pointed by hand |
 
@@ -471,10 +471,10 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | --- | --- | --- | --- | --- | --- |
 | 7.25.1 | M | Set-up wizard by venue type: sample menu, tables, taxes, roles | done | web:pages/console/setup; setup/setup.test.ts, two-servers.test.ts; e2e/setup.spec.ts, opening.spec.ts | |
 | 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | done | web:pages/console/setup-imports; setup.test (each kind, sizes and extras, staff files and pay, undo); e2e/setup.spec.ts | |
-| 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Excel/CSV with columns matched by their usual headings (features/setup/columns.test.ts) | No importer made and tried for a named system: no real export file of any of them was available |
+| 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Loyverse item and Foodics product headings match by themselves (features/setup/columns.test.ts, docs/research/05-importers.md); Excel/CSV with column matching | No public description reachable for Sapaad or Petpooja, or for any customer, stock or supplier file of the four. No real export file tried |
 | 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
 | 7.25.5 | S | In-app training, videos, practice mode | partly | practise mode (7.1.13); short help on every page of the menu in English and Arabic (features/help; e2e/help.spec.ts) | No videos (left out on purpose) |
-| 7.25.6 | S | Support with published response times | partly | Support access the owner opens and can read back (operator/support.test); support contact on the subscription pages | No published response times (a business decision) |
+| 7.25.6 | S | Support with published response times | done | Response times set under Our business and shown on Settings, Subscription: operator/promises.test "are shown to the seller’s customers"; e2e/operator; support access (support.test) | The times are the seller’s to choose; nothing measures whether they are kept |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
 | 7.25.9 | D | Self-service one-day go-live for a cafe | done | sign-up, /setup; e2e/setup "a new café answers the guide, takes the sample menu and goes live" | Not timed with a real owner; nothing hosted |

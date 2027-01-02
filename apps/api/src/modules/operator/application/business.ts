@@ -55,6 +55,9 @@ export async function sellerBusiness(staff: StaffCtx, licenceKey: string): Promi
     supportPhone: row.supportPhone,
     supportEmail: row.supportEmail,
     supportHours: row.supportHours,
+    supportUrgentHours: row.supportUrgentHours,
+    supportNormalHours: row.supportNormalHours,
+    uptimeTargetPercent: rules.uptimeTargetPercent === null ? null : Number(rules.uptimeTargetPercent),
     licenceKey: staff.staff.resellerId ? '' : licenceKey,
   }
 }
@@ -147,6 +150,8 @@ export async function saveSellerBusiness(staff: StaffCtx, input: SellerBusinessI
     supportPhone: input.supportPhone ?? null,
     supportEmail: input.supportEmail ?? null,
     supportHours: input.supportHours ?? null,
+    supportUrgentHours: input.supportUrgentHours ?? null,
+    supportNormalHours: input.supportNormalHours ?? null,
   }
   const { resellerId } = staff.staff
   if (resellerId) {
@@ -155,7 +160,12 @@ export async function saveSellerBusiness(staff: StaffCtx, input: SellerBusinessI
   } else {
     await staff.tx
       .updateTable('operator.business')
-      .set({ trialDays: input.trialDays, pausePercent: input.pausePercent, ...contact })
+      .set({
+        trialDays: input.trialDays,
+        pausePercent: input.pausePercent,
+        uptimeTargetPercent: input.uptimeTargetPercent?.toString() ?? null,
+        ...contact,
+      })
       .execute()
   }
   await staff.log('business_saved')

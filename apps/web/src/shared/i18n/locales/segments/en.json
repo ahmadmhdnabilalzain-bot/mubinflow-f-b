@@ -650,5 +650,11 @@
   "hotel.excluded": "Dishes the package does not cover: {count}",
   "hotel.children": "Children among them",
   "errors.package_covers_nothing": "The package covers nothing on this bill",
-  "errors.package_hours": "The package is not good at this hour"
+  "errors.package_hours": "The package is not good at this hour",
+  "hotel.invoice": "Invoice",
+  "private.title": "Private events",
+  "private.intro": "Parties and functions in your own rooms: inquiry, quotation, deposit and final invoice.",
+  "private.area": "Room or area held",
+  "private.end": "Until",
+  "errors.area_taken": "Another event has this room then"
 }

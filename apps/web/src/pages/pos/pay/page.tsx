@@ -275,7 +275,8 @@ function Take({
   const localName = useLocalName()
   const toast = useToast()
   const errorText = useErrorText('payments')
-  const { can } = useSession()
+  const { can, branch } = useSession()
+  const hasRooms = branch.venueTypes.some((v) => v === 'hotel_outlet' || v === 'beach_club')
   const hotelConnected = useHotelSystemConnected()
   const cashless = useCashless()
   const onError = (e: unknown) => toast('error', errorText(e))
@@ -548,7 +549,7 @@ function Take({
               ) : (
                 <div className="flex flex-wrap items-center gap-3">
                   <p>{t('pay.cash_needs_shift')}</p>
-                  <LinkButton to="/pos/shift" size="lg">
+                  <LinkButton to={`/pos/shift?back=/pos/pay/${view.checkId}`} size="lg">
                     {t('till.open_shift')}
                   </LinkButton>
                 </div>
@@ -577,7 +578,8 @@ function Take({
               </Button>
             )}
             {(['room_charge', 'house_account', 'staff_meal', 'bank_transfer'] as const)
-              .filter((method) => method !== 'room_charge' || !hotelConnected)
+              // A room to charge is only where there are rooms; with the hotel's system the till has its own way.
+              .filter((method) => method !== 'room_charge' || (hasRooms && !hotelConnected))
               .map((method) => (
                 <Button key={method} size="lg" variant="secondary" onClick={() => setAsk({ method })}>
                   {t(`method.${method}`)}

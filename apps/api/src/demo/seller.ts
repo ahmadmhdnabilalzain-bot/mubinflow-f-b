@@ -31,6 +31,9 @@ export async function openConsole(app: App, clock: StoryClock, restaurantId: str
       supportPhone: '+971 4 000 0000',
       supportEmail: 'help@example.com',
       supportHours: '08:00 – 02:00',
+      supportUrgentHours: 2,
+      supportNormalHours: 24,
+      uptimeTargetPercent: 99.5,
     },
   })
   const today = localDate(clock.now())

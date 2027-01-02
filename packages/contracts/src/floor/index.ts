@@ -46,6 +46,7 @@ export const FloorArea = z.object({
   smoking: z.boolean(),
   outdoor: z.boolean(),
   position: z.int(),
+  licensed: z.boolean(),
 })
 export type FloorArea = z.infer<typeof FloorArea>
 
@@ -57,6 +58,8 @@ export const AreaInput = z.object({
   nameAr: OptionalText,
   smoking: z.boolean().default(false),
   outdoor: z.boolean().default(false),
+  /** Covered by the liquor licence. */
+  licensed: z.boolean().default(false),
 })
 export type AreaInput = z.infer<typeof AreaInput>
 
@@ -91,6 +94,8 @@ export type TableInput = z.infer<typeof TableInput>
 export const QrCard = z.object({
   tableId: Id,
   name: z.string(),
+  /** So that a card says "Room 3" or "Sunbed 12", not "Table". */
+  kind: TableKind,
   areaName: z.string(),
   areaNameAr: z.string().nullable(),
   /** The address in the code: <public url>/t/<table code>. */

@@ -7,6 +7,7 @@
 - A page that fails goes to the spare printer. Without one it shows on every work screen within seconds, with print again, another printer, print from this screen, or dealt with.
 - Customer screen at `/display/<till>`: a second window on the till, or a screen paired as "customer screen".
 - Barcode scanner works as a keyboard on the order screen. Weight labels (`/pos/labels`) carry a barcode the till reads back: `21`, five digits of the item's barcode, five digits of grams, check digit.
+- A scale label may carry the price instead: the venue names the first two digits of such labels (Settings, Printers and hardware), and the till works the weight out from the dish's price per kilo.
 - A till opens without a connection and keeps its open order (`public/sw.js`). Only screens it has already opened while connected are there.
 
 ## Installing the bridge

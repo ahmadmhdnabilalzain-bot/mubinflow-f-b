@@ -5,7 +5,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
-import { ingredientIndex } from '../../stock/index.ts'
+import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
 import { listOrders } from './orders.ts'
@@ -40,6 +40,10 @@ export async function receive(
   }
   const asked = [...input.lines.map((l) => l.ingredientId), ...orderLines.values()]
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(asked)])).map((i) => [i.id, i]))
+  await assertStorable(
+    ctx,
+    input.lines.map((l) => l.ingredientId),
+  )
   const day = localDate(ctx.now)
   const lines = input.lines.map((line) => {
     const ingredient = ingredients.get(line.ingredientId)

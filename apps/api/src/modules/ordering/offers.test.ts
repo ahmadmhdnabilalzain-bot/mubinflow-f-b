@@ -1,10 +1,11 @@
 import {
+  catalogApi,
   devicesApi,
   guestOrderingApi as guestApi,
   type OfferSettings,
   orderingApi,
 } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { localDate, newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { shopVisitor } from '../../../test/guest-fixture.ts'
@@ -189,5 +190,73 @@ describe('a code typed into the online shop', () => {
     const gross = order.lines.reduce((s, l) => s + l.grossFils, 0)
     expect(order.totals.totalFils).toBeLessThan(gross * 1.2)
     expect(order.totals.discountFils).toBe(Math.round(gross / 10))
+  })
+})
+
+describe('the one code box of a guest', () => {
+  const promotion = (over: Record<string, unknown>) =>
+    company.owner.call(catalogApi.savePromotion, {
+      params: { id: newId() },
+      body: {
+        name: 'Menu offer',
+        nameAr: null,
+        kind: 'coupon',
+        buyItemIds: [],
+        buyQty: 1,
+        getItemIds: [],
+        getQty: 1,
+        percentOff: 5_000,
+        amountOff: null,
+        code: 'HALFOFF',
+        maxPerOrder: null,
+        maxPerDay: null,
+        maxTotal: null,
+        stackable: false,
+        priority: 0,
+        branchIds: null,
+        channels: [],
+        schedule: null,
+        ...over,
+      },
+    })
+
+  it('takes a coupon of the menu as well as the code from a slip', async () => {
+    await promotion({})
+    const guest = await shopVisitor(t, company.branchId)
+    expect(await guest.call(guestApi.checkOffer, { body: { code: 'halfoff' } })).toMatchObject({
+      percentBp: 5_000,
+      minOrderFils: 0,
+    })
+    const order = await online('halfoff', '0504440011')
+    expect(order.discounts.map((d) => d.reason)).toEqual(['Menu offer'])
+    expect(order.totals.discountFils).toBe(Math.round((order.lines[0]?.unitPriceFils ?? 0) / 2))
+  })
+
+  it('never puts a slip code on top of, or in place of, a better offer', async () => {
+    const { slip } = await takeaway()
+    await promotion({
+      name: 'Second free',
+      kind: 'buy_get',
+      code: null,
+      percentOff: 10_000,
+      buyItemIds: [menu.items.latte],
+      getItemIds: [menu.items.latte],
+    })
+    const guest = await shopVisitor(t, company.branchId)
+    await expect(
+      guest.call(guestApi.send, {
+        body: {
+          lines: [{ ...line(), qty: 2_000 }],
+          offerCode: slip?.code ?? '',
+          fulfilment: { kind: 'pickup', name: 'Noor', phone: '0504440012', at: null },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'offer_not_better' })
+    // The code is still good for an order that has nothing better.
+    await t.as(company, (ctx) =>
+      ctx.tx.updateTable('catalog.promotion').set({ status: 'archived' }).execute(),
+    )
+    const order = await online(slip?.code ?? '', '0504440012')
+    expect(order.discounts.map((d) => d.reason)).toEqual([`Code ${slip?.code}`])
   })
 })

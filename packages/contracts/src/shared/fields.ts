@@ -49,6 +49,8 @@ export const VENUE_TYPES = [
   'hotel_outlet',
   'beach_club',
   'canteen',
+  // A store room of its own, which the outlets draw from. It sells nothing.
+  'store',
 ] as const
 export const VenueType = z.enum(VENUE_TYPES)
 export type VenueType = z.infer<typeof VenueType>

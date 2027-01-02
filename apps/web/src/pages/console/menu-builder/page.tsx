@@ -45,6 +45,11 @@ function Builder({ menu }: { menu: MenuDetail }) {
   const checks = useApi(catalogApi.checkMenu, { params: { id: menu.id }, live: ['catalog'] })
   const onError = { onError: (e: unknown) => toast('error', errorText(e)) }
   const [dialog, setDialog] = useState<'publish' | 'history' | null>(null)
+  const versions = useApi(catalogApi.menuVersions, { params: { id: menu.id } })
+  const publish = useAction(catalogApi.publishMenu, {
+    refreshes: [...refreshes, catalogApi.menuChanges, catalogApi.menuVersions],
+    onDone: () => toast('done', t('menus.published')),
+  })
   const unpublish = useAction(catalogApi.unpublishMenu, { refreshes })
   const reorder = useAction(catalogApi.reorderSections, { refreshes })
   const blocked = checks.data?.some((p) => p.severity === 'error') ?? true
@@ -93,7 +98,16 @@ function Builder({ menu }: { menu: MenuDetail }) {
           )}
           {can('catalog.manage_menu') &&
             (menu.status === 'draft' ? (
-              <Button disabled={blocked} onClick={() => setDialog('publish')}>
+              // The first time there is nothing to compare with, so it is published at once.
+              <Button
+                disabled={blocked || !versions.data}
+                busy={publish.isPending}
+                onClick={() =>
+                  versions.data?.length
+                    ? setDialog('publish')
+                    : publish.mutate({ params: { id: menu.id } }, onError)
+                }
+              >
                 {t('menus.publish')}
               </Button>
             ) : (

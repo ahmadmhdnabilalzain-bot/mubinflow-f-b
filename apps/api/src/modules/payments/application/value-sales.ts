@@ -75,6 +75,7 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
   await bookMoney(ctx, {
     paymentId: input.paymentId,
     purpose: purposeOf(input.kind),
+    pass: input.kind === 'pass',
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
