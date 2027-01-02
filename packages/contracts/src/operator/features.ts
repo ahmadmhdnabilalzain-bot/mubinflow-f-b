@@ -195,6 +195,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/bill/:checkId',
   'print/chargeback/:id',
   'print/credit-note/:id',
+  'print/equipment',
   'print/invoice/:id',
   'print/job/:id',
   'print/menu/:id',

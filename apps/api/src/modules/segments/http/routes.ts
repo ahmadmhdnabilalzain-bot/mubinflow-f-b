@@ -32,6 +32,7 @@ export function segmentsRoutes(register: Implement): void {
   const implement = lookOnlyWhilePractising(register, [bakeryApi.weighAndSell])
   implement(hotelApi.settings, (ctx) => hotel.hotelSettings(ctx))
   implement(hotelApi.saveSettings, (ctx, { body }) => hotel.saveHotelSettings(ctx, body))
+  implement(hotelApi.bookEarlierCharges, (ctx) => hotel.bookEarlierCharges(ctx))
   implement(hotelApi.packages, (ctx) => hotel.listPackages(ctx))
   implement(hotelApi.savePackage, (ctx, { params, body }) => hotel.savePackage(ctx, params.id, body))
   implement(hotelApi.room, (ctx, { params }) => hotel.lookUpRoom(ctx, params.room))

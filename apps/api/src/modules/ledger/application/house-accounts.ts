@@ -257,6 +257,18 @@ export async function chargeHouseAccount(
   await refreshOwed(ctx, account.id)
 }
 
+/** Which of these payments no account carries yet. */
+export async function paymentsOnNoAccount(ctx: Ctx, paymentIds: readonly string[]): Promise<Set<string>> {
+  if (paymentIds.length === 0) return new Set()
+  const rows = await ctx.tx
+    .selectFrom('ledger.charge')
+    .select('paymentId')
+    .where('paymentId', 'in', [...paymentIds])
+    .execute()
+  const carried = new Set(rows.map((r) => r.paymentId))
+  return new Set(paymentIds.filter((id) => !carried.has(id)))
+}
+
 /** The sale's invoice number goes on the charge, for the statement. */
 export async function noteInvoice(
   ctx: Ctx,

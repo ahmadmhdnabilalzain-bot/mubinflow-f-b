@@ -12,7 +12,7 @@ import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
-import { chargeHouseAccount } from '../../ledger/index.ts'
+import { chargeHouseAccount, paymentsOnNoAccount } from '../../ledger/index.ts'
 import { checkForPayment } from '../../ordering/index.ts'
 import { payFromAccount } from '../../payments/index.ts'
 import { packageUse } from '../domain/hotel.ts'
@@ -47,7 +47,65 @@ export async function hotelSettings(ctx: Ctx): Promise<HotelSettings> {
     missing: chosen === 'none' || works ? [] : NEEDED_BY_PROVIDER[chosen],
     testAvailable: testAllowed(ctx),
     accountId: (await stored(ctx)).accountId ?? null,
+    unbookedFils: (await earlierCharges(ctx)).reduce((s, c) => s + c.fils, 0),
   }
+}
+
+/**
+ * What this outlet charged rooms and packages that no account carries, less what was given back of it: a give-back is
+ * taken off the charges of the same bill.
+ */
+async function earlierCharges(ctx: Ctx) {
+  if (!(await stored(ctx)).accountId) return []
+  const rows = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select(['kind', 'checkId', 'paymentId', 'amountFils', 'businessDay', 'packageCode'])
+    .where('branchId', '=', ctx.branch)
+    .orderBy('at')
+    .execute()
+  const open = await paymentsOnNoAccount(
+    ctx,
+    rows.filter((r) => r.kind !== 'reversal').map((r) => r.paymentId),
+  )
+  const bill = (r: { checkId: string; packageCode: string | null }) => `${r.checkId}:${r.packageCode ?? ''}`
+  const back = new Map<string, number>()
+  for (const r of rows) {
+    if (r.kind === 'reversal') back.set(bill(r), (back.get(bill(r)) ?? 0) + r.amountFils)
+  }
+  const out: { paymentId: string; checkId: string; date: string; fils: number }[] = []
+  for (const r of rows) {
+    if (r.kind === 'reversal' || !open.has(r.paymentId)) continue
+    const off = Math.min(r.amountFils, back.get(bill(r)) ?? 0)
+    back.set(bill(r), (back.get(bill(r)) ?? 0) - off)
+    if (r.amountFils > off) {
+      out.push({ paymentId: r.paymentId, checkId: r.checkId, date: r.businessDay, fils: r.amountFils - off })
+    }
+  }
+  return out
+}
+
+/** New entries on the account, dated the day each was charged. The books already hold the money as owed. */
+export async function bookEarlierCharges(ctx: Ctx) {
+  await requireVenue(ctx, HOTEL)
+  await ctx.lock(`segments.hotel_account:${ctx.branch}`)
+  const { accountId } = await stored(ctx)
+  if (!accountId) throw invalid('account_required', 'Choose the account')
+  const charges = await earlierCharges(ctx)
+  for (const c of charges) {
+    const check = await checkForPayment(ctx, c.checkId)
+    await chargeHouseAccount(ctx, {
+      accountId,
+      paymentId: c.paymentId,
+      amountFils: c.fils,
+      number: String(check?.orderNumber ?? ''),
+      date: c.date,
+    })
+  }
+  await ctx.audit('segments.hotel_charges_booked', {
+    details: { accountId, count: charges.length, amountFils: charges.reduce((s, c) => s + c.fils, 0) },
+  })
+  await ctx.live('segments')
+  return { ok: true as const }
 }
 
 export async function saveHotelSettings(
