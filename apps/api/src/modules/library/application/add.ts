@@ -76,6 +76,8 @@ async function chooseIngredients(
       baseUnit: of.unit,
       usableBp: of.usableBp,
       allergens: [...of.allergens],
+      // Recipe marks read this: a dish that uses it is marked as holding pork wherever it is sold.
+      containsPork: of.sources.includes('pork'),
     })
     const made = { id, name, nameAr: of.nameAr, baseUnit: of.unit }
     own.push(made)
