@@ -27,13 +27,14 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - Shows bookings (each with its own page), receipts and points of all branches; changes name and language; signs out here or everywhere.
 - Codes: 10 minutes, 5 tries, used once, 3 an hour to a number, 60 an hour per branch. Where nothing can send a code, the page says the number cannot be proved and shows only what this browser made.
 - A guest says their allergies there with the consent words staff use; tables, shop and the host's briefing read them from the profile (the first part of extra E3).
+- Signed in, `/book` has the allergies ticked and the shop carries them on the order and leaves those dishes off (`POST /my-at/<branch>`). The menu counts what each recipe holds as it is today (`recipeMarks`), so the filter does too.
 - A guest downloads their data and deletes it; deletion is the same erasure staff use (bookings lose the person, invoices stay), refused while a booking is coming or money is left.
 - Taking a number off the guest's profile ends every sign-in proved with it.
 - A booking made with a typed, unproved number already joins that number's profile (reservations does this), so whoever later proves the number sees it.
 
 ## Open
 
-- E3: prefill on the booking page and the shop before a code, and a check against each recipe.
+- E3: warnings before a code (an unproved number shows nothing).
 - Account: birthday, preferences, addresses, passes and gift cards, e-mail sign-in.
 - Gift cards, tickets, waiting list and event requests on the page; opening hours on it, pictures beyond the cover, order of the parts.
 - `booked` is not counted yet: the booking page has to report it.

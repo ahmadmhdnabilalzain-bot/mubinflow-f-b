@@ -53,3 +53,14 @@ const sessionKey = (slug: string) => `mf.guest.session:${slug}`
 export const accountSession = (slug: string): string | null => read<string>(sessionKey(slug))
 export const keepAccountSession = (slug: string, session: string | null): void =>
   write(sessionKey(slug), session)
+
+/** Every sign-in this browser keeps: one per venue company it was used with. */
+export function accountSessions(): string[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((key) => key.startsWith(sessionKey('')))
+      .flatMap((key) => read<string>(key) ?? [])
+  } catch {
+    return []
+  }
+}

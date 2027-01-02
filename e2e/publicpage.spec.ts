@@ -38,6 +38,7 @@ for (const arabic of [false, true]) {
         chat: 'تحدث معنا',
         booked: 'حجزوا',
         yours: 'حجوزاتك',
+        told: /الفول السوداني/,
         peanuts: 'الفول السوداني',
         saveAllergies: 'حفظ حساسياتي',
         download: 'تنزيل بياناتي',
@@ -58,6 +59,7 @@ for (const arabic of [false, true]) {
         chat: 'Chat with us',
         booked: 'Booked',
         yours: 'Your bookings',
+        told: /peanuts/i,
         peanuts: 'Peanuts',
         saveAllergies: 'Save my allergies',
         download: 'Download my data',
@@ -169,6 +171,10 @@ for (const arabic of [false, true]) {
     await guest.getByRole('button', { name: words.saveAllergies }).click()
     await expect(guest.getByRole('status')).toBeVisible()
     await expectGoodPage(guest)
+    // Signed in, the shop already knows the allergy.
+    await guest.goto(`/order/${company.branchId}`)
+    await expect(guest.getByRole('button', { name: words.told })).toBeVisible()
+    await guest.goto(`/me/${name}`)
     const file = guest.waitForEvent('download')
     await guest.getByRole('button', { name: words.download }).click()
     expect((await file).suggestedFilename()).toBe('my-data.json')
