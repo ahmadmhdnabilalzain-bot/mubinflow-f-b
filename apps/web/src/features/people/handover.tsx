@@ -34,7 +34,9 @@ export function HandoverText({ item }: { item: ShiftHandover }) {
         </dl>
       )}
       {item.signatures.length === 0 ? (
-        <Badge tone="warn">{t('handover.unsigned')}</Badge>
+        <div>
+          <Badge tone="warn">{t('handover.unsigned')}</Badge>
+        </div>
       ) : (
         <ul className="grid gap-1 text-sm text-ink-soft">
           {item.signatures.map((s) => (

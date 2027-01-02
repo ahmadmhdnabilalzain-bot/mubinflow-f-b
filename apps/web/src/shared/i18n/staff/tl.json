@@ -2409,5 +2409,11 @@
   "purchasing:prep.none": "Walang i-thaw o gagawin sa araw na ito",
   "ordering:kds.plate": "Tamang plato",
   "ordering:kds.plate_photo": "Larawan {number} ng tapos na plato",
-  "ordering:kds.children": "Unahin ang bata"
+  "ordering:kds.children": "Unahin ang bata",
+  "people:pulse.title": "Kumusta ang shift mo?",
+  "people:pulse.noName": "Walang pangalang itinatago. Kabuuan lang ng linggo ang nakikita ng manager, at kapag lima o higit ang sumagot.",
+  "people:pulse.good": "Maayos",
+  "people:pulse.okay": "Ayos lang",
+  "people:pulse.hard": "Mahirap",
+  "people:pulse.thanks": "Salamat. Naitala ang sagot mo nang walang pangalan."
 }

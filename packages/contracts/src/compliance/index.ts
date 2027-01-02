@@ -1097,6 +1097,16 @@ export const complianceApi = {
     body: ComplianceItemInput,
     response: Ok,
   }),
+  saveRenewalCost: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/compliance/items/:id/renewal-cost',
+    summary: 'What renewing this licence or permit costs',
+    access: Manage,
+    params: IdParams,
+    body: z.object({ costFils: z.int().min(0).max(100_000_000).nullable() }),
+    response: Ok,
+  }),
   addRecord: endpoint({
     method: 'POST',
     path: '/compliance/items/:id/records',

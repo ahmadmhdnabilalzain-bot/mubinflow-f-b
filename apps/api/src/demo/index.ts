@@ -24,7 +24,7 @@ import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { buyingToday } from './supply.ts'
-import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor } from './team.ts'
+import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor, teamLife } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
@@ -86,6 +86,7 @@ export async function seedDemo(
       say,
     )
     await announce(venue, team, door.read)
+    await teamLife(venue, team, today, (person) => door.signedIn(person))
     await takeFromLibrary(venue)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)

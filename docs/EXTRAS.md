@@ -150,7 +150,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | done (claude/x-team): `/team/costs` |
 | E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |
 | E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
-| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | idea |
+| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | done (claude/x-team): on `/my` and `/team/attendance` |
 | E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |
 
 ## Money and decisions
@@ -179,7 +179,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
 | E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
 | E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | done (claude/x-business): `/compliance/walk`, not yet on main |
-| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | idea |
+| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | done (claude/x-team): on `/money/cash-flow` |
 
 ## Nights, beach and events
 
