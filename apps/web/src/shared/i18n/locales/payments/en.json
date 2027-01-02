@@ -341,6 +341,7 @@
   "report.drawer": "Cash drawer",
   "report.float": "Started with",
   "report.cash_sales": "Cash sales",
+  "report.cash_ahead": "Cash for gift cards, passes, deposits and accounts",
   "report.cash_tips": "Cash tips",
   "report.cash_refunds": "Cash given back",
   "report.pay_in": "Paid in",

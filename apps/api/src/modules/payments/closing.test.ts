@@ -161,3 +161,27 @@ describe('what the till itself moves to the safe', () => {
     expect(report.movements.map((m) => [m.kind, m.reason])).toEqual([['float', '']])
   })
 })
+
+describe('cash in the drawer that is no sale', () => {
+  it('is told apart from cash sales on the shift report (open fault 141)', async () => {
+    await openShift()
+    const { due } = await sell()
+    await manager.call(paymentsApi.sellValue, {
+      body: {
+        paymentId: id(),
+        kind: 'pass',
+        amountFils: 15_000,
+        uses: 10,
+        menuItemIds: [menu.items.latte],
+        method: 'cash',
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
+    expect(report.cash).toMatchObject({
+      salesFils: due,
+      aheadFils: 15_000,
+      expectedFils: 20_000 + due + 15_000,
+    })
+  })
+})

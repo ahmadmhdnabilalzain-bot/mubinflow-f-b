@@ -210,7 +210,10 @@ export const MoneyReport = z.object({
   advancesFils: z.int(),
   cash: z.object({
     floatFils: z.int(),
+    /** Cash for bills. */
     salesFils: z.int(),
+    /** Cash that is no sale yet: gift cards, passes, deposits and money paid on an account. */
+    aheadFils: z.int(),
     tipsFils: z.int(),
     refundsFils: z.int(),
     payInFils: z.int(),
