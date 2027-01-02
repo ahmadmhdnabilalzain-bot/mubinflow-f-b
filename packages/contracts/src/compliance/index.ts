@@ -403,7 +403,9 @@ export const Batch = z.object({
   ingredientName: z.string().nullable(),
   ingredientNameAr: z.string().nullable(),
   batchCode: z.string().nullable(),
+  /** In thousandths of the base unit. */
   qty: z.number(),
+  baseUnit: z.enum(['g', 'ml', 'pc']).nullable(),
   receivedOn: IsoDate,
   expiresOn: IsoDate.nullable(),
   temperatureTenthC: z.number().nullable(),

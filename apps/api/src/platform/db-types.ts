@@ -263,6 +263,7 @@ export interface ComplianceBatch {
   rowNode: string | null
   supplierNameAr: string | null
   ingredientNameAr: string | null
+  baseUnit: 'g' | 'ml' | 'pc' | null
 }
 
 export interface ComplianceCheckPlan {

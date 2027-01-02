@@ -25,6 +25,7 @@ export const purchasingEvents = {
         valueFils: z.int().optional(),
         ingredientName: z.string().optional(),
         ingredientNameAr: z.string().nullish(),
+        baseUnit: z.enum(['g', 'ml', 'pc']).optional(),
         /** How it has to be kept, so that the arrival temperature can be judged. */
         storage: z.enum(['chilled', 'frozen', 'hot', 'ambient']).optional(),
       }),

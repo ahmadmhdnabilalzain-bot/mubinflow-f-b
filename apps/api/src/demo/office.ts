@@ -252,7 +252,9 @@ export class Office {
       fridge: () => dice.between(15, 44),
       freezer: () => -dice.between(184, 215),
       hot_holding: () => dice.between(640, 740),
-    }[task.kind as 'fridge' | 'freezer' | 'hot_holding']
+      // The probe in iced water.
+      calibration: () => dice.between(0, 9),
+    }[task.kind as 'fridge' | 'freezer' | 'hot_holding' | 'calibration']
     if (!temperature) return { ...answers, passed: true }
     if (task.kind === 'fridge' && dice.chance(0.02)) {
       return {

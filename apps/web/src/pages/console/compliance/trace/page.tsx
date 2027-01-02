@@ -1,4 +1,5 @@
 import { type Batch, type BatchDetail, complianceApi, RecallActionInput } from '@mubinflow/contracts'
+import { toMilli } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { dubaiToday, useBatchNames, useDegrees, useText } from '@/features/compliance/common'
@@ -222,6 +223,10 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
     const branch = me.branches.find((b) => b.id === id)
     return branch ? localName(branch) : ''
   }
+  const amount = (qty: number) =>
+    batch.baseUnit ? format.qty(qty, batch.baseUnit) : format.number(qty / 1000)
+  // Nobody weighs a delivery in grams.
+  const unit = batch.baseUnit && ({ g: 'kg', ml: 'l', pc: 'pc' } as const)[batch.baseUnit]
   return (
     <div className="grid gap-5">
       <div className="grid gap-1">
@@ -231,7 +236,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <p>{t('trace.amount', { amount: format.number(batch.qty / 1000) })}</p>
+        <p>{t('trace.amount', { amount: amount(batch.qty) })}</p>
         {batch.expiresOn && <p>{t('trace.expires_on', { date: format.date(batch.expiresOn) })}</p>}
       </div>
 
@@ -285,7 +290,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
               <li key={`${a.at}${a.action}`}>
                 {[
                   t(`recall.${a.action}`),
-                  a.qty === null ? '' : format.number(a.qty / 1000),
+                  a.qty === null ? '' : amount(a.qty),
                   a.note,
                   a.byName,
                   format.dateTime(a.at),
@@ -330,7 +335,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
             e.preventDefault()
             add.mutate({
               params: { id: batch.id },
-              body: { action, qty: qty ? Math.round(Number(qty) * 1000) : null, note },
+              body: { action, qty: qty ? toMilli(Number(qty), unit || 'pc') : null, note },
             })
           }}
         >
@@ -348,7 +353,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
             type="number"
             min={0}
             step="0.001"
-            label={t('trace.quantity')}
+            label={unit ? t('trace.quantity_in', { unit: t(`common:unit.${unit}`) }) : t('trace.quantity')}
             value={qty}
             onChange={(e) => setQty(e.target.value)}
           />

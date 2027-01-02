@@ -143,6 +143,7 @@ export async function receive(
         valueFils: l.valueFils,
         ingredientName: l.ingredient.name,
         ingredientNameAr: l.ingredient.nameAr,
+        baseUnit: l.ingredient.baseUnit,
         storage: l.ingredient.storage,
       })),
     })
