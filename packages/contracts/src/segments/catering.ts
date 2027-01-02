@@ -1,6 +1,16 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Emirate, Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
+import {
+  Emirate,
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  Language,
+  Name,
+  Ok,
+  OptionalText,
+} from '../shared/fields.ts'
 
 /** Catering: inquiry, quotation, plan and invoices in parts. */
 
@@ -103,7 +113,7 @@ export const EventInvoice = z.object({
   invoiceNumber: z.string(),
   totalFils: z.int(),
   creditedFils: z.int(),
-  method: z.enum(['cash', 'card', 'bank_transfer']),
+  method: z.enum(['cash', 'card', 'bank_transfer', 'deposit']),
   at: IsoDateTime,
 })
 
@@ -212,12 +222,25 @@ export const ClientQuote = z.object({
   note: z.string().nullable(),
   /** open: can be accepted. replaced: a newer version exists. */
   state: z.enum(['open', 'accepted', 'replaced', 'expired', 'closed']),
+  paidFils: z.int().default(0),
+  /** The rest of the deposit can be paid online. */
+  canPay: z.boolean().default(false),
 })
 export type ClientQuote = z.infer<typeof ClientQuote>
 
 const ClientParams = z.object({ branchId: Id, token: z.string().max(100) })
 
 export const cateringPublicApi = {
+  pay: endpoint({
+    method: 'POST',
+    path: '/public/segments/quote/:branchId/:token/pay',
+    summary: 'The client pays the deposit',
+    access: 'public',
+    limit: { max: 20, minutes: 60 },
+    params: ClientParams,
+    body: z.object({ language: Language }),
+    response: z.object({ payUrl: z.string() }),
+  }),
   quote: endpoint({
     method: 'GET',
     path: '/public/segments/quote/:branchId/:token',

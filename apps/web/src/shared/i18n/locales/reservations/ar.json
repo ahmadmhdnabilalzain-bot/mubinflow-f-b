@@ -584,5 +584,6 @@
   "tonight.blocked": "مدرج في قائمة من لا يُخدم. أبلغ المدير.",
   "tonight.allergy": "حساسية: {names}",
   "tonight.avoids": "يتجنب: {names}",
-  "tonight.complaint": "لم يكن راضياً يوم {day} (التقييم {rating} من 5):"
+  "tonight.complaint": "لم يكن راضياً يوم {day} (التقييم {rating} من 5):",
+  "guest.private": "مجموعة كبيرة أو مناسبة خاصة؟"
 }

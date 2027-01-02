@@ -52,5 +52,6 @@
   "area.people": "Team",
   "area.sync": "Venue servers",
   "area.channels": "Delivery apps",
-  "area.catalog": "Menu"
+  "area.catalog": "Menu",
+  "area.segments": "Events and venue packs"
 }

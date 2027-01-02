@@ -143,6 +143,7 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/segments/catering', 'catering'],
   ['/segments/popups', 'catering'],
   ['/segments/private-events', 'reservations'],
+  ['/public/segments/private-request', 'reservations'],
   ['/segments/groups', 'groups'],
   ['/segments/packing', 'delivery'],
 ]
@@ -294,6 +295,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['host', 'reservations'],
   ['print/queue-code', 'reservations'],
   ['book', 'reservations'],
+  ['events', 'reservations'],
   ['settings/bookings', 'reservations'],
   ['print/queue-code', 'reservations'],
   ['reports/reservations', 'reservations'],
