@@ -4,6 +4,7 @@
 
 **Decisions**
 
+- Cash rounding goes back with the credit note that leaves nothing that cost money: a free dish left on the bill does not keep it.
 - Refunds are credit notes only. Two refunds at once queue on a named lock, and can never exceed the invoice.
 - A wrong buyer is corrected by a credit note plus a new invoice that carries `replacesInvoiceId`. Stock must not be deducted again for it.
 - A company without a TRN is not VAT registered: no VAT on its sales.

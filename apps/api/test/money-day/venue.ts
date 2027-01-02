@@ -1,4 +1,4 @@
-import { guestOrderingApi, guestsApi, ledgerApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import { guestOrderingApi, guestsApi, ledgerApi, type Order, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { seedTables } from '../floor-fixture.ts'
 import type { Client, TestApp, TestCompany } from '../harness.ts'
 import { type SeededMenu, seedMenu } from '../menu-fixture.ts'
@@ -30,6 +30,19 @@ export interface Venue {
   accountId: string
   /** Filled while the day is played, so that a day that fails can still be told. */
   tally: Tally
+  /** More that can happen in the day, each with how often it does. */
+  extra?: (day: DayTools) => [number, () => Promise<void>][]
+}
+
+/** What more moves of a day work with: the same notebook, orders and bills as the day itself. */
+export interface DayTools {
+  record(method: string, amountFils: number, tipFils?: number): void
+  note(text: string): void
+  order(): Promise<Order>
+  tip(): number
+  /** Pays off whatever is still open of a check, as the till does. */
+  settle(checkId: string): Promise<void>
+  invoices: string[]
 }
 
 /** One may sell alcohol and may have a walk-out written against it. */
