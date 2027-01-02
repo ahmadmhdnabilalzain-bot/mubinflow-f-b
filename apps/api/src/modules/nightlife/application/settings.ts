@@ -1,11 +1,45 @@
 import type { NightSettings, NightSettingsView } from '@mubinflow/contracts'
+import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { ensureHouseItems } from '../../catalog/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { testHoldAvailable } from '../infrastructure/card-hold.ts'
 import { minimumAge, readSettings, SETTINGS_KEY, tradingDay } from './shared.ts'
 
+const MADE = 'nightlife.items_made'
+
+/**
+ * The first time somebody who plans nights looks at the settings, the two dishes charges are sold as make
+ * themselves. Only once: an owner who then chooses otherwise is not overruled.
+ */
+async function makeItemsOnce(ctx: Ctx): Promise<void> {
+  if (!ctx.can('nightlife.manage')) return
+  await ctx.lock(MADE)
+  if (await ctx.setting(MADE, z.boolean(), false)) return
+  const settings = await readSettings(ctx)
+  const ids = await ensureHouseItems(
+    ctx,
+    { name: 'Door and table charges', nameAr: 'رسوم الباب والطاولات' },
+    [
+      { sku: 'night-entry', name: 'Entry', nameAr: 'رسم الدخول' },
+      { sku: 'night-shortfall', name: 'Minimum spend top-up', nameAr: 'استكمال الحد الأدنى' },
+    ],
+  )
+  await ctx.saveSetting(
+    SETTINGS_KEY,
+    {
+      ...settings,
+      entryItemId: settings.entryItemId ?? ids['night-entry'] ?? null,
+      shortfallItemId: settings.shortfallItemId ?? ids['night-shortfall'] ?? null,
+    },
+    ctx.branch,
+  )
+  await ctx.saveSetting(MADE, true, ctx.branch)
+}
+
 export async function settingsView(ctx: Ctx): Promise<NightSettingsView> {
+  await makeItemsOnce(ctx)
   const businessDay = await tradingDay(ctx)
   return {
     settings: await readSettings(ctx),

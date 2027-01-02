@@ -1,6 +1,7 @@
 import { catalogApi, complianceApi, floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { seedMenu } from '../../../test/menu-fixture.ts'
 import { eventBody, givePermits, payByCard, seedNightMenu, setUpNights } from '../../../test/night-fixture.ts'
 import { books, giveTrn } from '../../../test/payments-fixture.ts'
 
@@ -612,6 +613,36 @@ describe('cloakroom, lost property and bottles', () => {
       params: { id: bottle?.id as string },
       body: { state: 'discarded' },
     })
+  })
+})
+
+describe('the dishes charges are sold as', () => {
+  it('make themselves once, work at the door, and stay off guests’ menus', async () => {
+    const company = await t.company(CLUB)
+    await seedMenu(t, company)
+    t.clock.set('2027-01-01T08:00:00Z')
+    const waiter = await t.person(company, 'waiter', { branchId: company.branchId })
+    // Somebody who only works the door changes nothing by looking.
+    expect((await waiter.call(nightlifeApi.settings)).settings.entryItemId).toBeNull()
+    const first = (await company.owner.call(nightlifeApi.settings)).settings
+    expect(first.entryItemId).not.toBeNull()
+    expect(first.shortfallItemId).not.toBeNull()
+    const again = (await company.owner.call(nightlifeApi.settings)).settings
+    expect(again.entryItemId).toBe(first.entryItemId)
+
+    const on = async (channel: 'counter' | 'table_qr') =>
+      (await company.owner.call(catalogApi.sellableMenu, { query: { channel } })).items.map((i) => i.id)
+    expect(await on('counter')).toContain(first.entryItemId)
+    expect(await on('table_qr')).not.toContain(first.entryItemId)
+
+    const id = await openNight({ company })
+    const inside = await admit(company, id, { people: 2, wristband: 'H1' })
+    expect(inside.checkId).not.toBeNull()
+    expect((await company.owner.call(nightlifeApi.doorBoard)).unpaid).toMatchObject([{ amountFils: 20_000 }])
+
+    // Choosing otherwise is respected.
+    await company.owner.call(nightlifeApi.saveSettings, { body: { ...first, entryItemId: null } })
+    expect((await company.owner.call(nightlifeApi.settings)).settings.entryItemId).toBeNull()
   })
 })
 

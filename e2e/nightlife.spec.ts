@@ -18,10 +18,13 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
 
   await page.goto('/')
   await openFromMenu(page, 'Settings', 'Night settings')
-  await page.getByLabel('Menu item for cover charges and tickets').selectOption({ label: 'Entry' })
-  await page
-    .getByLabel('Menu item for a minimum spend shortfall')
-    .selectOption({ label: 'Minimum spend top-up' })
+  // The two dishes charges are sold as have made themselves.
+  for (const label of [
+    'Menu item for cover charges and tickets',
+    'Menu item for a minimum spend shortfall',
+  ]) {
+    await expect(page.getByLabel(label).locator('option:checked')).not.toHaveText('Not chosen')
+  }
   await page.getByLabel('Seats your shisha permit allows').fill('8')
   await page.getByLabel('Flavours, one on each line').fill('Mint\nDouble apple')
   await page.getByRole('button', { name: 'Save settings' }).click()
