@@ -5,6 +5,7 @@ import {
   cafeApi,
   canteenApi,
   cateringApi,
+  cateringPublicApi,
   groupsApi,
   hotelApi,
   packingApi,
@@ -23,6 +24,7 @@ import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
 import * as packing from '../application/packing.ts'
 import * as popup from '../application/popup.ts'
+import * as sending from '../application/quote-send.ts'
 
 export function segmentsRoutes(implement: Implement): void {
   implement(hotelApi.settings, (ctx) => hotel.hotelSettings(ctx))
@@ -118,5 +120,15 @@ export function segmentsRoutes(implement: Implement): void {
   )
   implement.public(beachPublicApi.status, (ctx, { params }) =>
     online.onlineStatus(ctx, params.branchId, params.id),
+  )
+  implement(cateringApi.send, async (ctx, { params, body }) => {
+    await sending.sendQuote(ctx, params.id, body)
+    return catering.eventDetail(ctx, params.id)
+  })
+  implement.public(cateringPublicApi.quote, (ctx, { params }) =>
+    sending.clientQuote(ctx, params.branchId, params.token),
+  )
+  implement.public(cateringPublicApi.accept, (ctx, { params, body }) =>
+    sending.clientAccept(ctx, params.branchId, params.token, body),
   )
 }

@@ -32,6 +32,10 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - The hotel system needs a connection. A posting it did not take stays on the room page to send again or type in.
 - A meal plan spent on two servers while apart can go below zero.
 
+## Quotations sent to clients
+
+`Send to client` on a catering event sends a link: by email (the shared sender of `platform/mail`, set up under purchasing's sending settings) or by WhatsApp or SMS (inbox text `quotation`). Only ways that are connected are offered. Email is queued and sent by `segments.send_quotes` on the server that holds the account, so a venue server can queue it. The link holds its own secret. The client can accept only the newest version and only while it is valid; their name is kept on the event and staff get a notice.
+
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.

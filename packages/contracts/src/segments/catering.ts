@@ -125,10 +125,25 @@ export const CateringEvent = z.object({
 })
 export type CateringEvent = z.infer<typeof CateringEvent>
 
+export const QuoteSend = z.object({
+  id: Id,
+  version: z.int(),
+  channel: z.enum(['email', 'whatsapp']),
+  recipient: z.string(),
+  status: z.enum(['queued', 'sent', 'failed']),
+  problem: z.string().nullable(),
+  at: IsoDateTime,
+})
+
 export const CateringDetail = CateringEvent.extend({
   quotes: z.array(Quote),
   plan: z.array(PlanItem),
   invoices: z.array(EventInvoice),
+  sends: z.array(QuoteSend),
+  /** What is connected, so that only ways that work are offered. */
+  canSend: z.object({ email: z.boolean(), whatsapp: z.boolean() }),
+  /** Who accepted on the client's page, when the client did it themselves. */
+  acceptedBy: z.string().nullable(),
 })
 export type CateringDetail = z.infer<typeof CateringDetail>
 
@@ -164,7 +179,65 @@ export const PartPaymentInput = z.object({
   amountFils: z.int().min(1).max(1_000_000_000),
 })
 
+/** What a client sees on their own page. */
+export const ClientQuote = z.object({
+  company: z.string(),
+  branch: z.string(),
+  title: z.string(),
+  clientName: z.string(),
+  day: IsoDate,
+  startTime: z.string().nullable(),
+  place: z.string().nullable(),
+  guests: z.int(),
+  number: z.int(),
+  version: z.int(),
+  lines: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unitFils: z.int() }),
+  ),
+  totalFils: z.int(),
+  depositFils: z.int(),
+  validUntil: IsoDate.nullable(),
+  note: z.string().nullable(),
+  /** open: can be accepted. replaced: a newer version exists. */
+  state: z.enum(['open', 'accepted', 'replaced', 'expired', 'closed']),
+})
+export type ClientQuote = z.infer<typeof ClientQuote>
+
+const ClientParams = z.object({ branchId: Id, token: z.string().max(100) })
+
+export const cateringPublicApi = {
+  quote: endpoint({
+    method: 'GET',
+    path: '/public/segments/quote/:branchId/:token',
+    summary: 'A quotation, for the client it was sent to',
+    access: 'public',
+    limit: { max: 60, minutes: 10 },
+    params: ClientParams,
+    response: ClientQuote,
+  }),
+  accept: endpoint({
+    method: 'POST',
+    path: '/public/segments/quote/:branchId/:token/accept',
+    summary: 'The client accepts the quotation',
+    access: 'public',
+    limit: { max: 20, minutes: 10 },
+    params: ClientParams,
+    body: z.object({ name: Name }),
+    response: ClientQuote,
+  }),
+}
+
 export const cateringApi = {
+  send: endpoint({
+    method: 'POST',
+    path: '/segments/catering/events/:id/send',
+    summary: 'Send the newest quotation to the client with a page where it can be accepted',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ channel: z.enum(['email', 'whatsapp']), language: z.enum(['en', 'ar']) }),
+    response: CateringDetail,
+  }),
   events: endpoint({
     method: 'GET',
     path: '/segments/catering/events',

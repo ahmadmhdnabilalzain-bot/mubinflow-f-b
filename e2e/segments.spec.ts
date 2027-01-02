@@ -1,4 +1,11 @@
-import { hotelApi, identityApi, orderingApi, paymentsApi, type VenueType } from '@mubinflow/contracts'
+import {
+  hotelApi,
+  identityApi,
+  inboxApi,
+  orderingApi,
+  paymentsApi,
+  type VenueType,
+} from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -374,4 +381,53 @@ test('a café takes an order at the counter with the name for the cup', async ({
   await expect(page.getByText('Oat').first()).toBeVisible()
   await page.setViewportSize(PHONE)
   await expectGoodPage(page)
+})
+
+test('a client reads a quotation from their phone and accepts it', async ({ page, browser }) => {
+  const { company } = await venue(page, ['catering'])
+  const { branchId } = company
+  await api(page.request, inboxApi.saveAccount, {
+    params: { branchId },
+    body: { channel: 'whatsapp', provider: 'test', phoneNumberId: branchId.slice(-12), appSecret: 'meta' },
+  })
+  await page.goto('/catering')
+  await button(page, 'New inquiry').first().click()
+  await page.getByLabel('Occasion').fill('Gala')
+  await page.getByLabel('How many people').fill('10')
+  await page.getByLabel('Client', { exact: true }).fill('Maha')
+  await page.getByLabel('Phone').fill('0501234567')
+  await button(page, 'Save').click()
+  await button(page, 'Make quotation').click()
+  await page.getByRole('dialog').getByLabel('Description').fill('Dinner')
+  await page.getByRole('dialog').getByLabel('Price per person').fill('100')
+  await button(page, 'Save quotation').click()
+  await button(page, 'Send to client').click()
+  await button(page, 'Send now').click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  let link = ''
+  await expect(async () => {
+    const { items } = await api(page.request, inboxApi.threads, { query: { show: 'all' }, branchId })
+    const thread = await api(page.request, inboxApi.thread, { params: { id: items[0]?.id ?? '' }, branchId })
+    link = JSON.stringify(thread).match(/\/quote\/[\w-]+\/[\w-]+\.[\w-]{24}/)?.[0] ?? ''
+    expect(link).not.toBe('')
+  }).toPass()
+
+  const phone = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await phone.goto(link)
+  await expect(phone.getByRole('heading', { name: 'Quotation 1, version 1' })).toBeVisible()
+  await expectGoodPage(phone)
+  await phone.screenshot({ path: '.data/shots/quote-client.png', fullPage: true })
+  await phone.getByLabel('Your name').fill('Maha Ali')
+  await phone.getByRole('button', { name: 'Accept this quotation' }).click()
+  await expect(phone.getByText('You accepted this quotation.')).toBeVisible()
+  await useArabic(phone)
+  await phone.reload()
+  await expect(phone.getByRole('button', { name: 'English' })).toBeVisible()
+  await expectGoodPage(phone)
+  await phone.screenshot({ path: '.data/shots/quote-client-ar.png', fullPage: true })
+
+  await expect(page.getByText('Accepted online by Maha Ali.')).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/quote-staff.png', fullPage: true })
 })

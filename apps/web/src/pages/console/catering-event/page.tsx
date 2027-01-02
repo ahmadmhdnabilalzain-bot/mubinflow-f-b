@@ -12,7 +12,7 @@ import { CountField, ItemPicker } from '@/features/segments/common.tsx'
 import { EventForm } from '@/features/segments/event-form.tsx'
 import { STATUS_TONES } from '@/features/segments/status.ts'
 import { useAction, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
@@ -53,6 +53,7 @@ function Event({ event }: { event: CateringDetail }) {
   const [editing, setEditing] = useState(false)
   const [quoting, setQuoting] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [sending, setSending] = useState(false)
   const status = useAction(cateringApi.setStatus, { refreshes: REFRESH })
   const accept = useAction(cateringApi.accept, { refreshes: REFRESH })
   const [expired, setExpired] = useState<number | null>(null)
@@ -140,6 +141,7 @@ function Event({ event }: { event: CateringDetail }) {
               ))}
             </ul>
           )}
+          {event.quotes.length > 0 && <Sent event={event} onSend={() => setSending(true)} />}
         </Card>
 
         {(accepted || event.invoices.length > 0) && (
@@ -223,6 +225,7 @@ function Event({ event }: { event: CateringDetail }) {
       {editing && (
         <EventForm start={event} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       )}
+      {sending && <SendForm event={event} onClose={() => setSending(false)} />}
       {quoting && <QuoteForm event={event} onClose={() => setQuoting(false)} />}
       {paying && accepted && (
         <PayForm
@@ -233,6 +236,86 @@ function Event({ event }: { event: CateringDetail }) {
         />
       )}
     </>
+  )
+}
+
+/** What was sent to the client, and the way to send the newest version. */
+function Sent({ event, onSend }: { event: CateringDetail; onSend: () => void }) {
+  const t = useT('segments')
+  const format = useFormat()
+  const open = event.status === 'quoted' || event.status === 'accepted'
+  const ready = event.canSend.email || event.canSend.whatsapp
+  return (
+    <div className="mt-4 grid gap-2 border-t border-line pt-3">
+      {event.acceptedBy && <p role="status">{t('catering.accepted_by', { name: event.acceptedBy })}</p>}
+      {event.sends.length > 0 && (
+        <ul className="grid gap-1 text-sm">
+          {event.sends.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-2">
+              <span>
+                {t('catering.version', { version: s.version })} · <bdi>{s.recipient}</bdi> ·{' '}
+                {format.dateTime(s.at)}
+              </span>
+              <Badge tone={s.status === 'failed' ? 'danger' : s.status === 'sent' ? 'good' : 'neutral'}>
+                {t(`catering.send_status.${s.status}`)}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open &&
+        (ready ? (
+          <Button variant="secondary" className="justify-self-start" onClick={onSend}>
+            {t('catering.send')}
+          </Button>
+        ) : (
+          <p className="text-sm text-ink-soft">{t('catering.send_setup')}</p>
+        ))}
+    </div>
+  )
+}
+
+function SendForm({ event, onClose }: { event: CateringDetail; onClose: () => void }) {
+  const t = useT('segments')
+  const { lang } = useI18n()
+  const onError = useToastError()
+  const ways = (['email', 'whatsapp'] as const).filter((w) => event.canSend[w])
+  const [channel, setChannel] = useState<'email' | 'whatsapp'>(
+    event.email && event.canSend.email ? 'email' : (ways[0] ?? 'email'),
+  )
+  const [language, setLanguage] = useState<'en' | 'ar'>(lang)
+  const send = useAction(cateringApi.send, { refreshes: REFRESH, onDone: onClose })
+  const to = channel === 'email' ? event.email : event.phone
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    send.mutate({ params: { id: event.id }, body: { channel, language } }, { onError })
+  }
+  return (
+    <Dialog open onClose={onClose} title={t('catering.send')} description={t('catering.send_hint')}>
+      <form onSubmit={submit} className="grid gap-3">
+        <SelectField
+          label={t('catering.send_by')}
+          value={channel}
+          onChange={(e) => setChannel(e.target.value as 'email')}
+          options={ways.map((w) => ({ value: w, label: t(`catering.way.${w}`) }))}
+        />
+        <SelectField
+          label={t('catering.send_language')}
+          value={language}
+          onChange={(e) => setLanguage(e.target.value as 'en')}
+          options={[
+            { value: 'en', label: 'English' },
+            { value: 'ar', label: 'العربية' },
+          ]}
+        />
+        <p>
+          {to ? <bdi dir="ltr">{to}</bdi> : t(`errors.client_no_${channel === 'email' ? 'email' : 'phone'}`)}
+        </p>
+        <Button type="submit" busy={send.isPending} disabled={!to}>
+          {t('catering.send_now')}
+        </Button>
+      </form>
+    </Dialog>
   )
 }
 

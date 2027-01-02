@@ -26,6 +26,7 @@ import {
   quoteTotal,
   standing,
 } from '../domain/catering.ts'
+import { canSend, markAccepted, sendsOf } from './quote-send.ts'
 import { CATERING, requireVenue, tradingDay } from './venue.ts'
 
 type EventRow = Selectable<DB['segments.event']>
@@ -66,6 +67,7 @@ async function views(ctx: Ctx, rows: readonly EventRow[]): Promise<CateringEvent
       goodsTakenAt: _g,
       goodsLineIds: _l,
       otherCostFils: _o,
+      acceptedBy: _a,
       ...e
     } = row
     const own = quotes.filter((q) => q.eventId === e.id)
@@ -140,6 +142,9 @@ export async function eventDetail(ctx: Ctx, id: string): Promise<CateringDetail>
     quotes: quotes.map(quoteView),
     plan: plan as CateringDetail['plan'],
     invoices: invoices as CateringDetail['invoices'],
+    sends: await sendsOf(ctx, id),
+    canSend: await canSend(ctx),
+    acceptedBy: row.acceptedBy,
   }
 }
 
@@ -268,17 +273,12 @@ export async function acceptQuote(
   if (quote.validUntil && quote.validUntil < (await tradingDay(ctx)) && !input.confirmExpired) {
     throw conflict('quote_expired', 'This quotation is no longer valid', { validUntil: quote.validUntil })
   }
-  await ctx.tx
-    .updateTable('segments.event')
-    .set({ status: 'accepted', acceptedVersion: input.version, guests: quote.guests })
-    .where('id', '=', eventId)
-    .execute()
-  await ctx.audit('segments.quote_accepted', {
-    entity: 'catering_event',
-    entityId: eventId,
-    details: { version: input.version, confirmExpired: input.confirmExpired },
-  })
-  await ctx.live('segments', { id: eventId })
+  await markAccepted(
+    ctx,
+    eventId,
+    { version: input.version, guests: quote.guests },
+    { confirmExpired: input.confirmExpired },
+  )
   return eventDetail(ctx, eventId)
 }
 

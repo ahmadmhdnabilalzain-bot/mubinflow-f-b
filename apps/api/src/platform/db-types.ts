@@ -4455,6 +4455,7 @@ export interface SegmentsEvent {
   goodsTakenAt: string | null
   goodsLineIds: Generated<string[]>
   otherCostFils: Generated<number>
+  acceptedBy: string | null
 }
 
 export interface SegmentsEventInvoice {
@@ -4617,6 +4618,27 @@ export interface SegmentsQuote {
   note: string | null
   createdAt: string
   createdBy: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsQuoteSend {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  version: number
+  channel: 'email' | 'whatsapp'
+  recipient: string
+  language: 'en' | 'ar'
+  linkKey: string
+  status: Generated<'queued' | 'sent' | 'failed'>
+  problem: string | null
+  messageId: string | null
+  at: string
+  sentBy: string
+  createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -5606,6 +5628,7 @@ export interface DB {
   'segments.package': SegmentsPackage
   'segments.popup': SegmentsPopup
   'segments.quote': SegmentsQuote
+  'segments.quoteSend': SegmentsQuoteSend
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking
