@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
-import type { PageRoute } from '@/shared/lib/route'
+import { fitsVenue, type PageRoute } from '@/shared/lib/route'
 import { EmptyState, LinkButton, Loading } from '@/shared/ui'
 import { ConsoleLayout } from './layouts/console-layout.tsx'
 import { PosLayout } from './layouts/pos-layout.tsx'
@@ -22,6 +22,13 @@ function Allowed({
 }) {
   const t = useT('common')
   return useSession().can(permission) ? children : <EmptyState title={t('errors.forbidden')} />
+}
+
+/** A pack's page says so in a branch it is not made for. */
+function ForVenue({ route, children }: { route: PageRoute; children: ReactNode }) {
+  const t = useT('common')
+  const { branch, me } = useSession()
+  return fitsVenue(route, branch, me.branches.length) ? children : <EmptyState title={t('errors.pack_off')} />
 }
 
 /** On a venue's own server, a page about the whole company sends people to the cloud. */
@@ -45,7 +52,8 @@ function toRoute(route: PageRoute): RouteObject {
       <Page />
     </Suspense>
   )
-  const page = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
+  const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
+  const page = route.venues || route.group ? <ForVenue route={route}>{whole}</ForVenue> : whole
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed permission={route.permission}>{page}</Allowed> : page,

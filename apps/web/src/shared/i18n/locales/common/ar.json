@@ -65,6 +65,7 @@
   "errors.already_exists": "هذا موجود بالفعل.",
   "errors.network": "لا يوجد اتصال بالخادم.",
   "errors.too_many_requests": "طلبات كثيرة جداً. انتظر قليلاً.",
+  "errors.pack_off": "هذه الصفحة لنوع آخر من المنشآت.",
   "errors.bad_request": "لم يتم فهم الطلب.",
   "errors.branch_required": "اختر الفرع أولاً.",
   "errors.venue_offline": "الفرع غير متصل الآن. لم يتغير شيء.",

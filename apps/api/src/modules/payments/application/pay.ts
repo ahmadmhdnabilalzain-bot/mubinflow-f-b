@@ -107,6 +107,14 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
 
 type Input = TakePayment & { tipFils: number }
 
+type MethodGuard = (ctx: Ctx, method: Input['method']) => Promise<void>
+const methodGuards: MethodGuard[] = []
+
+/** Lets another module close one of the till's ways of paying, when it offers its own in its place. */
+export const guardTillMethod = (guard: MethodGuard) => {
+  methodGuards.push(guard)
+}
+
 /** Where the money of a gift card, store credit or deposit comes from, taking it there. */
 async function takeFromValue(ctx: Ctx, input: Input): Promise<string | null> {
   const whole = input.amountFils + input.tipFils
@@ -175,6 +183,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
       invoiceId: check.invoiceId,
     }
   }
+  for (const guard of methodGuards) await guard(ctx, input.method)
   const check = await takable(ctx, checkId, input.amountFils)
   const cash = input.method === 'cash'
   const shift = cash ? await requireShift(ctx) : await myShift(ctx)

@@ -27,6 +27,7 @@ export {
   usedInRecipes,
 } from './application/ingredients.ts'
 export { allergensOf, costOf, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
+export { recordUsage } from './application/usage.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',

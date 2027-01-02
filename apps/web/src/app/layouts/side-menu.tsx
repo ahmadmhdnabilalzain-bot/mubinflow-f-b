@@ -22,7 +22,7 @@ import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
-import { NAV_GROUPS, type NavGroup, type PageRoute } from '@/shared/lib/route'
+import { fitsVenue, NAV_GROUPS, type NavGroup, type PageRoute } from '@/shared/lib/route'
 import { IconButton } from '@/shared/ui'
 import { NotificationBell } from '@/widgets/notifications'
 import { pageRoutes } from '../routes.tsx'
@@ -48,13 +48,14 @@ const inMenu = (route: PageRoute): route is MenuPage => route.nav !== undefined
 /** The pages a person may open. One group is unfolded at a time, so the list stays short. */
 function Pages() {
   const t = useT('common')
-  const { can } = useSession()
+  const { can, branch, me } = useSession()
   const { pathname } = useLocation()
   const [search, setSearch] = useState('')
   const atVenue = useVenueLink() !== null
   const visible = pageRoutes
     .filter(inMenu)
     .filter((r) => (!r.permission || can(r.permission)) && !(atVenue && r.only === 'cloud'))
+    .filter((r) => fitsVenue(r, branch, me.branches.length))
   const isAt = (r: MenuPage) => pathname === `/${r.path}` || pathname.startsWith(`/${r.path}/`)
   const here = visible.filter(isAt).sort((a, b) => b.path.length - a.path.length)[0]?.nav.group ?? null
   // What somebody unfolded stays so until they are on a page of another group.
