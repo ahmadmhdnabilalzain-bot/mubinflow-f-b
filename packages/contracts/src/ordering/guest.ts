@@ -211,6 +211,13 @@ export const GuestItem = z.object({
 export type GuestItem = z.infer<typeof GuestItem>
 
 export const GuestMenu = z.object({
+  /** Approved names and descriptions in further languages, by language and then by the id of what they name. */
+  translations: z
+    .record(
+      z.string(),
+      z.record(z.string(), z.object({ name: z.string(), description: z.string().nullable() })),
+    )
+    .optional(),
   sections: z.array(
     z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), itemIds: z.array(Id) }),
   ),

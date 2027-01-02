@@ -299,5 +299,6 @@
   "substitute_contains": "Made with a substitute today. It also contains: {list}",
   "card.points": "Points",
   "kiosk.lower": "♿ Bring it lower",
-  "kiosk.raise": "♿ Use the whole screen"
+  "kiosk.raise": "♿ Use the whole screen",
+  "menu_language": "Menu language"
 }

@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { FileUp, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { SupplierLinkPanel } from '@/features/purchasing/supplier-link'
 import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -133,6 +134,7 @@ function SupplierPanel({ supplier, onClose }: { supplier: Supplier | null; onClo
   const t = useT('purchasing')
   const name = useLocalName()
   const [tab, setTab] = useState('details')
+  const { can } = useSession()
   const details = <SupplierForm supplier={supplier} onSaved={onClose} />
   return (
     <Dialog open onClose={onClose} kind="panel" title={supplier ? name(supplier) : t('suppliers.add')}>
@@ -143,6 +145,15 @@ function SupplierPanel({ supplier, onClose }: { supplier: Supplier | null; onClo
           tabs={[
             { key: 'details', label: t('suppliers.details'), content: details },
             { key: 'prices', label: t('suppliers.prices'), content: <Prices supplierId={supplier.id} /> },
+            ...(can('purchasing.suppliers')
+              ? [
+                  {
+                    key: 'link',
+                    label: t('link.tab'),
+                    content: <SupplierLinkPanel supplierId={supplier.id} />,
+                  },
+                ]
+              : []),
           ]}
         />
       ) : (

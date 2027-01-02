@@ -16,6 +16,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
 import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
+import { tellFloor } from './guest-news.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
 import { release } from './orders.ts'
@@ -315,7 +316,12 @@ async function settle(ctx: Ctx, order: OrderRow, state: OrderState): Promise<boo
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.tx
     .updateTable('ordering.guestOrder')
-    .set({ status: 'closed', closedAt: ctx.now.toISOString() })
+    .set({
+      status: 'closed',
+      closedAt: ctx.now.toISOString(),
+      // The bill settles whatever a guest ordered, unless the paying is what sent it to the kitchen.
+      ...(order.payBy ? {} : { guestSeenAt: ctx.now.toISOString() }),
+    })
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
@@ -375,6 +381,8 @@ export async function closeCheck(
     await ctx.tx.updateTable('ordering.guestOrder').set({ payBy: null }).where('id', '=', order.id).execute()
   }
   if (!order.payBy || !owing) await sendLines(ctx, order, drafts, { paid: true })
+  // A guest who paid first hands nothing to anybody: without a ring only the kitchen would know.
+  if (order.payBy && !owing && drafts.length > 0) await tellFloor(ctx, order.id)
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
   if (order.practice) return closePractice(ctx, order, check, extra.roundingFils)
 

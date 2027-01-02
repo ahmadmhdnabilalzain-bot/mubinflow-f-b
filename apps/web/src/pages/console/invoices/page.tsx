@@ -52,6 +52,17 @@ export default function InvoicesPage() {
     { header: t('invoices.date'), value: (i: InvoiceSummary) => i.businessDay, kind: 'date' as const },
     { header: t('invoices.buyer'), value: (i: InvoiceSummary) => i.buyerName },
     { header: t('invoices.net'), value: (i: InvoiceSummary) => i.netFils, kind: 'money' as const },
+    {
+      header: t('invoices.service'),
+      value: (i: InvoiceSummary) => i.serviceChargeFils,
+      kind: 'money' as const,
+    },
+    {
+      header: t('invoices.fee'),
+      value: (i: InvoiceSummary) => i.municipalityFeeFils,
+      kind: 'money' as const,
+    },
+    { header: t('invoices.rounding'), value: (i: InvoiceSummary) => i.roundingFils, kind: 'money' as const },
     { header: t('invoices.vat'), value: (i: InvoiceSummary) => i.vatFils, kind: 'money' as const },
     { header: t('invoices.total'), value: (i: InvoiceSummary) => i.totalFils, kind: 'money' as const },
     { header: t('invoices.refunded'), value: (i: InvoiceSummary) => i.creditedFils, kind: 'money' as const },

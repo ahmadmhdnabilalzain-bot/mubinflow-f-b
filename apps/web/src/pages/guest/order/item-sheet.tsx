@@ -188,7 +188,7 @@ export function ItemSheet({
           </figure>
         )}
         {description && <p>{description}</p>}
-        {item.substituteAllergens.length > 0 && (
+        {(item.substituteAllergens?.length ?? 0) > 0 && (
           <p role="note" className="rounded-card border border-line p-3 font-semibold text-warn">
             {x.t('substitute_contains', {
               list: item.substituteAllergens.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),

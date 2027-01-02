@@ -830,5 +830,7 @@
   "tables.guest_news": "جديد من الضيف",
   "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}",
   "guests.zone_extra": "دقائق إضافية",
-  "desk.switches": "طلب الضيوف"
+  "desk.switches": "طلب الضيوف",
+  "guest.add": "ضيف",
+  "guest.card_unknown": "لا يوجد ضيف بهذه البطاقة"
 }

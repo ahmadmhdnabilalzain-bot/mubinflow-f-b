@@ -261,7 +261,14 @@ export const PayView = z.object({
   loyalty: z
     .object({
       points: z.int(),
-      rewards: z.array(z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() })),
+      rewards: z.array(
+        z.object({
+          rewardId: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          amountFils: z.int().nullable(),
+        }),
+      ),
       applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),

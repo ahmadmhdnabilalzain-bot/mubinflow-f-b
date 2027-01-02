@@ -129,7 +129,12 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
             points: loyalty.points,
             rewards: loyalty.rewards
               .filter((r) => r.available)
-              .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
+              .map((r) => ({
+                rewardId: r.rewardId,
+                name: r.name,
+                nameAr: r.nameAr,
+                amountFils: r.amountFils,
+              })),
             applied: await appliedReward(ctx, checkId),
           },
     invoiceId: check.invoiceId,

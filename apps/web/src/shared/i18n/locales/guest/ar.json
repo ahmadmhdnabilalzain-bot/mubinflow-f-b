@@ -299,5 +299,6 @@
   "substitute_contains": "تُحضَّر اليوم بمكوّن بديل، وتحتوي أيضًا على: {list}",
   "card.points": "النقاط",
   "kiosk.lower": "♿ أنزلوا الشاشة",
-  "kiosk.raise": "♿ استخدموا الشاشة كاملة"
+  "kiosk.raise": "♿ استخدموا الشاشة كاملة",
+  "menu_language": "لغة القائمة"
 }
