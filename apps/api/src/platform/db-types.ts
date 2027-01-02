@@ -6006,6 +6006,21 @@ export interface SegmentsSupplyItem {
   unitQty: number | null
 }
 
+export interface SetupConnectionCheck {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  ok: boolean
+  problem: string | null
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SetupImportChange {
   id: string
   companyId: string
@@ -7186,6 +7201,7 @@ export interface DB {
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking
   'segments.supplyItem': SegmentsSupplyItem
+  'setup.connectionCheck': SetupConnectionCheck
   'setup.importChange': SetupImportChange
   'setup.importRun': SetupImportRun
   'setup.mark': SetupMark

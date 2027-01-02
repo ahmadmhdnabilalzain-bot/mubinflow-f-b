@@ -62,6 +62,13 @@ export async function saveMailAccount(ctx: Ctx, input: MailAccountInput): Promis
   await ctx.saveSetting(READY_KEY, { ready, practice }, null)
 }
 
+/** Takes the account out. Nothing is sent afterwards until another is typed in. */
+export async function removeMailAccount(ctx: Ctx): Promise<void> {
+  await ctx.lock('mail.account')
+  await ctx.tx.deleteFrom('platform.mailAccount').where('companyId', '=', ctx.companyId).execute()
+  await ctx.saveSetting(READY_KEY, { ready: false, practice: false }, null)
+}
+
 /** Whether email can leave this company. True on a venue server too, which only queues. */
 export async function mailReady(ctx: Ctx): Promise<boolean> {
   const { ready, practice } = await ctx.setting(READY_KEY, Ready, { ready: false, practice: false })

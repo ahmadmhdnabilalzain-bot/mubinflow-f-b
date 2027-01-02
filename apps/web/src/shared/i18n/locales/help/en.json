@@ -256,5 +256,7 @@
   "pos/recipes.body": "How each dish is made and how it should look, for the cooks. Costs are never shown here. An approved recipe is locked until somebody unlocks it.",
   "pos/recipes.first": "Choose a dish.",
   "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
-  "private-events.first": "Add your next inquiry."
+  "private-events.first": "Add your next inquiry.",
+  "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
+  "settings/connections.first": "Open the first one that needs attention."
 }

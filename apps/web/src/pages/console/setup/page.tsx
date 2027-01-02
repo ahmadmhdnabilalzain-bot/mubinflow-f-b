@@ -30,6 +30,7 @@ const LINKS: Partial<Record<StepKey, { to: string; label: string }[]>> = {
     { to: '/purchasing/suppliers', label: 'stock.suppliers' },
   ],
   tables: [{ to: '/settings/guest-ordering', label: 'codes.settings' }],
+  connections: [{ to: '/settings/connections', label: 'connections.open' }],
   practice: [
     { to: '/pos/practice', label: 'practice.open' },
     { to: '/pos/counter', label: 'practice.counter' },
