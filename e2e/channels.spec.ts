@@ -1,4 +1,4 @@
-import { channelsApi, identityApi } from '@mubinflow/contracts'
+import { channelsApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -154,6 +154,10 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
   await card.getByLabel('Driver').selectOption({ label: 'Bilal' })
   await card.getByRole('button', { name: 'I have left' }).click()
   await expect(card).toContainText('On the way')
+  // The button turns into the main one: look at it once its colour has arrived.
+  await card
+    .getByRole('button', { name: 'Delivered' })
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   await expectGoodPage(page)
 
   const board = await api(page.request, channelsApi.deliveries, { branchId: owner.branchId })
@@ -166,6 +170,11 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
 
   await card.getByRole('button', { name: 'Delivered' }).click()
   await expect(card).toContainText('Cash to hand in')
+  // The cash goes into the shift of whoever counts it in.
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 0 },
+    branchId: owner.branchId,
+  })
   await page.getByRole('tab', { name: 'Drivers and papers' }).click()
   await page.getByRole('button', { name: /Take the cash/ }).click()
   await dialog.getByLabel('Counted').fill('45')
