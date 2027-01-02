@@ -19,7 +19,14 @@ export async function buyingToday(venue: DemoVenue, today: string): Promise<void
   })
   await owner.call(purchasingApi.saveReader, { body: { provider: 'test' } })
   const suppliers = await owner.call(purchasingApi.suppliers)
-  const supplier = suppliers[0]
+  // Somebody with a price list, so that there is something to order.
+  let supplier: (typeof suppliers)[number] | undefined
+  for (const each of suppliers) {
+    if ((await owner.call(purchasingApi.prices, { params: { id: each.id } })).length > 0) {
+      supplier = each
+      break
+    }
+  }
   if (!supplier) return
   const { nameAr, trn, licenceNo, licenceExpiresOn, termsDays, deliveryDays, leadDays, phone } = supplier
   await owner.call(purchasingApi.saveSupplier, {
