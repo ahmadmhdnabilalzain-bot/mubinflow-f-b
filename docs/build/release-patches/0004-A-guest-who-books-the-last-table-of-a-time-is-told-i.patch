@@ -1,0 +1,31 @@
+From 3ba19ad8e041565e612091f70b2d2ef19bf4911e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 16:59:56 +0000
+Subject: [PATCH 4/7] A guest who books the last table of a time is told it is
+ theirs
+
+The list of times reloaded without the one just booked, which reset the booking
+before its answer arrived: the form came back as if nothing had happened.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpy9n2X3nh4yycEvz4M
+---
+ apps/web/src/pages/guest/book/page.tsx | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/apps/web/src/pages/guest/book/page.tsx b/apps/web/src/pages/guest/book/page.tsx
+index aecb4ab6..743d93fc 100644
+--- a/apps/web/src/pages/guest/book/page.tsx
++++ b/apps/web/src/pages/guest/book/page.tsx
+@@ -179,6 +179,8 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
+         partySize={party}
+         value={time}
+         onChange={(next) => {
++          // The time just booked leaves the list: our own booking, not a change of mind. Reset now, its answer is lost.
++          if (!next && book.isPending) return
+           if (next !== time) changed()
+           setTime(next)
+         }}
+-- 
+2.43.0
+
