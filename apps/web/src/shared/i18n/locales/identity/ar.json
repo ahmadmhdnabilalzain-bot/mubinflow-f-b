@@ -240,5 +240,18 @@
   "companies.from": "ابتداءً من",
   "companies.from_hint": "الفواتير الصادرة تبقى كما هي.",
   "companies.move": "نقل الفرع",
-  "companies.planned": "ينتقل إلى {name} بتاريخ {date}."
+  "companies.planned": "ينتقل إلى {name} بتاريخ {date}.",
+  "device.or_card": "اختر اسمك، أو استخدم بطاقتك أو سوارك.",
+  "device.read_card": "قراءة بطاقة بهذا الجهاز",
+  "device.hold_card": "قرّب البطاقة من ظهر الجهاز",
+  "device.nfc_refused": "لم يسمح هذا الجهاز بقراءة البطاقات.",
+  "cards.title": "البطاقة أو السوار",
+  "cards.intro": "لتسجيل الدخول على جهاز البيع دون رمز. موافقة المدير تتطلب الرمز دائماً.",
+  "cards.new": "مرّر البطاقة على القارئ الآن",
+  "cards.label": "بطاقة {number}",
+  "cards.remove": "إزالة {name}",
+  "errors.unknown_card": "هذه البطاقة غير معروفة هنا.",
+  "errors.card_taken": "هذه البطاقة مسندة إلى شخص آخر.",
+  "audit.card_added": "سلّم بطاقة دخول",
+  "audit.card_removed": "سحب بطاقة دخول"
 }

@@ -12,7 +12,7 @@ import { attempt, clearFailures, forgive } from './guard.ts'
 
 const PAIRING_MINUTES = 15
 const DEVICE_YEARS = 5
-const PIN_SESSION_HOURS = 16
+export const PIN_SESSION_HOURS = 16
 const APPROVAL_SECONDS = 120
 
 export async function listDevices(ctx: Ctx) {
@@ -103,7 +103,10 @@ export async function pairDevice(ctx: PublicCtx, code: string) {
 }
 
 /** People with a PIN who may work in this device's branch. */
-export async function deviceStaff(ctx: Ctx) {
+export const deviceStaff = (ctx: Ctx) => staffAt(ctx, { withPin: true })
+
+/** People who may sign in on this device. */
+export async function staffAt(ctx: Ctx, only: { withPin?: boolean } = {}) {
   const branchId = ctx.actor.homeBranchId
   // A bridge or a guest display is not a place to sign in: its token must not open a list of people to guess at.
   const device = await ctx.tx
@@ -115,7 +118,7 @@ export async function deviceStaff(ctx: Ctx) {
   return ctx.tx
     .selectFrom('identity.appUser as u')
     .select(['u.id', 'u.name', 'u.nameAr'])
-    .where('u.pinHash', 'is not', null)
+    .$if(only.withPin === true, (q) => q.where('u.pinHash', 'is not', null))
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
     .where((eb) =>

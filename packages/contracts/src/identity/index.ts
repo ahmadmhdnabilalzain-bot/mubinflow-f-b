@@ -188,6 +188,11 @@ export type UserInput = z.infer<typeof UserInput>
 export const Role = z.object({ id: Id, name: z.string(), permissions: z.array(z.string()) })
 export const RoleInput = z.object({ name: Name, permissions: z.array(PermissionKey) })
 
+/** What a reader types, or the serial number a card answers with. */
+export const CardCode = z.string().trim().min(4).max(64)
+export const SignInCard = z.object({ id: Id, label: z.string(), addedAt: IsoDateTime })
+export type SignInCard = z.infer<typeof SignInCard>
+
 export const DeviceKind = z.enum(['till', 'waiter', 'kitchen', 'customer_display', 'door', 'bridge'])
 export const Device = z.object({
   id: Id,
@@ -412,6 +417,15 @@ export const identityApi = {
     body: z.object({ userId: Id, pin: Pin }),
     response: SignedIn,
   }),
+  cardLogin: endpoint({
+    method: 'POST',
+    path: '/identity/device/card',
+    summary: 'Sign in on a paired device with a card or wristband',
+    access: 'device',
+    secret: true,
+    body: z.object({ code: CardCode }),
+    response: SignedIn,
+  }),
   approve: endpoint({
     method: 'POST',
     path: '/identity/approvals',
@@ -523,6 +537,32 @@ export const identityApi = {
     params: IdParams,
     body: UserInput,
     response: User,
+  }),
+  listCards: endpoint({
+    method: 'GET',
+    path: '/identity/users/:id/cards',
+    summary: 'The cards and wristbands of a person',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: z.array(SignInCard),
+  }),
+  addCard: endpoint({
+    method: 'POST',
+    path: '/identity/users/:id/cards',
+    summary: 'Give a person a card or wristband to sign in with',
+    access: 'identity.manage_users',
+    secret: true,
+    params: IdParams,
+    body: z.object({ code: CardCode, label: Name }),
+    response: SignInCard,
+  }),
+  removeCard: endpoint({
+    method: 'DELETE',
+    path: '/identity/cards/:id',
+    summary: 'Take a card or wristband away',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: Ok,
   }),
   resetTwoStep: endpoint({
     method: 'POST',

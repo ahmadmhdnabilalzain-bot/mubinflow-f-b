@@ -315,6 +315,8 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   ],
   'the use case checks the branch of the person or record': [
     'POST /identity/users',
+    'POST /identity/users/:id/cards',
+    'DELETE /identity/cards/:id',
     'PUT /identity/users/:id',
     'PUT /identity/roles/:id',
     'PUT /inbox/accounts/:branchId',
