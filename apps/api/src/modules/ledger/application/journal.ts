@@ -166,8 +166,15 @@ export async function postDraft(
   )
 }
 
-/** Posts the opposite of an entry. An entry can be reversed once. */
-export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<string> {
+/** Held while a statement line is matched and while an entry is reversed, so that one sees the other. */
+export const MATCHING = 'ledger.matching'
+
+/**
+ * Posts the opposite of an entry. An entry can be reversed once. One that a line of the bank statement is matched to
+ * is reversed only when that is meant: the match is opened.
+ */
+export async function reverse(ctx: Ctx, entryId: string, date: string, unmatch = false): Promise<string> {
+  await ctx.lock(MATCHING)
   const entry = await ctx.tx
     .selectFrom('ledger.entry')
     .selectAll()
@@ -180,6 +187,19 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
     .where('entryId', '=', entryId)
     .orderBy('position')
     .execute()
+  const matched = await bankMatched(ctx, [entryId])
+  if (matched.length > 0) {
+    if (!unmatch) throw conflict('entry_matched', 'This is matched to the bank statement')
+    const bankLines = matched.map((m) => m.bankLineId)
+    await ctx.tx
+      .updateTable('ledger.bankLine')
+      .set({ matchedLineId: null })
+      .where('id', 'in', bankLines)
+      .execute()
+    for (const bankLineId of bankLines) {
+      await ctx.audit('ledger.bank_unmatched', { entity: 'bank_line', entityId: bankLineId })
+    }
+  }
   const id = await writeEntry(
     ctx,
     {
@@ -207,6 +227,17 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
   if (!id) throw conflict('already_reversed', 'This entry was already reversed')
   await ctx.audit('ledger.entry_reversed', { entity: 'entry', entityId: entryId })
   return id
+}
+
+/** The statement lines matched to any of these entries. */
+export async function bankMatched(ctx: Ctx, entryIds: readonly string[]) {
+  if (entryIds.length === 0) return []
+  return ctx.tx
+    .selectFrom('ledger.bankLine as b')
+    .innerJoin('ledger.line as l', 'l.id', 'b.matchedLineId')
+    .select(['b.id as bankLineId', 'l.entryId'])
+    .where('l.entryId', 'in', [...entryIds])
+    .execute()
 }
 
 export async function postManual(
@@ -276,6 +307,7 @@ export async function journal(
   const reversed = ids.length
     ? await ctx.tx.selectFrom('ledger.entry').select('reversesId').where('reversesId', 'in', ids).execute()
     : []
+  const matched = new Set((await bankMatched(ctx, ids)).map((m) => m.entryId))
   return {
     items: page.map((e) => ({
       id: e.id,
@@ -287,6 +319,7 @@ export async function journal(
       sourceType: e.sourceType,
       reversesId: e.reversesId,
       reversed: reversed.some((r) => r.reversesId === e.id),
+      bankMatched: matched.has(e.id),
       lines: lines.filter((l) => l.entryId === e.id).map(({ entryId: _, ...l }) => l),
     })),
     nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
