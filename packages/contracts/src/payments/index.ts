@@ -1045,6 +1045,7 @@ export const paymentsApi = {
     summary: 'Say what the card terminal showed',
     access: 'payments.take',
     scope: 'branch',
+    approval: true,
     params: IdParams,
     body: z.object({ result: z.enum(['approved', 'declined', 'unsure']), detail: Note.nullish() }),
     response: AttemptResult,
