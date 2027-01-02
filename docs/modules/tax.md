@@ -33,6 +33,8 @@ VAT 201: boxes 1a-1g, 3-14 are filled. Box 2 (tourist refunds) is not filled, an
 
 ## E-invoices against PINT AE
 
+`pnpm check:einvoice` (also in CI) writes ten documents with our code and runs them through the rules below; the rule and Saxon files are fetched from Maven Central by pinned checksum, so it needs Java and the first run needs the network.
+
 Checked on 2 January 2027. Ten documents (plain, service charge with fee, fee outside VAT, cash rounding, transfer, credit note, goods, buyer without TRN, unregistered seller, zero rated) were written with `domain/ubl.ts` and run through the OpenPeppol schematron 1.0.5 rules (release 2026.11, both rule files, taken from Maven Central): no failures. A broken copy did fail, so the rules were running. The UBL XSD was **not** run, and the official example files could not be reached (docs.peppol.eu is blocked): no comparison with them.
 The field list used for paths and cardinality is an unofficial transcription (PINT AE 1.0.4, Ministry field list 1.0). Version 1.1 of the Ministry's list is unchecked.
 

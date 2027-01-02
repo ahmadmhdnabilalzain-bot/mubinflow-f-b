@@ -70,7 +70,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | MoF, all | Ask "personal or company" and take the buyer's details | 2027 | [PINT][PINT] | `W/features/ordering/company-form.tsx`; `e2e/tax.spec.ts` | Kept |
 | MoF, all | Readiness check at setup | 2027 | [MD 244][MD244] | `einvoicing.ts`, page E-invoicing | Kept |
 | MoF, all | Penalties; tell the provider of changed details | day after gazette | [CD 173][CD173] | Nothing shown, no reminder | Not software |
-| OpenPeppol | PINT AE 1.0.5 fields and rules | 2026-11-17 | [PINT][PINT] | `A/tax/domain/einvoice.ts`, `ubl.ts`; `A/tax/einvoice.test.ts`. No automatic schematron test. No other transaction type than normal, AED only, credit reasons A and C only, one HS or service code for everything, exempt lines held back (list in `docs/modules/tax.md`) | Partly |
+| OpenPeppol | PINT AE 1.0.5 fields and rules | 2026-11-17 | [PINT][PINT] | `A/tax/domain/einvoice.ts`, `ubl.ts`; `A/tax/einvoice.test.ts`. The OpenPeppol schematron 1.0.5 runs in CI over ten kinds of document (`pnpm check:einvoice`, `scripts/einvoice-rules.ts`). No other transaction type than normal, AED only, credit reasons A and C only, one HS or service code for everything, exempt lines held back (list in `docs/modules/tax.md`) | Partly |
 
 ## Fees and service charge
 
