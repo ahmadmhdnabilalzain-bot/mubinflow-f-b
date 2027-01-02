@@ -329,5 +329,6 @@
   "audit.do_not_call_added": "أضاف أرقاماً إلى قائمة عدم الاتصال",
   "audit.do_not_call_removed": "أزال رقماً من قائمة عدم الاتصال",
   "audit.message_retried": "أعاد إرسال رسالة لم تصل",
-  "kind.receipt": "الإيصال"
+  "kind.receipt": "الإيصال",
+  "kind.payment_link": "رابط الدفع"
 }

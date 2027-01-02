@@ -22,7 +22,11 @@ export { cancelOrder, openOrder, requestBill, setTables } from './application/or
 export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
-export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'
+export {
+  type GuestLinkMessage,
+  type GuestLinkSender,
+  setGuestLinkSender,
+} from './infrastructure/receipts.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',

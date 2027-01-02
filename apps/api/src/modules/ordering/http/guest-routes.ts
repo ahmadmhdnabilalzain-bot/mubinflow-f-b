@@ -1,5 +1,6 @@
-import { guestOrderingApi as api } from '@mubinflow/contracts'
+import { guestOrderingApi as api, phoneOrderApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
@@ -17,6 +18,7 @@ import {
   saveGuestSettings,
 } from '../application/guest/staff.ts'
 import { guestState } from '../application/guest/state.ts'
+import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
 
 export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
@@ -44,6 +46,13 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.saveShop, (ctx, { body }) => saveShop(ctx, body))
   implement(api.pauseShop, (ctx, { body }) => pauseShop(ctx, body.paused))
   implement(api.slowShop, (ctx, { body }) => slowShop(ctx, body.busy))
+  implement.public(phoneOrderApi.bill, (ctx, { params }) => billByLink(ctx, params.token))
+  implement.public(phoneOrderApi.openBill, (ctx, { params }) => openBill(ctx, params.token))
+  implement(phoneOrderApi.payBill, (ctx, { body }) => payOpenedBill(ctx, body))
+  implement(phoneOrderApi.checkPayment, (ctx, { body }) => checkOpenedBillPayment(ctx, body.paymentId))
+  implement(phoneOrderApi.facts, (ctx, { params }) => phoneFacts(ctx, params.id))
+  implement(phoneOrderApi.save, (ctx, { params, body }) => savePhoneOrder(ctx, params.id, body))
+  implement(phoneOrderApi.sendPayLink, (ctx, { params, body }) => sendPayLink(ctx, params.id, body))
   implement(api.desk, desk)
   implement(api.answerCall, (ctx, { params }) => answerCall(ctx, params.id))
 }

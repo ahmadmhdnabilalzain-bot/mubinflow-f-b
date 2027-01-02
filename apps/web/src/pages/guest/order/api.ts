@@ -1,5 +1,11 @@
 // Types only: the shared contract checks these calls without shipping its schemas to the guest's phone.
-import type { guestOrderingApi as Api, BodyInput, Endpoint, ResponseOf } from '@mubinflow/contracts'
+import type {
+  guestOrderingApi as Api,
+  BodyInput,
+  Endpoint,
+  phoneOrderApi as Phone,
+  ResponseOf,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 
 export class Refused extends Error {
@@ -61,6 +67,13 @@ export const api = {
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
+  openBill: (token: string) =>
+    post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),
+  payOpenedBill: (body: BodyInput<typeof Phone.payBill>) =>
+    post<ResponseOf<typeof Phone.payBill>>('/guest/bill-pay', body),
+  checkBillPayment: (paymentId: string) =>
+    post<ResponseOf<typeof Phone.checkPayment>>('/guest/bill-check', { paymentId }),
   rate: (body: In<'rate'>) => post<Out<'rate'>>('/guest/rating', body),
   rateReceipt: (token: string, body: In<'rateReceipt'>) =>
     post<Out<'rateReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/rating`, body),

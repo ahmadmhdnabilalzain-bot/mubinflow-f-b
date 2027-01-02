@@ -136,7 +136,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       },
     })
     // Guests get their own small app (apps/web/guest.html), everybody else the main one.
-    const guestPages = /^\/(t|order|receipt)\/|^\/kiosk(\?|$)/
+    const guestPages = /^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/
     http.setNotFoundHandler((request, reply) =>
       request.method === 'GET'
         ? reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')

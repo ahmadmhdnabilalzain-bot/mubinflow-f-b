@@ -86,7 +86,8 @@ async function checkRoom(
     .selectFrom('ordering.guestOrder')
     .select(['dueAt', 'openedAt'])
     .where('branchId', '=', ctx.branch)
-    .where('channel', '=', 'web')
+    // Phone orders fill the same kitchen.
+    .where('channel', 'in', ['web', 'phone', 'own_delivery'])
     .where('status', '!=', 'cancelled')
     .where('businessDay', '>=', new Date(ctx.now.getTime() - 8 * 86_400_000).toISOString().slice(0, 10))
     .execute()
@@ -151,7 +152,12 @@ async function readShopOrder(ctx: Ctx, fulfilment: Send['fulfilment']): Promise<
   }
 }
 
-async function addFee(ctx: Ctx, orderId: string, fee: NonNullable<ShopOrder['fee']>): Promise<void> {
+export async function addFee(
+  ctx: Ctx,
+  orderId: string,
+  fee: NonNullable<ShopOrder['fee']>,
+  by = 'Guest',
+): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   const { count } = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -182,7 +188,7 @@ async function addFee(ctx: Ctx, orderId: string, fee: NonNullable<ShopOrder['fee
       chargeable: false,
       // Never in the kitchen, so it is on the bill without being sent.
       state: 'sent',
-      addedBy: 'Guest',
+      addedBy: by,
     })
     .execute()
   await ensureRestCheck(ctx, orderId)

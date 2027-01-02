@@ -1,54 +1,23 @@
-import { timingSafeEqual } from 'node:crypto'
 import type { BodyOf, GuestReceipt, guestOrderingApi } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
-import { z } from 'zod'
-import { SYSTEM_ACTOR } from '../../../../platform/actor.ts'
 import type { Ctx } from '../../../../platform/context.ts'
-import { conflict, invalid, notFound } from '../../../../platform/errors.ts'
-import { type PublicCtx, runAs } from '../../../../platform/http.ts'
+import { conflict, invalid } from '../../../../platform/errors.ts'
+import type { PublicCtx } from '../../../../platform/http.ts'
 import { receiptDocument } from '../../../tax/index.ts'
 import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
-import { guestReceiptSender } from '../../infrastructure/receipts.ts'
+import { guestLinkSender } from '../../infrastructure/receipts.ts'
 import { guestBrand, lookOf } from './brand.ts'
+import { linkToken, withLink } from './links.ts'
 import { type Answer, notRatedYet, recordRating, visitOver } from './rating.ts'
 
-// The link stays under a hundred characters, which is what an address segment may have.
-const pack = (id: string) => Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url')
-const unpack = (part: string) => {
-  const hex = Buffer.from(part, 'base64url').toString('hex')
-  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
-}
+export const receiptToken = (ctx: Ctx, invoiceId: string): Promise<string> =>
+  linkToken(ctx, 'receipt', invoiceId)
 
-const macOf = async (ctx: Ctx, invoiceId: string) => {
-  const hash = await ctx.keyedHash(`ordering.receipt:${ctx.branch}:${invoiceId}`)
-  return Buffer.from(hash.slice(0, 32), 'hex').toString('base64url')
-}
-
-/** The secret part of a receipt's link. Only somebody who was given it can read the receipt. */
-export async function receiptToken(ctx: Ctx, invoiceId: string): Promise<string> {
-  return [pack(ctx.companyId), pack(ctx.branch), pack(invoiceId), await macOf(ctx, invoiceId)].join('.')
-}
-
-/** Runs work where a receipt's link points, once the link has proved itself. */
-async function withReceipt<T>(
+const withReceipt = <T>(
   ctx: PublicCtx,
   token: string,
   work: (inside: Ctx, invoiceId: string) => Promise<T>,
-): Promise<T> {
-  const parts = token.split('.')
-  const [companyId = '', branchId = '', invoiceId = ''] = parts.slice(0, 3).map(unpack)
-  const mac = parts[3] ?? ''
-  if (parts.length !== 4 || ![companyId, branchId, invoiceId].every((id) => z.uuid().safeParse(id).success)) {
-    throw notFound('Receipt')
-  }
-  return runAs(ctx.services, { companyId, branchId, actor: SYSTEM_ACTOR }, async (inside) => {
-    // A made-up company has no key: then there is no receipt either.
-    const expected = Buffer.from(await macOf(inside, invoiceId).catch(() => ''))
-    const given = Buffer.from(mac)
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw notFound('Receipt')
-    return work(inside, invoiceId)
-  })
-}
+) => withLink(ctx, 'receipt', token, work)
 
 export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestReceipt> {
   return withReceipt(ctx, token, async (inside, invoiceId) => {
@@ -57,7 +26,7 @@ export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestRecei
     return {
       ...document,
       brand: lookOf(brand),
-      canSend: (await guestReceiptSender(inside)) !== null,
+      canSend: (await guestLinkSender(inside, 'receipt')) !== null,
       canRate: (await hadTheirFood(inside, invoiceId)) && (await notRatedYet(inside, invoiceId)),
     }
   })
@@ -70,7 +39,7 @@ export function sendReceiptByLink(
   input: BodyOf<typeof guestOrderingApi.sendReceipt>,
 ): Promise<{ ok: true }> {
   return withReceipt(ctx, token, async (inside, invoiceId) => {
-    const send = await guestReceiptSender(inside)
+    const send = await guestLinkSender(inside, 'receipt')
     if (!send) throw conflict('messages_unavailable', 'We cannot send messages. Please tell our staff')
     const number = normalisePhone(input.phone)
     if (!number) throw invalid('phone_invalid', 'This is not a phone number')
@@ -103,6 +72,7 @@ export function sendReceiptByLink(
       })
       .execute()
     await send(inside, {
+      kind: 'receipt',
       phone: number,
       link: `${inside.services.guestUrl()}/receipt/${token}`,
       language: input.language,

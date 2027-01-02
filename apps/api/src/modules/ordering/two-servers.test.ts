@@ -5,11 +5,13 @@ import {
   guestsApi,
   identityApi,
   orderingApi,
+  phoneOrderApi,
 } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { phoneAt } from '../../../test/guest-fixture.ts'
+import { openBill, phoneAt } from '../../../test/guest-fixture.ts'
 import { Client, type TestApp } from '../../../test/harness.ts'
+import { useTestGateway } from '../../../test/payments-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { applyPayment, placeGuestOrder } from './index.ts'
 
@@ -132,6 +134,33 @@ describe('an evening at a venue without internet', () => {
       sql<{ n: number }>`select count(*)::int as n from platform.sync_waiting`.execute(tx),
     )
     expect(waiting.rows[0]?.n).toBe(0)
+  }, 60_000)
+})
+
+describe('an order taken on the phone at a venue', () => {
+  it('is paid from the link through the cloud, onto the venue’s bill', async () => {
+    const { company, menu } = servers
+    await useTestGateway(company)
+    await servers.settled()
+    const order = await till.call(orderingApi.openOrder, { body: { channel: 'phone', phone: '0501112222' } })
+    const latte = { ...line(menu.items.latte), options: [{ optionId: menu.options['Full fat'] ?? '' }] }
+    await till.call(orderingApi.addLines, { params: { id: order.id }, body: { lines: [latte], send: true } })
+    await servers.settled()
+    const token = await servers.cloud.as(company, async (ctx) => {
+      const { linkToken } = await import('./application/guest/links.ts')
+      return linkToken(ctx, 'bill', order.id)
+    })
+    // The caller is on mobile data: the link opens on the cloud.
+    await until('the cloud to know the bill', async () => {
+      const bill = await servers.cloud.anonymous().call(phoneOrderApi.bill, { params: { token } })
+      return bill.openFils > 0
+    })
+    const caller = await openBill(servers.cloud, token)
+    const started = await caller.call(phoneOrderApi.payBill, { body: { tipFils: 0, language: 'en' } })
+    expect(started.payUrl).toContain('/')
+    expect(
+      (await caller.call(phoneOrderApi.checkPayment, { body: { paymentId: started.paymentId } })).state,
+    ).toBe('waiting')
   }, 60_000)
 })
 

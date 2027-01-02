@@ -243,5 +243,10 @@
   "usual.some_missing": "Some of it is not available today.",
   "shop.busy": "Our kitchen is busy. Please allow about {count} minutes.",
   "error.slot_full": "We are full at that time. The next free time is {at}; tap again to take it.",
-  "status.unpaid": "Waiting for payment"
+  "status.unpaid": "Waiting for payment",
+  "bill.page": "Your bill",
+  "bill.paid_all": "This order is paid. Thank you.",
+  "bill.cancelled": "This order was cancelled. Please call us if you already paid.",
+  "bill.held": "We start cooking once it is paid. Please pay by {time}.",
+  "bill.number": "Order {number}"
 }

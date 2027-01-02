@@ -2,6 +2,9 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { type PastLine, type PastVisit, usualOf } from '../../domain/usual.ts'
 import { optionsOf, partsOf } from '../state.ts'
 
+/** Channels where one person orders for themselves. */
+const ALONE = new Set(['web', 'takeaway', 'phone', 'own_delivery'])
+
 /** How far back "usual" looks. */
 const VISITS = 10
 
@@ -41,7 +44,7 @@ export async function guestTaste(ctx: Ctx, guestId: string) {
 
   const visits: PastVisit[] = orders.flatMap((order) => {
     const own = new Set(phones.filter((p) => p.orderId === order.id).flatMap((p) => p.lineIds))
-    const alone = order.channel === 'web' || order.channel === 'takeaway' || order.covers === 1
+    const alone = ALONE.has(order.channel) || order.covers === 1
     const visit: PastLine[] = lines
       .filter((l) => l.orderId === order.id && (own.size > 0 ? own.has(l.id) : alone))
       .map((l) => ({

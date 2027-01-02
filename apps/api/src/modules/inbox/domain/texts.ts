@@ -40,6 +40,10 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: 'Your receipt from {venue}: {link}',
     bodyAr: 'إيصالكم من {venue}: {link}',
   },
+  payment_link: {
+    bodyEn: '{venue}: your order {number} is {amount}. Pay here: {link}',
+    bodyAr: '{venue}: مبلغ طلبكم رقم {number} هو {amount}. للدفع: {link}',
+  },
   missed_call: {
     bodyEn: 'Hello, this is {venue}. Sorry we missed your call. How can we help?',
     bodyAr: 'مرحباً، معكم {venue}. نعتذر لأننا لم نتمكن من الرد على مكالمتكم. كيف نخدمكم؟',
@@ -64,6 +68,7 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   table_ready: 'table_ready',
   order_ready: 'order_ready',
   receipt: 'receipt',
+  payment_link: 'payment_link',
   missed_call: 'missed_call',
   sign_in_code: '',
   campaign: '',
@@ -78,6 +83,7 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   table_ready: ['name', 'venue'],
   order_ready: ['name', 'venue'],
   receipt: ['venue', 'link'],
+  payment_link: ['venue', 'number', 'amount', 'link'],
   missed_call: ['venue'],
   sign_in_code: ['code', 'venue'],
   campaign: ['text'],
