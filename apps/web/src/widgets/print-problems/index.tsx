@@ -14,8 +14,16 @@ export function PrintProblems() {
   return useSession().can('devices.print') ? <Strip /> : null
 }
 
-const what = (job: PrintJob) =>
-  job.state === 'failed' ? 'problem.failed' : job.state === 'unsure' ? 'problem.unsure' : 'problem.waiting'
+const what = (job: PrintJob) => {
+  if (job.kind === 'page') return 'problem.page'
+  return job.state === 'failed'
+    ? 'problem.failed'
+    : job.state === 'unsure'
+      ? 'problem.unsure'
+      : 'problem.waiting'
+}
+/** A drawer kick and a buzzer call are not paper: nothing to show or to send to a printer. */
+const isPaper = (job: PrintJob) => job.kind !== 'drawer' && job.kind !== 'page'
 
 function Strip() {
   const t = useT('devices')
@@ -88,10 +96,14 @@ function Problem({ job }: { job: PrintJob }) {
             busy={retry.isPending}
             onClick={() => retry.mutate({ params: { id: job.id }, body: {} }, { onError })}
           >
-            {job.state === 'unsure' ? t('problem.copy') : t('problem.again')}
+            {job.kind === 'page'
+              ? t('problem.ring_again')
+              : job.state === 'unsure'
+                ? t('problem.copy')
+                : t('problem.again')}
           </Button>
         )}
-        {job.kind !== 'drawer' && others.length > 0 && (
+        {isPaper(job) && others.length > 0 && (
           <select
             aria-label={t('problem.elsewhere')}
             className="min-h-14 rounded-control border border-line bg-surface px-3"
@@ -108,7 +120,7 @@ function Problem({ job }: { job: PrintJob }) {
             ))}
           </select>
         )}
-        {job.kind !== 'drawer' && (
+        {isPaper(job) && (
           <Button size="lg" variant="secondary" onClick={() => navigate(`/print/job/${job.id}`)}>
             {t('job.print_here')}
           </Button>

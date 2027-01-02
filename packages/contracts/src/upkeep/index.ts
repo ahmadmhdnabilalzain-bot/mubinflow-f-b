@@ -65,7 +65,52 @@ export const Health = z.object({
 })
 export type Health = z.infer<typeof Health>
 
+/** What a server says about itself to whoever helps, with nothing that names a person. */
+export const SupportBundle = z.object({
+  madeAt: IsoDateTime,
+  server: z.object({ kind: z.enum(['cloud', 'venue']), databaseSteps: z.int(), node: z.string() }),
+  checks: z.array(HealthCheck),
+  runs: z.array(StatusLine.omit({ id: true })),
+  errors: z.array(
+    z.object({
+      at: IsoDateTime,
+      method: z.string(),
+      route: z.string(),
+      name: z.string(),
+      code: z.string().nullable(),
+    }),
+  ),
+  events: z.array(z.object({ handler: z.string(), status: z.string(), count: z.int() })),
+  /** What other modules add, such as the printers' states. */
+  sections: z.record(z.string(), z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))),
+})
+export type SupportBundle = z.infer<typeof SupportBundle>
+
+/** How much of the last 30 days this server was running, as it saw itself. */
+export const Uptime = z.object({
+  percent: z.number().min(0).max(100).nullable(),
+  since: IsoDateTime.nullable(),
+  downMinutes: z.int().min(0),
+})
+export type Uptime = z.infer<typeof Uptime>
+
 export const upkeepApi = {
+  uptime: endpoint({
+    method: 'GET',
+    path: '/upkeep/uptime',
+    summary: 'How much of the last 30 days the service was running',
+    access: 'public',
+    limit: { max: 120, minutes: 5 },
+    response: Uptime,
+  }),
+  supportBundle: endpoint({
+    method: 'GET',
+    path: '/upkeep/support-bundle',
+    summary: 'A file for support: how the server is doing, without personal data',
+    access: 'upkeep.view',
+    wholeCompany: true,
+    response: SupportBundle,
+  }),
   health: endpoint({
     method: 'GET',
     path: '/upkeep/health',

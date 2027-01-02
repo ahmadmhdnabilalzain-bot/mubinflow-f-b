@@ -1,6 +1,6 @@
+import { addHealthCheck } from '../../platform/health-checks.ts'
 import type { AppModule } from '../../platform/module.ts'
 import { venueLink } from '../sync/index.ts'
-import { addHealthCheck } from '../upkeep/index.ts'
 import { watchCouriers } from './application/couriers.ts'
 import { checkDocuments } from './application/drivers.ts'
 import { deliveryHealth } from './application/health.ts'

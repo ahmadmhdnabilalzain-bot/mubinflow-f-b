@@ -6,7 +6,9 @@ const root = path.resolve(import.meta.dirname, '../..')
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8')
 
 /** The pages of the side menu, which are the ones that show help. */
-const pages = globSync('pages/{console,pos}/*/route.ts', { cwd: root }).flatMap((file) => {
+// Stock and purchasing keep their pages one folder deeper.
+const folders = ['pages/{console,pos}/*/route.ts', 'pages/console/{stock,purchasing}/*/route.ts']
+const pages = globSync(folders, { cwd: root }).flatMap((file) => {
   const route = read(file)
   const address = /path: '([^']*)'/.exec(route)?.[1]
   return route.includes('nav:') && address !== undefined ? [address || 'home'] : []

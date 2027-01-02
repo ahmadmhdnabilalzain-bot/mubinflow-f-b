@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { SessionProvider, useSession } from '@/entities/session'
+import { useRestart } from '@/features/identity/use-restart.ts'
 import { Heartbeat } from '@/features/insights/heartbeat'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { AccountBanner } from '@/widgets/account-banner'
@@ -22,8 +23,10 @@ export function PosLayout() {
 
 function Screen() {
   const has = useHasFeature()
+  const { me } = useSession()
+  useRestart(me.device?.id)
   // The company insists on two-step sign-in: set it up first. A PIN session is never asked.
-  if (useSession().me.twoStep === 'required') return <Navigate to="/account" replace />
+  if (me.twoStep === 'required') return <Navigate to="/account" replace />
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <ConnectionBanner />

@@ -1,5 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import {
+  ArrowLeftRight,
   Ban,
   Banknote,
   ChefHat,
@@ -126,6 +127,16 @@ export function PosHeader({
             className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
           >
             <GraduationCap className="size-5" aria-hidden />
+          </Link>
+        )}
+        {can('ordering.take_orders') && (me.device?.kind === 'till' || me.device?.kind === 'waiter') && (
+          <Link
+            to="/pos/take-over"
+            aria-label={t('takeOver.title')}
+            title={t('takeOver.title')}
+            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+          >
+            <ArrowLeftRight className="size-5" aria-hidden />
           </Link>
         )}
         {!me.device && (

@@ -12,7 +12,7 @@ import { attempt, clearFailures, forgive } from './guard.ts'
 
 const PAIRING_MINUTES = 15
 const DEVICE_YEARS = 5
-const PIN_SESSION_HOURS = 16
+export const PIN_SESSION_HOURS = 16
 const APPROVAL_SECONDS = 120
 
 export async function listDevices(ctx: Ctx) {
@@ -69,6 +69,21 @@ export async function revokeDevice(ctx: Ctx, id: string) {
   return { ok: true as const }
 }
 
+/** For a screen that froze or shows something old. What was typed and not sent stays on it. */
+export async function restartScreen(ctx: Ctx, id: string) {
+  const device = await ctx.tx
+    .selectFrom('identity.device')
+    .select('name')
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .where('revokedAt', 'is', null)
+    .executeTakeFirst()
+  if (!device) throw notFound('Device')
+  await ctx.live('screen.restart', { id })
+  await ctx.audit('identity.screen_restarted', { entity: 'device', entityId: id, details: device })
+  return { ok: true as const }
+}
+
 /** The code is single-use and short-lived. Guesses are limited per address. */
 export async function pairDevice(ctx: PublicCtx, code: string) {
   const { db, side } = ctx.services
@@ -103,7 +118,10 @@ export async function pairDevice(ctx: PublicCtx, code: string) {
 }
 
 /** People with a PIN who may work in this device's branch. */
-export async function deviceStaff(ctx: Ctx) {
+export const deviceStaff = (ctx: Ctx) => staffAt(ctx, { withPin: true })
+
+/** People who may sign in on this device. */
+export async function staffAt(ctx: Ctx, only: { withPin?: boolean } = {}) {
   const branchId = ctx.actor.homeBranchId
   // A bridge or a guest display is not a place to sign in: its token must not open a list of people to guess at.
   const device = await ctx.tx
@@ -115,7 +133,7 @@ export async function deviceStaff(ctx: Ctx) {
   return ctx.tx
     .selectFrom('identity.appUser as u')
     .select(['u.id', 'u.name', 'u.nameAr'])
-    .where('u.pinHash', 'is not', null)
+    .$if(only.withPin === true, (q) => q.where('u.pinHash', 'is not', null))
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
     .where((eb) =>

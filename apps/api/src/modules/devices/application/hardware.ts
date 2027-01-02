@@ -81,6 +81,9 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
   if (input.connection === 'network' && !HOST_PORT.test(input.address)) {
     throw invalid('printer_address', 'Write the address like 192.168.1.50 or 192.168.1.50:9100')
   }
+  if (input.kind === 'pager' && input.connection === 'system') {
+    throw invalid('device_address', 'Choose a port or a printer of the venue computer')
+  }
   if (input.connection !== 'test' && !input.address) throw invalid('address_needed', 'Say how to reach it')
   const unfit =
     ((input.connection === 'usb' || input.connection === 'serial') && !PORT.test(input.address)) ||
