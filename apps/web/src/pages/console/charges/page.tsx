@@ -129,6 +129,15 @@ function Form({ settings }: { settings: FeeSettings }) {
   const [basis, setBasis] = useState(now?.priceBasis === 'vat_inclusive' ? 'vat_inclusive' : 'all_inclusive')
   const [from, setFrom] = useState(settings.today)
   const [accepted, setAccepted] = useState(false)
+  const [reliefFrom, setReliefFrom] = useState(now?.reliefFrom ?? '')
+  const [reliefTo, setReliefTo] = useState(now?.reliefTo ?? '')
+  const [freeFoodPct, setFreeFoodPct] = useState(
+    now?.freeFoodAllowanceBp === null || now?.freeFoodAllowanceBp === undefined
+      ? ''
+      : String(now.freeFoodAllowanceBp / 100),
+  )
+  const sharjahHotel = settings.suggestion?.key === 'sharjah_municipality_fee'
+  const localName = useLocalName()
   const [price, setPrice] = useState<Fils | null>(10_000)
   const save = useAction(taxApi.saveFeeSettings, {
     refreshes: [taxApi.feeSettings],
@@ -159,6 +168,9 @@ function Form({ settings }: { settings: FeeSettings }) {
         vatOnFee: asksVat ? (vatOnFee ? vatOnFee === 'yes' : null) : false,
         priceBasis: basis as 'all_inclusive' | 'vat_inclusive',
         acceptServiceChargeWarning: accepted,
+        reliefFrom: reliefFrom || null,
+        reliefTo: (reliefFrom && reliefTo) || null,
+        freeFoodAllowanceBp: sharjahHotel && freeFoodPct !== '' ? percentToBp(freeFoodPct) : null,
       },
     })
   }
@@ -191,6 +203,11 @@ function Form({ settings }: { settings: FeeSettings }) {
                     })
                 : t('charges.fee_none')}
             </p>
+            {settings.suggestion && (
+              <p className="text-sm text-ink-soft">
+                {t('charges.paid_to', { authority: localName(settings.suggestion.authority) })}
+              </p>
+            )}
             <TextField
               label={t('charges.fee_rate')}
               inputMode="decimal"
@@ -199,6 +216,37 @@ function Form({ settings }: { settings: FeeSettings }) {
               disabled={!may}
               onChange={(e) => setFeePct(e.target.value)}
             />
+            {feeBp > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField
+                  label={t('charges.relief_from')}
+                  hint={t('charges.relief_why')}
+                  type="date"
+                  value={reliefFrom}
+                  disabled={!may}
+                  onChange={(e) => setReliefFrom(e.target.value)}
+                />
+                <TextField
+                  label={t('charges.relief_to')}
+                  type="date"
+                  min={reliefFrom}
+                  value={reliefTo}
+                  disabled={!may || !reliefFrom}
+                  onChange={(e) => setReliefTo(e.target.value)}
+                />
+              </div>
+            )}
+            {sharjahHotel && (
+              <TextField
+                label={t('charges.free_food')}
+                hint={t('charges.free_food_why')}
+                inputMode="decimal"
+                dir="ltr"
+                value={freeFoodPct}
+                disabled={!may}
+                onChange={(e) => setFreeFoodPct(e.target.value)}
+              />
+            )}
             {asksVat && (
               <SelectField
                 label={t('charges.vat_on_fee')}

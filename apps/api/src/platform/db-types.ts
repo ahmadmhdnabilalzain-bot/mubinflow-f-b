@@ -7575,6 +7575,9 @@ export interface TaxFeeProfile {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reliefFrom: string | null
+  reliefTo: string | null
+  freeFoodAllowanceBp: number | null
 }
 
 export interface TaxFreeSupply {

@@ -25,6 +25,9 @@ export async function feeSettings(ctx: Ctx): Promise<FeeSettings> {
     vatOnFee: r.vatOnFee,
     priceBasis: r.priceBasis,
     note: r.note,
+    reliefFrom: r.reliefFrom,
+    reliefTo: r.reliefTo,
+    freeFoodAllowanceBp: r.freeFoodAllowanceBp,
   }))
   const rule = feeFor(branch, today)
   return {
@@ -39,6 +42,7 @@ export async function feeSettings(ctx: Ctx): Promise<FeeSettings> {
           rateBp: rule.noDefault ? null : rule.rateBp,
           confidence: rule.confidence,
           source: rule.source,
+          authority: rule.authority,
         }
       : null,
     serviceChargeWarning: serviceChargeNeedsWarning(branch),
@@ -57,7 +61,13 @@ export async function saveFeeSettings(ctx: Ctx, input: FeeSettingsInput): Promis
   if (input.serviceChargeBp > 0 && serviceChargeNeedsWarning(branch) && !input.acceptServiceChargeWarning) {
     throw invalid('service_charge_warning', 'Confirm the warning about service charges first')
   }
+  if (input.reliefTo && (!input.reliefFrom || input.reliefTo < input.reliefFrom)) {
+    throw invalid('bad_period', 'The relief ends before it starts')
+  }
   const values = {
+    reliefFrom: input.reliefFrom ?? null,
+    reliefTo: input.reliefTo ?? null,
+    freeFoodAllowanceBp: input.freeFoodAllowanceBp ?? null,
     serviceChargeBp: input.serviceChargeBp,
     serviceChargeChannels: input.serviceChargeChannels,
     municipalityFeeBp: input.municipalityFeeBp,

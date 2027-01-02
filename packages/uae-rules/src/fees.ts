@@ -5,6 +5,8 @@ import { type Dated, inForce } from './rule.ts'
 export interface FeeRule extends Dated {
   key: string
   emirate: Emirate
+  /** Who the fee is paid to, as a statement names it. */
+  authority: { name: string; nameAr: string }
   /** Free zones with their own fee, such as DIFC. Left out: anywhere in the emirate. */
   zone?: string
   appliesTo: 'hotel' | 'hotel_or_alcohol_licensed'
@@ -17,10 +19,17 @@ export interface FeeRule extends Dated {
   noDefault?: boolean
 }
 
+const TOURISM = {
+  AJM: { name: 'Ajman Department of Tourism Development', nameAr: 'دائرة التنمية السياحية في عجمان' },
+  FUJ: { name: 'Fujairah Tourism and Antiquities Department', nameAr: 'دائرة السياحة والآثار في الفجيرة' },
+  UAQ: { name: 'Umm Al Quwain tourism authority', nameAr: 'الجهة المعنية بالسياحة في أم القيوين' },
+}
+
 /** Municipality and tourism fees on food and drinks. Details: docs/research/01, section 3. */
 export const FEE_RULES: readonly FeeRule[] = [
   {
     key: 'difc_authority_fee',
+    authority: { name: 'DIFC Authority', nameAr: 'سلطة مركز دبي المالي العالمي' },
     emirate: 'DXB',
     zone: 'difc',
     appliesTo: 'hotel_or_alcohol_licensed',
@@ -32,6 +41,7 @@ export const FEE_RULES: readonly FeeRule[] = [
   },
   {
     key: 'dubai_municipality_fee',
+    authority: { name: 'Dubai Municipality', nameAr: 'بلدية دبي' },
     emirate: 'DXB',
     appliesTo: 'hotel_or_alcohol_licensed',
     rateBp: 700,
@@ -43,6 +53,10 @@ export const FEE_RULES: readonly FeeRule[] = [
   },
   {
     key: 'rak_destination_fee',
+    authority: {
+      name: 'Ras Al Khaimah Tourism Development Authority',
+      nameAr: 'هيئة رأس الخيمة لتنمية السياحة',
+    },
     emirate: 'RAK',
     appliesTo: 'hotel_or_alcohol_licensed',
     rateBp: 700,
@@ -54,6 +68,7 @@ export const FEE_RULES: readonly FeeRule[] = [
   },
   {
     key: 'sharjah_municipality_fee',
+    authority: { name: 'Sharjah City Municipality', nameAr: 'بلدية مدينة الشارقة' },
     emirate: 'SHJ',
     appliesTo: 'hotel',
     rateBp: 1000,
@@ -66,6 +81,7 @@ export const FEE_RULES: readonly FeeRule[] = [
   ...(['AJM', 'FUJ', 'UAQ'] as const).map(
     (emirate): FeeRule => ({
       key: `${emirate.toLowerCase()}_tourism_fee`,
+      authority: TOURISM[emirate],
       emirate,
       appliesTo: 'hotel',
       rateBp: emirate === 'UAQ' ? 0 : 1000,

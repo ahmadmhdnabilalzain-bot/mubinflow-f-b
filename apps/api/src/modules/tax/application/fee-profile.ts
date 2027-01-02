@@ -28,9 +28,14 @@ export async function feeProfile(ctx: Ctx, input: { channel: Channel }): Promise
     // Only a registered business may charge VAT.
     vatBp: entity.trn ? vatRateOn(today) : 0,
     serviceChargeBp: row && channels.includes(input.channel) ? row.serviceChargeBp : 0,
-    municipalityFeeBp: row?.municipalityFeeBp ?? 0,
+    municipalityFeeBp: row && !relieved(row, today) ? row.municipalityFeeBp : 0,
     feeOnServiceCharge: row?.feeOnServiceCharge ?? false,
     vatOnFee: row?.vatOnFee ?? false,
     priceBasis: (row?.priceBasis ?? 'all_inclusive') as FeeProfile['priceBasis'],
   }
+}
+
+/** Inside the days for which the authority granted relief from the fee. */
+function relieved(row: { reliefFrom: string | null; reliefTo: string | null }, day: string): boolean {
+  return !!row.reliefFrom && day >= row.reliefFrom && (!row.reliefTo || day <= row.reliefTo)
 }

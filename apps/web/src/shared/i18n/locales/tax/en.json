@@ -405,5 +405,14 @@
   "records.title": "Keeping the records",
   "records.until": "For VAT, keep this period’s records until {date}.",
   "records.corporate": "Corporate tax asks for 7 years. Nothing here deletes invoices or the books.",
-  "records.claim_open": "A refund claim for this period is still undecided"
+  "records.claim_open": "A refund claim for this period is still undecided",
+  "charges.paid_to": "Paid to: {authority}",
+  "charges.relief_from": "No fee from",
+  "charges.relief_to": "No fee until",
+  "charges.relief_why": "Only if the authority has waived it. Leave the last day empty while no end is known.",
+  "charges.free_food": "Free food allowed, % of the year’s sales",
+  "charges.free_food_why": "Sharjah hotels pay the fee on free food above a limit: 6% for four stars and above. Ask for your class.",
+  "fees.paid_to": "Paid to: {authority}",
+  "fees.free_food": "Free food this year: {value}. Above the limit: {excess}, fee on it: {fee}. Added by you, not in the totals.",
+  "fees.free_food_ask": "Free food this year: {value}. Enter the limit on Charges to work out the fee on what is above it."
 }

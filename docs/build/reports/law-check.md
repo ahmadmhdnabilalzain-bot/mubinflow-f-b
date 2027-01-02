@@ -77,15 +77,15 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | Authority, emirate | Rule | Start | Source | Where it is kept, and what is missing | Status |
 | --- | --- | --- | --- | --- | --- |
 | Dubai Municipality | 7% at hotels and alcohol-licensed restaurants | 2019-07-01 | [press][DXB] | `U/fees.ts`, owner confirms on Charges; `T/fees.test.ts` | Kept |
-| DET, Dubai | 2026 fee relief, end unknown | 2026-04-01 | [Media Office][DXB26] | The rule is marked "ask". No dated exemption period | Partly |
+| DET, Dubai | 2026 fee relief, end unknown | 2026-04-01 | [Media Office][DXB26] | Charges takes the days of a relief (last day may be open); no fee is charged on them and it returns after (`AT/fee-rules.test.ts`, migration `3290`). Whether the venue has the relief is the owner’s answer | Done |
 | DET, Dubai | Tourism Dirham | not stated | [Media Office][DXB26] | A fee on hotel room nights. Rooms are outside this product | Not software |
 | DIFCA | 7% Authority Fee in place of the city fee; monthly statement | 2025-01-01 | [regulations][DIFC] | `U/fees.ts`, `A/tax/application/fee-statement.ts`; `T/fees.test.ts` | Kept |
 | DCT, Abu Dhabi | No fee at hotel restaurants | 2023-09-01 | [Media Office][AUH] | No rule, so none is suggested; `T/fees.test.ts` | Kept |
 | RAK | 7% destination fee; statement by the 14th | 2021-05-01 | [RAK law][RAK] | `U/fees.ts`, page Fee statement; `T/fees.test.ts`. No reminder of the 14th | Kept |
-| Sharjah Municipality | 10% at hotels; due before the 16th; itemised; free food above a limit is charged | 2014 text | [guidelines][SHJ] | Rate, filing day and itemising are in. The free food threshold is not | Partly |
+| Sharjah Municipality | 10% at hotels; due before the 16th; itemised; free food above a limit is charged | 2014 text | [guidelines][SHJ] | Rate, filing day, itemising, and the free food limit asked on Charges and worked out on the fee statement, at menu prices less VAT, from bills at the till (`AT/fee-rules.test.ts`). Not added into the statement totals | Done |
 | Ajman, Fujairah, UAQ | Rate unverified: ask | not stated | [Skift][AJM] | `noDefault` in `U/fees.ts`; `A/tax/tax.test.ts` | Kept |
 | all | Fee on service charge and VAT on fee: forced choice | not stated | [GCC][GCC] | `A/tax/application/fee-settings.ts`; `A/tax/tax.test.ts` | Kept |
-| all | Fee engine by emirate, zone, outlet type, alcohol, authority, holidays | not stated | no link (01 3.4) | Dated settings per branch. Outlet type is only "inside a hotel". No authority name, no holiday periods | Partly |
+| all | Fee engine by emirate, zone, outlet type, alcohol, authority, holidays | not stated | no link (01 3.4) | Dated settings per branch, the authority’s name on Charges and the statement, relief periods. Outlet type: inside a hotel or not; no rate was found that differs for a club or a hotel-operated outlet | Partly |
 | DED, Dubai | Service charge off by default; warn outside hotel or free zone | unclear | [Gulf News][SC] | `U/tax.ts`, `fee-settings.ts`; `A/tax/tax.test.ts`. A warning to accept, not a block | Kept |
 | all | Service charge rate on menu, QR checkout and bill | not stated | [Gulf News][SC] | Printed menu, QR menu and checkout show the rate (`A/ordering/consumer.test.ts`). The bill shows the amount, not the rate | Partly |
 
