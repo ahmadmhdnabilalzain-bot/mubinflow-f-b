@@ -49,6 +49,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ### Decisions
 
+- Curbside and drive-thru are not channels: they are a takeaway or phone order with `handover` and `car`, so packing, fees and what may leave the premises need no new case.
 - An option may ask one more question (`catalog.option.follow_group_id`), one level deep. `packages/core/src/options.ts` says which questions are asked, for the server, the till and the phone. Migration 1205 adds the column to the catalog table.
 - "On the side" is a flag on a chosen option. The allergens still count, as the thing is still brought to the table.
 - The guests' pages are their own small app (`apps/web/guest.html`, `pages/guest/order`): types only from the contracts, no router or query library, system fonts. About 90 kB gzipped, most of it React.

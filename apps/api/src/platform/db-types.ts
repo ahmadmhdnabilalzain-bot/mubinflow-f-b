@@ -2797,6 +2797,9 @@ export interface OrderingGuestOrder {
   unproven: Generated<boolean>
   practice: Generated<boolean>
   trainingId: string | null
+  handover: 'curbside' | 'drive_thru' | null
+  car: string | null
+  carHereAt: string | null
 }
 
 export interface OrderingGuestVisit {

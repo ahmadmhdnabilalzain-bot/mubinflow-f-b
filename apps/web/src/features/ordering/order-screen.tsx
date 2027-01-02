@@ -199,6 +199,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         },
       },
     )
+  const carHere = useAction(orderingApi.updateOrder, { refreshes })
   const fire = useAction(orderingApi.fire, {
     refreshes,
     onDone: () => toast('done', t('ticket.fired')),
@@ -320,6 +321,25 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </p>
       )}
       {order.dueAt && <p className="border-b border-line px-4 py-1 font-semibold">{dueText(order.dueAt)}</p>}
+      {order.handover && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-1">
+          <p className="me-auto font-semibold">
+            {t(`handover.${order.handover}`)}
+            {order.car && ` · ${order.car}`}
+            {order.carHereAt && ` · ${t('handover.here_badge')}`}
+          </p>
+          {open && !order.carHereAt && (
+            <Button
+              size="lg"
+              variant="secondary"
+              busy={carHere.isPending}
+              onClick={() => carHere.mutate({ params: { id: order.id }, body: { carHere: true } })}
+            >
+              {t('handover.here')}
+            </Button>
+          )}
+        </div>
+      )}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
           {order.guest.name}

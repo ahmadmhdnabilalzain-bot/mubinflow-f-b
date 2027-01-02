@@ -150,6 +150,9 @@ export interface TicketHead {
   note: string | null
   /** When a pre-order is wanted. */
   dueAt?: string | null
+  /** Handed to a car: how, and what to look for. */
+  handover?: 'curbside' | 'drive_thru' | null
+  car?: string | null
   at: string
 }
 
@@ -218,6 +221,14 @@ export function ticketRows(
     ...(head.waiterName ? [pair(both(words, 'paper.waiter'), head.waiterName)] : []),
     ...(head.covers ? [pair(both(words, 'paper.guests'), String(head.covers))] : []),
     ...(head.course > 0 ? [center(both(words, `course.${head.course}`), { bold: true })] : []),
+    ...(head.handover
+      ? [
+          center([both(words, `paper.${head.handover}`), head.car].filter(Boolean).join(': '), {
+            size: 2,
+            bold: true,
+          }),
+        ]
+      : []),
     ...(head.dueAt
       ? [center(`${both(words, 'paper.due')}: ${when(head.dueAt)}`, { size: 2, bold: true })]
       : []),

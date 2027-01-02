@@ -606,3 +606,24 @@ test('an option asks its own question at the till, and "on the side" reaches the
   await send(page).click()
   await expect(table(page, 'T1')).toContainText('Ordered')
 })
+
+test('a curbside order shows the car, and staff say when it is here', async ({ page }) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, curbside: true },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Curbside' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Curbside' })
+  await dialog.getByLabel('Car: plate, colour, make').fill('White Patrol 4821')
+  await dialog.getByRole('button', { name: 'Start the order' }).click()
+  await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await page.goto('/pos')
+  const tile = page.getByRole('button', { name: /White Patrol 4821/ })
+  await tile.click()
+  await page.getByRole('button', { name: 'Car is here' }).click()
+  await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
+})

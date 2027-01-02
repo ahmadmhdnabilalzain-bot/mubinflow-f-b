@@ -9,6 +9,8 @@ const DEFAULTS: OrderingSettings = {
   acceptGuestOrders: false,
   releaseLeadMinutes: 20,
   serveWaitMinutes: 30,
+  curbside: false,
+  driveThru: false,
   billWaitMinutes: 10,
 }
 const KEY = 'ordering.settings'

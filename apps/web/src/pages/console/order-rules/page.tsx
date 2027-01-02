@@ -86,6 +86,8 @@ function Limits({ current }: { current: OrderingSettings }) {
     serveWait: String(current.serveWaitMinutes),
     billWait: String(current.billWaitMinutes),
     accept: current.acceptGuestOrders,
+    curbside: current.curbside,
+    driveThru: current.driveThru,
   })
   const number = (
     key: 'staff' | 'manager' | 'late' | 'table' | 'lead' | 'serveWait' | 'billWait',
@@ -117,6 +119,8 @@ function Limits({ current }: { current: OrderingSettings }) {
               serveWaitMinutes: Number(form.serveWait),
               billWaitMinutes: Number(form.billWait),
               acceptGuestOrders: form.accept,
+              curbside: form.curbside,
+              driveThru: form.driveThru,
             },
           })
         }}
@@ -139,6 +143,16 @@ function Limits({ current }: { current: OrderingSettings }) {
           label={t('rules.accept_guest')}
           checked={form.accept}
           onChange={(accept) => setForm({ ...form, accept })}
+        />
+        <Toggle
+          label={t('rules.curbside')}
+          checked={form.curbside}
+          onChange={(curbside) => setForm({ ...form, curbside })}
+        />
+        <Toggle
+          label={t('rules.drive_thru')}
+          checked={form.driveThru}
+          onChange={(driveThru) => setForm({ ...form, driveThru })}
         />
         <div>
           <Button type="submit" busy={save.isPending}>

@@ -560,6 +560,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           .filter((t) => t.orderId === order.id && (!t.releasedAt || order.status !== 'open'))
           .map((t) => t.tableId),
       ),
+      handover: order.handover as Ticket['handover'],
+      car: order.car,
       customerName: order.customerName,
       covers: order.covers,
       waiterName: order.waiterName,

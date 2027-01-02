@@ -77,6 +77,10 @@ export const SendInput = SendOptions.extend({
   confirmAllergy: z.boolean().default(false),
 })
 
+/** Handed to a car: at the kerb, or through the window of a lane. */
+export const Handover = z.enum(['curbside', 'drive_thru'])
+export type Handover = z.infer<typeof Handover>
+
 export const OpenOrderInput = z.object({
   channel: Channel,
   tableIds: z.array(Id).max(20).default([]),
@@ -87,6 +91,9 @@ export const OpenOrderInput = z.object({
   /** When a pre-order is wanted. The kitchen gets it in time for this. */
   dueAt: IsoDateTime.nullish(),
   note: OptionalText,
+  handover: Handover.optional(),
+  /** What to look for: plate, colour, make. */
+  car: OptionalText,
 })
 
 export const OrderChanges = z.object({
@@ -105,6 +112,9 @@ export const OrderChanges = z.object({
   phone: OptionalText,
   address: OptionalText,
   dueAt: IsoDateTime.nullable().optional(),
+  car: OptionalText,
+  /** The car has arrived. */
+  carHere: z.boolean().optional(),
 })
 
 export const LineState = z.enum(['draft', 'pending', 'sent', 'removed', 'cancelled'])
@@ -217,6 +227,9 @@ export const Order = z.object({
   tableIds: z.array(Id),
   tableNames: z.array(z.string()),
   covers: z.int().nullable(),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
+  carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   phone: z.string().nullable(),
   address: z.string().nullable(),
@@ -253,6 +266,9 @@ export const OrderSummary = z.object({
   practice: z.boolean(),
   tableIds: z.array(Id),
   covers: z.int().nullable(),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
+  carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   waiterName: z.string().nullable(),
   state: TableState,
@@ -359,6 +375,9 @@ export const OrderingSettings = z.object({
   releaseLeadMinutes: z.int().min(0).max(1_440),
   /** Alert when a table's food has not reached it this long after sending. 0 switches it off. */
   serveWaitMinutes: z.int().min(0).max(240).default(30),
+  /** Offer takeaway handed to a car at the kerb, or through a drive-thru window. */
+  curbside: z.boolean().default(false),
+  driveThru: z.boolean().default(false),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
 })
@@ -397,6 +416,8 @@ export const Ticket = z.object({
   channel: Channel,
   practice: z.boolean(),
   tableNames: z.array(z.string()),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
   customerName: z.string().nullable(),
   covers: z.int().nullable(),
   waiterName: z.string().nullable(),
