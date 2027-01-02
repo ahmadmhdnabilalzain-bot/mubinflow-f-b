@@ -1004,5 +1004,19 @@
   "costs.price.ticket": "Flight ticket, a year",
   "costs.empty": "No staff files yet",
   "audit.cost_prices": "Changed staff cost prices",
-  "audit.costs_opened": "Looked at staff costs ahead"
+  "audit.costs_opened": "Looked at staff costs ahead",
+  "strain.title": "Too much lately",
+  "strain.intro": "Who worked past your limits in the last four weeks. Talk to them before they leave.",
+  "strain.none": "Nobody is over your limits.",
+  "strain.lateNights": "{count} late nights (after {time})",
+  "strain.shortRests": "{count} times less than {hours} hours off, shortest {shortest}",
+  "strain.longWeek": "{hours} in seven days",
+  "strain.limits": "Limits",
+  "strain.lateAfter": "A late night ends after",
+  "strain.maxLate": "Late nights in four weeks",
+  "strain.restHours": "Shortest rest between shifts, hours",
+  "strain.maxShort": "Short rests allowed before a warning",
+  "strain.weekHours": "Hours in seven days",
+  "notice.too_much": "{name} has been working past your limits. Look before they wear out.",
+  "audit.strain_limits": "Changed when work counts as too much"
 }

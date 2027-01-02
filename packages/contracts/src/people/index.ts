@@ -12,6 +12,7 @@ import { importApi } from './import.ts'
 import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
 import { lessonsApi } from './lessons.ts'
 import { notesApi } from './notes.ts'
+import { strainApi } from './strain.ts'
 import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
@@ -25,6 +26,7 @@ export * from './import.ts'
 export * from './jobs.ts'
 export * from './lessons.ts'
 export * from './notes.ts'
+export * from './strain.ts'
 export * from './suggest.ts'
 export * from './training.ts'
 
@@ -835,6 +837,7 @@ export const peopleApi = {
   ...handoverApi,
   ...firstDayApi,
   ...costsApi,
+  ...strainApi,
   ...helpApi,
   ...hiringApi,
   ...trainingApi,

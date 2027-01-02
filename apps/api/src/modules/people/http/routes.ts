@@ -16,6 +16,7 @@ import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
+import * as strain from '../application/strain.ts'
 import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
 import { myTips } from '../application/tips.ts'
@@ -114,6 +115,8 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.signFirstDay, (ctx, { params }) => firstDay.signFirstDay(ctx, params.id))
   implement(peopleApi.staffCosts, (ctx) => costs.staffCosts(ctx))
   implement(peopleApi.saveStaffCostPrices, (ctx, { body }) => costs.saveCostPrices(ctx, body))
+  implement(peopleApi.strain, (ctx) => strain.strainView(ctx))
+  implement(peopleApi.saveStrainLimits, (ctx, { body }) => strain.saveStrainLimits(ctx, body))
   implement(peopleApi.procedures, (ctx) => help.procedures(ctx))
   implement(peopleApi.saveProcedure, (ctx, { params, body }) => help.saveProcedure(ctx, params.id, body))
   implement(peopleApi.findHelp, (ctx, { query }) => help.findHelp(ctx, query.q))

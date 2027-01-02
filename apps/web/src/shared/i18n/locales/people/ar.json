@@ -1040,5 +1040,19 @@
   "costs.price.ticket": "تذكرة الطيران، للسنة",
   "costs.empty": "لا توجد ملفات موظفين بعد",
   "audit.cost_prices": "غيّر أسعار تكاليف الموظفين",
-  "audit.costs_opened": "اطّلع على تكاليف الموظفين القادمة"
+  "audit.costs_opened": "اطّلع على تكاليف الموظفين القادمة",
+  "strain.title": "ضغط زائد مؤخراً",
+  "strain.intro": "من تجاوز حدودكم في الأسابيع الأربعة الأخيرة. تحدّث معه قبل أن يغادر.",
+  "strain.none": "لا أحد فوق حدودكم.",
+  "strain.lateNights": "ليالٍ متأخرة (بعد {time}): {count}",
+  "strain.shortRests": "راحة أقل من {hours} ساعة: {count} (أقصرها {shortest})",
+  "strain.longWeek": "{hours} خلال سبعة أيام",
+  "strain.limits": "الحدود",
+  "strain.lateAfter": "الليلة المتأخرة تنتهي بعد",
+  "strain.maxLate": "ليالٍ متأخرة في أربعة أسابيع",
+  "strain.restHours": "أقل راحة بين ورديتين، بالساعات",
+  "strain.maxShort": "عدد مرات الراحة القصيرة قبل التنبيه",
+  "strain.weekHours": "الساعات خلال سبعة أيام",
+  "notice.too_much": "{name} تجاوز حدود العمل عندكم. انتبه قبل أن يُرهَق.",
+  "audit.strain_limits": "غيّر حدود العمل الزائد"
 }

@@ -18,6 +18,7 @@ Staff files, training, rota, attendance, leave, payroll, the bank's wage file, a
 | Shift handover: what broke, what ran out, who is unhappy, signed by the next shift | `/my`, Team, Handovers |
 | First shift of a new person: short tasks, signed off | `/my`, Team, First shift |
 | What each person will cost in the next twelve months | Team, Cost ahead |
+| Who worked too much: late nights, short rests, long weeks | Team, Attendance |
 | A person's own shifts, swaps, hours, leave, payslips and papers running out, as a phone app in nine languages | `/my`, `/clock`, payslip |
 
 Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `holidays.ts`.
@@ -56,6 +57,10 @@ A manager starts it for a new person who has a sign-in. The list is short and de
 ## Cost ahead
 
 Papers fall in the month they run out (the newest of each kind; an expired one falls now), the flight ticket on the anniversary of the start date from the first full year, and end of service as what the gratuity rule grows by each month, until the last day of somebody leaving. Prices are the company's own (`people.cost_prices`); a cost without a price is listed and left out of the totals. Nothing is guessed about a paper that is not in the file. It needs pay figures, so it is cloud only and for `people.view_pay`.
+
+## Too much
+
+From the clock of the last four weeks, wherever the person worked: days that ended after a late hour, rests shorter than a figure, and the most hours in any seven days. All limits are the venue's own (the research holds no legal shortest rest); the law's three-week limit stays in the rota and attendance warnings. A day with a missing clock-out counts for nothing. Managers are alerted once a fortnight per person. A venue server sees only its own branch's punches.
 
 ## Law on working time and wages
 

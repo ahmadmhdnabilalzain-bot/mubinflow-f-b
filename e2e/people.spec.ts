@@ -924,3 +924,39 @@ test('the year’s staff costs are listed with the owner’s own prices', async 
   await expect(page.getByRole('heading', { name: 'ما سيكلّفه كل موظف' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('somebody who closes late and opens early is shown to the manager', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  for (const [back, from, to] of [
+    [4, '17:00', '02:00'],
+    [3, '10:00', '18:00'],
+    [2, '17:00', '02:00'],
+    [1, '10:00', '18:00'],
+  ] as const) {
+    await api(page.request, peopleApi.correctAttendance, {
+      body: {
+        staffId: sara.staffId,
+        day: day(-back - 1),
+        from,
+        to,
+        breakMinutes: 60,
+        reason: 'Clock was down',
+      },
+      branchId: company.branchId,
+    })
+  }
+  await page.goto('/team/attendance')
+  await expect(page.getByTestId('too-much').getByText(/2 times less than 11 hours off/)).toBeVisible()
+  await page.getByRole('button', { name: 'Limits' }).click()
+  await page.getByRole('dialog').getByLabel('Shortest rest between shifts, hours').fill('8')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Nobody is over your limits.')).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'ضغط زائد مؤخراً' })).toBeVisible()
+  await expectGoodPage(page)
+})
