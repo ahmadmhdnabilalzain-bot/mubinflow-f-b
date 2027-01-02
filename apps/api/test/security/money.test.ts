@@ -9,6 +9,8 @@ let t: TestApp
 let company: TestCompany
 beforeAll(async () => {
   t = await createTestApp()
+  // The sender of gift card messages plugs in when the server starts.
+  await t.app.startBackground()
   company = await t.company()
   await giveTrn(company)
 })
