@@ -332,6 +332,8 @@ function OneBeside({
   const { lang } = useI18n()
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [testMode, setTestMode] = useState(on?.testMode ?? false)
+  // The form exists only once it is opened, so that nothing hidden is on the page.
+  const [open, setOpen] = useState(false)
   const save = useAction(paymentsApi.saveGateway, {
     refreshes: [paymentsApi.gateway],
     onDone: () => {
@@ -342,53 +344,59 @@ function OneBeside({
   const onError = (e: unknown) => toast('error', errorText(e))
   const value = (key: string) => typed[key] ?? on?.values[key] ?? ''
   return (
-    <details className="rounded-control border border-line p-3" data-way={company.id}>
+    <details
+      className="rounded-control border border-line p-3"
+      data-way={company.id}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary className="min-h-10 cursor-pointer font-semibold">
         {company.name[lang]}
         {on && <span className="ms-2 text-good">{t('settings.on')}</span>}
       </summary>
-      <form
-        className="mt-2 grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const fields = Object.fromEntries(company.fields.map((field) => [field.key, value(field.key)]))
-          save.mutate({ body: { provider: company.id, testMode, fields } }, { onError })
-        }}
-      >
-        {!company.confirmed && (
-          <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
-        )}
-        {company.fields.map((field) => (
-          <TextField
-            key={field.key}
-            label={field.label[lang]}
-            hint={
-              [field.hint?.[lang], on?.saved.includes(field.key) && t('settings.secret_saved')]
-                .filter(Boolean)
-                .join(' · ') || undefined
-            }
-            type={field.secret ? 'password' : 'text'}
-            dir="ltr"
-            autoComplete="off"
-            value={value(field.key)}
-            onChange={(e) => setTyped({ ...typed, [field.key]: e.target.value })}
-          />
-        ))}
-        <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" busy={save.isPending}>
-            {t('common:save')}
-          </Button>
-          {on && (
-            <Button
-              variant="secondary"
-              onClick={() => save.mutate({ body: { provider: company.id, off: true } }, { onError })}
-            >
-              {t('settings.switch_off')}
-            </Button>
+      {open && (
+        <form
+          className="mt-2 grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const fields = Object.fromEntries(company.fields.map((field) => [field.key, value(field.key)]))
+            save.mutate({ body: { provider: company.id, testMode, fields } }, { onError })
+          }}
+        >
+          {!company.confirmed && (
+            <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
           )}
-        </div>
-      </form>
+          {company.fields.map((field) => (
+            <TextField
+              key={field.key}
+              label={field.label[lang]}
+              hint={
+                [field.hint?.[lang], on?.saved.includes(field.key) && t('settings.secret_saved')]
+                  .filter(Boolean)
+                  .join(' · ') || undefined
+              }
+              type={field.secret ? 'password' : 'text'}
+              dir="ltr"
+              autoComplete="off"
+              value={value(field.key)}
+              onChange={(e) => setTyped({ ...typed, [field.key]: e.target.value })}
+            />
+          ))}
+          <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" busy={save.isPending}>
+              {t('common:save')}
+            </Button>
+            {on && (
+              <Button
+                variant="secondary"
+                onClick={() => save.mutate({ body: { provider: company.id, off: true } }, { onError })}
+              >
+                {t('settings.switch_off')}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
     </details>
   )
 }
