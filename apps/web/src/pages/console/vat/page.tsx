@@ -78,6 +78,7 @@ function Return({ data }: { data: VatReturn }) {
   const toast = useToast()
   const errorText = useErrorText('tax')
   const { can } = useSession()
+  const { entities, nameOf } = useLegalEntities()
   const [box, setBox] = useState<VatBox | null>(null)
   const [filing, setFiling] = useState(false)
   const [reference, setReference] = useState('')
@@ -119,7 +120,15 @@ function Return({ data }: { data: VatReturn }) {
         <p className="mb-3 font-semibold">
           {data.business.grouped
             ? t('vat.for_group', { trn: data.business.trn ?? '' })
-            : t('vat.for', { name: data.business.name, trn: data.business.trn ?? '—' })}
+            : t('vat.for', {
+                name: nameOf(
+                  entities.find((e) => e.id === data.business?.id) ?? {
+                    name: data.business.name,
+                    nameAr: null,
+                  },
+                ),
+                trn: data.business.trn ?? '—',
+              })}
         </p>
       )}
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
