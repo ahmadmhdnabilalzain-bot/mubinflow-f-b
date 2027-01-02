@@ -359,5 +359,6 @@
   "events.status": "الحالة",
   "events.tab_nights": "الليالي",
   "errors.credit_for_drinks": "رصيد الدخول للمشروبات فقط",
-  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا."
+  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا.",
+  "errors.allergy": "يحتوي هذا على ما يتحسس منه الضيف. افتح الطلب لتأكيده."
 }
