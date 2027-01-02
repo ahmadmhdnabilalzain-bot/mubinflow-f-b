@@ -342,6 +342,8 @@
   "errors.tab_closed": "This tab is closed",
   "errors.tab_unpaid": "The tab has not been paid: a manager gives the card back",
   "errors.approval_code_required": "Enter the approval code from the card terminal",
+  "errors.hold_code_in_use": "This code is already on the open tab of {name}. Is it really the same authorisation?",
+  "bar.same_code": "Yes, the same code",
   "errors.card_declined": "The card was declined",
   "errors.tab_not_walked_out": "This tab is not a walk-out",
   "errors.age_not_checked": "Check that everyone is 18 or older",
