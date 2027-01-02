@@ -1,4 +1,4 @@
-import { ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { identityApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { roundToCoin } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -217,5 +217,37 @@ describe('a card refund at the till', () => {
     const shift = (await manager.call(paymentsApi.till)).shift
     const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
     expect(report.givenBack).toMatchObject([{ method: 'card', amountFils: total }])
+  })
+})
+
+describe('handing the drawer over', () => {
+  it('offers only people who may take money in this branch, and takes no other (open fault 323)', async () => {
+    await openShift()
+    const here = await t.person(company, 'cashier')
+    const cook = await t.person(company, 'kitchen')
+    const other = await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Roof', emirate: 'DXB', venueTypes: ['restaurant'] },
+    })
+    const away = await company.owner.call(identityApi.createUser, {
+      body: {
+        name: 'Roof Cashier',
+        pin: '5150',
+        language: 'en',
+        roles: [{ branchId: other.id, builtinRole: 'cashier', roleId: null }],
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const params = { id: shift?.id ?? '' }
+    const counted = await manager.call(paymentsApi.countShift, {
+      params,
+      body: { notes: [{ fils: 1, count: 20_000 }] },
+    })
+    const offered = counted.mayTakeOver.map((p) => p.id)
+    expect(offered).toContain(here.userId)
+    expect(offered).not.toContain(cook.userId)
+    expect(offered).not.toContain(away.id)
+    await expect(
+      manager.call(paymentsApi.closeShift, { params, body: { toSafeFils: 0, handOverTo: away.id } }),
+    ).rejects.toMatchObject({ code: 'cannot_take_over' })
   })
 })

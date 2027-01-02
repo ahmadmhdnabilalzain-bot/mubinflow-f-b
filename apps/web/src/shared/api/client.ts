@@ -60,11 +60,31 @@ export function pathOf(endpoint: Endpoint, params: Record<string, string> | unde
   })
 }
 
-/** Calls one API operation. Types come from the shared contract. */
-export async function call<E extends Endpoint>(
-  endpoint: E,
-  options: CallOptions<E> = {},
-): Promise<ResponseOf<E>> {
+/** New records on their way, by what they say. */
+const sendings = new Map<string, Promise<unknown>>()
+
+/**
+ * Calls one API operation. Types come from the shared contract.
+ *
+ * A new record that is already on its way is not asked for a second time: two taps on "Take payment" or "Create"
+ * that come before the screen has drawn anything make one bill. Only what is new in a collection, which is a path
+ * without an id. Whatever is done to a thing that exists is sent every time: a second drink, a second payment.
+ */
+export function call<E extends Endpoint>(endpoint: E, options: CallOptions<E> = {}): Promise<ResponseOf<E>> {
+  const makesNew = endpoint.method === 'POST' && !endpoint.path.includes('/:')
+  if (!makesNew || options.signal) return send(endpoint, options)
+  const { body, approvalToken, requestKey } = options
+  const said = JSON.stringify([endpoint.path, branchId, body, approvalToken, requestKey])
+  const underway = sendings.get(said)
+  if (underway) return underway as Promise<ResponseOf<E>>
+  const sending = send(endpoint, options)
+  sendings.set(said, sending)
+  const done = () => sendings.delete(said)
+  sending.then(done, done)
+  return sending
+}
+
+async function send<E extends Endpoint>(endpoint: E, options: CallOptions<E> = {}): Promise<ResponseOf<E>> {
   const path = pathOf(endpoint, options.params)
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries((options.query ?? {}) as Record<string, unknown>)) {

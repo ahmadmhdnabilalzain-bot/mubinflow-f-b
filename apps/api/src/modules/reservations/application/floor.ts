@@ -24,7 +24,13 @@ const OVERDUE_MINUTES = 10
 const ORDER_FORGOTTEN_HOURS = 12
 
 export async function tables(ctx: Ctx): Promise<TableSpec[]> {
-  return (await getFloorPlan(ctx)).tables
+  const plan = await getFloorPlan(ctx)
+  const quiet = new Set(plan.areas.filter((a) => a.noise === 'quiet').map((a) => a.id))
+  return plan.tables.map((t) => ({
+    ...t,
+    stepFree: t.features.includes('accessible'),
+    quiet: quiet.has(t.areaId),
+  }))
 }
 
 export async function today(ctx: Ctx): Promise<string> {

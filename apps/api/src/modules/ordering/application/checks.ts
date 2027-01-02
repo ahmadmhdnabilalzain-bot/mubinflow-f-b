@@ -10,10 +10,12 @@ import {
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
 import { needsBuyerAddress } from '@mubinflow/uae-rules'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
+import { assertDepositAnswered } from '../../payments/index.ts'
 import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { tellFloor } from './guest-news.ts'
@@ -94,11 +96,13 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
     if (checks.length === 0) throw conflict('no_seats', 'No item has a seat number')
   } else if (input.by === 'items') checks = splitByLines(rest.shares, input.checks)
   else if (input.by === 'percent') {
-    if (input.percents.reduce((s, x) => s + x, 0) !== 100) {
+    // Hundredths of a percent, so that 12.5 and its like add up exactly.
+    const shares = input.percents.map((p) => Math.round(p * 100))
+    if (shares.reduce((s, x) => s + x, 0) !== 10_000) {
       throw invalid('percents_differ', 'The percentages must add up to 100')
     }
     const amount = rest.shares.reduce((s, x) => s + x.amountFils, 0)
-    checks = splitByAmounts(rest.shares, allocate(amount, input.percents))
+    checks = splitByAmounts(rest.shares, allocate(amount, shares))
   } else {
     const total = input.amounts.reduce((s, a) => s + a, 0)
     if (total !== rest.totals.totalFils) {
@@ -211,6 +215,19 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     invoiceNumber: check.row.invoiceNumber,
     lines: billLines(state, check).map((l, i) => ({ ...l, menuItemId: check.lines[i]?.menuItemId ?? null })),
   }
+}
+
+/** Which of these orders, or bookings with an order, have been settled. */
+export async function closedBills(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select(['id', 'reservationId'])
+    .where('branchId', '=', ctx.branch)
+    .where('status', '=', 'closed')
+    .where((eb) => eb.or([eb('id', 'in', [...ids]), eb('reservationId', 'in', [...ids])]))
+    .execute()
+  return new Set(rows.flatMap((r) => (r.reservationId ? [r.id, r.reservationId] : [r.id])))
 }
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
@@ -330,6 +347,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     lines: check.lines,
     totals: check.totals,
     paidFils: check.paidFils,
+    minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     // Filled in by the route, which knows whether the venue takes payments online.
     payUrl: null,
   }
@@ -602,7 +620,8 @@ export async function closeFree(ctx: Ctx, checkId: string): Promise<string> {
   if (check.shares.length === 0) throw conflict('empty_check', 'There is nothing on this check yet')
   if (check.totals.totalFils !== 0) throw conflict('not_free', 'There is something to pay on this check')
   await assertMaySettle(ctx, order.id)
-  await closeCheck(ctx, order, state, check, { roundingFils: 0 })
+  const { orderClosed } = await closeCheck(ctx, order, state, check, { roundingFils: 0 })
+  if (orderClosed) await assertDepositAnswered(ctx, order.id)
   await touched(ctx, order.id)
   return order.id
 }

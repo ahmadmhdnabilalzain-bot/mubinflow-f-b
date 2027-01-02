@@ -36,6 +36,9 @@ export const PAYMENT_METHODS = [
 export const PaymentMethod = z.enum(PAYMENT_METHODS)
 export type PaymentMethod = z.infer<typeof PaymentMethod>
 
+/** Ways of paying that use money taken, and counted, earlier: no new money comes in with them. */
+export const PAID_BEFORE: readonly PaymentMethod[] = ['gift_card', 'store_credit', 'deposit', 'pass']
+
 /** A company that wants an invoice in its own name. */
 export const Buyer = z.object({
   name: z.string().trim().min(1).max(200),

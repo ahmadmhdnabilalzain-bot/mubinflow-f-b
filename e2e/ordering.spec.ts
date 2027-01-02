@@ -59,9 +59,9 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   await table(phone, 'T2').click()
   await phone.getByRole('button', { name: 'More', exact: true }).click()
   await phone.getByRole('button', { name: 'Guests, allergies and notes' }).click()
-  await phone.getByRole('dialog').getByRole('button', { name: 'nuts', exact: true }).click()
+  await phone.getByRole('dialog').getByRole('button', { name: 'tree nuts', exact: true }).click()
   await phone.getByRole('button', { name: 'Save' }).click()
-  await expect(phone.getByText('Allergy at this table: nuts')).toBeVisible()
+  await expect(phone.getByText('Allergy at this table: tree nuts')).toBeVisible()
   await menuItem(phone, 'Margherita').click()
   await phone.getByRole('button', { name: 'Cashew pesto', exact: true }).click()
   const warning = phone.getByRole('dialog', { name: 'Allergy check' })
@@ -85,7 +85,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   // The kitchen sees the allergy first and loudest.
   await page.goto('/pos/kitchen')
   const ticket = page.getByRole('article', { name: /T2/ })
-  await expect(ticket.getByText('ALLERGY: nuts')).toBeVisible()
+  await expect(ticket.getByText('ALLERGY: tree nuts')).toBeVisible()
   await expect(ticket.getByText('350 g')).toBeVisible()
   await ticket.getByRole('button', { name: 'I saw the allergy, start' }).click()
   await ticket.getByRole('button', { name: 'Ready', exact: true }).click()
@@ -472,7 +472,7 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await page.goto('/settings/order-rules')
   await expect(page.getByRole('button', { name: 'Staff meal' })).toBeVisible()
   await page.getByLabel('Staff discount limit, percent').fill('15')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
 
   await page.goto('/pos')
@@ -659,6 +659,28 @@ test('a curbside order shows the car, and staff say when it is here', async ({ p
   await tile.click()
   await page.getByRole('button', { name: 'Car is here' }).click()
   await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
+})
+
+test('pressing Start the order twice makes one car order', async ({ page }) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, curbside: true },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Curbside' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Curbside' })
+  await dialog.getByLabel('Car: plate, colour, make').fill('Nissan 1102')
+  // Both presses land before the screen has had a chance to grey the button out.
+  await dialog.getByRole('button', { name: 'Start the order' }).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+  })
+  await expect(page).toHaveURL(/\/pos\/order\//)
+  await page.waitForLoadState('networkidle')
+  const board = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(board.orders.filter((o) => o.car === 'Nissan 1102')).toHaveLength(1)
 })
 
 test('a deposit is taken for an order and shown on it', async ({ page }) => {
@@ -1153,4 +1175,44 @@ test('a dish that came back is cooked again first, and the owner sees it in the 
   await phone.getByRole('button', { name: 'Add my side' }).click()
   await expect(phone.getByText('The pass was full').first()).toBeVisible()
   await expectGoodPage(phone)
+})
+
+test('a split by percent reads a decimal as typed and says why it cannot be made', async ({ page }) => {
+  const company = await signUp(page)
+  const { menu, tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'By percent', exact: true }).click()
+  const first = dialog.getByLabel('Person 1 pays, %')
+  const split = dialog.getByRole('button', { name: 'Split', exact: true })
+
+  await first.fill('125')
+  await expect(split).toBeDisabled()
+  await expect(dialog.getByText('Together the shares must stay under 100%.')).toBeVisible()
+  await first.fill('12.555')
+  await expect(split).toBeDisabled()
+  await expect(dialog.getByText('Type a share such as 25 or 12.5.')).toBeVisible()
+  await first.fill('12.5')
+  await expect(first).toHaveValue('12.5')
+  await expect(dialog.getByText('Person 2 pays the rest: 87.5%')).toBeVisible()
+  await split.click()
+  const totals = async () =>
+    (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).checks
+      .map((c) => c.totals.totalFils)
+      .filter((fils) => fils > 0)
+      .sort((a, b) => a - b)
+  await expect.poll(async () => (await totals()).length).toBe(2)
+  const [small = 0, large = 0] = await totals()
+  expect(Math.abs(small - (small + large) * 0.125)).toBeLessThanOrEqual(1)
 })

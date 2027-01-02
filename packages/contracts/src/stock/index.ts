@@ -466,6 +466,8 @@ export const DishCost = z.object({
   unmarkedAllergens: z.array(Allergen),
   costFils: z.int(),
   incomplete: z.boolean(),
+  /** Partly from example prices: nothing of it has been bought yet. */
+  example: z.boolean().optional(),
   costBp: z.int().nullable(),
   marginFils: z.int().nullable(),
   /** Menu price with VAT that would reach the target cost percent. */
@@ -829,7 +831,13 @@ export const BookEntry = z.object({
   approved: z.boolean(),
 })
 export type BookEntry = z.infer<typeof BookEntry>
+/** The languages kitchen staff read their screens in. */
+export const CookLanguage = z.enum(['en', 'ar', 'hi', 'ur', 'bn', 'tl', 'ml', 'ne', 'ta'])
+export type CookLanguage = z.infer<typeof CookLanguage>
+
 export const BookPage = BookEntry.extend({
+  /** The steps written again for cooks who read another language. stale: the recipe changed since. */
+  translations: z.array(z.object({ language: CookLanguage, text: z.string(), stale: z.boolean() })),
   ingredients: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
   ),
@@ -840,7 +848,78 @@ export const BookPage = BookEntry.extend({
 })
 export type BookPage = z.infer<typeof BookPage>
 
+export const YieldInput = z.object({
+  /** What was weighed before trimming, and what was left to use. Milli base units. */
+  inQty: PositiveQty,
+  outQty: PositiveQty,
+  note: OptionalText,
+  /** One per filled-in form: sent again after a lost answer, it counts once. */
+  sendingKey: Id,
+})
+export type YieldInput = z.infer<typeof YieldInput>
+
+export const YieldBook = z.object({
+  /** The share the recipes and costs use now. */
+  usableBp: z.int(),
+  /** What the last weighings show. Null before the first. */
+  suggestedBp: z.int().nullable(),
+  /** Micro-AED per usable base unit, for those who may see costs. */
+  usableCostMicro: z.int().nullable(),
+  suggestedCostMicro: z.int().nullable(),
+  tests: z.array(
+    z.object({
+      id: Id,
+      at: IsoDateTime,
+      byName: z.string(),
+      inQty: z.int(),
+      outQty: z.int(),
+      usableBp: z.int(),
+      note: z.string().nullable(),
+    }),
+  ),
+})
+export type YieldBook = z.infer<typeof YieldBook>
+
 export const stockApi = {
+  yieldBook: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients/:id/yield',
+    summary: 'Yield tests of one ingredient and the usable share they show',
+    access: 'stock.view',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    response: YieldBook,
+  }),
+  recordYield: endpoint({
+    method: 'POST',
+    path: '/stock/ingredients/:id/yield',
+    summary: 'Write down what went in and what came out usable',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    body: YieldInput,
+    response: YieldBook,
+  }),
+  applyYield: endpoint({
+    method: 'PUT',
+    path: '/stock/ingredients/:id/yield',
+    summary: 'Use a weighed share in recipes and costs',
+    access: 'stock.recipes',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    body: z.object({ usableBp: UsableBp }),
+    response: YieldBook,
+  }),
+  saveRecipeSteps: endpoint({
+    method: 'PUT',
+    path: '/stock/recipe-book/:id/steps/:language',
+    summary: 'Write the steps of a dish in a cook’s language, one step a line. Empty takes them away',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id, language: CookLanguage }),
+    body: z.object({ text: z.string().trim().max(4000) }),
+    response: BookPage,
+  }),
   recipeBook: endpoint({
     method: 'GET',
     path: '/stock/recipe-book',

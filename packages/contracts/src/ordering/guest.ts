@@ -1,8 +1,9 @@
+import { GUIDE_CURRENCIES } from '@mubinflow/core'
 import { z } from 'zod'
-import { MenuStyle } from '../catalog/manage.ts'
+import { MenuStyle, ShownDishFacts, ShownFees, ShownSectionStyle } from '../catalog/manage.ts'
 import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
+import { GuestBrand, Id, IdParams, IsoDate, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
 import { InvoiceTotals, ReceiptDocument } from '../tax/index.ts'
 
@@ -27,7 +28,24 @@ export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
+export const GuideCurrencyCode = z.enum(GUIDE_CURRENCIES)
+
+/** Prices shown beside the dirhams for tourists, as a guide. The owner types the rates and says where from. */
+export const GuidePrices = z.object({
+  on: z.boolean(),
+  /** Where the typed rates come from, such as a bank's published list, and the day they are of. */
+  source: z.string().trim().max(120).nullable(),
+  asOf: IsoDate.nullable(),
+  /** rateMicros: what one unit is worth in dirhams, in millionths. */
+  rates: z
+    .array(z.object({ code: GuideCurrencyCode, rateMicros: z.int().min(1_000).max(100_000_000) }))
+    .max(GUIDE_CURRENCIES.length)
+    .refine((list) => new Set(list.map((c) => c.code)).size === list.length, 'Each currency once'),
+})
+export type GuidePrices = z.infer<typeof GuidePrices>
+
 export const GuestSettings = z.object({
+  guidePrices: GuidePrices.default({ on: false, source: null, asOf: null, rates: [] }),
   tableCheck: GuestTableCheck.default('none'),
   defaultMode: GuestMode.default('order'),
   /** Areas that differ from the default. */
@@ -80,6 +98,8 @@ export type ShopZone = z.infer<typeof ShopZone>
 
 export const ShopSettings = z.object({
   enabled: z.boolean().default(false),
+  /** A group can order together over one link, for one pick-up. */
+  rounds: z.boolean().default(false),
   pickup: z.boolean().default(true),
   delivery: z.boolean().default(false),
   zones: z.array(ShopZone).max(40).default([]),
@@ -140,6 +160,41 @@ export const GuestAppInfo = z.object({
 })
 export type GuestAppInfo = z.infer<typeof GuestAppInfo>
 
+export const FeeRefundState = z.enum(['open', 'refunded', 'declined'])
+export const FeeRefundInput = z
+  .object({
+    orderRef: z.string().trim().min(1).max(60),
+    guestName: z.string().trim().min(1).max(100),
+    contact: z.string().trim().max(100).nullable().default(null),
+    /** The fee the guest says they were not shown. */
+    what: z.string().trim().min(1).max(200),
+    amountFils: z.int().min(1).max(100_000_000),
+    askedOn: IsoDate,
+    state: FeeRefundState.default('open'),
+    settledOn: IsoDate.nullable().default(null),
+    /** How it was paid back, or why not. */
+    outcome: z.string().trim().max(300).nullable().default(null),
+  })
+  .refine((c) => c.state === 'open' || !!c.settledOn, { path: ['settledOn'], message: 'required' })
+  .refine((c) => c.state === 'open' || !!c.outcome, { path: ['outcome'], message: 'required' })
+export type FeeRefundInput = z.input<typeof FeeRefundInput>
+export const FeeRefund = z.object({
+  id: Id,
+  orderRef: z.string(),
+  guestName: z.string(),
+  contact: z.string().nullable(),
+  what: z.string(),
+  amountFils: z.int(),
+  askedOn: IsoDate,
+  /** The last day to pay it back. */
+  dueOn: IsoDate,
+  state: FeeRefundState,
+  settledOn: IsoDate.nullable(),
+  outcome: z.string().nullable(),
+  overdue: z.boolean(),
+})
+export type FeeRefund = z.infer<typeof FeeRefund>
+
 export const GuestShopInfo = z.object({
   app: GuestAppInfo,
   name: z.string(),
@@ -193,6 +248,8 @@ const guestGroup = <T extends z.ZodType>(option: T) =>
     nameAr: z.string().nullable(),
     min: z.int(),
     max: z.int(),
+    onMenu: z.boolean().optional(),
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 
@@ -203,6 +260,8 @@ export const GuestGroup = guestGroup(GuestOption)
 export type GuestGroup = z.infer<typeof GuestGroup>
 
 export const GuestItem = z.object({
+  ...ShownDishFacts.shape,
+  notYet: z.boolean().optional(),
   id: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -224,6 +283,10 @@ export const GuestItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  /** How much comes, where the venue says. */
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /**
    * Everything that can be in the dish has been checked: the dish, and each choice that adds food to it. Only then
@@ -235,8 +298,11 @@ export const GuestItem = z.object({
   diets: z.array(Diet),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  forChildren: z.boolean().optional(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
+  healthyApproved: z.boolean().optional(),
+  nutriMark: z.enum(['a', 'b', 'c', 'd', 'e']).optional(),
   soldOut: z.boolean(),
   /** Why it cannot be ordered here although it is on the menu. */
   askStaff: z.enum(['by_weight', 'not_now', 'market']).nullable(),
@@ -258,6 +324,8 @@ export type GuestItem = z.infer<typeof GuestItem>
 
 export const GuestMenu = z.object({
   style: MenuStyle.optional(),
+  fees: ShownFees.optional(),
+  today: z.string().optional(),
   /** Approved names and descriptions in further languages, by language and then by the id of what they name. */
   translations: z
     .record(
@@ -266,10 +334,20 @@ export const GuestMenu = z.object({
     )
     .optional(),
   sections: z.array(
-    z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), itemIds: z.array(Id) }),
+    z.object({
+      ...ShownSectionStyle.shape,
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      itemIds: z.array(Id),
+    }),
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),
+  /** Currencies a price may also be shown in, each with where its rate is from. */
+  guide: z
+    .array(z.object({ code: GuideCurrencyCode, rateMicros: z.int(), source: z.string(), asOf: IsoDate }))
+    .optional(),
   /** The daily energy figures to quote when dishes show calories. */
   dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullish(),
 })
@@ -392,7 +470,9 @@ export const GuestState = z.object({
   /** Basket lines of this phone that have reached the venue. */
   taken: z.array(z.object({ key: Id, qty: z.int() })),
   /** Invoices paid from this phone or at this table during this visit. */
-  receipts: z.array(z.object({ number: z.string(), token: z.string(), totalFils: z.int() })),
+  receipts: z.array(
+    z.object({ number: z.string(), token: z.string(), totalFils: z.int(), refundedFils: z.int() }),
+  ),
 })
 export type GuestState = z.infer<typeof GuestState>
 
@@ -532,6 +612,8 @@ export const GuestReceipt = ReceiptDocument.extend({
   /** Whether the company can email it. */
   canEmail: z.boolean(),
   canRate: z.boolean(),
+  /** Credit notes issued on this invoice since. */
+  refunds: z.array(z.object({ number: z.string(), issuedAt: IsoDateTime, totalFils: z.int() })),
 })
 export type GuestReceipt = z.infer<typeof GuestReceipt>
 
@@ -879,6 +961,22 @@ export const guestOrderingApi = {
     summary: 'Change what guests are told before they buy',
     ...setup,
     body: ConsumerNotice,
+    response: Ok,
+  }),
+  feeRefunds: endpoint({
+    method: 'GET',
+    path: '/ordering/fee-refunds',
+    summary: 'Fees guests ask back because they were not shown',
+    ...setup,
+    response: z.array(FeeRefund),
+  }),
+  saveFeeRefund: endpoint({
+    method: 'PUT',
+    path: '/ordering/fee-refunds/:id',
+    summary: 'Log a request to get a fee back, or how it ended',
+    ...setup,
+    params: IdParams,
+    body: FeeRefundInput,
     response: Ok,
   }),
   saveShop: endpoint({

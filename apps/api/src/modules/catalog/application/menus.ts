@@ -14,10 +14,17 @@ import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { listBrands } from '../../identity/index.ts'
 import { keepingLiveMenusLawful, problemsOf } from './checks.ts'
+import {
+  assertStyleReferences,
+  type SectionStyleRow,
+  type StyleInput,
+  styleColumns,
+  styleOf,
+} from './section-style.ts'
 import { assertBranches, blankToNull, lockMenus, menuChanged } from './shared.ts'
 import { keepVersion } from './versions.ts'
 
-type SectionName = { name: string; nameAr?: string | null | undefined }
+type SectionName = { name: string; nameAr?: string | null | undefined } & StyleInput
 
 async function menuRow(ctx: Ctx, id: string) {
   const row = await ctx.tx.selectFrom('catalog.menu').selectAll().where('id', '=', id).executeTakeFirst()
@@ -71,7 +78,17 @@ export async function getMenu(ctx: Ctx, id: string): Promise<MenuDetail> {
   if (!summary) throw notFound('Menu')
   const sections = await ctx.tx
     .selectFrom('catalog.section')
-    .select(['id', 'name', 'nameAr'])
+    .select([
+      'id',
+      'name',
+      'nameAr',
+      'note',
+      'noteAr',
+      'layout',
+      'addGroupId',
+      'pictureFileId',
+      'featuredItemId',
+    ])
     .where('menuId', '=', id)
     .orderBy('position')
     .orderBy('createdAt')
@@ -99,7 +116,10 @@ export async function getMenu(ctx: Ctx, id: string): Promise<MenuDetail> {
   return {
     ...summary,
     sections: sections.map((s) => ({
-      ...s,
+      id: s.id,
+      name: s.name,
+      nameAr: s.nameAr,
+      ...styleOf(s),
       items: items
         .filter((i) => i.sectionId === s.id)
         .map(({ sectionId: _, ...i }) => ({ ...i, type: i.type as ItemType, soldBy: i.soldBy as SoldBy })),
@@ -197,6 +217,7 @@ export async function copyMenu(ctx: Ctx, id: string): Promise<{ id: string }> {
         name: section.name,
         nameAr: section.nameAr,
         position: section.position,
+        ...styleColumns(section as SectionStyleRow),
       })
       .execute()
     const placed = await ctx.tx
@@ -260,6 +281,7 @@ export async function reorderMenus(ctx: Ctx, ids: readonly string[]) {
 export async function createSection(ctx: Ctx, menuId: string, input: SectionName): Promise<{ id: string }> {
   await lockMenus(ctx)
   await menuRow(ctx, menuId)
+  await assertStyleReferences(ctx, input)
   const last = await ctx.tx
     .selectFrom('catalog.section')
     .select(({ fn }) => fn.max('position').as('position'))
@@ -275,6 +297,7 @@ export async function createSection(ctx: Ctx, menuId: string, input: SectionName
       name: input.name,
       nameAr: blankToNull(input.nameAr),
       position: (last?.position ?? -1) + 1,
+      ...styleColumns(input),
     })
     .execute()
   await menuChanged(ctx, menuId)
@@ -284,10 +307,11 @@ export async function createSection(ctx: Ctx, menuId: string, input: SectionName
 export async function updateSection(ctx: Ctx, id: string, input: SectionName) {
   await lockMenus(ctx)
   const section = await sectionRow(ctx, id)
+  await assertStyleReferences(ctx, input)
   await keepingLiveMenusLawful(ctx, () =>
     ctx.tx
       .updateTable('catalog.section')
-      .set({ name: input.name, nameAr: blankToNull(input.nameAr) })
+      .set({ name: input.name, nameAr: blankToNull(input.nameAr), ...styleColumns(input) })
       .where('id', '=', id)
       .execute(),
   )

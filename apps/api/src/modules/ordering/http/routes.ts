@@ -1,4 +1,4 @@
-import { fairSplitApi, iftarApi, orderingApi, returnsApi } from '@mubinflow/contracts'
+import { fairSplitApi, foundApi, iftarApi, orderingApi, returnsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
@@ -7,6 +7,7 @@ import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { spendPerGuest } from '../application/export.ts'
 import { fairSplit, saveFairSplit, whoseShare } from '../application/fair-split.ts'
+import { closeFound, foundItems, logFound, markAsked, whoSatThere } from '../application/found.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
 import { answerIdCheck } from '../application/id-check.ts'
@@ -244,7 +245,7 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
   implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
   implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))
-  implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
+  implement(api.recipeCard, (ctx, { params, query }) => recipeCard(ctx, params.id, query.language))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok
@@ -273,4 +274,9 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
   implement(api.history, (ctx, { query }) => history(ctx, query))
   implement(api.historyDetail, (ctx, { params }) => historyDetail(ctx, params.id))
+  implement(foundApi.list, (ctx, { query }) => foundItems(ctx, query.show))
+  implement(foundApi.log, (ctx, { body }) => logFound(ctx, body))
+  implement(foundApi.who, (ctx, { params }) => whoSatThere(ctx, params.id))
+  implement(foundApi.asked, (ctx, { params, body }) => markAsked(ctx, params.id, body.orderId))
+  implement(foundApi.close, (ctx, { params, body }) => closeFound(ctx, params.id, body))
 }

@@ -6,6 +6,7 @@ import {
   ItemInput,
   type ItemType,
   type LibraryPrefill,
+  NutriMark,
   type OptionGroup,
   stockApi,
 } from '@mubinflow/contracts'
@@ -15,10 +16,12 @@ import { type ReactNode, useState } from 'react'
 import { Controller, FormProvider, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { DishFactsFields } from '@/features/catalog/dish-facts-fields'
 import { GroupDialog } from '@/features/catalog/group-dialog'
 import { COMMON_TAGS, useMenuOptions, useTagLabel } from '@/features/catalog/options'
 import { PhonePreview } from '@/features/catalog/phone-preview'
 import { PictureField } from '@/features/catalog/picture-field'
+import { FilePicker } from '@/features/compliance/common'
 import { DescribeDish } from '@/features/library/describe'
 import { LibraryPicker } from '@/features/library/picker'
 import { useAction, useApi } from '@/shared/api'
@@ -31,6 +34,7 @@ import {
   ChipGroup,
   ErrorState,
   IconButton,
+  ImageUpload,
   Loading,
   MoneyField,
   SelectField,
@@ -140,10 +144,29 @@ function Editor({
     minAge: item?.minAge ?? null,
     calories: item?.calories ?? null,
     calorieMethod: item?.calorieMethod ?? null,
+    calorieEvidenceFileId: item?.calorieEvidenceFileId ?? null,
+    forChildren: item?.forChildren ?? false,
+    healthyApproval: item?.healthyApproval ?? null,
+    nutriMark: item?.nutriMark ?? null,
+    portionGrams: item?.portionGrams ?? null,
+    pieces: item?.pieces ?? null,
+    serves: item?.serves ?? null,
+    sizePhotoFileId: item?.sizePhotoFileId ?? null,
     prepMinutes: item?.prepMinutes ?? null,
     barcode: item?.barcode ?? null,
     sku: item?.sku ?? null,
     notInBranches: item?.notInBranches ?? [],
+    dishNumber: item?.dishNumber ?? null,
+    newUntil: item?.newUntil ?? null,
+    servedFrom: item?.servedFrom ?? null,
+    availableFrom: item?.availableFrom ?? null,
+    originCountry: item?.originCountry ?? null,
+    drinkStyle: item?.drinkStyle ?? null,
+    drinkStyleAr: item?.drinkStyleAr ?? null,
+    abvBp: item?.abvBp ?? null,
+    proteinG: item?.proteinG ?? null,
+    raw: item?.raw ?? false,
+    noDiscounts: item?.noDiscounts ?? false,
     groupIds: item?.groupIds ?? [],
     comboSteps: item?.comboSteps ?? [],
     ...(item ? { version: item.version } : {}),
@@ -270,6 +293,77 @@ function Preview({ groups }: { groups: OptionGroup[] }) {
         groups: (values.groupIds ?? []).flatMap((id) => groups.find((g) => g.id === id) ?? []),
       }}
     />
+  )
+}
+
+/** What the menu rules of Abu Dhabi and Dubai ask of a dish, beyond calories. */
+function MenuLawFields() {
+  const t = useT('catalog')
+  const form = useFormContext<Values>()
+  const diets = useWatch({ control: form.control, name: 'diets' })
+  const evidence = useWatch({ control: form.control, name: 'calorieEvidenceFileId' })
+  const approval = useWatch({ control: form.control, name: 'healthyApproval' })
+  const nutriMark = useWatch({ control: form.control, name: 'nutriMark' })
+  const set = { shouldDirty: true }
+  return (
+    <>
+      <FilePicker
+        label={t('field.calorieEvidence')}
+        value={evidence ? [evidence] : []}
+        onChange={(ids) => form.setValue('calorieEvidenceFileId', ids.at(-1) ?? null, set)}
+      />
+      <SelectField
+        label={t('field.nutriMark')}
+        value={nutriMark ?? ''}
+        onChange={(e) =>
+          form.setValue('nutriMark', e.target.value ? NutriMark.parse(e.target.value) : null, set)
+        }
+        options={[
+          { value: '', label: t('nutri.none') },
+          ...NutriMark.options.map((value) => ({ value, label: value.toUpperCase() })),
+        ]}
+      />
+      {diets?.includes('healthy') && (
+        <>
+          <TextField
+            type="date"
+            label={t('field.healthyApprovedOn')}
+            hint={t('field.healthyApprovedOn_hint')}
+            value={approval?.on ?? ''}
+            onChange={(e) =>
+              form.setValue(
+                'healthyApproval',
+                e.target.value ? { on: e.target.value, reference: approval?.reference ?? '' } : null,
+                set,
+              )
+            }
+          />
+          {approval && (
+            <TextField
+              label={t('field.healthyReference')}
+              value={approval.reference ?? ''}
+              onChange={(e) =>
+                form.setValue('healthyApproval', { ...approval, reference: e.target.value }, set)
+              }
+            />
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+/** Which of the allergens have to be declared, so nobody leaves one out thinking it is optional. */
+function AllergenLaw() {
+  const t = useT('catalog')
+  const rules = useApi(catalogApi.allergenRules)
+  if (!rules.data) return null
+  const list = (codes: readonly string[]) => codes.map((a) => t(`allergen.${a}`)).join(t('recipe.comma'))
+  return (
+    <p className="text-sm text-ink-soft">
+      {t('field.allergens_mandatory', { list: list(rules.data.mandatory) })}{' '}
+      {t('field.allergens_other', { list: list(rules.data.other) })}
+    </p>
   )
 }
 
@@ -437,12 +531,24 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
           />
           <Controller
             control={form.control}
+            name="forChildren"
+            render={({ field }) => (
+              <Toggle
+                label={t('field.for_children')}
+                checked={field.value ?? false}
+                onChange={field.onChange}
+              />
+            )}
+          />
+          <Controller
+            control={form.control}
             name="containsAlcohol"
             render={({ field }) => (
               <Toggle label={t('field.alcohol')} checked={field.value} onChange={field.onChange} />
             )}
           />
         </div>
+        <AllergenLaw />
         <Controller
           control={form.control}
           name="allergensConfirmed"
@@ -549,6 +655,9 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
   const soldBy = useWatch({ control: form.control, name: 'soldBy' })
   return (
     <>
+      <Fold title={t('part.menu')} invalid={Boolean(errors.dishNumber || errors.proteinG)}>
+        <DishFactsFields />
+      </Fold>
       <Fold title={t('part.description')}>
         <TextArea label={t('field.description')} dir="ltr" {...form.register('description')} />
         <TextArea label={t('field.descriptionAr')} dir="rtl" lang="ar" {...form.register('descriptionAr')} />
@@ -608,7 +717,17 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
       >
         <Steps itemId={itemId} />
       </Fold>
-      <Fold title={t('part.food')} invalid={Boolean(errors.calories || errors.minAge || errors.tags)}>
+      <Fold
+        title={t('part.food')}
+        invalid={Boolean(
+          errors.calories ||
+            errors.minAge ||
+            errors.tags ||
+            errors.portionGrams ||
+            errors.pieces ||
+            errors.serves,
+        )}
+      >
         <Controller
           control={form.control}
           name="diets"
@@ -665,6 +784,43 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
             placeholder={t('calorie_method.none')}
             options={CalorieMethod.options.map((m) => ({ value: m, label: t(`calorie_method.${m}`) }))}
             {...form.register('calorieMethod', { setValueAs: (v) => v || null })}
+          />
+          <MenuLawFields />
+          <TextField
+            label={t('field.portionGrams')}
+            type="number"
+            min={1}
+            dir="ltr"
+            error={errors.portionGrams?.message}
+            {...form.register('portionGrams', numberOrNull)}
+          />
+          <TextField
+            label={t('field.pieces')}
+            type="number"
+            min={1}
+            dir="ltr"
+            error={errors.pieces?.message}
+            {...form.register('pieces', numberOrNull)}
+          />
+          <TextField
+            label={t('field.serves')}
+            hint={t('field.serves_hint')}
+            type="number"
+            min={1}
+            dir="ltr"
+            error={errors.serves?.message}
+            {...form.register('serves', numberOrNull)}
+          />
+          <Controller
+            control={form.control}
+            name="sizePhotoFileId"
+            render={({ field }) => (
+              <ImageUpload
+                label={t('field.sizePhoto')}
+                value={field.value ?? null}
+                onChange={field.onChange}
+              />
+            )}
           />
           <TextField
             label={t('field.minAge')}

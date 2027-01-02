@@ -34,8 +34,11 @@ import {
   PromotionRow,
   ReplacedPrice,
   SetAvailability,
+  ShownDishFacts,
+  ShownSectionStyle,
   SoldBy,
   StockFollowRow,
+  WaitingDish,
 } from './manage.ts'
 import { ApplyMenuReading, MenuReading, MenuReadingResult } from './menu-reading.ts'
 import {
@@ -79,6 +82,9 @@ const group = <T extends z.ZodType>(option: T) =>
     max: z.int(),
     /** Somebody has checked the allergens of these choices. */
     allergensChecked: z.boolean().default(false),
+    onMenu: z.boolean().optional(),
+    /** Asks how hot, lowest first. A guest's phone remembers the answer. */
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 
@@ -100,6 +106,9 @@ export const DayPrice = z.object({
 export type DayPrice = z.infer<typeof DayPrice>
 
 export const SellableItem = z.object({
+  ...ShownDishFacts.shape,
+  /** Served later today or from a later day: shown with when, and not orderable yet. */
+  notYet: z.boolean().optional(),
   id: Id,
   brandId: Id,
   name: z.string(),
@@ -130,6 +139,9 @@ export const SellableItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen).default([]),
@@ -139,8 +151,12 @@ export const SellableItem = z.object({
   tags: z.array(FoodTag),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  forChildren: z.boolean().optional(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
+  /** Approved by the health authority as a healthy option. */
+  healthyApproved: z.boolean().optional(),
+  nutriMark: z.enum(['a', 'b', 'c', 'd', 'e']).optional(),
   prepMinutes: z.int().nullable(),
   barcode: z.string().nullable(),
   soldOut: z.boolean(),
@@ -190,6 +206,7 @@ export const SellableMenu = z.object({
       nameAr: z.string().nullable(),
       sections: z.array(
         z.object({
+          ...ShownSectionStyle.shape,
           id: Id,
           name: z.string(),
           nameAr: z.string().nullable(),
@@ -961,6 +978,33 @@ export const catalogApi = {
     wholeCompany: true,
     body: ImportRequest,
     response: ImportResult,
+  }),
+  waitingDishes: endpoint({
+    method: 'GET',
+    path: '/catalog/waiting',
+    summary: 'Dishes brought in that wait for their check before they go on a menu',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    response: z.array(WaitingDish),
+  }),
+  confirmDishes: endpoint({
+    method: 'POST',
+    path: '/catalog/waiting/confirm',
+    summary: 'Confirm allergens, pork and alcohol of many dishes, and put them on their menus',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ ids: z.array(Id).min(1).max(2000) }),
+    response: z.object({
+      confirmed: z.int(),
+      refused: z.array(z.object({ name: z.string(), code: z.string() })),
+    }),
+  }),
+  allergenRules: endpoint({
+    method: 'GET',
+    path: '/catalog/allergen-rules',
+    summary: 'Which allergens have to be declared, and which are only reported to',
+    access: 'catalog.view_menu',
+    response: z.object({ mandatory: z.array(Allergen), other: z.array(Allergen) }),
   }),
   menuStyle: endpoint({
     method: 'GET',

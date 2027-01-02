@@ -49,6 +49,12 @@ Off until switched on (Settings, Order rules). A guest who orders ahead of a boo
 - For the Ramadan switch (E34): `saveIftar`, `readIftar` and `iftarAt` are exported from the module.
 - Open: only orders paid ahead with a booking. Walk-ins and the online shop's pick-up are not offered it. Calculated times were checked against published tables for Dubai only, to two minutes.
 
+## Children first (E46)
+
+A dish marked "A children's dish" on the menu (`catalog.item.for_children`) goes to the kitchen on a ticket of its own, marked "Children first" and ahead of the queue. At a table, the other food sent with it is held for 5 minutes (Settings, Order rules: 0 to 20) and then fires by itself; drinks never wait, a takeaway is not split in time, and "Fire" releases it sooner. On the guest's phone a button shows only those dishes, as large pictures (`children-menu.tsx`, loaded when opened). On by default: it does nothing until a dish is marked.
+
+Open: food sent to the kitchen in a later round is not held back for the children; the waiter's order screen has no picture view of its own.
+
 ## Guests' phones
 
 | Part | Rule |
@@ -73,7 +79,15 @@ Off until switched on (Settings, Order rules). A guest who orders ahead of a boo
 ### Small things on the guest's phone (`docs/EXTRAS.md`)
 
 - **Build it as you like (E41).** Leaving out and swapping are the dish's "remove" and "choice" groups. Price, allergens, the allergy warning and calories follow each tap (`dishAllergens`, `dishCalories` in core, the same sum the server makes). An option's calories are what it adds; a minus figure takes away. A dish without its own figure shows none. An extra's recipe allergens count like ticked ones.
+- **My spice level (E44).** The owner marks a choice group "asks how spicy" (mildest first). The phone keeps the place of what was taken and picks it on the next dish that asks; nothing is kept on the server. The kitchen reads it as any other choice.
+- **Portion truth (E42).** An item may say its weight, number of pieces and for how many, and carry the venue's own photo with a hand or a fork for size (`catalog.item`, typed under Food information). The dish sheet shows them. Left empty, nothing is said.
+- **Large letters and read aloud (E47).** "Larger letters" grows the whole page by 30% and stays on the phone; a kiosk returns to ordinary letters for the next person. The menu (as filtered) and a dish can be read by the phone's own voice; how good it sounds, and whether Arabic is there, depends on the phone. Not heard on a real phone.
+- **Guide price in a tourist's currency (E52).** Off until switched on (Guest ordering). US dollars at the official peg (`USD_PEG`, `packages/uae-rules`, from a secondary source); other rates are typed with their source and date and hidden after 31 days. Shown beside the menu price and under a dish; the bill, the buttons and every payment stay in dirhams. No rate service is connected. The till's rates for foreign notes are a different figure (what the venue pays for them) and are not used.
 - **Not happy (E50).** At a table, a quiet button under the bill sends a call of kind `manager`. Only those with `ordering.answer_unhappy` (managers and the owner) are told, see it on Calls and can close it; it also goes to their phone where notices are connected. Off per branch under Settings, Guest ordering. A table code or "staff open first" applies to it as to the bill.
+
+### Lost and found (E54)
+
+`/lost` (Sell group). What was found, a photo, the table or place; the time and the person are noted. For a table, "Who sat there?" lists that business day's orders on it, with name and number from the order, the guest's profile or the booking (needs `guests.find`). "Ask on WhatsApp" opens the staff member's own WhatsApp with the words written and records who asked: the system sends nothing. Closed as given back or got rid of, once. The photo is private (`ordering.take_orders`). A table that was moved or joined is looked up by the tables its order has now. No reminder or disposal deadline.
 
 ### Orders taken on the phone
 
@@ -224,6 +238,13 @@ Off until switched on (`/leftovers`, menu). A manager offers a dish: a lower pri
 
 The portions are the number the manager counts: stock is consumed when sold, but the system does not know how many cooked portions are left, and it has no record of use-by times for cooked food, so that time is typed in. No refund rule beyond the ordinary ones; the page says none is given unless the venue cannot hand it over.
 
+
+## Office round (E53)
+
+- Switched on in the online shop's settings; the page is `/round/<branch>`. Whoever starts it says the pick-up time, when choosing closes (the kitchen keeps its lead time after that) and who pays.
+- Each pays their own: every choice is an ordinary paid-first pick-up order, named "Sara · Ali" for the bag; unpaid ones lapse when the round closes.
+- The host pays: choices wait and become one order with the person's name as a note on every line.
+- Two links: the host's shows everything, the colleagues' only their own choice. Only the menu of the online shop (no alcohol or shisha); set meals and weighed dishes are left out. Allergies are not asked on this page: people with one order from the full shop.
 
 ## Mistakes and returns book (E60)
 

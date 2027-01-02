@@ -25,6 +25,7 @@ useRecipeMarks(dishMarks)
 /** The only file other modules may import from stock. */
 export { assertStorable } from './application/apart.ts'
 export { type DishRecipe, recipeAsOrdered } from './application/cards.ts'
+export { setExamplePrice } from './application/example-prices.ts'
 export { costsOfLines, type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
 export {
   consignedUsedWorth,
@@ -41,6 +42,7 @@ export {
   usedInRecipes,
 } from './application/ingredients.ts'
 export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.ts'
+export { plateGuide } from './application/recipe-book.ts'
 export {
   allergensOf,
   costOf,
@@ -114,3 +116,4 @@ export const stockModule: AppModule = {
     { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },
   ],
 }
+export { refuseUnderAge as refuseUnderAgeAlcohol } from './application/under-age.ts'

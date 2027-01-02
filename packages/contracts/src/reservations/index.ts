@@ -41,6 +41,10 @@ export type Occasion = z.infer<typeof Occasion>
 export const SeatingWish = z.enum(['any', 'indoor', 'outdoor'])
 export type SeatingWish = z.infer<typeof SeatingWish>
 
+/** What somebody in the party needs, beside high chairs, which are counted. */
+export const GuestNeed = z.enum(['step_free', 'quiet', 'prayer_room'])
+export type GuestNeed = z.infer<typeof GuestNeed>
+
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time such as 19:30')
 const Party = z.int().min(1).max(500)
 const Minutes = z.int().min(15).max(720)
@@ -123,6 +127,8 @@ export const SpendRule = z
 export type SpendRule = z.infer<typeof SpendRule>
 
 export const BookingRules = z.object({
+  /** Where the prayer room is, such as "First floor, beside the lifts". Guests who ask are told. */
+  prayerRoom: z.string().trim().max(200).nullable().default(null),
   /** Guests choose their table on the plan of the venue. "Any table" stays. */
   pickTable: z.boolean().default(true),
   /** How long a table is kept for a guest who is deciding or paying. */
@@ -224,8 +230,11 @@ export const Reservation = z.object({
   notes: z.string().nullable(),
   /** What somebody in the party must not eat. It goes onto the order when they sit down. */
   allergies: z.array(Allergen).default([]),
+  /** Whether the guest agreed that they are kept. */
+  allergyConsent: z.boolean().default(false),
   occasion: Occasion.nullable(),
   highChairs: z.int(),
+  needs: z.array(GuestNeed).default([]),
   seating: SeatingWish,
   smoking: z.boolean(),
   marketingConsent: z.boolean(),
@@ -263,8 +272,14 @@ export type Reservation = z.infer<typeof Reservation>
 const Details = {
   notes: z.string().trim().max(500).nullish(),
   allergies: z.array(Allergen).default([]),
+  /**
+   * The guest said yes to keeping their allergies, which say something about health. Without it they are there for
+   * the visit, so that the kitchen is warned, and removed after it.
+   */
+  allergyConsent: z.boolean().optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).default(0),
+  needs: z.array(GuestNeed).max(3).default([]),
   seating: SeatingWish.default('any'),
   smoking: z.boolean().default(false),
   language: Language.default('en'),
@@ -296,8 +311,10 @@ export const ChangeInput = z.object({
   durationMinutes: Minutes.optional(),
   notes: z.string().trim().max(500).nullish(),
   allergies: z.array(Allergen).optional(),
+  allergyConsent: z.boolean().optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).optional(),
+  needs: z.array(GuestNeed).max(3).optional(),
 })
 export type ChangeInput = z.infer<typeof ChangeInput>
 
@@ -408,6 +425,8 @@ export const ChannelBook = z.object({
   notes: z.string().trim().max(500).nullish(),
   /** What somebody in the party cannot eat, where the partner asks for it. */
   allergies: z.array(Allergen).max(20).default([]),
+  /** The guest's own yes to keeping them past the visit. */
+  allergyConsent: z.boolean().optional(),
 })
 export type ChannelBook = z.infer<typeof ChannelBook>
 export const ChannelChange = z.object({
@@ -417,6 +436,7 @@ export const ChannelChange = z.object({
   partySize: Party,
   /** Left out, what the booking says stays. */
   allergies: z.array(Allergen).max(20).optional(),
+  allergyConsent: z.boolean().optional(),
 })
 export type ChannelChange = z.infer<typeof ChannelChange>
 export const ChannelRef = z.object({ ref: PartnerRef })
@@ -468,6 +488,8 @@ export const BookingVenue = z.object({
     .default([]),
   /** Occasions the venue gets something ready for, offered while booking. */
   occasions: z.array(Occasion).default([]),
+  /** Where the prayer room is. Null: the venue has said nothing of one. */
+  prayerRoom: z.string().nullable().default(null),
   /** A guest can ask to be told when a full time frees up. */
   tellWhenFree: z.boolean().default(false),
   /** The waiting list can be joined from a phone now. */
@@ -491,6 +513,8 @@ export type GuestPicture = z.infer<typeof GuestPicture>
 
 /** What a guest sees of their own booking, through their private link. */
 export const GuestBooking = z.object({
+  highChairs: z.int().default(0),
+  needs: z.array(GuestNeed).default([]),
   /** Not confirmed yet: the venue answers by this time. */
   confirmBy: IsoDateTime.nullable().default(null),
   /** The venue could not confirm the request. */
@@ -511,6 +535,9 @@ export const GuestBooking = z.object({
   canMove: z.boolean(),
   depositFils: z.int(),
   depositPaidFils: z.int(),
+  /** Of the deposit: what paid the bill, and what is left of it and still to be given back. */
+  depositUsedFils: z.int().default(0),
+  depositBackFils: z.int().default(0),
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
@@ -558,6 +585,8 @@ export const OnlineBookInput = z.object({
   requestKey: z.uuid(),
   /** The code sent to the mobile, where one is asked. */
   phoneCode: z.string().trim().max(10).optional(),
+  highChairs: z.int().min(0).max(6).default(0),
+  needs: z.array(GuestNeed).max(3).default([]),
   /** The table picked on the plan. Left out, the best free one is given. */
   tableId: Id.optional(),
   /** What the hold of the picked table answered with. */

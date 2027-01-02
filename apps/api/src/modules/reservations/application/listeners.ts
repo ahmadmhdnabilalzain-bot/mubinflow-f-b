@@ -255,10 +255,34 @@ export const listeners: EventHandler[] = [
   }),
 
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
+    // Bookings under one of their numbers that joined no profile.
+    const gone = new Set(event.phoneHashes ?? [])
+    const unlinked = gone.size
+      ? await ctx.tx
+          .selectFrom('reservations.reservation')
+          .select(['id', 'phone'])
+          .where('guestId', 'is', null)
+          .where('phone', 'is not', null)
+          .execute()
+      : []
+    // The "tell me" list holds a name and a number too.
+    if (gone.size) {
+      const wanted = await ctx.tx.selectFrom('reservations.wanted').select(['id', 'phone']).execute()
+      for (const row of wanted) {
+        if (!gone.has(await ctx.keyedHash(`guests.erased_phone:${row.phone}`))) continue
+        await ctx.tx.deleteFrom('reservations.wanted').where('id', '=', row.id).execute()
+      }
+    }
+    const theirs: string[] = []
+    for (const row of unlinked) {
+      if (gone.has(await ctx.keyedHash(`guests.erased_phone:${row.phone}`))) theirs.push(row.id)
+    }
     await ctx.tx
       .updateTable('reservations.reservation')
       .set(WITHOUT_THE_PERSON)
-      .where('guestId', '=', event.guestId)
+      .where((eb) =>
+        eb.or([eb('guestId', '=', event.guestId), ...(theirs.length ? [eb('id', 'in', theirs)] : [])]),
+      )
       .execute()
   }),
 ]

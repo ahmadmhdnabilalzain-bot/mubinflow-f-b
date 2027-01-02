@@ -8,6 +8,7 @@ import { Can, useSession } from '@/entities/session'
 import { IngredientForm } from '@/features/stock/ingredient-form'
 import { RecipeEditor } from '@/features/stock/recipe-editor'
 import { QtyField, unitPrice, useUnits } from '@/features/stock/units'
+import { YieldTest } from '@/features/stock/yield-test'
 import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -346,6 +347,9 @@ function IngredientPanel({ id, onClose }: { id: string; onClose: () => void }) {
                         content: <RecipeEditor kind="prep" id={id} />,
                       },
                     ]
+                  : []),
+                ...(d.ingredient.kind === 'bought'
+                  ? [{ key: 'yield', label: t('yield.tab'), content: <YieldTest item={d.ingredient} /> }]
                   : []),
                 {
                   key: 'history',

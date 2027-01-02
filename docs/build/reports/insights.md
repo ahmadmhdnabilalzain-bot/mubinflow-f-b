@@ -88,6 +88,13 @@ CI does not run on this branch.
 
 Full run on `95a42105`: lint and types clean, vitest 3966 passed and 1 skipped (540 files), build ok, browser tests 502 passed and 4 failed. None of the four is in insights. `guest-rest:69` and `venue-booking:205` pass on the later `claude/stage-5` (`5fe8fa29`); `operator:204` (Arabic) passed when run again; `guest-weight` still fails there (95,116 bytes, limit 88,000), and no insights text or code is in the files the guest page loads.
 
+## Offline branch (faults 273 and 276)
+
+- Done: Home, reports, the profit page and the scheduled report's message name a branch whose server is silent and since when; after closing the cloud says the day has not come in; a venue's server shows its one branch by name.
+- Proof, on `aa727a39`: two-server tests (written first, failed, then passed); vitest 4179 passed, 4 failed, 1 skipped; browser tests 538 passed, 6 failed; lint and types clean, build ok.
+- The failures, none from this work: `plan-lists` (`/public/treats` missing), `texts.test` (two ordering errors without text), two in `guest-account.test`, `food-law:27`, `publicpage:84` (both languages) and `guest-weight` also fail on `claude/stage-5` `3e304101`; `operator:205` (both languages) fails only in the full run and passes alone.
+- The screens were tested with the server's answer stood in (no venue server in the browser tests).
+
 ## First round
 
 ## 1. Branch and commit

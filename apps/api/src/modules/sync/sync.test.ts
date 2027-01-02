@@ -251,6 +251,53 @@ describe('without a connection', () => {
     expect(await company.owner.call(syncApi.listConflicts)).toEqual([])
   })
 
+  it('says the dish, the field, both prices, who and where, and sets the chosen one', async () => {
+    await servers.settled()
+    await servers.unplug()
+    const dish = servers.menu.items.latte
+    const price = (t: TestApp, priceFils: number) =>
+      t.as(company, (ctx) =>
+        ctx.tx.updateTable('catalog.item').set({ priceFils }).where('id', '=', dish).execute(),
+      )
+    const priceNow = (t: TestApp) =>
+      t
+        .as(company, (ctx) =>
+          ctx.tx.selectFrom('catalog.item').select('priceFils').where('id', '=', dish).executeTakeFirst(),
+        )
+        .then((r) => r?.priceFils)
+    await price(cloud, 4_800)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await price(venue, 5_000)
+    servers.cable.plugIn()
+    await until('the later price everywhere', async () => (await priceNow(cloud)) === 5_000)
+    await servers.settled()
+
+    const [clash] = (await company.owner.call(syncApi.listConflicts)).filter((c) => c.rowId === dish)
+    expect(clash?.thing).toBe('Latte')
+    expect(clash?.fields).toEqual([
+      {
+        column: 'price_fils',
+        kept: { kind: 'money', value: 5_000 },
+        dropped: { kind: 'money', value: 4_800 },
+        now: 'kept',
+      },
+    ])
+    expect(clash?.sides).toMatchObject([
+      { side: 'kept', venue: 'Back office PC', usable: false },
+      { side: 'dropped', venue: null, usable: true },
+    ])
+
+    await company.owner.call(syncApi.useConflict, {
+      params: { id: clash?.id ?? '' },
+      body: { side: 'dropped' },
+    })
+    expect(await priceNow(cloud)).toBe(4_800)
+    await until('the chosen price in the venue', async () => (await priceNow(venue)) === 4_800)
+    expect(await company.owner.call(syncApi.listConflicts)).toEqual([])
+    const history = await company.owner.call(catalogApi.priceHistory, { query: {} })
+    expect(history.some((h) => h.newFils === 4_800)).toBe(true)
+  })
+
   it('settles the same thing made on both sides, and shows a person what only they can solve', async () => {
     await servers.settled()
     await servers.unplug()

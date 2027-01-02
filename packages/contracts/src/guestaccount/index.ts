@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { LoyaltyState } from '../guests/index.ts'
-import { ReservationStatus } from '../reservations/index.ts'
+import { GuestNeed, ReservationStatus } from '../reservations/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IsoDateTime, Language } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
@@ -48,6 +48,8 @@ export const GuestPrefill = z.object({
   name: z.string(),
   phone: z.string(),
   allergies: z.array(Allergen),
+  /** What they said they need the last time they booked. */
+  needs: z.array(GuestNeed).default([]),
 })
 export type GuestPrefill = z.infer<typeof GuestPrefill>
 

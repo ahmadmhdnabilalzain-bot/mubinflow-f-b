@@ -1,6 +1,8 @@
 import {
   type Account,
   complianceApi,
+  dealroomApi,
+  energyApi,
   finesApi,
   ledgerApi,
   partnersApi,
@@ -300,6 +302,10 @@ export class Office {
       params: { id: first.id },
       body: { date: addDays(day, -2), kind: 'paid_out', amountFils: 1_500_000, money: 'bank' },
     })
+    const folder = await this.#owner.call(dealroomApi.createFolder, {
+      body: { name: 'For a franchise partner' },
+    })
+    await this.#owner.call(dealroomApi.seal, { params: { id: folder.id } })
   }
 
   /** One fine paid, one that was objected to, one that has to be paid this week. */
@@ -348,6 +354,17 @@ export class Office {
         body: { kind, name, location: 'Kitchen' },
       })
     }
+    // The plan as somebody started it, not yet judged and signed, and one contractor who came.
+    await this.#owner.call(complianceApi.startHaccp, { body: { language: 'en' } })
+    await this.#owner.call(complianceApi.addContractorVisit, {
+      body: {
+        kind: 'pest',
+        contractor: 'Gulf Pest Services',
+        visitedOn: this.#first,
+        findings: 'No signs of pests. Bait stations renewed.',
+        fileIds: [],
+      },
+    })
   }
 
   plan(day: string): Moment[] {
@@ -378,6 +395,11 @@ export class Office {
     if (weekday(day) === 4) story.push({ when: at(day, '15:00'), happens: () => this.#paySuppliers(day) })
     if (weekday(day) === 1) story.push({ when: at(day, '12:50'), happens: () => this.#clearCheques(day) })
     if (weekday(day) === 6) story.push({ when: at(day, '12:20'), happens: () => this.#payFromTheTin(day) })
+    // The electricity meter, read on the way out and on the way in for the last two weeks.
+    if (day >= addDays(this.#today, -14) && day < this.#today) {
+      story.push({ when: at(day, '09:00'), happens: () => this.#readMeter('opening', 95_000) })
+      story.push({ when: at(day, '24:40'), happens: () => this.#readMeter('closing', 378_000) })
+    }
     // The food safety book of the last month. Older pages would look the same.
     if (day >= addDays(this.#today, -30)) {
       for (const time of ['09:10', '12:10', '15:10', '18:10', '21:10', '24:10']) {
@@ -385,6 +407,17 @@ export class Office {
       }
     }
     return story
+  }
+
+  /** In thousandths of a unit, as the meter counts up. */
+  #meter = 48_200_000
+
+  async #readMeter(moment: 'closing' | 'opening', usedSince: number): Promise<void> {
+    this.#meter += usedSince
+    await this.#owner.call(energyApi.readMeter, {
+      params: { id: newId() },
+      body: { utility: 'electricity', valueMilli: this.#meter, moment },
+    })
   }
 
   /** The rent cheques the bank has paid by now. */

@@ -17,6 +17,8 @@ const DEFAULTS: OrderingSettings = {
   favouriteItemIds: [],
   popularThisHour: false,
   billWaitMinutes: 10,
+  childrenFirst: true,
+  childrenHeadStartMinutes: 5,
   recipeCards: false,
   cookTogether: false,
   packCheck: false,

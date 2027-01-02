@@ -7,7 +7,7 @@ import {
 import type { Ctx } from '../../../platform/context.ts'
 
 export interface ConsentChange {
-  purpose: 'allergy' | 'marketing'
+  purpose: 'allergy' | 'marketing' | 'family'
   channel: MarketingChannel | null
   granted: boolean
   source: string
@@ -49,6 +49,7 @@ export function currentConsent(history: ConsentRecord[]) {
     answers.find((c) => c.purpose === purpose && c.channel === channel)
   return {
     allergy: latest('allergy', null)?.granted ?? false,
+    family: latest('family', null)?.granted ?? false,
     marketing: MARKETING_CHANNELS.filter((channel) => latest('marketing', channel)?.granted),
     /** Whether the guest ever answered for this channel. */
     answered: (channel: MarketingChannel) => latest('marketing', channel) !== undefined,

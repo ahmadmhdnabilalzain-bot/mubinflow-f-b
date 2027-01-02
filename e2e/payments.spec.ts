@@ -1326,7 +1326,7 @@ for (const language of ['en', 'ar'] as const) {
       .click()
 
     await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
-    await page.getByRole('link', { name: ar ? /^التالية/ : /^Next: bill/ }).click()
+    await page.getByRole('link', { name: ar ? /^التالي: / : /^Next: bill/ }).click()
     await expect(page.getByTestId('table-left')).toContainText(ar ? 'المتبقي' : 'Left to pay')
     await expectGoodPage(page)
     await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
@@ -1419,10 +1419,16 @@ for (const lang of ['en', 'ar'] as const) {
     await button(page, words.exact).click()
     await expect.poll(() => sent.length).toBe(1)
     await page.reload()
-    await button(page, words.half).click()
-    await button(page, words.exact).click()
-    await expect.poll(() => sent.length).toBe(2)
-    expect(sent[1]?.paymentId).toBe(sent[0]?.paymentId)
+    // The till kept it: it sends it again itself, and does not ask for the money a second time.
+    await expect(page.getByTestId('kept')).toBeVisible()
+    await expect(button(page, words.exact)).toHaveCount(0)
+    await expect.poll(() => sent.length).toBeGreaterThan(1)
+    expect(new Set(sent.map((s) => s.paymentId)).size).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(page.getByTestId('kept')).toHaveCount(0)
+    const view = await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })
+    expect(view.payments.map((p) => p.id)).toEqual([sent[0]?.paymentId])
   })
 }
 
@@ -1553,5 +1559,57 @@ for (const lang of ['en', 'ar'] as const) {
     await card.click()
     await expect(page.getByRole('heading', { name: say('pay.paid') })).toBeVisible()
     await bridge.stop()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill uses only its own deposit, says what is left, and counts it once (${lang})`, async ({
+    page,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    const branchId = company.branchId
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 100_000 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.takeDeposit, {
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: 40_000, detail: 'Omar, Friday' },
+      branchId,
+    })
+    await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    if (lang === 'ar') await useArabic(page)
+    const words = JSON.parse(
+      readFileSync(`apps/web/src/shared/i18n/locales/payments/${lang}.json`, 'utf8'),
+    ) as Record<string, string>
+    const say = (key: string) => words[key] as string
+
+    await page.goto('/pos/till')
+    await page.getByRole('button', { name: /T1/ }).first().click()
+    // Another party's deposit is not one tap away: it is searched by name and asked about.
+    await button(page, say('method.deposit')).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('Omar, Friday')).toBeHidden()
+    await dialog.getByRole('button', { name: say('deposit.others') }).click()
+    await dialog.getByLabel(say('deposit.search')).fill('Omar')
+    await dialog.getByRole('button', { name: 'Omar, Friday' }).click()
+    await page.getByRole('button', { name: say('deposit.use_it') }).click()
+    await expect(page.getByRole('dialog').getByText('Omar, Friday')).toBeVisible()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /\d\.\d\d/ })
+      .first()
+      .click()
+    await expect(page.getByRole('heading', { name: say('pay.paid') })).toBeVisible()
+
+    // What was not needed is said on the till until it is given back.
+    await page.goto('/pos/till')
+    await page.getByRole('link', { name: say('deposit.to_return_one') }).click()
+    await expect(page.getByText(say('deposit.bill_paid'))).toBeVisible()
+    await expectGoodPage(page)
+
+    await page.goto('/money/payments')
+    await expect(page.getByText(say('list.total_hint'))).toBeVisible()
+    // 400.00 of deposit came in. Using part of it on the bill brought nothing new.
+    await expect(page.getByText(say('list.total')).locator('..')).toContainText('400.00')
   })
 }

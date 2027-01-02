@@ -4,9 +4,9 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
-import { onlinePaymentsOn } from '../../../payments/index.ts'
+import { heldForBill, onlinePaymentsOn } from '../../../payments/index.ts'
 import { lineIsDown } from '../../../sync/index.ts'
-import { feeProfile } from '../../../tax/index.ts'
+import { feeProfile, refundsOfInvoices } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
@@ -85,7 +85,7 @@ async function orderFor(
     lines,
     totals: order.totals,
     paidFils: order.paidFils,
-    openFils: order.openFils,
+    openFils: Math.max(0, order.openFils - (await heldForBill(ctx, order.id))),
     billAsked: order.billAskedAt !== null,
     dueAt: order.dueAt,
   }
@@ -101,6 +101,12 @@ async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receip
     .where('buyer', 'is', null)
     .orderBy('number')
     .execute()
+  const refunds = await refundsOfInvoices(
+    ctx,
+    checks.flatMap((c) => c.invoiceId ?? []),
+  )
+  const refunded = (invoiceId: string) =>
+    refunds.reduce((sum, r) => sum + (r.invoiceId === invoiceId ? r.totalFils : 0), 0)
   return Promise.all(
     checks.flatMap((c) =>
       c.invoiceId && c.invoiceNumber
@@ -109,6 +115,7 @@ async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receip
               number: c.invoiceNumber as string,
               token,
               totalFils: c.totalFils ?? 0,
+              refundedFils: refunded(c.invoiceId as string),
             })),
           ]
         : [],
@@ -129,6 +136,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   const data = visitData(ctx)
   let visit = await peekVisit(ctx)
   const at = await standing(ctx, visit)
+  let money = at.own
   const blocked = at.over ? null : await blockedBy(ctx, visit, at)
   // Remember the table's order while it is open, so that the receipt can be found after it is paid. A page that only
   // shows the cloud's copy writes nothing.
@@ -140,6 +148,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       .where('id', '=', visit.id)
       .execute()
     visit = { ...visit, orderId: at.orderId }
+    money = undefined
   }
   const settings = await guestSettings(ctx)
   const mode = await modeOf(ctx, data)
@@ -149,14 +158,14 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
-  const money = visit?.orderId
-    ? await ctx.tx
-        .selectFrom('ordering.guestOrder')
-        .select(['status', 'payBy'])
-        .where('id', '=', visit.orderId)
-        .where('branchId', '=', ctx.branch)
-        .executeTakeFirst()
-    : undefined
+  if (!money && visit?.orderId) {
+    money = await ctx.tx
+      .selectFrom('ordering.guestOrder')
+      .select(['status', 'payBy'])
+      .where('id', '=', visit.orderId)
+      .where('branchId', '=', ctx.branch)
+      .executeTakeFirst()
+  }
   const payBy = money?.status === 'open' ? money.payBy : null
   const notPaid = money?.status === 'cancelled' && money.payBy !== null
   return {

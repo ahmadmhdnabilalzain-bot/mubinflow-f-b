@@ -1,4 +1,4 @@
-import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
+import { type Currency, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -11,9 +11,11 @@ import { freeDrawer } from '@/features/payments/free-drawer.ts'
 import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { UnpaidBills, useUnpaidBills } from '@/features/payments/unpaid-bills.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { useArmed } from '@/shared/lib/use-armed.ts'
 import {
   Button,
   CheckboxField,
@@ -53,6 +55,8 @@ export default function ShiftPage() {
               ) : (
                 <Start
                   till={data}
+                  // It appears where "Close shift" was just pressed.
+                  justClosed={closed !== null}
                   onStarted={() => {
                     setClosed(null)
                     // Somebody who came to take cash for a bill goes back to it.
@@ -90,7 +94,8 @@ function Closed({ shift }: { shift: ShiftSummary }) {
   )
 }
 
-function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
+function Start({ till, justClosed, onStarted }: { till: Till; justClosed: boolean; onStarted: () => void }) {
+  const armed = useArmed(justClosed)
   const t = useT('payments')
   const format = useFormat()
   const toast = useToast()
@@ -139,7 +144,7 @@ function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
       {known && (
         <p className="text-sm text-ink-soft">{t('shift.left', { amount: format.money(known.leftFils) })}</p>
       )}
-      <Button type="submit" size="lg" busy={open.isPending} disabled={!drawer.trim()}>
+      <Button type="submit" size="lg" busy={open.isPending} disabled={!armed || !drawer.trim()}>
         {t('till.open_shift')}
       </Button>
     </form>
@@ -271,7 +276,8 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
   const toast = useToast()
   const errorText = useErrorText('payments')
   const onError = (e: unknown) => toast('error', errorText(e))
-  const staff = useApi(orderingApi.staff)
+  const unpaid = useUnpaidBills()
+  const [unpaidSeen, setUnpaidSeen] = useState(false)
   const till = useApi(paymentsApi.till)
   const [abroad, setAbroad] = useState<Partial<Record<Currency, number>>>({})
   // Every currency the till takes, and any this shift holds from before the owner changed that.
@@ -379,6 +385,10 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
         )
       }}
     >
+      <UnpaidBills bills={unpaid} />
+      {unpaid.length > 0 && (
+        <CheckboxField label={t('shift.unpaid_seen')} checked={unpaidSeen} onChange={setUnpaidSeen} />
+      )}
       <OpenTabs tabs={openTabs} />
       {askAboutTabs && (
         <CheckboxField label={t('nightlife:left_open.yes')} checked={tabsSeen} onChange={setTabsSeen} />
@@ -413,12 +423,10 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
         value={next}
         onChange={(e) => setNext(e.target.value)}
         placeholder={t('shift.nobody')}
-        options={(staff.data ?? [])
-          .filter((p) => p.id !== shift.userId)
-          .map((p) => ({ value: p.id, label: p.name }))}
+        options={result.mayTakeOver.map((p) => ({ value: p.id, label: p.name }))}
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="lg" busy={close.isPending}>
+        <Button type="submit" size="lg" busy={close.isPending} disabled={unpaid.length > 0 && !unpaidSeen}>
           {t('shift.close')}
         </Button>
         <Button size="lg" variant="quiet" onClick={() => count.reset()}>

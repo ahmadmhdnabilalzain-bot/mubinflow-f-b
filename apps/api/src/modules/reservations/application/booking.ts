@@ -3,6 +3,7 @@ import type {
   BookInput,
   BookingRules,
   ChangeInput,
+  GuestNeed,
   PartyInput,
   Reservation,
   Slot,
@@ -187,6 +188,28 @@ function pick(all: TableSpec[], ids: string[]): TableSpec[] {
   return chosen as TableSpec[]
 }
 
+/** What is wished of the table of a booking, as it stands. */
+const wishOf = (row: { seating: string; smoking: boolean; needs: string[] }): Wish => ({
+  seating: row.seating as Wish['seating'],
+  smoking: row.smoking,
+  needs: row.needs as GuestNeed[],
+})
+
+/** A step-free table was asked for and none was left: somebody has to sort it before the party arrives. */
+async function checkNeeds(ctx: Ctx, row: Row): Promise<void> {
+  if (!row.needs.includes('step_free') || row.tableIds.length === 0) return
+  const stepFree = new Set((await tables(ctx)).filter((t) => t.stepFree).map((t) => t.id))
+  if (row.tableIds.every((id) => stepFree.has(id))) return
+  await ctx.notify({
+    kind: 'reservations.needs_table',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: row.name, at: row.startsAt },
+    link: `/host?date=${row.businessDay}`,
+    dedupeKey: `reservations.needs_table:${row.id}:${row.startsAt}`,
+  })
+}
+
 // ---------------------------------------------------------------- booking
 
 export interface BookOptions {
@@ -252,7 +275,7 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
     start,
     minutes: duration,
     party: input.partySize,
-    wish: { seating: input.seating, smoking: input.smoking },
+    wish: { seating: input.seating, smoking: input.smoking, needs: input.needs },
     tableIds: input.tableIds,
     holdKey: options.holdKey,
     pace: rules.coversPerQuarterHour,
@@ -299,8 +322,10 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       phoneProven: options.phone?.proven ?? true,
       notes: input.notes || null,
       allergies: [...new Set(input.allergies)],
+      allergyConsentAt: input.allergies.length && input.allergyConsent ? ctx.now.toISOString() : null,
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
+      needs: [...new Set(input.needs)],
       seating: input.seating,
       smoking: input.smoking,
       // Nobody gives consent for a number that may not be theirs.
@@ -323,6 +348,7 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
     })
     .returningAll()
     .executeTakeFirstOrThrow()
+  await checkNeeds(ctx, row)
   await keepMinimum(ctx, row)
   // A request is announced when somebody says yes to it; until then the staff are asked.
   if (options.confirmBy) await askStaff(ctx, row)
@@ -402,10 +428,15 @@ export async function change(
     duration = Math.max(duration, stayMinutes(rules, party))
   }
 
+  const newNeeds = input.needs?.some((n) => !row.needs.includes(n)) ?? false
   let tableIds = row.tableIds
   const needsPlace =
     row.status !== 'waiting' &&
-    (timeChanged || partyChanged || input.tableIds !== undefined || duration !== row.durationMinutes)
+    (timeChanged ||
+      partyChanged ||
+      newNeeds ||
+      input.tableIds !== undefined ||
+      duration !== row.durationMinutes)
   if (needsPlace) {
     tableIds = await place(ctx, {
       start: row.status === 'seated' ? ctx.now.getTime() : start,
@@ -419,9 +450,10 @@ export async function change(
             )
           : duration,
       party,
-      wish: { seating: row.seating as Wish['seating'], smoking: row.smoking },
+      wish: wishOf({ ...row, needs: input.needs ?? row.needs }),
       tableIds: input.tableIds,
-      keep: row.tableIds,
+      // A party that now says it needs something is placed again.
+      keep: newNeeds ? undefined : row.tableIds,
       ignore: id,
       holdKey: options.holdKey,
       pace: timeChanged || partyChanged ? rules.coversPerQuarterHour : null,
@@ -439,8 +471,16 @@ export async function change(
     ...(input.phone === undefined ? {} : { phone: input.phone }),
     ...(input.notes === undefined ? {} : { notes: input.notes || null }),
     ...(input.allergies === undefined ? {} : { allergies: [...new Set(input.allergies)] }),
+    // A list that changed was not the one agreed to, unless the yes comes with it.
+    ...(input.allergyConsent
+      ? { allergyConsentAt: ctx.now.toISOString() }
+      : input.allergies !== undefined &&
+          [...new Set(input.allergies)].sort().join() !== [...row.allergies].sort().join()
+        ? { allergyConsentAt: null }
+        : {}),
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
+    ...(input.needs === undefined ? {} : { needs: [...new Set(input.needs)] }),
     ...(row.status === 'booked' &&
     (partyChanged || timeChanged || [...tableIds].sort().join() !== [...row.tableIds].sort().join())
       ? await dueAfter(ctx, rules, row, {
@@ -468,6 +508,7 @@ export async function change(
   }
   const after = await update(ctx, id, values)
   await keepMinimum(ctx, after)
+  if (needsPlace) await checkNeeds(ctx, after)
   // Food ordered ahead follows the booking to its new time, and hears of a new allergy.
   if (after.aheadOrderId) {
     if (timeChanged) await moveAheadOrder(ctx, after.aheadOrderId, after.startsAt)
@@ -516,7 +557,7 @@ export async function settleArrival(ctx: Ctx, id: string): Promise<void> {
   const busy = await holdings(ctx, start, end, id)
   const free = new Set(freeTables(all, busy, start, end).map((t) => t.id))
   if (row.overbooked || row.tableIds.every((tableId) => free.has(tableId))) return
-  const wish = { seating: row.seating as Wish['seating'], smoking: row.smoking }
+  const wish = wishOf(row)
   const other = chooseTables(all, busy, start, end, row.partySize, wish)
   const moved = await update(ctx, id, other ? { tableIds: other } : { tableIds: [], overbooked: true })
   await keepMinimum(ctx, moved)
@@ -573,7 +614,7 @@ async function tablesNow(ctx: Ctx, row: Row, given: string[] | undefined): Promi
     minutes: given?.length ? 1 : row.durationMinutes,
     keepMinutes: 1,
     party: row.partySize,
-    wish: { seating: row.seating as Wish['seating'], smoking: row.smoking },
+    wish: wishOf(row),
     tableIds: given,
     keep: row.tableIds,
     ignore: row.id,
@@ -804,8 +845,10 @@ async function insertNow(
       phoneProven: values.phone?.proven ?? true,
       notes: input.notes || null,
       allergies: [...new Set(input.allergies)],
+      allergyConsentAt: input.allergies.length && input.allergyConsent ? ctx.now.toISOString() : null,
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
+      needs: [...new Set(input.needs)],
       seating: input.seating,
       smoking: input.smoking,
       marketingConsent: input.marketingConsent,
@@ -828,7 +871,7 @@ export async function walkIn(ctx: Ctx, input: PartyInput): Promise<Reservation> 
   const want = {
     start: ctx.now.getTime(),
     party: input.partySize,
-    wish: { seating: input.seating, smoking: input.smoking },
+    wish: { seating: input.seating, smoking: input.smoking, needs: input.needs },
     tableIds: input.tableIds,
     pace: null,
     force: false,

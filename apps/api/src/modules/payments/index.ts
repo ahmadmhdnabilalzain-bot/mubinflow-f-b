@@ -3,6 +3,7 @@ import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { runsThisBranch } from '../../platform/responsibility.ts'
 import { guardSplit } from '../ordering/index.ts'
+import { noteAppRefund, noteAppSale } from './application/app-money.ts'
 import { describePaymentsApprovals } from './application/approval-subjects.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
@@ -17,6 +18,7 @@ import { paymentWebhooks } from './http/webhooks.ts'
 export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
 export { QR_REFERENCE } from './application/attempts.ts'
 export {
+  bookingDepositUse,
   bookingMoney,
   checkBookingPayments,
   payBookingDeposit,
@@ -32,7 +34,17 @@ export {
   noteUnconfirmed,
   startCard,
 } from './application/card.ts'
-export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export {
+  answerDeposits,
+  assertDepositAnswered,
+  depositLeftFor,
+  depositUnansweredFils,
+  describeDeposits,
+  heldForBill,
+  openDeposits,
+  referToDeposits,
+  takeDeposit,
+} from './application/deposits.ts'
 export { billsInDoubt } from './application/doubts.ts'
 export {
   type AddedTip,
@@ -60,6 +72,7 @@ export {
   type OnlinePaymentStatus,
   onlinePayment,
   onlinePaymentsOn,
+  referenceTaken,
   startOnlinePayment,
 } from './application/online.ts'
 export { tipsOfOrders } from './application/order-tips.ts'
@@ -74,6 +87,7 @@ export { cashRounding } from './application/settings.ts'
 /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
 export { guardShiftClose, useDrawer } from './application/shift.ts'
 export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
+export { sameSignature } from './infrastructure/signature.ts'
 
 /** A bill somebody is paying stays as it is until the money has arrived or the payment is stopped. */
 const holdSplit = () =>
@@ -102,6 +116,11 @@ export const paymentsModule: AppModule = {
   },
   rawRoutes: paymentWebhooks,
   handlers: [
+    on('payments.send_back', 'payments.send_back', (ctx, e) => sendBack(ctx, e.owedId)),
+    on('channels.app_sale', 'payments.app_sale', noteAppSale),
+    on('payments.refunded', 'payments.app_refund', noteAppRefund),
+    on('channels.app_sale', 'payments.app_sale', noteAppSale),
+    on('payments.refunded', 'payments.app_refund', noteAppRefund),
     on('payments.send_back', 'payments.send_back', (ctx, e) => sendBack(ctx, e.owedId)),
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     onArrival(['payments.gateway_event'], 'payments.gateway_news', (ctx, { table, ids }) =>

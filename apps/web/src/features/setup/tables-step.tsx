@@ -1,6 +1,7 @@
 import { floorApi, orderingApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
+import { useSendingKey } from '@/features/floor/sending-key.ts'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, LinkButton, TextField, useErrorText, useToast } from '@/shared/ui'
@@ -19,6 +20,7 @@ export function TablesStep({ count, refresh }: { count: number; refresh: () => v
     { name: 'Inside', nameAr: 'الداخل', count: howMany(inside), seats: 4 },
     { name: 'Outside', nameAr: 'الخارج', count: howMany(outside), seats: 4, outdoor: true },
   ].filter((a) => a.count > 0)
+  const sendingKey = useSendingKey(areas)
 
   if (count > 0) {
     return (
@@ -37,7 +39,7 @@ export function TablesStep({ count, refresh }: { count: number; refresh: () => v
       className="flex flex-wrap items-end gap-3"
       onSubmit={(e) => {
         e.preventDefault()
-        make.mutate({ body: { areas } }, { onError: (err) => toast('error', errorText(err)) })
+        make.mutate({ body: { areas, sendingKey } }, { onError: (err) => toast('error', errorText(err)) })
       }}
     >
       <TextField

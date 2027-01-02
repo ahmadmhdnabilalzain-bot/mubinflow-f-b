@@ -1,4 +1,5 @@
 import type { Ticket } from '@mubinflow/contracts'
+import { mentionsAllergy } from '@mubinflow/core'
 import { BookOpen, Check, Repeat, TriangleAlert, Zap } from 'lucide-react'
 import {
   minutesSince,
@@ -123,7 +124,8 @@ export function TicketCard({
           {t('kds.again')}
         </p>
       )}
-      {ticket.rush && !ticket.again && (
+      {ticket.forChildren && <p className="bg-warn-soft px-3 py-1 text-xl font-bold">{t('kds.children')}</p>}
+      {ticket.rush && !ticket.again && !ticket.forChildren && (
         <p className="flex items-center gap-2 bg-warn-soft px-3 py-1 font-semibold">
           <Zap className="size-5" aria-hidden />
           {t('kds.rush')}
@@ -135,7 +137,16 @@ export function TicketCard({
           {t('allergy.kitchen', { allergens: words.allergens(ticket.allergies) })}
         </p>
       )}
-      {ticket.note && <p className="px-3 pt-2 font-medium whitespace-pre-line">{ticket.note}</p>}
+      {ticket.note && (
+        <p
+          className={cx(
+            'px-3 pt-2 font-medium whitespace-pre-line',
+            mentionsAllergy(ticket.note) && 'bg-danger py-2 text-xl font-bold text-on-danger',
+          )}
+        >
+          {ticket.note}
+        </p>
+      )}
       <ul className="flex-1 divide-y divide-line">
         {ticket.lines.map((line) => (
           <li key={line.id} className="flex items-stretch">
@@ -176,7 +187,16 @@ export function TicketCard({
                     {t('line.leave_out', { what: line.leaveOut.map(words.tag).join(t('list_comma')) })}
                   </span>
                 )}
-                {line.note && <span className="block text-lg font-semibold">{line.note}</span>}
+                {line.note && (
+                  <span
+                    className={cx(
+                      'block text-lg font-semibold',
+                      mentionsAllergy(line.note) && 'font-bold text-danger',
+                    )}
+                  >
+                    {line.note}
+                  </span>
+                )}
                 {line.allergyConflicts.length > 0 && (
                   <span className="block font-bold text-danger">
                     {t(line.allergyConfirmedBy ? 'allergy.confirmed' : 'allergy.unconfirmed', {

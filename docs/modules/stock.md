@@ -75,3 +75,15 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 `/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.
 
+## The right plate (E61)
+
+The recipe card of the kitchen screen (a branch switches cards on under Order rules) starts with the recipe book's photos of the finished dish, and gives the steps in the language the cook's screen is set to where somebody wrote them on the book page (`stock.recipe_steps`, nine languages, `stock.recipes` to write). Steps remember the method they were written from: after the recipe changes they are not shown, the book says to write them again, and the card gives the new recipe's own steps. An approved recipe locks them with the rest.
+
+Open: the steps are typed, there is no machine translation; set-menu dishes have their own card and steps; recipes of options and prepared items have neither.
+
+## Yield test (E64)
+
+A bought ingredient's panel has a "Yield test" tab: what was weighed before trimming and what was left (`stock.yield_test`, only added; `stock.waste` to weigh). The figure offered is all that came out of all that went in over the branch's last three weighings. "Use this in costs" (`stock.recipes`) writes it into the ingredient's usable share, which recipe costs and stock deduction already read; costs of past sales stay as frozen. The share belongs to the company, so the last one applied counts in every branch.
+
+Open: trim that has its own use (bones for stock) is not valued; a prepared item has no test, its batch already records what came out.
+

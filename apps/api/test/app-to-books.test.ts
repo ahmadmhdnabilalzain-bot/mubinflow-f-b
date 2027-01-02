@@ -1,4 +1,4 @@
-import { channelsApi, ledgerApi, type StatementInput, stockApi } from '@mubinflow/contracts'
+import { channelsApi, identityApi, ledgerApi, type StatementInput, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { deliver, latte, margherita, orderMessage, registerForVat, seedApp } from './channels-fixture.ts'
@@ -201,4 +201,17 @@ it('says when a commission comes from the contract, with no payout file yet', as
   const pizza = dishes.find((d) => d.menuItemId === menu.items.margherita)
   expect(pizza?.estimatedOrders).toBe(1)
   expect(pizza?.commissionFils).toBeGreaterThan(0)
+})
+
+it('shows somebody of one branch nothing of another', async () => {
+  await company.owner.call(identityApi.createBranch, {
+    body: { name: 'Second', emirate: 'SHJ', venueTypes: ['restaurant'] },
+  })
+  const me = await company.owner.call(identityApi.me)
+  const second = me.branches.find((b) => b.name === 'Second')?.id ?? ''
+  const manager = await t.person(company, 'manager', { branchId: second })
+  const days = { from: '2027-01-01', to: '2027-01-31' }
+  expect(await manager.call(channelsApi.dishProfit, { query: days })).toEqual([])
+  const apps = await manager.call(channelsApi.profit, { query: days })
+  expect(apps.reduce((sum, a) => sum + a.orders, 0)).toBe(0)
 })

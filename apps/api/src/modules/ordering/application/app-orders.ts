@@ -8,8 +8,8 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { sendLines, serveOrder, soldItems } from './kitchen.ts'
-import { insertLines, linesById, priceLines } from './lines.ts'
-import { openOrder } from './orders.ts'
+import { insertLines, linesById, priceLines, voidSent } from './lines.ts'
+import { closeEmpty, openOrder } from './orders.ts'
 import { touched } from './shared.ts'
 import { loadState, loadStates, lockOpenOrder, lockOrder, optionsOf, partsOf, sumTotals } from './state.ts'
 
@@ -205,4 +205,17 @@ export async function deliveryOrders(
 /** The rider or driver took the food: what is ready leaves the kitchen screens. */
 export async function handOverFood(ctx: Ctx, orderId: string): Promise<void> {
   await serveOrder(ctx, await lockOrder(ctx, orderId))
+}
+
+/**
+ * An app order cancelled after its sale was written: the credit note takes the money back, and nothing of it is cooked,
+ * packed or carried any more. What was made stays used up.
+ */
+export async function dropAppOrder(ctx: Ctx, orderId: string, reason: string): Promise<void> {
+  const order = await lockOrder(ctx, orderId)
+  if (order.status === 'cancelled') return
+  const sent = (await loadState(ctx, order)).lines.filter((l) => l.state === 'sent')
+  await voidSent(ctx, order, sent, { reason, made: true })
+  await closeEmpty(ctx, order, reason)
+  await touched(ctx, orderId)
 }

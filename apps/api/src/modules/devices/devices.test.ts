@@ -664,7 +664,7 @@ describe('allergies and the due time on kitchen paper', () => {
     })
     await t.drainEvents()
     const paper = textOf((await newest(opened.id)) as never)
-    expect(paper).toContain('ALLERGY: nuts')
+    expect(paper).toContain('ALLERGY: tree nuts')
     expect(paper).toContain('CURBSIDE')
     expect(paper).toContain('Silver sedan 123')
     expect(paper).toMatch(/Wanted at \/ مطلوب في\u200e?: 5 Jan 2027, 12:05/)
@@ -681,7 +681,7 @@ describe('allergies and the due time on kitchen paper', () => {
     const warnings = (await ticketJobs(sent.id)).filter((j) => textOf(j as never).includes('ALLERGY TOLD'))
     // One for the hot kitchen and one for the bar.
     expect(warnings).toHaveLength(2)
-    expect(textOf(warnings[0] as never)).toContain('ALLERGY: nuts')
+    expect(textOf(warnings[0] as never)).toContain('ALLERGY: tree nuts')
     expect(textOf(warnings[0] as never)).not.toContain('CANCEL')
   })
 
@@ -697,7 +697,7 @@ describe('allergies and the due time on kitchen paper', () => {
     })
     const copy = (await jobs()).find((j) => j.id === jobIds[0])
     expect(copy?.copy).toBe(true)
-    expect(textOf(copy as never)).toContain('ALLERGY: nuts')
+    expect(textOf(copy as never)).toContain('ALLERGY: tree nuts')
     expect(textOf(copy as never)).toContain('1 × Margherita')
   })
 })

@@ -14,6 +14,7 @@ import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
+  CheckboxField,
   ChipGroup,
   ConfirmDialog,
   Dialog,
@@ -197,6 +198,12 @@ export function ReservationDialog({
           <Fact label={t('source')} value={r.channelName ?? t(`source.${r.source}`)} />
           {r.occasion && <Fact label={t('occasion')} value={t(`occasion.${r.occasion}`)} />}
           {r.highChairs > 0 && <Fact label={t('high_chairs')} value={String(r.highChairs)} />}
+          {r.needs.length > 0 && (
+            <Fact
+              label={t('needs.title')}
+              value={r.needs.map((n) => t(`needs.${n}`)).join(t('list_comma'))}
+            />
+          )}
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
           {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
           {r.notes && <Fact label={t('notes')} value={r.notes} />}
@@ -335,6 +342,7 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
   const [phone, setPhone] = useState(r.phone ?? '')
   const [notes, setNotes] = useState(r.notes ?? '')
   const [allergies, setAllergies] = useState(r.allergies)
+  const [allergyConsent, setAllergyConsent] = useState(r.allergyConsent)
   const [problem, setProblem] = useState<string>()
   const [message, setMessage] = useState('')
   const save = useAction(reservationsApi.change, { refreshes, onDone: onClose })
@@ -347,6 +355,7 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
       phone: phone.trim() || null,
       notes: notes || null,
       allergies,
+      ...(allergies.length > 0 && allergyConsent ? { allergyConsent } : {}),
       ...(message.trim() ? { message: message.trim() } : {}),
       ...(movable && (day !== r.businessDay || time !== clock(r.at)) ? { date: day, time } : {}),
     })
@@ -410,6 +419,9 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
           onChange={(e) => setPhone(e.target.value)}
         />
         <AllergyChips legend={t('allergies')} value={allergies} onChange={setAllergies} />
+        {allergies.length > 0 && (
+          <CheckboxField label={t('allergy_keep')} checked={allergyConsent} onChange={setAllergyConsent} />
+        )}
         <TextArea label={t('notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
         <TextField
           label={t('message_to_guest')}

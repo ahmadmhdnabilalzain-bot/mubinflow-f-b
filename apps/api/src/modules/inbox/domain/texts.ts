@@ -81,6 +81,12 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: 'Hello {name}, about your last visit to {venue}: did we put it right? {link}',
     bodyAr: 'مرحباً {name}، بخصوص زيارتكم الأخيرة إلى {venue}: هل أصلحنا الأمر؟ {link}',
   },
+  // To a regular who stopped coming, once, and only with their yes to offers.
+  why_left: {
+    bodyEn:
+      'Hello {name}, we have not seen you at {venue} for a while. One question: what kept you away? {link}',
+    bodyAr: 'مرحباً {name}، مضت فترة لم نركم في {venue}. سؤال واحد: ما الذي أبعدكم؟ {link}',
+  },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
 }
@@ -107,6 +113,7 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   quotation: 'quotation',
   gift_card: 'gift_card',
   complaint_followup: 'complaint_followup',
+  why_left: 'why_left',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -128,6 +135,7 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   quotation: ['name', 'venue', 'link'],
   gift_card: ['name', 'from', 'amount', 'venue', 'code', 'note'],
   complaint_followup: ['name', 'venue', 'link'],
+  why_left: ['name', 'venue', 'link'],
 }
 
 const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)
@@ -146,3 +154,13 @@ export function whenFor(iso: string, language: Language): { date: string; time: 
 
 /** WhatsApp template values may not hold line breaks, tabs or long runs of spaces. */
 export const templateValue = (value: string) => value.replace(/\s+/g, ' ').trim() || '-'
+
+const LINK =
+  /:\/\/|www\.|\.\p{L}{2,}\/|\.(com|net|org|info|io|ae|sa|co|ly|me|link|app|xyz|shop|online|site|top)\b/iu
+
+/** A name goes into messages the venue sends, so a link typed as one is left out of them. */
+export const withoutLinks = (name: string): string =>
+  name
+    .split(/\s+/)
+    .filter((word) => !LINK.test(word))
+    .join(' ')

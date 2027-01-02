@@ -1,7 +1,7 @@
 import type { GuestCharges } from '@mubinflow/contracts'
 import { describe, expect, it } from 'vitest'
 import words from '../../../shared/i18n/locales/guest/en.json' with { type: 'json' }
-import { notices, payable, tipFils, vatIsAdded } from './charges.ts'
+import { notices, payable, priced, tipFils, vatIsAdded } from './charges.ts'
 
 const charges = (change: Partial<GuestCharges> = {}): GuestCharges => ({
   serviceChargeBp: 1_000,
@@ -15,6 +15,16 @@ const charges = (change: Partial<GuestCharges> = {}): GuestCharges => ({
 const dish = { amountFils: 10_000, noVat: false }
 
 describe('the charges on the basket', () => {
+  it('never says a charge is added where the prices include everything', () => {
+    const said = notices(charges({ priceBasis: 'all_inclusive' })).map(([key]) => key)
+    expect(said).toEqual(['charge.service_included', 'charge.municipality_included', 'charge.vat_included'])
+    expect(notices(charges({ priceBasis: 'vat_inclusive' })).map(([key]) => key)).toEqual([
+      'charge.service_added',
+      'charge.municipality_added',
+      'charge.vat_included',
+    ])
+  })
+
   it('says VAT is added only where it is not in the prices (D1)', () => {
     expect(vatIsAdded('all_inclusive')).toBe(false)
     expect(vatIsAdded('vat_inclusive')).toBe(false)
@@ -28,6 +38,23 @@ describe('the charges on the basket', () => {
     expect(payable([dish], charges({ priceBasis: 'all_inclusive' }), 0)).toBe(10_000)
     // Bringing it carries VAT where prices are without it, but no service charge or fee.
     expect(payable([dish], charges(), 1_000)).toBe(13_300)
+  })
+})
+
+describe('the amounts shown before an order is confirmed (C3, C8)', () => {
+  it('names the service charge, the municipality fee and VAT each as a sum', () => {
+    expect(priced([dish], charges(), 1_000)).toMatchObject({
+      serviceChargeFils: 1_000,
+      municipalityFeeFils: 700,
+      vatFils: 600,
+      totalFils: 13_300,
+    })
+    // Inside the prices, they are still said.
+    const inside = priced([dish], charges({ priceBasis: 'all_inclusive' }), 0)
+    expect(inside.totalFils).toBe(10_000)
+    expect(inside.serviceChargeFils).toBeGreaterThan(0)
+    expect(inside.municipalityFeeFils).toBeGreaterThan(0)
+    expect(inside.vatFils).toBeGreaterThan(0)
   })
 })
 

@@ -1,4 +1,4 @@
-import { complaintsApi } from '@mubinflow/contracts'
+import { complaintsApi, WHY_REASONS, type WhyReason } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { GuestPage } from '@/features/guests/guest-chrome'
@@ -14,8 +14,8 @@ export default function AskPage() {
   const question = useApi(complaintsApi.question, { params: { token } })
   const send = useAction(complaintsApi.answer)
   const [comment, setComment] = useState('')
-  const answer = (value: 'yes' | 'no') =>
-    send.mutate({ params: { token }, body: { answer: value, comment: comment || null } })
+  const answer = (body: { answer: 'yes' | 'no' } | { why: WhyReason }) =>
+    send.mutate({ params: { token }, body: { ...body, comment: comment || null } })
   return (
     <GuestPage brand={question.data?.brand}>
       <QueryView query={question}>
@@ -28,7 +28,7 @@ export default function AskPage() {
           ) : (
             <div className="grid gap-4">
               <p className="text-center text-ink-soft">{asked.venue}</p>
-              <h1 className="text-center text-2xl font-semibold">{t('ask.complaint')}</h1>
+              <h1 className="text-center text-2xl font-semibold">{t(`ask.${asked.kind}`)}</h1>
               <TextArea
                 label={t('ask.comment')}
                 value={comment}
@@ -39,12 +39,33 @@ export default function AskPage() {
                   {errorText(send.error)}
                 </p>
               )}
-              <Button size="lg" busy={send.isPending} onClick={() => answer('yes')}>
-                {t('ask.yes')}
-              </Button>
-              <Button size="lg" variant="secondary" busy={send.isPending} onClick={() => answer('no')}>
-                {t('ask.no')}
-              </Button>
+              {asked.kind === 'complaint' ? (
+                <>
+                  <Button size="lg" busy={send.isPending} onClick={() => answer({ answer: 'yes' })}>
+                    {t('ask.yes')}
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    busy={send.isPending}
+                    onClick={() => answer({ answer: 'no' })}
+                  >
+                    {t('ask.no')}
+                  </Button>
+                </>
+              ) : (
+                WHY_REASONS.map((why) => (
+                  <Button
+                    key={why}
+                    size="lg"
+                    variant="secondary"
+                    busy={send.isPending}
+                    onClick={() => answer({ why })}
+                  >
+                    {t(`why.${why}`)}
+                  </Button>
+                ))
+              )}
             </div>
           )
         }

@@ -10,6 +10,7 @@ const Count = z.int().min(1).max(10_000)
 const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
+export * from './cloak.ts'
 export * from './tickets.ts'
 export * from './valet.ts'
 
@@ -28,6 +29,11 @@ export const NightSettings = z.object({
   tokenMaxFils: Money.default(10_000),
   /** Seats the shisha permit allows. Zero means no shisha sessions until it is entered. */
   shishaSeats: z.int().min(0).max(2000).default(0),
+  /** Where the permit caps seats by zone of the smoking area. Empty: one cap for the branch. */
+  shishaZones: z
+    .array(z.object({ name: Name, seats: z.int().min(1).max(2000) }))
+    .max(20)
+    .default([]),
   coalEveryMinutes: z.int().min(5).max(120).default(20),
   sessionMinutes: z.int().min(15).max(600).default(90),
   /** Asked for the pipe when a session starts, and given back or kept when it ends. Zero: none is suggested. */
@@ -47,6 +53,10 @@ export const NightSettings = z.object({
   walkOutVatRelief: z.boolean().default(false),
   /** People the licence allows inside at once. Zero: only each night's own number holds. */
   licensedInside: z.int().min(0).max(100_000).default(0),
+  /** How long before the licence's last hour the floor is told to call last orders. 0: nobody is told. */
+  lastCallMinutes: z.int().min(0).max(120).default(30),
+  /** The taxi or driver service the venue calls for its guests. Empty: none is offered. */
+  taxiPhone: z.string().trim().max(30).default(''),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -83,8 +93,26 @@ export const EventInput = z.object({
 })
 export type EventInput = z.infer<typeof EventInput>
 
+export const PerformerInput = z.object({
+  name: Name,
+  nameAr: Name,
+  passport: z.string().trim().min(4).max(30),
+  nationality: Name,
+  profession: Name,
+})
+export type PerformerInput = z.infer<typeof PerformerInput>
+
+export const Performer = PerformerInput.omit({ passport: true }).extend({
+  id: Id,
+  /** The last characters of the passport number, for those who plan nights. */
+  passportEnd: z.string(),
+})
+export type Performer = z.infer<typeof Performer>
+
 export const Permit = z.object({
   title: z.object({ en: z.string(), ar: z.string() }),
+  /** The permit's number, when one is written down. */
+  number: z.string().nullable(),
   ready: z.boolean(),
   blocks: z.boolean(),
   applyBy: IsoDate,
@@ -102,7 +130,15 @@ export const NightEvent = EventInput.extend({
 })
 export type NightEvent = z.infer<typeof NightEvent>
 
-export const EventDetail = z.object({ event: NightEvent, permits: z.array(Permit) })
+export const EventDetail = z.object({
+  event: NightEvent,
+  permits: z.array(Permit),
+  performers: z.array(Performer),
+  /** Publishing waits until the performers are on record. */
+  performersNeeded: z.boolean(),
+  /** The number of the ticketing or event permit, to show on the event. */
+  permitNumber: z.string().nullable(),
+})
 export type EventDetail = z.infer<typeof EventDetail>
 
 export const PromoterInput = z.object({
@@ -203,6 +239,8 @@ export const DoorBoard = z.object({
   /** People on the bills still open, to hold beside what the door counted. */
   coversOnBills: z.int(),
   /** Cover and ticket bills still to be paid. */
+  /** Abu Dhabi: guests in national dress are not admitted where alcohol is served. */
+  noNationalDress: z.boolean(),
   unpaid: z.array(
     z.object({
       /** A cover of people already inside, not a ticket bought ahead. */ letIn: z.boolean(),
@@ -323,7 +361,13 @@ export const TabInput = z
     /** The guest's wristband: an ID seen at the door is then not asked again. */
     wristband: Wristband.nullish(),
     /** A card held for the tab. */
-    card: z.object({ amountFils: Money.min(100), approvalCode: OptionalText }).nullish(),
+    card: z
+      .object({
+        amountFils: Money.min(100),
+        approvalCode: OptionalText,
+        sameCodeMeant: z.boolean().optional(),
+      })
+      .nullish(),
   })
   .refine((v) => v.name || v.tableId || v.wristband, { path: ['name'], message: 'tab_needs_name' })
 export type TabInput = z.input<typeof TabInput>
@@ -351,7 +395,12 @@ export const Tab = z.object({
 })
 export type Tab = z.infer<typeof Tab>
 
-export const HoldChange = z.object({ amountFils: Money.min(100), approvalCode: OptionalText })
+export const HoldChange = z.object({
+  amountFils: Money.min(100),
+  approvalCode: OptionalText,
+  /** Staff say this code of the card terminal really is on another open tab too. */
+  sameCodeMeant: z.boolean().optional(),
+})
 export const WalkOutInput = z.object({
   /** The code of the capture on a stand-alone terminal. */
   approvalCode: OptionalText,
@@ -400,6 +449,8 @@ export const ShishaStart = z.object({
   label: Name,
   flavour: Name,
   seats: z.int().min(1).max(30),
+  /** Which zone of the smoking area, where zones have their own caps. */
+  zone: z.string().trim().max(60).nullish(),
   /** Everyone smoking was seen to be 18 or older. */
   ageChecked: z.boolean(),
   /** A deposit for the pipe, taken now. */
@@ -421,6 +472,7 @@ export const ShishaSession = z.object({
   label: z.string(),
   flavour: z.string(),
   seats: z.int(),
+  zone: z.string().nullable(),
   startedAt: IsoDateTime,
   endsBy: IsoDateTime,
   nextCoalAt: IsoDateTime,
@@ -443,6 +495,7 @@ export const ShishaBoard = z.object({
   depositFils: Money,
   allowed: z.boolean(),
   reason: z.string().nullable(),
+  zones: z.array(z.object({ name: z.string(), seats: z.int(), used: z.int() })),
 })
 export type ShishaBoard = z.infer<typeof ShishaBoard>
 
@@ -450,6 +503,8 @@ export const CloakInput = z.object({
   items: z.int().min(1).max(50),
   note: OptionalText,
   wristband: Wristband.nullish(),
+  /** The hook or shelf they were put on. */
+  place: z.string().trim().max(40).nullish(),
 })
 export const CloakTicket = z.object({
   id: Id,
@@ -458,6 +513,9 @@ export const CloakTicket = z.object({
   items: z.int(),
   note: z.string().nullable(),
   wristband: z.string().nullable(),
+  place: z.string().nullable(),
+  /** The guest's page for this ticket. */
+  url: z.string(),
   outAt: IsoDateTime,
   returnedAt: IsoDateTime.nullable(),
 })
@@ -547,6 +605,18 @@ export const NightReport = z.object({
 })
 export type NightReport = z.infer<typeof NightReport>
 
+/** Null where the licence names no last hour. */
+export const LastCallBoard = z
+  .object({
+    state: z.enum(['serving', 'last_call', 'closed']),
+    closesAt: z.string(),
+    minutesLeft: z.int(),
+    /** The bills to tell, once last orders have begun. */
+    bills: z.array(z.object({ orderId: Id, where: z.string(), toldBy: z.string().nullable() })),
+  })
+  .nullable()
+export type LastCallBoard = z.infer<typeof LastCallBoard>
+
 const branch = { scope: 'branch' } as const
 const manage = { access: 'nightlife.manage', ...branch } as const
 const door = { access: 'nightlife.door', ...branch } as const
@@ -588,6 +658,23 @@ export const nightlifeApi = {
     ...branch,
     params: IdParams,
     response: EventDetail,
+  }),
+  addPerformer: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/performers',
+    summary: 'Record a performer of a night',
+    ...manage,
+    params: IdParams,
+    body: PerformerInput,
+    response: Ok,
+  }),
+  removePerformer: endpoint({
+    method: 'DELETE',
+    path: '/nightlife/events/:id/performers/:performerId',
+    summary: 'Take a performer off a night',
+    ...manage,
+    params: IdParams.extend({ performerId: Id }),
+    response: Ok,
   }),
   createEvent: endpoint({
     method: 'POST',
@@ -826,6 +913,21 @@ export const nightlifeApi = {
     response: SpendMeter,
   }),
 
+  lastCall: endpoint({
+    method: 'GET',
+    path: '/nightlife/last-call',
+    summary: 'How long the bar may still serve, and who is still to be told',
+    ...bar,
+    response: LastCallBoard,
+  }),
+  lastCallTold: endpoint({
+    method: 'POST',
+    path: '/nightlife/last-call/:id/told',
+    summary: 'Say that a table was told about last orders',
+    ...bar,
+    params: IdParams,
+    response: Ok,
+  }),
   tabs: endpoint({
     method: 'GET',
     path: '/nightlife/tabs',

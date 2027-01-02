@@ -71,6 +71,16 @@ export function ForecastView() {
                       </span>
                       <span className="flex flex-wrap items-center gap-2">
                         {d.special && <Badge tone="info">{t(`forecast.${d.special}`)}</Badge>}
+                        {d.town.titles.length > 0 && (
+                          <Badge tone="info">
+                            {d.town.liftBp
+                              ? t(d.town.liftBp < 0 ? 'forecast.town_less' : 'forecast.town_more', {
+                                  titles: d.town.titles.join(', '),
+                                  percent: format.percent(Math.abs(d.town.liftBp)),
+                                })
+                              : t('forecast.town', { titles: d.town.titles.join(', ') })}
+                          </Badge>
+                        )}
                         {d.basedOn > 0 && d.basedOn < 3 && <Badge tone="warn">{t('forecast.rough')}</Badge>}
                         <span className="text-lg font-semibold num">
                           {d.basedOn === 0 ? t('forecast.unknown') : format.money(d.salesFils)}

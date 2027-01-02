@@ -6,20 +6,19 @@ import type { Ctx } from '../../../platform/context.ts'
 import { bookedParties } from '../../reservations/index.ts'
 import { eventValues } from '../../segments/index.ts'
 import { averageMiss, type DayHistory, estimate } from '../domain/forecast.ts'
+import { eventDays, liftOn } from '../domain/town.ts'
 import { branchesFor } from './access.ts'
 import { tradingDay } from './signals.ts'
 import { type Scope, within } from './totals.ts'
+import { townFor } from './town-events.ts'
 
-const holidaysAround = (day: string): Set<string> => {
+export const holidaysAround = (day: string): Set<string> => {
   const year = Number(day.slice(0, 4))
   return new Set([year - 1, year, year + 1].flatMap((y) => holidayYear(y)?.days.map((d) => d.date) ?? []))
 }
 
-export async function forecast(ctx: Ctx, branchId?: string): Promise<SalesForecast> {
-  const allowed = await branchesFor(ctx, 'insights.view', branchId)
-  const today = await tradingDay(ctx, allowed[0]?.id as string)
-  const branchIds = allowed.map((b) => b.id)
-  // Enough for eight weeks back of Ramadan days too, which lie a year apart.
+/** What each day traded, by hour, as far back as the forecast looks: eight weeks of Ramadan days a year apart too. */
+export async function salesHistory(ctx: Ctx, today: string, branchIds: string[]) {
   const scope = { from: addDays(today, -400), to: addDays(today, -1), branchIds }
   const { rows } = await sql<{ day: string; hour: number; net: string }>`
     select s.business_day as day, s.hour, sum(s.net_fils) as net from insights.sale s
@@ -31,8 +30,31 @@ export async function forecast(ctx: Ctx, branchId?: string): Promise<SalesForeca
     day.hours.set(row.hour, Number(row.net))
     history.set(row.day, day)
   }
+  return history
+}
+
+export async function forecast(ctx: Ctx, branchId?: string): Promise<SalesForecast> {
+  const allowed = await branchesFor(ctx, 'insights.view', branchId)
+  const today = await tradingDay(ctx, allowed[0]?.id as string)
+  const branchIds = allowed.map((b) => b.id)
+  const history = await salesHistory(ctx, today, branchIds)
   const holidays = holidaysAround(today)
-  const days = Array.from({ length: 7 }, (_, i) => estimate(addDays(today, i), history, holidays))
+  const town = await townFor(ctx, branchIds)
+  const taken = eventDays(town)
+  const ordinary = new Map([...history].filter(([d]) => !taken.has(d)))
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i)
+    const on = liftOn(date, town, history, holidays)
+    // An ordinary day is learned from ordinary days, and what is on in town is put on top of it.
+    const usual = estimate(date, ordinary, holidays)
+    const factor = 1 + (on.liftBp ?? 0) / 10_000
+    return {
+      ...usual,
+      salesFils: Math.round(usual.salesFils * factor),
+      hours: usual.hours.map((h) => ({ hour: h.hour, salesFils: Math.round(h.salesFils * factor) })),
+      town: on,
+    }
+  })
   // What would have been said on each of the last seven days, from what was known before it.
   const lastWeek = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i - 7)

@@ -17,12 +17,29 @@ export async function rowsArrived(ctx: Ctx, table: string, ids: string[]): Promi
   if (table === 'guests.guest') await (decides ? guestsArrived(ctx, ids) : passOn(ctx, ids))
   if (table === 'guests.habit' && !decides) await ctx.live('guests', { branchId: null })
   if (!decides) return
+  if (table === 'guests.promise' || table === 'guests.child') await followGuests(ctx, table, ids)
   if (table === 'guests.invoice_fact') await factsArrived(ctx, ids)
   if (table === 'guests.credit_fact') await creditsArrived(ctx, ids)
   if (table === 'guests.phone') await phonesArrived(ctx, ids)
   if (table === 'guests.health') await allergiesArrived(ctx, ids)
   if (table === 'guests.loyalty_entry') await pointsArrived(ctx, ids)
   if (table === 'guests.value_entry') await spendingArrived(ctx, ids)
+}
+
+/** Written down at a venue for a profile that has been erased or merged away meanwhile. */
+async function followGuests(
+  ctx: Ctx,
+  table: 'guests.promise' | 'guests.child',
+  ids: string[],
+): Promise<void> {
+  const rows = await ctx.tx.selectFrom(table).select(['id', 'guestId']).where('id', 'in', ids).execute()
+  for (const row of rows) {
+    const guest = await resolveGuest(ctx, row.guestId)
+    if (!guest) await ctx.tx.deleteFrom(table).where('id', '=', row.id).execute()
+    else if (guest.id !== row.guestId) {
+      await ctx.tx.updateTable(table).set({ guestId: guest.id }).where('id', '=', row.id).execute()
+    }
+  }
 }
 
 async function factsArrived(ctx: Ctx, ids: string[]): Promise<void> {
@@ -251,6 +268,13 @@ async function spendingArrived(ctx: Ctx, ids: string[]): Promise<void> {
     .selectFrom('guests.valueEntry as e')
     .innerJoin('guests.valueAccount as a', 'a.id', 'e.accountId')
     .select(['a.id', 'a.codeEnd'])
+    .select((eb) =>
+      eb
+        .selectFrom('guests.valueEntry as every')
+        .select((s) => s.fn.sum<string>('every.amount').as('sum'))
+        .whereRef('every.accountId', '=', 'a.id')
+        .as('balance'),
+    )
     .distinct()
     .where('e.id', 'in', ids)
     .where('e.kind', '=', 'spend')
@@ -265,11 +289,11 @@ async function spendingArrived(ctx: Ctx, ids: string[]): Promise<void> {
       ),
     )
     .execute()
-  for (const { id, codeEnd } of short) {
+  for (const { id, codeEnd, balance } of short) {
     await ctx.notify({
       kind: 'guests.overspent_card',
       permission: 'guests.credit',
-      params: { code: codeEnd },
+      params: { code: codeEnd, amountFils: -Number(balance) },
       link: '/guests/credit',
       dedupeKey: `guests:overspent:${id}`,
     })

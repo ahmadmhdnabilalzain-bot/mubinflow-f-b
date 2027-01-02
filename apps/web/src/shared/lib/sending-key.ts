@@ -66,3 +66,17 @@ export function sendingKey(name: string, content: unknown): string {
 
 /** The answer came: the next sending is a new one, also with the same content. */
 export const sendingDone = (name: string): void => sessionStorage.removeItem(stored(name))
+
+/**
+ * For buttons where each tap counts, such as a drink: the key is kept only when no answer came, and the next tap of
+ * the same takes it.
+ */
+export function keepUnanswered(name: string, key: string): void {
+  sessionStorage.setItem(stored(name), JSON.stringify({ said: 'null', key }))
+}
+
+export function takeUnanswered(name: string): string | null {
+  const before = JSON.parse(sessionStorage.getItem(stored(name)) ?? 'null') as { key: string } | null
+  sessionStorage.removeItem(stored(name))
+  return before?.key ?? null
+}

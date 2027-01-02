@@ -7,7 +7,7 @@ import type {
   RecallContact,
 } from '@mubinflow/contracts'
 import { addDays, businessDay, localDate } from '@mubinflow/core'
-import { deliveryLimits, outside } from '@mubinflow/uae-rules'
+import { deliveryLimits, outside, RECALL_AUTHORITY } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
 import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
@@ -19,6 +19,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { guestContact } from '../../guests/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { ingredientsOfDishes } from '../../stock/index.ts'
+import { warnOil } from './fryers.ts'
 import { idOf } from './setup.ts'
 import { own, PENALTY_PARAMS, today } from './shared.ts'
 
@@ -230,6 +231,7 @@ export async function batchDetail(ctx: Ctx, id: string): Promise<BatchDetail> {
     days,
     orderIds: [...new Set(lines.map((l) => l.orderId))].slice(0, 1000),
     elsewhere: await toBatches(ctx, others),
+    authority: RECALL_AUTHORITY[(await getBranch(ctx, batch.branchId)).emirate],
     recall: recall
       ? {
           reason: recall.reason,
@@ -603,6 +605,7 @@ export async function noteSentLines(ctx: Ctx, payload: EventPayload<'ordering.li
     )
     .onConflict((c) => c.columns(['companyId', 'lineId', 'part']).doNothing())
     .execute()
+  await warnOil(ctx)
 }
 
 const DEVIATION_ACTIONS = {

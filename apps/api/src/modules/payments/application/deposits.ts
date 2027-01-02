@@ -1,8 +1,9 @@
 import type { Deposit, PaymentMethod } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import { invalid } from '../../../platform/errors.ts'
+import { conflict, invalid } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
+import { closedBills } from '../../ordering/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
@@ -66,6 +67,171 @@ export async function depositLeftFor(ctx: Ctx, orderId: string): Promise<number>
   return held.reduce((sum, d) => sum + d.leftFils, 0)
 }
 
+export interface DepositAnswer {
+  useOnBill: boolean
+  choice: 'keep' | 'give_back'
+}
+
+/** The last thing said about each of these deposits, for one order or, without one, for any. */
+async function answersFor(
+  ctx: Ctx,
+  depositIds: readonly string[],
+  orderId?: string,
+): Promise<Map<string, DepositAnswer>> {
+  if (depositIds.length === 0) return new Map()
+  let query = ctx.tx
+    .selectFrom('payments.depositAnswer')
+    .select(['depositId', 'useOnBill', 'choice'])
+    .where('depositId', 'in', [...depositIds])
+    .orderBy('at')
+    .orderBy('id')
+  if (orderId) query = query.where('orderId', '=', orderId)
+  const rows = await query.execute()
+  return new Map(
+    rows.map((r) => [r.depositId, { useOnBill: r.useOnBill, choice: r.choice as DepositAnswer['choice'] }]),
+  )
+}
+
+export const answersOf = (ctx: Ctx, orderId: string, depositIds: readonly string[]) =>
+  answersFor(ctx, depositIds, orderId)
+
+/** The deposits held for one order, each with what was last said about it. */
+export async function orderDeposits(
+  ctx: Ctx,
+  orderId: string,
+): Promise<(DepositLeft & { answer: DepositAnswer | null })[]> {
+  const own = new Set([orderId, ...(await referencesOf(ctx, orderId))])
+  const held = (await openDeposits(ctx)).filter((d) => own.has(d.referenceId))
+  const answers = await answersFor(
+    ctx,
+    held.map((d) => d.id),
+    orderId,
+  )
+  // Oldest first: that one is used first.
+  return held.reverse().map((d) => ({ ...d, answer: answers.get(d.id) ?? null }))
+}
+
+/** Writes down what happens to the deposits held for an order. */
+export async function answerDeposits(
+  ctx: Ctx,
+  orderId: string,
+  input: { useOnBill: boolean; choice: 'keep' | 'give_back'; reason: string },
+  only?: readonly string[],
+): Promise<void> {
+  const held = (await orderDeposits(ctx, orderId)).filter((d) => !only || only.includes(d.id))
+  for (const deposit of held) {
+    await lockDeposit(ctx, deposit.id)
+    await ctx.tx
+      .insertInto('payments.depositAnswer')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId,
+        depositId: deposit.id,
+        useOnBill: input.useOnBill,
+        choice: input.choice,
+        reason: input.reason,
+        byName: ctx.actor.kind === 'user' ? ctx.actor.name : null,
+        at: ctx.now.toISOString(),
+      })
+      .execute()
+    await ctx.audit('payments.deposit_answered', {
+      entity: 'payment',
+      entityId: deposit.id,
+      details: { amountFils: deposit.leftFils, choice: input.choice, reason: input.reason },
+    })
+  }
+  if (held.length > 0) await ctx.live('payments', { id: orderId })
+}
+
+/** An order is not closed while money taken for it has nobody's word about what happens to it. */
+export async function assertDepositAnswered(
+  ctx: Ctx,
+  orderId: string,
+  /** Only what was taken under the order's own number: a booking's money stays with the booking. */
+  { orderOnly = false } = {},
+): Promise<void> {
+  const held = await orderDeposits(ctx, orderId)
+  if (held.some((d) => !d.answer && (!orderOnly || d.referenceId === orderId))) {
+    throw conflict('deposit_unanswered', 'Say what happens to the deposit held for this order first')
+  }
+}
+
+/** What was taken under the order's own number and nobody has answered for. */
+export async function depositUnansweredFils(ctx: Ctx, orderId: string): Promise<number> {
+  return (await orderDeposits(ctx, orderId))
+    .filter((d) => !d.answer && d.referenceId === orderId)
+    .reduce((sum, d) => sum + d.leftFils, 0)
+}
+
+/** What of a deposit the bill of this order takes off by itself. */
+export async function heldForBill(ctx: Ctx, orderId: string): Promise<number> {
+  return (await orderDeposits(ctx, orderId))
+    .filter((d) => d.answer?.useOnBill !== false)
+    .reduce((sum, d) => sum + d.leftFils, 0)
+}
+
+type DepositSubjects = (
+  ctx: Ctx,
+  referenceIds: readonly string[],
+) => Promise<ReadonlyMap<string, { who: string; forAt: string }>>
+
+const describers = new Map<string, DepositSubjects>()
+
+/** A module that takes deposits says here whose a reference is and for when, for whoever looks at the list. */
+export function describeDeposits(name: string, subjects: DepositSubjects): void {
+  describers.set(name, subjects)
+}
+
+/**
+ * The deposits as staff see them: whose they are, and which are left over from a bill that is paid, whether it was
+ * used on it or forgotten.
+ */
+export async function depositList(
+  ctx: Ctx,
+  open: readonly DepositLeft[],
+  about: Parameters<typeof depositView>[1] = {},
+): Promise<Deposit[]> {
+  if (open.length === 0) return []
+  const references = open.flatMap((d) => (d.referenceId ? [d.referenceId] : []))
+  const subjects = new Map(
+    (await Promise.all([...describers.values()].map((find) => find(ctx, references)))).flatMap((m) => [...m]),
+  )
+  const uses = await ctx.tx
+    .selectFrom('payments.payment')
+    .select(['valueAccountId', 'orderId'])
+    .where('method', '=', 'deposit')
+    .where(
+      'valueAccountId',
+      'in',
+      open.map((d) => d.id),
+    )
+    .execute()
+  const billsOf = (d: DepositLeft) => [
+    ...(d.referenceId ? [d.referenceId] : []),
+    ...uses.flatMap((u) => (u.valueAccountId === d.id && u.orderId ? [u.orderId] : [])),
+  ]
+  const closed = await closedBills(ctx, open.flatMap(billsOf))
+  const answers = await answersFor(
+    ctx,
+    open.map((d) => d.id),
+  )
+  return open.map((d) => {
+    // What was said at the till beats what the state of the bill suggests.
+    const said = answers.get(d.id)
+    return {
+      ...depositView(d, about),
+      ...subjects.get(d.referenceId ?? ''),
+      toReturn: said ? said.choice === 'give_back' : billsOf(d).some((id) => closed.has(id)),
+      returnAsked: said?.choice === 'give_back',
+    }
+  })
+}
+
+export const depositsToReturn = async (ctx: Ctx): Promise<number> =>
+  (await depositList(ctx, await openDeposits(ctx))).filter((d) => d.toReturn).length
+
 export const depositView = (
   d: DepositLeft,
   about: {
@@ -80,6 +246,12 @@ export const depositView = (
   takenAt: d.takenAt,
   method: d.method as PaymentMethod,
   detail: d.detail,
+  who: null,
+  forAt: null,
+  toReturn: false,
+  returnAsked: false,
+  own: false,
+  setAside: null,
   matches:
     (d.referenceId !== null && (d.referenceId === about.reservationId || d.referenceId === about.orderId)) ||
     (d.guestId !== null && d.guestId === about.guestId) ||

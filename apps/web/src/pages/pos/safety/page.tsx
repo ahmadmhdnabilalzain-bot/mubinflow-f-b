@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialog'
 import { useDegrees, useText } from '@/features/compliance/common'
+import { FryerOil } from '@/features/compliance/fryer-oil'
 import { IdCheckDialog } from '@/features/compliance/id-check-dialog'
 import { ReportDialog } from '@/features/compliance/report-dialog'
 import { SheetsDialog } from '@/features/compliance/sheets-dialog'
@@ -31,6 +32,7 @@ const ANY_TIME: CheckKindKey[] = [
   'holding',
   'thawing',
   'water_tank_inspection',
+  'dispatch',
 ]
 
 export default function SafetyPage() {
@@ -91,6 +93,9 @@ export default function SafetyPage() {
         </div>
       </header>
       <main className="mx-auto grid max-w-5xl gap-8 p-4">
+        <FryerOil
+          onCheck={(equipmentId, name) => setTarget({ kind: 'frying_oil', title: name, equipmentId })}
+        />
         <QueryView query={today}>{(data) => <Board data={data} onOpen={setTarget} />}</QueryView>
       </main>
       {target && today.data && (
@@ -126,6 +131,11 @@ function Board({ data, onOpen }: { data: Today; onOpen: (target: CheckTarget) =>
 
   return (
     <>
+      {data.receiving && (
+        <p className={cx('text-lg', data.receiving.done < data.receiving.expected && 'text-warn')}>
+          {t('checks.receiving', { done: data.receiving.done, expected: data.receiving.expected })}
+        </p>
+      )}
       <Section title={t('checks.now')} empty={t('checks.nothing_now')}>
         {data.rechecks.map((r) => (
           <Tile

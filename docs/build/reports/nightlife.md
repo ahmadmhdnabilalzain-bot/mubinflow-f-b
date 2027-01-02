@@ -2,13 +2,19 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at `db92c1a3`, which includes `claude/stage-5` up to `af1b592b`. The commit after it changes only this report.
+`claude/nightlife`. PROOF_COMMIT
 
-## Fifth round
+## Since the fifth round
 
-- **7.20.9 done.** Floor areas can be marked as covered by the liquor licence; where the owner says so, alcohol goes to those tables only, also when a bill moves. Store rooms can be kept for pork or alcohol: the wrong room is refused and pork is not received before there is one. A menu section mixing pork with other dishes is an error, not a warning.
-- **7.12.13 partly.** Coffee and meal plans: sold and renewed at the till, paused and ended by the guest from their own link, each month a prepaid pass. A month does not charge itself (needs a payment company that keeps the card) and cannot be paid online.
-- **VAT:** your note said "VAT at payment as for passes". Passes put VAT on the invoice at each use, not when the money is taken, and subscriptions follow the passes. If payment was meant, that is a change to passes too.
+- **Money at the table:** no money is taken for a table short of its minimum until it is charged or a manager lets it go; discounts, price cuts, comps and tokens share one nightly limit.
+- **Closing and card holds:** holds typed by hand show as unconfirmed; what is owed to the card terminal is kept on the server until somebody says it is done; tabs left from last night stop the drawer closing; a minimum moves with its bill.
+- **Online tickets** with kinds, places and a door code. **Valet** with "bring my car". **Crowd** against the licence's number, **promoter** figures, and each **bottle** followed from the bar to the table.
+- **Names in either language**, Arabic where there is Arabic, and a planned price change proven from menu to channels.
+- **Random nights** (`apps/api/test/night-days.test.ts`, `MF_NIGHT_SEEDS`, `MF_NIGHT_ACTIONS`): tickets, door, promoters, minimums, deposits, bottle service, tabs with holds, moves, midnight, comps, walk-outs, valet and lost answers; then money, people, bottles against stock, commission, card terminal and books are compared to the fils. 1:3 run every time; 100:139 and 1000:1119 and 1100:1119 (140 actions) agreed by hand. Found and fixed, each test first:
+  1. A second tap after a lost answer let a party in twice or poured a drink twice. The night screens now keep the key until the answer comes (`once` in `useAction`).
+  2. "Same again", or a package added on the order screen, started no bottle hand-over.
+  3. A walk-out ignored a table deposit the venue was holding and charged the full amount.
+  4. Fault 266: a tab with no guest count could not move to a table with a minimum for each guest.
 
 ## 2. What a user can now do
 
@@ -29,32 +35,37 @@ Asked for after the first report, all done:
 7. **ID at the door** can be required (off by default).
 8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
 
-## 3. Proof (on `db92c1a3`)
+Since then:
 
-```
-pnpm lint        Checked 2298 files in 1655ms. No fixes applied.
-pnpm typecheck   exit 0
-pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  1 failed | 379 passed (380)   Tests  3 failed | 2842 passed (2845)
-pnpm build       exit 0
-pnpm e2e         311 passed (18.2m)
-deploy/test.sh   All good (24 checks ok)
-```
+- **Owner:** sell tickets online, set the licence's crowd number, read what each promoter's guests spent and which bottles did not arrive.
+- **Door and valet:** scan an online ticket; take a car in, and see who has asked for theirs.
+- **Bar and till:** see tabs still open and what to do on the card terminal, settle a short minimum where the money is taken, move a tab to any table.
 
-**The three failures** are `apps/api/test/money-days.test.ts` (seeds 7, 10, 11). The same three fail on a clean checkout of `stage-5` at `af1b592b`, without this branch. On `stage-5` at `441dd3db` the file passes (21 of 21); that commit is not merged here.
+## 3. Proof
+
+PROOF_BLOCK
 
 ## 4. Not done
 
-- **Guests:** no subscriptions; no outside reviews; a guest is on an order, not on one seat; their card needs a barcode reader, not a camera. Campaign email was tried only with the practice sender.
-- **Returnables:** a supplier credit note entered on the bill screen against the deposit line would book the same money twice (use "Deposit paid back"). Containers are not scanned or numbered one by one. On a phone the table scrolls sideways to its buttons.
-- **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code.
-- **Bottle presentation** (sparklers, calling staff) is not built.
-- **Age prompt on the order screen** when alcohol is added: not built. The door and shisha prompts are.
-- **A charged top-up or used credit on a line already paid** is not adjusted.
-- **A debt collected after it was written off** has no screen; the accountant books it.
-- Tickets are sold by staff only; nothing prints tickets or tokens.
+- **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code.
+- **E10 valet, partly:** the guest's bill page does not link to the car page, and parking is not charged.
+- **E37 bottle on the way, partly:** the table is not scanned, and bottles added as single dishes are not followed.
+- **Online tickets:** a guest cannot cancel by themselves, nothing is sent to their phone, and a branch with its own server cannot sell online.
+- **Guests:** no subscriptions paid online; no outside reviews; campaign email was tried only with the practice sender.
+- **Returnables:** containers are not scanned or numbered one by one.
+- A charged top-up or used credit on a line already paid is not adjusted. A debt collected after it was written off has no screen.
+- A table that ordered nothing and was let off its minimum has no bill to pay: the order is cancelled.
 
 ## 5. Changes outside the module
+
+Since the fifth round:
+
+- `ordering`: settle guards (`addSettleGuard`, `assertMaySettle`), `onGiveAway`, `openCovers`, a pay-by time.
+- `payments`: `guardShiftClose`, `noteUnconfirmed`, a night venue's late money belongs to last night's open shift, `openTabsSeen` on closing.
+- `contracts`: names "in either language" for dishes, sections, menus, options, branches and suppliers; Arabic names where read. `core`: `localTime`. Price change: `catalog.prices_changed`, `channels` resend. Notice kinds for nightlife. Public addresses for tickets and cars, masked in logs.
+- `shared/api/hooks.ts`: `useAction(..., { once })`.
+- Tests of the lead's money days: `Tally.noPayroll`, and a day with no shift has no count (`money-day/checks.ts`, `day.ts`).
+- Migrations `2260` to `2267`. `2264_nightlife_terminal_tasks` shares its number with `2264_nightlife_corrected_debt`; both stay. No new dependencies.
 
 Fifth round:
 
@@ -97,6 +108,8 @@ Earlier rounds:
 
 ## 6. For the lead
 
+- **Fail on `stage-5` without this branch** (checked on a clean copy of `d8972223`): `e2e/guest-rest.spec.ts:69` (the receipt shows `receipt.trn_label` instead of words), `e2e/guest-weight.spec.ts` (94,131 bytes, 88,000 allowed), `e2e/venue-booking.spec.ts:205` (times out).
+- Other screens that add something on each tap may book it twice after a lost answer; `once` fixes it in one line.
 - **VAT on container deposits** is not decided by the system: it books what the supplier's bill says. A tax agent should say whether a refundable deposit carries VAT.
 - **A comp at a table under its minimum** does not lower what the table pays: the top-up covers it. Say if a comp should count towards the minimum instead.
 - A top-up that has shrunk to nothing stays on the bill as a line of AED 0.00, so it can grow back.

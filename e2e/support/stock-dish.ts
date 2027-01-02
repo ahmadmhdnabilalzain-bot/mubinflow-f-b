@@ -20,3 +20,15 @@ export function addDish(companyId: string, name: string, nameAr: string, priceFi
   execFileSync('psql', [`postgres://mubinflow:mubinflow@${host}/${db}`, '-v', 'ON_ERROR_STOP=1', '-qc', sql])
   return item ?? ''
 }
+
+/** A dish changed in the cloud and in a venue at once, as the exchange between the two writes it down. */
+export function addClash(companyId: string, dishId: string, kept: object, dropped: object) {
+  const host = process.env.MF_TEST_PG_HOST ?? 'localhost:5432'
+  const db = process.env.MF_E2E_DB ?? 'mubinflow_e2e'
+  const version = (change: object) => `to_jsonb(i) || '${JSON.stringify(change)}'::jsonb`
+  const sql = `
+    insert into platform.sync_conflict (company_id, table_name, row_id, kept, dropped, reason)
+      select '${companyId}', 'catalog.item', i.id, ${version(kept)}, ${version(dropped)}, 'both_changed'
+      from catalog.item i where i.id = '${dishId}';`
+  execFileSync('psql', [`postgres://mubinflow:mubinflow@${host}/${db}`, '-v', 'ON_ERROR_STOP=1', '-qc', sql])
+}

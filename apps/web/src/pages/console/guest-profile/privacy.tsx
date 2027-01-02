@@ -86,7 +86,7 @@ export function Privacy({ guest }: { guest: GuestProfile }) {
             {guest.consents.map((c) => (
               <li key={c.id} className="border-b border-line py-2 last:border-0">
                 <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{t(`consent.${c.channel ?? 'allergy'}`)}</span>
+                  <span className="font-medium">{t(`consent.${c.channel ?? c.purpose}`)}</span>
                   <Badge tone={c.granted ? 'good' : 'neutral'}>
                     {c.granted ? t('consent.given') : t('consent.withdrawn')}
                   </Badge>

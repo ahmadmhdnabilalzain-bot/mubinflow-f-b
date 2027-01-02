@@ -1,30 +1,25 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
-import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
 import { built, contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
+import {
+  asked,
+  complete,
+  defaults,
+  least as fewest,
+  optionsOf,
+  type Picked,
+  pickedFrom,
+  type Steps,
+  times,
+} from './choices.ts'
+import { useGuide } from './guide.tsx'
 import { picture } from './menu.tsx'
+import { ReadAloud } from './read-aloud.tsx'
+import { hasUsualSpice, rememberSpice, withSpice } from './spice.ts'
+import { spoken } from './spoken.ts'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
-
-/** The chosen option ids of each group. One taken twice is in the list twice. */
-type Picked = Record<string, string[]>
-
-const times = (list: readonly string[], id: string) => list.filter((x) => x === id).length
-
-/** The usual choice is made already, so most dishes are one tap. */
-const defaults = (item: GuestItem): Picked => {
-  const chosen = new Set(settleChoices(item.groups, null, []).map((c) => c.optionId))
-  return Object.fromEntries(
-    activeGroups(item.groups, chosen).map((g) => [
-      g.id,
-      g.options.filter((o) => chosen.has(o.id)).map((o) => o.id),
-    ]),
-  )
-}
-
-const asked = (item: GuestItem, picked: Picked) =>
-  activeGroups(item.groups, new Set(Object.values(picked).flat()))
 
 function Choices({
   item,
@@ -113,44 +108,75 @@ function Choices({
   })
 }
 
-const complete = (item: GuestItem, picked: Picked) =>
-  asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
-/** Only what is still asked: an answer to a question that went away is not sent. */
-const optionsOf = (item: GuestItem | undefined, picked: Picked) =>
-  (item ? asked(item, picked) : []).flatMap((g) => {
-    const list = picked[g.id] ?? []
-    return [...new Set(list)].map((optionId) => ({ optionId, qty: times(list, optionId) }))
-  })
+/** How much comes, and the venue's photo with a hand or a fork beside it. */
+function Portion({ item }: { item: GuestItem }) {
+  const x = useText()
+  const said = [
+    item.portionGrams && x.t('portion.grams', { grams: item.portionGrams }),
+    item.pieces && x.t('portion.pieces', { count: item.pieces }),
+    item.serves && x.t('portion.serves', { count: item.serves }),
+  ].filter(Boolean)
+  return (
+    <>
+      {said.length > 0 && (
+        <p className="font-medium" data-testid="portion">
+          {said.join(' · ')}
+        </p>
+      )}
+      {item.sizePhotoFileId && (
+        <figure className="grid gap-1">
+          <img
+            src={picture(item.sizePhotoFileId, 640)}
+            alt={x.t('portion.photo')}
+            loading="lazy"
+            className="aspect-video w-full rounded-control object-cover"
+          />
+          <figcaption className="text-sm text-ink-soft">{x.t('portion.photo')}</figcaption>
+        </figure>
+      )}
+    </>
+  )
+}
 
 export function ItemSheet({
   menu,
   item,
   allergies,
   canOrder,
+  line,
   onAdd,
   onClose,
 }: {
   menu: GuestMenu
   item: GuestItem
+  /** A line of the basket being changed. */
+  line?: GuestLineInput | undefined
   allergies: readonly Allergen[]
   canOrder: boolean
   onAdd: (input: GuestLineInput) => void
   onClose: () => void
 }) {
   const x = useText()
+  const approx = useGuide()
   const items = new Map(menu.items.map((i) => [i.id, i]))
-  const [picked, setPicked] = useState<Picked>(() => defaults(item))
-  const least = item.soldBy === 'portion' ? (item.minQty ?? 1) : 1
-  const [qty, setQty] = useState(least)
-  const [note, setNote] = useState('')
-  const [agreed, setAgreed] = useState(false)
+  const [picked, setPicked] = useState<Picked>(() =>
+    line ? pickedFrom(item, line.options) : withSpice(item, defaults(item)),
+  )
+  const least = fewest(item)
+  const [qty, setQty] = useState(line ? line.qty / 1000 : least)
+  const [note, setNote] = useState(line?.note ?? '')
+  const [agreed, setAgreed] = useState(line?.confirmAllergy ?? false)
   // The dishes chosen in each step of a set menu, with each dish's own choices.
-  type Chosen = { itemId: string; picked: Picked }
-  const [steps, setSteps] = useState<Record<string, Chosen[]>>(() =>
+  const [steps, setSteps] = useState<Steps>(() =>
     Object.fromEntries(
       item.comboSteps.flatMap((s) => {
+        const chosen = (line?.choices ?? []).flatMap((c) => {
+          const dish = c.stepId === s.id ? items.get(c.menuItemId) : undefined
+          return dish ? [{ itemId: dish.id, picked: pickedFrom(dish, c.options) }] : []
+        })
+        if (line) return [[s.id, chosen]]
         const only = s.choices.length === 1 ? items.get(s.choices[0]?.itemId ?? '') : undefined
-        return only ? [[s.id, [{ itemId: only.id, picked: defaults(only) }]]] : []
+        return only ? [[s.id, [{ itemId: only.id, picked: withSpice(only, defaults(only)) }]]] : []
       }),
     ),
   )
@@ -165,7 +191,7 @@ export function ItemSheet({
   const pick = (step: { id: string; max: number }, dish: GuestItem) => {
     const now = steps[step.id] ?? []
     const without = now.filter((c) => c.itemId !== dish.id)
-    const added = { itemId: dish.id, picked: defaults(dish) }
+    const added = { itemId: dish.id, picked: withSpice(dish, defaults(dish)) }
     const next =
       step.max === 1
         ? [added]
@@ -208,6 +234,11 @@ export function ItemSheet({
       footer={
         orderable ? (
           <div className="grid gap-2">
+            {approx(unitPrice(menu, input) * qty) && (
+              <p className="text-center text-sm text-ink-soft" data-testid="guide-amount">
+                <bdi className="num">{approx(unitPrice(menu, input) * qty)}</bdi> · {x.t('guide.short')}
+              </p>
+            )}
             {conflicts.length > 0 && (
               <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
                 <input
@@ -224,9 +255,17 @@ export function ItemSheet({
             <Button
               wide
               disabled={!ready}
-              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+              onClick={() => {
+                rememberSpice(item, picked)
+                for (const c of choices) {
+                  const dish = items.get(c.menuItemId)
+                  const chosen = steps[c.stepId]?.find((s) => s.itemId === c.menuItemId)
+                  if (dish && chosen) rememberSpice(dish, chosen.picked)
+                }
+                onAdd(agreed ? { ...input, confirmAllergy: true } : input)
+              }}
             >
-              {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
+              {x.t(line ? 'save_line' : 'add', { amount: x.money(unitPrice(menu, input) * qty) })}
             </Button>
           </div>
         ) : (
@@ -255,6 +294,8 @@ export function ItemSheet({
           </figure>
         )}
         {description && <p>{description}</p>}
+        <ReadAloud label={x.t('read.dish')} texts={() => [spoken(x, item, items)]} />
+        <Portion item={item} />
         {(item.substituteAllergens?.length ?? 0) > 0 && (
           <p role="note" className="rounded-card border border-line p-3 font-semibold text-warn">
             {x.t('substitute_contains', {
@@ -277,6 +318,7 @@ export function ItemSheet({
         {orderable && (
           <>
             <Choices item={item} picked={picked} onChange={setPicked} />
+            {hasUsualSpice(item) && <p className="text-sm text-ink-soft">{x.t('spice.usual')}</p>}
             {item.comboSteps.map((step) => {
               const chosen = steps[step.id] ?? []
               return (

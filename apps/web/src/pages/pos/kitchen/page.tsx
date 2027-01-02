@@ -1,7 +1,11 @@
 import { orderingApi, type Ticket, type TicketLine } from '@mubinflow/contracts'
 import { Undo2, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useHasFeature } from '@/entities/account'
 import { useNow, useQtyText } from '@/entities/order'
+import { useSession } from '@/entities/session'
+import { OilDueBar } from '@/features/compliance/fryer-oil'
+import { Arrivals } from '@/features/ordering/arrivals.tsx'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { KitchenIftarBar } from '@/features/ordering/iftar.tsx'
@@ -13,7 +17,16 @@ import { TicketCard } from '@/features/ordering/ticket-card.tsx'
 import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
-import { Button, Dialog, EmptyState, QueryView, ScreenBody, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  LinkButton,
+  QueryView,
+  ScreenBody,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 const STATION_KEY = 'mf.kitchen.station'
 const SOUND_KEY = 'mf.kitchen.sound'
@@ -24,6 +37,8 @@ export default function KitchenPage() {
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const now = useNow()
+  const { can } = useSession()
+  const hasFeature = useHasFeature()
   const [station, setStation] = useState(() => localStorage.getItem(STATION_KEY) ?? '')
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === 'on')
   const [view, setView] = useState<'done' | 'all_day' | null>(null)
@@ -100,6 +115,19 @@ export default function KitchenPage() {
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
+      <Arrivals
+        items={
+          board.data && !board.isPlaceholderData
+            ? board.data.tickets
+                .filter((ticket) => ticket.state === 'new')
+                .map((ticket) => ({
+                  id: ticket.id,
+                  name: ticket.tableNames.join(' + ') || `#${ticket.orderNumber}`,
+                }))
+            : undefined
+        }
+        say={(names) => t('arrivals.ticket', { names })}
+      />
       <PosHeader title={t('kds.title')}>
         <Button
           size="lg"
@@ -113,6 +141,11 @@ export default function KitchenPage() {
           <span className="hidden sm:inline">{sound ? t('kds.sound_on') : t('kds.sound_off')}</span>
           <span className="sr-only sm:hidden">{sound ? t('kds.sound_on') : t('kds.sound_off')}</span>
         </Button>
+        {can('stock.waste') && hasFeature('stock') && (
+          <LinkButton to="/pos/prep-plan" size="lg" variant="secondary">
+            {t('purchasing:prep.nav')}
+          </LinkButton>
+        )}
         <Button size="lg" variant="secondary" onClick={() => setView('all_day')}>
           {t('kds.all_day')}
         </Button>
@@ -126,6 +159,7 @@ export default function KitchenPage() {
         </Button>
       </PosHeader>
       <KitchenIftarBar />
+      <OilDueBar />
       <SubstituteBanner />
       {stations.length > 1 && (
         <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">

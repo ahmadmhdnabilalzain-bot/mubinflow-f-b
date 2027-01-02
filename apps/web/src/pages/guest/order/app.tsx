@@ -7,17 +7,21 @@ import type {
   GuestVisit,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
 import { AppBar } from './app-bar.tsx'
+import { inBasket, lineOf, oneLess, oneMore } from './basket.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
+import { least, quickLine } from './choices.ts'
 import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
+import { GuideChoice, GuideProvider } from './guide.tsx'
 import { Known } from './known.tsx'
+import { Large, largeAgain } from './large.tsx'
 import { type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MenuFilter } from './menu-filter.tsx'
@@ -31,6 +35,7 @@ import {
   ItemSheet,
   KioskPay,
   Legal,
+  MenuAloud,
   Pay,
   PayLinkPage,
   Rate,
@@ -50,6 +55,8 @@ import { ToldAllergies } from './told-allergies.tsx'
 import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
+
+const ChildrenMenu = lazy(() => import('./children-menu.tsx'))
 
 /** What each further menu language calls itself. Written out so that the guest's page ships no schema code. */
 const MENU_LANGUAGE_NAMES: Record<string, string> = {
@@ -135,6 +142,7 @@ export function App() {
               ))}
             </select>
           )}
+          <Large />
           <Button look="quiet" lang={other} onClick={change}>
             {x.t('language')}
           </Button>
@@ -300,7 +308,11 @@ function Ordering({
   if (!loaded || (route.place === 'shop' && !shop))
     return <p className="py-8 text-center">{x.t('loading')}</p>
   const menu = menuLang ? translateMenu(loaded.menu, menuLang) : loaded.menu
-  return <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+  return (
+    <GuideProvider rates={menu.guide}>
+      <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+    </GuideProvider>
+  )
 }
 
 /** The shop is the venue's app: it names itself, and the pages open again without a connection. */
@@ -346,6 +358,8 @@ function Visit({
   // Where the guest only pays, the bill is what they came for.
   const [tab, setTab] = useState<'menu' | 'order'>(state.mode === 'pay_only' ? 'order' : 'menu')
   const [picked, setPicked] = useState<GuestItem | null>(null)
+  // The line of the basket being changed, and whether the basket was open then.
+  const [editing, setEditing] = useState<{ key: string; fromCart: boolean } | null>(null)
   const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
   const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean; payBy: string | null } | null>(
     null,
@@ -358,6 +372,7 @@ function Visit({
 
   // What they left off the menu. Gone with the page, and at a kiosk with the next person.
   const [wants, setWants] = useState<Wants>(NOTHING)
+  const [children, setChildren] = useState(false)
   // A guest signed in with this venue said their allergies once: the order carries them and the menu leaves those
   // dishes off. Never on a kiosk, which belongs to whoever stands at it.
   const branchId = visit.branchId
@@ -372,11 +387,13 @@ function Visit({
 
   const reset = useCallback(() => {
     setWants(NOTHING)
+    largeAgain()
     setCart([])
     setMine([])
     setSent(null)
     setSheet(null)
     setPicked(null)
+    setEditing(null)
     setTab('menu')
     setLow(false)
     restart()
@@ -411,6 +428,40 @@ function Visit({
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
+
+  const allergies = [...new Set([...(state.known?.allergies ?? []), ...mine])]
+  const edit = (line: Chosen, fromCart: boolean) => {
+    const item = menu.items.find((i) => i.id === line.input.menuItemId)
+    if (!item) return
+    setEditing({ key: line.key, fromCart })
+    setSheet(null)
+    setPicked(item)
+  }
+  const closeDish = () => {
+    setPicked(null)
+    if (editing?.fromCart) setSheet('cart')
+    setEditing(null)
+  }
+  const change = (next: Chosen[]) => {
+    setCart(next)
+    setSent(null)
+  }
+  const basket = canOrder
+    ? {
+        qty: (item: GuestItem) => inBasket(here, item.id),
+        add: (item: GuestItem) => {
+          const line = quickLine(item, allergies)
+          if (line) change([...here, { key: newId(), input: line }])
+          else setPicked(item)
+        },
+        more: (item: GuestItem) => change(oneMore(here, item.id)),
+        less: (item: GuestItem) => change(oneLess(here, item.id, least(item))),
+        edit: (item: GuestItem) => {
+          const line = lineOf(here, item.id)
+          if (line) edit(line, false)
+        },
+      }
+    : undefined
 
   if (kiosk && sent) {
     return (
@@ -521,7 +572,22 @@ function Visit({
         <>
           {state.charges.serviceChargeBp > 0 && (
             <p className="text-sm font-medium">
-              {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.service_included'
+                  : 'charge.service_note',
+                { percent: state.charges.serviceChargeBp / 100 },
+              )}
+            </p>
+          )}
+          {state.charges.municipalityFeeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.municipality_note_included'
+                  : 'charge.municipality_note_added',
+                { percent: state.charges.municipalityFeeBp / 100 },
+              )}
             </p>
           )}
           {!!state.minimumChargeFils && (
@@ -549,8 +615,23 @@ function Visit({
       )}
       {tab === 'menu' ? (
         <>
-          <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
-          <Menu menu={menu} wants={wants} onPick={setPicked} />
+          {menu.items.some((i) => i.forChildren) && (
+            <Button look={children ? 'secondary' : 'quiet'} onClick={() => setChildren(!children)}>
+              {x.t(children ? 'children.all' : 'children.open')}
+            </Button>
+          )}
+          {children ? (
+            <Suspense>
+              <ChildrenMenu items={menu.items.filter((i) => i.forChildren)} onPick={setPicked} />
+            </Suspense>
+          ) : (
+            <>
+              <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+              <MenuAloud menu={menu} wants={wants} />
+              <GuideChoice />
+              <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
+            </>
+          )}
           {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
         </>
       ) : (
@@ -561,7 +642,10 @@ function Visit({
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
           <div className="mx-auto max-w-2xl">
             <Button wide onClick={() => setSheet('cart')}>
-              {x.t('cart.open', { count, amount: x.money(payable(cartLines(menu, here), state.charges, 0)) })}
+              {x.t('cart.open', {
+                count,
+                amount: x.money(payable(cartLines(menu, here), state.charges, 0)),
+              })}
             </Button>
           </div>
         </div>
@@ -570,13 +654,17 @@ function Visit({
         <ItemSheet
           menu={menu}
           item={picked}
-          allergies={[...new Set([...(state.known?.allergies ?? []), ...mine])]}
+          allergies={allergies}
           canOrder={canOrder}
-          onClose={() => setPicked(null)}
+          line={here.find((l) => l.key === editing?.key)?.input}
+          onClose={closeDish}
           onAdd={(input) => {
-            setCart([...here, { key: newId(), input }])
-            setSent(null)
-            setPicked(null)
+            change(
+              editing
+                ? here.map((l) => (l.key === editing.key ? { ...l, input } : l))
+                : [...here, { key: newId(), input }],
+            )
+            closeDish()
           }}
         />
       )}
@@ -592,6 +680,7 @@ function Visit({
             setCart(next)
             if (next.length === 0) setSheet(null)
           }}
+          onEdit={(line) => edit(line, true)}
           onClose={() => setSheet(null)}
           onPartly={refresh}
           onStale={refresh}

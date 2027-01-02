@@ -110,6 +110,19 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.payBy && (
           <p className="font-medium text-warn">{t('guest.pay_by', { time: format.time(booking.payBy) })}</p>
         )}
+        {(booking.needs.length > 0 || booking.highChairs > 0) && (
+          <p data-testid="my-needs">
+            {t('guest.noted', {
+              list: [
+                ...booking.needs.map((n) => t(`needs.${n}`)),
+                ...(booking.highChairs > 0 ? [`${t('high_chairs')}: ${booking.highChairs}`] : []),
+              ].join(t('list_comma')),
+            })}
+          </p>
+        )}
+        {booking.needs.includes('prayer_room') && v?.prayerRoom && (
+          <p>{t('guest.prayer_room', { where: v.prayerRoom })}</p>
+        )}
         {STILL_COMING.includes(booking.status) && (
           <Allergies key={booking.allergies.join()} token={token} saved={booking.allergies} />
         )}
@@ -193,6 +206,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
                 : booking.depositPaidFils > 0
                   ? t('guest.deposit_kept', { amount: format.money(booking.depositPaidFils) })
                   : null}
+          </p>
+        )}
+        {booking.depositUsedFils > 0 && (
+          <p>{t('guest.deposit_used', { amount: format.money(booking.depositUsedFils) })}</p>
+        )}
+        {booking.depositBackFils > 0 && (
+          <p className="font-semibold">
+            {t('guest.deposit_back', { amount: format.money(booking.depositBackFils) })}
           </p>
         )}
         {booking.canPay && (

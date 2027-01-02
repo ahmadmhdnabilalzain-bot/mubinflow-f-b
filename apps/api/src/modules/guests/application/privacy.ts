@@ -6,10 +6,12 @@ import { invalid } from '../../../platform/errors.ts'
 import { openLots } from '../domain/loyalty.ts'
 import { readAllergies, writeAllergies } from '../infrastructure/health.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
+import { listChildren } from './family.ts'
 import { remember } from './forgotten.ts'
 import { recalculate } from './habits.ts'
 import { addEntry, balances, entriesOf, loyaltyHistory, POINTS } from './loyalty.ts'
 import { lockGuest, phonesOf, refreshSearch, requireGuest } from './profiles.ts'
+import { listPromises } from './promises.ts'
 import { getProfile, liveGuests, summaryColumns, toSummaries } from './queries.ts'
 import { listValue } from './value.ts'
 
@@ -39,6 +41,9 @@ export async function exportPerson(ctx: Ctx, id: string): Promise<Record<string,
     messages: strip(await where('guests.campaignMessage')),
     followUps: strip(await where('guests.slip')),
     rewardsUsed: strip(await where('guests.redemption')),
+    children: await listChildren(ctx, guest.id),
+    promises: await listPromises(ctx, { show: 'open', guestId: guest.id }),
+    promisesClosed: await listPromises(ctx, { show: 'closed', guestId: guest.id }),
   }
   await ctx.audit('guests.data_exported', { entity: 'guest', entityId: guest.id })
   return data
@@ -84,6 +89,13 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     .where('mergedInto', '=', guest.id)
     .execute()
   const ids = [guest.id, ...merged.map((m) => m.id)]
+  // Read before they go: bookings that name only a number are found by these.
+  const numbers = await ctx.tx
+    .selectFrom('guests.phone')
+    .select('number')
+    .where('guestId', 'in', ids)
+    .execute()
+  const phoneHashes = await Promise.all(numbers.map((p) => ctx.keyedHash(`guests.erased_phone:${p.number}`)))
   const remove = (
     table:
       | 'guests.phone'
@@ -93,7 +105,9 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
       | 'guests.invoiceFact'
       | 'guests.campaignMessage'
       | 'guests.appSubscription'
-      | 'guests.callAttempt',
+      | 'guests.callAttempt'
+      | 'guests.promise'
+      | 'guests.child',
   ) => ctx.tx.deleteFrom(table).where('guestId', 'in', ids).execute()
   for (const table of [
     'guests.phone',
@@ -104,6 +118,8 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     'guests.campaignMessage',
     'guests.appSubscription',
     'guests.callAttempt',
+    'guests.promise',
+    'guests.child',
   ] as const) {
     await remove(table)
   }
@@ -140,7 +156,7 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     await scrubAlerts(ctx, guestId)
     await remember(ctx, guestId, 'erased', null)
   }
-  await ctx.emit('guests.erased', { guestId: guest.id })
+  await ctx.emit('guests.erased', { guestId: guest.id, phoneHashes })
   await ctx.audit('guests.erased', { entity: 'guest', entityId: guest.id })
   await ctx.live('guests', { id: guest.id, branchId: null })
 }
@@ -327,6 +343,16 @@ export async function mergeGuests(ctx: Ctx, input: { fromId: string; intoId: str
     .execute()
   await ctx.tx
     .updateTable('guests.appSubscription')
+    .set({ guestId: into.id })
+    .where('guestId', '=', from.id)
+    .execute()
+  await ctx.tx.updateTable('guests.child').set({ guestId: into.id }).where('guestId', '=', from.id).execute()
+  // The parent's yes goes with the children.
+  if (theirs.family && !ours.family) {
+    await recordConsent(ctx, into.id, { purpose: 'family', channel: null, granted: true, source, language })
+  }
+  await ctx.tx
+    .updateTable('guests.promise')
     .set({ guestId: into.id })
     .where('guestId', '=', from.id)
     .execute()

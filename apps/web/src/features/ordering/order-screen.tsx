@@ -19,6 +19,9 @@ import { useDueText, useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
+import { Family } from '@/features/guests/family'
+import { Owed } from '@/features/guests/promises'
+import { keepOrder, noConnection } from '@/features/kept/till-outbox.ts'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -231,6 +234,19 @@ export function OrderScreen({
         })
       : basket.lines
     const onError = (e: unknown) => {
+      // No line to the server: kept on this device, said aloud, and sent when the line is back.
+      if (noConnection(e) && lines.length) {
+        void keepOrder({
+          key: requestKey,
+          orderId: order.id,
+          name: order.tableNames.join(' + ') || `#${order.number}`,
+          typed: lines,
+          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush },
+        })
+        basket.clear()
+        nothingHeld()
+        return toast('done', t('kept.sent_later'))
+      }
       if (id.ask(e, () => submit(hits, answers))) return
       if (moved.ask(e, (next) => submit(hits, next))) return
       if (!sendQuestion.ask(e, (next) => submit(next, answers)))
@@ -518,6 +534,16 @@ export function OrderScreen({
           {order.guest.vip && ` · ${t('guest.vip')}`}
           {order.guest.note && ` · ${order.guest.note}`}
         </p>
+      )}
+      {order.guest?.children && order.guest.children.length > 0 && (
+        <div className="border-b border-line px-4 py-1 text-sm">
+          <Family kids={order.guest.children} />
+        </div>
+      )}
+      {order.guest?.promises && order.guest.promises.length > 0 && (
+        <div className="border-b border-line px-4 py-2">
+          <Owed promises={order.guest.promises} />
+        </div>
       )}
       {order.note && (
         <p className="border-b border-line bg-warn-soft px-4 py-1 whitespace-pre-line">{order.note}</p>
