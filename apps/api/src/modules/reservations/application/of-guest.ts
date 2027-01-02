@@ -48,6 +48,7 @@ export async function needsOfGuests(ctx: Ctx, guestIds: string[], provenPhone: s
 
 /** For a guest who has their data deleted: the person goes from the bookings no profile holds, too. */
 export async function forgetUnlinkedBookings(ctx: Ctx, provenPhone: string): Promise<void> {
+  await ctx.tx.deleteFrom('reservations.wanted').where('phone', '=', provenPhone).execute()
   await ctx.tx
     .updateTable('reservations.reservation')
     .set(WITHOUT_THE_PERSON)

@@ -1,5 +1,6 @@
 import {
   customersApi,
+  familyApi,
   floorApi,
   guestOrderingApi,
   guestsApi,
@@ -8,6 +9,7 @@ import {
   orderingApi,
   peopleApi,
   reservationsApi,
+  returnsApi,
   subscriptionApi,
   supportAccessApi,
 } from '@mubinflow/contracts'
@@ -239,6 +241,14 @@ describe('what support cannot reach', () => {
       status: 403,
     })
     await expect(inside.call(identityApi.listAudit, { query: {} })).rejects.toMatchObject({ status: 403 })
+    // Allergies and children's names.
+    await expect(inside.call(reservationsApi.briefing)).rejects.toMatchObject({ status: 403 })
+    await expect(inside.call(familyApi.children, { params: { id: guest.id } })).rejects.toMatchObject({
+      status: 403,
+    })
+    await expect(inside.call(returnsApi.book, { query: { month: '2027-01' } })).rejects.toMatchObject({
+      status: 403,
+    })
     await expect(inside.call(peopleApi.listStaff)).resolves.toBeDefined()
     const opened = await t.app.http.inject({
       method: 'GET',

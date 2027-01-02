@@ -154,3 +154,13 @@ export function whenFor(iso: string, language: Language): { date: string; time: 
 
 /** WhatsApp template values may not hold line breaks, tabs or long runs of spaces. */
 export const templateValue = (value: string) => value.replace(/\s+/g, ' ').trim() || '-'
+
+const LINK =
+  /:\/\/|www\.|\.\p{L}{2,}\/|\.(com|net|org|info|io|ae|sa|co|ly|me|link|app|xyz|shop|online|site|top)\b/iu
+
+/** A name goes into messages the venue sends, so a link typed as one is left out of them. */
+export const withoutLinks = (name: string): string =>
+  name
+    .split(/\s+/)
+    .filter((word) => !LINK.test(word))
+    .join(' ')

@@ -507,6 +507,7 @@
   "validation.The expiry date is before the issue date": "تاريخ الانتهاء يسبق تاريخ الإصدار",
   "validation.Choose a reason": "اختر السبب",
   "validation.Choose the document you saw": "اختر المستند الذي اطلعت عليه",
+  "errors.fine_overpaid": "المبلغ أكبر من قيمة الغرامة.",
   "errors.unknown_person": "اختر شخصاً يعمل هنا.",
   "errors.file_missing": "لم يُرفع أحد الملفات. أضفه مرة أخرى.",
   "errors.rule_not_for_branch": "هذا التصريح لا ينطبق على هذا الفرع.",

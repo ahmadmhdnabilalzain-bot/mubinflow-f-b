@@ -21,6 +21,7 @@
   "people_other": "{count} شخص",
   "paid": "مدفوع",
   "list_join": "،",
+  "errors.request_used": "يرجى إرسال طلبكم مرة أخرى.",
   "errors.pack_off": "هذه الخاصية غير مفعّلة لهذا النوع من المنشآت.",
   "errors.test_system_off": "نظام الفندق التجريبي غير متاح في النظام الفعلي.",
   "errors.package_code_taken": "هناك باقة أخرى بالرمز نفسه.",

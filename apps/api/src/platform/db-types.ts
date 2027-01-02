@@ -7415,6 +7415,7 @@ export interface ReservationsPhoneCode {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  abroad: Generated<boolean>
 }
 
 export interface ReservationsReminder {

@@ -463,6 +463,7 @@
   "validation.The expiry date is before the issue date": "The expiry date is before the issue date",
   "validation.Choose a reason": "Choose a reason",
   "validation.Choose the document you saw": "Choose the document you saw",
+  "errors.fine_overpaid": "This is more than the fine.",
   "errors.unknown_person": "Choose a person who works here.",
   "errors.file_missing": "A file did not upload. Add it again.",
   "errors.rule_not_for_branch": "This permit does not apply to this branch.",

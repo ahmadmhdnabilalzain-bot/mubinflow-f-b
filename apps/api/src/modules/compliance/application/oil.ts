@@ -2,11 +2,13 @@ import type { OilCollection, OilCollectionInput } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { checkFiles, today } from './shared.ts'
 
 export async function addOilCollection(ctx: Ctx, input: z.output<typeof OilCollectionInput>) {
   if (input.collectedOn > today(ctx)) throw invalid('date_ahead', 'This day has not come yet')
   await checkFiles(ctx, input.fileIds)
+  for (const fileId of input.fileIds) await protectFile(ctx, fileId, 'compliance.view')
   const id = ctx.newId()
   await ctx.tx
     .insertInto('compliance.oilCollection')

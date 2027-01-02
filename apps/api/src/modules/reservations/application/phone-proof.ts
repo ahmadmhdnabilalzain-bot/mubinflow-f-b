@@ -5,9 +5,18 @@ import type { Ctx } from '../../../platform/context.ts'
 import { newDigits } from '../../../platform/crypto.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { guestCodeSender } from '../../../platform/guest-codes.ts'
+import { getBranch } from '../../identity/index.ts'
+import { canReceiveCode } from '../../ordering/index.ts'
 import { needsCode, PROOF_LIMITS } from '../domain/proof.ts'
+import { loadRules } from './rules.ts'
 
-const LIMITS = { perNumberHour: 3, perBranchHour: 100, minutes: 10, tries: 5 } as const
+const LIMITS = {
+  perNumberHour: 3,
+  perBranchHour: 100,
+  abroadPerBranchDay: 20,
+  minutes: 10,
+  tries: 5,
+} as const
 const HOUR_MS = 3_600_000
 
 const ago = (ctx: Ctx, ms: number) => new Date(ctx.now.getTime() - ms).toISOString()
@@ -16,15 +25,32 @@ const codeHash = (ctx: Ctx, number: string, code: string) =>
   ctx.keyedHash(`reservations.code:${number}:${code}`)
 export const addressHash = (ctx: Ctx, address: string) => ctx.keyedHash(`reservations.address:${address}`)
 
+async function sentAbroadToday(ctx: Ctx): Promise<number> {
+  const { count } = await ctx.tx
+    .selectFrom('reservations.phoneCode')
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .where('branchId', '=', ctx.branch)
+    .where('abroad', '=', true)
+    .where('sentAt', '>', ago(ctx, 24 * HOUR_MS))
+    .executeTakeFirstOrThrow()
+  return Number(count)
+}
+
 /** Sends a code to the number. The answer is the same whether the number is known or not. */
 export async function sendBookingCode(
   ctx: Ctx,
   input: { phone: string; language: 'en' | 'ar' },
 ): Promise<{ ok: true; testCode?: string }> {
+  // Each code costs the venue a message, so nothing is sent for a page that takes no bookings.
+  if (!(await loadRules(ctx)).online || (await getBranch(ctx)).status !== 'active') {
+    throw invalid('online_closed', 'We cannot take this booking online. Please call us')
+  }
   const sender = await guestCodeSender(ctx)
   if (!sender) throw conflict('codes_unavailable', 'We cannot send messages yet. Please call us')
   const number = normalisePhone(input.phone)
   if (!number) throw invalid('phone_invalid', 'This is not a phone number')
+  if (!canReceiveCode(input.phone, number)) throw invalid('mobile_needed', 'Enter a mobile number')
+  const abroad = !number.startsWith('+971')
   await ctx.lock(`reservations.phone_codes:${ctx.branch}`)
   const hash = await phoneHash(ctx, number)
   const recent = await ctx.tx
@@ -34,7 +60,8 @@ export async function sendBookingCode(
     .execute()
   if (
     recent.filter((r) => r.phoneHash === hash).length >= LIMITS.perNumberHour ||
-    recent.filter((r) => r.branchId === ctx.branch).length >= LIMITS.perBranchHour
+    recent.filter((r) => r.branchId === ctx.branch).length >= LIMITS.perBranchHour ||
+    (abroad && (await sentAbroadToday(ctx)) >= LIMITS.abroadPerBranchDay)
   ) {
     throw conflict('code_too_often', 'Several codes were sent already. Try again later')
   }
@@ -48,6 +75,7 @@ export async function sendBookingCode(
       phoneHash: hash,
       codeHash: await codeHash(ctx, number, code),
       sentAt: ctx.now.toISOString(),
+      abroad,
     })
     .execute()
   await sender.send(ctx, { phone: number, code, language: input.language })
