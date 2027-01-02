@@ -106,7 +106,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
 | E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
 | E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
-| E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
+| E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | done (claude/x-kitchen): children's dishes fired first, picture menu on the guest's phone; not yet on main |
 | E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | done (claude/x-kitchen): orders paid ahead with a booking; not yet on main |

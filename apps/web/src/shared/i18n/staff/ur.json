@@ -1345,5 +1345,6 @@
   "purchasing:prep.done_by": "{name} نے کیا",
   "purchasing:prep.none": "اس دن پگھلانے یا بنانے کو کچھ نہیں",
   "ordering:kds.plate": "درست پلیٹ",
-  "ordering:kds.plate_photo": "تیار پلیٹ کی تصویر {number}"
+  "ordering:kds.plate_photo": "تیار پلیٹ کی تصویر {number}",
+  "ordering:kds.children": "پہلے بچے"
 }

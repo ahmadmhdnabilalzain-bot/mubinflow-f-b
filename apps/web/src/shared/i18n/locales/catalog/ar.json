@@ -902,5 +902,6 @@
   "style.saved": "تم الحفظ",
   "audit.menu_style_saved": "غيّر طريقة كتابة القوائم",
   "several.replaces": "{item}: يحل محل السعر {price} الذي خطّط له {by} في {at}",
-  "audit.planned_replaced": "استبدل سعراً مخططاً له بسعر أحدث"
+  "audit.planned_replaced": "استبدل سعراً مخططاً له بسعر أحدث",
+  "field.for_children": "طبق للأطفال"
 }

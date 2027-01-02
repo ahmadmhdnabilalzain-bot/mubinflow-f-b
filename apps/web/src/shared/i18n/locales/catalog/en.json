@@ -896,5 +896,6 @@
   "style.saved": "Saved",
   "audit.menu_style_saved": "Changed how menus are written",
   "several.replaces": "{item}: replaces {price} planned by {by} on {at}",
-  "audit.planned_replaced": "Replaced a planned price with a newer one"
+  "audit.planned_replaced": "Replaced a planned price with a newer one",
+  "field.for_children": "A children’s dish"
 }

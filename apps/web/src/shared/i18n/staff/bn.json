@@ -1345,5 +1345,6 @@
   "purchasing:prep.done_by": "{name} করেছেন",
   "purchasing:prep.none": "এই দিনের জন্য কিছু নেই",
   "ordering:kds.plate": "সঠিক প্লেট",
-  "ordering:kds.plate_photo": "তৈরি প্লেটের ছবি {number}"
+  "ordering:kds.plate_photo": "তৈরি প্লেটের ছবি {number}",
+  "ordering:kds.children": "আগে শিশু"
 }

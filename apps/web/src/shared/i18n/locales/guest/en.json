@@ -396,5 +396,7 @@
   "filter.without": "Without",
   "filter.title": "Filter the menu",
   "filter.on": "Filter ({n})",
-  "filter.open": "Filter"
+  "filter.open": "Filter",
+  "children.open": "Children’s menu",
+  "children.all": "The whole menu"
 }

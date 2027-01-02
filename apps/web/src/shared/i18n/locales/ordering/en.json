@@ -1002,5 +1002,11 @@
   "iftar.official_on": "Official Maghrib on {date}",
   "iftar.save": "Apply to iftar",
   "kds.plate": "The right plate",
-  "kds.plate_photo": "Photo {number} of the finished plate"
+  "kds.plate_photo": "Photo {number} of the finished plate",
+  "kds.children": "Children first",
+  "rules.children_title": "Children first",
+  "rules.children_intro": "Dishes marked “a children’s dish” on the menu are cooked first, and guests see them as pictures.",
+  "rules.children_first": "Cook children’s dishes first",
+  "rules.children_wait": "Minutes the rest of the table’s food waits",
+  "rules.children_save": "Apply to children’s food"
 }

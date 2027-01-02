@@ -1345,5 +1345,6 @@
   "purchasing:prep.done_by": "{name} ने किया",
   "purchasing:prep.none": "इस दिन पिघलाने या बनाने को कुछ नहीं",
   "ordering:kds.plate": "सही प्लेट",
-  "ordering:kds.plate_photo": "तैयार प्लेट की फ़ोटो {number}"
+  "ordering:kds.plate_photo": "तैयार प्लेट की फ़ोटो {number}",
+  "ordering:kds.children": "पहले बच्चे"
 }

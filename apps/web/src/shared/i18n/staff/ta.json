@@ -1345,5 +1345,6 @@
   "purchasing:prep.done_by": "{name} செய்தார்",
   "purchasing:prep.none": "இந்த நாளுக்கு எதுவும் இல்லை",
   "ordering:kds.plate": "சரியான தட்டு",
-  "ordering:kds.plate_photo": "தயாரான தட்டின் படம் {number}"
+  "ordering:kds.plate_photo": "தயாரான தட்டின் படம் {number}",
+  "ordering:kds.children": "முதலில் குழந்தைகள்"
 }

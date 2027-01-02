@@ -1026,5 +1026,11 @@
   "iftar.official_on": "المغرب الرسمي يوم {date}",
   "iftar.save": "حفظ إعدادات الإفطار",
   "kds.plate": "الطبق الصحيح",
-  "kds.plate_photo": "صورة {number} للطبق الجاهز"
+  "kds.plate_photo": "صورة {number} للطبق الجاهز",
+  "kds.children": "الأطفال أولًا",
+  "rules.children_title": "الأطفال أولًا",
+  "rules.children_intro": "الأصناف المعلَّمة «طبق للأطفال» في القائمة تُطهى أولًا، ويراها الضيوف بالصور.",
+  "rules.children_first": "اطهُ أطباق الأطفال أولًا",
+  "rules.children_wait": "دقائق ينتظرها باقي طعام الطاولة",
+  "rules.children_save": "طبّق على طعام الأطفال"
 }

@@ -60,6 +60,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
         containsPork: i.containsPork,
+        ...(i.forChildren ? { forChildren: true } : {}),
         minAge: i.minAge,
         calories: i.calories,
         soldOut: i.soldOut,

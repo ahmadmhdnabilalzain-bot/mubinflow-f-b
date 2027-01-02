@@ -231,6 +231,7 @@ export const GuestItem = z.object({
   diets: z.array(Diet),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  forChildren: z.boolean().optional(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
   soldOut: z.boolean(),
