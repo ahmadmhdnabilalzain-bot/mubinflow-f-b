@@ -91,6 +91,15 @@ export function ReservationDialog({
       <Dialog open onClose={() => setEnding(null)} title={t(`action.${ending}`)}>
         <div className="grid gap-3">
           <p>{t('fee_choice', { amount: format.money(r.noShowFeeFils) })}</p>
+          {r.depositPaidFils > 0 && (
+            <p>
+              {t('fee_money', {
+                paid: format.money(r.depositPaidFils),
+                kept: format.money(Math.min(r.noShowFeeFils, r.depositPaidFils)),
+                back: format.money(Math.max(0, r.depositPaidFils - r.noShowFeeFils)),
+              })}
+            </p>
+          )}
           <Button size="lg" variant="danger" disabled={act.isPending} onClick={() => run(ending)}>
             {t('fee_keep')}
           </Button>
@@ -145,11 +154,9 @@ export function ReservationDialog({
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
           {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
           {r.notes && <Fact label={t('notes')} value={r.notes} />}
-          {r.depositFils > 0 && (
-            <>
-              <Fact label={t('deposit')} value={format.money(r.depositFils)} />
-              <Fact label={t('deposit_paid')} value={format.money(r.depositPaidFils)} />
-            </>
+          {r.depositFils > 0 && <Fact label={t('deposit')} value={format.money(r.depositFils)} />}
+          {(r.depositFils > 0 || r.depositPaidFils > 0) && (
+            <Fact label={t('deposit_paid')} value={format.money(r.depositPaidFils)} />
           )}
           {r.noShowFeeFils > 0 && <Fact label={t('no_show_fee')} value={format.money(r.noShowFeeFils)} />}
           {r.overbooked && <Fact label={t('overbooked')} value={t('common:yes')} />}

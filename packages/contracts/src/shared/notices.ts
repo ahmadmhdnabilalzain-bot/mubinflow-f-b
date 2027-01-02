@@ -227,6 +227,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A booking has no table',
     ar: 'حجز بلا طاولة',
   },
+  'reservations.allergy_changed': {
+    permission: 'reservations.manage',
+    en: 'A guest changed their allergies',
+    ar: 'ضيف غيّر الحساسية',
+  },
   'inbox.missed_call': { permission: 'inbox.reply', en: 'Missed call', ar: 'مكالمة فائتة' },
   'inbox.needs_person': {
     permission: 'inbox.reply',

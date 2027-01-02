@@ -434,6 +434,11 @@ export const GuestBooking = z.object({
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
+  /** Of what was paid, what cancelling now would keep and what would come back. */
+  cancelKeptFils: z.int().default(0),
+  cancelBackFils: z.int().default(0),
+  /** What somebody in the party must not eat, as the venue has it. */
+  allergies: z.array(Allergen).default([]),
   /** Cancelling this long before costs nothing. Null when no fee was agreed. */
   lateCancelHours: z.int().nullable(),
   durationMinutes: z.int().default(120),
@@ -846,6 +851,16 @@ export const reservationsApi = {
       tableId: Id.optional(),
       confirmedAge: z.int().min(0).max(99).optional(),
     }),
+    response: GuestBooking,
+  }),
+  myAllergies: endpoint({
+    method: 'PUT',
+    path: '/reservations/manage/:token/allergies',
+    summary: 'A guest corrects the allergies of their booking',
+    access: 'public',
+    limit: WRITE,
+    params: TokenParams,
+    body: z.object({ allergies: z.array(Allergen).max(20) }),
     response: GuestBooking,
   }),
   myCancel: endpoint({
