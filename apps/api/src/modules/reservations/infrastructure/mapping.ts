@@ -37,6 +37,7 @@ export const toReservation = (
   allergies: r.allergies as Reservation['allergies'],
   occasion: r.occasion as Reservation['occasion'],
   highChairs: r.highChairs,
+  needs: r.needs as Reservation['needs'],
   seating: r.seating as Reservation['seating'],
   smoking: r.smoking,
   marketingConsent: r.marketingConsent,

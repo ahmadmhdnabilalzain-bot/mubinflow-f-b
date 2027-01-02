@@ -1,4 +1,4 @@
-import { catalogApi, floorApi } from '@mubinflow/contracts'
+import { BookingRules, catalogApi, floorApi, reservationsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -101,4 +101,53 @@ test('a guest who is not happy reaches the manager with one quiet tap', async ({
   await expect(arabic.page.getByRole('button', { name: 'غير راضٍ؟ أبلغ المدير بهدوء' })).toBeVisible()
   await expectGoodPage(arabic.page)
   expect([...guest.errors, ...arabic.errors]).toEqual([])
+})
+
+test('a guest tells what they need once, and it is on the booking and filled in next time', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  await api(page.request, reservationsApi.saveRules, {
+    branchId: company.branchId,
+    body: BookingRules.parse({ online: true }),
+  })
+  await page.goto('/settings/bookings')
+  await page.getByLabel('Where is the prayer room?').fill('First floor, beside the lifts')
+  await page.getByRole('button', { name: 'Save' }).first().click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+
+  const guest = await phone(browser)
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  const book = `/book/${company.branchId}?date=${tomorrow}`
+  await guest.page.goto(book)
+  await guest.page
+    .getByRole('button', { name: /^(19|20):00/ })
+    .first()
+    .click()
+  await guest.page.getByLabel('Name', { exact: true }).fill('Mariam')
+  await guest.page.getByLabel('Phone', { exact: true }).fill('050 123 4567')
+  await guest.page.getByRole('button', { name: 'Step-free, room for a wheelchair' }).click()
+  await guest.page.getByRole('button', { name: 'Prayer room' }).click()
+  await guest.page.getByLabel('High chairs').selectOption('1')
+  await expect(guest.page.getByText('Prayer room: First floor, beside the lifts')).toBeVisible()
+  await expectGoodPage(guest.page)
+  await guest.page.getByRole('button', { name: 'Book my table' }).click()
+  await guest.page.getByRole('link', { name: 'Change or cancel' }).click()
+  await expect(guest.page.getByTestId('my-needs')).toContainText(
+    'Step-free, room for a wheelchair, Prayer room, High chairs: 1',
+  )
+  await expectGoodPage(guest.page)
+
+  // The next time on this phone, it is ticked already.
+  await guest.page.goto(book)
+  await expect(guest.page.getByRole('button', { name: 'Step-free, room for a wheelchair' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await guest.page.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
+  await guest.page.reload()
+  await expect(guest.page.getByRole('button', { name: 'مدخل بلا درجات ومتسع لكرسي متحرك' })).toBeVisible()
+  await expectGoodPage(guest.page)
+  expect(guest.errors).toEqual([])
 })

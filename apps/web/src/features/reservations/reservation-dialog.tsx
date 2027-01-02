@@ -161,6 +161,12 @@ export function ReservationDialog({
           <Fact label={t('source')} value={r.channelName ?? t(`source.${r.source}`)} />
           {r.occasion && <Fact label={t('occasion')} value={t(`occasion.${r.occasion}`)} />}
           {r.highChairs > 0 && <Fact label={t('high_chairs')} value={String(r.highChairs)} />}
+          {r.needs.length > 0 && (
+            <Fact
+              label={t('needs.title')}
+              value={r.needs.map((n) => t(`needs.${n}`)).join(t('list_comma'))}
+            />
+          )}
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
           {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
           {r.notes && <Fact label={t('notes')} value={r.notes} />}

@@ -10,11 +10,13 @@ export async function forgetOldBookings(ctx: Ctx): Promise<void> {
   // Only a guest who booked online has agreed that their allergies are kept. Others are forgotten after the visit.
   await ctx.tx
     .updateTable('reservations.reservation')
-    .set({ allergies: [] })
+    .set({ allergies: [], needs: [] })
     .where('branchId', '=', ctx.branch)
     .where('source', '<>', 'web')
     .where('startsAt', '<', daysAgo(ctx.now, AFTER_VISIT_DAYS).toISOString())
-    .where((eb) => eb(eb.fn('cardinality', ['allergies']), '>', 0))
+    .where((eb) =>
+      eb.or([eb(eb.fn('cardinality', ['allergies']), '>', 0), eb(eb.fn('cardinality', ['needs']), '>', 0)]),
+    )
     .execute()
   const { bookingMonths } = await privacySettings(ctx)
   if (!bookingMonths) return

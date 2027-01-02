@@ -126,6 +126,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
       occasions: await offeredOccasions(c),
+      prayerRoom: rules.prayerRoom,
       tellWhenFree: rules.online && rules.tellWhenFree,
       waitlist: await waitlistOpen(c),
       whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
@@ -254,6 +255,8 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     branchId: row.branchId,
     at: row.startsAt,
     partySize: row.partySize,
+    highChairs: row.highChairs,
+    needs: row.needs as GuestBooking['needs'],
     name: row.name,
     status: row.status as GuestBooking['status'],
     canChange:
@@ -394,7 +397,15 @@ export async function onlineWait(
     }
     const made = await addToWaitlist(
       c,
-      { ...details, phone, highChairs: 0, seating: 'any', smoking: false, marketingConsent: false },
+      {
+        ...details,
+        phone,
+        highChairs: 0,
+        needs: [],
+        seating: 'any',
+        smoking: false,
+        marketingConsent: false,
+      },
       { proven: false, madeFrom: await addressHash(c, ctx.request.ip) },
     )
     await c.tx.updateTable('reservations.reservation').set({ requestKey }).where('id', '=', made.id).execute()
@@ -487,7 +498,6 @@ export async function onlineBook(
         ...details,
         phone,
         source: 'web',
-        highChairs: 0,
         seating: 'any',
         smoking: false,
         ...(picked ? { tableIds: picked.tableIds } : {}),

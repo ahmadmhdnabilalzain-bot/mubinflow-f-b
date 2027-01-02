@@ -3,6 +3,7 @@ import {
   type BookingVenue,
   CONSENT_WORDING,
   type GuestBooking,
+  type GuestNeed,
   type Occasion,
   OnlineBookInput,
   privateRequestApi,
@@ -19,6 +20,7 @@ import { BookingCalendar } from '@/features/reservations/calendar'
 import { BookingExtras, keepPicks, keptPicks, type Picks } from '@/features/reservations/extras'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { NeedsChips } from '@/features/reservations/needs-fields'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PriceTerms } from '@/features/reservations/price-terms'
 import { HeldNote, useTableHold } from '@/features/reservations/table-hold'
@@ -128,12 +130,15 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [oldEnough, setOldEnough] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
   const [allergyConsent, setAllergyConsent] = useState(false)
+  const [needs, setNeeds] = useState<GuestNeed[]>(() => known?.needs ?? [])
+  const [highChairs, setHighChairs] = useState(0)
   const [requestKey] = useState(() => unansweredKey(branchId))
   // Signed in: allergies said once are already ticked, with the yes given for keeping them.
   useEffect(() => {
     signedInGuest(branchId).then((guest) => {
       if (!guest) return
       setForm((f) => ({ name: f.name || guest.name, phone: f.phone || guest.phone }))
+      setNeeds((mine) => (mine.length ? mine : guest.needs))
       if (guest.allergies.length === 0) return
       setAllergies((mine) => (mine.length ? mine : guest.allergies))
       setAllergyConsent(true)
@@ -156,7 +161,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
     refreshes: [reservationsApi.onlineTimes, reservationsApi.onlinePlan, reservationsApi.onlineDays],
     // So that the guest's own page lists it, and the next booking is filled in.
     onDone: ({ token }) => {
-      rememberBooking(branchId, token, form)
+      rememberBooking(branchId, token, { ...form, needs })
       keepPicks(token, picks)
     },
   })
@@ -181,6 +186,8 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       phone: form.phone,
       language: lang,
       allergies,
+      needs,
+      highChairs,
       ...(allergies.length > 0 && allergyConsent ? { allergyConsent: true as const } : {}),
       marketingConsent: consent,
       requestKey,
@@ -320,6 +327,19 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
             onChange={setAllergyConsent}
           />
         )}
+      </div>
+      <div className="grid gap-3">
+        <NeedsChips value={needs} onChange={setNeeds} prayerRoom={venue.prayerRoom !== null} />
+        <SelectField
+          label={t('high_chairs')}
+          value={String(highChairs)}
+          onChange={(e) => setHighChairs(Number(e.target.value))}
+          options={[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }))}
+        />
+        {venue.prayerRoom && (
+          <p className="text-sm text-ink-soft">{t('guest.prayer_room', { where: venue.prayerRoom })}</p>
+        )}
+        <p className="text-sm text-ink-soft">{t('guest.needs_hint')}</p>
       </div>
       {venue.minimumChargeFils !== null && venue.minimumChargeFils > 0 && (
         <p className="rounded-card border border-line bg-surface p-3">

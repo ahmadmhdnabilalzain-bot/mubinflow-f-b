@@ -165,6 +165,7 @@ export async function channelBook(ctx: Ctx, channel: Channel, input: ChannelBook
       allergies: input.allergies,
       source: 'partner',
       highChairs: 0,
+      needs: [],
       seating: 'any',
       smoking: false,
       marketingConsent: false,

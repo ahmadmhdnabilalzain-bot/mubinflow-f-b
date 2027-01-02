@@ -403,6 +403,7 @@ describe('for the inbox, and between companies', () => {
         ...party(),
         source: 'whatsapp',
         highChairs: 0,
+        needs: [],
         allergies: [],
         seating: 'any',
         smoking: false,

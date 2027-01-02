@@ -137,6 +137,13 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
             checked={rules.tellWhenFree}
             onChange={(tellWhenFree) => set({ tellWhenFree })}
           />
+          <TextField
+            label={t('rules.prayer_room')}
+            hint={t('rules.prayer_room_hint')}
+            value={rules.prayerRoom ?? ''}
+            maxLength={200}
+            onChange={(e) => set({ prayerRoom: e.target.value || null })}
+          />
           <Toggle
             label={t('rules.waitlist')}
             hint={t('rules.waitlist_hint')}

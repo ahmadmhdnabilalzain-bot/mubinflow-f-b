@@ -6628,6 +6628,7 @@ export interface ReservationsReservation {
   occasionDone: Generated<string[]>
   madeFrom: string | null
   phoneProven: Generated<boolean>
+  needs: Generated<string[]>
 }
 
 export interface ReservationsRules {

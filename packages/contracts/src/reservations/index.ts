@@ -41,6 +41,10 @@ export type Occasion = z.infer<typeof Occasion>
 export const SeatingWish = z.enum(['any', 'indoor', 'outdoor'])
 export type SeatingWish = z.infer<typeof SeatingWish>
 
+/** What somebody in the party needs, beside high chairs, which are counted. */
+export const GuestNeed = z.enum(['step_free', 'quiet', 'prayer_room'])
+export type GuestNeed = z.infer<typeof GuestNeed>
+
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time such as 19:30')
 const Party = z.int().min(1).max(500)
 const Minutes = z.int().min(15).max(720)
@@ -123,6 +127,8 @@ export const SpendRule = z
 export type SpendRule = z.infer<typeof SpendRule>
 
 export const BookingRules = z.object({
+  /** Where the prayer room is, such as "First floor, beside the lifts". Guests who ask are told. */
+  prayerRoom: z.string().trim().max(200).nullable().default(null),
   /** Guests choose their table on the plan of the venue. "Any table" stays. */
   pickTable: z.boolean().default(true),
   /** How long a table is kept for a guest who is deciding or paying. */
@@ -218,6 +224,7 @@ export const Reservation = z.object({
   allergies: z.array(Allergen).default([]),
   occasion: Occasion.nullable(),
   highChairs: z.int(),
+  needs: z.array(GuestNeed).default([]),
   seating: SeatingWish,
   smoking: z.boolean(),
   marketingConsent: z.boolean(),
@@ -253,6 +260,7 @@ const Details = {
   allergies: z.array(Allergen).default([]),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).default(0),
+  needs: z.array(GuestNeed).max(3).default([]),
   seating: SeatingWish.default('any'),
   smoking: z.boolean().default(false),
   language: Language.default('en'),
@@ -286,6 +294,7 @@ export const ChangeInput = z.object({
   allergies: z.array(Allergen).optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).optional(),
+  needs: z.array(GuestNeed).max(3).optional(),
 })
 export type ChangeInput = z.infer<typeof ChangeInput>
 
@@ -454,6 +463,8 @@ export const BookingVenue = z.object({
     .default([]),
   /** Occasions the venue gets something ready for, offered while booking. */
   occasions: z.array(Occasion).default([]),
+  /** Where the prayer room is. Null: the venue has said nothing of one. */
+  prayerRoom: z.string().nullable().default(null),
   /** A guest can ask to be told when a full time frees up. */
   tellWhenFree: z.boolean().default(false),
   /** The waiting list can be joined from a phone now. */
@@ -477,6 +488,8 @@ export type GuestPicture = z.infer<typeof GuestPicture>
 
 /** What a guest sees of their own booking, through their private link. */
 export const GuestBooking = z.object({
+  highChairs: z.int().default(0),
+  needs: z.array(GuestNeed).default([]),
   branchId: Id,
   at: IsoDateTime,
   partySize: z.int(),
@@ -535,6 +548,8 @@ export const OnlineBookInput = z.object({
   requestKey: z.uuid(),
   /** The code sent to the mobile, where one is asked. */
   phoneCode: z.string().trim().max(10).optional(),
+  highChairs: z.int().min(0).max(6).default(0),
+  needs: z.array(GuestNeed).max(3).default([]),
   /** The table picked on the plan. Left out, the best free one is given. */
   tableId: Id.optional(),
   /** What the hold of the picked table answered with. */
