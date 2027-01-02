@@ -501,5 +501,6 @@
   "desk.resume_online": "Take online orders again",
   "errors.mobile_needed": "Enter a mobile number.",
   "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
-  "guests.cover": "Picture at the top of the shop"
+  "guests.cover": "Picture at the top of the shop",
+  "guests.mode.pay_only": "See and pay the bill, order with the waiter"
 }

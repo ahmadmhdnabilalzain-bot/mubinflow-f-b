@@ -186,7 +186,8 @@ function Visit({
   useBrand(shop?.brand ?? visit.brand)
   const saved = `${CART_KEY}:${location.pathname}`
   const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
-  const [tab, setTab] = useState<'menu' | 'order'>('menu')
+  // Where the guest only pays, the bill is what they came for.
+  const [tab, setTab] = useState<'menu' | 'order'>(state.mode === 'pay_only' ? 'order' : 'menu')
   const [picked, setPicked] = useState<GuestItem | null>(null)
   const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
   const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean } | null>(null)
@@ -208,6 +209,7 @@ function Visit({
   const canOrder =
     state.visit === 'open' &&
     state.mode !== 'look' &&
+    state.mode !== 'pay_only' &&
     !state.blocked &&
     !away &&
     (!closed || closed === 'hours')
@@ -260,6 +262,7 @@ function Visit({
         <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
       )}
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
+      {state.mode === 'pay_only' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
       {sent && (

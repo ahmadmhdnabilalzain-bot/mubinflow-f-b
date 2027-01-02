@@ -2,7 +2,7 @@ import type { BodyOf, guestOrderingApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { conflict, notFound } from '../../../../platform/errors.ts'
 import { onlinePayment, startOnlinePayment } from '../../../payments/index.ts'
-import { amountToPay } from '../../domain/guest.ts'
+import { amountToPay, paysByPhone } from '../../domain/guest.ts'
 import { assertInCharge, loadState, lockOpenOrder } from '../state.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
@@ -23,7 +23,7 @@ export async function payBill(
   assertNotOver(at)
   const allowed =
     data.place === 'table'
-      ? (await modeOf(ctx, data)) === 'pay' && !(await blockedBy(ctx, visit, at))
+      ? paysByPhone(await modeOf(ctx, data)) && !(await blockedBy(ctx, visit, at))
       : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment
   if (!allowed) throw conflict('pay_with_staff', 'Please pay our staff')
   if (!at.orderId) throw conflict('nothing_to_pay', 'There is nothing to pay yet')

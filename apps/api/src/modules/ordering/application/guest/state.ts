@@ -3,7 +3,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder } from '../../../guests/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
-import { lineStatus } from '../../domain/guest.ts'
+import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
@@ -133,7 +133,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'
-        ? mode === 'pay'
+        ? paysByPhone(mode)
         : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment,
     name: visit?.name ?? null,
     known: known

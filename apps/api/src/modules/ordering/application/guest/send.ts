@@ -4,7 +4,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { json } from '../../../../platform/db.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
 import { guestForOrder } from '../../../guests/index.ts'
-import { LIMITS, timeProblem, within } from '../../domain/guest.ts'
+import { LIMITS, ordersByPhone, timeProblem, within } from '../../domain/guest.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
@@ -162,7 +162,7 @@ export async function sendGuestOrder(
   if (data.tableId) await ctx.lock(`ordering.table:${data.tableId}`)
   const at: Standing = await standing(ctx, visit)
   assertNotOver(at)
-  if ((await modeOf(ctx, data)) === 'look') throw conflict('look_only', 'Please order with our staff')
+  if (!ordersByPhone(await modeOf(ctx, data))) throw conflict('look_only', 'Please order with our staff')
   const blocked = await blockedBy(ctx, visit, at)
   if (blocked === 'staff_opens') throw conflict('table_not_open', 'Ask our staff to open your table')
   if (blocked === 'daily_code') throw conflict('table_code_needed', 'Enter the code on your table')

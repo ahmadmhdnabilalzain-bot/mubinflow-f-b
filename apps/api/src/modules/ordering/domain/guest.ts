@@ -1,7 +1,17 @@
-import type { GuestLineStatus, GuestPayRequest, KitchenState, ShopSettings } from '@mubinflow/contracts'
+import type {
+  GuestLineStatus,
+  GuestMode,
+  GuestPayRequest,
+  KitchenState,
+  ShopSettings,
+} from '@mubinflow/contracts'
 import { isOn } from '@mubinflow/core'
 
 /** Rules of ordering by guests that need no database. */
+
+/** What each mode of a table allows. */
+export const ordersByPhone = (mode: GuestMode) => mode === 'order' || mode === 'pay'
+export const paysByPhone = (mode: GuestMode) => mode === 'pay' || mode === 'pay_only'
 
 /** Hours a visit lasts at most. The bill being paid ends a table's visit earlier. */
 export const VISIT_HOURS = { table: 4, shop: 3, kiosk: 0.25 } as const

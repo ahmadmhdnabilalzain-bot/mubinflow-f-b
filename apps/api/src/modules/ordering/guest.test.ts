@@ -421,6 +421,45 @@ describe('the visit ends', () => {
   })
 })
 
+describe('an area where guests only pay', () => {
+  beforeEach(async () => {
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay_only' })
+  })
+
+  it('refuses orders from the phone, whatever the request says', async () => {
+    await expect(send(await phone())).rejects.toMatchObject({ code: 'look_only' })
+    expect(await board()).toHaveLength(0)
+  })
+
+  it('shows what the waiter took and takes the money for it', async () => {
+    const guest = await phone()
+    await waiterOpens('T1')
+    const order = await orderOf('T1')
+    await company.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: {
+        lines: [
+          {
+            menuItemId: menu.items.latte,
+            qty: 1_000,
+            options: [{ optionId: menu.options['Full fat'] ?? '' }],
+          },
+        ],
+        send: true,
+      },
+    })
+    const seen = await state(guest)
+    expect(seen).toMatchObject({ mode: 'pay_only', canPayOnline: true })
+    expect(seen.order?.totals.totalFils).toBeGreaterThan(0)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    expect((await state(guest)).visit).toBe('over')
+    expect(await board()).toHaveLength(0)
+  })
+})
+
 describe('calling staff', () => {
   it('is one call until somebody went, and the bill is marked on the table', async () => {
     const guest = await phone()

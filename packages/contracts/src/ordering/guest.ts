@@ -12,8 +12,11 @@ import { InvoiceTotals, ReceiptDocument } from '../tax/index.ts'
 export const GuestPlace = z.enum(['table', 'shop', 'kiosk'])
 export type GuestPlace = z.infer<typeof GuestPlace>
 
-/** What guests may do at the tables of an area. */
-export const GuestMode = z.enum(['look', 'order', 'pay'])
+/**
+ * What guests may do at the tables of an area. pay_only: they see and pay their bill by code, but order with the
+ * waiter.
+ */
+export const GuestMode = z.enum(['look', 'order', 'pay', 'pay_only'])
 export type GuestMode = z.infer<typeof GuestMode>
 
 /** The extra check before a phone may order: none, staff open the table first, or today's code. */

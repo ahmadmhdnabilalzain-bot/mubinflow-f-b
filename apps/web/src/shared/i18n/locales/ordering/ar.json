@@ -501,5 +501,6 @@
   "desk.resume_online": "استأنف الطلبات الإلكترونية",
   "errors.mobile_needed": "أدخل رقم جوال.",
   "notice.guest_codes_limit": "طلبت الهواتف {count} رمزاً عبر الرسائل خلال ساعة. لن تُرسل رموز أخرى حتى تنقضي الساعة.",
-  "guests.cover": "صورة أعلى المتجر"
+  "guests.cover": "صورة أعلى المتجر",
+  "guests.mode.pay_only": "عرض الفاتورة ودفعها والطلب من النادل"
 }
