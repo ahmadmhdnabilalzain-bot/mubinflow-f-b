@@ -22,6 +22,8 @@ import { Worker } from './platform/worker.ts'
 
 export interface App {
   http: FastifyInstance
+  /** Every address the server answers under /api, for the test that tries each one. */
+  routes: { method: string; url: string }[]
   services: Services
   worker: Worker
   /** Starts live updates, the event worker and module services. Tests that only need requests skip this. */
@@ -111,6 +113,13 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   })
 
   const registry: Endpoint[] = []
+  const routes: App['routes'] = []
+  http.addHook('onRoute', (route) => {
+    if (!route.url.startsWith('/api/')) return
+    for (const method of [route.method].flat()) {
+      if (method !== 'HEAD') routes.push({ method, url: route.url })
+    }
+  })
   await http.register(
     async (api) => {
       platformRoutes(api, services)
@@ -150,6 +159,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   const stops: (() => Promise<void>)[] = []
   return {
     http,
+    routes,
     services,
     worker,
     async startBackground() {

@@ -1,0 +1,249 @@
+import * as contracts from '@mubinflow/contracts'
+import { type Endpoint, identityApi, purchasingApi } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { withSystem } from '../../src/platform/db.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../harness.ts'
+import { seedMenu } from '../menu-fixture.ts'
+
+/**
+ * Every address the server answers, tried by people who have no business there. The list comes from the contracts, so a
+ * new endpoint is covered the day it is written.
+ */
+
+/** Addresses with no contract, each with what guards it. A new one fails this file until it is listed here. */
+const WITHOUT_CONTRACT = [
+  'GET /api/health', // says nothing about anybody
+  'GET /api/ready',
+  'GET /api/openapi.json', // the list of operations, which the product publishes
+  'POST /api/files', // signed in, see files.test.ts
+  'GET /api/files/:id', // own company, or public
+  'GET /api/live', // signed in
+  'POST /api/sync/node/pair', // one-time code, rate limited
+  'POST /api/sync/node/hello', // the venue server's token, see sync/hostile-server.test.ts
+  'GET /api/sync/node/copy',
+  'GET /api/sync/node/pull',
+  'POST /api/sync/node/push',
+  'POST /api/sync/node/live',
+  'GET /api/sync/node/line',
+  'POST /api/sync/node/files/missing',
+  'GET /api/sync/node/files/:id',
+  'POST /api/sync/node/files/:id',
+  'POST /api/payments/webhooks/:id', // signed by the gateway
+  'GET /api/payments/test-pay/:id', // the pretend gateway, refused in production
+  'POST /api/payments/test-pay/:id',
+  'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
+  'POST /api/inbox/whatsapp/:id', // signed by Meta
+  'POST /api/inbox/phone/:id', // signed by the phone system
+]
+
+const endpoints = Object.entries(contracts)
+  .filter(([name]) => name.endsWith('Api'))
+  .flatMap(([, api]) => Object.values(api as Record<string, Endpoint>))
+  .filter((e) => typeof e?.path === 'string' && e.method)
+
+const named = (e: Endpoint) => `${e.method} ${e.path}`
+const OPEN = ['public']
+const NOT_A_PERMISSION = ['public', 'session', 'guest', 'device', 'operator']
+const signedIn = endpoints.filter((e) => !OPEN.includes(e.access))
+const permitted = endpoints.filter((e) => !NOT_A_PERMISSION.includes(e.access))
+const inBranch = signedIn.filter((e) => e.scope === 'branch' && !['guest', 'device'].includes(e.access))
+
+let t: TestApp
+let mine: TestCompany
+let theirs: TestCompany
+let secondBranch = ''
+const SECRET = 'Zanzibar'
+
+beforeAll(async () => {
+  t = await createTestApp()
+  mine = await t.company()
+  theirs = await t.company()
+  secondBranch = (
+    await mine.owner.call(identityApi.createBranch, {
+      body: { name: 'Second', emirate: 'AUH', venueTypes: ['cafe'] },
+    })
+  ).id
+  await seedMenu(t, mine)
+  await mine.owner.call(purchasingApi.saveSupplier, {
+    params: { id: crypto.randomUUID() },
+    body: { name: `${SECRET} Foods` },
+  })
+  await mine.owner.call(identityApi.createUser, {
+    body: { name: `${SECRET} Person`, roles: [{ branchId: null, builtinRole: 'waiter', roleId: null }] },
+  })
+})
+afterAll(() => t.close())
+
+/** Calls the address as it is, with made up ids where it wants some, and gives back the answer's status. */
+async function status(
+  endpoint: Endpoint,
+  headers: Record<string, string> = {},
+  id: () => string = () => crypto.randomUUID(),
+) {
+  const url = `/api${endpoint.path.replace(/:\w+/g, id)}`
+  const response = await t.app.http.inject({
+    method: endpoint.method,
+    url,
+    headers,
+    ...(endpoint.method === 'GET' || endpoint.method === 'DELETE' ? {} : { payload: {} }),
+  })
+  return { status: response.statusCode, body: response.body }
+}
+const bearer = (client: Client, branchId?: string) => ({
+  authorization: `Bearer ${client.token}`,
+  ...(branchId ? { 'x-branch-id': branchId } : {}),
+})
+
+/** Those the test got wrong, so that one run names all of them. */
+async function failing(list: Endpoint[], check: (e: Endpoint) => Promise<string | null>): Promise<string[]> {
+  const wrong: string[] = []
+  for (const endpoint of list) {
+    const problem = await check(endpoint)
+    if (problem) wrong.push(`${named(endpoint)}: ${problem}`)
+  }
+  return wrong
+}
+
+/** A person who holds the given rights in one branch only, or none anywhere. */
+async function someone(permissions: string[], branchId: string | null) {
+  const roleId = crypto.randomUUID()
+  await mine.owner.call(identityApi.saveRole, {
+    params: { id: roleId },
+    body: { name: `Role ${roleId.slice(0, 8)}`, permissions },
+  })
+  const email = `${roleId}@example.com`
+  await mine.owner.call(identityApi.createUser, {
+    body: {
+      name: 'Somebody',
+      email,
+      password: 'correct horse battery',
+      roles: [{ branchId, builtinRole: null, roleId }],
+    },
+  })
+  const login = await t.anonymous().call(identityApi.login, {
+    body: { email, password: 'correct horse battery' },
+  })
+  if (login.next !== 'done') throw new Error('no session')
+  return new Client(t.app, { token: login.token })
+}
+
+describe('every address', () => {
+  it('either belongs to a contract or is listed with its guard', () => {
+    const known = new Set([...endpoints.map((e) => `${e.method} /api${e.path}`), ...WITHOUT_CONTRACT])
+    expect(t.app.routes.map((r) => `${r.method} ${r.url}`).filter((r) => !known.has(r))).toEqual([])
+  })
+
+  it('that is not public refuses a stranger', async () => {
+    expect(
+      await failing(signedIn, async (e) => {
+        const answer = await status(e, { 'x-branch-id': mine.branchId })
+        return answer.status === 401 ? null : `${answer.status}`
+      }),
+    ).toEqual([])
+  })
+
+  it('that needs a permission refuses a person who has none', async () => {
+    const nobody = await someone([], null)
+    expect(
+      await failing(permitted, async (e) => {
+        const answer = await status(e, bearer(nobody, mine.branchId))
+        // A branch endpoint may say first that this branch does not exist for them.
+        const refused = answer.status === 403 || (answer.status === 404 && e.scope === 'branch')
+        return refused ? null : `${answer.status} ${answer.body.slice(0, 80)}`
+      }),
+    ).toEqual([])
+  })
+
+  it('of a branch is closed to another company', async () => {
+    expect(
+      await failing(inBranch, async (e) => {
+        const answer = await status(e, bearer(theirs.owner, mine.branchId))
+        return answer.status === 404 ? null : `${answer.status} ${answer.body.slice(0, 80)}`
+      }),
+    ).toEqual([])
+  })
+
+  it('of a branch is closed to somebody who holds every right in another branch', async () => {
+    const all = permitted.map((e) => e.access)
+    const other = await someone([...new Set(all)], secondBranch)
+    expect(
+      await failing(inBranch, async (e) => {
+        const answer = await status(e, bearer(other, mine.branchId))
+        return [403, 404].includes(answer.status) ? null : `${answer.status} ${answer.body.slice(0, 80)}`
+      }),
+    ).toEqual([])
+  })
+
+  it('that is about the whole company is closed to somebody with rights in one branch', async () => {
+    const other = await someone([...new Set(permitted.map((e) => e.access))], secondBranch)
+    const whole = permitted.filter((e) => e.wholeCompany)
+    expect(whole.length).toBeGreaterThan(40)
+    expect(
+      await failing(whole, async (e) => {
+        const answer = await t.app.http.inject({
+          method: e.method,
+          url: `/api${e.path.replace(/:\w+/g, () => crypto.randomUUID())}`,
+          headers: bearer(other),
+          ...(e.method === 'GET' || e.method === 'DELETE' ? {} : { payload: {} }),
+        })
+        // Input may be refused first, but the answer is never a success and never a server error.
+        return [403, 422].includes(answer.statusCode) ? null : `${answer.statusCode}`
+      }),
+    ).toEqual([])
+  })
+
+  it('never shows one company the records of another, whatever id is put in it', async () => {
+    const { rows: tables } = await t.app.services.pool.query<{ name: string }>(
+      'select table_name as name from platform.table_registry',
+    )
+    const ids: string[] = [mine.companyId, mine.branchId]
+    for (const { name } of tables) {
+      const { rows } = await withSystem(t.app.services.db, (tx) =>
+        sql<{
+          id: string
+        }>`select id from ${sql.table(name)} where company_id = ${mine.companyId} limit 1`.execute(tx),
+      )
+      ids.push(...rows.map((r) => r.id))
+    }
+    const reads = signedIn.filter(
+      (e) => e.method === 'GET' && !['guest', 'device', 'operator'].includes(e.access),
+    )
+    expect(
+      await failing(reads, async (e) => {
+        for (const id of e.path.includes(':') ? ids : [crypto.randomUUID()]) {
+          const answer = await status(e, bearer(theirs.owner, theirs.branchId), () => id)
+          if (answer.body.includes(SECRET)) return `shows it with ${id}`
+          if (answer.status >= 500) return `breaks with ${id}: ${answer.body.slice(0, 80)}`
+        }
+        return null
+      }),
+    ).toEqual([])
+  })
+})
+
+describe('every table', () => {
+  it('that holds records of companies keeps them apart by itself', async () => {
+    const { rows } = await t.app.services.pool.query<{ name: string }>(`
+      select n.nspname || '.' || c.relname as name
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema', 'public')
+        and not c.relrowsecurity`)
+    // These hold no company's records: guessing counters, the operator's own staff, and facts about the server itself.
+    expect(rows.map((r) => r.name).sort()).toEqual([
+      'identity.login_attempt',
+      'identity.operator_user',
+      'platform.cloud_column',
+      'platform.node',
+      'platform.table_registry',
+    ])
+  })
+
+  it('cannot be read around by the account the server uses', async () => {
+    const { rows } = await t.app.services.pool.query(`
+      select r.rolsuper, r.rolbypassrls,
+        (select count(*)::int from pg_class c where c.relowner = r.oid and c.relkind in ('r', 'p')) as owned
+      from pg_roles r where r.rolname = current_user`)
+    expect(rows).toEqual([{ rolsuper: false, rolbypassrls: false, owned: 0 }])
+  })
+})

@@ -114,6 +114,17 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   return branch
 }
 
+/** Held for all branches, or in each one there is: someone with every branch of a company has the whole of it. */
+async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Promise<boolean> {
+  if (actor.kind === 'system' || actor.everywhere.has(permission)) return true
+  const branches = await tx
+    .selectFrom('identity.branch')
+    .select('id')
+    .where('deletedAt', 'is', null)
+    .execute()
+  return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
+}
+
 const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
   max,
   timeWindow: minutes * 60_000,
@@ -175,6 +186,9 @@ export function createImplement(
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
+        // Before the input is looked at: somebody who may not do this learns nothing about what it takes.
+        if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
+          throw forbidden(permission)
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
         const repeatable =
@@ -186,6 +200,9 @@ export function createImplement(
             if (endpoint.approval)
               approvedBy = await useApproval(tx, request, permission, branch?.id ?? null, now)
             if (!approvedBy) throw forbidden(permission)
+          }
+          if (permission && endpoint.wholeCompany && !(await heldEverywhere(tx, actor, permission))) {
+            throw forbidden(permission)
           }
           if (repeatable) {
             // Claiming the key first makes a second copy of the same request wait, then get the first answer.
