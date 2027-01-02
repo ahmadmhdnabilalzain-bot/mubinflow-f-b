@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, PositiveFils } from '../shared/fields.ts'
+import { Id, IdParams, PositiveFils } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType, PrepArea } from '../shared/food.ts'
 
 /** Public contract of the Dish Library: finding well-known dishes and copying them into a menu. */
@@ -161,7 +161,39 @@ export type LibraryPrefill = z.infer<typeof LibraryPrefill>
 
 const photoCount = 100
 
+export const WritingStyle = z.enum(['cafeteria', 'casual', 'cafe', 'emirati', 'fine', 'bar', 'bakery'])
+export type WritingStyle = z.infer<typeof WritingStyle>
+
+export const DishDescription = z.object({
+  status: z.enum(['waiting', 'working', 'done', 'failed']),
+  problem: z.string().nullable(),
+  style: WritingStyle,
+  /** The proposal, for a person to accept into the item. */
+  description: z.string().nullable(),
+  descriptionAr: z.string().nullable(),
+})
+export type DishDescription = z.infer<typeof DishDescription>
+
 export const libraryApi = {
+  askDescription: endpoint({
+    method: 'POST',
+    path: '/library/describe',
+    summary: 'Ask for a proposed description of a dish, made from its recipe only',
+    access: 'catalog.manage_menu',
+    scope: 'branch',
+    only: 'cloud',
+    body: z.object({ itemId: Id, style: WritingStyle.optional() }),
+    response: z.object({ id: Id }),
+  }),
+  description: endpoint({
+    method: 'GET',
+    path: '/library/describe/:id',
+    summary: 'How far a proposed description is',
+    access: 'catalog.manage_menu',
+    scope: 'branch',
+    params: IdParams,
+    response: DishDescription,
+  }),
   preparePhoto: endpoint({
     method: 'POST',
     path: '/library/photos/prepare',
