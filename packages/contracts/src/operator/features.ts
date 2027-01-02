@@ -94,6 +94,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/segments/quote',
   '/insights/home',
   '/insights/heartbeat',
+  // The law on personal data applies whatever the company pays for.
+  '/privacy',
   // How a person is told about things is their own, whatever the company pays for.
   '/notices',
 ]
@@ -137,6 +139,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   '',
   'account',
   'approvals',
+  'settings/privacy',
   'clock',
   'connect',
   'device',

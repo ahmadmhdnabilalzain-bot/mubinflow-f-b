@@ -1,4 +1,5 @@
 {
+  "errors.health_consent_needed": "وافق على حفظ الحساسية أو احذفها من الملاحظة.",
   "audit.health_consent": "وافق الضيف على حفظ ملاحظة الحساسية",
   "notice.title": "ما يُعلَم به الضيوف",
   "notice.minimum": "الحد الأدنى للطلب لكل ضيف",

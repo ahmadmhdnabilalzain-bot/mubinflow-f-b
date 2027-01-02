@@ -1,4 +1,5 @@
 {
+  "errors.health_consent_needed": "Agree that the allergy may be kept, or take it out of the note.",
   "audit.health_consent": "Guest agreed to keeping an allergy note",
   "notice.title": "What guests are told",
   "notice.minimum": "Minimum charge per guest",

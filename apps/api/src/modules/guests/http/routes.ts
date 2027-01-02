@@ -1,7 +1,8 @@
-import { guestsApi } from '@mubinflow/contracts'
+import { guestsApi, privacyApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
+import { callOutcome, callsTo, startCall } from '../application/calls.ts'
 import {
   campaignAudience,
   cancelCampaign,
@@ -38,6 +39,13 @@ import {
 } from '../application/profiles.ts'
 import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
+import {
+  privacyRecords,
+  removeActivity,
+  saveActivity,
+  saveBreach,
+  savePrivacySettings,
+} from '../application/records.ts'
 import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
 import { countAudience, listSegments, narrowTo, saveSegment } from '../application/segments.ts'
 import * as subscriptions from '../application/subscriptions.ts'
@@ -47,6 +55,29 @@ import { balance, issue, listValue } from '../application/value.ts'
 const ok = { ok: true as const }
 
 export function guestsRoutes(implement: Implement): void {
+  implement(privacyApi.records, (ctx) => privacyRecords(ctx))
+  implement(privacyApi.saveSettings, async (ctx, { body }) => {
+    await savePrivacySettings(ctx, body)
+    return { ok: true as const }
+  })
+  implement(privacyApi.saveActivity, async (ctx, { params, body }) => {
+    await saveActivity(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(privacyApi.removeActivity, async (ctx, { params }) => {
+    await removeActivity(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(privacyApi.saveBreach, async (ctx, { params, body }) => {
+    await saveBreach(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(privacyApi.calls, (ctx, { params }) => callsTo(ctx, params.id))
+  implement(privacyApi.startCall, (ctx, { params }) => startCall(ctx, params.id))
+  implement(privacyApi.callOutcome, async (ctx, { params, body }) => {
+    await callOutcome(ctx, params.id, body.answered)
+    return { ok: true as const }
+  })
   implement(guestsApi.list, async (ctx, { query }) => {
     const { segment, segmentId, q, cursor, ...rest } = query
     const audience = segment ? { ready: segment } : segmentId ? { segmentId } : null
