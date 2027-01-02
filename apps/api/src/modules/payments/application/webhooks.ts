@@ -53,7 +53,12 @@ async function store(ctx: Ctx, account: AccountRow, news: GatewayNews): Promise<
 }
 
 /** The news in a callback: what it proves by itself, or what the company answers when asked because of it. */
-async function newsIn(gateway: PaymentGateway, message: Callback, now: Date): Promise<GatewayNews | null> {
+async function newsIn(
+  gateway: PaymentGateway,
+  message: Callback,
+  now: Date,
+  ours: (ref: string) => Promise<boolean>,
+): Promise<GatewayNews | null> {
   let read: ReturnType<PaymentGateway['readCallback']>
   try {
     read = gateway.readCallback(message, now)
@@ -62,6 +67,8 @@ async function newsIn(gateway: PaymentGateway, message: Callback, now: Date): Pr
     throw new AppError(401, 'bad_signature', 'The signature is not right')
   }
   if (!read || !('askAgain' in read)) return read
+  // Anybody can send such a message: the company is only asked about a payment we started with it.
+  if (!(await ours(read.ref))) throw notFound('Payment')
   try {
     const status = await gateway.status(read.ref)
     return { ...status, ref: read.ref, eventId: `${read.ref}:${status.state}` }
@@ -83,7 +90,16 @@ export async function receiveWebhook(
   )
   if (!account) throw notFound('Payment account')
   await runAs(services, { companyId: account.companyId, actor: SYSTEM_ACTOR }, async (ctx) => {
-    const news = await newsIn(await gatewayFor(ctx, account), message, ctx.now)
+    const ours = async (ref: string) =>
+      !!(await ctx.tx
+        .selectFrom('payments.attempt')
+        .select('id')
+        .where('companyId', '=', ctx.companyId)
+        .where('provider', '=', account.provider)
+        .where('providerRef', '=', ref)
+        .where('kind', '=', 'charge')
+        .executeTakeFirst())
+    const news = await newsIn(await gatewayFor(ctx, account), message, ctx.now, ours)
     if (news) await store(ctx, account, news)
   })
   return companyNamed(account.provider)?.callbackAnswer ?? { ok: true }

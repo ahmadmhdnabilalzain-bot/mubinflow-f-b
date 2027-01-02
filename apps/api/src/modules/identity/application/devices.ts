@@ -131,7 +131,7 @@ export async function staffAt(ctx: Ctx, only: { withPin?: boolean } = {}) {
     .select('kind')
     .where('id', '=', ctx.actor.deviceId)
     .executeTakeFirst()
-  if (device?.kind === 'bridge' || device?.kind === 'customer_display') return []
+  if (['bridge', 'customer_display', 'menu_board'].includes(device?.kind ?? '')) return []
   return ctx.tx
     .selectFrom('identity.appUser as u')
     .select(['u.id', 'u.name', 'u.nameAr'])

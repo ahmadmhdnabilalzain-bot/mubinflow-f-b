@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+import { linkKey } from './application/link-key.ts'
 import { onlinePayment, startOnlinePayment } from './index.ts'
 import { hmacHex } from './infrastructure/signature.ts'
 import standin from './standins/stripe.ts'
@@ -147,32 +148,35 @@ describe('what every company goes through', () => {
     await connect()
     const { paymentId } = await paying()
     // A company reached by a posted form stores this; the page is drawn from it.
+    // Only an address of the company, and a way back of our own, are drawn from it.
+    const home = `${t.app.services.guestUrl()}/t/back?payment=1`
+    const key = await t.as(company, (ctx) => linkKey(ctx, paymentId))
     await t.as(company, (ctx) =>
       ctx.tx
         .updateTable('payments.attempt')
         .set({
           payPage: JSON.stringify({
-            back: 'https://venue.example/t/back?payment=1',
-            page: { kind: 'post', action: 'https://company.example/pay', fields: { order: '<1>' } },
+            back: home,
+            page: { kind: 'post', action: 'https://api.stripe.com/pay', fields: { order: '<1>' } },
           }),
         })
         .where('id', '=', paymentId)
         .execute(),
     )
-    const page = await t.app.http.inject({ method: 'GET', url: `/api/payments/pay-page/${paymentId}` })
+    const page = await t.app.http.inject({ method: 'GET', url: `/api/payments/pay-page/${paymentId}/${key}` })
     expect(page.statusCode).toBe(200)
     expect(page.headers['content-security-policy']).toContain("default-src 'none'")
-    expect(page.body).toContain('action="https://company.example/pay"')
+    expect(page.body).toContain('action="https://api.stripe.com/pay"')
     expect(page.body).toContain('value="&#60;1&#62;"')
 
     const back = await t.app.http.inject({
       method: 'POST',
-      url: `/api/payments/return/${paymentId}?cancelled=1`,
+      url: `/api/payments/return/${paymentId}/${key}?cancelled=1`,
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       payload: 'anything=1',
     })
     expect(back.statusCode).toBe(303)
-    expect(back.headers.location).toBe('https://venue.example/t/back?payment=1&cancelled=1')
+    expect(back.headers.location).toBe(`${home}&cancelled=1`)
     // Coming back proves nothing.
     await expect(t.as(company, (ctx) => onlinePayment(ctx, paymentId))).resolves.toMatchObject({
       state: 'waiting',

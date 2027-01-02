@@ -942,3 +942,38 @@ test('equal dishes are told apart when a bill is split, and each seat’s bill s
   await expect(dialog.getByRole('heading', { name: /· Seat 1$/ })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: /· Seat 2$/ })).toBeVisible()
 })
+
+test('cancelling again after the answer got lost takes off one dish, not two', async ({ page }) => {
+  const { company, tables } = await venue(page)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto(`/pos/order/${opened.id}`)
+  for (const _ of [1, 2, 3]) await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: /^Order \(/ }).click()
+  await page.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  const dialog = page.getByRole('dialog', { name: /Latte/ })
+  await dialog.getByRole('button', { name: 'One less' }).click()
+  await dialog.getByRole('button', { name: 'One less' }).click()
+  await dialog.getByRole('button', { name: 'Guest changed their mind' }).click()
+  await dialog.getByRole('button', { name: 'No, not started' }).click()
+  await page.route('**/ordering/lines/*/cancel', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await dialog.getByRole('button', { name: 'Cancel item' }).last().click()
+  const cancelled = async () =>
+    (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).lines
+      .filter((l) => l.state === 'cancelled')
+      .reduce((sum, l) => sum + l.qty / 1000, 0)
+  await expect.poll(cancelled).toBe(1)
+  await page.unroute('**/ordering/lines/*/cancel')
+  await dialog.getByRole('button', { name: 'Cancel item' }).last().click()
+  await expect(dialog).toBeHidden()
+  expect(await cancelled()).toBe(1)
+})

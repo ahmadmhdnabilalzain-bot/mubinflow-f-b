@@ -3,8 +3,8 @@ import { startBeating } from './application/uptime.ts'
 import { watch } from './application/watch.ts'
 import { upkeepRoutes } from './http/routes.ts'
 
-/** The only file other modules may import from upkeep. */
 export { addHealthCheck, type ExtraCheck } from '../../platform/health-checks.ts'
+/** The only file other modules may import from upkeep. */
 
 export const upkeepModule: AppModule = {
   name: 'upkeep',

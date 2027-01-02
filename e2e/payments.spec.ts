@@ -1327,3 +1327,95 @@ for (const language of ['en', 'ar'] as const) {
     await expect(page.getByTestId('table-left')).toContainText(ar ? 'دُفع كل' : 'is paid')
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a price changed during a sale is said aloud before any money (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const words =
+      lang === 'en'
+        ? {
+            latte: /^Latte/,
+            changed: 'A price changed while this sale was open.',
+            use: 'Use the new price',
+            all: 'All',
+            pay: 'Take payment',
+            send: 'Send',
+          }
+        : {
+            latte: /^لاتيه/,
+            changed: 'تغيّر سعر أثناء هذا البيع.',
+            use: 'اعتمد السعر الجديد',
+            all: 'All',
+            pay: 'استلام الدفع',
+            send: 'إرسال',
+          }
+    if (lang === 'ar') await useArabic(page)
+    const newPrice = (priceFils: number) =>
+      api(page.request, catalogApi.editItems, {
+        body: { itemIds: [menu.items.latte], changes: { priceFils } },
+      })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+
+    // The till begins a sale. The manager changes the price on another screen.
+    await page.goto('/pos/counter')
+    await button(page, words.all).click()
+    await page.getByRole('button', { name: words.latte }).first().click()
+    const basket = page.locator('section', { has: button(page, words.pay) })
+    await expect(basket).toContainText('20.00')
+    await newPrice(2_500)
+    const notice = page.getByRole('alert').filter({ hasText: words.changed })
+    await expect(notice).toContainText('25.00')
+    await expect(notice).toContainText('20.00')
+    // Until somebody says yes, the basket keeps its price and takes no money.
+    await expect(button(page, words.pay)).toBeDisabled()
+    await expectGoodPage(page)
+    await notice.getByRole('button', { name: words.use }).click()
+    await expect(notice).toBeHidden()
+    await expect(basket).toContainText('25.00')
+    await expect(button(page, words.pay)).toBeEnabled()
+
+    // A till that never heard of it: its line to the server for news is cut.
+    const deaf = await page.context().newPage()
+    await deaf.routeWebSocket(/\/api\/live/, () => undefined)
+    await deaf.goto(`/pos/order/${order.id}`)
+    await button(deaf, words.all).click()
+    await deaf.getByRole('button', { name: words.latte }).first().click()
+    await newPrice(3_000)
+    await button(deaf, words.send).click()
+    await expect(deaf.getByRole('alert').filter({ hasText: words.changed })).toContainText('30.00')
+    const now = await api(page.request, orderingApi.order, { params: { id: order.id }, branchId })
+    expect(now.lines.map((l) => l.name)).toEqual(['Margherita'])
+    await expectGoodPage(deaf)
+  })
+
+  test(`a payment whose answer was lost keeps its number over a reload (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    const words =
+      lang === 'en' ? { half: '1 of 2', exact: 'Exact amount' } : { half: '1 من 2', exact: 'المبلغ بالضبط' }
+    if (lang === 'ar') await useArabic(page)
+    const sent: { paymentId: string }[] = []
+    // The request leaves the till and nothing comes back.
+    const lost = /\/api\/payments\/checks\/[^/]+\/pay$/
+    await page.route(lost, async (route) => {
+      sent.push(route.request().postDataJSON())
+      await route.abort()
+    })
+    await page.goto(`/pos/pay/${checkId}`)
+    await button(page, words.half).click()
+    await button(page, words.exact).click()
+    await expect.poll(() => sent.length).toBe(1)
+    await page.reload()
+    await button(page, words.half).click()
+    await button(page, words.exact).click()
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1]?.paymentId).toBe(sent[0]?.paymentId)
+  })
+}

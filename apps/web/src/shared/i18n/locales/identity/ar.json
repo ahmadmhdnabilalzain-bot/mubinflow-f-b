@@ -136,6 +136,7 @@
   "kind.waiter": "جهاز النادل",
   "kind.kitchen": "شاشة المطبخ أو البار",
   "kind.customer_display": "شاشة العميل",
+  "kind.menu_board": "شاشة قائمة الطعام",
   "kind.door": "الباب والدخول",
   "kind.bridge": "وصلة الطابعات وأجهزة البطاقات",
   "activity.title": "سجل النشاط",

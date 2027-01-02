@@ -121,7 +121,7 @@ Proof on 91366597 (`claude/stage-5` up to 6529f4ef merged in): `db:types` withou
 
 ## 11. One proof that the money agrees (lead's task)
 
-`apps/api/test/money-days.test.ts` plays 20 fixed random days in under a minute, then one on a venue server with the line to the cloud cut twice. `MF_MONEY_SEEDS=100:149` plays other days (at most about 60 in one run: each signs up a company, and sign-up is limited). A failure prints its seed and what happened.
+`apps/api/test/money-days.test.ts` plays 10 fixed random days, one business with two companies and one day on a venue server with the line to the cloud cut twice, in under a minute together. `MF_MONEY_ACTIONS=14` makes each day longer. `MF_MONEY_SEEDS=100:149` plays other days (at most about 60 in one run: each signs up a company, and sign-up is limited). A failure prints its seed and what happened.
 
 A day has counter, table and phone orders, splits, voids, discounts and comps, service charge and fee, tips, cash rounding, deposits, gift cards, store credit, passes, house accounts, refunds (cash rounded to the coin) the same and the next day, tips keyed in from card slips, back office credit notes, a walk-out, drawer pay-ins and drops, and bills after midnight. At the end these agree to the fils with each other and with what the test itself took and gave back: both drawers, both day reports, every invoice with its payments, credit notes, the VAT return, the ledger (balanced; sales, service, fees, VAT, tips, card and online money, deposits, cards, credit, customers' debts, money still to give back), the sales and payment-method reports, and every card's balance.
 
@@ -139,3 +139,10 @@ Not covered: delivery app orders, hotel room charges, catering invoices, foreign
 Proof. On f3d9bc2d: lint and typecheck clean, `npx vitest run` 378 files and 2840 tests passed, `pnpm build`, `pnpm e2e` 303 passed and 4 failed, all four on a text missing from `claude/stage-5` at that time (`notices:area.channels`), since added there.
 
 The lead then took this work into `claude/stage-5`. On its head aa0b6f43: the money days, payments, nightlife, plan lists and endpoint security tests pass; 8 tests of `words.test.ts` fail on Arabic wording in texts of other packages; of the identity, insights, payments and tax browser files 74 passed and 2 failed ("the waiter signs in on a connected till": no "Tables" link; "counted dishes show what is left" in Arabic: the message is not found), neither in code I changed tonight. The whole suite was not run through on that head, and neither were `deploy/test.sh` or CI.
+
+## 12. Audit 4 M1, and the wider random days
+
+- **M1** fixed: a card or online tip given back to the guest comes out of the staff's pool (`people.test`). A tip given back in a later month than it was paid out comes out of that month's pool; where that pool is smaller, the business bears the rest.
+- The days now also play: deliveries with their bills, price credits, supplier payments, the stock's worth after the night job, coupons, subscriptions, a waiter's hours and a payroll that pays the tips and wages; and two companies in one group (books and VAT return of each, and that they add up). They are checked against the supplier balances, input VAT and box 9, the stock account, tips through payroll and wages.
+- Found and fixed, outside my modules (`ledger`): a supplier's price credit on a bill already paid was listed nowhere and never set against the next bill, so the supplier could be paid twice over while the books showed less owed (`ledger/supplier-credit.test`). It is now taken off that supplier's open bills, due first first. A credit larger than everything open still shows only in the books until the next bill.
+- Still not played: automatic offers (only a coupon), subscription renewals, returns of goods to a supplier, delivery apps, hotel, catering, foreign cash, chargebacks, loyalty, re-opened bills. Payroll is not played on the venue server (it is cloud work).

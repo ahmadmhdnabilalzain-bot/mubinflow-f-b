@@ -545,3 +545,17 @@ test('a set meal says what it contains, and what each choice would add', async (
   await expect(dialog(guest).getByRole('button', { name: /^Mojito/ })).not.toContainText('Contains')
   await expectGoodPage(guest)
 })
+
+test('a new code for a table stops a phone that scanned the old one', async ({ page, browser }) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await expect(dish(guest, 'Latte')).toBeVisible()
+  await api(page.request, floorApi.replaceCode, {
+    params: { id: tables.T1 },
+    branchId: company.branchId,
+    body: { endVisits: true },
+  })
+  await expect(guest.getByText(/This table has a new code/)).toBeVisible({ timeout: 10_000 })
+  await expect(dish(guest, 'Latte')).toHaveCount(0)
+})
