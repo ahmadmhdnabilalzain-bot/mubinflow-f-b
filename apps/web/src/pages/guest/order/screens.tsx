@@ -9,6 +9,7 @@ const files = {
   checkout: () => import('./checkout.tsx'),
   item: () => import('./item-sheet.tsx'),
   rate: () => import('./rate.tsx'),
+  read: () => import('./read-aloud.tsx'),
 }
 /** Opened by a link or on a kiosk only: nobody reading the menu waits for these, or needs them behind it. */
 const elsewhere = {
@@ -46,6 +47,7 @@ export const Cart = later(async () => (await files.checkout()).Cart)
 export const ItemSheet = later(async () => (await files.item()).ItemSheet)
 export const FairSheet = later(async () => (await elsewhere.fair()).FairSheet)
 
+export const ReadAloud = later(async () => (await files.read()).ReadAloud)
 export const Rate = later(async () => (await files.rate()).Rate)
 export const Receipt = later(async () => (await elsewhere.receipt()).Receipt)
 export const BillPage = later(async () => (await elsewhere.billPage()).BillPage)

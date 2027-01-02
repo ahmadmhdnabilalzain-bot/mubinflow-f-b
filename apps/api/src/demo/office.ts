@@ -1,6 +1,7 @@
 import {
   type Account,
   complianceApi,
+  dealroomApi,
   finesApi,
   ledgerApi,
   partnersApi,
@@ -300,6 +301,10 @@ export class Office {
       params: { id: first.id },
       body: { date: addDays(day, -2), kind: 'paid_out', amountFils: 1_500_000, money: 'bank' },
     })
+    const folder = await this.#owner.call(dealroomApi.createFolder, {
+      body: { name: 'For a franchise partner' },
+    })
+    await this.#owner.call(dealroomApi.seal, { params: { id: folder.id } })
   }
 
   /** One fine paid, one that was objected to, one that has to be paid this week. */

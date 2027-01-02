@@ -15,7 +15,7 @@ import {
 } from '../../guests/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { receiptToken } from '../../ordering/index.ts'
-import { bookingsOfGuests, forgetUnlinkedBookings } from '../../reservations/index.ts'
+import { bookingsOfGuests, forgetUnlinkedBookings, needsOfGuests } from '../../reservations/index.ts'
 import { invoicesOfGuests } from '../../tax/index.ts'
 import { signedOut } from './errors.ts'
 import { phoneHash, secretHash } from './sign-in.ts'
@@ -149,5 +149,10 @@ const allergiesOf = async (ctx: Ctx, guestId: string) =>
 
 export async function readPrefill(ctx: Ctx, token: string): Promise<GuestPrefill> {
   const { guest, phone } = await signedIn(ctx, token)
-  return { name: guest.name, phone, allergies: await allergiesOf(ctx, guest.id) }
+  return {
+    name: guest.name,
+    phone,
+    allergies: await allergiesOf(ctx, guest.id),
+    needs: await needsOfGuests(ctx, await profileIds(ctx, guest.id), phone),
+  }
 }

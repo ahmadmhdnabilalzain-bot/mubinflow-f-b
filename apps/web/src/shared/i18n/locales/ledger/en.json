@@ -850,5 +850,21 @@
   "errors.partner_month_closed": "The books of that month are closed. Start the new share later.",
   "errors.date_in_future": "The date cannot be in the future.",
   "errors.unknown_person": "Choose a person who works here.",
-  "partners.ahead": "Taken beyond their share"
+  "partners.ahead": "Taken beyond their share",
+  "cash.kind_renewals": "Licences, visas, permits and flight tickets",
+  "cash.renewals": "Renewals in these 13 weeks",
+  "cash.renewals_intro": "What has a cost is taken out of the week it falls in. Enter the cost where it is missing.",
+  "cash.renewals_none": "Nothing runs out in these weeks.",
+  "cash.renewal_cost": "Cost of {name}",
+  "cash.renewal_missing": "No cost entered: not counted",
+  "cash.renewal_staff": "{name}, staff: {count}",
+  "cash.renewal_prices": "Enter staff prices",
+  "cash.renewal_save": "Save cost",
+  "cash.renewal_kind.visa": "Visas",
+  "cash.renewal_kind.labour_card": "Labour cards",
+  "cash.renewal_kind.emirates_id": "Emirates IDs",
+  "cash.renewal_kind.health_card": "Health cards",
+  "cash.renewal_kind.health_insurance": "Health insurance",
+  "cash.renewal_kind.food_training": "Food safety training",
+  "cash.renewal_kind.ticket": "Flight tickets"
 }

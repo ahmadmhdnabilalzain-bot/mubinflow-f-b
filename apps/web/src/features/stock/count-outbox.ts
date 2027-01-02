@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import { ApiError, call, keyOf } from '@/shared/api'
 import { currentBranchId } from '@/shared/api/client'
-import { createOutbox, type Waiting } from './outbox.ts'
+import { createOutbox, type Waiting } from '@/shared/lib/outbox.ts'
 
 export interface CountEntry extends Waiting {
   branchId: string | null

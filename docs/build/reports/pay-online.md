@@ -166,3 +166,11 @@ Two drivers changed: Checkout.com sends a 30-character reference (American Expre
 ### Seen on the way
 
 `e2e/guest-weight.spec.ts` fails on stage-5 b3e7fd11 itself: the guest page is 94,131 bytes, 88,000 allowed (with this branch 94,197).
+
+## Extras E82, E51, E53
+
+- E82 `83c506b9` (dish profit per app), E51 `fdbd0bd7` (treat a friend, migration 3350), E53 `e983b3d8` (office round, migration 3351). Module notes: channels.md, payments.md, ordering.md.
+- Left open: treats and rounds have no link from the venue's public page; a round asks no allergies and leaves out set meals and weighed dishes; a treat covers the dish, not a service charge; advertising and riders are not split by dish in E82.
+- Full run on 385a1f55 (stage-5 3e304101 merged in): typecheck and build pass; vitest 4185 passed, 3 failed, 1 skipped; browser 541 passed, 4 failed.
+- All seven failures also happen on stage-5 d2b36a4f, which has none of the three extras: guest-account (2, the account shows no bookings) and its browser journey (publicpage.spec:84, en and ar), two missing texts `errors.already_came_back` and `errors.note_needed` (ordering), food-law.spec:27, guest-weight (95,116 bytes, 88,000 allowed).
+- `deploy/test.sh` was not run on this code.

@@ -1063,5 +1063,16 @@
   "errors.substitute_before": "The day off comes after the day worked.",
   "errors.substitute_not_owed": "No day off is owed for this day.",
   "audit.substitute_day_given": "Recorded a day off for work on a rest day or holiday",
-  "audit.own_data_downloaded": "Downloaded their own information"
+  "audit.own_data_downloaded": "Downloaded their own information",
+  "pulse.title": "How was your shift?",
+  "pulse.noName": "No name is kept. Your manager sees totals for a week, and only when five or more answered.",
+  "pulse.good": "Good",
+  "pulse.okay": "So-so",
+  "pulse.hard": "Hard",
+  "pulse.thanks": "Thank you. Your answer is in, without your name.",
+  "pulse.managerTitle": "How the shifts felt",
+  "pulse.managerIntro": "One tap on “My work”, with no name kept. A week appears when it has ended, and only with five answers or more.",
+  "pulse.week": "Week of {date}",
+  "pulse.few": "Fewer than five answers",
+  "pulse.line": "Good {good} · So-so {okay} · Hard {hard}"
 }

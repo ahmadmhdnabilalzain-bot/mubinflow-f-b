@@ -53,6 +53,8 @@ Allergens, diets and warnings never come from a service: they are a fixed list o
 - **How a branch writes its menu** (setting `catalog.menu_style`, card on Menus): price format, letter signs with one legend, a note at the foot. Alcohol and pork cannot be switched off (`packages/core/src/menu-style.ts`).
 - Descriptions can be proposed from the recipe in a style for the kind of venue (library module). Starter menus are written that way (setup module).
 
+- A new venue's starter menu comes with library recipes and **example purchase prices** (`stock.example_price`, `dish-library/src/example-prices.ts`), so each dish shows a cost at once, marked as an example. Only the screen of dish costs reads them; the first real price of an ingredient replaces its example.
+
 Not built: brunch with several package tiers or a second child age band (segments' buffet holds one adult and one child price), and a change of shisha head from the session board (a dish in the starter menu covers ringing it up).
 
 ## Pictures made by a computer
@@ -85,3 +87,18 @@ Limits: a larger size is not stopped by itself when only it cannot be made; line
 - Head office (`catalog.manage_prices` for the whole company, in the cloud) sets per branch a price band and whether dishes may be taken off.
 - The branch changes them at Menu, This branch. A branch price replaces the company price before offers are taken off, and is held inside today's band, so narrowing it or moving the company price needs no cleaning up.
 - `sellableMenu` and the printed menu both apply it. A hidden dish counts only while head office still allows hiding.
+
+## What real menus ask for (docs/research/08)
+
+- A section has a line under its title, a layout (list, one price grid with sizes as columns, or a frame), extras told once ("Add: Syrup 7"), a wide picture with the dishes' names and one dish shown big. `catalog.section`, shown by `application/section-style.ts`.
+- A dish has its number, how many it serves, "New" until a day, served from a time or a day, country, kind and ABV of a drink, protein, raw, and "discounts not applicable" (`application/dish-facts.ts`). Saving without a field leaves it as it was.
+- Served from: before that time or day the dish is sold out for ordering, and says from when instead of "sold out" on guests' phones.
+- No discounts: price rules skip it (a branch's or area's standing price of its own still holds), so do offers, codes, rewards and leftovers. A discount on the whole order passes over it. Giving a dish away free (a manager's comp) still works. The mark is copied to the order line, so a later change moves no money on an open bill.
+- An option group can be written on the menu ("Double +25").
+- The menu style has a highlighted sentence and "English and Arabic together" for phones. The sentence about fees and VAT comes from the branch's real charges (`packages/core/src/menu-layout.ts`).
+- Pictures: `/print/menu-picture/:menu` draws one section as a square or a tall picture in the browser, with the venue's own photos.
+- Before publishing, `domain/name-hints.ts` tells of one name on two dishes (loudest where their allergens differ), a name that is another dish's, likely misspellings, two spellings and numbers used twice. Hints only.
+- The thirteen menus are built as made-up data in `e2e/support/owner-menus.ts` and checked by `e2e/owner-menus.spec.ts`.
+
+Open: a third language beside the names (a translation still replaces the English), groups inside a section other than as sections of their own, and the looks, which are the design phase's.
+
