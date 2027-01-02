@@ -45,7 +45,7 @@
   "card_terminal.title": "Card terminal",
   "card_terminal.for": "Takes card payments at the counter.",
   "card_terminal.who": "The owner; the bank or payment company supplies the device.",
-  "card_terminal.steps": "Ask your bank or payment company for a terminal. If its maker is listed, add it under Printers and hardware. If not, add nothing: the cashier types the amount on the terminal. No listed maker has been tried with a real machine yet.",
+  "card_terminal.steps": "Ask your bank or payment company for a terminal. If its maker is listed, add it under Printers and hardware. If not, choose “Stand-alone” under Till and online payment and the cashier types the amount. No listed maker has been tried with a real machine yet.",
   "card_terminal.without": "The cashier types each amount into the terminal by hand.",
   "printer.title": "Printers",
   "printer.for": "Prints receipts and kitchen tickets and opens the drawer.",
