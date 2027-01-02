@@ -2,11 +2,13 @@
 
 Release gate: tried on 43096ba0 and 8955f914 (`claude/round-5`); rows not part of the gate on ac7942e8 or a9840e52. Rank: **S** safety, privacy or security; **M** money or stock figures; **F** something does not work; **T** text and small things. **Nothing of rank S or M may be open, or untried, when the next release goes to `main`.**
 
+**Release gate for round 5** (the lead, 2 January): 39, 255-260, 263, 267-271 and one cashier and one guest walk. On the new freeze only a fault that loses or doubles money, or harms a guest, stops it; everything else goes to the next round. A guest’s own cancellation with food paid ahead is part of 257. 261 and 272-277 come after this release.
+
 A fault closes when it was tried on the running product and did not happen. "fix joined, not yet tried" is still counted here. `105` faults verified in earlier audits and `50` tried since are listed at the end by number only.
 
 | Rank | S | M | F | T |
 | --- | --- | --- | --- | --- |
-| Open or not yet tried | 0 | 21 | 74 | 25 |
+| Open or not yet tried | 0 | 18 | 77 | 25 |
 
 | # | Rank | Fault | Source | Owner | State | Test that proves it |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -113,23 +115,23 @@ A fault closes when it was tried on the running product and did not happen. "fix
 | 258 | M | Food cancelled before cooking does not go back to stock when the booking is cancelled | gate walk | venue-booking | open | - |
 | 259 | M | After a lost answer the till says paid without the change, or given back without the cash to hand over | gate walk | till-faults | open | - |
 | 260 | M | Till card refunds carry no shift, so the Z report leaves them out | gate walk | till-faults | open | - |
-| 261 | M | A guest with an old practice payment page can pay twice; held and refunded once, but not told | gate walk | pay-online | open | - |
+| 261 | M | A guest with an old practice payment page can pay twice; held and refunded once, but not told | gate walk | pay-online | open: after this release | - |
 | 262 | M | identity/approval-figures.test.ts fails: a manager approving money back sees no amount | gate, 43096ba0 | till-faults | open | - |
 | 263 | F | Food already started stays on the kitchen screen, not marked cancelled, after the booking is cancelled | gate walk | ordering-faults | open | - |
 | 264 | F | Asking a manager again after a lost answer makes two requests; the first yes does nothing | gate, 43096ba0 | till-faults | open | - |
 | 265 | F | A manager can say yes to a price cut over the nightly limit, which the till then refuses | gate, 43096ba0 | till-faults | open | - |
 | 266 | F | A bar tab with no guest count cannot be moved to a per-person minimum table from the move dialog | gate, 43096ba0 | nightlife | open | - |
-| 267 | M | A bill can be made free and closed while a card payment waits at the terminal; the attempt is then shown nowhere | a7 two tills | ordering-faults | open | - |
-| 268 | M | A line cancelled while a card waits: the approved money lands on no bill and blocks the rest | a7 two tills | till-faults | open | - |
-| 269 | M | A tip is accepted on a card payment already given back | a7 two tills | till-faults | open | - |
-| 270 | M | A deposit given back from another drawer leaves it expecting less than nothing, no warning | a7 two tills | till-faults | open | - |
-| 271 | M |  "Bring back" after a no-show keeps the fee invoiced while the guest page says it comes back | a7 bookings | venue-booking | open | - |
-| 272 | M | A cancellation confirmed after the limit keeps more than the dialog promised, without asking again | a7 bookings | venue-booking | open | - |
-| 273 | M | A guest cancels in time with food paid ahead: told it is sent back, only listed under "To give back" | a7 bookings | venue-booking | open | - |
-| 274 | M | A no-show can be recorded a week before the booking, taking the fee | a7 bookings | venue-booking | open | - |
-| 275 | M | A refund onto an expired gift card says given back but cannot be used | a7 gift cards | guest-money | open | - |
-| 276 | M | Home and profit leave out an offline branch and still say the day is whole | a7 venue server | insights | open | - |
-| 277 | F | An offline venue takes online bookings in the cloud and is overbooked | a7 venue server | venue-booking | open | - |
+| 267 | M | "Bring back" after a no-show keeps the fee invoiced while the guest page says it comes back | a7 bookings | venue-booking | open: gate | - |
+| 268 | M | A cancel dialog left open past the deadline keeps more than it promised, without asking again | a7 bookings | venue-booking | open: gate | - |
+| 269 | M | A no-show can be recorded before the booked time, taking the fee | a7 bookings | venue-booking | open: gate | - |
+| 270 | M | While a card payment waits, another till can make the bill free or cancel its line and the money lands nowhere; a tip is accepted on a payment given back; the give-back is in no shift Z report | a7 two tills | ordering-faults, till-faults | open: gate | - |
+| 271 | M | A refund onto an expired gift card says given back but cannot be used | a7 gift cards | guest-money | open: gate | - |
+| 272 | F | An offline venue takes online bookings in the cloud and is overbooked | a7 venue server | venue-booking | open: after this release | - |
+| 273 | M | Home and profit leave out an offline branch and still say the day is whole | a7 venue server | insights | open: after this release | - |
+| 274 | F | "Changed in two places" shows two bare numbers: no field, currency, source or choice | a7 venue server | sync | open: after this release | - |
+| 275 | M | A deposit given back from another drawer leaves it expecting less than nothing, no warning | a7 two tills | till-faults | open: after this release | - |
+| 276 | F | On a venue server "All branches" means that branch only; the cloud says every branch runs in the cloud while one does not | a7 venue server | sync | open: after this release | - |
+| 277 | F | The host’s fee choice shows no error when saving fails | a7 bookings | venue-booking | open: after this release | - |
 
 ## Closed
 
