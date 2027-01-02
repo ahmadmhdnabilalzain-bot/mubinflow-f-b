@@ -4,7 +4,7 @@ import { stockVenue } from './support/venue.ts'
 
 const WORDS = {
   en: { compare: 'Compare couriers', best: 'Book the cheapest', away: 'Does not go there', booked: 'Booked' },
-  ar: { compare: 'مقارنة شركات التوصيل', best: 'احجز الأرخص', away: 'لا تصل إلى هناك', booked: 'تم الحجز' },
+  ar: { compare: 'مقارنة شركات التوصيل', best: 'حجز الأرخص', away: 'لا تصل إلى هناك', booked: 'تم الحجز' },
 }
 
 for (const lang of ['en', 'ar'] as const) {

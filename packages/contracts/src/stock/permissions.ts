@@ -14,7 +14,7 @@ export const stockPermissions = {
   },
   'stock.manage': {
     en: 'Set up ingredients, storage places and reorder levels',
-    ar: 'إعداد المكونات وأماكن التخزين وحدود إعادة الطلب',
+    ar: 'إعداد المكوّنات وأماكن التخزين وحدود إعادة الطلب',
     roles: ['manager', 'store_keeper'],
   },
   'stock.recipes': {

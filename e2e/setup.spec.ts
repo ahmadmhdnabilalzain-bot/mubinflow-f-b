@@ -71,7 +71,7 @@ test('in practise mode a sale is taken and no invoice exists', async ({ page }) 
 
   await page.goto('/pos/practice')
   await page.getByRole('button', { name: 'Start practising' }).click()
-  await expect(page.getByText('Practise mode: nothing here is sold')).toBeVisible()
+  await expect(page.getByText('Practice mode: nothing here is sold')).toBeVisible()
   await page.goto('/pos/counter')
   await page.getByRole('button', { name: /^Flat white/ }).click()
   await page.getByRole('button', { name: 'Take payment' }).click()
@@ -87,7 +87,7 @@ test('in practise mode a sale is taken and no invoice exists', async ({ page }) 
   await page.getByRole('link', { name: 'End' }).click()
   await page.getByRole('button', { name: 'End practising' }).click()
   await expect(page.getByRole('button', { name: 'Start practising' })).toBeVisible()
-  await expect(page.getByText('Practise mode: nothing here is sold')).toHaveCount(0)
+  await expect(page.getByText('Practice mode: nothing here is sold')).toHaveCount(0)
 })
 
 test('the setup pages read in Arabic and on a phone', async ({ page }) => {

@@ -345,6 +345,8 @@ export const Tab = z.object({
   /** Spent more than the card holds. */
   overHold: z.boolean(),
   walkoutFils: Money,
+  /** Paid before: a deposit for the table, used before the card when a party walks out. */
+  depositFils: Money,
   openedAt: IsoDateTime,
 })
 export type Tab = z.infer<typeof Tab>
@@ -845,7 +847,8 @@ export const nightlifeApi = {
     summary: 'Move a tab to a table',
     ...bar,
     params: IdParams,
-    body: z.object({ tableId: Id }),
+    /** How many are sitting down: asked where the table's minimum is for each guest. */
+    body: z.object({ tableId: Id, covers: z.int().min(1).max(500).optional() }),
     response: Ok,
   }),
   addDrink: endpoint({

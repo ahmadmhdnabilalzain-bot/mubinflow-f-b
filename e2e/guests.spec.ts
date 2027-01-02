@@ -263,7 +263,7 @@ test('the owner says one sentence, sees who and what, and approves', async ({ pa
   await page.reload()
   await page.getByRole('button', { name: 'اسأل المساعد' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'يوم الاثنين هادئ' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'اقترح' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'اقتراح' }).click()
   await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Sara' })).toBeVisible()
   await expectGoodPage(page)
 })
@@ -292,7 +292,7 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             name: 'اسمك',
-            phone: 'رقم الجوال',
+            phone: 'رقم الهاتف المتحرك',
             submit: 'احصل على رقمي',
             code: 'الرمز المكوّن من ستة أرقام',
             confirm: 'تأكيد',
