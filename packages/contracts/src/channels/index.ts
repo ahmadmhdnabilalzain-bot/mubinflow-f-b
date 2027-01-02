@@ -458,7 +458,26 @@ export type DeliveryState = z.infer<typeof DeliveryState>
 export const CourierProvider = z.string().max(40)
 export type CourierProvider = z.infer<typeof CourierProvider>
 
+/** Which courier is called first: the lowest price, the shortest usual time, or the venue's own order. */
+export const CourierRule = z.enum(['cheapest', 'fastest', 'preferred'])
+export type CourierRule = z.infer<typeof CourierRule>
+
+export const CourierOffer = z.object({
+  courierId: Id,
+  name: z.string(),
+  /** Null with a reason why it cannot be called for this order. */
+  feeFils: z.int().nullable(),
+  etaMinutes: z.int().nullable(),
+  reason: z.enum(['area', 'no_answer']).nullable(),
+})
+export type CourierOffer = z.infer<typeof CourierOffer>
+
 export const CourierAccountInput = z.object({
+  /** Words of the places it goes to. None: anywhere. */
+  areas: z.array(z.string().trim().min(2).max(60)).max(50).default([]),
+  /** How long it usually takes, as the venue has seen. */
+  etaMinutes: z.int().min(5).max(240).nullable().default(null),
+  priority: z.int().min(1).max(99).default(1),
   /** What the company asks for. A secret left empty stays. */
   fields: ConnectorValues.default({}),
   name: z.string().trim().min(1).max(60),
@@ -469,6 +488,9 @@ export const CourierAccountInput = z.object({
 })
 export type CourierAccountInput = z.input<typeof CourierAccountInput>
 export const CourierAccount = z.object({
+  areas: z.array(z.string()),
+  etaMinutes: z.int().nullable(),
+  priority: z.int(),
   values: ConnectorValues,
   /** The secrets already saved, by name. */
   saved: z.array(z.string()),
@@ -981,6 +1003,43 @@ export const channelsApi = {
     params: IdParams,
     body: z.object({ courierId: Id }),
     response: z.object({ feeFils: z.int(), etaMinutes: z.int() }),
+  }),
+  courierOffers: endpoint({
+    method: 'POST',
+    path: '/channels/deliveries/:id/courier-offers',
+    summary: 'Compare the couriers for one order, best first',
+    ...branch,
+    access: 'channels.dispatch',
+    params: IdParams,
+    response: z.object({ rule: CourierRule, offers: z.array(CourierOffer) }),
+  }),
+  bookBestCourier: endpoint({
+    method: 'POST',
+    path: '/channels/deliveries/:id/courier/best',
+    summary: 'Book by the rule, trying the next courier when one refuses',
+    ...branch,
+    access: 'channels.dispatch',
+    params: IdParams,
+    /** The most the person who pressed the button saw. A dearer one is not booked without them. */
+    body: z.object({ upToFils: z.int().min(0) }),
+    response: z.object({ courierName: z.string(), feeFils: z.int() }),
+  }),
+  saveCourierRule: endpoint({
+    method: 'PUT',
+    path: '/channels/courier-rule',
+    summary: 'Which courier is called first',
+    ...branch,
+    access: 'channels.manage',
+    body: z.object({ rule: CourierRule }),
+    response: Ok,
+  }),
+  courierRule: endpoint({
+    method: 'GET',
+    path: '/channels/courier-rule',
+    summary: 'Which courier is called first',
+    ...branch,
+    access: 'channels.deliveries',
+    response: z.object({ rule: CourierRule }),
   }),
   bookCourier: endpoint({
     method: 'POST',

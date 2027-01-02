@@ -45,3 +45,7 @@ One file declares one company: name, account fields, abilities, whether it was e
 To check with the first real Deliverect account: the order status numbers and path, the order's field names, how a snooze is ended, and which signature header they send. One connection takes the orders of every app Deliverect carries, so commission and payouts are those of that one account.
 
 Statement column names are offered as guesses on the first import. Commission counted on the price before or after the restaurant's discount is a setting.
+
+## Choosing a courier
+
+Each courier account says which areas it goes to (words in the address; none means anywhere), its usual minutes and its place in the venue's order of preference. The venue's rule is cheapest, fastest or preferred (`domain/courier-choice.ts`). The dispatcher compares them and books one by hand, or "by rule", which asks the next when one refuses and never books dearer than the price shown. The automatic call uses the same rule among those allowed to be called by themselves. The trip's price goes into the order's profit as before. No courier gives a time to ask for, so the minutes are the venue's own.
