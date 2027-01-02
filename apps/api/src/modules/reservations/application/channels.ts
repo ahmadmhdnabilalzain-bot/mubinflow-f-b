@@ -9,6 +9,7 @@ import type {
 import { ChannelAvailability, ChannelBook, ChannelChange, ChannelRef } from '@mubinflow/contracts'
 import { addDays, mentionsAllergy, normalisePhone, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { infoOf } from '../../../platform/connectors/connector.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
@@ -16,6 +17,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { LEEWAY_SECONDS } from '../domain/channel-signature.ts'
+import { bookingSites } from '../infrastructure/booking-sites.ts'
 import { type Row, toReservation } from '../infrastructure/mapping.ts'
 import { book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
@@ -39,6 +41,7 @@ export async function listChannels(ctx: Ctx) {
       (r): BookingChannel => ({ ...r, kind: r.kind as ChannelKind, address: addressOf(ctx, r.id) }),
     ),
     practiceAvailable: practiceAvailable(ctx),
+    sites: bookingSites.map(infoOf),
   }
 }
 

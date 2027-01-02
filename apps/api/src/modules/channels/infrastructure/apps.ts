@@ -1,13 +1,12 @@
 /**
  * The delivery apps, each behind the same small interface.
  *
- * None of the real connections works yet, and none was ever tried against a real app: every app has to approve this
- * system as a partner before it hands out keys and the documents of its interface. Until then orders are typed in, menus
- * are uploaded by hand and payout statements are read from files. The built-in test app behaves like a connected one and
- * is refused on a live system.
+ * The real ones are in ./delivery, one file a company. None was tried with a real account. The built-in test app
+ * behaves like a connected one and is refused on a live system. Without a connection orders are typed in, menus are
+ * uploaded by hand and payout statements are read from files.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { AppMode, DeliveryAppKey } from '@mubinflow/contracts'
+import type { DeliveryAppKey } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Config } from '../../../platform/config.ts'
 
@@ -116,90 +115,6 @@ export const testApp: TestApp = {
   },
 }
 
-// Deliveroo. Its documentation site could not be opened from where this was written. The signature (HMAC-SHA256 in hex of
-// "sequence-guid space body") and the event names come from search summaries of api-docs.deliveroo.com. Every field name
-// below is a GUESS. It stays switched off until somebody checked it against the real documents with a sandbox account.
-const Money = z.object({ fractional: z.int().min(0) })
-const DeliverooEvent = z.object({
-  event: z.string(),
-  body: z.object({
-    order: z.object({
-      id: z.string(),
-      display_id: z.string(),
-      status: z.string(),
-      created_at: z.string().optional(),
-      items: z
-        .array(
-          z.object({
-            pos_item_id: z.string().default(''),
-            name: z.string(),
-            quantity: z.int().min(1),
-            unit_price: Money,
-            modifiers: z
-              .array(
-                z.object({
-                  pos_item_id: z.string().default(''),
-                  name: z.string(),
-                  quantity: z.int().min(1),
-                  unit_price: Money,
-                }),
-              )
-              .default([]),
-          }),
-        )
-        .default([]),
-      total_price: Money.optional(),
-      notes: z.string().optional(),
-    }),
-  }),
-})
-
-export const deliveroo: DeliveryApp = {
-  read(headers, body, secret, now) {
-    const guid = header(headers, 'x-deliveroo-sequence-guid')
-    const expected = hmac(secret, `${guid} ${body.toString()}`)
-    if (!guid || !same(header(headers, 'x-deliveroo-hmac-sha256'), expected)) return null
-    const { event, body: content } = DeliverooEvent.parse(JSON.parse(body.toString()))
-    const { order } = content
-    const status = order.status.toLowerCase()
-    if (status === 'canceled' || status === 'cancelled' || status === 'rejected') {
-      return [{ type: 'cancel', ref: order.id }]
-    }
-    if (event !== 'order.new') return []
-    const lines = order.items.map((i) => ({
-      sku: i.pos_item_id,
-      name: i.name,
-      qty: i.quantity,
-      unitFils: i.unit_price.fractional,
-      options: i.modifiers.map((m) => ({
-        sku: m.pos_item_id,
-        name: m.name,
-        qty: m.quantity,
-        priceFils: m.unit_price.fractional,
-      })),
-    }))
-    return [
-      AppMessage.parse({
-        type: 'order',
-        ref: order.id,
-        code: order.display_id,
-        placedAt: order.created_at ?? now.toISOString(),
-        lines,
-        totalFils:
-          order.total_price?.fractional ??
-          lines.reduce(
-            (s, l) => s + l.qty * (l.unitFils + l.options.reduce((o, x) => o + x.qty * x.priceFils, 0)),
-            0,
-          ),
-        note: order.notes ?? null,
-      }),
-    ]
-  },
-  async send() {
-    return { ok: false, error: 'Deliveroo is not connected' }
-  },
-}
-
 /**
  * Why orders of an app cannot arrive by themselves. Talabat, Deliveroo, Careem and Keeta have a partner programme
  * (research, section 4); nothing public was found for noon and Smiles.
@@ -216,7 +131,9 @@ export const MISSING: Record<DeliveryAppKey, 'partner_approval' | 'no_public_rou
 
 export const testAllowed = (config: Pick<Config, 'env'>) => config.env !== 'production'
 
-/** The connection of an account, or null when there is none: typed in by hand, or not usable on this system. */
-export function connectionOf(config: Pick<Config, 'env'>, mode: AppMode): DeliveryApp | null {
-  return mode === 'test' && testAllowed(config) ? testApp : null
-}
+/**
+ * Whether anything has to be told to this account at all. A venue server knows only this: the keys of a connected app,
+ * and the sending, are the cloud's.
+ */
+export const tells = (config: Pick<Config, 'env'>, mode: string) =>
+  mode === 'connected' || (mode === 'test' && testAllowed(config))

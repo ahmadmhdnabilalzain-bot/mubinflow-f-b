@@ -422,6 +422,20 @@ export interface ChannelsApp {
   rowNode: string | null
 }
 
+export interface ChannelsAppConnection {
+  id: string
+  companyId: string
+  appId: string
+  connector: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsAppOrder {
   id: string
   companyId: string
@@ -516,6 +530,20 @@ export interface ChannelsCourier {
   provider: string
   auto: Generated<boolean>
   active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCourierConnection {
+  id: string
+  companyId: string
+  branchId: string
+  courierId: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6964,11 +6992,13 @@ export interface DB {
   'catalog.upsell': CatalogUpsell
   'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
+  'channels.appConnection': ChannelsAppConnection
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded
   'channels.complaint': ChannelsComplaint
   'channels.courier': ChannelsCourier
+  'channels.courierConnection': ChannelsCourierConnection
   'channels.courierInvoice': ChannelsCourierInvoice
   'channels.courierJob': ChannelsCourierJob
   'channels.delivery': ChannelsDelivery

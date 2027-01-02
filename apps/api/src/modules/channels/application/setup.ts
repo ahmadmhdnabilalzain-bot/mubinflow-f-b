@@ -7,7 +7,8 @@ import { newToken } from '../../../platform/crypto.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
-import { connectionOf, MISSING, signTest, testAllowed } from '../infrastructure/apps.ts'
+import { MISSING, signTest, tells, testAllowed, testApp } from '../infrastructure/apps.ts'
+import { connectionSummary, deliveryCompanyList, saveConnection } from './connections.ts'
 import { buildMenu, onApp } from './menu.ts'
 import { takeIn } from './orders.ts'
 import { queueReply } from './replies.ts'
@@ -34,6 +35,7 @@ export async function describe(ctx: Ctx, app: Account): Promise<DeliveryAppAccou
     name: app.name,
     mode: app.mode as DeliveryAppAccount['mode'],
     storeRef: app.storeRef,
+    ...(await connectionSummary(ctx, app.id)),
     vatSeller: app.vatSeller,
     appCompany: app.appCompany,
     rules: app.rules,
@@ -55,6 +57,7 @@ export async function listApps(ctx: Ctx) {
     .execute()
   return {
     apps: await Promise.all(rows.map((row) => describe(ctx, toAccount(row)))),
+    companies: deliveryCompanyList(),
     kinds: APP_KEYS.map((app) => ({ app, missing: MISSING[app] })),
     testAllowed: testAllowed(ctx.services.config),
   }
@@ -70,9 +73,6 @@ export async function saveApp(ctx: Ctx, id: string, input: z.output<typeof AppIn
   if (existing && existing.branchId !== ctx.branch) throw notFound('Delivery app')
   if (input.mode === 'test' && !testAllowed(ctx.services.config)) {
     throw invalid('app_test_live', 'The pretend app is not for a live system')
-  }
-  if (input.mode === 'connected') {
-    throw invalid('app_not_ready', 'This app has not approved the connection yet. Type its orders in for now')
   }
   if (input.vatSeller === 'app' && !input.appCompany) {
     throw invalid('app_company_needed', 'Enter the name, TRN and address of the app company for the invoice')
@@ -108,6 +108,9 @@ export async function saveApp(ctx: Ctx, id: string, input: z.output<typeof AppIn
       .set({ secretSealed: await ctx.seal(newToken()) })
       .where('id', '=', id)
       .execute()
+  }
+  if (input.mode === 'connected') {
+    await saveConnection(ctx, id, input.connector, input.fields, existing?.mode === 'connected')
   }
   await ctx.audit('channels.app_saved', {
     entity: 'delivery_app',
@@ -171,13 +174,28 @@ async function soldOutNow(ctx: Ctx, app: Account): Promise<string[]> {
   return [...out].sort()
 }
 
+/** Their numbers for our dishes, where somebody matched them; ours where the app uses ours. */
+async function theirNumbers(ctx: Ctx, app: Account, ids: string[]): Promise<string[]> {
+  if (!ids.length) return []
+  const matches = await ctx.tx
+    .selectFrom('channels.itemMatch')
+    .select(['externalId', 'menuItemId'])
+    .where('appId', '=', app.id)
+    .where('menuItemId', 'in', ids)
+    .execute()
+  return ids.flatMap((id) => {
+    const theirs = matches.filter((m) => m.menuItemId === id).map((m) => m.externalId)
+    return theirs.length ? theirs : [id]
+  })
+}
+
 /**
  * Tells the connected apps of a branch what is sold out, when that changed. Runs where the replies are sent, on what
  * this server knows of the branch; a venue's stock reaches it by sync.
  */
 export async function tellAvailability(ctx: Ctx): Promise<void> {
   for (const app of await branchAccounts(ctx)) {
-    if (!connectionOf(ctx.services.config, app.mode as 'test')) continue
+    if (!tells(ctx.services.config, app.mode)) continue
     await ctx.lock(`channels.availability:${app.id}`)
     const id = await stableId(ctx, 'seen', app.id)
     const seen = await ctx.tx
@@ -188,7 +206,12 @@ export async function tellAvailability(ctx: Ctx): Promise<void> {
     const now = await soldOutNow(ctx, app)
     const before = (seen?.soldOut ?? []) as string[]
     if (JSON.stringify(before) === JSON.stringify(now)) continue
-    await queueReply(ctx, app, 'availability', `${ctx.now.toISOString()}:${now.join(',')}`, { soldOut: now })
+    const back = before.filter((sold) => !now.includes(sold))
+    await queueReply(ctx, app, 'availability', `${ctx.now.toISOString()}:${now.join(',')}`, {
+      soldOut: now,
+      // The same in the app's own item numbers, with what can be had again.
+      skus: { soldOut: await theirNumbers(ctx, app, now), back: await theirNumbers(ctx, app, back) },
+    })
     await ctx.tx
       .insertInto('channels.appSeen')
       .values({ id, companyId: ctx.companyId, branchId: app.branchId, appId: app.id, soldOut: json(now) })
@@ -204,7 +227,7 @@ export async function tellAvailability(ctx: Ctx): Promise<void> {
 export async function watchLine(ctx: Ctx): Promise<void> {
   const lost = await cutOff(ctx)
   for (const app of await branchAccounts(ctx)) {
-    if (!connectionOf(ctx.services.config, app.mode as 'test') || app.rules.whenCutOff !== 'refuse') continue
+    if (!tells(ctx.services.config, app.mode) || app.rules.whenCutOff !== 'refuse') continue
     const id = await stableId(ctx, 'seen', app.id)
     const seen = await ctx.tx
       .selectFrom('channels.appSeen')
@@ -296,7 +319,6 @@ export async function testOrder(ctx: Ctx, appId: string): Promise<void> {
     .where('id', '=', appId)
     .executeTakeFirstOrThrow()
   const [secret = ''] = await ctx.unseal([row.secretSealed as string])
-  const connection = connectionOf(ctx.services.config, 'test')
-  const messages = connection?.read(signTest(secret, body, ctx.now), Buffer.from(body), secret, ctx.now) ?? []
+  const messages = testApp.read(signTest(secret, body, ctx.now), Buffer.from(body), secret, ctx.now) ?? []
   for (const message of messages) await takeIn(ctx, app, message)
 }

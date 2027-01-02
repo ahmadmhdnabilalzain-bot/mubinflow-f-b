@@ -1,5 +1,6 @@
 import { channelsApi as api } from '@mubinflow/contracts'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { infoOf } from '../../../platform/connectors/connector.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
@@ -13,6 +14,7 @@ import { menuView, sendMenu, setMenuItem } from '../application/menu.ts'
 import * as orders from '../application/orders.ts'
 import * as payouts from '../application/payouts.ts'
 import * as setup from '../application/setup.ts'
+import { courierCompanies } from '../infrastructure/riders/registry.ts'
 
 const done = { ok: true as const }
 
@@ -91,6 +93,7 @@ export function channelsRoutes(implement: Implement): void {
     await drivers.assign(ctx, params.id, body.driverId)
     return done
   })
+  implement(api.courierCompanies, async () => courierCompanies.map(infoOf))
   implement(api.couriers, (ctx) => couriers.courierAccounts(ctx))
   implement(api.saveCourier, async (ctx, { params, body }) => {
     await couriers.saveCourier(ctx, params.id, body)

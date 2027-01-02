@@ -253,6 +253,7 @@ test('a courier company is added, priced and booked for a paid order', async ({ 
   await page.goto('/drivers?tab=couriers')
   await page.getByRole('button', { name: 'Add a courier' }).first().click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Courier company').selectOption('practice')
   await dialog.getByLabel('Name').fill('Practice riders')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Practice riders' })).toBeVisible()
