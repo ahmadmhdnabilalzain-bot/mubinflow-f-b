@@ -21,7 +21,9 @@ import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { ReopenedBalance } from '@/features/payments/reopen.tsx'
+import { NextBill, TableBills } from '@/features/payments/table-bills.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { TipPrompt } from '@/features/payments/tip-prompt.tsx'
 import { PackPayActions, useCashless, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -70,6 +72,7 @@ export default function PayPage() {
     <div className="flex h-full flex-col">
       <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
         <QueryView query={view}>
           {(data) =>
             data.status === 'paid' ? (
@@ -190,6 +193,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
       </p>
       <div className="grid w-full gap-2">
+        <NextBill orderId={view.orderId} checkId={view.checkId} />
         <LinkButton to="/pos/counter" size="lg">
           {t('pay.next')}
         </LinkButton>
@@ -294,6 +298,7 @@ function Take({
   const [ask, setAsk] = useState<Ask | null>(null)
   const [abroad, setAbroad] = useState(false)
   const [scan, setScan] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const [paymentId, setPaymentId] = useState(newId)
@@ -494,6 +499,9 @@ function Take({
                   {fils === 0 ? t('pay.no_tip') : format.amount(fils)}
                 </button>
               ))}
+              <Button size="lg" variant="quiet" disabled={part <= 0} onClick={() => setAsking(true)}>
+                {t('tip_prompt.ask')}
+              </Button>
               <div className="w-40">
                 <MoneyField
                   label={t('pay.other_tip')}
@@ -620,6 +628,16 @@ function Take({
         />
       )}
 
+      {asking && (
+        <TipPrompt
+          billFils={part}
+          onChoose={(tip) => {
+            setOtherTip(tip > 0)
+            setTip(tip)
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
       {scan && <PayQrDialog checkId={view.checkId} onClose={() => setScan(false)} />}
       {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
       {ask && ask.method !== 'reward' && (

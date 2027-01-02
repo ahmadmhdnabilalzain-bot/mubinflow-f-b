@@ -65,6 +65,10 @@ Drivers in `infrastructure/gateways/`, beside one card company (kinds `pay_later
 - Only when its answer is lost does a person decide (payments in doubt, `payments.resolve`), saying why. The payment is marked "not confirmed by the card machine" and the machine is asked again.
 - If it then says declined, the bill opens again, the money is taken back out of the books and the manager is told. A bill that may not be opened (a guard, a delivery app bill, already credited) keeps it, and the manager is told to put it right.
 
+## A table that pays in several bills
+
+The pay screen shows all the bills of the table in a row, each with what is left or "paid", and the total still to pay. After one is paid, "Next: bill 2" goes straight on. "Ask the guest" shows a tip question in English and Arabic, with "No, thank you" as easy as the rest.
+
 ## Tap to Pay on a waiter's phone
 
 No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/07-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.

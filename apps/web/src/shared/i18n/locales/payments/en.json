@@ -648,5 +648,15 @@
   "errors.machine_working": "The card machine has this payment. Wait for its answer",
   "errors.machine_doubt": "The card machine did not answer. Decide it under payments in doubt",
   "errors.machine_answered": "The card machine has already answered this payment",
-  "errors.reason_needed": "Say how you know the card was charged"
+  "errors.reason_needed": "Say how you know the card was charged",
+  "split.bills": "The bills of this table",
+  "split.bill": "Bill {number}",
+  "split.paid": "Paid",
+  "split.left": "Left to pay at this table: {amount}",
+  "split.all_paid": "Everything at this table is paid",
+  "split.next": "Next: bill {number} · {amount}",
+  "tip_prompt.ask": "Ask the guest",
+  "tip_prompt.title": "Show this to the guest",
+  "tip_prompt.question": "Thank you for coming. Would you like to leave a tip for our team?",
+  "tip_prompt.no": "No, thank you"
 }

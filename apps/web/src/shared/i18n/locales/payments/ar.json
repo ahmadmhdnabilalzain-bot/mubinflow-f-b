@@ -648,5 +648,15 @@
   "errors.machine_working": "الدفعة على جهاز البطاقات. انتظر رده",
   "errors.machine_doubt": "لم يرد جهاز البطاقات. قرّر بشأنها في الدفعات المعلّقة",
   "errors.machine_answered": "سبق أن رد جهاز البطاقات على هذه الدفعة",
-  "errors.reason_needed": "اذكر كيف تأكدت من خصم المبلغ"
+  "errors.reason_needed": "اذكر كيف تأكدت من خصم المبلغ",
+  "split.bills": "فواتير هذه الطاولة",
+  "split.bill": "فاتورة {number}",
+  "split.paid": "مدفوعة",
+  "split.left": "المتبقي على هذه الطاولة: {amount}",
+  "split.all_paid": "دُفع كل ما على هذه الطاولة",
+  "split.next": "التالية: فاتورة {number} · {amount}",
+  "tip_prompt.ask": "اسأل الضيف",
+  "tip_prompt.title": "اعرض هذا على الضيف",
+  "tip_prompt.question": "شكراً لزيارتكم. هل تودّون ترك إكرامية لفريقنا؟",
+  "tip_prompt.no": "لا، شكراً"
 }
