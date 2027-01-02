@@ -85,6 +85,7 @@ export async function listBags(ctx: Ctx): Promise<Bag[]> {
     ])
     .where('branchId', '=', ctx.branch)
     .where('status', '<>', 'handed')
+    .where('createdAt', '>', new Date(ctx.now.getTime() - 24 * 3_600_000).toISOString())
     .orderBy('createdAt')
     .limit(100)
     .execute()

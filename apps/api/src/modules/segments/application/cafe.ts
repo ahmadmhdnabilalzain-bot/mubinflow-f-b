@@ -71,6 +71,8 @@ export async function listCups(ctx: Ctx) {
     ])
     .where('branchId', '=', ctx.branch)
     .where('madeAt', 'is', null)
+    // A label nobody ticked off yesterday is not today's work.
+    .where('createdAt', '>', new Date(ctx.now.getTime() - 12 * 3_600_000).toISOString())
     .orderBy('createdAt')
     .orderBy('id')
     .limit(100)

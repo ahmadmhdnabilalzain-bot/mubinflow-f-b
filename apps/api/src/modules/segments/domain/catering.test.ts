@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { depositDue, notYetInvoiced, partOf, quoteTotal } from './catering.ts'
+import { depositDue, notYetInvoiced, partOf, quoteTotal, standing } from './catering.ts'
 
 const quoted = [
   { lineId: 'food', fils: 1_000_000 },
@@ -32,6 +32,15 @@ describe('invoicing a catering event in parts', () => {
   it('refuses more than is left and nothing at all', () => {
     expect(() => partOf(quoted, 2_000_000)).toThrow()
     expect(() => partOf(quoted, 0)).toThrow()
+  })
+
+  it('lets what was credited be invoiced again', () => {
+    const first = partOf(quoted, 500_000)
+    const kept = standing(first, 500_000, 120_000)
+    expect(kept.reduce((s, x) => s + x.fils, 0)).toBe(380_000)
+    const rest = notYetInvoiced(quoted, [kept])
+    expect(rest.reduce((s, x) => s + x.fils, 0)).toBe(1_033_334 - 380_000)
+    expect(standing(first, 500_000, 500_000)).toEqual([])
   })
 
   it('works out totals and the deposit', () => {

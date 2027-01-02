@@ -5,7 +5,7 @@ export default defineRoute({
   area: 'console',
   only: 'cloud',
   path: 'settings/popups',
-  permission: 'segments.setup',
+  permission: 'identity.manage_company',
   venues: ['food_truck', 'catering'],
   nav: { group: 'settings', label: 'segments:popup.title', icon: MapPinned, order: 40 },
   page: () => import('./page.tsx'),

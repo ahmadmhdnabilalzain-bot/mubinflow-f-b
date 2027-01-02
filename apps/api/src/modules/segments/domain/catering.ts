@@ -38,3 +38,14 @@ export function partOf(remaining: readonly QuoteAmount[], amountFils: number): Q
 /** The first payment that confirms an event, in whole fils. */
 export const depositDue = (totalFils: number, depositBp: number): number =>
   Math.round((totalFils * depositBp) / 10_000)
+
+/** What an invoice still carries of each quoted line after credit notes took some of it back. */
+export function standing(
+  shares: readonly QuoteAmount[],
+  totalFils: number,
+  creditedFils: number,
+): QuoteAmount[] {
+  const left = totalFils - creditedFils
+  if (left <= 0) return []
+  return creditedFils <= 0 ? [...shares] : partOf(shares, left)
+}

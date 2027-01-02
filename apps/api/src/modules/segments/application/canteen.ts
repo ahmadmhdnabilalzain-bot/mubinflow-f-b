@@ -241,8 +241,8 @@ export async function statements(ctx: Ctx, month: string) {
 
 export async function billPaid(ctx: Ctx, input: Money & { payer: string }) {
   await requireVenue(ctx, CANTEEN)
-  ctx.require('payments.take')
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
+  else ctx.require('payments.take')
   await receiveForAccount(ctx, {
     paymentId: input.paymentId,
     method: input.method,

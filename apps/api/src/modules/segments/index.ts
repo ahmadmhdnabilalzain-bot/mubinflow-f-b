@@ -5,7 +5,7 @@ import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit } from './application/catering.ts'
 import { assertMenuOpen, recordSale } from './application/groups.ts'
 import { onRefund, sendPosting } from './application/hotel.ts'
-import { onCheckClosed } from './application/listeners.ts'
+import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
 import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
@@ -32,7 +32,8 @@ export const segmentsModule: AppModule = {
     on('ordering.line_voided', 'segments.tickets_on_void', (ctx, e) => onOrderChanged(ctx, e.orderId)),
     on('ordering.order_closed', 'segments.sitting_left', (ctx, e) => endSitting(ctx, e.orderId)),
     on('ordering.order_cancelled', 'segments.sitting_cancelled', (ctx, e) => endSitting(ctx, e.orderId)),
-    on('ordering.check_closed', 'segments.mark_paid', (ctx, event) => onCheckClosed(ctx, event)),
+    on('ordering.order_closed', 'segments.mark_paid', (ctx, e) => onOrderPaid(ctx, e.orderId)),
+    on('ordering.order_cancelled', 'segments.let_go', (ctx, e) => onOrderCancelled(ctx, e.orderId)),
   ],
   // On the server of the branch, so a venue warns its floor also when the line is down.
   schedules: [{ name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings }],

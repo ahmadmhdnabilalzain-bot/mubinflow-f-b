@@ -18,7 +18,14 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { receivePayment } from '../../payments/index.ts'
 import { feeProfile, issueInvoice } from '../../tax/index.ts'
-import { depositDue, notYetInvoiced, partOf, type QuoteAmount, quoteTotal } from '../domain/catering.ts'
+import {
+  depositDue,
+  notYetInvoiced,
+  partOf,
+  type QuoteAmount,
+  quoteTotal,
+  standing,
+} from '../domain/catering.ts'
 import { CATERING, requireVenue } from './venue.ts'
 
 type EventRow = Selectable<DB['segments.event']>
@@ -286,8 +293,9 @@ export async function setEventStatus(ctx: Ctx, eventId: string, input: { status:
  */
 export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.output<typeof PartPaymentInput>) {
   await requireVenue(ctx, CATERING)
-  ctx.require('payments.take')
+  // A transfer is recorded by whoever reads the bank; cash and cards by whoever handles a till.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
+  else ctx.require('payments.take')
   const event = await lockEvent(ctx, eventId)
   const before = await ctx.tx
     .selectFrom('segments.eventInvoice')
@@ -313,10 +321,9 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
     .select(['shares', 'totalFils', 'creditedFils'])
     .where('eventId', '=', eventId)
     .execute()
-  // An invoice that was credited in full no longer carries its share.
-  const carried = invoices
-    .filter((i) => i.creditedFils < i.totalFils)
-    .map((i) => i.shares as unknown as QuoteAmount[])
+  const carried = invoices.map((i) =>
+    standing(i.shares as unknown as QuoteAmount[], i.totalFils, i.creditedFils),
+  )
   const remaining = notYetInvoiced(
     lines.map((l) => ({ lineId: l.id, fils: l.unitFils * l.qty })),
     carried,

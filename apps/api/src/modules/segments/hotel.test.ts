@@ -1,4 +1,4 @@
-import { hotelApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import { hotelApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -168,6 +168,37 @@ describe('sunbeds and day passes', () => {
         body: { status: 'cancelled' },
       }),
     ).rejects.toMatchObject({ code: 'refund_first' })
+  })
+
+  it('marks a split bill paid and frees the sunbed of a bill called off at the till', async () => {
+    const spotId = id()
+    await hotel.owner.call(hotelApi.saveSpot, {
+      params: { id: spotId },
+      body: { name: 'A3', kind: 'daybed', col: 3, row: 1, menuItemId: menu.items.latte },
+    })
+    const book = (day: string) =>
+      hotel.owner.call(hotelApi.book, { params: { id: id() }, body: { spotId, day, name: 'N', persons: 1 } })
+    const split = await book('2027-01-05')
+    const order = await hotel.owner.call(orderingApi.split, {
+      params: { id: split.orderId as string },
+      body: { by: 'even', ways: 2 },
+    })
+    for (const check of order.checks.filter((c) => c.openFils > 0)) {
+      const view = await hotel.owner.call(paymentsApi.check, { params: { id: check.id } })
+      await hotel.owner.call(paymentsApi.pay, {
+        params: { id: check.id },
+        body: { paymentId: id(), method: 'cash', amountFils: view.cashDueFils },
+      })
+    }
+    const called = await book('2027-01-06')
+    await hotel.owner.call(orderingApi.cancelOrder, {
+      params: { id: called.orderId as string },
+      body: { reason: 'Changed plans', made: false },
+    })
+    await t.drainEvents()
+    const day = (d: string) => hotel.owner.call(hotelApi.beachDay, { query: { day: d } })
+    expect((await day('2027-01-05')).bookings).toMatchObject([{ paid: true }])
+    expect((await day('2027-01-06')).bookings).toEqual([])
   })
 
   it('frees the sunbed again when an unpaid booking is cancelled, and refuses past days', async () => {
