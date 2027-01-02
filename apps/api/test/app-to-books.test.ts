@@ -154,6 +154,15 @@ it('reverses a sale the app refunded, with a credit note', async () => {
   expect(after.Bank).toBe(before.Bank)
 })
 
+it('books a charge for an order we do not know as a cost once it is accepted', async () => {
+  const statement = await company.owner.call(channelsApi.statement, { params: { id: first } })
+  const unknown = statement.differences.find((d) => d.kind === 'not_ours')
+  await company.owner.call(channelsApi.acceptDifference, { params: { id: unknown?.id ?? '' } })
+  const now = await books()
+  expect(now['Owed by delivery apps']).toBeUndefined()
+  expect(now['Delivery app commission']).toBe(2_750 + 1_350 + 500 + 1_000)
+})
+
 it('shows what the app leaves after commission, packaging and food', async () => {
   const [profit] = await company.owner.call(channelsApi.profit, {
     query: { from: '2027-01-01', to: '2027-01-31' },

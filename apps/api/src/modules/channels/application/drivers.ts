@@ -130,7 +130,7 @@ export async function board(ctx: Ctx) {
   const drivers = await driversOf(ctx)
   const rows = await deliveryRows(ctx)
   const me = driverOfUser(drivers, ctx)
-  // A driver sees their own, and what nobody has. Whoever dispatches sees all.
+  // A driver sees their own only. Whoever dispatches sees all.
   const all = ctx.can('channels.dispatch')
   const day = await today(ctx)
   const open = await deliveryOrders(ctx, { businessDay: day })

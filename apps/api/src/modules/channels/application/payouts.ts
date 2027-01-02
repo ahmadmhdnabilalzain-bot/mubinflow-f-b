@@ -442,7 +442,8 @@ async function openDifference(ctx: Ctx, id: string) {
 export async function acceptDifference(ctx: Ctx, id: string): Promise<void> {
   const { row, statement: paid } = await openDifference(ctx, id)
   const amount = row.claimFils
-  if (amount > 0 && row.appOrderId) {
+  // A charge for no order of ours is still money the books show the app owing.
+  if (amount > 0) {
     const isVat = row.kind === 'vat_differs'
     const branch = await getBranch(ctx, paid.forBranchId)
     await ctx.emit('payments.settled', {
@@ -455,6 +456,9 @@ export async function acceptDifference(ctx: Ctx, id: string): Promise<void> {
       netFils: 0,
       paymentIds: await paymentIds(ctx, paid.appId, [row.appOrderId]),
     })
+  }
+  if (amount > 0 && row.appOrderId) {
+    const isVat = row.kind === 'vat_differs'
     // So that a later statement does not count it as still owed.
     await ctx.tx
       .insertInto('channels.statementLine')

@@ -49,7 +49,7 @@ export async function sendReplies(
   const connection = connectionOf(ctx.services.config, app.mode as 'test')
   if (!connection) return
   await ctx.lock(`channels.send:${appId}`)
-  const waiting = await ctx.tx
+  const unsent = await ctx.tx
     .selectFrom('channels.reply')
     .selectAll()
     .where('appId', '=', appId)
@@ -57,6 +57,11 @@ export async function sendReplies(
     .orderBy('queuedAt')
     .orderBy('id')
     .execute()
+  // "Ready" never goes before "accept", even when the clock shows the same moment for both.
+  const rank = (kind: string) => (kind === 'accept' ? 0 : kind === 'ready' ? 2 : 1)
+  const waiting = unsent.sort(
+    (a, b) => Date.parse(a.queuedAt) - Date.parse(b.queuedAt) || rank(a.kind) - rank(b.kind),
+  )
   for (const reply of waiting) {
     // Sold-out lists and open or closed say everything as it is now: only the newest counts.
     const replaced =

@@ -57,6 +57,7 @@ describe('delivery apps with a server in the venue', () => {
     const [waiting] = (await venueQueue()).waiting
     // A manager on their phone, through the cloud, answers too: the request is passed on to the venue.
     await company.owner.call(channelsApi.accept, { params: { id: waiting?.id ?? '' } })
+    venue.clock.advance({ minutes: 12 })
     await venueOwner.call(channelsApi.ready, { params: { id: waiting?.id ?? '' } })
     await until(
       'the app to hear of it',
