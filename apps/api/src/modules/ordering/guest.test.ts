@@ -137,6 +137,28 @@ describe('a guest orders from the table', () => {
     await send(guest, [latte()])
   })
 
+  it('is never offered a sunbed or a pass, which are sold by booking a place', async () => {
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .insertInto('segments.spot')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: company.branchId,
+          name: 'S1',
+          kind: 'sunbed',
+          col: 1,
+          row: 1,
+          menuItemId: menu.items.latte,
+        })
+        .execute(),
+    )
+    const guest = await phone()
+    const offered = await guest.call(api.menu)
+    expect(offered.items.map((i) => i.id)).not.toContain(menu.items.latte)
+    await expect(send(guest, [latte()])).rejects.toMatchObject({ code: 'not_sold_here' })
+  })
+
   it('is never offered an item whose price staff type in, such as an entry fee', async () => {
     await t.as(company, (ctx) =>
       ctx.tx
