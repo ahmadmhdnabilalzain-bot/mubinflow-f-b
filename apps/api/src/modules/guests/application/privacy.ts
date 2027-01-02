@@ -89,6 +89,13 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     .where('mergedInto', '=', guest.id)
     .execute()
   const ids = [guest.id, ...merged.map((m) => m.id)]
+  // Read before they go: bookings that name only a number are found by these.
+  const numbers = await ctx.tx
+    .selectFrom('guests.phone')
+    .select('number')
+    .where('guestId', 'in', ids)
+    .execute()
+  const phoneHashes = await Promise.all(numbers.map((p) => ctx.keyedHash(`guests.erased_phone:${p.number}`)))
   const remove = (
     table:
       | 'guests.phone'
@@ -149,7 +156,7 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     await scrubAlerts(ctx, guestId)
     await remember(ctx, guestId, 'erased', null)
   }
-  await ctx.emit('guests.erased', { guestId: guest.id })
+  await ctx.emit('guests.erased', { guestId: guest.id, phoneHashes })
   await ctx.audit('guests.erased', { entity: 'guest', entityId: guest.id })
   await ctx.live('guests', { id: guest.id, branchId: null })
 }

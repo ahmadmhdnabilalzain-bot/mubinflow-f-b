@@ -45,7 +45,7 @@ async function weeksOf(ctx: Ctx, branchId: string, from: string, to: string): Pr
     salesFils: f.salesFils,
     foodFils: f.foodFils,
     staffFils: f.staffFils ?? 0,
-    otherFils: f.otherFils ?? 0,
+    otherFils: (f.otherFils ?? 0) + (f.cashFils ?? 0),
   }
 }
 

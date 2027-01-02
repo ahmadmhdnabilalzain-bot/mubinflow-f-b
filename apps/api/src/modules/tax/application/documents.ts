@@ -231,3 +231,21 @@ export async function markPrinted(ctx: Ctx, documentId: string): Promise<void> {
     })
     .execute()
 }
+
+/** What was given back on these invoices, credit note by credit note, oldest first. */
+export async function refundsOfInvoices(ctx: Ctx, invoiceIds: readonly string[]) {
+  if (invoiceIds.length === 0) return []
+  const rows = await ctx.tx
+    .selectFrom('tax.creditNote')
+    .select(['invoiceId', 'number', 'issuedAt', 'totalFils'])
+    .where('invoiceId', 'in', invoiceIds)
+    .orderBy('issuedAt')
+    .orderBy('number')
+    .execute()
+  return rows.map((r) => ({
+    invoiceId: r.invoiceId,
+    number: r.number,
+    issuedAt: new Date(r.issuedAt).toISOString(),
+    totalFils: Number(r.totalFils),
+  }))
+}

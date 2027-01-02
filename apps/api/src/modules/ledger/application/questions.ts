@@ -1,5 +1,6 @@
 import type { EntryQuestion } from '@mubinflow/contracts'
 import { sql } from 'kysely'
+import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { listNames } from '../../identity/index.ts'
@@ -63,6 +64,9 @@ export async function answerQuestion(ctx: Ctx, questionId: string, answer: strin
   await ctx.live('ledger', { branchId: null })
 }
 
+/** A branch nobody holds: only rights everywhere reach an entry of no branch. */
+const NOWHERE = '00000000-0000-0000-0000-000000000000'
+
 /** The newest questions first, each with the entry it is about and its answers. */
 export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
   const { rows } = await sql<{
@@ -76,20 +80,23 @@ export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
     memo: Record<string, string | number>
     note: string | null
     totalFils: number
+    branchId: string | null
   }>`
-    select q.id, q.entry_id, q.question, q.asked_by, q.asked_at, e.date::text as date, e.memo_key, e.memo, e.note,
+    select q.id, q.entry_id, e.branch_id, q.question, q.asked_by, q.asked_at, e.date::text as date, e.memo_key, e.memo, e.note,
            (select sum(l.debit_fils) from ledger.line l where l.entry_id = e.id)::bigint as total_fils
       from ledger.entry_question q join ledger.entry e on e.id = q.entry_id
      order by q.asked_at desc, q.id desc
      limit 500`.execute(ctx.tx)
-  const answers = rows.length
+  // An entry of another branch, or of the company as a whole, is not for somebody of one branch.
+  const seen = rows.filter((r) => can(ctx.actor, 'ledger.view', r.branchId ?? NOWHERE))
+  const answers = seen.length
     ? await ctx.tx
         .selectFrom('ledger.entryAnswer')
         .select(['questionId', 'answer', 'answeredBy', 'answeredAt'])
         .where(
           'questionId',
           'in',
-          rows.map((r) => r.id),
+          seen.map((r) => r.id),
         )
         .orderBy('answeredAt')
         .orderBy('id')
@@ -97,7 +104,7 @@ export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
     : []
   const names = new Map((await listNames(ctx)).map((p) => [p.id, p.name]))
   const who = (id: string | null) => (id && names.get(id)) || null
-  return rows.map((r) => ({
+  return seen.map((r) => ({
     id: r.id,
     entryId: r.entryId,
     entry: { date: r.date, memoKey: r.memoKey, memo: r.memo, note: r.note, totalFils: r.totalFils },

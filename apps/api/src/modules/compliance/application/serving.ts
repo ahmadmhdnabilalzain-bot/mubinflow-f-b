@@ -84,7 +84,7 @@ export async function mayServe(
   const settings = await settingsOf(ctx)
   if (kind === 'alcohol') {
     if (settings.dryDays.includes(businessDay(at, branch.closingHour))) return no('dry_day')
-    const window = alcoholHours(settings, businessDay(at, branch.closingHour))
+    const window = hoursOn(settings, businessDay(at, branch.closingHour))
     if ((window.from || window.to) && !isOn(window, at)) return no('outside_hours')
     const food = { from: settings.foodFrom, to: settings.foodTo }
     if (branch.emirate === 'AUH' && (food.from || food.to) && !isOn(food, at)) return no('no_food')
@@ -102,7 +102,7 @@ export async function mayServe(
 }
 
 /** The licence's hours on a trading day: the weekday's own where it has them, and an extension granted for the date. */
-function alcoholHours(settings: ServingSettings, day: string): { from: string | null; to: string | null } {
+function hoursOn(settings: ServingSettings, day: string): { from: string | null; to: string | null } {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
   const own = settings.alcoholWeek.find((w) => w.day === weekday)
   const usual = own ?? { from: settings.alcoholFrom, to: settings.alcoholTo }
@@ -116,6 +116,12 @@ export async function nightclubClosed(ctx: Ctx, date: string): Promise<boolean> 
   if (!ramadanAsks(branch.emirate).includes('nightclubs_closed')) return false
   if (!branch.venueTypes.includes('nightclub')) return false
   return !!(await ramadanAt(ctx, new Date(`${date}T12:00:00+04:00`)))?.nightclubsClosed
+}
+
+/** The hours alcohol may be served in this branch on the trading day that is running. */
+export async function alcoholHours(ctx: Ctx): Promise<{ from: string | null; to: string | null }> {
+  const branch = await currentBranch(ctx)
+  return hoursOn(await settingsOf(ctx), businessDay(ctx.now, branch.closingHour))
 }
 
 /** Whether the owner says the liquor licence covers only the areas marked for it. */

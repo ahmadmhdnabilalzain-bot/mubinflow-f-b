@@ -1,10 +1,18 @@
-import { Allergen, floorApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
+import {
+  Allergen,
+  type DepositChoiceKind,
+  floorApi,
+  type Order,
+  type OrderLine,
+  orderingApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { DepositFate } from '@/features/payments/deposit-fate.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -711,23 +719,41 @@ function CancelForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const action = useOrderAction(onDone)
   const cancel = useAction(orderingApi.cancelOrder, {
     ...action,
-    onDone: () => navigate('/pos'),
+    // Money to give back is handed over where deposits are kept.
+    onDone: () => navigate(deposit === 'give_back' ? '/pos/deposits' : '/pos'),
   })
   const sent = order.lines.some((l) => l.state === 'sent')
   const [reason, setReason] = useState('')
   const [made, setMade] = useState<boolean | null>(sent ? null : false)
+  // Money held for the order is answered for before the order is closed.
+  const held = order.depositUnansweredFils > 0
+  const [deposit, setDeposit] = useState<DepositChoiceKind | null>(null)
+  const payments = useT('payments')
+  const format = useFormat()
   return (
     <div className="grid gap-4">
       <ReasonField kind="cancel" value={reason} onChange={setReason} />
       {sent && <MadeField value={made} onChange={setMade} />}
+      {held && (
+        <DepositFate
+          legend={payments('deposit.set_aside_title', {
+            amount: format.money(order.depositUnansweredFils),
+          })}
+          value={deposit}
+          onChange={setDeposit}
+        />
+      )}
       <Button
         size="lg"
         variant="danger"
-        disabled={!reason.trim() || made === null}
+        disabled={!reason.trim() || made === null || (held && !deposit)}
         busy={cancel.isPending}
         onClick={() =>
           cancel.mutate(
-            { params: { id: order.id }, body: { reason: reason.trim(), made: made === true } },
+            {
+              params: { id: order.id },
+              body: { reason: reason.trim(), made: made === true, ...(deposit ? { deposit } : {}) },
+            },
             { onError: action.onError },
           )
         }

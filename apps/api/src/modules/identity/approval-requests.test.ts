@@ -111,4 +111,20 @@ describe('asking a manager to approve from their phone', () => {
     })
     expect(row?.figures).toEqual({ reason: 'Cold' })
   })
+
+  it('goes on listing the questions when one names something of a branch', async () => {
+    await waiter.call(identityApi.askApproval, {
+      body: {
+        permission: 'ordering.discount_large',
+        branchId: company.branchId,
+        what: 'Containers',
+        action: {
+          method: 'POST',
+          path: `/segments/container-loans/${crypto.randomUUID()}/return`,
+          body: { returnId: crypto.randomUUID(), back: 1 },
+        },
+      },
+    })
+    await expect(manager.call(identityApi.waitingApprovals)).resolves.toBeDefined()
+  })
 })

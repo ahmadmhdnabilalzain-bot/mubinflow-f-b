@@ -2,6 +2,7 @@ import {
   guestOrderingApi as api,
   fairSplitApi,
   phoneOrderApi,
+  roundApi,
   surplusApi,
   webAddressApi,
 } from '@mubinflow/contracts'
@@ -51,6 +52,14 @@ import { pauseGuests } from '../application/guest/visit.ts'
 import { usableCode } from '../application/offers.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
 import {
+  chooseForRound,
+  payRound,
+  roundForColleague,
+  roundForHost,
+  roundOffer,
+  startRound,
+} from '../application/round.ts'
+import {
   addSurplus,
   closeSurplus,
   guestSurplus,
@@ -86,6 +95,16 @@ export function guestOrderingRoutes(implement: Implement): void {
 
   implement(api.appOffers, (ctx, { body }) => askForOffers(ctx, body))
   implement(api.stopAppOffers, (ctx, { body }) => stopOffers(ctx, body))
+  implement.public(roundApi.offer, (ctx, { params }) => roundOffer(ctx, params.branchId))
+  implement.public(roundApi.start, (ctx, { params, body }) => startRound(ctx, params.branchId, body))
+  implement.public(roundApi.host, (ctx, { params }) => roundForHost(ctx, params.branchId, params.token))
+  implement.public(roundApi.join, (ctx, { params, query }) =>
+    roundForColleague(ctx, params.branchId, params.token, query.pick),
+  )
+  implement.public(roundApi.choose, (ctx, { params, body }) =>
+    chooseForRound(ctx, params.branchId, params.token, body),
+  )
+  implement.public(roundApi.payAll, (ctx, { params }) => payRound(ctx, params.branchId, params.token))
   implement(api.menu, (ctx, { query }) => guestMenu(ctx, query.brand))
   implement(api.state, guestState)
   implement(api.send, (ctx, { body }) => sendGuestOrder(ctx, body))

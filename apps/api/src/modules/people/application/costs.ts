@@ -2,14 +2,14 @@
  * What the team will cost in the year ahead. The dates come from the staff files, the prices are the company's own, and
  * end of service is worked out by the same rule that settles a leaver.
  */
-import { type Job, StaffCostPrices, type StaffCosts } from '@mubinflow/contracts'
+import { type Job, type StaffCostKind, StaffCostPrices, type StaffCosts } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { labourRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { costsAhead, monthsAhead } from '../domain/costs.ts'
 import { gratuity } from '../domain/gratuity.ts'
 import { rateOn, unpaidDaysUntil, wageOf } from '../domain/pay.ts'
-import { approvedLeave, requireEverywhere, staffFor } from './common.ts'
+import { allStaff, approvedLeave, requireEverywhere, staffFor } from './common.ts'
 import { rates } from './payroll.ts'
 
 const PRICES = 'people.cost_prices'
@@ -73,4 +73,48 @@ export async function staffCosts(ctx: Ctx): Promise<StaffCosts> {
   })
   await ctx.audit('people.costs_opened')
   return { months, prices, people, noPay }
+}
+
+/**
+ * Money going out for staff papers and flights up to a day, by date and kind, with no names: for the cash forecast.
+ * Those without a price are counted with no amount.
+ */
+export async function staffRenewals(
+  ctx: Ctx,
+  until: string,
+): Promise<{ date: string; kind: StaffCostKind; count: number; amountFils: number | null }[]> {
+  const today = localDate(ctx.now)
+  const months = monthsAhead(today)
+  const prices = await costPrices(ctx)
+  const documents = await ctx.tx
+    .selectFrom('people.document')
+    .select(['staffId', 'kind', 'expiresOn'])
+    .where('removedAt', 'is', null)
+    .execute()
+  const out = new Map<
+    string,
+    { date: string; kind: StaffCostKind; count: number; amountFils: number | null }
+  >()
+  for (const s of await allStaff(ctx)) {
+    const items = costsAhead(
+      {
+        startDate: s.startDate,
+        endDate: s.endDate,
+        documents: documents.filter((d) => d.staffId === s.id),
+        endOfService: null,
+      },
+      prices,
+      today,
+      months,
+    )
+    for (const item of items) {
+      if (item.kind === 'end_of_service' || item.date > until) continue
+      const key = `${item.date}/${item.kind}`
+      const sum = out.get(key) ?? { date: item.date, kind: item.kind, count: 0, amountFils: null }
+      sum.count += 1
+      if (item.amountFils !== null) sum.amountFils = (sum.amountFils ?? 0) + item.amountFils
+      out.set(key, sum)
+    }
+  }
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date))
 }

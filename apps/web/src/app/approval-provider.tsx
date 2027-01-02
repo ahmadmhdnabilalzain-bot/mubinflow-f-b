@@ -1,5 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useLink } from '@/entities/server'
 import { ApiError, ApprovalContext, call, currentBranchId, type RefusedAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, Dialog, PinPad, useErrorText } from '@/shared/ui'
@@ -8,6 +9,9 @@ import { Button, Dialog, PinPad, useErrorText } from '@/shared/ui'
 export function ApprovalProvider({ children }: { children: ReactNode }) {
   const t = useT('common')
   const errorText = useErrorText()
+  // A venue's own server asks a manager away from the venue through the cloud: with the line down it cannot.
+  const link = useLink()
+  const lineDown = link?.state === 'live' && !link.online
   const [permission, setPermission] = useState<string | null>(null)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -98,7 +102,11 @@ export function ApprovalProvider({ children }: { children: ReactNode }) {
       >
         <div className="grid gap-4">
           <PinPad label={t('approval.pin')} busy={busy} error={error} onSubmit={submit} />
-          {asked ? (
+          {lineDown ? (
+            <p role="status" className="text-center text-warn">
+              {t('approval.line_down')}
+            </p>
+          ) : asked ? (
             <p role="status" className="text-center font-semibold">
               {t('approval.waiting')}
             </p>

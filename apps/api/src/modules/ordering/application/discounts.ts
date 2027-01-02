@@ -44,13 +44,19 @@ export async function addDiscount(
   if (line) assertUnpaid(state, [line.id])
   else if (hasFixedPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
 
+  // Giving away a dish that went wrong stays possible; a reward or a code is a discount like any other.
+  const comp = input.kind === 'free' && !options.paidFor
+  if (line?.noDiscounts && !comp) {
+    throw conflict('no_discounts', `${line.name} takes no discounts`, { about: line.name })
+  }
   const rule: DiscountRule = { lineId, kind: input.kind, value: input.value }
   const rules = [...discountRules(state.discounts).filter((d) => d.lineId !== lineId), rule]
-  const lines = priced(state.lines).filter((l) => !lineId || l.id === lineId)
+  const lines = priced(state.lines).filter((l) => (!lineId || l.id === lineId) && (comp || !l.noDiscounts))
   const gross = lines.reduce((s, l) => s + l.grossFils, 0)
   if (gross === 0) throw conflict('nothing_to_discount', 'There is nothing to discount yet')
+  const counted = new Set(lines.map((l) => l.id))
   const after = openShares(priced(state.lines), rules)
-    .filter((s) => !lineId || s.lineId === lineId)
+    .filter((s) => counted.has(s.lineId))
     .reduce((s, x) => s + x.amountFils, 0)
   const shareBp = Math.ceil(((gross - after) * 10_000) / gross)
 

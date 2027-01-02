@@ -76,7 +76,7 @@ export const GUIDES: Record<GuideRole, readonly GuideStep[]> = {
   ],
   accountant: [
     { key: 'invoices', path: 'money/invoices', permission: 'tax.view' },
-    { key: 'vat', path: 'money/vat', permission: 'tax.view' },
+    { key: 'vat', path: 'money/vat', permission: 'ledger.view' },
     { key: 'accounts', path: 'money/accounts', permission: 'ledger.view' },
     { key: 'bills', path: 'purchasing/bills', permission: 'purchasing.view' },
     { key: 'pay', path: 'money/pay-suppliers', permission: 'ledger.pay_suppliers' },

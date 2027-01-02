@@ -89,3 +89,28 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.
 - Nothing is deleted when a retention period ends. Records are append-only by design, and removing books is an owner's act, not a job. A legal hold (`/settings/subscription`) also stops guests being erased when an account closes.
+
+## Repair or replace (E68)
+
+Each machine of Safety records, Equipment can carry when it was bought, what a new one costs and its expected life; each repair or service what it cost and how many days the machine was out. From the last twelve months the list says keep, watch or replace (`domain/equipment-life.ts`). Watch: repairs at a quarter of a new one, two repairs, a week out of use, or past its life. Replace: repairs at half a new one; or past its life with two repairs or that quarter; or three repairs with two weeks out. It is our rule of thumb, shown with the figures, not a law figure or an engineer's judgement. The costs are a record only and are not booked: the repair bill is entered under purchasing as before. Open: no reminder when a machine turns to replace; the equipment kinds are the food safety ones, so a coffee machine is "Other".
+## Frying oil by use (E62)
+
+Each fryer in use (`compliance.equipment` of kind `fryer`) has a tile on `/safety`. "Oil changed" writes the change (`compliance.oil_change`, only added); from then on the dishes whose preparation area is "fryer" that were sent to the kitchen (`compliance.sent_line`) are counted as baskets (portions a basket: the venue's figure). A manager sets after how many baskets the oil is changed; when reached, the kitchen screen shows a bar and the manager is told once. "Check the oil" records the ordinary `frying_oil` safety check against that fryer. No law figure: the limit is the venue's own.
+
+Open: sales do not say which fryer a portion went into, so fried portions are shared evenly; fried options on other dishes and dishes cancelled after frying are not told apart; no test of the oil itself (a meter) is read.
+
+## Inspection reports (E89)
+
+A visit keeps the authority's paper (photo or PDF, shown in the page), its words, and each remark with who fixes it, by when and a photo of the repair. Reports are found by words, authority, dates and branch; grades are listed over time for each branch. Open remarks show on the owner's home page.
+
+`Read the paper` sends the file to the company's AI account from the queue. The answer only fills empty fields of the form, and a person saves it. Without an account, typing works the same. In tests and demos a practice model answers (`MF_AI_PRACTICE`). The result of the visit (passed or not) is never taken from the paper.
+
+Open: a photo of the repair is asked for on screen but not demanded, and who fixes a remark is a name, not a staff account, so that person is not notified.
+
+## Report shelf (E91)
+
+`/compliance/reports` lists every ready-made report from one register (`packages/contracts/src/compliance/report-shelf.ts`), only those that fit the branch (emirate, licences, VAT number) and the person's rights. Dated ones show the period, the due day and whether it is done: a VAT return is done when filed, the others are ticked by hand. A fee statement whose due day no source states says "ask the authority". Nothing is sent from here.
+
+A new page of money, compliance or the team must be put on the register or named in `apps/web/src/features/compliance/report-shelf.test.ts`.
+
+Open: there is no ready-made shisha report, so none is listed. The corporate tax date assumes the return is due nine months after the year end set in the books (reported, not read in the official text).

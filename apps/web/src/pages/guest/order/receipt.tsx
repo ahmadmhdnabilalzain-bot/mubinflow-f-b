@@ -160,6 +160,23 @@ export function Receipt({ token }: { token: string }) {
         )}
         {tipFils(receipt.payments) > 0 && row(x.t('receipt.tip'), tipFils(receipt.payments))}
       </dl>
+      {/* Given back since: the invoice above stands, and each credit note takes from it. */}
+      {receipt.refunds.length > 0 && (
+        <dl className="grid gap-1 border-t border-line pt-3" data-testid="receipt-refunds">
+          {receipt.refunds.map((refund) => (
+            <div key={refund.number} className="flex justify-between gap-3 font-semibold">
+              <dt>
+                <Both k="receipt.refunded" />
+                <span className="block text-sm font-normal text-ink-soft">
+                  <Both k="receipt.credit_note" /> <bdi>{refund.number}</bdi> ·{' '}
+                  <bdi>{x.dateTime(refund.issuedAt)}</bdi>
+                </span>
+              </dt>
+              <dd className="num">{x.money(-refund.totalFils)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <Rate ask={receipt.canRate} onSend={(answer) => api.rateReceipt(token, answer)} />
       {receipt.canSend && <Send token={token} />}
       {receipt.canEmail && <Email token={token} />}

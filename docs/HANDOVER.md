@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 18:20 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 20:00 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -26,9 +26,9 @@ Nothing is hosted anywhere yet. No customer uses the system.
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
 | `claude/round-4` | Merged with pull request 9 | Finished |
 | `claude/urgent`, `claude/urgent-guest` | Gift card payment numbers, subscription and approval corrections; nothing ordered or booked twice after a lost answer | Merged with pull requests 10 and 11. Finished |
-| `claude/round-5` | The next release, pull request 12, not merged. Frozen at **e09a0a2a**: every fault the gates named is in, lastly 270, 278 (offers and split parts) and 279 (second return of a deposit). 1682 tests of the changed parts pass on it; 50 more random evenings passed on 2ba0c666; security said go on bc9198af | Running: full run in worktree `lead-base`. Then container test, audit and security on the last commit, every check green, merge |
-| `claude/stage-5` | The round after the release. **New work starts from it** | Joined until 18:15: all older sessions, x-texts, x-stock, x-decisions, x-team. Guards: 362 passed, 1 failed (plan list, corrected after). No full run since b3e7fd11 (3935 passed, 1 failed; 493 browser journeys passed, 9 failed, most corrected since, six page walks still to be run alone). Does not hold round 5's last commits yet: venue-booking prepares that merge |
-| The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
+| `claude/round-5` | The next release, pull request 12, not merged. At **c024ce17**: every fault the gates named is corrected. Full run on e09a0a2a: 3771 tests and 440 of 440 browser journeys passed; after the last correction (96962569) 1000 tests of the changed parts and the install test passed. Audit says go. On 96962569 GitHub ran two growing tests into their time limits, with no wrong result: tests now run in three parts there and those two have more time | GitHub’s checks on c024ce17 are running: 6 green, none red at 19:58. Then merge |
+| `claude/stage-5` | The round after the release. **New work starts from it** | At 8d92adc87: every session’s finished work until 19:55 and round 5’s commits are in. Types and lint clean. The full run on it is going in worktree `lead-base`, so nothing is proven for this commit yet. Seen red by sessions on earlier commits: Arabic journeys that look for old words (x-texts), set meal and milk filter on the guest menu (dishes), profit tonight on 2 January (insights) |
+| The branches of the 29 sessions (each after `claude/`, names in the table below) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
 
@@ -38,37 +38,37 @@ Each session merges `claude/stage-5` into its own branch, settles clashes there 
 
 Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside belongs to exactly one session:
 
-| Session | Rows |
+| Session | Now |
 |---|---|
-| ordering-faults | Mistakes and returns book (E60) joined. Now review after paying, E6, E21, E7, E4 |
-| till-faults | **Played-day faults first:** double taps make two bills or orders, offline cash and send are silent and lost on reload, paid bills still shown as to pay, drawer and refund screens. Then 264, 265 |
-| dishes | What the product owner's 13 menus need: reported as built. Then library prices and costs |
-| pay-online | Treat a friend (E51) and E82 joined. Now office round (E53) |
-| pay-venue | Played-day faults: day report counts floats twice, deposits counted twice or offered to the wrong guest, tips on refunded bills. Then E45, E99, E98 |
-| people-rest | Staff languages joined (machine-made, a native speaker must read them). Going on with its queue (3260-3269) |
-| operator | Joined: courier choice. Now camera link, contests (3280-3289) |
-| setup | Menu import that drops rows, its gate |
-| insights | 273, 276 joined. Now Home: app commission, cash over, late tickets that never clear; then reviews x-decisions |
-| supply-rest | Release faults done. Now "Changed in two places" in words with a choice (274), random weeks for stock (1364-1369) |
-| segments | E89, E91; bakery faults of the played day |
-| nightlife | Random nights, 266 joined. Now double tab with one card hold, then E95, E96, E97 (3440-3449) |
-| installer | Update without a stop, monthly restore drill, dead-server guide, status page (3250-3259) |
-| accounts-rest | E14 and tax rows joined, next ones running (3290-3299) |
-| guest-money | Delivery-app faults of the played day (3450-3459), then E12, E13 |
-| guest-rest | Page weight joined (81 KB). Now a plus button on every dish, fee sentence in the basket, refund on the guest's page |
-| venue-booking | Merge of round 5 into stage 5, 272, bookings of another day seated today |
-| speed | Venue offline p95: pay 240 ms, guest order 246, add lines 182 (target 400). Now 30 branches, small box, slow line, 3 years of data |
-| audit | Last gate on e09a0a2a |
-| security | Last look at e09a0a2a |
-| x-guest | E41, E50, E48, E44, E42, E47, E52, E54, E43 (3370-3379) |
-| x-regulars | E57, E56, E59, E58, E55 (3380-3389) |
-| x-kitchen | E49, E63, E61, E46, E62, E64 (3390-3399) |
-| x-stock | E65, E66, E69, E68, E67 (3400-3409) |
-| x-team | E73, E70, E72, E71, E75, E94 (3410-3419) |
-| x-decisions | E77, E88, E78, E80, E79, E81, E84, E83 (3420-3429) |
-| x-business | E90, E93, E86, E87, E85 (3430-3439) |
-| x-play | Seven kinds of venue played by hand: about 50 faults, given to their owners; list in `docs/build/reports/play.md` on its branch |
-| x-texts | Reads and improves every English and Arabic text, module by module |
+| ordering-faults | Review after paying, E6, E21, E7, E4; then service charge on table-code orders, split to the fil (378), numbers of split bills (382) |
+| till-faults | 319 to 321, 320 card give-back, 360 offline save; then 264, 265 |
+| dishes | The 13 menus after joining, guest menu signs (Mojito), "not served yet" at the till, sub-groups, third menu language, library costs |
+| pay-online | E82, E51, E53, payment links joined. Now renewals with a payment link (7.12.13) |
+| pay-venue | E45 joined. Now E99, E98 |
+| people-rest | Plays a month of staff and pay by hand |
+| operator | E100, E92, E74 joined. Now E76, then a month as the seller |
+| setup | 372, 373, offline card limit joined. Now the closing hour (369), then three kinds of venue from sign-up |
+| insights | Profit tonight on 2 January, Home faults, review of x-decisions |
+| supply-rest | 274 and random weeks joined. Now a day in the store room by hand |
+| segments | E89, E91 joined; 307, 308 wait for its full run. Now plays the inspector |
+| nightlife | E95, E96, E97 joined. Its full run is going |
+| installer | Update without a stop, restore drill, replacement, status page joined. Going on (3250-3259) |
+| accounts-rest | Tax rows (3290-3299) |
+| guest-money | Delivery-app faults and the order’s own deposit (303) joined. Its full run, then E12, E13 |
+| guest-rest | Fee sentence, sizes, refunds joined. Page 84 KB of 88 |
+| venue-booking | 315, 349 joined |
+| speed | One processor carries about 15 to 18 branches at 400 ms. Measuring 30 branches on two |
+| audit | Checks the corrected play faults, `docs/build/reports/play-check.md` |
+| security | Everything a stranger or guest can reach without signing in |
+| x-guest | All but E43 joined |
+| x-regulars | All five joined. Now plays a regular’s life from sign-up to return |
+| x-kitchen | E62 joined. Now E64, then 379, 380, 381 |
+| x-stock | All five joined. Now the rows of stock still partly done, and a faster demo test |
+| x-team | All six joined. Now seven people on seven devices in one evening |
+| x-decisions | All eight joined. Now driver faults 374 to 377 and the sample menu that is not published |
+| x-business | All five joined. Its full run is going |
+| x-play | Faults 300 to 383 in `docs/build/reports/play.md`, replayed on c18e7652f. Next replay after the full run |
+| x-texts | Corrects the journeys that look for old words, then goes on reading |
 
 ### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
 
@@ -103,7 +103,7 @@ Gaps against competitors (`docs/research/06-second-sweep.md`) stand before the e
 - Every venue brings its own accounts: payment company, WhatsApp number, delivery apps. The guest's money goes straight to the venue's own merchant account; MubinFlow never holds it. Every payment company that UAE restaurants use must be offered, paying online above all, also by a QR for one bill.
 - No picture is drawn by code. Pictures come from an image model (fal.ai, Nano Banana), a real photo or the venue's own upload.
 - **Visuals are a phase of their own, last**, once the lead has confirmed that every function is built and proven: one theme, at the standard of Apple or Stripe. Today's look is a placeholder. Until then sessions correct only real faults of a screen (cut text, overflow, wrong words) and do no restyling.
-- Sub-sessions run on Sonnet 5.6, at most 20. The lead checks them every ten minutes and updates this file every hour.
+- Sub-sessions run on Sonnet 5.6, as many as are useful (29 now). The lead checks them every ten minutes and updates this file every hour.
 
 ## Known and open
 

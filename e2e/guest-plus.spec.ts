@@ -62,6 +62,9 @@ for (const arabic of [false, true]) {
     // Beside the name, not at the foot of the row.
     const name = await guest.getByRole('button', { name: new RegExp(`^${w.coffee}`) }).boundingBox()
     expect((box?.y ?? 0) - (name?.y ?? 0)).toBeLessThan(20)
+    // A dish with sizes says what each costs, once.
+    const pizza = guest.getByRole('button', { name: new RegExp(`^${w.pizza}`) })
+    expect((await pizza.innerText()).match(/45\.00/g)).toHaveLength(1)
     // Weighed by a person: no plus.
     await expect(plus(w.steak)).toHaveCount(0)
     await expectGoodPage(guest)

@@ -1,4 +1,4 @@
-import type { BookingRules, DepositRule, MealPeriod, SeatingWish } from '@mubinflow/contracts'
+import type { BookingRules, DepositRule, GuestNeed, MealPeriod, SeatingWish } from '@mubinflow/contracts'
 import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 
 const MINUTE = 60_000
@@ -12,6 +12,9 @@ export interface TableSpec {
   combinesWith: string[]
   outdoor: boolean
   smoking: boolean
+  /** No step to climb on the way to it, and room for a wheelchair. */
+  stepFree?: boolean
+  quiet?: boolean
 }
 /** Tables held by somebody from start to end, in milliseconds. */
 export interface Busy {
@@ -22,6 +25,7 @@ export interface Busy {
 export interface Wish {
   seating: SeatingWish
   smoking: boolean
+  needs?: readonly GuestNeed[] | undefined
 }
 export const NO_WISH: Wish = { seating: 'any', smoking: false }
 
@@ -104,7 +108,9 @@ export function freeTables(
 
 /**
  * The tables to give a party: the smallest single table that fits, otherwise the fewest tables that can be pushed
- * together with the fewest empty chairs. Null when nothing fits.
+ * together with the fewest empty chairs. What the party needs is answered where it can be: the quiet corner is given
+ * up before the step-free table, and the party is seated in any case. Step-free tables are spared from everybody
+ * else. Null when nothing fits.
  */
 export function chooseTables(
   tables: readonly TableSpec[],
@@ -118,19 +124,31 @@ export function chooseTables(
     (t) =>
       (wish.seating === 'any' || t.outdoor === (wish.seating === 'outdoor')) && (!wish.smoking || t.smoking),
   )
-  // People who did not ask to smoke go to a smoking area only when nothing else is left.
-  const pools = wish.smoking ? [free] : [free.filter((t) => !t.smoking), free]
-  for (const pool of pools) {
-    const single = pool
-      .filter((t) => t.seats >= party && t.minSeats <= party)
-      .sort((a, b) => a.seats - b.seats)[0]
-    if (single) return [single.id]
-    const joined = joinTables(pool, party)
-    if (joined) return joined
+  const stepFree = wish.needs?.includes('step_free') ?? false
+  const quiet = wish.needs?.includes('quiet') ?? false
+  const wanted = [
+    free.filter((t) => (!stepFree || t.stepFree) && (!quiet || t.quiet)),
+    ...(stepFree && quiet ? [free.filter((t) => t.stepFree)] : []),
+    ...(stepFree || quiet ? [free] : []),
+  ]
+  // Among tables of the same size the step-free one is taken last.
+  const spared = stepFree ? () => 0 : (t: TableSpec) => Number(t.stepFree ?? false)
+  const smallest = (pool: readonly TableSpec[]) =>
+    [...pool].sort((a, b) => a.seats - b.seats || spared(a) - spared(b))[0]
+  for (const among of wanted) {
+    // People who did not ask to smoke go to a smoking area only when nothing else is left.
+    const pools = wish.smoking ? [among] : [among.filter((t) => !t.smoking), among]
+    for (const pool of pools) {
+      const single = smallest(pool.filter((t) => t.seats >= party && t.minSeats <= party))
+      if (single) return [single.id]
+      const joined = joinTables(pool, party)
+      if (joined) return joined
+    }
+    // A table meant for more people is better than turning the party away.
+    const roomy = smallest(among.filter((t) => t.seats >= party))
+    if (roomy) return [roomy.id]
   }
-  // A table meant for more people is better than turning the party away.
-  const roomy = free.filter((t) => t.seats >= party).sort((a, b) => a.seats - b.seats)[0]
-  return roomy ? [roomy.id] : null
+  return null
 }
 
 /**

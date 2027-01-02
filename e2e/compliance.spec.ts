@@ -1,4 +1,4 @@
-import { complianceApi, purchasingApi, stockApi } from '@mubinflow/contracts'
+import { aiApi, complianceApi, purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
 const day = (offset = 0) => new Date(Date.now() + (4 + offset * 24) * 3_600_000).toISOString().slice(0, 10)
@@ -99,6 +99,69 @@ test('an inspection visit is recorded, shown in inspection mode and followed unt
   await page.getByRole('dialog').getByLabel('What was done').fill('Emptied by the contractor')
   await page.getByRole('button', { name: 'Save as fixed' }).click()
   await expect(page.getByText('Fixed', { exact: true })).toBeVisible()
+})
+
+test('an inspection report is read from a photo, shown in the page, found again and given to a person', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, aiApi.save, {
+    body: { provider: 'anthropic', keySource: 'seller', models: {}, monthlyLimitFils: 5_000 },
+    branchId,
+  })
+  await page.goto('/compliance/inspection')
+  await page.getByRole('button', { name: 'Record inspection visit' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Add the inspection report').setInputFiles('e2e/support/practice-picture.jpg')
+  await panel.getByRole('button', { name: 'Read the paper' }).click()
+  // The practice model's answer lands in the form for the person to check.
+  await expect(panel.getByLabel('Authority')).toHaveValue('Dubai Municipality', { timeout: 20_000 })
+  await expect(panel.getByLabel('What the inspector found')).toHaveValue('Door seal of the cold room is torn')
+  await expectGoodPage(page)
+  await panel.getByRole('button', { name: 'Save visit' }).click()
+  await expect(page.getByRole('region', { name: 'Grades over time' })).toContainText('Grade B')
+
+  await page.getByRole('button', { name: 'Show the paper' }).click()
+  await expect(page.getByRole('img', { name: 'File 1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Who and by when' }).click()
+  await page.getByRole('dialog').getByLabel('Who will fix it').fill('Rahim')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Rahim will fix it')).toBeVisible()
+
+  await page.getByLabel('Find words in a report').fill('no such words')
+  await expect(page.getByText('No report matches.')).toBeVisible()
+  await page.getByLabel('Find words in a report').fill('door seal')
+  await expect(page.getByText('Rahim will fix it')).toBeVisible()
+
+  await page.screenshot({ path: '.data/shots/inspection-report-en.png', fullPage: true })
+  await page.goto('/')
+  await expect(page.getByText('Inspection remarks still open: 1, overdue: 0')).toBeVisible()
+  await useArabic(page)
+  await page.goto('/compliance/inspection')
+  await expect(page.getByText('يعالجها Rahim')).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/inspection-report-ar-phone.png', fullPage: true })
+})
+
+test('the report shelf says what is due, and a report is ticked as handed in', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/compliance/reports')
+  await expect(page.getByRole('heading', { name: 'Report shelf' })).toBeVisible()
+  const wages = page.getByRole('listitem').filter({ hasText: 'Payroll and wage file' })
+  await wages.getByRole('button', { name: 'Mark as handed in' }).click()
+  await expect(wages.getByText('Done', { exact: true })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/report-shelf-en.png', fullPage: true })
+  await wages.getByRole('link', { name: 'Open: Payroll and wage file' }).click()
+  await expect(page).toHaveURL(/team\/payroll/)
+  await useArabic(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/compliance/reports')
+  await expect(page.getByRole('heading', { name: 'رف التقارير' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/report-shelf-ar-phone.png', fullPage: true })
 })
 
 test('an allergic reaction shows what to do and is followed up', async ({ page }) => {
@@ -207,6 +270,7 @@ const PAGES = [
   '/compliance/trace',
   '/compliance/incidents',
   '/compliance/inspection',
+  '/compliance/reports',
   '/compliance/alcohol',
   '/print/label',
 ]
