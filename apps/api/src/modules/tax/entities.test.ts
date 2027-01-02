@@ -280,13 +280,13 @@ describe('accounts and supplier e-invoices with two companies', () => {
     expect(other.seller).toMatchObject({ legalName: 'Palm Sharjah LLC', trn: TRN_B })
     expect([other.closingFils, other.account.owedFils]).toEqual([bill.totalFils, bill.totalFils])
 
-    // Money pays the oldest invoice first, and comes off the statement of the company whose invoice it was.
+    // Money comes off the statement of the company it was paid to.
     await dubai.owner.call(ledgerApi.receiveFromAccount, {
       params: { id: accountId },
-      body: { method: 'bank', amountFils: 5_000, date: today() },
+      body: { method: 'bank', amountFils: 4_000, date: today() },
     })
     expect((await of()).closingFils).toBe(0)
-    expect((await of(second)).closingFils).toBe(bill.totalFils - 1_000)
+    expect((await of(second)).closingFils).toBe(bill.totalFils)
   })
 
   it('book a supplier e-invoice only under the company it is addressed to', async () => {
@@ -340,5 +340,101 @@ describe('accounts and supplier e-invoices with two companies', () => {
     expect(await dubai.owner.call(purchasingApi.bills)).toHaveLength(0)
     await bill(sharjah)
     expect(await sharjah.owner.call(purchasingApi.bills)).toHaveLength(1)
+  })
+})
+
+describe('money of two companies', () => {
+  /** What each company's own books say about one account. */
+  const journalOf = async (owner: Client, entityId: string) => {
+    const file = await owner.call(taxApi.auditFile, { query: { ...period(), entityId } })
+    return file.content
+  }
+
+  it('pays only the invoices of the company it was paid to, and books it there', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    await t.drainEvents()
+    const accountId = crypto.randomUUID()
+    await dubai.owner.call(ledgerApi.saveHouseAccount, {
+      params: { id: accountId },
+      body: { name: 'Marina Hotel', limitFils: null, termsDays: 30, blocked: false },
+    })
+    await dubai.owner.call(ledgerApi.addOpeningCharge, {
+      params: { id: accountId },
+      body: { number: 'OLD-1', date: addDays(today(), -10), amountFils: 4_000 },
+    })
+    const menu = await seedMenu(t, dubai)
+    const bill = await counterOrder(sharjah.owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    await sharjah.owner.call(paymentsApi.pay, {
+      params: { id: bill.checkId },
+      body: {
+        paymentId: crypto.randomUUID(),
+        method: 'house_account',
+        amountFils: bill.totalFils,
+        accountId,
+        detail: 'Marina Hotel',
+      },
+    })
+    await t.drainEvents()
+    const owed = async (entityId: string) =>
+      (await dubai.owner.call(ledgerApi.accountStatement, { params: { id: accountId }, query: { entityId } }))
+        .closingFils
+    const pay = (entityId: string, amountFils: number) =>
+      dubai.owner.call(ledgerApi.receiveFromAccount, {
+        params: { id: accountId },
+        body: { entityId, method: 'bank', amountFils, date: today() },
+      })
+
+    // The first company's invoice is older, but the money went to the second.
+    await pay(second, 1_000)
+    expect(await owed(dubai.companyId)).toBe(4_000)
+    expect(await owed(second)).toBe(bill.totalFils - 1_000)
+    await expect(pay(second, bill.totalFils)).rejects.toMatchObject({ code: 'more_than_open' })
+    const bankOf = async (entityId: string) =>
+      (await journalOf(dubai.owner, entityId)).split('\n').filter((l) => l.includes('Bank')).length
+    expect(await bankOf(second)).toBeGreaterThan(0)
+    expect(await bankOf(dubai.companyId)).toBe(0)
+  })
+
+  it('takes at a till only what is owed to the company of that branch', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    await t.drainEvents()
+    const accountId = crypto.randomUUID()
+    await dubai.owner.call(ledgerApi.saveHouseAccount, {
+      params: { id: accountId },
+      body: { name: 'Marina Hotel', limitFils: null, termsDays: 30, blocked: false },
+    })
+    // Owed to the first company only.
+    await dubai.owner.call(ledgerApi.addOpeningCharge, {
+      params: { id: accountId },
+      body: { number: 'OLD-1', date: today(), amountFils: 4_000 },
+    })
+    await t.drainEvents()
+    await expect(
+      sharjah.owner.call(paymentsApi.collectAccount, {
+        params: { id: accountId },
+        body: { paymentId: crypto.randomUUID(), method: 'card', amountFils: 1_000 },
+      }),
+    ).rejects.toMatchObject({ code: 'more_than_open' })
+  })
+
+  it('books the VAT payment of the second company in its own books', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    await t.drainEvents()
+    await dubai.owner.call(ledgerApi.recordVatPayment, {
+      body: {
+        periodTo: addDays(today(), -1),
+        entityId: second,
+        date: today(),
+        amountFils: 700,
+        claimedFils: 300,
+      },
+    })
+    const bankOf = async (entityId: string) =>
+      (await journalOf(dubai.owner, entityId)).split('\n').filter((l) => l.includes('Bank')).length
+    expect(await bankOf(second)).toBeGreaterThan(0)
+    expect(await bankOf(dubai.companyId)).toBe(0)
   })
 })

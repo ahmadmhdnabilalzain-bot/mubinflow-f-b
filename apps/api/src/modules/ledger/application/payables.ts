@@ -233,12 +233,21 @@ export async function settleCheque(
   const amount = cheque.amountFils
   const vatFils = await claimableVat(ctx, cheque.vatFils)
   const cleared = action === 'clear'
-  const lines: { accountId: string; fils: number }[] = []
+  const lines: { accountId: string; fils: number; entityId?: string | null }[] = []
   if (cheque.direction === 'received') {
     lines.push(
       { accountId: cleared ? ids.bank : ids.house_receivable, fils: amount },
       { accountId: ids.cheques_received, fils: -amount },
     )
+    // The cheque stays with the company it was made out to.
+    if (cheque.houseAccountId && cheque.paymentId) {
+      const receipt = await ctx.tx
+        .selectFrom('ledger.receipt')
+        .select('entityId')
+        .where('id', '=', cheque.paymentId)
+        .executeTakeFirst()
+      for (const line of lines) line.entityId = receipt?.entityId
+    }
   } else if (cheque.purpose === 'supplier') {
     lines.push(
       { accountId: ids.cheques_issued, fils: amount },
