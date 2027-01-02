@@ -569,6 +569,8 @@
   "notice.incident_reported": "حادث رقم {number}: {whatAr}",
   "notice.checks_missed": "فحوص سلامة فائتة: {count}",
   "notice.violation_overdue": "مخالفة تجاوزت مهلتها: {text}",
+  "serving.licensed_only": "تقديم المشروبات الكحولية في المناطق المحددة فقط",
+  "serving.licensed_only_hint": "حدّد المناطق التي يشملها الترخيص في صفحة الطاولات. الفاتورة بلا طاولة تُخدم على البار.",
   "trace.no_recipe": "لا وصفة له، فلا يمكن استبعاده",
   "trace.who_to_tell": "ضيوف يجب إبلاغهم",
   "trace.known_only": "المعروف فقط من لهم ملف ضيف. من أكل هنا دون ملف يُبلَّغ بطريقة أخرى.",

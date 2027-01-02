@@ -5,6 +5,7 @@ import { balance } from '../../guests/index.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
+import { bankDeposits, confirmDeposit } from '../application/bank-deposits.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import {
   addEvidence,
@@ -22,6 +23,7 @@ import {
   giftPageSettings,
   saveGiftPage,
 } from '../application/gift-online.ts'
+import { creditInvoice, giveOwed, owedRefunds } from '../application/owed-refunds.ts'
 import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
@@ -42,7 +44,7 @@ import {
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
-import { sellValue, valueSales } from '../application/value-sales.ts'
+import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(register: Implement): void {
   // Somebody practising touches no real money or value. Paying a bill stays open: a practice bill writes none down,
@@ -108,6 +110,11 @@ export function paymentsRoutes(register: Implement): void {
   }))
 
   implement(api.printValueSale, (ctx, { params, body }) => printValueReceipt(ctx, params.id, body.tillId))
+  implement(api.creditInvoice, (ctx, { params, body }) => creditInvoice(ctx, params.id, body))
+  implement(api.owedRefunds, (ctx) => owedRefunds(ctx))
+  implement(api.giveOwed, (ctx, { params, body }) => giveOwed(ctx, params.id, body))
+  implement(api.findValueSales, (ctx, { body }) => findValueSales(ctx, body.phone))
+  implement(api.showCode, (ctx, { params, body }) => showCode(ctx, params.id, body.phone))
   implement(api.giftPage, (ctx) => giftPageSettings(ctx))
   implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
   implement.public(giftPublicApi.page, (ctx, { params }) => giftPage(ctx, params.branchId))
@@ -154,6 +161,8 @@ export function paymentsRoutes(register: Implement): void {
     return ok
   })
   implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
+  implement(api.bankDeposits, (ctx, { query }) => bankDeposits(ctx, query.from, query.to))
+  implement(api.confirmDeposit, (ctx, { params, body }) => confirmDeposit(ctx, params.id, body))
   implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
   implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))

@@ -120,6 +120,8 @@ export const Subscription = z.object({
     phone: z.string().nullable(),
     email: z.string().nullable(),
     hours: z.string().nullable(),
+    urgentHours: z.int().nullable(),
+    normalHours: z.int().nullable(),
   }),
 })
 export type Subscription = z.infer<typeof Subscription>

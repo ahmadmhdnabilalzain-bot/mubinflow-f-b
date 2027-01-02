@@ -628,6 +628,8 @@ export const ServingSettings = z.object({
   dryDays: z.array(IsoDate).max(100).default([]),
   /** Where it may be served, as the licence says. */
   alcoholAreas: z.string().max(500).default(''),
+  /** Alcohol only at tables of areas marked as covered by the licence. */
+  alcoholLicensedAreasOnly: z.boolean().default(false),
   /** A special licence allows shisha outside 10:00 to midnight. */
   shishaSpecialHours: z.boolean().default(false),
   shishaFrom: Hhmm.nullable().default(null),

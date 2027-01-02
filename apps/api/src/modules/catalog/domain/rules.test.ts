@@ -93,7 +93,7 @@ describe('publishing checks', () => {
 
   it('warns when pork is mixed with other dishes in Dubai', () => {
     const pork = { ...item, id: 'p', containsPork: true }
-    expect(codes(menu([item, pork]))).toEqual(['warning:pork_not_apart'])
+    expect(codes(menu([item, pork]))).toEqual(['error:pork_not_apart'])
   })
 })
 

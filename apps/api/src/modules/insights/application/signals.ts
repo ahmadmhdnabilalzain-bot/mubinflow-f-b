@@ -1,7 +1,7 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
-import { getBranch } from '../../identity/index.ts'
+import { getBranch, listUsers } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { dirhams, rose } from '../domain/alerts.ts'
 import { alertRule, raise } from './alerts.ts'
@@ -258,4 +258,28 @@ export async function noteLowStock(ctx: Ctx, event: EventPayload<'stock.low'>) {
 /** The trading day it is now in this branch. */
 export async function tradingDay(ctx: Ctx, branchId: string): Promise<string> {
   return businessDay(ctx.now, (await getBranch(ctx, branchId)).closingHour)
+}
+
+/** The same guest on many bills of one person in a day: loyalty can be earned for a friend this way. */
+export async function watchGuestCluster(ctx: Ctx, invoice: EventPayload<'tax.invoice_issued'>) {
+  const { guestId, staffId, businessDay } = invoice
+  if (!guestId || !staffId || invoice.replacesInvoiceId) return
+  const rule = await alertRule(ctx, 'guest_cluster')
+  const { count } = await ctx.tx
+    .selectFrom('insights.sale')
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .where('branchId', '=', invoice.branchId)
+    .where('businessDay', '=', businessDay)
+    .where('doc', '=', 'invoice')
+    .where('replacesInvoiceId', 'is', null)
+    .where('staffId', '=', staffId)
+    .where('guestId', '=', guestId)
+    .executeTakeFirstOrThrow()
+  if (Number(count) < (rule.threshold ?? 4)) return
+  const person = (await listUsers(ctx)).find((u) => u.id === staffId)
+  await raise(ctx, rule, {
+    branchId: invoice.branchId,
+    once: `${invoice.branchId}:${businessDay}:${staffId}:${guestId}`,
+    params: { count: Number(count), name: person?.name ?? '' },
+  })
 }

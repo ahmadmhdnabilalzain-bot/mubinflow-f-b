@@ -30,6 +30,8 @@ export const INGREDIENT_CATEGORIES = [
   'shisha',
   'packaging',
   'cleaning',
+  'smallware',
+  'uniform',
   'other',
 ] as const
 export const IngredientCategory = z.enum(INGREDIENT_CATEGORIES)
@@ -80,6 +82,8 @@ export const IngredientInput = z.object({
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
   status: z.enum(['active', 'archived']).default('active'),
+  /** Kept in a store room of its own. */
+  containsPork: z.boolean().default(false),
   packs: z
     .array(z.object({ id: Id.optional(), name: Name, qty: PositiveQty }))
     .max(12)
@@ -104,6 +108,7 @@ export const Ingredient = z.object({
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
   status: z.enum(['active', 'archived']),
+  containsPork: z.boolean(),
   packs: z.array(Pack),
 })
 export type Ingredient = z.infer<typeof Ingredient>
@@ -238,9 +243,12 @@ export const IngredientDetail = z.object({
 })
 export type IngredientDetail = z.infer<typeof IngredientDetail>
 
-export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
+/** What a store room is set aside for. */
+export const Keeps = z.enum(['any', 'pork', 'alcohol'])
+export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), keeps: Keeps })
 export type Place = z.infer<typeof Place>
-export const PlaceInput = z.object({ name: Name, nameAr: OptionalText })
+/** Left out, what the room is for stays as it was. */
+export const PlaceInput = z.object({ name: Name, nameAr: OptionalText, keeps: Keeps.optional() })
 
 export const LevelInput = z.object({
   reorderQty: Qty.nullable(),
@@ -419,6 +427,7 @@ export const WASTE_REASONS = [
   'expired',
   'spoiled',
   'dropped',
+  'broken',
   'kitchen_mistake',
   'returned_by_guest',
   'recalled',

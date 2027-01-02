@@ -1,4 +1,4 @@
-import { catalogApi, orderingApi, stockApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, orderingApi, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
@@ -178,3 +178,23 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByRole('button', { name: /Latte|لاتيه/ })).toHaveCount(0)
   })
 }
+
+test('the kitchen ticket and the bill a guest sees carry both languages', async ({ page }) => {
+  await kitchen(page)
+  await page.goto('/pos/kitchen')
+  const ticket = page.getByRole('article', { name: /T1/ })
+  await expect(ticket.getByText('Latte', { exact: true })).toBeVisible()
+  await expect(ticket.getByText('لاتيه')).toBeVisible()
+
+  const branch = (await api(page.request, identityApi.me)).branches[0]?.id ?? ''
+  const { orders } = await api(page.request, orderingApi.board, { branchId: branch })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: branch,
+  })
+  const checkId = order.checks[0]?.id ?? ''
+  await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId: branch })
+  await page.goto(`/print/bill/${checkId}`)
+  await expect(page.getByText(/فاتورة مبدئية/)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Latte' })).toContainText('لاتيه')
+})

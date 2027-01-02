@@ -525,6 +525,8 @@
   "notice.incident_reported": "Incident {number}: {what}",
   "notice.checks_missed": "Safety checks missed: {count}",
   "notice.violation_overdue": "Violation past its deadline: {text}",
+  "serving.licensed_only": "Serve alcohol only in the marked areas",
+  "serving.licensed_only_hint": "Mark the areas your licence covers on the Tables page. A bill with no table is served at the bar.",
   "trace.no_recipe": "No recipe, so it cannot be ruled out",
   "trace.who_to_tell": "Guests to tell",
   "trace.known_only": "Only guests with a profile are known. Others who ate here have to hear of it another way.",

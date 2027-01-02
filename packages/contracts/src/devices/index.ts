@@ -183,8 +183,22 @@ export const LabelInput = z.object({
 export type LabelInput = z.infer<typeof LabelInput>
 
 /** What a scanned barcode means. grams: read from a scale label. */
-export const Scanned = z.object({ menuItemId: Id, grams: z.int().nullable() })
+export const Scanned = z.object({
+  menuItemId: Id,
+  grams: z.int().nullable(),
+  /** Read from a scale label that carries the price rather than the weight. */
+  priceFils: Fils.nullable(),
+})
 export type Scanned = z.infer<typeof Scanned>
+
+/**
+ * How the labels of the venue's scale are read. Scales differ, so nothing is guessed: a label carries the weight
+ * unless its first two digits are listed here. 21 is the weight label MubinFlow prints itself.
+ */
+export const ScaleLabels = z.object({
+  pricePrefixes: z.array(z.string().regex(/^2[02-9]$/, 'prefix')).max(9),
+})
+export type ScaleLabels = z.infer<typeof ScaleLabels>
 
 export const DisplayLine = z.object({
   name: z.string().max(200),
@@ -423,6 +437,23 @@ export const devicesApi = {
     scope: 'branch',
     body: z.object({ tillId: Id.nullish() }),
     response: PrintResult,
+  }),
+  scaleLabels: endpoint({
+    method: 'GET',
+    path: '/devices/scale-labels',
+    summary: 'Which scale labels carry a price',
+    access: 'devices.manage',
+    scope: 'branch',
+    response: ScaleLabels,
+  }),
+  saveScaleLabels: endpoint({
+    method: 'PUT',
+    path: '/devices/scale-labels',
+    summary: 'Say which scale labels carry a price',
+    access: 'devices.manage',
+    scope: 'branch',
+    body: ScaleLabels,
+    response: ScaleLabels,
   }),
   scanned: endpoint({
     method: 'GET',

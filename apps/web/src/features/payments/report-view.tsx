@@ -1,4 +1,4 @@
-import type { MoneyReport } from '@mubinflow/contracts'
+import type { DayReport, MoneyReport } from '@mubinflow/contracts'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
@@ -21,8 +21,27 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
+/** What stops a day's drawers from being the whole story: one not yet closed, or cash counted with another day. */
+function DayWarnings({ report }: { report: DayReport }) {
+  const t = useT('payments')
+  const format = useFormat()
+  if (report.openDrawers.length === 0 && report.cashInOtherDaysFils === 0) return null
+  return (
+    <div role="status" className="grid gap-1 rounded-card bg-warn-soft p-3 text-warn">
+      {report.openDrawers.map((d) => (
+        <p key={d.drawer}>
+          {t('report.still_open', { drawer: d.drawer, name: d.userName, date: format.date(d.businessDay) })}
+        </p>
+      ))}
+      {report.cashInOtherDaysFils !== 0 && (
+        <p>{t('report.other_days', { amount: format.money(report.cashInOtherDaysFils) })}</p>
+      )}
+    </div>
+  )
+}
+
 /** X report, Z report or a whole trading day: what was taken, given back, and what the drawer should hold. */
-export function ReportView({ report }: { report: MoneyReport }) {
+export function ReportView({ report }: { report: MoneyReport | DayReport }) {
   const t = useT('payments')
   const format = useFormat()
   const { cash } = report
@@ -36,6 +55,7 @@ export function ReportView({ report }: { report: MoneyReport }) {
     ))
   return (
     <div className="grid gap-5">
+      {'openDrawers' in report && <DayWarnings report={report} />}
       <Part title={t('report.taken')}>
         {lines(report.taken)}
         {report.taken.length === 0 && <div className="text-ink-soft">{t('report.nothing')}</div>}

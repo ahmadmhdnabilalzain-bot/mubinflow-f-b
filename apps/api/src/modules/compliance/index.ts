@@ -6,7 +6,12 @@ import { noteGuest, noteSentLines, receiveGoods, settleArrivals } from './applic
 import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
-export { addIdCheck, addIdCheck as recordIdCheck, mayServe } from './application/serving.ts'
+export {
+  addIdCheck,
+  addIdCheck as recordIdCheck,
+  alcoholOnlyInLicensedArea,
+  mayServe,
+} from './application/serving.ts'
 export { setUpCompliance, storedAnswers } from './application/setup.ts'
 export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'
 export { blockedStock } from './application/trace.ts'

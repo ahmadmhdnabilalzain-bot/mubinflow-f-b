@@ -1194,6 +1194,7 @@ export interface FloorArea {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  licensed: Generated<boolean>
 }
 
 export interface FloorDiningTable {
@@ -1674,6 +1675,7 @@ export interface IdentityAppUser {
   rowVersion: Generated<number>
   rowNode: string | null
   sessionEpoch: Generated<number>
+  reportDays: number | null
 }
 
 export interface IdentityApproval {
@@ -1686,6 +1688,25 @@ export interface IdentityApproval {
   tokenHash: string
   expiresAt: string
   usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityApprovalRequest {
+  id: string
+  companyId: string
+  branchId: string | null
+  permission: string
+  what: string | null
+  requestedBy: string
+  requestedName: string
+  askedAt: string
+  expiresAt: string
+  state: Generated<'waiting' | 'approved' | 'refused' | 'used'>
+  decidedBy: string | null
+  decidedName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2211,6 +2232,7 @@ export interface InsightsSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  guestId: string | null
 }
 
 export interface InsightsSaleLine {
@@ -3109,6 +3131,9 @@ export interface OperatorBusiness {
   supportPhone: string | null
   supportEmail: string | null
   supportHours: string | null
+  uptimeTargetPercent: string | null
+  supportUrgentHours: number | null
+  supportNormalHours: number | null
 }
 
 export interface OperatorCharge {
@@ -3133,6 +3158,8 @@ export interface OperatorCharge {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  resellerId: string | null
+  resellerShareFils: Generated<number>
 }
 
 export interface OperatorClosure {
@@ -3237,6 +3264,24 @@ export interface OperatorReseller {
   sellerCompanyId: string | null
   sellerBranchId: string | null
   disabledAt: string | null
+  createdAt: Generated<string>
+  supportUrgentHours: number | null
+  supportNormalHours: number | null
+  sharePercent: number | null
+}
+
+export interface OperatorResellerCharge {
+  id: string
+  resellerId: string
+  issuedOn: string
+  dueOn: string
+  netFils: number
+  totalFils: number
+  invoiceId: string
+  invoiceNumber: string
+  paidOn: string | null
+  paidMethod: string | null
+  paidReference: string | null
   createdAt: Generated<string>
 }
 
@@ -3843,6 +3888,21 @@ export interface PaymentsChargeback {
   rowNode: string | null
 }
 
+export interface PaymentsDepositSlip {
+  id: string
+  companyId: string
+  movementId: string
+  reference: string
+  slipFileId: string | null
+  confirmedBy: string
+  confirmedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  bankedFils: number | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -3898,6 +3958,26 @@ export interface PaymentsGiftPage {
   companyId: string
   branchId: string
   online: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsOwedRefund {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  paymentIds: string[]
+  invoiceId: string
+  invoiceNumber: string
+  creditNoteId: string
+  creditNoteNumber: string
+  customer: string | null
+  reason: string
+  amountFils: number
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4072,6 +4152,17 @@ export interface PaymentsTestSession {
   language: Generated<string>
   successUrl: string
   cancelUrl: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsValueBuyer {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5661,6 +5752,11 @@ export interface SegmentsPackage {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  excludedItemIds: Generated<string[]>
+  limitPerBillFils: number | null
+  fromTime: string | null
+  toTime: string | null
+  childFils: number | null
 }
 
 export interface SegmentsPopup {
@@ -5753,6 +5849,7 @@ export interface SegmentsRoomPosting {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allowanceDay: string | null
 }
 
 export interface SegmentsSpot {
@@ -5790,6 +5887,7 @@ export interface SegmentsSpotBooking {
   rowVersion: Generated<number>
   rowNode: string | null
   returnedFils: Generated<number>
+  menuItemId: string | null
 }
 
 export interface SegmentsSupplyItem {
@@ -6009,6 +6107,7 @@ export interface StockIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   mergedInto: string | null
+  containsPork: Generated<boolean>
 }
 
 export interface StockLevel {
@@ -6090,6 +6189,7 @@ export interface StockPlace {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  keeps: Generated<'any' | 'pork' | 'alcohol'>
 }
 
 export interface StockPrice {
@@ -6651,6 +6751,7 @@ export interface DB {
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
+  'identity.approvalRequest': IdentityApprovalRequest
   'identity.branch': IdentityBranch
   'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
@@ -6745,6 +6846,7 @@ export interface DB {
   'operator.plan': OperatorPlan
   'operator.reminder': OperatorReminder
   'operator.reseller': OperatorReseller
+  'operator.resellerCharge': OperatorResellerCharge
   'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
@@ -6777,10 +6879,12 @@ export interface DB {
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositSlip': PaymentsDepositSlip
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder
   'payments.giftPage': PaymentsGiftPage
+  'payments.owedRefund': PaymentsOwedRefund
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
@@ -6790,6 +6894,7 @@ export interface DB {
   'payments.settlementItem': PaymentsSettlementItem
   'payments.shift': PaymentsShift
   'payments.testSession': PaymentsTestSession
+  'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment

@@ -43,7 +43,7 @@ export async function me(ctx: StaffCtx) {
   const row = await ctx.tx
     .selectFrom('operator.staff as s')
     .leftJoin('operator.reseller as r', 'r.id', 's.resellerId')
-    .select(['s.id', 's.name', 's.email', 's.role', 'r.name as resellerName'])
+    .select(['s.id', 's.name', 's.email', 's.role', 'r.name as resellerName', 's.resellerId'])
     .where('s.id', '=', ctx.staff.id)
     .executeTakeFirstOrThrow()
   return { ...row, role: row.role as OperatorRole }
