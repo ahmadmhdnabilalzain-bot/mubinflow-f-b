@@ -125,6 +125,24 @@ describe('a guest orders from the table', () => {
     expect((await state(elsewhere)).order).toBeNull()
   })
 
+  it('is never offered an item whose price staff type in, such as an entry fee', async () => {
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('catalog.item')
+        .set({ soldBy: 'open', priceFils: 0 })
+        .where('id', '=', menu.items.latte)
+        .execute(),
+    )
+    const guest = await phone()
+
+    const offered = await guest.call(api.menu)
+    expect(offered.items.map((i) => i.id)).not.toContain(menu.items.latte)
+    expect(offered.sections.flatMap((s) => s.itemIds)).not.toContain(menu.items.latte)
+    // Sold by weight stays on the menu, to be agreed with a person.
+    expect(offered.items.find((i) => i.id === menu.items.steak)?.askStaff).toBe('by_weight')
+    await expect(send(guest, [latte()])).rejects.toMatchObject({ code: 'not_sold_here' })
+  })
+
   it('never tells a guest what is not theirs to know', async () => {
     const waiter = await t.person(company, 'waiter', { name: 'Sara Waiter' })
     await waiter.call(orderingApi.openOrder, {
