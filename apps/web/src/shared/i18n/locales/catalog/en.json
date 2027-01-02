@@ -695,5 +695,9 @@
   "errors.has_photo": "This dish has a photo of its own.",
   "errors.made_pictures_off": "Pictures made by a computer are switched off.",
   "errors.no_image_maker": "No service that makes pictures is connected.",
-  "errors.picture_changed": "Another picture is waiting now. Look at it first."
+  "errors.picture_changed": "Another picture is waiting now. Look at it first.",
+  "check.pork_stand_alone": "In Dubai a stand-alone restaurant or café cannot sell pork.",
+  "check.pork_no_permit": "In Dubai pork needs the Dubai Municipality permit. Answer that you serve pork and enter the permit under Licences and permits.",
+  "errors.publish_pork_stand_alone": "In Dubai a stand-alone restaurant or café cannot sell pork.",
+  "errors.publish_pork_no_permit": "In Dubai pork needs the Dubai Municipality permit. Answer that you serve pork and enter the permit under Licences and permits."
 }

@@ -17,6 +17,8 @@ export {
   addIdCheck as recordIdCheck,
   alcoholOnlyInLicensedArea,
   mayServe,
+  porkStatusHere,
+  porkStatusOf,
 } from './application/serving.ts'
 export { setUpCompliance, storedAnswers } from './application/setup.ts'
 export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'

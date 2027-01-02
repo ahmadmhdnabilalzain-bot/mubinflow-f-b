@@ -883,5 +883,7 @@
   "errors.code_unknown": "No offer has this code",
   "more.code": "Coupon code",
   "more.code_apply": "Use this code",
-  "errors.offer_not_better": "Your order already has a better offer. Keep the code for next time."
+  "errors.offer_not_better": "Your order already has a better offer. Keep the code for next time.",
+  "errors.pork_stand_alone": "In Dubai a stand-alone restaurant or café cannot sell pork.",
+  "errors.pork_no_permit": "In Dubai pork needs the Dubai Municipality permit. Answer that you serve pork and enter the permit under Licences and permits."
 }

@@ -1,6 +1,7 @@
-import type { CheckProblem } from '@mubinflow/contracts'
+import type { Branch, CheckProblem } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { porkStatusOf, storedAnswers } from '../../compliance/index.ts'
 import { checkMenu, type ItemFacts, type MenuFacts } from '../domain/checks.ts'
 import { openBranches, today } from './shared.ts'
 
@@ -31,7 +32,13 @@ async function menuFacts(
   const placed = await placedQuery.execute()
   const ids = [...new Set(placed.map((p) => p.itemId))]
   const items = await itemFacts(ctx, ids)
-  const branches = await openBranches(ctx)
+  const branches = await Promise.all(
+    (await openBranches(ctx)).map(async (b) => ({
+      ...b,
+      porkStatus: await porkStatusOf(ctx, b as Branch),
+      tourismLicensed: (await storedAnswers(ctx, b.id))?.answers.tourism_licence,
+    })),
+  )
   return menus.map((menu) => ({
     id: menu.id,
     name: menu.name,

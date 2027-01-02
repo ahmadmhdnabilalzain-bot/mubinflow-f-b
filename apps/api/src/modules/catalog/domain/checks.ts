@@ -1,11 +1,14 @@
 import type { Allergen, CheckProblem, Diet, Emirate } from '@mubinflow/contracts'
-import { type MenuRequirement, menuRules, startsLater } from '@mubinflow/uae-rules'
+import { type MenuRequirement, menuRules, type PorkStatus, startsLater } from '@mubinflow/uae-rules'
 
 export interface BranchFacts {
   id: string
   emirate: Emirate
   insideHotel: boolean
   alcoholLicensed: boolean
+  /** From the food safety record. Left out: pork is allowed, and a hotel is taken to be tourism licensed. */
+  porkStatus?: PorkStatus | undefined
+  tourismLicensed?: boolean | undefined
 }
 
 export interface Named {
@@ -97,6 +100,10 @@ export function checkItem(item: ItemFacts, branches: readonly BranchFacts[], day
     add('allergens_not_checked', severity('allergens_marked'))
   }
   if (claimsTooMuch(item)) add('diet_contradicts_allergens')
+  if (item.containsPork) {
+    if (sold.some((b) => b.porkStatus === 'stand_alone')) add('pork_stand_alone')
+    else if (sold.some((b) => b.porkStatus === 'no_permit')) add('pork_no_permit')
+  }
   if (item.calories === null) {
     if (rules.has('calories')) add('missing_calories', severity('calories'))
     else {

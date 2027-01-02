@@ -22,6 +22,7 @@ import {
   returnPortions,
   takePortions,
 } from '../../catalog/index.ts'
+import { porkStatusHere } from '../../compliance/index.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { bringAllergensUpToDate } from './allergens.ts'
@@ -121,6 +122,10 @@ export async function priceLines(
       return line ? withWishes(r, line, avoids) : r
     })
     resolved = await resolveLines(ctx, { ...who, lines: requests })
+  }
+  if (resolved.some((l) => [l, ...l.parts].some((d) => d.item.containsPork))) {
+    const pork = await porkStatusHere(ctx)
+    if (pork !== 'allowed') throw invalid(`pork_${pork}`, 'Pork may not be sold here')
   }
   const known = knownAllergies(order, [
     ...(guest?.allergies.map((a) => a.allergen) ?? []),

@@ -1,5 +1,6 @@
 import type { BodyOf, complianceApi } from '@mubinflow/contracts'
 import {
+  type Branch,
   type Channel,
   type IdCheck,
   type MayServe,
@@ -8,7 +9,7 @@ import {
   ServingSettings,
 } from '@mubinflow/contracts'
 import { businessDay, isOn, localDate } from '@mubinflow/core'
-import { SERVING } from '@mubinflow/uae-rules'
+import { type PorkStatus, porkStatus, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { currentBranch } from './shared.ts'
 
@@ -125,3 +126,19 @@ export async function addIdCheck(ctx: Ctx, body: BodyOf<typeof complianceApi.add
   await ctx.live('compliance')
   return { ok: true as const }
 }
+
+/** Whether this branch may sell pork, by the rule and the permit on file. */
+export async function porkStatusOf(ctx: Ctx, branch: Branch): Promise<PorkStatus> {
+  const record = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select('r.expiresOn')
+    .where('i.branchId', '=', branch.id)
+    .where('i.ruleKey', '=', 'pork_permit_dxb')
+    .orderBy('r.recordedAt', 'desc')
+    .orderBy('r.id', 'desc')
+    .executeTakeFirst()
+  return porkStatus(branch, !!record && (!record.expiresOn || record.expiresOn >= localDate(ctx.now)))
+}
+
+export const porkStatusHere = async (ctx: Ctx) => porkStatusOf(ctx, await currentBranch(ctx))
