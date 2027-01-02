@@ -664,5 +664,6 @@
   "memo.vat_payment": "VAT of the return to {date}",
   "source.vat_payment": "VAT paid or refunded",
   "errors.vat_paid_already": "The payment of this return is already recorded.",
-  "accounts.paid_to": "Paid to"
+  "accounts.paid_to": "Paid to",
+  "audit.cost_paid": "paid a cost from the bank"
 }
