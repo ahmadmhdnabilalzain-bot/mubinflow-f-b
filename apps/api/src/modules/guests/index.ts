@@ -11,6 +11,7 @@ import { guestsRoutes } from './http/routes.ts'
 /** The only file other modules may import from guests. */
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
 export { type GuestContact, guestContact } from './application/contact.ts'
+export { addFeedback } from './application/feedback.ts'
 export { guestForOrder } from './application/for-order.ts'
 export {
   cancelRedemption,

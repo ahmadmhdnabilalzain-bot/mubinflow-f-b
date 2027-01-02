@@ -3,7 +3,7 @@ import type { Implement } from '../../../platform/http.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
-import { receiptByLink, sendReceiptByLink } from '../application/guest/receipt.ts'
+import { rateReceipt, receiptByLink, sendReceiptByLink } from '../application/guest/receipt.ts'
 import { kioskStart, scan } from '../application/guest/scan.ts'
 import { sendGuestOrder } from '../application/guest/send.ts'
 import { pauseShop, saveShop, shopInfo, shopStart, shopState } from '../application/guest/shop.ts'
@@ -13,6 +13,7 @@ import {
   desk,
   enterTableCode,
   getGuestSettings,
+  rateVisit,
   saveGuestSettings,
 } from '../application/guest/staff.ts'
 import { guestState } from '../application/guest/state.ts'
@@ -22,6 +23,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.shopInfo, (ctx, { params }) => shopInfo(ctx, params.branchId))
   implement.public(api.shopStart, (ctx, { params }) => shopStart(ctx, params.branchId))
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
+  implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
+  implement(api.rate, (ctx, { body }) => rateVisit(ctx, body))
   implement.public(api.sendReceipt, (ctx, { params, body }) => sendReceiptByLink(ctx, params.token, body))
   implement(api.kioskStart, (ctx, _input, http) => kioskStart(ctx, http))
 

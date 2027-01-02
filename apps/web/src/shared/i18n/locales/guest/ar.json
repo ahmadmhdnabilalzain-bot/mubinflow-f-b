@@ -224,5 +224,16 @@
   "receipt.send": "أرسلوه إلى هاتفي",
   "receipt.sent": "تم الإرسال. سيصلكم بعد لحظات.",
   "error.messages_unavailable": "لا يمكننا إرسال الرسائل. يرجى سؤال فريقنا.",
-  "error.receipt_too_often": "أُرسل هذا الإيصال عدة مرات. يرجى سؤال فريقنا."
+  "error.receipt_too_often": "أُرسل هذا الإيصال عدة مرات. يرجى سؤال فريقنا.",
+  "rate.title": "كيف كانت زيارتكم؟",
+  "rate.stars_one": "نجمة واحدة",
+  "rate.stars_two": "نجمتان",
+  "rate.stars_few": "{count} نجوم",
+  "rate.stars_many": "{count} نجمة",
+  "rate.stars_other": "{count} نجمة",
+  "rate.comment": "كلمة لنا؟ (اختياري)",
+  "rate.send": "إرسال",
+  "rate.thanks": "شكراً لكم. يمكن للمدير رؤية رأيكم الآن.",
+  "error.already_rated": "لقد أخبرتمونا من قبل. شكراً لكم.",
+  "error.not_rated_yet": "أخبرونا بعد الدفع."
 }

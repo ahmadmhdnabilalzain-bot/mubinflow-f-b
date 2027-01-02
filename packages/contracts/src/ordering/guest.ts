@@ -241,6 +241,8 @@ export const GuestState = z.object({
   payBy: IsoDateTime.nullable(),
   /** The order was not paid in time and was not made. */
   notPaid: z.boolean(),
+  /** The visit is paid for and has not been rated: ask how it was. */
+  canRate: z.boolean(),
   /** Invoices paid from this phone or at this table during this visit. */
   receipts: z.array(z.object({ number: z.string(), token: z.string(), totalFils: z.int() })),
 })
@@ -332,8 +334,16 @@ export const GuestReceipt = ReceiptDocument.extend({
   brand: GuestBrand,
   /** Whether it can be sent to a phone: the venue has WhatsApp or text messages connected. */
   canSend: z.boolean(),
+  canRate: z.boolean(),
 })
 export type GuestReceipt = z.infer<typeof GuestReceipt>
+
+/** A short question after the visit: stars, and a word if they like. */
+export const GuestRating = z.object({
+  rating: z.int().min(1).max(5),
+  comment: z.string().trim().max(500).optional(),
+})
+export type GuestRating = z.input<typeof GuestRating>
 
 const guest = { access: 'guest', scope: 'branch' } as const
 const setup = { access: 'ordering.setup', scope: 'branch' } as const
@@ -470,6 +480,25 @@ export const guestOrderingApi = {
     secret: true,
     params: z.object({ token: z.string().min(20).max(200) }),
     body: z.object({ phone: z.string().trim().min(6).max(30), language: Language }),
+    response: Ok,
+  }),
+  rate: endpoint({
+    method: 'POST',
+    path: '/guest/rating',
+    summary: 'Say how the visit was',
+    ...guest,
+    limit: { max: 10, minutes: 10 },
+    body: GuestRating,
+    response: Ok,
+  }),
+  rateReceipt: endpoint({
+    method: 'POST',
+    path: '/guest/receipt/:token/rating',
+    summary: 'Say how the visit was, from the receipt',
+    access: 'public',
+    limit: { max: 30, minutes: 10 },
+    params: z.object({ token: z.string().min(20).max(200) }),
+    body: GuestRating,
     response: Ok,
   }),
   phoneCode: endpoint({

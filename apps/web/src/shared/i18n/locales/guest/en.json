@@ -224,5 +224,16 @@
   "receipt.send": "Send it to my phone",
   "receipt.sent": "Sent. It arrives in a moment.",
   "error.messages_unavailable": "We cannot send messages. Please ask our staff.",
-  "error.receipt_too_often": "This receipt was sent several times. Please ask our staff."
+  "error.receipt_too_often": "This receipt was sent several times. Please ask our staff.",
+  "rate.title": "How was your visit?",
+  "rate.stars_one": "{count} star",
+  "rate.stars_two": "{count} stars",
+  "rate.stars_few": "{count} stars",
+  "rate.stars_many": "{count} stars",
+  "rate.stars_other": "{count} stars",
+  "rate.comment": "A word for us? (optional)",
+  "rate.send": "Send",
+  "rate.thanks": "Thank you. The manager can see it now.",
+  "error.already_rated": "You told us already. Thank you.",
+  "error.not_rated_yet": "Tell us once you have paid."
 }

@@ -7,6 +7,7 @@ import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
+import { notRatedYet } from './rating.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
 import {
@@ -164,6 +165,8 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     order: mayShow && !notPaid ? await orderFor(ctx, orderId, visit) : null,
     payBy,
     notPaid,
+    // Asked once the bill is paid, which is when the visit is over.
+    canRate: money?.status === 'closed' && visit !== undefined && (await notRatedYet(ctx, visit.id)),
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

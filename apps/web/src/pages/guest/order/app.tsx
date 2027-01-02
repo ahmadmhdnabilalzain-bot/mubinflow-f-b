@@ -9,6 +9,7 @@ import { Cart } from './checkout.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
+import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
@@ -285,6 +286,7 @@ function Visit({
           {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
         </div>
       )}
+      {!kiosk && state.canRate && <Rate onSend={(answer) => api.rate(answer).then(refresh)} />}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
 
       {!kiosk && (

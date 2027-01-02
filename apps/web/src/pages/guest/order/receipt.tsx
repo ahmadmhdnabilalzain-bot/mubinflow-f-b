@@ -2,6 +2,7 @@ import type { GuestReceipt } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
+import { Rate } from './rate.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
 
@@ -60,6 +61,7 @@ export function Receipt({ token }: { token: string }) {
         {receipt.kind !== 'receipt' && row(x.t('bill.vat_of_it'), totals.vatFils)}
         {receipt.payments.map((p, i) => row(`${x.t('bill.paid')} ${i + 1}`, p.amountFils + p.tipFils))}
       </dl>
+      {receipt.canRate && <Rate onSend={(answer) => api.rateReceipt(token, answer)} />}
       {receipt.canSend && <Send token={token} />}
       <div className="print:hidden">
         <Button look="secondary" wide onClick={() => print()}>

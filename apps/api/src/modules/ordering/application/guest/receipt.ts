@@ -10,6 +10,7 @@ import { listBrands } from '../../../identity/index.ts'
 import { receiptDocument } from '../../../tax/index.ts'
 import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
 import { guestReceiptSender } from '../../infrastructure/receipts.ts'
+import { type Answer, notRatedYet, recordRating } from './rating.ts'
 
 // The link stays under a hundred characters, which is what an address segment may have.
 const pack = (id: string) => Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url')
@@ -56,6 +57,7 @@ export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestRecei
       ...(await receiptDocument(inside, invoiceId)),
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
       canSend: (await guestReceiptSender(inside)) !== null,
+      canRate: await notRatedYet(inside, invoiceId),
     }
   })
 }
@@ -107,5 +109,22 @@ export function sendReceiptByLink(
       key: `${invoiceId}:${phoneHash}:${Math.floor(inside.now.getTime() / 600_000)}`,
     })
     return { ok: true as const }
+  })
+}
+
+export function rateReceipt(ctx: PublicCtx, token: string, answer: Answer): Promise<{ ok: true }> {
+  return withReceipt(ctx, token, async (inside, invoiceId) => {
+    // Who it was, where the order knows: a poor answer is easier to put right with a name.
+    const order = await inside.tx
+      .selectFrom('ordering.guestCheck as c')
+      .innerJoin('ordering.guestOrder as o', 'o.id', 'c.orderId')
+      .select('o.guestId')
+      .where('c.invoiceId', '=', invoiceId)
+      .executeTakeFirst()
+    return recordRating(inside, invoiceId, answer, {
+      guestId: order?.guestId ?? null,
+      invoiceId,
+      source: 'receipt',
+    })
   })
 }

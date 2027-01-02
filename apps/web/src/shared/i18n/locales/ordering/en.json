@@ -515,5 +515,7 @@
   "guests.pay_first_hint": "Held for {count} minutes. An unpaid order is dropped and never reaches the kitchen. Staff do not need to accept it.",
   "guests.kiosk_pay_first": "Kiosk: paid at the counter before the kitchen starts",
   "errors.messages_unavailable": "No messages can be sent from this branch.",
-  "errors.receipt_too_often": "This receipt was sent several times already."
+  "errors.receipt_too_often": "This receipt was sent several times already.",
+  "errors.already_rated": "This visit was rated already.",
+  "errors.not_rated_yet": "A visit is rated once it is paid."
 }

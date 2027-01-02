@@ -61,6 +61,9 @@ export const api = {
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  rate: (body: In<'rate'>) => post<Out<'rate'>>('/guest/rating', body),
+  rateReceipt: (token: string, body: In<'rateReceipt'>) =>
+    post<Out<'rateReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/rating`, body),
   sendReceipt: (token: string, body: In<'sendReceipt'>) =>
     post<Out<'sendReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/send`, body),
   phoneCode: (body: In<'phoneCode'>) => post<Out<'phoneCode'>>('/guest/phone-code', body),

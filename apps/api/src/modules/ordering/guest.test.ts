@@ -474,6 +474,20 @@ describe('the receipt on the phone', () => {
   }
   const sendTo = (token: string, number: string) =>
     t.anonymous().call(api.sendReceipt, { params: { token }, body: { phone: number, language: 'en' } })
+  it('asks once how it was, and a poor answer tells the manager at once', async () => {
+    const token = await paidReceipt()
+    const answer = (rating: number) =>
+      t.anonymous().call(api.rateReceipt, { params: { token }, body: { rating, comment: 'Cold food' } })
+    expect((await t.anonymous().call(api.receipt, { params: { token } })).canRate).toBe(true)
+    await answer(2)
+    expect((await t.anonymous().call(api.receipt, { params: { token } })).canRate).toBe(false)
+    await expect(answer(5)).rejects.toMatchObject({ code: 'already_rated' })
+    const feedback = await company.owner.call(guestsApi.feedback, { query: { show: 'open' } })
+    expect(feedback.items).toMatchObject([{ rating: 2, comment: 'Cold food', source: 'receipt' }])
+    const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.map((n) => n.kind)).toContain('guests.bad_feedback')
+  })
+
   it('refuses land lines and stops after a few sends', async () => {
     const token = await paidReceipt()
     await expect(sendTo(token, '04 333 4444')).rejects.toMatchObject({ code: 'mobile_needed' })
@@ -482,6 +496,26 @@ describe('the receipt on the phone', () => {
     await sendTo(token, '0505111003')
     await expect(sendTo(token, '0505111004')).rejects.toMatchObject({ code: 'receipt_too_often' })
     await expect(sendTo(`${token}x`, '0505111005')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('the question on the phone', () => {
+  it('comes once the bill is paid, not before, and only once', async () => {
+    const guest = await phone()
+    await send(guest)
+    expect((await state(guest)).canRate).toBe(false)
+    await expect(guest.call(api.rate, { body: { rating: 5 } })).rejects.toMatchObject({
+      code: 'not_rated_yet',
+    })
+    await payAll('T1')
+    expect((await state(guest)).canRate).toBe(true)
+    await guest.call(api.rate, { body: { rating: 5 } })
+    expect((await state(guest)).canRate).toBe(false)
+    await expect(guest.call(api.rate, { body: { rating: 1 } })).rejects.toMatchObject({
+      code: 'already_rated',
+    })
+    const feedback = await company.owner.call(guestsApi.feedback, { query: { show: 'all' } })
+    expect(feedback.items).toMatchObject([{ rating: 5, source: 'table_order' }])
   })
 })
 
