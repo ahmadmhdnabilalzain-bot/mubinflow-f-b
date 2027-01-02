@@ -287,6 +287,7 @@ export async function loyaltyFor(ctx: Ctx, guestId: string): Promise<LoyaltyStat
   return {
     cashbackFils,
     points: have(POINTS),
+    pointsOn: settings.pointsPerAed > 0,
     pointsValueFils: usable.get(POINTS)?.valueFils ?? 0,
     tier: tier && { name: tier.name, nameAr: tier.nameAr ?? null },
     stamps: rewards

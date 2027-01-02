@@ -204,6 +204,7 @@
   "unsent.by_few": "{name}: {count} items not sent, {time}",
   "unsent.by_many": "{name}: {count} items not sent, {time}",
   "unsent.by_other": "{name}: {count} items not sent, {time}",
+  "audit.guest_attached": "Guest put on an order",
   "bill.title": "Bill",
   "bill.one_check": "Bill",
   "bill.check": "Bill {number}",
@@ -846,5 +847,11 @@
   "takeOver.carry_on": "Carry on selling",
   "takeOver.none": "No other till or tablet",
   "takeOver.none_body": "Tills and tablets appear here once they are connected to this branch.",
-  "audit.baskets_taken_over": "Took over the unsent items of a broken device"
+  "audit.baskets_taken_over": "Took over the unsent items of a broken device",
+  "errors.serve_outside_area": "{names}: the licence does not cover table {tables}",
+  "errors.offer_discount": "This comes from an offer. Give your own discount on the dish to replace it",
+  "errors.code_unknown": "No offer has this code",
+  "more.code": "Coupon code",
+  "more.code_apply": "Use this code",
+  "errors.offer_not_better": "Your order already has a better offer. Keep the code for next time."
 }

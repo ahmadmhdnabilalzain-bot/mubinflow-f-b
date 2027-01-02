@@ -203,7 +203,7 @@ test('a company that requires two-step sign-in leads a manager through setting i
     await expect(manager.getByText('Your company requires two-step sign-in.')).toBeVisible()
   }
   await expectGoodPage(manager)
-  await manager.getByRole('button', { name: 'Turn on' }).click()
+  await manager.getByRole('button', { name: 'Turn on', exact: true }).click()
   const secret = (await manager.locator('code').innerText()).trim()
   await manager.getByLabel('Code from your phone').fill(totpCode(secret, new Date()))
   await manager.getByRole('button', { name: 'Confirm' }).click()
@@ -288,3 +288,31 @@ test('a waiter gets a card and signs in on the till with it, in both languages',
   await expect(till).toHaveURL(/\/pos\/till$/)
   await till.context().close()
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the owner limits how far back a person may look (${lang})`, async ({ page }) => {
+    const company = await signUp(page)
+    await api(page.request, identityApi.createUser, {
+      body: {
+        name: 'Omar',
+        pin: '9753',
+        language: 'en',
+        roles: [{ branchId: company.branchId, builtinRole: 'manager', roleId: null }],
+      },
+    })
+    const ar = lang === 'ar'
+    if (ar) await useArabic(page)
+    await page.goto('/settings/people')
+    await page.getByText('Omar').click()
+    const dialog = page.getByRole('dialog')
+    const field = dialog.getByLabel(
+      ar ? 'أقصى مدة يمكنه الرجوع إليها (بالأيام)' : 'How far back they may look (days)',
+    )
+    await field.fill('30')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: ar ? 'حفظ' : 'Save' }).click()
+    await expect(dialog).toHaveCount(0)
+    const omar = (await api(page.request, identityApi.listUsers)).find((u) => u.name === 'Omar')
+    expect(omar?.reportDays).toBe(30)
+  })
+}

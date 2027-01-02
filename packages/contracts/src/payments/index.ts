@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
-import { Buyer, InvoiceTotals, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
+import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
 
@@ -243,12 +244,13 @@ export const PayView = z.object({
   reopened: z.boolean(),
   /** What is on this bill. */
   lines: Check.shape.lines,
+  /** What the total is made of, so that the screen can show how the prices come to it. */
+  totals: Check.shape.totals,
   /** The company the invoice is for. */
   buyer: Buyer.nullable(),
   /** Over AED 10,000 a company's address is needed first: no money can be taken until it is given. */
   buyerAddressMissing: z.boolean(),
   totalFils: z.int(),
-  totals: InvoiceTotals,
   openFils: z.int(),
   /** Being paid right now by a card or a guest's phone. */
   reservedFils: z.int(),
@@ -266,16 +268,17 @@ export const PayView = z.object({
   credit: z.array(z.object({ accountId: Id, balanceFils: z.int(), label: z.string().nullable() })),
   loyalty: z
     .object({
-      points: z.int(),
+      /** Null where the house gives no points and this guest has none left over. */
+      points: z.int().nullable(),
       rewards: z.array(
         z.object({
-          rewardId: Id,
+          rewardId: RewardRef,
           name: z.string(),
           nameAr: z.string().nullable(),
           amountFils: z.int().nullable(),
         }),
       ),
-      applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
+      applied: z.object({ rewardId: RewardRef, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),
   invoiceId: Id.nullable(),
@@ -667,6 +670,26 @@ export type PayoutInput = z.infer<typeof PayoutInput>
 
 const Range = z.object({ from: IsoDate, to: IsoDate })
 
+export const BankDeposit = z.object({
+  id: Id,
+  businessDay: IsoDate,
+  at: IsoDateTime,
+  amountFils: z.int(),
+  note: z.string(),
+  takenBy: z.string(),
+  slip: z
+    .object({
+      reference: z.string(),
+      fileId: Id.nullable(),
+      /** What the slip says was paid in, when somebody typed it. */
+      bankedFils: z.int().nullable(),
+      confirmedBy: z.string(),
+      confirmedAt: IsoDateTime,
+    })
+    .nullable(),
+})
+export type BankDeposit = z.infer<typeof BankDeposit>
+
 export const paymentsApi = {
   gateway: endpoint({
     method: 'GET',
@@ -821,7 +844,7 @@ export const paymentsApi = {
     access: 'payments.take',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ rewardId: Id }),
+    body: z.object({ rewardId: RewardRef }),
     response: Ok,
   }),
   removeReward: endpoint({
@@ -1005,6 +1028,29 @@ export const paymentsApi = {
     scope: 'branch',
     query: Range,
     response: z.array(ShiftSummary),
+  }),
+  bankDeposits: endpoint({
+    method: 'GET',
+    path: '/payments/bank-deposits',
+    summary: 'Cash taken to the bank, and whether its slip has come back',
+    access: 'payments.view',
+    scope: 'branch',
+    query: Range,
+    response: z.array(BankDeposit),
+  }),
+  confirmDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/bank-deposits/:id/confirm',
+    summary: 'The bank has the money: its slip number and picture',
+    access: 'payments.settle',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      reference: z.string().trim().min(1).max(60),
+      slipFileId: Id.nullish(),
+      bankedFils: z.int().min(0).max(100_000_000_000).nullish(),
+    }),
+    response: Ok,
   }),
   shiftReport: endpoint({
     method: 'GET',

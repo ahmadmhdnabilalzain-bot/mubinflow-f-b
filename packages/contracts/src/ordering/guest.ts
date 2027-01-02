@@ -522,11 +522,16 @@ export const guestOrderingApi = {
   checkOffer: endpoint({
     method: 'POST',
     path: '/guest/offer',
-    summary: 'What a code from a slip is worth',
+    summary: 'What a code from a slip, or a coupon, is worth',
     ...guest,
     limit: { max: 10, minutes: 10 },
     body: z.object({ code: z.string().trim().min(4).max(20) }),
-    response: z.object({ percentBp: z.int(), minOrderFils: z.int() }),
+    response: z.object({
+      percentBp: z.int(),
+      minOrderFils: z.int(),
+      /** A coupon may take an amount off instead of a share. */
+      amountFils: z.int().nullable().optional(),
+    }),
   }),
   tableCode: endpoint({
     method: 'POST',

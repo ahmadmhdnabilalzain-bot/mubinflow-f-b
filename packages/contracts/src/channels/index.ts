@@ -363,11 +363,11 @@ export type ProfitRow = z.infer<typeof ProfitRow>
 
 export const DRIVER_DOCUMENTS = [
   'licence',
+  'rider_permit',
   'registration',
   'insurance',
   'visa',
   'health_card',
-  'permit',
 ] as const
 export const DriverDocument = z.enum(DRIVER_DOCUMENTS)
 export type DriverDocument = z.infer<typeof DriverDocument>
@@ -386,6 +386,12 @@ export const DriverInput = z.object({
 })
 export type DriverInput = z.input<typeof DriverInput>
 
+export const DriverRules = z.object({
+  /** Riders on motorcycles need a permit. A fleet of cars switches this off. */
+  permitNeeded: z.boolean(),
+})
+export type DriverRules = z.infer<typeof DriverRules>
+
 export const Driver = z.object({
   id: Id,
   name: z.string(),
@@ -396,6 +402,8 @@ export const Driver = z.object({
   active: z.boolean(),
   expired: z.array(DriverDocument),
   expiringSoon: z.array(DriverDocument),
+  /** Why no order may be given to this driver. */
+  blocked: z.enum(['licence', 'registration', 'permit_missing', 'permit_expired']).nullable(),
   /** Deliveries under way. */
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
@@ -959,6 +967,21 @@ export const channelsApi = {
     ...manage,
     params: IdParams,
     body: DriverInput,
+    response: Ok,
+  }),
+  driverRules: endpoint({
+    method: 'GET',
+    path: '/channels/driver-rules',
+    summary: 'What a driver of this branch must have before being sent out',
+    ...manage,
+    response: DriverRules,
+  }),
+  saveDriverRules: endpoint({
+    method: 'PUT',
+    path: '/channels/driver-rules',
+    summary: 'Say whether drivers of this branch need a rider permit',
+    ...manage,
+    body: DriverRules,
     response: Ok,
   }),
   driverUsers: endpoint({

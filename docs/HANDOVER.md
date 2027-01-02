@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 08:15 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 09:10 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -9,7 +9,7 @@
 | 0 Foundation | On `main` |
 | 1 Core | On `main` since pull request 4 |
 | 2 Front line | On `main` since pull request 6 (07:38 UTC): till, table QR ordering, phone and WhatsApp, printers, nightlife, owner reports, guest pages, security, allergies and ID |
-| 3 Ready to sell | Pull request 7 (`claude/stage-4`). Green there: types, install test, printer program for Windows. Running: unit and browser tests. **Red: the Windows installer**, first run ever: it installs, then the server does not answer. The installer session looks for the cause. The next round is joined in `claude/stage-5` |
+| 3 Ready to sell | Pull request 7 (`claude/stage-4`), head 00f45969. Everything green there except **the Windows installer**. Being corrected on `claude/windows-fix` (draft pull request 8, never to be merged by itself: its commits go into 7). Found and corrected so far: port 80 taken by another program, and the package left out the texts and the dish library. The next round is joined in `claude/stage-5` |
 | 4 Pilot | Needs a venue, a hosting place and the accounts listed below |
 
 What is there and what is missing, point by point: [CHECKLIST.md](CHECKLIST.md). Faults found by the audit: [build/reports/audit.md](build/reports/audit.md).
@@ -20,21 +20,37 @@ Nothing is hosted anywhere yet. No customer uses the system.
 
 | Branch | What it holds | State |
 | --- | --- | --- |
-| `main` | Always what may be deployed | Stages 0 to 2, at dfe15128. Browser, install and type checks green there, unit tests running |
+| `main` | Always what may be deployed | Stages 0 to 2, at dfe15128. Every check green |
 | `claude/stage-3`, `claude/stage-3-orders` | Merged with pull request 6 | Finished |
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Pull request 7. Push only to correct it, that starts its checks over |
-| `claude/stage-5` | Stage 4 plus the next round of everybody. **New work starts from it** | At 510c5419: 235 of 237 browser tests, the 2 failures were in the tests and are corrected; 7 unit failures corrected since. Full unit run on 16121bba going on |
+| `claude/stage-5` | Stage 4 plus the next round of everybody. **New work starts from it** | At 752784a6: 2,616 of 2,620 unit and database tests and 254 of 256 browser tests; the 6 failures are corrected. Full run on f326be52 going on |
+| `claude/windows-fix` | Stage 4 plus the corrections of the Windows installer | Draft pull request 8 |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
 
 ## Joining the next round
 
-Each session merges `claude/stage-5` into its own branch, settles clashes there and runs everything. The lead joins only branches that fit without a clash. Waiting for that: `insights`, `accounts-rest`, `guest-rest`, `dishes`, `people-rest`, `audit`.
+Each session merges `claude/stage-5` into its own branch, settles clashes there and runs everything. The lead joins only branches that fit. Only `people-rest` is still to come (19 files clash; the session is settling them).
 
-People-rest settles two things built twice: the delivery permit of a driver (its version with the legal date stays) and two kinds of offers under one file name.
+Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside belongs to exactly one session:
 
-Faults of the third audit (35, `build/reports/audit-3.md` on `claude/audit`) are handed out to the sessions; the sessions correct them on their branches. They are in pull request 7 too. The worst: a cashier can pay a bill from a hotel package without a manager; a drink token can make a bottle free; drink credit is lost when no wristband number is typed.
+| Session | Rows |
+|---|---|
+| ordering-faults | 7.7.1, 7.7.2, 7.7.4, 7.7.9, 7.7.10, 7.7.13, 7.9.3, 7.9.4, 7.9.6 |
+| till-faults | audit 3 faults 9, 10, 11, 25, 26; 7.3.1, 7.3.7, 7.3.11, 7.3.13 |
+| dishes | 7.4.2, 7.4.7, 7.15.6, 7.15.12, 7.20.1 |
+| people-rest | the rest of 7.4, 7.20.2, 7.20.5 |
+| operator | 7.18.6, 7.24.5, 7.24.13, 7.24.14, 7.25.6 |
+| setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone |
+| insights | 7.1.17, 7.9.7, 7.18.10 |
+| supply-rest | 7.14.10, 7.14.11, 7.16.9, 7.16.10 |
+| segments | 7.11.7, 7.17.8, 7.22.7 |
+| nightlife | 7.12.13, 7.20.9 |
+| installer | 7.23.1 (Safari), 7.24.16, 7.24.1, 7.24.10 |
+| accounts-rest | audit 3 faults 12, 31, 32, 33; VAT boxes 2 and 15 |
+| guest-money | audit 3 faults 17, 28, 35 |
+| security, speed, audit, guest-rest | review, load, a month of use, what is left of 7.8 and 7.11 |
 
 ## Rules agreed with the owner of the project
 

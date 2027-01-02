@@ -1,0 +1,6 @@
+Journal No,Journal Date,Account Name,Debits,Credits,Description
+J1,05/03/2027,Cash,105.00,,sale - B1-000001
+J1,05/03/2027,Food sales,,100.00,sale - B1-000001
+J1,05/03/2027,VAT on sales,,5.00,sale - B1-000001
+J2,31/03/2027,Utilities,1250.50,,"expense - Gas, March"
+J2,31/03/2027,Cash,,1250.50,"expense - Gas, March"

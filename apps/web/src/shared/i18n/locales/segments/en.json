@@ -642,5 +642,14 @@
   "kitchen.send_all_body": "Every waiting order leaves with the quantities the branch asked for. To change one, send it on its own first.",
   "hotel.earlier_book": "Put it on the account",
   "errors.account_required": "Choose the account.",
-  "hotel.earlier": "{amount} was charged before the account was chosen and is not on its statement."
+  "hotel.earlier": "{amount} was charged before the account was chosen and is not on its statement.",
+  "hotel.child_rate": "Per child per day (empty: as an adult)",
+  "hotel.bill_limit": "Most for one bill (empty: no limit)",
+  "hotel.from_time": "Good from",
+  "hotel.to_time": "Until",
+  "hotel.excluded": "Dishes the package does not cover: {count}",
+  "hotel.children": "Children among them",
+  "errors.package_covers_nothing": "The package covers nothing on this bill",
+  "errors.package_hours": "The package is not good at this hour",
+  "hotel.invoice": "Invoice"
 }

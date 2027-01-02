@@ -5,6 +5,7 @@ import { balance } from '../../guests/index.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
+import { bankDeposits, confirmDeposit } from '../application/bank-deposits.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import {
   addEvidence,
@@ -160,6 +161,8 @@ export function paymentsRoutes(register: Implement): void {
     return ok
   })
   implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
+  implement(api.bankDeposits, (ctx, { query }) => bankDeposits(ctx, query.from, query.to))
+  implement(api.confirmDeposit, (ctx, { params, body }) => confirmDeposit(ctx, params.id, body))
   implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
   implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))

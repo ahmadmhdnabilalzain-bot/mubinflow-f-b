@@ -2,36 +2,16 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at `1e33bb60`, which includes `claude/stage-4` up to `73bc8a60`. The commit after it changes only this report.
+`claude/nightlife`. Code and proof are at `90f6b45e`, which is `claude/stage-5` with this branch merged into it. The commit after it changes only documents.
 
-## Third audit (passed on by the audit session)
+## Fourth round (lead's list on stage-5)
 
-Code and proof for this part are at `a13f0ddd` (includes `claude/stage-4` up to `73bc8a60`).
-
-1. A drink token is one drink priced up to a limit in Night settings (AED 100 to start), never a bottle, a package or a line of several.
-2. The door asks for the wristband number where the cover carries drink credit.
-3. The night's Excel has cover, free drinks, walk-outs and what each promoter earned.
-
-```
-pnpm lint 1891 files, no fixes · typecheck 0 · db:types no diff
-npx vitest run   Test Files  264 passed (264)   Tests  2332 passed (2332)
-pnpm build       exit 0
-pnpm e2e         200 passed (11.9m)
-```
-
-`deploy/test.sh` was not run again for this part; it passed on `1e33bb60`. The first two faults had tests that failed first; the Excel change has no test of its own.
-
-`/purchasing/returnables` has no help text: help is only written for top-level pages, and nested ones show raw keys behind the "?" (the audit's finding, owned by help).
-
-## Third round (lead's list)
-
-- **A free drink and the minimum:** staff are told where the comp is given and in Night settings that it does not count towards a table's minimum spend.
-- **7.13:** 17 done, 1 partly. Done now: a bottle package calls the floor to bring it out; the age prompt row was already met by the order screen's ID question. Every card approval code is kept with its amount, and a walk-out takes from each. 7.13.2 stays partly: connecting a card terminal needs an outside account.
-- **7.14.13 Returnables:** `/purchasing/returnables`. Containers per supplier, held per branch. The deposit is a bill line "Container deposits" (an asset, not a cost). Giving back makes a claim on the supplier, taken off a bill or received into the bank or safe. A count writes off what is missing. A reminder comes for what stayed too long. Place agreed with supply-rest before building.
-
-## Second audit, "Day 2" (previous round)
-
-Both money faults fixed, each with a test that failed first: the minimum-spend top-up follows the bill until it is paid, and a comp after entry credit records the full drink and returns the credit. Also: unpaid covers on the shift screen and night report, VIP deposit on its booking, shisha session tied to its bill.
+1. **Third audit:** the token now also spends the money limit of the manager who made it, like a comp. The wristband and Excel faults were already fixed (previous round); the Excel rows now have a unit test, written after the fix, so it never failed first. Everything else below had a failing test first, except the guest screens, which have browser journeys written with them.
+2. **Double booking:** a supplier credit note on a deposit line is taken only for containers that never came. For recorded ones it is refused.
+3. **7.12 Guests:** 12 done, 2 partly.
+   - Done now: "Guest" on the order screen and one tap, or the guest's own printed card and a barcode reader (7.12.2); cashback (7.12.7); campaigns by email (7.12.9); a do-not-serve list (7.12.11).
+   - 7.12.12: answering a bad review can give credit for next time. Still partly: reviews on outside sites need those accounts.
+   - 7.12.13: still partly, no subscriptions. Renewing by itself needs a payment company that can charge a saved card, and passes are guest-money's files. Guest-money answered after the run: subscriptions, campaign email and cashback were not theirs. The lead has since given subscriptions to this package; they are the next round.
 
 ## 2. What a user can now do
 
@@ -52,22 +32,21 @@ Asked for after the first report, all done:
 7. **ID at the door** can be required (off by default).
 8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
 
-## 3. Proof (on `1e33bb60`)
+## 3. Proof (on `90f6b45e`)
 
 ```
-pnpm lint        Checked 1891 files in 1353ms. No fixes applied.
+pnpm lint        Checked 2177 files in 1315ms. No fixes applied.
 pnpm typecheck   exit 0
 pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  264 passed (264)   Tests  2330 passed (2330)
+npx vitest run   Test Files  330 passed (330)   Tests  2649 passed (2649)
 pnpm build       exit 0
-pnpm e2e         200 passed (11.8m)
-deploy/test.sh   All good (install, backup, lost computer, new computer, update, update by itself)
+pnpm e2e         265 passed (15.4m)
+deploy/test.sh   All good (23 checks ok)
 ```
-
-The image was built here with `--network host` and the session proxy's certificate as the `ca` build secret.
 
 ## 4. Not done
 
+- **Guests:** no subscriptions; no outside reviews; a guest is on an order, not on one seat; their card needs a barcode reader, not a camera. Campaign email was tried only with the practice sender.
 - **Returnables:** a supplier credit note entered on the bill screen against the deposit line would book the same money twice (use "Deposit paid back"). Containers are not scanned or numbered one by one. On a phone the table scrolls sideways to its buttons.
 - **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code.
 - **Bottle presentation** (sparklers, calling staff) is not built.
@@ -77,6 +56,13 @@ The image was built here with `--network host` and the session proxy's certifica
 - Tickets are sold by staff only; nothing prints tickets or tokens.
 
 ## 5. Changes outside the module
+
+Fourth round:
+
+- `guests`: recovery offers, cashback (`CASHBACK_REWARD`, `redeem(..., upToFils)`, `loyalty.cashbackFils`), segment `blocked`, campaign email (`application/email-campaigns.ts`, export `deliverCampaignEmails`, started with the server; `dueMessages` now gives phone messages only unless asked for `app` or `email`). Migrations `1560` to `1562`.
+- `payments`: `PayView.loyalty.rewards[].amountFils`; a reward passes what is open on the bill.
+- `features/ordering`: `find-guest.tsx`, `order-action.ts`, the "Guest" button and guest cards on the order screen. `pages/print/guest-cards` prints one guest's card.
+- `purchasing/application/bills.ts`: a credit on a deposit line is checked against recorded containers. `docs/PLAN.md`: the VAT question on deposits.
 
 Third round:
 

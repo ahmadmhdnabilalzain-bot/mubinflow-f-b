@@ -1,4 +1,5 @@
 import type { ReportKind } from '@mubinflow/contracts'
+import { IsoDate } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 
 /**
@@ -136,8 +137,9 @@ const any = (text: string, phrases: readonly string[]) => phrases.some((p) => ha
 
 function period(text: string, today: string): { from: string; to: string } | null {
   const day = (d: string) => ({ from: d, to: d })
-  const iso = text.match(/\d{4}-\d{2}-\d{2}/g)
-  if (iso) return { from: iso[0] as string, to: iso.at(-1) as string }
+  // Only days there are: "2026-99-99" names none.
+  const iso = text.match(/\d{4}-\d{2}-\d{2}/g)?.filter((d) => IsoDate.safeParse(d).success)
+  if (iso?.length) return { from: iso[0] as string, to: iso.at(-1) as string }
   if (any(text, ['yesterday', 'امس', 'البارحه'])) return day(addDays(today, -1))
   // The week in the UAE runs from Monday.
   const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7

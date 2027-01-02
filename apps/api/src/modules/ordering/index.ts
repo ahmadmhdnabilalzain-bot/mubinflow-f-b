@@ -1,3 +1,5 @@
+// Keeps promotion discounts in step with what is on each order.
+import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import {
   dropEmptyOrder,

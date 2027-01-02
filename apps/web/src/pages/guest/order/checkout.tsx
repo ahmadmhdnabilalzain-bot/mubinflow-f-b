@@ -112,7 +112,12 @@ export function Cart({
   const fulfilment = useFulfilment(shop)
   const [code, setCode] = useState('')
   // What the server says the code is worth. Typing something else asks again.
-  const [offer, setOffer] = useState<{ code: string; percentBp: number; minOrderFils: number } | null>(null)
+  const [offer, setOffer] = useState<{
+    code: string
+    percentBp: number
+    minOrderFils: number
+    amountFils?: number | null | undefined
+  } | null>(null)
   const applyCode = async () => {
     setError(null)
     setOffer(null)
@@ -337,7 +342,9 @@ export function Cart({
             </div>
             {offer && offer.code === code.trim() && (
               <p role="status" className="text-sm font-medium">
-                {x.t('offer.off', { percent: offer.percentBp / 100 })}
+                {offer.amountFils
+                  ? x.t('offer.off_amount', { amount: x.money(offer.amountFils) })
+                  : x.t('offer.off', { percent: offer.percentBp / 100 })}
                 {offer.minOrderFils > 0 && ` ${x.t('offer.min', { amount: x.money(offer.minOrderFils) })}`}
               </p>
             )}

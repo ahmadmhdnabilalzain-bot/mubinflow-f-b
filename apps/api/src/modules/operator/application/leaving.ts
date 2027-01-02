@@ -1,6 +1,7 @@
 import type { AccountClosure, BodyOf, leavingApi } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { RECORD_RETENTION } from '@mubinflow/uae-rules'
+import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { eraseAllGuests } from '../../guests/index.ts'
@@ -11,6 +12,21 @@ const ok = { ok: true as const }
 /** Time to take the data, and to change one's mind. */
 export const NOTICE_DAYS = 7
 
+const HOLD = 'operator.legal_hold'
+const Hold = z.object({ reason: z.string().nullable() })
+
+/** Why nothing may be erased now, if somebody said so. */
+const legalHold = async (ctx: Ctx) => (await ctx.setting(HOLD, Hold, { reason: null })).reason
+
+export async function holdRecords(ctx: Ctx, reason: string | null) {
+  await ctx.saveSetting(HOLD, { reason }, null)
+  await ctx.audit(reason ? 'operator.records_held' : 'operator.hold_ended', {
+    details: reason ? { reason } : {},
+  })
+  await ctx.live('operator', { branchId: null })
+  return ok
+}
+
 const find = (ctx: Ctx) => ctx.tx.selectFrom('operator.closure').selectAll().executeTakeFirst()
 
 export async function closure(ctx: Ctx): Promise<AccountClosure> {
@@ -20,6 +36,7 @@ export async function closure(ctx: Ctx): Promise<AccountClosure> {
     requestedByName: row?.requestedByName ?? null,
     earliest: addDays(today(ctx), NOTICE_DAYS),
     keptYears: RECORD_RETENTION.years,
+    legalHold: await legalHold(ctx),
   }
 }
 
@@ -64,7 +81,8 @@ export async function closeIfDue(ctx: Ctx): Promise<void> {
   await lockSubscription(ctx)
   const row = await find(ctx)
   if (!row || row.closedAt || row.closeOn > today(ctx)) return
-  const erased = await eraseAllGuests(ctx)
+  // A hold keeps the guests too: they may be what a dispute is about.
+  const erased = (await legalHold(ctx)) ? 0 : await eraseAllGuests(ctx)
   await ctx.tx
     .updateTable('operator.closure')
     .set({ closedAt: ctx.now.toISOString(), erasedGuests: erased })
