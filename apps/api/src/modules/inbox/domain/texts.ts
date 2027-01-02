@@ -52,6 +52,11 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: '{code} is your code for {venue}. Do not share it.',
     bodyAr: '{code} هو رمزكم لدى {venue}. لا تشاركوه مع أحد.',
   },
+  // To a colleague: only what may show on a locked screen.
+  staff_alert: {
+    bodyEn: '{title}. Open {venue} in MubinFlow: {link}',
+    bodyAr: '{title}. افتح {venue} في MubinFlow: {link}',
+  },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
 }
@@ -72,6 +77,7 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   missed_call: 'missed_call',
   sign_in_code: '',
   campaign: '',
+  staff_alert: 'staff_alert',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -86,6 +92,7 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   receipt: ['venue', 'link'],
   missed_call: ['venue'],
   sign_in_code: ['code', 'venue'],
+  staff_alert: ['title', 'venue', 'link'],
   campaign: ['text'],
 }
 

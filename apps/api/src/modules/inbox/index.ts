@@ -1,20 +1,30 @@
 import type { AppModule } from '../../platform/module.ts'
+import { setNoticeMessenger } from '../../platform/notices/messenger.ts'
 import { setGuestCodeSender, setGuestReceiptSender } from '../ordering/index.ts'
 import { sendCampaigns } from './application/campaigns.ts'
 import { startDelivery } from './application/delivery.ts'
 import { listeners } from './application/listeners.ts'
-import { canMessageGuests, canSendCodes, sendReceiptLink, sendSignInCode } from './application/outbox.ts'
+import {
+  canAlertStaff,
+  canMessageGuests,
+  canSendCodes,
+  sendReceiptLink,
+  sendSignInCode,
+  sendStaffAlert,
+} from './application/outbox.ts'
 import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 
 /** The only file other modules may import from inbox. */
 export { deliverOutbox } from './application/delivery.ts'
 export {
+  canAlertStaff,
   canMessageGuests,
   canMessageSupplier,
   canSendCodes,
   messageStates,
   sendReceiptLink,
   sendSignInCode,
+  sendStaffAlert,
   sendSupplierMessage,
   sendTrackingLink,
 } from './application/outbox.ts'
@@ -26,6 +36,7 @@ export const inboxModule: AppModule = {
   handlers: listeners,
   schedules: [{ name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns }],
   start: async (services) => {
+    setNoticeMessenger(services, { ready: canAlertStaff, send: sendStaffAlert })
     setGuestCodeSender(services, { ready: canSendCodes, send: sendSignInCode })
     setGuestReceiptSender(services, { ready: canMessageGuests, send: sendReceiptLink })
     return startDelivery(services)

@@ -65,7 +65,7 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
     .execute()
   const received = await ctx.tx
     .selectFrom('purchasing.receiptLine')
-    .select(['orderLineId', 'packQty', 'packs'])
+    .select(['orderLineId', 'ingredientId', 'ingredientName', 'ingredientNameAr', 'packQty', 'packs'])
     .where(
       'orderLineId',
       'in',
@@ -89,6 +89,13 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
       packs: l.packs,
       priceFils: l.priceFils,
       receivedQty: (receivedOf.get(l.id) ?? []).reduce((s, r) => s + qtyOf(r.packQty, r.packs), 0),
+      substitutes: (receivedOf.get(l.id) ?? [])
+        .filter((r) => r.ingredientId !== l.ingredientId && r.packs > 0)
+        .map((r) => ({
+          name: r.ingredientName,
+          nameAr: r.ingredientNameAr,
+          qty: qtyOf(r.packQty, r.packs),
+        })),
     })),
   }))
 }

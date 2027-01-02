@@ -165,6 +165,37 @@ describe('receiving', () => {
     expect(await packs()).toBeGreaterThan(whileOpen)
   })
 
+  it('links what came instead to the line that was ordered', async () => {
+    const thighs = await newIngredient({
+      name: 'Chicken thigh',
+      category: 'poultry',
+      baseUnit: 'g',
+      storage: 'chilled',
+    })
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 1_000 })] },
+    })
+    const orderLineId = order.lines[0]?.id
+    const deliver = (ingredientId: string) =>
+      company.owner.call(api.receive, {
+        body: {
+          supplierId: supplier,
+          orderId: order.id,
+          lines: [received({ ingredientId, orderLineId, packs: 1_000 })],
+        },
+      })
+    // Cups are counted in pieces: they cannot stand in for something bought by weight.
+    await expect(deliver(cups)).rejects.toMatchObject({ code: 'substitute_unit' })
+    await deliver(thighs)
+    const [after] = await company.owner.call(api.orders)
+    expect(after).toMatchObject({
+      status: 'received',
+      lines: [{ ingredientName: 'Chicken', substitutes: [{ name: 'Chicken thigh', qty: 10_000_000 }] }],
+    })
+    const [receipt] = await company.owner.call(api.receipts)
+    expect(receipt?.lines).toMatchObject([{ ingredientName: 'Chicken thigh', insteadOf: 'Chicken' }])
+  })
+
   it('asks why goods past their date were taken', async () => {
     const body = { supplierId: supplier, lines: [received({ expiresOn: '2026-12-31' })] }
     await expect(company.owner.call(api.receive, { body })).rejects.toMatchObject({ code: 'already_expired' })

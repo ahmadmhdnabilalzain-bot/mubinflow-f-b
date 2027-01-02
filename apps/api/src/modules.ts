@@ -23,6 +23,7 @@ import { syncModule } from './modules/sync/index.ts'
 import { taxModule } from './modules/tax/index.ts'
 import { upkeepModule } from './modules/upkeep/index.ts'
 import type { AppModule } from './platform/module.ts'
+import { noticesModule } from './platform/notices/module.ts'
 
 export const modules: AppModule[] = [
   identityModule,
@@ -49,4 +50,5 @@ export const modules: AppModule[] = [
   devicesModule,
   setupModule,
   upkeepModule,
+  noticesModule,
 ]

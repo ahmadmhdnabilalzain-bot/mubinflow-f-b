@@ -245,6 +245,8 @@ export const PurchaseOrder = z.object({
       ingredientName: z.string(),
       ingredientNameAr: z.string().nullable(),
       receivedQty: z.int(),
+      /** What arrived against this line in place of what was ordered. It counts towards the line. */
+      substitutes: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
     }),
   ),
   /** Newest first. */
@@ -325,6 +327,9 @@ export const ReceiptLine = z.object({
   temperatureTenthC: z.int().nullable(),
   refusedPacks: z.int(),
   refuseReason: z.string().nullable(),
+  /** The ordered ingredient, when something else came in its place. */
+  insteadOf: z.string().nullable(),
+  insteadOfAr: z.string().nullable(),
 })
 export const Receipt = z.object({
   id: Id,

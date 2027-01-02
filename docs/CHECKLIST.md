@@ -28,22 +28,22 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 3 | 2 | 2 | 11 |
 | 7.14 Inventory | 15 | 8 | 4 | 2 | 1 |
 | 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
-| 7.16 Purchasing and suppliers | 13 | 5 | 5 | 3 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 6 | 4 | 3 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 1 | 4 | 4 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 6 | 6 | 0 | 2 |
 | 7.19 Staff, rota and payroll | 11 | 7 | 2 | 1 | 1 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 4 | 1 | 0 |
-| 7.21 Reporting, alerts and AI | 11 | 0 | 3 | 3 | 5 |
+| 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 0 | 4 | 2 | 2 |
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 4 | 7 | 5 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 0 | 4 | 5 | 0 |
-| **Total** | 298 | 85 | 114 | 50 | 49 |
+| **Total** | 298 | 93 | 112 | 49 | 44 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 49 | 51 | 1 | 21 |
-| Should | 148 | 35 | 55 | 33 | 25 |
+| Must | 122 | 54 | 49 | 1 | 18 |
+| Should | 148 | 38 | 55 | 32 | 23 |
 | Differentiator | 28 | 1 | 8 | 16 | 3 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -321,7 +321,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.1 | M | Supplier record | done | /purchasing/suppliers; purchasing.test.ts:197,262; e2e/purchasing.spec.ts:12 | Minimum order only warns; one contact |
 | 7.16.2 | M | Price list with full history | done | Price list tab; e2e/purchasing.spec.ts:12; bill price history stock.test.ts:268 | - |
 | 7.16.3 | M | Request, approval, order, receipt, bill: three-way match | partly | purchasing.test "needs a manager above that percentage"; bill shows the difference from the order and the delivery | No separate purchase request. Only lines tied to a delivery of an order are compared with its price. On claude/supply-rest. |
-| 7.16.4 | M | Short, damaged, substituted; credits and returns | partly | Refused packs, partly received, close a short order, credit with returned qty; purchasing.test "lets a short order be closed" | A substitute is an unlinked extra line. On claude/supply-rest. |
+| 7.16.4 | M | Short, damaged, substituted; credits and returns | done | Refused packs, partly received, close a short order, credit with returned qty; purchasing.test "lets a short order be closed", "links what came instead to the line that was ordered" | - On claude/supply-rest. |
 | 7.16.5 | M | Payables ageing and due reminders | partly | /money/pay-suppliers: overdue and due in 7 days (web:features/ledger/bills.tsx:70) | No age buckets, no reminder notification |
 | 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | partly | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order | No standing orders. Real email service and WhatsApp template never tried. On claude/supply-rest. |
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - On claude/supply-rest. |
@@ -401,15 +401,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.21.1 | M | Sales by hour, item, category, channel, staff, table, tender, tax | being built | /team/performance (staff); /money/shifts (tender); /money/vat (tax); /orders export; on branch claude/insights: /reports, apps/api/test/till-to-reports.test.ts | Not yet joined. Category means menu section; no browser test |
-| 7.21.2 | M | Best and worst sellers, food and drinks apart | being built | /stock/menu; api:stock/application/reports.ts:66; on branch claude/insights: items report and home, food and drinks apart; till-to-reports.test.ts | Not yet joined. No test of the food/drink split seen in it; no browser test |
-| 7.21.3 | M | Voids, comps, discounts, refunds report | being built | discount column on /orders; refunds in shift report; activity log; on branch claude/insights: voids, discounts (with comps) and refunds reports; till-to-reports.test.ts | Not yet joined. No browser test |
-| 7.21.4 | M | Live owner app with daily summary by WhatsApp or email | partly | /money/profit (live, fits phone: e2e/ledger.spec.ts:88) | No daily summary; no email; owner home page is only a greeting (web:pages/console/home). On claude/insights: owner dashboard on home and an in-app closing summary; still no WhatsApp or email |
-| 7.21.5 | M | Every report exports to Excel and PDF; figures match | partly | web:shared/ui/export-button.tsx; apps/api/test/till-to-books.test.ts | No print on /money/payouts and /money/e-invoicing; no test that reports agree (only sale to books). On claude/insights: new reports export Excel and CSV and print; till-to-reports.test.ts ties them to ledger and VAT; the two pages still have no print |
-| 7.21.6 | S | Alerts: low stock, high void, cash short, late order, device offline, price rise, negative margin | being built | stock.test.ts:234 (low), :276 (dish cost up); `payments.cash_difference`; on branch claude/insights: insights/alerts.test.ts, till-to-reports.test.ts, /alerts | Not yet joined. High-void and device-offline alerts have no test seen; in-app only |
-| 7.21.7 | S | Compare with last week, year, Ramadan, holidays | partly | api:ledger/domain/periods.ts `profitPeriods`; /money/profit | Only previous day-of-week, week, month; no year, Ramadan or holiday comparison. On claude/insights: compare with week, month, year and Ramadan before; no holiday comparison |
-| 7.21.8 | S | Custom report builder; scheduled reports | missing | - | All |
-| 7.21.9 | S | Sales forecast | being built | people/application/rota.ts:150 (4-week average); ledger/application/forecast.ts `salesByWeekday`; on branch claude/insights: forecast report (Ramadan, holidays), insights/alerts.test.ts and domain.test.ts | Not yet joined. No browser test |
+| 7.21.1 | M | Sales by hour, item, category, channel, staff, table, tender, tax | done | /reports (days, hours, weekdays, items, sections, channels, staff, tables, methods, tax); api:insights/application/reports.ts; apps/api/test/till-to-reports.test.ts; e2e/insights.spec.ts | On claude/insights. Category means menu section |
+| 7.21.2 | M | Best and worst sellers, food and drinks apart | done | /reports/items (food and drinks apart, by hour) and the owner's home; till-to-reports.test.ts `ranks food and drinks apart`; e2e/insights.spec.ts | On claude/insights |
+| 7.21.3 | M | Voids, comps, discounts, refunds report | done | /reports/voids, /reports/discounts (with comps), /reports/refunds; till-to-reports.test.ts; e2e/insights.spec.ts | On claude/insights |
+| 7.21.4 | M | Live owner app with daily summary by WhatsApp or email | done | owner home made for a phone; closing summary in the app, on the phone and by email with its figures; api:insights/application/summary.ts; insights/alerts.test.ts; platform/notices/notices.test.ts | On claude/insights. WhatsApp carries the kind and a link, not the figures. The email and WhatsApp services were only tried with the practice senders |
+| 7.21.5 | M | Every report exports to Excel and PDF; figures match | partly | /reports: Excel, CSV, print (PDF from the browser); till-to-reports.test.ts ties them to the ledger and the VAT return | No print on /money/payouts and /money/e-invoicing. A printed report stops at 500 rows |
+| 7.21.6 | S | Alerts: low stock, high void, cash short, late order, device offline, price rise, negative margin | done | /settings/alerts, /account (phone, email, WhatsApp, quiet hours); insights/alerts.test.ts, insights/two-servers.test.ts, platform/notices/notices.test.ts; e2e/insights.spec.ts | On claude/insights. Web Push was never tried against a real push service or an iPhone |
+| 7.21.7 | S | Compare with last week, year, Ramadan, holidays | done | compare with week, month, year, the Ramadan before and the same public holiday; insights/domain/domain.test.ts, till-to-reports.test.ts | On claude/insights. 2026 holiday dates are estimates |
+| 7.21.8 | S | Custom report builder; scheduled reports | partly | scheduled reports under /settings/alerts, as Excel by email with a sign-in link; insights/schedules.test.ts; e2e/insights.spec.ts | No custom report builder |
+| 7.21.9 | S | Sales forecast | done | /reports/forecast, with how far off it was last week; insights/domain/domain.test.ts, insights/alerts.test.ts; e2e/insights.spec.ts | On claude/insights |
 | 7.21.10 | D | Ask in Arabic or English | missing | - | All |
 | 7.21.11 | D | Suggested actions with value, approved first | missing | only fixed advice per group on /stock/menu | All |
 
