@@ -284,6 +284,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['host', 'reservations'],
   ['book', 'reservations'],
   ['settings/bookings', 'reservations'],
+  ['print/queue-code', 'reservations'],
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
   ['settings/alerts', 'reports'],
