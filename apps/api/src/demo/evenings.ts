@@ -146,6 +146,8 @@ export async function playDays(
   house: House,
   guests: DemoGuest[],
   calendar: Calendar,
+  /** What else happens on a day, away from the tables. */
+  behind: (day: string) => Moment[],
   say: (text: string) => void,
 ): Promise<void> {
   const { first, today, now } = calendar
@@ -167,7 +169,7 @@ export async function playDays(
       story.push(...booking(house, dice.pick(bookers), day, call > now ? minutesAfter(now, -30 - i) : call))
     }
     if (day > today) continue
-    story.push(...visitors(house, guests, day, calendar))
+    story.push(...visitors(house, guests, day, calendar), ...behind(day))
     // Jobs of the morning, such as looking for regulars who stay away, and those after closing.
     for (const time of ['11:00', '28:30']) story.push({ when: at(day, time), happens: () => venue.settle() })
   }
