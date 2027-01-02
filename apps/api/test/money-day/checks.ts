@@ -116,6 +116,12 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
     ).toBe(c.expectedFils)
     // A day with no shift has no count.
     expect(c.countedFils ?? 0, `count on ${day}`).toBe(c.expectedFils)
+    // One drawer, however many shifts: it started with the first float, and with what later shifts had to add.
+    const shifts = tally.shifts.filter((s) => s.day === day)
+    const added = shifts
+      .slice(1)
+      .reduce((sum, _, i) => sum + Math.max(0, 50_000 - (shifts[i]?.cashFils ?? 0)), 0)
+    if (shifts.length) expect(c.floatFils, `float on ${day}`).toBe(50_000 + added)
   }
 
   // The VAT return against the papers.
