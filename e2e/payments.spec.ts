@@ -7,7 +7,7 @@ const PHONE = { width: 390, height: 844 }
 
 /** A restaurant with a tax number, a menu and tables. */
 async function venue(page: Page) {
-  const company = await signUp(page)
+  const company = await signUp(page, { alcoholLicensed: true })
   await api(page.request, identityApi.updateCompany, {
     body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
   })
@@ -45,6 +45,7 @@ test('a cashier opens a shift, sells a coffee for cash, prints and closes the dr
   await button(page, '50.00').click()
   await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
   await expect(page.getByText('Change')).toBeVisible()
+  await expect(page.getByText('AED\u00a030.00')).toBeVisible()
   await button(page, 'Print receipt').click()
   await expect(page.getByRole('heading', { name: /Tax Invoice/ })).toBeVisible()
 

@@ -148,22 +148,25 @@ function Take({
     : Math.min(roundToCoin(part, coinFils).payable || part, view.freeFils)
   const cashDue = cashPart + tipFils
 
-  const take = (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) =>
-    pay.mutate(
-      { params: { id: view.checkId }, body: { ...input, paymentId, tipFils } },
-      {
-        onError,
-        onSuccess: (result) => {
-          setPaymentId(newId())
-          setTyped(null)
-          setTip(0)
-          setTendered(null)
-          setAsk(null)
-          if (input.method === 'cash') openCashDrawer()
-          onDone(result)
-        },
-      },
-    )
+  // Awaited rather than handed to mutate as callbacks: the bill can show as paid before the answer is here, and
+  // callbacks of a part that has left the screen never run. The change must still be told and the drawer opened.
+  const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
+    try {
+      const result = await pay.mutateAsync({
+        params: { id: view.checkId },
+        body: { ...input, paymentId, tipFils },
+      })
+      setPaymentId(newId())
+      setTyped(null)
+      setTip(0)
+      setTendered(null)
+      setAsk(null)
+      if (input.method === 'cash') openCashDrawer()
+      onDone(result)
+    } catch (error) {
+      onError(error)
+    }
+  }
   const cash = (received: number) => take({ method: 'cash', amountFils: cashPart, tenderedFils: received })
   const startCard = () =>
     card.mutate(
