@@ -18,6 +18,7 @@ import { prep } from '../application/prep.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
+import { seats } from '../application/seats.ts'
 import { dismiss, raisePrice, suggestedActions, takeOff } from '../application/suggestions.ts'
 import { summaries } from '../application/summary.ts'
 import { putOffToday, todayThree } from '../application/three.ts'
@@ -60,6 +61,7 @@ export function insightsRoutes(implement: Implement): void {
     await keepTrial(ctx, params.id)
     return ok
   })
+  implement(insightsApi.seats, (ctx, { query }) => seats(ctx, query))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))

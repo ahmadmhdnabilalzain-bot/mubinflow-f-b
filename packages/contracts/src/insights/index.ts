@@ -360,6 +360,44 @@ export const PriceTrial = z.object({
 })
 export type PriceTrial = z.infer<typeof PriceTrial>
 
+export const SeatsAnswer = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  /** Trading days of the branch in the period. */
+  days: z.int(),
+  seats: z.int(),
+  tables: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      areaId: Id,
+      seats: z.int(),
+      bills: z.int(),
+      guests: z.int(),
+      netFils: z.int(),
+      perSeatDayFils: z.int(),
+      /** Earns under half of what a usual table here does a seat, over enough days to say. */
+      weak: z.boolean(),
+    }),
+  ),
+  areas: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      seats: z.int(),
+      netFils: z.int(),
+      perSeatDayFils: z.int(),
+    }),
+  ),
+  /** What a seat brought in one hour of one day of the week (1 Monday to 7), by when the bill was paid. */
+  slots: z.array(z.object({ weekday: z.int(), hour: z.int(), perSeatFils: z.int() })),
+  /** Sales of all bills on tables, which the tables add up to, and of bills whose table is gone. */
+  onTablesFils: z.int(),
+  unknownTableFils: z.int(),
+})
+export type SeatsAnswer = z.infer<typeof SeatsAnswer>
+
 export const TODAY_KINDS = [
   'raise_price',
   'take_off',
@@ -1087,6 +1125,14 @@ export const insightsApi = {
     wholeCompany: true,
     params: IdParams,
     response: Ok,
+  }),
+  seats: endpoint({
+    method: 'GET',
+    path: '/insights/seats',
+    summary: 'What a seat earns, by table, area, day and hour',
+    access: 'insights.view',
+    query: z.object({ from: IsoDate, to: IsoDate, branchId: Id }),
+    response: SeatsAnswer,
   }),
   forecast: endpoint({
     method: 'GET',

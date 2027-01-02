@@ -1,4 +1,4 @@
-import { identityApi, insightsApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { floorApi, identityApi, insightsApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -42,7 +42,7 @@ test('an owner sees what is worth doing first, opens it, or leaves it until tomo
 })
 
 /** A venue that has sold and been paid for one bill today. */
-async function tradedVenue(page: Page) {
+async function tradedVenue(page: Page): Promise<string> {
   const company = await signUp(page)
   const { menu } = await stockVenue(company)
   const branchId = company.branchId
@@ -67,6 +67,7 @@ async function tradedVenue(page: Page) {
   await expect
     .poll(async () => (await api(page.request, insightsApi.home, { query: {} })).salesFils)
     .toBeGreaterThan(0)
+  return branchId
 }
 
 test('a total on a report opens into the bills behind it, and a bill into what was on it', async ({
@@ -146,4 +147,20 @@ test('an owner tries another price for a dish from tomorrow, and can stop it', a
   await expectGoodPage(page)
   await page.getByRole('button', { name: 'أوقف التجربة وارجع إلى السعر القديم' }).click()
   await expect(arabic).toContainText('أُوقفت')
+})
+
+test('an owner sees what each seat earns, table by table', async ({ page }) => {
+  const branchId = await tradedVenue(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 3, seats: 4 }] },
+    branchId,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/seats')
+  await expect(page.getByRole('table', { name: 'By table' })).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/reports/seats')
+  await expect(page.getByRole('table', { name: 'حسب الطاولة' })).toBeVisible()
+  await expectGoodPage(page)
 })

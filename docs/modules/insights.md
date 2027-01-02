@@ -65,6 +65,11 @@
 - The answer compares the dish's money a trading day (after ingredients where every sale has a known cost) with the four weeks before, against the same dish in the other branches, or else the other dishes. Portions per 100 bills and guests are shown. "Cannot tell" when under 20 portions sold, under 7 trading days, or within chance.
 - "Keep" takes the end date off the rule; "stop" ends it.
 
+## What a seat earns (E81)
+
+- `/reports/seats`, one branch: sales before VAT of the bills on tables (the figure of the sales report by table), per table, area, and weekday and hour, per seat and trading day. A party on pushed-together tables shares its money to the fils. A table under half the median table a seat is pointed out, only after 14 trading days.
+- The hour is the hour the bill was paid, not how long people sat. Tables are matched by name, so a renamed table's earlier bills are shown as on a table that is gone.
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.
