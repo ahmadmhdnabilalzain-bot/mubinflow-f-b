@@ -1320,5 +1320,20 @@
   "upkeep:help.ask.restart_screen": "{who} اسکرین {name} ری اسٹارٹ کرنے کی اجازت مانگ رہا ہے۔",
   "upkeep:help.ask.test_print": "{who} {name} پر ٹیسٹ صفحہ پرنٹ کرنے کی اجازت مانگ رہا ہے۔",
   "upkeep:help.refuse": "ابھی نہیں",
-  "upkeep:help.title": "سپورٹ کی درخواست"
+  "upkeep:help.title": "سپورٹ کی درخواست",
+  "people:handover.title": "شفٹ حوالے کرنا",
+  "people:handover.write": "میری شفٹ حوالے کریں",
+  "people:handover.broke": "کیا خراب ہوا",
+  "people:handover.ranOut": "کیا ختم ہوا",
+  "people:handover.unhappy": "کون ناراض ہے",
+  "people:handover.other": "اور کچھ",
+  "people:handover.hint": "ٹیبل نمبر لکھیں، مہمان کا نام یا فون نہیں۔ جہاں کچھ نہ ہو خالی چھوڑ دیں۔",
+  "people:handover.nothing": "بتانے کو کچھ نہیں",
+  "people:handover.send": "حوالے کریں",
+  "people:handover.sign": "میں نے پڑھ لیا",
+  "people:handover.signedBy": "{name} نے پڑھا، {time}",
+  "people:handover.unsigned": "ابھی نہیں پڑھا گیا",
+  "people:handover.empty": "ابھی کوئی حوالگی نہیں",
+  "people:errors.handover_own": "اس پر اگلی شفٹ دستخط کرتی ہے، لکھنے والا نہیں۔",
+  "people:errors.handover_personal": "فون نمبر اور ای میل نہ لکھیں۔"
 }

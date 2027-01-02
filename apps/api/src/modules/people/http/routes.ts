@@ -3,6 +3,7 @@ import type { Implement } from '../../../platform/http.ts'
 import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
+import * as handover from '../application/handover.ts'
 import * as help from '../application/help.ts'
 import * as hiring from '../application/hiring.ts'
 import * as leave from '../application/leave.ts'
@@ -98,6 +99,10 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.translateNote, (ctx, { params, body }) =>
     staffNotes.translateNote(ctx, params.id, body.lang),
   )
+  implement(peopleApi.handovers, (ctx) => handover.latest(ctx))
+  implement(peopleApi.writeHandover, (ctx, { body }) => handover.write(ctx, body))
+  implement(peopleApi.signHandover, (ctx, { params }) => handover.sign(ctx, params.id))
+  implement(peopleApi.handoverBook, (ctx) => handover.book(ctx))
   implement(peopleApi.procedures, (ctx) => help.procedures(ctx))
   implement(peopleApi.saveProcedure, (ctx, { params, body }) => help.saveProcedure(ctx, params.id, body))
   implement(peopleApi.findHelp, (ctx, { query }) => help.findHelp(ctx, query.q))

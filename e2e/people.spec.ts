@@ -10,14 +10,14 @@ const day = (offset = 0) =>
 const month = () => day().slice(0, 7)
 
 /** A waiter with a PIN and their own sign-in, with a staff file and pay. */
-async function waiter(page: Page, company: SignedUp) {
-  const email = `sara-${crypto.randomUUID().slice(-12)}@example.com`
+async function waiter(page: Page, company: SignedUp, name = 'Sara', nameAr = 'سارة', pin = '2468') {
+  const email = `${name.toLowerCase()}-${crypto.randomUUID().slice(-12)}@example.com`
   const user = await api(page.request, identityApi.createUser, {
     body: {
-      name: 'Sara',
+      name,
       email,
       password: 'correct horse battery',
-      pin: '2468',
+      pin,
       roles: [{ branchId: null, builtinRole: 'waiter', roleId: null }],
     },
   })
@@ -25,8 +25,8 @@ async function waiter(page: Page, company: SignedUp) {
   await api(page.request, peopleApi.saveStaff, {
     params: { id: staffId },
     body: {
-      name: 'Sara',
-      nameAr: 'سارة',
+      name,
+      nameAr,
       job: 'waiter',
       userId: user.id,
       homeBranchId: company.branchId,
@@ -813,4 +813,47 @@ test('the team reads who is coming today, in English and Arabic', async ({ page 
   await expect(page.getByRole('heading', { name: 'من يأتي اليوم' })).toBeVisible()
   await expect(page.getByTestId('briefing-party')).toContainText('حساسية')
   await expectGoodPage(page)
+})
+
+test('a shift is handed over on a phone, signed by the next person and seen by the manager', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const ravi = await waiter(page, company, 'Ravi', 'رافي', '1357')
+  const phoneOf = async (email: string) => {
+    const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+    await signIn(phone, email)
+    await phone.goto('/my')
+    return phone
+  }
+
+  const closing = await phoneOf(sara.email)
+  await closing.getByRole('button', { name: 'Hand over my shift' }).click()
+  const sheet = closing.getByRole('dialog')
+  await sheet.getByLabel('What broke').fill('Ice machine stopped')
+  await sheet.getByLabel('Who is unhappy').fill('Table 12 waited long')
+  await sheet.getByRole('button', { name: 'Hand over', exact: true }).click()
+  await expect(closing.getByTestId('handover').getByText('Not read yet')).toBeVisible()
+  await expect(closing.getByRole('button', { name: 'I have read it' })).toHaveCount(0)
+
+  const opening = await phoneOf(ravi.email)
+  await expect(opening.getByText('Ice machine stopped')).toBeVisible()
+  await opening.getByRole('button', { name: 'I have read it' }).click()
+  await expect(opening.getByText(/^Read by Ravi,/)).toBeVisible()
+  await expectGoodPage(opening)
+
+  await page.goto('/team/handover')
+  await expect(page.getByTestId('handover').getByText('Table 12 waited long')).toBeVisible()
+  await expect(page.getByText(/^Read by Ravi,/)).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'تسليم الوردية' })).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(opening)
+  await opening.reload()
+  await expect(opening.getByRole('button', { name: 'سلّم ورديتي' })).toBeVisible()
+  await expectGoodPage(opening)
 })

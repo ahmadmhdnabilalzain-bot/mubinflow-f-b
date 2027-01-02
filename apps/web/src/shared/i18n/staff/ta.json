@@ -1320,5 +1320,20 @@
   "upkeep:help.ask.restart_screen": "{name} திரையை மறுதொடக்கம் செய்ய {who} கேட்கிறார்.",
   "upkeep:help.ask.test_print": "{name} இல் சோதனைப் பக்கம் அச்சிட {who} கேட்கிறார்.",
   "upkeep:help.refuse": "இப்போது வேண்டாம்",
-  "upkeep:help.title": "உதவிக் குழு கேட்கிறது"
+  "upkeep:help.title": "உதவிக் குழு கேட்கிறது",
+  "people:handover.title": "ஷிப்ட் ஒப்படைப்பு",
+  "people:handover.write": "என் ஷிப்ட்டை ஒப்படை",
+  "people:handover.broke": "என்ன பழுதானது",
+  "people:handover.ranOut": "என்ன தீர்ந்தது",
+  "people:handover.unhappy": "யார் அதிருப்தியில்",
+  "people:handover.other": "வேறு ஏதேனும்",
+  "people:handover.hint": "விருந்தினர் பெயர் அல்லது தொலைபேசி அல்ல, மேசை எண்ணை எழுதுங்கள். ஒன்றுமில்லையெனில் காலியாக விடுங்கள்.",
+  "people:handover.nothing": "தெரிவிக்க எதுவுமில்லை",
+  "people:handover.send": "ஒப்படை",
+  "people:handover.sign": "நான் படித்தேன்",
+  "people:handover.signedBy": "{name} படித்தார், {time}",
+  "people:handover.unsigned": "இன்னும் படிக்கப்படவில்லை",
+  "people:handover.empty": "இன்னும் ஒப்படைப்பு இல்லை",
+  "people:errors.handover_own": "எழுதியவர் அல்ல, அடுத்த ஷிப்ட் கையொப்பமிடும்.",
+  "people:errors.handover_personal": "தொலைபேசி எண்கள், மின்னஞ்சல் முகவரிகளைத் தவிர்க்கவும்."
 }

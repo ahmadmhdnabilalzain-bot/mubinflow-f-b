@@ -1320,5 +1320,20 @@
   "upkeep:help.ask.restart_screen": "{who} ले स्क्रिन {name} पुनः सुरु गर्न अनुरोध गर्नुभयो।",
   "upkeep:help.ask.test_print": "{who} ले {name} मा परीक्षण पृष्ठ प्रिन्ट गर्न अनुरोध गर्नुभयो।",
   "upkeep:help.refuse": "अहिले होइन",
-  "upkeep:help.title": "सपोर्टको अनुरोध"
+  "upkeep:help.title": "सपोर्टको अनुरोध",
+  "people:handover.title": "सिफ्ट हस्तान्तरण",
+  "people:handover.write": "मेरो सिफ्ट हस्तान्तरण गर्ने",
+  "people:handover.broke": "के बिग्रियो",
+  "people:handover.ranOut": "के सकियो",
+  "people:handover.unhappy": "को असन्तुष्ट छ",
+  "people:handover.other": "अरू केही",
+  "people:handover.hint": "टेबल नम्बर लेख्नुहोस्, पाहुनाको नाम वा फोन होइन। केही नभए खाली छोड्नुहोस्।",
+  "people:handover.nothing": "जानकारी दिनु केही छैन",
+  "people:handover.send": "हस्तान्तरण गर्नुहोस्",
+  "people:handover.sign": "मैले पढें",
+  "people:handover.signedBy": "{name} ले पढ्नुभयो, {time}",
+  "people:handover.unsigned": "अझै पढिएको छैन",
+  "people:handover.empty": "अझै कुनै हस्तान्तरण छैन",
+  "people:errors.handover_own": "यसमा अर्को सिफ्टले सही गर्छ, लेख्नेले होइन।",
+  "people:errors.handover_personal": "फोन नम्बर र इमेल नलेख्नुहोस्।"
 }

@@ -1320,5 +1320,20 @@
   "upkeep:help.ask.restart_screen": "{who} {name} স্ক্রিন রিস্টার্ট করতে চাইছেন।",
   "upkeep:help.ask.test_print": "{who} {name}-এ একটি টেস্ট পেজ প্রিন্ট করতে চাইছেন।",
   "upkeep:help.refuse": "এখন না",
-  "upkeep:help.title": "সাপোর্ট অনুরোধ করছে"
+  "upkeep:help.title": "সাপোর্ট অনুরোধ করছে",
+  "people:handover.title": "শিফট হস্তান্তর",
+  "people:handover.write": "আমার শিফট বুঝিয়ে দিন",
+  "people:handover.broke": "কী নষ্ট হয়েছে",
+  "people:handover.ranOut": "কী ফুরিয়ে গেছে",
+  "people:handover.unhappy": "কে অসন্তুষ্ট",
+  "people:handover.other": "আর কিছু",
+  "people:handover.hint": "টেবিল নম্বর লিখুন, অতিথির নাম বা ফোন নয়। কিছু না থাকলে খালি রাখুন।",
+  "people:handover.nothing": "জানানোর কিছু নেই",
+  "people:handover.send": "হস্তান্তর করুন",
+  "people:handover.sign": "আমি পড়েছি",
+  "people:handover.signedBy": "{name} পড়েছেন, {time}",
+  "people:handover.unsigned": "এখনো পড়া হয়নি",
+  "people:handover.empty": "এখনো কোনো হস্তান্তর নেই",
+  "people:errors.handover_own": "পরের শিফট এটি স্বাক্ষর করে, যিনি লিখেছেন তিনি নন।",
+  "people:errors.handover_personal": "ফোন নম্বর ও ইমেইল লিখবেন না।"
 }

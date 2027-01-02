@@ -1320,5 +1320,20 @@
   "upkeep:help.ask.restart_screen": "{who} स्क्रीन {name} को रीस्टार्ट करने की अनुमति माँग रहे हैं।",
   "upkeep:help.ask.test_print": "{who} {name} पर टेस्ट पेज प्रिंट करने की अनुमति माँग रहे हैं।",
   "upkeep:help.refuse": "अभी नहीं",
-  "upkeep:help.title": "सपोर्ट पूछ रहा है"
+  "upkeep:help.title": "सपोर्ट पूछ रहा है",
+  "people:handover.title": "शिफ्ट सौंपना",
+  "people:handover.write": "मेरी शिफ्ट सौंपें",
+  "people:handover.broke": "क्या खराब हुआ",
+  "people:handover.ranOut": "क्या खत्म हुआ",
+  "people:handover.unhappy": "कौन नाराज़ है",
+  "people:handover.other": "और कुछ",
+  "people:handover.hint": "टेबल नंबर लिखें, मेहमान का नाम या फ़ोन नहीं। जहाँ कुछ न हो, खाली छोड़ें।",
+  "people:handover.nothing": "बताने को कुछ नहीं",
+  "people:handover.send": "सौंपें",
+  "people:handover.sign": "मैंने पढ़ लिया",
+  "people:handover.signedBy": "{name} ने पढ़ा, {time}",
+  "people:handover.unsigned": "अभी पढ़ा नहीं गया",
+  "people:handover.empty": "अभी कोई हैंडओवर नहीं",
+  "people:errors.handover_own": "इसे अगली शिफ्ट साइन करती है, लिखने वाला नहीं।",
+  "people:errors.handover_personal": "फ़ोन नंबर और ईमेल न लिखें।"
 }

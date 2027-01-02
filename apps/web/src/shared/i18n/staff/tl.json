@@ -1320,5 +1320,20 @@
   "upkeep:help.ask.restart_screen": "Hinihiling ni {who} na i-restart ang screen na {name}.",
   "upkeep:help.ask.test_print": "Hinihiling ni {who} na mag-print ng test page sa {name}.",
   "upkeep:help.refuse": "Hindi muna",
-  "upkeep:help.title": "May hiling ang support"
+  "upkeep:help.title": "May hiling ang support",
+  "people:handover.title": "Pag-turnover ng shift",
+  "people:handover.write": "I-turnover ang shift ko",
+  "people:handover.broke": "Ano ang nasira",
+  "people:handover.ranOut": "Ano ang naubos",
+  "people:handover.unhappy": "Sino ang hindi natuwa",
+  "people:handover.other": "Iba pa",
+  "people:handover.hint": "Isulat ang numero ng mesa, hindi pangalan o telepono ng bisita. Iwang blangko ang walang sasabihin.",
+  "people:handover.nothing": "Walang iuulat",
+  "people:handover.send": "I-turnover",
+  "people:handover.sign": "Nabasa ko na",
+  "people:handover.signedBy": "Nabasa ni {name}, {time}",
+  "people:handover.unsigned": "Hindi pa nababasa",
+  "people:handover.empty": "Wala pang turnover",
+  "people:errors.handover_own": "Ang susunod na shift ang pipirma, hindi ang sumulat.",
+  "people:errors.handover_personal": "Huwag isama ang numero ng telepono at email."
 }

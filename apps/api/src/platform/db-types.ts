@@ -5245,6 +5245,38 @@ export interface PeopleDocument {
   provider: string | null
 }
 
+export interface PeopleHandover {
+  id: string
+  companyId: string
+  branchId: string
+  day: string
+  fromUserId: string
+  fromName: string
+  broke: string | null
+  ranOut: string | null
+  unhappy: string | null
+  other: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleHandoverSignature {
+  id: string
+  companyId: string
+  branchId: string
+  handoverId: string
+  userId: string
+  userName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleHolidayYear {
   id: string
   companyId: string
@@ -8327,6 +8359,8 @@ export interface DB {
   'people.checklistItem': PeopleChecklistItem
   'people.correction': PeopleCorrection
   'people.document': PeopleDocument
+  'people.handover': PeopleHandover
+  'people.handoverSignature': PeopleHandoverSignature
   'people.holidayYear': PeopleHolidayYear
   'people.leaveAdjustment': PeopleLeaveAdjustment
   'people.leaveRequest': PeopleLeaveRequest
