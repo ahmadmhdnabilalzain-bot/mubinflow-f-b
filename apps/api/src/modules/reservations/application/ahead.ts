@@ -219,7 +219,8 @@ export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
   const row = await getRow(ctx, id)
   if (row.aheadRefund !== 'due' || !row.aheadOrderId) return
   const order = await aheadOrder(ctx, row.aheadOrderId)
-  if (order.invoiceId) {
+  // All of it may have been given back already, as things the venue could not serve.
+  if (order.invoiceId && (await standing(ctx, row.aheadOrderId)).totalFils > 0) {
     await creditInvoice(ctx, order.invoiceId, {
       refundId: row.aheadOrderId,
       reason: 'Booking cancelled: paid ahead',

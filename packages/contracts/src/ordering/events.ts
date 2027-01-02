@@ -66,6 +66,8 @@ export const orderingEvents = {
      */
     sentAsLineId: Id.optional(),
     made: z.boolean(),
+    /** It was made and will not be served: its ingredients leave cost of sales and are written down as waste. */
+    thrownAway: z.boolean().optional(),
     reason: z.string(),
     valueFils: z.int(),
     /** Who cancelled it, what it was called, and whether the bill had been printed by then. */

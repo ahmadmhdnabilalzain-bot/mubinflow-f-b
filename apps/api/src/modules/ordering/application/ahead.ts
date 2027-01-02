@@ -10,10 +10,12 @@ import { checkAgainstMenu } from './guest/send.ts'
 import { shopSettings } from './guest/shop.ts'
 import { placeGuestOrder } from './guest-orders.ts'
 import { ageAsked } from './id-check.ts'
-import { releaseDueTickets, warnKitchen } from './kitchen.ts'
+import { releaseDueTickets, soldItems, warnKitchen } from './kitchen.ts'
 import { cancelOrder } from './orders.ts'
 import { kitchenFull } from './pace.ts'
+import { announce } from './practice.ts'
 import { readSettings } from './settings.ts'
+import { about, tableIdsOf } from './shared.ts'
 import { loadState, lockOrder, type OrderRow } from './state.ts'
 import { orderView } from './view.ts'
 
@@ -138,8 +140,9 @@ export async function dropAheadLines(ctx: Ctx, orderId: string, lineIds: string[
 }
 
 /**
- * Lines of a paid order that will not be served. The money is the credit note's business; here the kitchen's screen
- * is told. `started` says whether the kitchen already had something in front of it.
+ * Lines of a paid order that will not be served. The money is the credit note's business; here the kitchen is told and
+ * stock hears whether anybody had cooked them. What nobody started goes back to the shelf, what was started is waste.
+ * `started` says whether the kitchen already had something on its screen.
  */
 async function giveUpLines(
   ctx: Ctx,
@@ -201,15 +204,36 @@ async function giveUpLines(
       )
       .execute()
   }
-  await ctx.tx
-    .updateTable('ordering.orderLine')
-    .set({ cancelReason: reason, cancelledBy: ctx.actor.name })
-    .where('id', 'in', ids)
-    .execute()
+  const cooked = new Set(seen.filter((t) => t.state !== 'new').map((t) => t.lineId))
+  const tables = await tableIdsOf(ctx, order.id)
+  for (const line of lines) {
+    const made = cooked.has(line.id)
+    await ctx.tx
+      .updateTable('ordering.orderLine')
+      .set({ cancelReason: reason, cancelledBy: ctx.actor.name, made })
+      .where('id', '=', line.id)
+      .execute()
+    for (const item of soldItems(line)) {
+      await announce(ctx, order, 'ordering.line_voided', {
+        ...about(order, tables),
+        line: item,
+        made,
+        thrownAway: made,
+        reason,
+        // No money moves here.
+        valueFils: 0,
+        byName: ctx.actor.name,
+        mistake: false,
+        name: line.name,
+        nameAr: line.nameAr,
+        afterBill: false,
+      })
+    }
+  }
   await ctx.audit('ordering.ahead_given_up', {
     entity: 'order',
     entityId: order.id,
-    details: { number: order.number, reason, lines: lines.length },
+    details: { number: order.number, reason, lines: lines.length, cooked: cooked.size },
   })
   await ctx.live('ordering', { id: order.id })
   return { started: seen.length > 0 }

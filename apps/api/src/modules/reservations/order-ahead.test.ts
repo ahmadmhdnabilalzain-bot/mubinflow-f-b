@@ -6,13 +6,22 @@ import {
   identityApi,
   orderingApi,
   paymentsApi,
+  purchasingApi,
   ShopSettings,
+  stockApi,
   taxApi,
 } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { giveTrn, payOnline, sentBack, tellGateway, useTestGateway } from '../../../test/payments-fixture.ts'
+import {
+  books,
+  giveTrn,
+  payOnline,
+  sentBack,
+  tellGateway,
+  useTestGateway,
+} from '../../../test/payments-fixture.ts'
 
 // Ordering and paying ahead of a booking. The clock starts on Friday 1 January 2027, 12:00 in Dubai.
 
@@ -374,6 +383,107 @@ describe('ordering ahead', () => {
       expect(await v.notices()).toContain('payments.in_doubt')
       expect(await sentBack(t, v.company.branchId)).toBe(0)
     }
+  })
+
+  /** Dough for the pizza: 200 g each, 10 kg bought. */
+  const stocked = async (v: Awaited<ReturnType<typeof venue>>) => {
+    const owner = v.company.owner
+    const [supplier, dough] = [crypto.randomUUID(), crypto.randomUUID()]
+    await owner.call(purchasingApi.saveSupplier, { params: { id: supplier }, body: { name: 'Gulf Foods' } })
+    await owner.call(stockApi.saveIngredient, {
+      params: { id: dough },
+      body: { name: 'Dough', category: 'other', baseUnit: 'g', allergens: [] } as never,
+    })
+    await owner.call(stockApi.saveRecipe, {
+      params: { kind: 'item', id: v.menu.items.margherita },
+      body: { outputQty: 1_000, lines: [{ ingredientId: dough, qty: 200_000 }] } as never,
+    })
+    await owner.call(purchasingApi.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'B1',
+        date: DAY,
+        receiveNow: true,
+        lines: [
+          {
+            account: 'stock',
+            description: 'dough',
+            ingredientId: dough,
+            qty: 10_000_000,
+            netFils: 10_000,
+            vatFils: 0,
+          },
+        ],
+      },
+    })
+    await t.drainEvents()
+    return async () => (await owner.call(stockApi.list)).find((r) => r.id === dough)?.onHandQty
+  }
+  const costs = async (v: Awaited<ReturnType<typeof venue>>) => {
+    await t.drainEvents()
+    const all = await books(v.company, DAY)
+    const sum = (like: RegExp) =>
+      Object.entries(all).reduce((total, [name, fils]) => total + (like.test(name) ? fils : 0), 0)
+    return { sales: sum(/cost of/i), waste: sum(/waste/i) }
+  }
+
+  it('puts the ingredients back when it is cancelled before anybody cooked it', async () => {
+    const v = await venue()
+    const onHand = await stocked(v)
+    await v.pay((await v.send()).payUrl)
+    await t.drainEvents()
+    expect(await onHand()).toBe(9_800_000)
+    await cancelled(v)
+    await t.drainEvents()
+    expect(await onHand()).toBe(10_000_000)
+    expect(await costs(v)).toEqual({ sales: 0, waste: 0 })
+    expect(await tickets(v)).toEqual([])
+  })
+
+  it('keeps cooked food out of stock as waste with its reason, and marks it cancelled for the kitchen', async () => {
+    const v = await venue()
+    const onHand = await stocked(v)
+    await v.pay((await v.send()).payUrl)
+    t.clock.set(START)
+    await t.app.worker.runDueSchedules()
+    const id = (await v.kitchen()).tickets[0]?.id as string
+    const bump = () =>
+      v.owner.call(orderingApi.bumpTicket, {
+        params: { id },
+        body: { from: 'new', sawAllergies: ['milk', 'gluten'] },
+      })
+    await bump()
+    await bump()
+    expect((await v.kitchen()).tickets[0]?.state).toBe('preparing')
+    await cancelled(v)
+    await t.drainEvents()
+    // What the kitchen's screen reads, now and after any reload.
+    expect((await v.kitchen()).tickets[0]?.lines.map((l) => l.cancelled)).toEqual([true])
+    expect(await onHand()).toBe(9_800_000)
+    const [entry] = (await v.owner.call(stockApi.log)).filter((e) => e.kind === 'waste')
+    expect(entry).toMatchObject({ reason: 'order_cancelled', qty: 1_000 })
+    const after = await costs(v)
+    expect(after.sales).toBe(0)
+    expect(after.waste).toBeGreaterThan(0)
+  })
+
+  it('returns only what the venue cannot serve, once', async () => {
+    const v = await venue()
+    const onHand = await stocked(v)
+    const two = { menuItemId: v.menu.items.margherita, qty: 2_000, confirmAllergy: true }
+    await v.pay((await v.send({ lines: [two] })).payUrl)
+    await t.drainEvents()
+    expect(await onHand()).toBe(9_600_000)
+    const id = (await v.booking())?.id as string
+    const line = (await v.owner.call(api.aheadOfBooking, { params: { id } })).order?.lines[0]
+    const body = { requestId: crypto.randomUUID(), lineIds: [line?.id as string] }
+    await v.owner.call(api.aheadCannotServe, { params: { id }, body })
+    await v.owner.call(api.aheadCannotServe, { params: { id }, body })
+    await t.drainEvents()
+    expect(await onHand()).toBe(10_000_000)
+    await cancelled(v)
+    await t.drainEvents()
+    expect(await onHand()).toBe(10_000_000)
   })
 
   it('marks food already started as cancelled on the kitchen screen, and takes away the rest', async () => {
