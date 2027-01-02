@@ -1,5 +1,5 @@
 import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
-import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
+import { allGroups, areaAt, hasShape, mentionsAllergy, newId, type Point } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
 import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
@@ -106,6 +106,9 @@ export function Cart({
 }) {
   const x = useText()
   const [note, setNote] = useState('')
+  const [healthConsent, setHealthConsent] = useState(false)
+  // A note about an allergy says something about health, so it has a yes of its own.
+  const aboutHealth = [note, ...cart.map((l) => l.input.note ?? '')].some(mentionsAllergy)
   const [name, setName] = useState(state.name ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -152,6 +155,7 @@ export function Cart({
       ...(way ? { fulfilment: way } : {}),
       ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
       expectedFils: goods,
+      ...(aboutHealth ? { healthConsent } : {}),
     }
     const text = JSON.stringify(body)
     if (key.current.body !== text) key.current = { body: text, key: newId() }
@@ -180,7 +184,11 @@ export function Cart({
               {x.t('allergy_send')}
             </Button>
           )}
-          <Button wide disabled={busy || cart.length === 0 || !fulfilment.ready} onClick={() => send()}>
+          <Button
+            wide
+            disabled={busy || cart.length === 0 || !fulfilment.ready || (aboutHealth && !healthConsent)}
+            onClick={() => send()}
+          >
             {x.t(payFirst ? 'send.pay' : shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', {
               amount: x.money(total),
             })}
@@ -234,6 +242,17 @@ export function Cart({
           })}
         </ul>
         <Field area label={x.t('order_note')} value={note} onChange={setNote} maxLength={300} />
+        {aboutHealth && (
+          <label className="flex min-h-12 items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 size-5"
+              checked={healthConsent}
+              onChange={(e) => setHealthConsent(e.target.checked)}
+            />
+            <span>{x.t('health.agree')}</span>
+          </label>
+        )}
         {shop ? (
           <>
             {shop.pickup && shop.delivery && (

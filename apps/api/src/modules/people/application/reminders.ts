@@ -1,9 +1,11 @@
 import type { CreditNoteDocument, EventPayload, InvoiceDocument } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate, UAE_OFFSET_MINUTES } from '@mubinflow/core'
+import { emiratiRules, labourRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { previousMonth } from '../domain/time.ts'
 import { allStaff } from './common.ts'
-import { dueOn, unpaidMonth } from './payroll.ts'
+import { dueOn, standingOf, unpaidMonth } from './payroll.ts'
+import { payrollSettings } from './settings.ts'
 import { tasks } from './tasks.ts'
 
 /** Days before expiry at which a reminder goes out. */
@@ -44,6 +46,12 @@ export async function remindExpiringDocuments(ctx: Ctx): Promise<void> {
 
 /** Wages are due on the 1st of the next month: remind a week ahead, three days ahead, on the day and after. */
 export async function remindWages(ctx: Ctx): Promise<void> {
+  await remindComingWages(ctx)
+  await remindLateWages(ctx)
+  await remindFinalPay(ctx)
+}
+
+async function remindComingWages(ctx: Ctx): Promise<void> {
   const today = localDate(ctx.now)
   const day = Number(today.slice(8))
   const thisMonth = today.slice(0, 7)
@@ -52,6 +60,14 @@ export async function remindWages(ctx: Ctx): Promise<void> {
   const left = daysBetween(today, due)
   if (left > 7 || left < -10) return
   if (!(await unpaidMonth(ctx, month))) return
+  // Once approved, what counts is the share that was moved, and `remindLateWages` follows it.
+  const approved = await ctx.tx
+    .selectFrom('people.payroll')
+    .select('status')
+    .where('month', '=', month)
+    .where('status', '=', 'approved')
+    .executeTakeFirst()
+  if (left < 0 && approved) return
   const step = left > 3 ? 'week' : left > 0 ? 'soon' : left === 0 ? 'today' : 'late'
   await ctx.notify({
     kind: step === 'late' ? 'people.wages_late' : 'people.wages_due',
@@ -61,6 +77,109 @@ export async function remindWages(ctx: Ctx): Promise<void> {
     params: { month, day: due },
     link: '/team/payroll',
     dedupeKey: `people.wages:${month}:${step}`,
+  })
+}
+
+/** Approved months with less than the share moved: say so, and again at each step the ministry takes. */
+async function remindLateWages(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const open = await ctx.tx
+    .selectFrom('people.payroll')
+    .select(['id', 'month', 'dueOn'])
+    .where('status', '=', 'approved')
+    .where('dueOn', '<', today)
+    .execute()
+  for (const payroll of open) {
+    const lines = await ctx.tx
+      .selectFrom('people.payrollLine')
+      .select(['staffId', 'netFils'])
+      .where('payrollId', '=', payroll.id)
+      .execute()
+    const standing = await standingOf(ctx, payroll, lines)
+    if (standing.compliant) continue
+    const stage = standing.stage
+    await ctx.notify({
+      kind: stage ? `people.wages_stage_${stage.code}` : 'people.wages_late',
+      severity: 'critical',
+      permission: 'people.run_payroll',
+      branchId: null,
+      params: {
+        month: payroll.month,
+        day: payroll.dueOn,
+        days: stage?.day ?? 0,
+        percent: Math.floor(standing.shareBp / 100),
+      },
+      link: '/team/payroll',
+      dedupeKey: `people.wages:${payroll.month}:${stage ? stage.code : 'late'}`,
+    })
+  }
+}
+
+/** Everything a leaver is owed is due within 14 days of the last day. */
+async function remindFinalPay(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const within = labourRules(today).finalPayWithinDays
+  // Older leavers were settled before the system, or have been chased for months already.
+  const leavers = (await allStaff(ctx)).filter(
+    (s) => s.endDate && s.endDate >= addDays(today, -90) && addDays(s.endDate, within) < today,
+  )
+  if (leavers.length === 0) return
+  const paidBefore = new Set(
+    (await ctx.tx.selectFrom('people.pay').select('staffId').execute()).map((p) => p.staffId),
+  )
+  for (const person of leavers) {
+    const end = person.endDate as string
+    if (!paidBefore.has(person.id)) continue
+    const line = await ctx.tx
+      .selectFrom('people.payrollLine as l')
+      .innerJoin('people.payroll as p', 'p.id', 'l.payrollId')
+      .select(['p.id', 'p.status', 'l.netFils'])
+      .where('p.month', '=', end.slice(0, 7))
+      .where('l.staffId', '=', person.id)
+      .executeTakeFirst()
+    if (line?.status === 'paid') continue
+    if (line) {
+      const moved = await ctx.tx
+        .selectFrom('people.wageTransfer')
+        .select('amountFils')
+        .where('payrollId', '=', line.id)
+        .where('staffId', '=', person.id)
+        .execute()
+      if (moved.reduce((sum, m) => sum + m.amountFils, 0) >= line.netFils) continue
+    }
+    const day = addDays(end, within)
+    await ctx.notify({
+      kind: 'people.final_pay_overdue',
+      severity: 'critical',
+      permission: 'people.run_payroll',
+      branchId: null,
+      params: { name: person.name, day },
+      link: '/team/payroll',
+      dedupeKey: `people.final_pay:${person.id}:${end}`,
+    })
+  }
+}
+
+/** Taking on the twentieth and the fiftieth person brings Emiratisation duties: say it once at each. */
+export async function remindEmiratisation(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const headcount = (await allStaff(ctx)).filter(
+    (s) => s.startDate <= today && (!s.endDate || s.endDate >= today),
+  ).length
+  const rules = emiratiRules(today)
+  const reached =
+    headcount >= rules.largeFrom ? rules.largeFrom : headcount >= rules.smallFrom ? rules.smallFrom : 0
+  if (!reached) return
+  const { emiratiSector } = await payrollSettings(ctx)
+  if (reached === rules.smallFrom && emiratiSector === 'not_listed') return
+  await ctx.notify({
+    kind: reached === rules.largeFrom ? 'people.emiratis_large' : 'people.emiratis_small',
+    severity: 'warning',
+    permission: 'people.manage_staff',
+    branchId: null,
+    params: { count: reached },
+    link: '/team/staff',
+    dedupeKey: `people.emiratis:${reached}`,
   })
 }
 
@@ -98,6 +217,7 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
       branchId: invoice.branchId,
       sourceId: invoice.id,
       invoiceId: invoice.id,
+      orderId: invoice.orderId ?? null,
       userId: invoice.staffId,
       businessDay: invoice.businessDay,
       localHour: localHour(invoice.issuedAt),
@@ -114,6 +234,12 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
 /** A tip keyed in after the invoice was made is not on it. A second delivery adds nothing. */
 export async function noteAddedTip(ctx: Ctx, tip: EventPayload<'payments.captured'>): Promise<void> {
   if (!tip.tipOf) return
+  const sale = await ctx.tx
+    .selectFrom('people.sale')
+    .select('orderId')
+    .where('invoiceId', '=', tip.invoiceId ?? tip.paymentId)
+    .where('orderId', 'is not', null)
+    .executeTakeFirst()
   await ctx.tx
     .insertInto('people.sale')
     .values({
@@ -122,6 +248,7 @@ export async function noteAddedTip(ctx: Ctx, tip: EventPayload<'payments.capture
       branchId: ctx.branch,
       sourceId: tip.paymentId,
       invoiceId: tip.invoiceId ?? tip.paymentId,
+      orderId: sale?.orderId ?? null,
       userId: tip.staffId,
       businessDay: tip.businessDay,
       netFils: 0,

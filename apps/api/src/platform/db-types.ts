@@ -624,6 +624,7 @@ export interface ChannelsDriver {
   rowNode: string | null
   payPerTripFils: Generated<number>
   payPerHourFils: Generated<number>
+  middayConsentOn: string | null
 }
 
 export interface ChannelsDriverDuty {
@@ -1339,6 +1340,35 @@ export interface GuestsAppSubscription {
   rowNode: string | null
 }
 
+export interface GuestsBreach {
+  id: string
+  companyId: string
+  foundOn: string
+  what: string
+  dataAffected: string
+  peopleAffected: number | null
+  actions: Generated<string>
+  authorityToldOn: string | null
+  peopleToldOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsCallAttempt {
+  id: string
+  companyId: string
+  guestId: string
+  at: string
+  answered: boolean | null
+  madeBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsCampaign {
   id: string
   companyId: string
@@ -1643,6 +1673,21 @@ export interface GuestsPresence {
   tableIds: Generated<string[]>
   since: string
   leftAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsProcessingActivity {
+  id: string
+  companyId: string
+  name: string
+  purpose: string
+  dataKept: string
+  keptFor: string
+  sharedWith: Generated<string>
+  removedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4595,6 +4640,7 @@ export interface PeopleSale {
   rowNode: string | null
   localHour: number | null
   covers: number | null
+  orderId: string | null
 }
 
 export interface PeopleShift {
@@ -4692,6 +4738,20 @@ export interface PeopleTick {
   userName: string
   at: string
   photoFileId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleWageTransfer {
+  id: string
+  companyId: string
+  payrollId: string
+  staffId: string
+  amountFils: number
+  paidOn: string
+  recordedBy: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6950,6 +7010,8 @@ export interface DB {
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
   'guests.appSubscription': GuestsAppSubscription
+  'guests.breach': GuestsBreach
+  'guests.callAttempt': GuestsCallAttempt
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
   'guests.consent': GuestsConsent
@@ -6968,6 +7030,7 @@ export interface DB {
   'guests.mealPlan': GuestsMealPlan
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
+  'guests.processingActivity': GuestsProcessingActivity
   'guests.redemption': GuestsRedemption
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
@@ -7147,6 +7210,7 @@ export interface DB {
   'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
+  'people.wageTransfer': PeopleWageTransfer
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.cloudColumn': PlatformCloudColumn

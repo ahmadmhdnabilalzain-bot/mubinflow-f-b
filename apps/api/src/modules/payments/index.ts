@@ -42,6 +42,7 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
+export { tipsOfOrders } from './application/order-tips.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { guardReopen } from './application/reopen.ts'

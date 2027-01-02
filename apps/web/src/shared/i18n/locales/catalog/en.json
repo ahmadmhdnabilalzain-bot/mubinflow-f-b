@@ -1,4 +1,6 @@
 {
+  "print.service": "A service charge of {percent}% is added to the bill.",
+  "print.minimum": "Minimum charge: AED {amount} per guest.",
   "nav.menus": "Menus",
   "nav.items": "Dishes and drinks",
   "nav.options": "Sizes and extras",

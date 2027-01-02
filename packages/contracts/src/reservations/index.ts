@@ -350,6 +350,8 @@ export const BookingVenue = z.object({
   lastDate: IsoDate,
   /** What a party of which size pays, shown before booking. */
   deposits: z.array(DepositRule),
+  /** Per guest, told before a table is booked. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
   brand: GuestBrand,
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
@@ -383,6 +385,8 @@ export const OnlineBookInput = z.object({
   phone: Phone,
   language: Language,
   allergies: z.array(Allergen).default([]),
+  /** A separate yes to keeping the allergies, which say something about health. Needed with them. */
+  healthConsent: z.boolean().default(false),
   marketingConsent: z.boolean().default(false),
   /** Made up by the page, so that tapping twice books once. */
   requestKey: z.uuid(),

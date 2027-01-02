@@ -1,4 +1,10 @@
-import { type Allergen, type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
+import {
+  type Allergen,
+  type BookingVenue,
+  CONSENT_WORDING,
+  OnlineBookInput,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -70,6 +76,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
+  const [healthConsent, setHealthConsent] = useState(false)
   const [requestKey] = useState(newId)
   const [problem, setProblem] = useState<string>()
   const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
@@ -112,6 +119,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       phone,
       language: lang,
       allergies,
+      healthConsent: allergies.length > 0 && healthConsent,
       marketingConsent: consent,
       requestKey,
     })
@@ -121,6 +129,10 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         ? undefined
         : t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name'),
     )
+    if (body.success && allergies.length > 0 && !healthConsent) {
+      setProblem(t('errors.health_consent_needed'))
+      return
+    }
     if (body.success) book.mutate({ body: body.data, params: { branchId } })
   }
   return (
@@ -165,7 +177,19 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       <div className="grid gap-2">
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+        {allergies.length > 0 && (
+          <CheckboxField
+            label={CONSENT_WORDING.allergy[lang]}
+            checked={healthConsent}
+            onChange={setHealthConsent}
+          />
+        )}
       </div>
+      {venue.minimumChargeFils !== null && venue.minimumChargeFils > 0 && (
+        <p className="rounded-card border border-line bg-surface p-3">
+          {t('guest.minimum', { amount: format.money(venue.minimumChargeFils) })}
+        </p>
+      )}
       {rule && (
         <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
           {rule.depositPerGuestFils > 0 &&

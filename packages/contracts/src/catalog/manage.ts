@@ -539,6 +539,10 @@ export const ImportResult = z.object({
 export type ImportResult = z.infer<typeof ImportResult>
 
 export const PrintableMenu = z.object({
+  /** Charged on top at this branch when eating in: 0 when none. */
+  serviceChargeBp: z.int(),
+  /** Per guest. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
   name: z.string(),
   nameAr: z.string().nullable(),
   brandName: z.string(),

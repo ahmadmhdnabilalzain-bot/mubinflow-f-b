@@ -35,6 +35,13 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 
 - Staff screens (`/my`, `/clock`, the payslip) can be read in nine languages. The choice is kept on the device for each person. Texts are in `shared/i18n/staff/<language>.json`, and what is missing shows in English. A new text on these screens goes into all seven files (`staff.test.ts`).
 
+## Law on working time and wages
+
+- Rota warnings and the attendance rows check 144 hours in three weeks, two hours of overtime a day, the break after five hours and the limits on under-18s. Nobody under 15 can be taken on. In Abu Dhabi under-21s are kept off jobs that handle drink, and ordering refuses their alcohol sales.
+- After approval, what the bank moved is recorded per person. The month is paid when nobody is short; 85% of all of it keeps the ministry's steps away. Day 16 and 21 are marked as disputed between sources.
+- A delivery's card tip goes to its rider and stays out of the pool.
+- The books see wages leave only when the whole month is paid: `people.payroll_paid` is one event.
+
 ## With a server in the venue
 
 - Rota, clocking, corrections, leave, checklists and announcements work there without internet. Staff and training pages are read-only there and say so.
