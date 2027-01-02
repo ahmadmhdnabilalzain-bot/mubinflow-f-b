@@ -48,6 +48,7 @@ export {
   receivePayment,
 } from './application/from-account.ts'
 export { checkKeys } from './application/key-check.ts'
+export { moneyWaiting } from './application/money.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   closeOpenPayments,

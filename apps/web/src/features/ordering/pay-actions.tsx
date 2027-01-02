@@ -19,6 +19,34 @@ export function PayActions({ check }: { check: Check }) {
   const [asking, setAsking] = useState(false)
   const takes = can('payments.take')
   const pay = `/pos/pay/${check.id}`
+  if (check.waiting.length > 0) {
+    return (
+      <>
+        <div role="alert" className="grid gap-1 rounded-card border-2 border-warn bg-warn-soft p-3">
+          <p className="flex items-center gap-2 font-semibold">
+            <TriangleAlert className="size-5" aria-hidden />
+            {t('waiting.title')}
+          </p>
+          <p className="num">
+            {check.waiting
+              .map((p) =>
+                t('waiting.at', {
+                  amount: format.money(p.amountFils),
+                  time: format.time(p.at),
+                  till: p.till ?? t('waiting.no_till'),
+                }),
+              )
+              .join(' ')}
+          </p>
+        </div>
+        {takes && (
+          <LinkButton to={pay} size="lg">
+            {t('waiting.settle')}
+          </LinkButton>
+        )}
+      </>
+    )
+  }
   if (check.unsure.length === 0) {
     return takes ? (
       <LinkButton to={pay} size="lg">
