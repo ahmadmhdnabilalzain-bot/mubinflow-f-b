@@ -6,9 +6,11 @@ import { testHoldAvailable } from '../infrastructure/card-hold.ts'
 import { minimumAge, readSettings, SETTINGS_KEY, tradingDay } from './shared.ts'
 
 export async function settingsView(ctx: Ctx): Promise<NightSettingsView> {
+  const businessDay = await tradingDay(ctx)
   return {
     settings: await readSettings(ctx),
-    minAge: await minimumAge(ctx, await tradingDay(ctx)),
+    businessDay,
+    minAge: await minimumAge(ctx, businessDay),
     dry: (await getBranch(ctx, ctx.branch)).emirate === 'SHJ',
     testHoldAvailable: testHoldAvailable(ctx.services),
   }

@@ -34,6 +34,8 @@ export type NightSettings = z.infer<typeof NightSettings>
 
 export const NightSettingsView = z.object({
   settings: NightSettings,
+  /** The trading day it is now, which after midnight is still the night before. */
+  businessDay: IsoDate,
   minAge: z.int().nullable(),
   /** Alcohol may never be sold in Sharjah. */
   dry: z.boolean(),

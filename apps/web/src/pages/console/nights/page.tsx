@@ -1,5 +1,4 @@
 import { type NightEvent, nightlifeApi, type Promoter } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { EventForm } from '@/features/nightlife/event-form.tsx'
@@ -53,6 +52,7 @@ function Nights() {
   const toast = useToast()
   const events = useApi(nightlifeApi.events, { live: ['nightlife'] })
   const [planning, setPlanning] = useState(false)
+  const today = useApi(nightlifeApi.settings).data?.businessDay
   const create = useAction(nightlifeApi.createEvent, {
     refreshes: [nightlifeApi.events],
     onDone: (r) => navigate(`/nights/${r.id}`),
@@ -113,10 +113,10 @@ function Nights() {
           )
         }
       </QueryView>
-      {planning && (
+      {planning && today && (
         <Dialog open onClose={() => setPlanning(false)} title={t('plan_night')} size="lg">
           <EventForm
-            today={localDate(new Date())}
+            today={today}
             busy={create.isPending}
             onSave={(body) => create.mutate({ body }, { onError: (e) => toast('error', errorText(e)) })}
           />

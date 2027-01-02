@@ -6,7 +6,6 @@ import {
   nightlifeApi,
   type Permit,
 } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -157,7 +156,7 @@ function Details({ event }: { event: NightEvent }) {
     <EventForm
       key={`${event.id}:${event.status}`}
       start={event}
-      today={localDate(new Date())}
+      today={event.date}
       busy={save.isPending}
       onSave={(body) =>
         save.mutate({ params: { id: event.id }, body }, { onError: (e) => toast('error', errorText(e)) })
