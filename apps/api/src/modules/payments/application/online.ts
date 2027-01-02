@@ -1,5 +1,6 @@
 import type { OnlinePaymentState } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
+import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
@@ -15,6 +16,7 @@ import {
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { type AttemptRow, attemptRow, finish, QR_REFERENCE, received } from './attempts.ts'
+import { linkKey } from './links.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
@@ -61,8 +63,11 @@ export interface OnlinePaymentStatus {
   checkId?: string
 }
 
-export const payPagePath = (attemptId: string) => `/api/payments/pay-page/${attemptId}`
-export const returnPath = (attemptId: string) => `/api/payments/return/${attemptId}`
+export const payPagePath = (attemptId: string, key: string) => `/api/payments/pay-page/${attemptId}/${key}`
+export const returnPath = (attemptId: string, key: string) => `/api/payments/return/${attemptId}/${key}`
+/** How long a page that could not be closed is still asked about, and how often. */
+const FOLLOW_HOURS = 48
+const FOLLOW_EVERY_MINUTES = 5
 
 export const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
 
@@ -128,6 +133,10 @@ export async function startOnlinePayment(
   }
   const account = input.provider ? await accountOf(ctx, input.provider) : await activeAccount(ctx)
   if (!account?.active) throw invalid('online_payments_off', 'Online payment is not set up')
+  // Test keys take public test cards: on a live system that would close real bills with no money.
+  if (account.testMode && account.provider !== 'test' && ctx.services.config.env === 'production') {
+    throw invalid('online_test_mode', 'Online payment is in test mode. Pay another way')
+  }
   const gateway = await gatewayFor(ctx, account)
   const company = companyNamed(account.provider)
   const phone = input.phone ? normalisePhone(input.phone) : null
@@ -208,7 +217,8 @@ export async function startOnlinePayment(
   const id = ctx.newId()
   const expiresAt = new Date(ctx.now.getTime() + PAGE_MINUTES * 60_000)
   const back = `${ctx.services.guestUrl()}${withParam(input.returnPath, `payment=${id}`)}`
-  const returnUrl = `${ctx.services.guestUrl()}${returnPath(id)}`
+  const key = await linkKey(ctx, id)
+  const returnUrl = `${ctx.services.guestUrl()}${returnPath(id, key)}`
   let created: CreatedPayment
   try {
     created = await gateway.createPayment({
@@ -234,7 +244,7 @@ export async function startOnlinePayment(
     throw new AppError(502, 'gateway_unreachable', 'The payment company did not answer. Try again')
   }
   // A page the guest's browser has to post or draw is shown from an address of ours.
-  const payUrl = 'payUrl' in created ? created.payUrl : `${ctx.services.guestUrl()}${payPagePath(id)}`
+  const payUrl = 'payUrl' in created ? created.payUrl : `${ctx.services.guestUrl()}${payPagePath(id, key)}`
   await ctx.tx
     .insertInto('payments.attempt')
     .values({
@@ -294,8 +304,9 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
       if (attempt.problem !== 'amount_differs') await finish(own, attempt, 'in_doubt', 'amount_differs')
       return
     }
-    // Also when we had given up on it: the guest's money is gone all the same.
-    if (news.amountFils !== null && news.amountFils !== attempt.amountFils + attempt.tipFils) {
+    // Also when we had given up on it: the guest's money is gone all the same. "Paid" without saying how much is
+    // not enough either.
+    if (news.amountFils !== attempt.amountFils + attempt.tipFils) {
       if (attempt.problem !== 'amount_differs') await finish(own, attempt, 'in_doubt', 'amount_differs')
       return
     }
@@ -303,14 +314,15 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
   }
   if (news.state === 'failed') {
     if (attempt.state !== 'failed') await finish(own, attempt, 'failed')
+    // The company says the page is over: nothing is left to ask about.
+    if (attempt.followUntil) await note(own, attemptId, { followUntil: null })
     return
   }
-  await own.tx
-    .updateTable('payments.attempt')
-    .set({ checkedAt: own.now.toISOString() })
-    .where('id', '=', attemptId)
-    .execute()
+  await note(own, attemptId, { checkedAt: own.now.toISOString() })
 }
+
+const note = (ctx: Ctx, attemptId: string, values: { checkedAt?: string; followUntil?: string | null }) =>
+  ctx.tx.updateTable('payments.attempt').set(values).where('id', '=', attemptId).execute()
 
 async function gatewayOfAttempt(ctx: Ctx, attempt: AttemptRow) {
   const account = await accountOf(ctx, attempt.provider)
@@ -341,9 +353,14 @@ export async function giveUp(ctx: Ctx, attempt: AttemptRow): Promise<void> {
     if (!(error instanceof GatewayUnreachable || error instanceof GatewayRefused)) throw error
     throw new AppError(502, 'gateway_unreachable', 'The payment company did not answer. Try again')
   }
-  // A gateway that cannot close a page says it still waits: then it is only forgotten here, and a late payment
-  // is still taken.
-  await applyNews(ctx, attempt.id, now.state === 'pending' ? { state: 'failed', amountFils: null } : now)
+  if (now.state !== 'pending') return applyNews(ctx, attempt.id, now)
+  // A gateway that cannot close a page says it still waits: it is forgotten here and asked about for two more days,
+  // so that a late payment is still taken.
+  await applyNews(ctx, attempt.id, { state: 'failed', amountFils: null })
+  const last = Math.max(ctx.now.getTime(), attempt.expiresAt ? Date.parse(attempt.expiresAt) : 0)
+  await note(ctx.inBranch(attempt.branchId), attempt.id, {
+    followUntil: new Date(last + FOLLOW_HOURS * 3_600_000).toISOString(),
+  })
 }
 
 /**
@@ -387,6 +404,8 @@ export async function onlinePayment(ctx: Ctx, paymentId: string): Promise<Online
   ) {
     const news = await ask(ctx, attempt)
     if (news) await applyNews(ctx, attempt.id, news)
+    // Also without an answer, so that a screen left open does not call a silent company every second.
+    else await note(ctx, attempt.id, { checkedAt: ctx.now.toISOString() })
     attempt = (await attemptRow(ctx, paymentId)) as AttemptRow
   }
   const invoiceId =
@@ -408,12 +427,14 @@ export async function onlinePayment(ctx: Ctx, paymentId: string): Promise<Online
  */
 export async function checkBack(ctx: Ctx): Promise<void> {
   const due = new Date(ctx.now.getTime() - 60_000).toISOString()
-  const waiting = await ctx.tx
+  const online = ctx.tx
     .selectFrom('payments.attempt')
     .selectAll()
     .where('branchId', '=', ctx.branch)
     .where('method', '=', 'online')
     .where('kind', '=', 'charge')
+  // The longest unasked first, so that a few that never answer cannot keep the others waiting.
+  const waiting = await online
     .where((eb) =>
       eb.or([
         eb('state', '=', 'waiting'),
@@ -421,20 +442,40 @@ export async function checkBack(ctx: Ctx): Promise<void> {
       ]),
     )
     .where('startedAt', '<=', due)
+    .orderBy(sql`checked_at asc nulls first`)
     .orderBy('startedAt')
     .limit(20)
     .execute()
+  const again = new Date(ctx.now.getTime() - FOLLOW_EVERY_MINUTES * 60_000).toISOString()
+  const givenUp = await online
+    .where('state', '=', 'failed')
+    .where('followUntil', '>', ctx.now.toISOString())
+    .where((eb) => eb.or([eb('checkedAt', 'is', null), eb('checkedAt', '<=', again)]))
+    .orderBy(sql`checked_at asc nulls first`)
+    .limit(10)
+    .execute()
   const now = ctx.now.toISOString()
-  for (const attempt of waiting) {
+  for (const attempt of [...waiting, ...givenUp]) {
     const news = await ask(ctx, attempt)
     if (!news) {
       const silentSince = new Date(ctx.now.getTime() - UNREACHABLE_AFTER_MINUTES * 60_000).toISOString()
       if (attempt.state === 'waiting' && attempt.startedAt <= silentSince) {
         await finish(ctx, attempt, 'in_doubt', 'gateway_unreachable')
       }
+      await note(ctx, attempt.id, { checkedAt: now })
       continue
     }
-    if (news.state === 'pending' && attempt.expiresAt && attempt.expiresAt <= now) await giveUp(ctx, attempt)
-    else await applyNews(ctx, attempt.id, news)
+    const over = news.state === 'pending' && attempt.expiresAt && attempt.expiresAt <= now
+    if (!over || attempt.state === 'failed') {
+      await applyNews(ctx, attempt.id, news)
+      continue
+    }
+    try {
+      await giveUp(ctx, attempt)
+    } catch (error) {
+      // One company that does not answer must not undo what was just heard from the others.
+      if (!(error instanceof AppError && error.code === 'gateway_unreachable')) throw error
+      await note(ctx, attempt.id, { checkedAt: now })
+    }
   }
 }
