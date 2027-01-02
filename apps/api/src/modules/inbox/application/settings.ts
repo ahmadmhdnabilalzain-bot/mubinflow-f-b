@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import {
   ConnectedChannels,
+  type ConnectorInfo,
   InboxSettings,
   type MessagingAccount,
   type MessagingAccountInput,
@@ -9,10 +10,13 @@ import {
   type PhoneSystem,
 } from '@mubinflow/contracts'
 import { z } from 'zod'
+import { infoOf, missingFields } from '../../../platform/connectors/connector.ts'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { checkAddressAndName, RefusedAddress } from '../../../platform/outside.ts'
 import { getBranch } from '../../identity/index.ts'
+import { smsCompanies, smsCompany } from '../infrastructure/sms/registry.ts'
 import { stableId } from '../infrastructure/stable.ts'
 
 const SETTINGS = 'inbox.settings'
@@ -40,30 +44,43 @@ export async function saveInboxSettings(ctx: Ctx, input: InboxSettings): Promise
 
 type AccountRow = {
   channel: 'whatsapp' | 'sms'
-  provider: 'meta' | 'http' | 'test'
+  provider: string
   phoneNumberId: string
   url: string
   senderId: string
   sealedAccessToken: string | null
   sealedAppSecret: string | null
+  fields: unknown
+  secretKeys: string[]
+}
+
+/** What is there of an account, by the names its company gives the fields. Secrets only as "there is one". */
+function typedIn(a: AccountRow): Record<string, string> {
+  return {
+    ...(a.fields as Record<string, string>),
+    ...(a.url ? { url: a.url } : {}),
+    ...Object.fromEntries(a.secretKeys.map((key) => [key, 'saved'])),
+    ...(a.sealedAccessToken ? { accessToken: 'saved' } : {}),
+  }
 }
 
 /** What still has to be done before an account can be used. The practice one needs nothing, where it is allowed. */
 export function missingFor(ctx: Ctx, a: AccountRow): MessagingAccount['missing'] {
   if (a.provider === 'test') return testAvailable(ctx) ? [] : ['provider']
-  const need: [MessagingAccount['missing'][number], unknown][] =
-    a.channel === 'whatsapp'
-      ? [
-          ['phoneNumberId', a.phoneNumberId],
-          ['accessToken', a.sealedAccessToken],
-          ['appSecret', a.sealedAppSecret],
-        ]
-      : [
-          ['url', a.url],
-          ['senderId', a.senderId],
-          ['accessToken', a.sealedAccessToken],
-        ]
-  return need.filter(([, value]) => !value).map(([name]) => name)
+  if (a.channel === 'whatsapp') {
+    return (
+      [
+        ['phoneNumberId', a.phoneNumberId],
+        ['accessToken', a.sealedAccessToken],
+        ['appSecret', a.sealedAppSecret],
+      ] as const
+    )
+      .filter(([, value]) => !value)
+      .map(([name]) => name)
+  }
+  const company = smsCompany(a.provider)
+  if (!company) return ['provider']
+  return [...missingFields(company, typedIn(a)), ...(a.senderId ? [] : ['senderId'])]
 }
 
 export const accountsOf = (ctx: Ctx, branchId: string) =>
@@ -82,7 +99,7 @@ async function requireBranch(ctx: Ctx, branchId: string) {
 export async function listAccounts(
   ctx: Ctx,
   branchId: string,
-): Promise<{ items: MessagingAccount[]; testAvailable: boolean }> {
+): Promise<{ items: MessagingAccount[]; testAvailable: boolean; smsCompanies: ConnectorInfo[] }> {
   await requireBranch(ctx, branchId)
   const items = (await accountsOf(ctx, branchId)).map((a) => ({
     channel: a.channel,
@@ -90,13 +107,15 @@ export async function listAccounts(
     phoneNumberId: a.phoneNumberId,
     url: a.url,
     senderId: a.senderId,
+    values: a.fields as Record<string, string>,
+    saved: a.secretKeys,
     hasAccessToken: a.sealedAccessToken !== null,
     hasAppSecret: a.sealedAppSecret !== null,
     missing: missingFor(ctx, a),
     webhookUrl: a.channel === 'whatsapp' ? `${ctx.services.guestUrl()}/api/inbox/whatsapp/${a.id}` : null,
     verifyToken: a.channel === 'whatsapp' ? a.verifyToken : null,
   }))
-  return { items, testAvailable: testAvailable(ctx) }
+  return { items, testAvailable: testAvailable(ctx), smsCompanies: smsCompanies.map(infoOf) }
 }
 
 async function noteChannels(ctx: Ctx, branchId: string) {
@@ -114,6 +133,11 @@ export async function saveAccount(ctx: Ctx, branchId: string, input: MessagingAc
   await requireBranch(ctx, branchId)
   if (input.provider === 'test' && !testAvailable(ctx)) {
     throw invalid('test_provider_off', 'The practice provider is not available on a live system')
+  }
+  const company =
+    input.channel === 'sms' && input.provider !== 'test' ? smsCompany(input.provider) : undefined
+  if (input.channel === 'sms' && input.provider !== 'test' && !company) {
+    throw invalid('unknown_company', 'There is no company of this name')
   }
   // Said now, while somebody is looking at it. Every call checks again.
   if (input.channel === 'sms' && input.url) {
@@ -135,12 +159,33 @@ export async function saveAccount(ctx: Ctx, branchId: string, input: MessagingAc
   }
   const sealed = async (given: string, kept: string | null | undefined) =>
     given ? ctx.seal(given) : (kept ?? null)
+  // The company's own fields, split into what may be read back and what is sealed. A secret left empty stays.
+  const kept = before && before.provider === input.provider ? before : null
+  const readable: Record<string, string> = {}
+  const typed: Record<string, string> = {}
+  for (const f of company?.fields ?? []) {
+    // The two of "another gateway" have columns of their own, from before there were companies to choose.
+    if (
+      input.channel !== 'sms' ||
+      (input.provider === 'http' && (f.key === 'url' || f.key === 'accessToken'))
+    ) {
+      continue
+    }
+    const value = input.fields[f.key] ?? ''
+    if (!f.secret) readable[f.key] = value
+    else if (value) typed[f.key] = value
+  }
+  const [opened = ''] = kept?.sealedFields ? await ctx.unseal([kept.sealedFields]) : []
+  const secrets = { ...(opened ? (JSON.parse(opened) as Record<string, string>) : {}), ...typed }
   const values = {
+    fields: json(readable),
+    secretKeys: Object.keys(secrets).sort(),
+    sealedFields: Object.keys(secrets).length ? await ctx.seal(JSON.stringify(secrets)) : null,
     provider: input.provider,
     phoneNumberId: input.channel === 'whatsapp' ? input.phoneNumberId : '',
     url: input.channel === 'sms' ? input.url : '',
     senderId: input.channel === 'sms' ? input.senderId : '',
-    sealedAccessToken: await sealed(input.accessToken, before?.sealedAccessToken),
+    sealedAccessToken: await sealed(input.accessToken, kept?.sealedAccessToken),
     sealedAppSecret:
       input.channel === 'whatsapp' ? await sealed(input.appSecret, before?.sealedAppSecret) : null,
   }

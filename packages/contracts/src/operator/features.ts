@@ -134,6 +134,9 @@ const API_PATHS: [string, PlanFeature][] = [
 
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
+  // Learning the system is not something a plan withholds.
+  'guide',
+  'pos/guide',
   '',
   'account',
   'approvals',
