@@ -15,7 +15,7 @@ import { conflict, forbidden, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { shopWays } from '../../ordering/index.ts'
+import { branchOfHost, guestBase, shopWays } from '../../ordering/index.ts'
 import { bookingPagePath } from '../../reservations/index.ts'
 import { withHead } from '../domain/head.ts'
 import { slugFrom } from '../domain/slug.ts'
@@ -56,6 +56,22 @@ async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Pr
   return runAs(ctx.services, { ...page, actor: GUEST }, work)
 }
 
+/** On a venue's own web address, the front door is its public page once one is published. */
+export async function frontDoor(services: Services, host: string, path: string): Promise<string | null> {
+  if (path !== '/') return null
+  const branchId = await branchOfHost(services, host)
+  if (!branchId) return null
+  const page = await withSystem(services.db, (tx) =>
+    tx
+      .selectFrom('publicpage.page')
+      .select('slug')
+      .where('branchId', '=', branchId)
+      .where('published', '=', true)
+      .executeTakeFirst(),
+  )
+  return page ? `/v/${page.slug}` : null
+}
+
 /** The page with the venue's name in the address bar of whoever shares its link. */
 export async function previewPage(
   services: Services,
@@ -66,7 +82,8 @@ export async function previewPage(
   if (!found) return null
   const page = await runAs(services, { ...found, actor: GUEST }, pageView)
   const picture = page.coverFileId ?? page.brand.logoFileId
-  const site = services.guestUrl()
+  // The venue's own web address once proved: that is the one search engines should keep.
+  const site = await runAs(services, { ...found, actor: GUEST }, guestBase)
   return withHead(template, {
     title: [page.name, page.branchName].join(' · '),
     description: (

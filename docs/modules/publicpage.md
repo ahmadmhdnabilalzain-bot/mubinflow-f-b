@@ -11,10 +11,13 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - Edited in the cloud (`publicpage.manage`), also for a branch with its own server: the name in the address is claimed across all companies.
 - Alcohol and shisha are left off the shop's menu by the server (`ordering/application/guest/menu.ts`).
 
+- A shared link shows the venue's name, words and picture: the server writes them into the page's head (`domain/head.ts`).
+- On the venue's own web address (Settings, Guest ordering), `/` opens the public page once one is published.
+
 ## Open
 
 - Account: birthday, allergies, preferences, addresses, passes and gift cards, e-mail sign-in.
-- Own web address opening this page, link preview and search data, opening hours, pictures beyond the cover, order of the parts.
+- Search data (pay-online), opening hours, pictures beyond the cover, order of the parts.
 - Gift cards, tickets, waiting list and event requests on the page.
 - `booked` is not counted yet: the booking page has to report it.
 

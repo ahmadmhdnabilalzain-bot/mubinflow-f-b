@@ -10,7 +10,7 @@ import type { Endpoint } from '@mubinflow/contracts'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { ownAddressPage } from './modules/ordering/index.ts'
-import { previewPage } from './modules/publicpage/index.ts'
+import { frontDoor, previewPage } from './modules/publicpage/index.ts'
 import { modules } from './modules.ts'
 import { compressJson } from './platform/compress.ts'
 import type { Config } from './platform/config.ts'
@@ -188,7 +188,9 @@ export async function buildApp(
   http.addHook('onRequest', async (request, reply) => {
     if (request.method !== 'GET') return
     const [path = ''] = request.url.split('?')
-    const page = await ownAddressPage(services, request.hostname, path)
+    const page =
+      (await frontDoor(services, request.hostname, path)) ??
+      (await ownAddressPage(services, request.hostname, path))
     if (page) return reply.redirect(page, 302)
   })
 
