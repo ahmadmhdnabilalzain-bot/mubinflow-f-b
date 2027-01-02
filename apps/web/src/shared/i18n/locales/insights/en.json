@@ -29,7 +29,7 @@
   "report.empty_body": "Figures appear here as soon as bills are paid.",
   "report.empty_action": "Open the tills",
   "report.compared": "Arrows compare with {from} to {to}.",
-  "report.money_note": "Money is in AED. Net is without VAT and charges.",
+  "report.money_note": "Money is in AED. Net is without VAT and charges. Total is net, service charge, municipality fee, VAT and cash rounding added up.",
   "report.csv": "CSV file",
   "report.cost_incomplete": "Some dishes have no recipe or price yet, so their cost is missing and profit looks higher than it is.",
   "report.total": "Total",
@@ -397,5 +397,6 @@
   "actions.done": "Done",
   "errors.suggestion_changed": "The figures changed since you looked. Read the suggestion again.",
   "audit.price_raised": "Suggested price approved",
-  "audit.dish_taken_off": "Dish taken off the menu on a suggestion"
+  "audit.dish_taken_off": "Dish taken off the menu on a suggestion",
+  "col.rounding": "Cash rounding"
 }

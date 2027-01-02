@@ -326,5 +326,8 @@
   "between.trn": "TRN",
   "between.goods": "Stock transferred, at cost",
   "between.goods_back": "Stock returned, at cost",
-  "between.total": "Total"
+  "between.total": "Total",
+  "invoices.service": "Service charge",
+  "invoices.fee": "Municipality fee",
+  "invoices.rounding": "Cash rounding"
 }

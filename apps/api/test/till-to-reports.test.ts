@@ -250,6 +250,31 @@ describe('every report ties to the books and the VAT return', () => {
     expect(total(food, 'net') + total(drinks, 'net')).toBe(total(await query('days'), 'net'))
   })
 
+  it('adds up along every row, to the total of every column', async () => {
+    const parts = ['net', 'service', 'fee', 'vat', 'rounding']
+    for (const report of ['days', 'hours', 'weekdays', 'channels', 'tables'] as const) {
+      const found = await query(report)
+      const at = (key: string) => found.columns.findIndex((c) => c.key === key)
+      for (const values of [...found.rows.map((r) => r.values), found.totals]) {
+        const sum = parts.reduce((s, key) => s + Number(values[at(key)]), 0)
+        expect(sum, report).toBe(Number(values[at('total')]))
+      }
+      for (const key of [...parts, 'total']) {
+        expect(total(found, key), `${report} ${key}`).toBe(
+          found.rows.reduce((s, r) => s + Number(r.values[at(key)]), 0),
+        )
+      }
+    }
+    // The invoices list carries the same parts into its spreadsheet.
+    const { items } = await company.owner.call(taxApi.listInvoices, { query: {} })
+    expect(items.length).toBeGreaterThan(0)
+    for (const i of items) {
+      expect(i.netFils + i.serviceChargeFils + i.municipalityFeeFils + i.vatFils + i.roundingFils).toBe(
+        i.totalFils,
+      )
+    }
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)

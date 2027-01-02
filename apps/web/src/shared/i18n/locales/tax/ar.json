@@ -326,5 +326,8 @@
   "between.trn": "الرقم الضريبي",
   "between.goods": "مخزون محوّل بالتكلفة",
   "between.goods_back": "مخزون مرتجع بالتكلفة",
-  "between.total": "الإجمالي"
+  "between.total": "الإجمالي",
+  "invoices.service": "رسم الخدمة",
+  "invoices.fee": "رسم البلدية",
+  "invoices.rounding": "تقريب النقد"
 }
