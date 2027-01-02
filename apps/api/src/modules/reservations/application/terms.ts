@@ -84,7 +84,8 @@ export async function dueAfter(ctx: Ctx, rules: BookingRules, row: Row, sitting:
 /** Keeps the minimum spend of a booking with the nights' code, which charges what is missing to it. */
 export async function keepMinimum(ctx: Ctx, row: Row): Promise<void> {
   const over = row.status === 'cancelled' || row.status === 'no_show'
-  const minSpendFils = over ? 0 : Number(row.minSpendFils)
+  // What was paid ahead has been spent already.
+  const minSpendFils = over ? 0 : Math.max(0, Number(row.minSpendFils) - Number(row.aheadFils))
   // Most bookings have no minimum and never had one.
   if (minSpendFils === 0 && !row.spendTerms) return
   const night = minSpendFils ? await nightOn(ctx, row.businessDay) : null

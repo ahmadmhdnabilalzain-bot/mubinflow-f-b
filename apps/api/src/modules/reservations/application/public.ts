@@ -13,6 +13,7 @@ import { getBranch, listBrands } from '../../identity/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
+import { canOrderAhead, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import {
@@ -210,6 +211,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     ...(row.status === 'booked'
       ? cancellation(row, paid, ctx.now)
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
+    canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
     allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
     lateCancelHours: row.noShowFeeFils > 0 ? (lateHours(row) ?? null) : null,
@@ -415,6 +417,29 @@ export async function myAllergies(
       })
     }
     return guestView(c, await getRow(c, row.id))
+  })
+}
+
+export async function myOrderAhead(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, (c, row) => orderAheadView(c, row))
+}
+
+export async function myOrderSend(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderSend>,
+) {
+  return onMine(ctx, link, (c, row) => sendAhead(c, row, input, `/book/manage/${link}`))
+}
+
+export async function myOrderTime(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderTime>,
+) {
+  return onMine(ctx, link, async (c, row) => {
+    await retimeAhead(c, row, input.readyAt)
+    return orderAheadView(c, await getRow(c, row.id))
   })
 }
 

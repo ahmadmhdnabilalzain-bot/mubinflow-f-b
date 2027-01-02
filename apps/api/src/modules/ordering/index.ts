@@ -23,6 +23,16 @@ import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
 export {
+  type AheadOrderInput,
+  aheadMenu,
+  aheadOrder,
+  moveAheadOrder,
+  payAheadOrder,
+  placeAheadOrder,
+  tellAheadAllergies,
+  withdrawAheadOrder,
+} from './application/ahead.ts'
+export {
   type AppOrderInput,
   type AppOrderPlaced,
   type DeliveryOrder,
