@@ -1,6 +1,9 @@
 # Security review: report
 
-@@ONE@@
+## 1. Branch and last commit
+
+`claude/security`, started from `claude/stage-2` and holding everything on it when this was written. The code was last
+changed in c1fc3fc; the commit after it changes only this report.
 ## 2. What a user gets
 
 The threats, what stops them, 24 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
@@ -24,7 +27,21 @@ After the lead's review:
 
 ## 3. Proof
 
-@@PROOF@@
+On c1fc3fc:
+
+```
+pnpm lint       Checked 992 files in 619ms. No fixes applied.
+pnpm typecheck  tsc -p packages/core && ... && tsc -p .        (no errors printed)
+pnpm db:types   Database is up to date / Wrote db-types.ts      (git status: clean)
+npx vitest run  Test Files  92 passed (92)
+                     Tests  851 passed (851)
+pnpm build      ✓ built in 716ms
+pnpm e2e        79 passed (5.0m)
+bash deploy/test.sh mubinflow:sec   12 ok lines, "All good"
+pnpm audit      2 vulnerabilities found. Severity: 1 low | 1 moderate
+```
+
+CI does not run on this branch: it runs on `main` and on pull requests, and none was opened.
 
 ## 4. Not done
 
