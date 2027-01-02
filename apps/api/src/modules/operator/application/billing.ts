@@ -1,5 +1,5 @@
 import type { Buyer, PaymentInput, ReceiptDocument, SaleLine } from '@mubinflow/contracts'
-import { addDays, daysBetween } from '@mubinflow/core'
+import { addDays, applyRate, daysBetween } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { Ctx } from '../../../platform/context.ts'
@@ -189,9 +189,14 @@ export async function billIfDue(ctx: Ctx): Promise<string | null> {
   })
 
   const dueOn = addDays(now, PAYMENT_DAYS)
+  const resold = await resellerOf(ctx)
   await ctx.tx
     .insertInto('operator.charge')
     .values({
+      resellerId: resold?.id ?? null,
+      resellerShareFils: resold?.sharePercent
+        ? applyRate(invoice.totals.netFils, resold.sharePercent * 100)
+        : 0,
       id: ctx.newId(),
       companyId: ctx.companyId,
       periodStart: from,

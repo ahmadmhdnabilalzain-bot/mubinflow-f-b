@@ -15,7 +15,9 @@ const dmy = (date: string) => date.split('-').reverse().join('/')
 const amount = (fils: number) => (fils === 0 ? '' : formatAed(fils))
 
 /** Column names each program's journal import expects. Accounts are matched by code or name there. */
-const FORMATS: Record<ExportFormat, [string, (l: ExportLine) => string][]> = {
+type Column = [string, (l: ExportLine, first: boolean) => string]
+
+const FORMATS: Record<ExportFormat, Column[]> = {
   general: [
     ['Entry', (l) => l.entry],
     ['Date', (l) => l.date],
@@ -58,9 +60,10 @@ const FORMATS: Record<ExportFormat, [string, (l: ExportLine) => string][]> = {
     ['Ledger Amount Dr/Cr', (l) => (l.debitFils ? 'Dr' : 'Cr')],
     ['Voucher Narration', (l) => l.description],
   ],
+  // Odoo reads a row with a date or a reference as a new entry: the later lines of one leave both empty.
   odoo: [
-    ['ref', (l) => l.entry],
-    ['date', (l) => l.date],
+    ['ref', (l, first) => (first ? l.entry : '')],
+    ['date', (l, first) => (first ? l.date : '')],
     ['line_ids/account_id', (l) => l.code],
     ['line_ids/name', (l) => l.description],
     ['line_ids/debit', (l) => formatAed(l.debitFils)],
@@ -72,6 +75,6 @@ export function exportCsv(format: ExportFormat, lines: readonly ExportLine[]): s
   const columns = FORMATS[format]
   return [
     csvRow(columns.map(([name]) => name)),
-    ...lines.map((l) => csvRow(columns.map(([, value]) => value(l)))),
+    ...lines.map((l, i) => csvRow(columns.map(([, value]) => value(l, lines[i - 1]?.entry !== l.entry)))),
   ].join('\r\n')
 }

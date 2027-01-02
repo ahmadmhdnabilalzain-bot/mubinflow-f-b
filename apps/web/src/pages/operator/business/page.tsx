@@ -1,6 +1,7 @@
 import { customersApi, EMIRATES, type SellerBusiness, SellerBusinessInput } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { useOperator } from '@/entities/operator'
+import { ResellerAccount } from '@/features/operator/reseller-account'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
@@ -27,7 +28,7 @@ export default function BusinessPage() {
 }
 
 function Form({ data }: { data: SellerBusiness }) {
-  const { isSeller } = useOperator()
+  const { isSeller, staff } = useOperator()
   const t = useT('operator')
   const common = useT('common')
   const toast = useToast()
@@ -47,6 +48,9 @@ function Form({ data }: { data: SellerBusiness }) {
     supportPhone: data.supportPhone ?? '',
     supportEmail: data.supportEmail ?? '',
     supportHours: data.supportHours ?? '',
+    supportUrgentHours: data.supportUrgentHours,
+    supportNormalHours: data.supportNormalHours,
+    uptimeTargetPercent: data.uptimeTargetPercent,
   })
   const { errors } = form.formState
   const submit = form.handleSubmit((values) => save.mutate({ body: values }))
@@ -97,6 +101,30 @@ function Form({ data }: { data: SellerBusiness }) {
           {...form.register('supportEmail', { setValueAs: (v) => v || null })}
         />
         {text('supportHours')}
+        {(['supportUrgentHours', 'supportNormalHours'] as const).map((name) => (
+          <TextField
+            key={name}
+            label={t(`business.${name}`)}
+            hint={t('business.promises_hint')}
+            type="number"
+            inputMode="numeric"
+            error={errors[name]?.message}
+            {...form.register(name, { setValueAs: (v) => (v === '' || v === null ? null : Number(v)) })}
+          />
+        ))}
+        {isSeller && (
+          <TextField
+            label={t('business.uptimeTargetPercent')}
+            hint={t('business.promises_hint')}
+            type="number"
+            step="0.01"
+            inputMode="decimal"
+            error={errors.uptimeTargetPercent?.message}
+            {...form.register('uptimeTargetPercent', {
+              setValueAs: (v) => (v === '' || v === null ? null : Number(v)),
+            })}
+          />
+        )}
         {save.error && (
           <p role="alert" className="text-danger">
             {errorText(save.error)}
@@ -107,6 +135,11 @@ function Form({ data }: { data: SellerBusiness }) {
         </Button>
       </form>
       {data.companyName && <BooksLogin email={data.booksEmail} />}
+      {staff.resellerId && (
+        <Card title={t('share.mine')} className="max-w-xl">
+          <ResellerAccount id={staff.resellerId} />
+        </Card>
+      )}
       {isSeller && (
         <Card title={t('business.licence_key')} className="max-w-xl">
           <p className="mb-2 text-sm text-ink-soft">{t('business.licence_key_body')}</p>

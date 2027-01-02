@@ -3064,6 +3064,9 @@ export interface OperatorBusiness {
   supportPhone: string | null
   supportEmail: string | null
   supportHours: string | null
+  uptimeTargetPercent: string | null
+  supportUrgentHours: number | null
+  supportNormalHours: number | null
 }
 
 export interface OperatorCharge {
@@ -3088,6 +3091,8 @@ export interface OperatorCharge {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  resellerId: string | null
+  resellerShareFils: Generated<number>
 }
 
 export interface OperatorClosure {
@@ -3192,6 +3197,24 @@ export interface OperatorReseller {
   sellerCompanyId: string | null
   sellerBranchId: string | null
   disabledAt: string | null
+  createdAt: Generated<string>
+  supportUrgentHours: number | null
+  supportNormalHours: number | null
+  sharePercent: number | null
+}
+
+export interface OperatorResellerCharge {
+  id: string
+  resellerId: string
+  issuedOn: string
+  dueOn: string
+  netFils: number
+  totalFils: number
+  invoiceId: string
+  invoiceNumber: string
+  paidOn: string | null
+  paidMethod: string | null
+  paidReference: string | null
   createdAt: Generated<string>
 }
 
@@ -6752,6 +6775,7 @@ export interface DB {
   'operator.plan': OperatorPlan
   'operator.reminder': OperatorReminder
   'operator.reseller': OperatorReseller
+  'operator.resellerCharge': OperatorResellerCharge
   'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff

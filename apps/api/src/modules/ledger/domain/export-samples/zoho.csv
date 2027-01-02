@@ -1,0 +1,6 @@
+Journal Date,Reference Number,Notes,Account,Debit,Credit
+2027-03-05,J1,sale - B1-000001,Cash,105.00,
+2027-03-05,J1,sale - B1-000001,Food sales,,100.00
+2027-03-05,J1,sale - B1-000001,VAT on sales,,5.00
+2027-03-31,J2,"expense - Gas, March",Utilities,1250.50,
+2027-03-31,J2,"expense - Gas, March",Cash,,1250.50
