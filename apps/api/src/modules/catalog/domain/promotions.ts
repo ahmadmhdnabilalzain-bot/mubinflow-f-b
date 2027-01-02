@@ -16,6 +16,8 @@ export interface Promotion {
   priority: number
   /** How many more times it may be given to this order. Null: as often as it fits. */
   timesLeft: number | null
+  /** Older terms of the same offer share its cap. Left out: it has only its own. */
+  family?: string
 }
 
 export interface PromotionLine {
@@ -33,6 +35,8 @@ export interface Given {
   lines: Map<string, { amountFils: Fils; promotionIds: Set<string> }>
   times: Map<string, number>
 }
+
+const familyOf = (p: Promotion) => p.family ?? p.id
 
 interface Unit {
   line: PromotionLine
@@ -75,10 +79,11 @@ function mark(p: Promotion, units: readonly Unit[]) {
   }
 }
 
-function buyAndGet(given: Given, p: Promotion, units: Unit[]) {
+function buyAndGet(given: Given, p: Promotion, units: Unit[], used: Map<string, number>) {
   const taken = new Set<Unit>()
   let times = 0
-  while (p.timesLeft === null || times < p.timesLeft) {
+  const before = used.get(familyOf(p)) ?? 0
+  while (p.timesLeft === null || before + times < p.timesLeft) {
     const open = units.filter((u) => !taken.has(u) && free(p, u))
     // The dearest are the ones paid for and the cheapest the ones given, as a guest expects of "the cheapest free".
     const buy = open
@@ -96,15 +101,18 @@ function buyAndGet(given: Given, p: Promotion, units: Unit[]) {
     mark(p, [...buy, ...get])
     times += 1
   }
-  if (times > 0) given.times.set(p.id, times)
+  if (times === 0) return
+  given.times.set(p.id, times)
+  used.set(familyOf(p), before + times)
 }
 
-function coupon(given: Given, p: Promotion, units: Unit[]) {
+function coupon(given: Given, p: Promotion, units: Unit[], used: Map<string, number>) {
   const open = units.filter(
     (u) =>
       free(p, u) && (p.getItemIds.length === 0 || p.getItemIds.includes(u.line.menuItemId)) && u.left > 0,
   )
-  if (open.length === 0 || p.timesLeft === 0) return
+  // One coupon once on an order, under whichever of its terms.
+  if (open.length === 0 || p.timesLeft === 0 || used.has(familyOf(p))) return
   if (p.amountOff === null) for (const u of open) give(given, p, u, applyRate(u.left, p.percentOff))
   else {
     let rest = Math.min(
@@ -119,6 +127,7 @@ function coupon(given: Given, p: Promotion, units: Unit[]) {
   }
   mark(p, open)
   given.times.set(p.id, 1)
+  used.set(familyOf(p), 1)
 }
 
 /**
@@ -141,9 +150,10 @@ export function applyPromotions(
         Number(a.kind === 'coupon') - Number(b.kind === 'coupon') ||
         a.id.localeCompare(b.id),
     )
+  const used = new Map<string, number>()
   for (const p of ordered) {
-    if (p.kind === 'coupon') coupon(given, p, units)
-    else buyAndGet(given, p, units)
+    if (p.kind === 'coupon') coupon(given, p, units, used)
+    else buyAndGet(given, p, units, used)
   }
   return given
 }

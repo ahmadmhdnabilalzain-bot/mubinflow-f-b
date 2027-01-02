@@ -20,8 +20,14 @@ const Payment = z.object({
 
 /** Events this module announces. Names start with "payments.". */
 export const paymentsEvents = {
-  'payments.captured': Payment,
-  'payments.refunded': Payment.extend({ refundId: Id, reason: z.string() }),
+  /** pass: a prepaid pass was sold. Its money is booked with the gift cards, and it is called a pass. */
+  'payments.captured': Payment.extend({ pass: z.boolean().optional() }),
+  'payments.refunded': Payment.extend({
+    refundId: Id,
+    reason: z.string(),
+    /** What rounding to the coin added to the cash handed over, or took off it. */
+    roundingFils: z.int().optional(),
+  }),
   /** Cash put into or taken out of the drawer for something other than a sale. */
   'payments.cash_moved': z.object({
     movementId: Id,

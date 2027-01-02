@@ -281,6 +281,9 @@ export interface CatalogPromotion {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  since: string | null
+  endedAt: string | null
+  replacedBy: string | null
 }
 
 export interface CatalogPromotionUse {
@@ -374,6 +377,23 @@ export interface CatalogUpsell {
   targetId: string
   targetKind: 'item' | 'section'
   itemIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsAdSpend {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  day: string
+  amountFils: number
+  note: string
+  reverses: string | null
+  enteredBy: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4075,6 +4095,7 @@ export interface PaymentsRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  roundingFils: Generated<number>
 }
 
 export interface PaymentsReopenedInvoice {
@@ -5128,6 +5149,18 @@ export interface PurchasingPayment {
   rowNode: string | null
 }
 
+export interface PurchasingPreference {
+  id: string
+  companyId: string
+  ingredientId: string
+  preferredId: string | null
+  backupId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPrice {
   id: string
   companyId: string
@@ -5336,6 +5369,8 @@ export interface PurchasingSupplierLink {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  lastUsedAt: string | null
+  endedAt: string | null
 }
 
 export interface PurchasingSupplierSubmission {
@@ -5620,6 +5655,9 @@ export interface SegmentsEvent {
   otherCostFils: Generated<number>
   acceptedBy: string | null
   emirate: string | null
+  atVenue: Generated<boolean>
+  areaId: string | null
+  endTime: string | null
 }
 
 export interface SegmentsEventInvoice {
@@ -6061,6 +6099,16 @@ export interface StockConsigned {
   rowNode: string | null
 }
 
+export interface StockCorrected {
+  id: string
+  companyId: string
+  correctionId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockCount {
   id: string
   companyId: string
@@ -6223,6 +6271,57 @@ export interface StockPrice {
   sourceId: string
   lineKey: Generated<string>
   receiptId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockPriceCorrection {
+  id: string
+  companyId: string
+  priceId: string
+  creditId: string
+  fils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockPriceNet {
+  id: string | null
+  companyId: string | null
+  ingredientId: string | null
+  date: string | null
+  qty: number | null
+  supplierId: string | null
+  supplierName: string | null
+  source: string | null
+  sourceId: string | null
+  lineKey: string | null
+  receiptId: string | null
+  createdAt: string | null
+  netFils: number | null
+}
+
+export interface StockRecipeApproval {
+  id: string
+  companyId: string
+  menuItemId: string
+  approvedBy: string
+  approvedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockRecipePhoto {
+  id: string
+  companyId: string
+  menuItemId: string
+  fileId: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6696,6 +6795,7 @@ export interface DB {
   'catalog.stockBlock': CatalogStockBlock
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
+  'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
@@ -6977,6 +7077,7 @@ export interface DB {
   'purchasing.orderLine': PurchasingOrderLine
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
+  'purchasing.preference': PurchasingPreference
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.rebate': PurchasingRebate
@@ -7031,6 +7132,7 @@ export interface DB {
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.consigned': StockConsigned
+  'stock.corrected': StockCorrected
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
@@ -7041,6 +7143,10 @@ export interface DB {
   'stock.pack': StockPack
   'stock.place': StockPlace
   'stock.price': StockPrice
+  'stock.priceCorrection': StockPriceCorrection
+  'stock.priceNet': StockPriceNet
+  'stock.recipeApproval': StockRecipeApproval
+  'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid
