@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CalorieMethod } from '../catalog/manage.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 import { REPORT_GROUPS } from './report-shelf.ts'
@@ -1136,6 +1137,36 @@ export const Inspection = z.object({
   batches: z.array(Batch),
   chemicals: z.array(Chemical),
   idChecks: z.array(IdCheck),
+  /** Pest control, grease trap, water tank and other firms. */
+  firms: z.array(ContractorVisit),
+  /** Food handlers who reported being ill. */
+  illnesses: z.array(Illness),
+  haccp: HaccpPlan,
+  waste: SortedWaste,
+  /** What is on sale, with its allergens and calories. */
+  dishes: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      allergens: z.array(z.string()),
+      calories: z.int().nullable(),
+      calorieMethod: CalorieMethod.nullable(),
+    }),
+  ),
+  /** Who the venue buys from, with the approval and the licence of each. */
+  suppliers: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      approval: z.enum(['approved', 'pending', 'suspended']),
+      licenceExpiresOn: IsoDate.nullable(),
+    }),
+  ),
+  /** The latest tax invoices. Empty for somebody who may not see tax documents. */
+  invoices: z.array(z.object({ id: Id, number: z.string(), issuedAt: IsoDateTime, totalFils: z.int() })),
+  /** Drink bought, sold and in stock. Null without a licence, or without the right to see it. */
+  alcohol: AlcoholReport.nullable(),
 })
 export type Inspection = z.infer<typeof Inspection>
 

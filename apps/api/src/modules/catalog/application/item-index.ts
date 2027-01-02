@@ -1,4 +1,4 @@
-import type { IndexedItem, ItemType } from '@mubinflow/contracts'
+import type { CalorieMethod, IndexedItem, ItemType } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
@@ -81,4 +81,14 @@ export async function alcoholicItems(ctx: Ctx, ids: readonly string[]): Promise<
     .execute()
   const recipes = (await recipeMarks(ctx)).items
   return new Set([...found.map((i) => i.id), ...ids.filter((id) => recipes.get(id)?.alcohol)])
+}
+
+/** How each dish's calories were worked out, where somebody said: the proof an inspector asks about. */
+export async function calorieMethods(ctx: Ctx): Promise<Map<string, CalorieMethod>> {
+  const rows = await ctx.tx
+    .selectFrom('catalog.item')
+    .select(['id', 'calorieMethod'])
+    .where('calorieMethod', 'is not', null)
+    .execute()
+  return new Map(rows.map((r) => [r.id, r.calorieMethod as CalorieMethod]))
 }

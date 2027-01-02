@@ -1,6 +1,7 @@
 import { complianceApi, type Inspection } from '@mubinflow/contracts'
 import { Plus, ScanEye, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { Link } from 'react-router'
 import { useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import {
@@ -25,10 +26,18 @@ const TOPICS = [
   'checks',
   'equipment',
   'suppliers',
+  'approved_suppliers',
+  'firms',
   'chemicals',
   'oil',
+  'waste',
+  'illness',
+  'haccp',
+  'dishes',
   'incidents',
   'alcohol',
+  'drink_stock',
+  'invoices',
   'visits',
 ] as const
 
@@ -118,7 +127,7 @@ function InspectionMode({ onClose }: { onClose: () => void }) {
             </p>
             <ReadinessLine readiness={data.readiness} />
             <nav aria-label={t('inspection.topics')} className="mb-6 flex flex-wrap gap-2">
-              {TOPICS.map((topic) => (
+              {TOPICS.filter((topic) => shows(data, topic)).map((topic) => (
                 <a
                   key={topic}
                   href={`#${topic}`}
@@ -134,6 +143,13 @@ function InspectionMode({ onClose }: { onClose: () => void }) {
       </QueryView>
     </div>
   )
+}
+
+/** A topic that does not apply to the venue, or that the person may not see, is not offered. */
+function shows(data: Inspection, topic: (typeof TOPICS)[number]): boolean {
+  if (topic === 'drink_stock') return data.alcohol !== null
+  if (topic === 'invoices') return data.invoices.length > 0
+  return true
 }
 
 function Topic({ id, rows, children }: { id: (typeof TOPICS)[number]; rows: number; children: ReactNode }) {
@@ -179,6 +195,7 @@ function Rows({ head, rows }: { head: string[]; rows: { key: string; cells: Reac
 
 function Topics({ data }: { data: Inspection }) {
   const t = useT('compliance')
+  const localName = useLocalName()
   const names = useBatchNames()
   const text = useText()
   const format = useFormat()
@@ -300,6 +317,40 @@ function Topics({ data }: { data: Inspection }) {
           }))}
         />
       </Topic>
+      <Topic id="approved_suppliers" rows={data.suppliers.length}>
+        <Rows
+          head={[t('trace.supplier'), t('licences.state'), t('inspection.licence_until')]}
+          rows={data.suppliers.map((s) => ({
+            key: s.id,
+            cells: [
+              s.name,
+              t(`inspection.approval.${s.approval}`),
+              s.licenceExpiresOn ? format.date(s.licenceExpiresOn) : t('inspection.not_stated'),
+            ],
+          }))}
+        />
+      </Topic>
+      <Topic id="firms" rows={data.firms.length}>
+        <Rows
+          head={[
+            t('visit.date'),
+            t('contractors.kind'),
+            t('contractors.company'),
+            t('contractors.findings'),
+            t('files.title'),
+          ]}
+          rows={data.firms.map((f) => ({
+            key: f.id,
+            cells: [
+              format.date(f.visitedOn),
+              t(`contractors.kinds.${f.kind}`),
+              f.contractor,
+              f.findings ?? '',
+              <FileLinks key="f" ids={f.fileIds} />,
+            ],
+          }))}
+        />
+      </Topic>
       <Topic id="chemicals" rows={data.chemicals.length}>
         <Rows
           head={[t('chemicals.name'), t('chemicals.used_for'), t('chemicals.dilution'), t('chemicals.sheet')]}
@@ -324,6 +375,59 @@ function Topics({ data }: { data: Inspection }) {
               t('oil.litres_value', { litres: c.litresMilli / 1000 }),
               c.manifestNo,
               c.collector,
+            ],
+          }))}
+        />
+      </Topic>
+      <Topic id="waste" rows={data.waste.totals.length}>
+        <Rows
+          head={[t('sorting.fraction'), t('inspection.kg')]}
+          rows={data.waste.totals.map((w) => ({
+            key: w.fraction,
+            cells: [t(`sorting.fraction.${w.fraction}`), format.qty(w.qtyMilli, 'g')],
+          }))}
+        />
+      </Topic>
+      <Topic id="illness" rows={data.illnesses.length}>
+        <Rows
+          head={[t('records.when'), t('illness.person'), t('records.action')]}
+          rows={data.illnesses.map((i) => ({
+            key: i.id,
+            cells: [format.date(i.reportedOn), i.person, t(`illness.actions.${i.action}`)],
+          }))}
+        />
+      </Topic>
+      <Topic id="haccp" rows={data.haccp.steps.length}>
+        {data.haccp.reviews[0] && (
+          <p className="mb-2 text-sm">
+            {t('haccp.signed')}: {data.haccp.reviews[0].reviewedByName},{' '}
+            {format.date(data.haccp.reviews[0].reviewedAt)}
+          </p>
+        )}
+        <Rows
+          head={[t('haccp.step'), t('haccp.hazard'), t('haccp.control'), t('haccp.limit')]}
+          rows={data.haccp.steps.map((h) => ({
+            key: h.id,
+            cells: [h.step, h.hazard, h.control, h.criticalLimit],
+          }))}
+        />
+      </Topic>
+      <Topic id="dishes" rows={data.dishes.length}>
+        <Rows
+          head={[
+            t('inspection.dish'),
+            t('inspection.allergens'),
+            t('inspection.calories'),
+            t('inspection.method'),
+          ]}
+          rows={data.dishes.map((d) => ({
+            key: d.id,
+            cells: [
+              localName(d),
+              d.allergens.map((a) => t(`allergen.${a}`)).join(t('inspection.comma')) ||
+                t('inspection.no_allergens'),
+              d.calories === null ? t('inspection.not_stated') : d.calories,
+              d.calorieMethod ? t(`inspection.methods.${d.calorieMethod}`) : '',
             ],
           }))}
         />
@@ -353,6 +457,40 @@ function Topics({ data }: { data: Inspection }) {
           }))}
         />
       </Topic>
+      {data.alcohol && (
+        <Topic id="drink_stock" rows={data.alcohol.stock.length + data.alcohol.received.length}>
+          <p className="mb-2">
+            <Link to="/compliance/alcohol" className="font-medium text-brand underline">
+              {t('inspection.drink_report')}
+            </Link>
+          </p>
+          <Rows
+            head={[t('trace.ingredient'), t('inspection.in_stock')]}
+            rows={data.alcohol.stock.map((a) => ({
+              key: a.ingredientId,
+              cells: [localName(a), format.qty(a.qty, a.baseUnit)],
+            }))}
+          />
+        </Topic>
+      )}
+      {data.invoices.length > 0 && (
+        <Topic id="invoices" rows={data.invoices.length}>
+          <Rows
+            head={[t('records.when'), t('inspection.number'), t('inspection.total'), '']}
+            rows={data.invoices.map((i) => ({
+              key: i.id,
+              cells: [
+                format.dateTime(i.issuedAt),
+                i.number,
+                format.money(i.totalFils),
+                <Link key="o" to={`/print/invoice/${i.id}`} className="font-medium text-brand underline">
+                  {t('inspection.show_invoice', { number: i.number })}
+                </Link>,
+              ],
+            }))}
+          />
+        </Topic>
+      )}
       <Topic id="visits" rows={data.visits.length}>
         <Rows
           head={[t('visit.date'), t('visit.authority'), t('visit.result'), t('visit.violations')]}

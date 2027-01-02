@@ -20,7 +20,13 @@ export { addLibraryItem, libraryItems, lockMenus } from './application/from-libr
 export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
 export { importItems } from './application/import.ts'
-export { alcoholicItems, barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
+export {
+  alcoholicItems,
+  barcodeOfItem,
+  calorieMethods,
+  itemByBarcode,
+  itemIndex,
+} from './application/item-index.ts'
 export {
   bareLibraryItems,
   clearHealthyApproval,
