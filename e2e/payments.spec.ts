@@ -413,16 +413,20 @@ for (const lang of ['en', 'ar'] as const) {
     if (lang === 'ar') await useArabic(page)
     const words =
       lang === 'en'
-        ? { exact: 'Exact amount', paid: 'Paid', print: 'Print receipt', close: 'Close' }
-        : { exact: 'المبلغ بالضبط', paid: 'تم الدفع', print: 'طباعة الإيصال', close: 'إغلاق' }
+        ? { note: /50\.00/, paid: 'Paid', print: 'Print receipt', close: 'Close', change: 'Change' }
+        : { note: /50\.00/, paid: 'تم الدفع', print: 'طباعة الإيصال', close: 'إغلاق', change: 'الباقي للضيف' }
     await page.goto(`/pos/pay/${checkId}`)
-    await button(page, words.exact).click()
+    // A note larger than the bill: there is change to hand over.
+    await page.getByRole('button', { name: words.note }).first().click()
+    await expect(page.getByText(words.change)).toBeVisible()
     await button(page, words.print).click()
     await expect(page).toHaveURL(/\/print\/receipt\//)
     const receipt = page.url()
     await button(page, words.close).click()
     await expect(page).toHaveURL(new RegExp(`/pos/pay/${checkId}$`))
     await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+    // The guest may still be waiting for it.
+    await expect(page.getByText(words.change)).toBeVisible()
 
     // Opened on its own, as after a reload on a screen with no Back button.
     await page.goto(receipt)
