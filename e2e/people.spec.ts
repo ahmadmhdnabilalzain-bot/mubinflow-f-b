@@ -857,3 +857,48 @@ test('a shift is handed over on a phone, signed by the next person and seen by t
   await expect(opening.getByRole('button', { name: 'سلّم ورديتي' })).toBeVisible()
   await expectGoodPage(opening)
 })
+
+test('a new waiter’s first shift: tasks ticked on the phone, and signed once everything is done', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  // Joined today, so that the first shift is offered.
+  await api(page.request, peopleApi.saveStaff, {
+    params: { id: sara.staffId },
+    body: {
+      name: 'Sara',
+      nameAr: 'سارة',
+      job: 'waiter',
+      userId: (await api(page.request, peopleApi.getStaff, { params: { id: sara.staffId } })).userId,
+      homeBranchId: company.branchId,
+      branchIds: [company.branchId],
+      startDate: day(),
+    },
+  })
+  await page.goto('/team/first-day')
+  await page.getByRole('button', { name: 'Start first shift' }).click()
+  await expect(page.getByTestId('first-day').getByText('0 of 8 done')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign off' })).toBeDisabled()
+  await expectGoodPage(page)
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByRole('heading', { name: 'My first shift' })).toBeVisible()
+  await expect(phone.getByRole('link', { name: 'Open the practice till' })).toBeVisible()
+  await phone.getByRole('button', { name: 'I know this' }).first().click()
+  await expect(phone.getByText('1 of 8 done')).toBeVisible()
+  await expect(page.getByTestId('first-day').getByText('1 of 8 done')).toBeVisible()
+  await expectGoodPage(phone)
+
+  await useArabic(phone)
+  await phone.reload()
+  await expect(phone.getByRole('heading', { name: 'ورديتي الأولى' })).toBeVisible()
+  await expectGoodPage(phone)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'الوردية الأولى للموظفين الجدد' })).toBeVisible()
+  await expectGoodPage(page)
+})

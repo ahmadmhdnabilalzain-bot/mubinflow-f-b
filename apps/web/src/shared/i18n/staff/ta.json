@@ -1335,5 +1335,22 @@
   "people:handover.unsigned": "இன்னும் படிக்கப்படவில்லை",
   "people:handover.empty": "இன்னும் ஒப்படைப்பு இல்லை",
   "people:errors.handover_own": "எழுதியவர் அல்ல, அடுத்த ஷிப்ட் கையொப்பமிடும்.",
-  "people:errors.handover_personal": "தொலைபேசி எண்கள், மின்னஞ்சல் முகவரிகளைத் தவிர்க்கவும்."
+  "people:errors.handover_personal": "தொலைபேசி எண்கள், மின்னஞ்சல் முகவரிகளைத் தவிர்க்கவும்.",
+  "people:firstDay.title": "என் முதல் ஷிப்ட்",
+  "people:firstDay.progress": "{total} இல் {done} முடிந்தது",
+  "people:firstDay.confirm": "எனக்குத் தெரியும்",
+  "people:firstDay.done": "முடிந்தது",
+  "people:firstDay.practice": "பயிற்சி டில்லைத் திற",
+  "people:firstDay.waitSign": "அனைத்தும் முடிந்தது. மேலாளரிடம் கையொப்பம் கேளுங்கள்.",
+  "people:firstDay.task.clock": "வருகையைப் பதிவு செய்",
+  "people:firstDay.task.safety": "வெளியேறும் வழி, தீயணைப்பான், முதலுதவிப் பெட்டியை அறியுங்கள்",
+  "people:firstDay.task.hygiene": "கைகளும் சீருடையும் சுத்தமாக, உடல்நலமில்லையெனில் மேலாளரிடம் சொல்லுங்கள்",
+  "people:firstDay.task.allergy": "விருந்தினர் ஒவ்வாமையைச் சொன்னால் என்ன செய்வதென அறியுங்கள்",
+  "people:firstDay.task.team": "யாரிடம் கேட்பது, ஓய்வும் உணவும் எப்போது என அறியுங்கள்",
+  "people:firstDay.task.kitchen_screen": "சமையலறைத் திரையில் டிக்கெட்டையும் ஒவ்வாமைக் குறியையும் படியுங்கள்",
+  "people:firstDay.task.date_labels": "உணவை வைக்கும் முன் லேபிளும் தேதியும் இடுங்கள்",
+  "people:firstDay.task.practice_order": "பயிற்சி ஆர்டரைத் திறந்து உணவுகளைச் சேர்",
+  "people:firstDay.task.practice_send": "பயிற்சி ஆர்டரைச் சமையலறைக்கு அனுப்பு",
+  "people:firstDay.task.practice_pay": "பயிற்சி ஆர்டருக்குப் பணம் பெறு",
+  "people:errors.first_day_seen": "இது டில் அல்லது வருகைப் பதிவில் செய்யப்படும், டிக் செய்ய அல்ல."
 }

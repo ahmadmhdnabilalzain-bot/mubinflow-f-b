@@ -1335,5 +1335,22 @@
   "people:handover.unsigned": "ഇതുവരെ വായിച്ചിട്ടില്ല",
   "people:handover.empty": "ഇതുവരെ കൈമാറ്റമില്ല",
   "people:errors.handover_own": "എഴുതിയ ആളല്ല, അടുത്ത ഷിഫ്റ്റാണ് ഒപ്പിടുന്നത്.",
-  "people:errors.handover_personal": "ഫോൺ നമ്പറുകളും ഇമെയിലും ഒഴിവാക്കുക."
+  "people:errors.handover_personal": "ഫോൺ നമ്പറുകളും ഇമെയിലും ഒഴിവാക്കുക.",
+  "people:firstDay.title": "എന്റെ ആദ്യ ഷിഫ്റ്റ്",
+  "people:firstDay.progress": "{total}-ൽ {done} പൂർത്തിയായി",
+  "people:firstDay.confirm": "എനിക്കറിയാം",
+  "people:firstDay.done": "കഴിഞ്ഞു",
+  "people:firstDay.practice": "പരിശീലന ടിൽ തുറക്കുക",
+  "people:firstDay.waitSign": "എല്ലാം കഴിഞ്ഞു. മാനേജറോട് ഒപ്പിടാൻ പറയുക.",
+  "people:firstDay.task.clock": "ഹാജർ രേഖപ്പെടുത്തുക",
+  "people:firstDay.task.safety": "പുറത്തേക്കുള്ള വഴി, ഫയർ എക്സ്റ്റിങ്ഗ്വിഷർ, ഫസ്റ്റ് എയ്ഡ് ബോക്സ് അറിയുക",
+  "people:firstDay.task.hygiene": "കൈകളും യൂണിഫോമും വൃത്തിയാക്കുക, അസുഖമുണ്ടെങ്കിൽ മാനേജറോട് പറയുക",
+  "people:firstDay.task.allergy": "അതിഥി അലർജി പറഞ്ഞാൽ എന്തു ചെയ്യണമെന്ന് അറിയുക",
+  "people:firstDay.task.team": "ആരോട് ചോദിക്കണം, ബ്രേക്കും ഭക്ഷണവും എപ്പോൾ എന്ന് അറിയുക",
+  "people:firstDay.task.kitchen_screen": "കിച്ചൺ സ്ക്രീനിലെ ടിക്കറ്റും അലർജി അടയാളവും വായിക്കുക",
+  "people:firstDay.task.date_labels": "ഭക്ഷണം മാറ്റിവെക്കും മുമ്പ് ലേബലും തീയതിയും ഇടുക",
+  "people:firstDay.task.practice_order": "പരിശീലന ഓർഡർ തുറന്ന് വിഭവങ്ങൾ ചേർക്കുക",
+  "people:firstDay.task.practice_send": "പരിശീലന ഓർഡർ അടുക്കളയിലേക്ക് അയയ്ക്കുക",
+  "people:firstDay.task.practice_pay": "പരിശീലന ഓർഡറിന്റെ പണം വാങ്ങുക",
+  "people:errors.first_day_seen": "ഇത് ടില്ലിലോ ഹാജരിലോ ചെയ്യണം, ടിക്ക് ചെയ്യരുത്."
 }

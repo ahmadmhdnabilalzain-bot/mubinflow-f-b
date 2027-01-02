@@ -145,7 +145,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | idea |
+| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | done (claude/x-team): `/my` and `/team/first-day` |
 | E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | idea |
 | E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | idea |
 | E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |

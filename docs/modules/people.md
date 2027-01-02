@@ -16,6 +16,7 @@ Staff files, training, rota, attendance, leave, payroll, the bank's wage file, a
 | Sales per person and hour, labour cost per day | Team, Performance |
 | Checklists with photos | Team, Checklists |
 | Shift handover: what broke, what ran out, who is unhappy, signed by the next shift | `/my`, Team, Handovers |
+| First shift of a new person: short tasks, signed off | `/my`, Team, First shift |
 | A person's own shifts, swaps, hours, leave, payslips and papers running out, as a phone app in nine languages | `/my`, `/clock`, payslip |
 
 Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `holidays.ts`.
@@ -46,6 +47,10 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 ## Shift handover
 
 Whoever ends a shift writes on `/my`; anyone else who comes in signs "I have read it". Handovers and signatures are only added. Staff see the last three and any unsigned one from the past week; managers see thirty days with who signed (`/team/handover`). Telephone numbers and email addresses are refused; a guest's name cannot be detected, so the form asks for the table number. A manager is alerted when something broke or a guest is unhappy, with no details in the alert.
+
+## First shift
+
+A manager starts it for a new person who has a sign-in. The list is short and depends on the job. Clocking in and, for people who take orders, ordering, sending and paying on the practice till (`practisedSteps` in ordering) tick themselves; the rest the person confirms. A manager other than that person signs when all are done. Only practice shifts started after the first shift was started count.
 
 ## Law on working time and wages
 

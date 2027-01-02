@@ -181,6 +181,8 @@
   "team/tasks.first": "Add an opening list with lights, fridge temperatures and the cash float",
   "team/handover.body": "What each shift left for the next one: what broke, what ran out and who is unhappy. Under each you see who has read it.",
   "team/handover.first": "Ask tonight’s closer to hand over on “My work”",
+  "team/first-day.body": "The short tasks of a new person’s first day. The clock and the practice till tick themselves, and you sign when all are done.",
+  "team/first-day.first": "Start the first shift of the newest person",
   "team/staff.body": "Everyone who works for you, their documents and their pay. Rota, attendance and payroll all start from here.",
   "team/staff.first": "Add the first staff member",
   "team/rota.body": "Plan who works when, a week at a time. Warnings show while you plan.",
