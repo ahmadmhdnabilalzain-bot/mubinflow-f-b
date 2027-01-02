@@ -42,7 +42,7 @@ export const SyncConflict = z.object({
   kept: z.record(z.string(), z.unknown()).nullable(),
   dropped: z.record(z.string(), z.unknown()).nullable(),
   /** duplicate: the same thing exists here already, for example a person with this email. Stored once that is solved. */
-  reason: z.enum(['both_changed', 'other_branch', 'duplicate']),
+  reason: z.enum(['both_changed', 'other_branch', 'duplicate', 'not_allowed']),
   createdAt: IsoDateTime,
 })
 export type SyncConflict = z.infer<typeof SyncConflict>

@@ -6,7 +6,7 @@ import { can } from './actor.ts'
 import type { LiveMessage } from './context.ts'
 import { withSystem } from './db.ts'
 import { invalid, notFound, unauthenticated } from './errors.ts'
-import { MAX_UPLOAD_BYTES, saveFile } from './files.ts'
+import { DOCUMENT_TYPES, MAX_UPLOAD_BYTES, saveFile } from './files.ts'
 import { identify, runAs } from './http.ts'
 import type { Services } from './services.ts'
 
@@ -61,10 +61,13 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
       if (who?.companyId !== file.companyId) throw notFound('File')
       if (file.permission && !can(who.actor, file.permission as Permission)) throw notFound('File')
     }
-    const image = file.mime.startsWith('image/')
+    // Only pictures that cannot carry a script are shown by the browser. A file's type can come from a venue server, so
+    // anything else is something to save, and what is not a document has no type at all.
+    const image = /^image\/(jpeg|png|webp|avif|gif)$/.test(file.mime)
     const data = image && w ? await services.files.resized(id, w) : await services.files.read(id)
     reply
-      .type(file.mime)
+      .type(image || DOCUMENT_TYPES.test(file.mime) ? file.mime : 'application/octet-stream')
+      .header('content-security-policy', "default-src 'none'; sandbox")
       .header(
         'cache-control',
         file.isPublic

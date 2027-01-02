@@ -9,7 +9,7 @@ export type FileOrigin =
   'own_photo' | 'enhanced_photo' | 'licensed_photo' | 'library_illustration' | 'ai_image' | 'document'
 
 const IMAGE = /^image\/(jpeg|png|webp|avif|gif|heic|heif)$/
-const DOCUMENT =
+export const DOCUMENT_TYPES =
   /^(application\/pdf|text\/(plain|csv)|application\/vnd\.openxmlformats-officedocument\.[\w.]+)$/
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 const WIDTHS = [160, 320, 640, 1280]
@@ -104,7 +104,7 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
     } catch {
       throw invalid('file_broken', 'This picture could not be read')
     }
-  } else if (!DOCUMENT.test(mime)) {
+  } else if (!DOCUMENT_TYPES.test(mime)) {
     throw invalid('file_type', 'This kind of file is not accepted')
   }
   await ctx.services.files.write(id, data)
