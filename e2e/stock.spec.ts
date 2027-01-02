@@ -328,3 +328,32 @@ test('a substitute is agreed, put in use, and the kitchen is warned of its aller
   await expect(page.getByRole('note').filter({ hasText: 'Almond drink instead of Milk' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('an open bottle is weighed on the count sheet', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const id = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id },
+    body: {
+      name: 'Gin',
+      category: 'alcohol',
+      baseUnit: 'ml',
+      bottleQty: 700_000,
+      bottleFullG: 1_200,
+      bottleTareG: 500,
+    },
+  })
+  await page.goto('/stock/count')
+  await page
+    .getByRole('button', { name: /Full count|Start/ })
+    .first()
+    .click()
+  await page.getByLabel('Gin', { exact: true }).fill('2')
+  await page.getByLabel('Gin', { exact: true }).press('Enter')
+  await page.getByLabel('Open bottle of Gin on the scale (g)').fill('850')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  // Two full bottles and half of one.
+  await expect(page.getByLabel('Gin', { exact: true })).toHaveValue('2.5')
+  await expectGoodPage(page)
+})
