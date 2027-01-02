@@ -10,6 +10,10 @@ import { billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../
 import { receive } from './receipts.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
+const FIVE_YEARS = 60
+const writeOffOf = (line: { account: string; writeOffMonths?: number | null | undefined }) =>
+  line.account === 'equipment' ? (line.writeOffMonths ?? FIVE_YEARS) : null
+
 /** A bill is never edited. It is matched to what arrived, and its prices become the ingredient costs. */
 export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   const supplier = await getSupplier(ctx, input.supplierId)
@@ -134,6 +138,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         netFils: l.netFils,
         vatFils: l.vatFils,
         claimVat: l.claimVat,
+        writeOffMonths: writeOffOf(l),
         receiptLineId: l.receiptLineId ?? takenIn.get(l) ?? null,
         position,
       })),
@@ -174,6 +179,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         netFils: l.netFils,
         vatFils: l.vatFils,
         costFils: costOfLine(l, registered),
+        ...(writeOffOf(l) ? { writeOffMonths: writeOffOf(l) ?? undefined } : {}),
         ...(stock ? { ingredientId: l.ingredientId ?? undefined, qty: l.qty ?? undefined, ...delivery } : {}),
       }
     }),
@@ -248,6 +254,7 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
       'l.netFils',
       'l.vatFils',
       'l.claimVat',
+      'l.writeOffMonths',
       'r.packQty',
       'r.packs',
       'r.valueFils',
@@ -293,12 +300,19 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     .execute()
   const lines = input.lines.filter((l) => l.netFils > 0 || l.vatFils > 0 || l.returnedQty > 0)
   if (lines.length === 0) throw invalid('credit_empty', 'Enter what is credited')
-  const credited: { account: string; netFils: number; vatFils: number; claimVat: boolean }[] = []
+  const credited: {
+    account: string
+    netFils: number
+    vatFils: number
+    claimVat: boolean
+    billLine: number
+  }[] = []
   for (const line of lines) {
     const billed = bill.lines.find((l) => l.id === line.billLineId)
     if (!billed) throw notFound('Bill line')
     const { netFils, vatFils } = line
-    credited.push({ account: billed.account, claimVat: billed.claimVat, netFils, vatFils })
+    const billLine = bill.lines.indexOf(billed)
+    credited.push({ account: billed.account, claimVat: billed.claimVat, netFils, vatFils, billLine })
     const earlier = before.filter((b) => b.billLineId === line.billLineId)
     const total = (pick: (b: (typeof earlier)[number]) => number) => earlier.reduce((s, b) => s + pick(b), 0)
     if (
@@ -342,7 +356,11 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     date: input.date,
     ...totals,
     recoverableVatFils,
-    lines: credited.map((l) => ({ account: l.account, costFils: costOfLine(l, claimed) })),
+    lines: credited.map((l) => ({
+      account: l.account,
+      costFils: costOfLine(l, claimed),
+      billLine: l.billLine,
+    })),
     returned,
   })
   await ctx.audit('purchasing.credit_posted', {

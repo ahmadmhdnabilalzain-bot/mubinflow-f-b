@@ -2781,6 +2781,7 @@ export interface PurchasingBillLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  writeOffMonths: number | null
 }
 
 export interface PurchasingCredit {

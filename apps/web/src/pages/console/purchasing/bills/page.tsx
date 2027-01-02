@@ -34,6 +34,7 @@ import {
   useToast,
 } from '@/shared/ui'
 
+const WRITE_OFF_YEARS = [1, 3, 5, 10] as const
 const tone = { open: 'warn', part_paid: 'info', paid: 'good' } as const
 
 export default function BillsPage() {
@@ -133,6 +134,8 @@ interface Line {
   vatTyped: boolean
   claimVat: boolean
   receiptLineId: string | null
+  /** Equipment: how many months it is written off over. */
+  writeOffMonths: number
 }
 const blank = (): Line => ({
   key: newId(),
@@ -145,6 +148,7 @@ const blank = (): Line => ({
   vatTyped: false,
   claimVat: true,
   receiptLineId: null,
+  writeOffMonths: 60,
 })
 /** 5% of the amount, as a starting point that can be changed to what the bill says. */
 const vatOf = (net: string) => {
@@ -223,6 +227,7 @@ function NewBill({ onClose }: { onClose: () => void }) {
         vatFils,
         claimVat: l.claimVat,
         receiptLineId: l.receiptLineId,
+        writeOffMonths: l.account === 'equipment' ? l.writeOffMonths : null,
       },
     ]
   })
@@ -357,6 +362,15 @@ function NewBill({ onClose }: { onClose: () => void }) {
                   onChange={(e) => set(line.key, { description: e.target.value })}
                 />
               )}
+              {line.account === 'equipment' && (
+                <SelectField
+                  label={t('bills.write_off')}
+                  hint={t('bills.write_off_hint')}
+                  value={String(line.writeOffMonths)}
+                  onChange={(e) => set(line.key, { writeOffMonths: Number(e.target.value) })}
+                  options={WRITE_OFF_YEARS.map((y) => ({ value: String(y * 12), label: t(`years.${y}`) }))}
+                />
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <TextField
                   label={t('bills.net')}
@@ -449,6 +463,9 @@ function OneBill({ id, onClose }: { id: string; onClose: () => void }) {
                       <span>{l.description}</span>
                       <span className="num">{format.money(l.netFils)}</span>
                     </div>
+                    {l.writeOffMonths !== null && (
+                      <p className="text-sm text-ink-soft">{t(`years.${l.writeOffMonths / 12}`)}</p>
+                    )}
                     {!!l.qtyDifference && (
                       <p className="text-sm text-warn">
                         {t(l.qtyDifference > 0 ? 'bills.more_than_received' : 'bills.less_than_received', {

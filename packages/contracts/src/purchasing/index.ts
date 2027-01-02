@@ -237,6 +237,8 @@ export const BillLineInput = z.object({
   /** Whether the VAT of this line may be claimed back. */
   claimVat: z.boolean().default(true),
   receiptLineId: Id.nullish(),
+  /** Equipment only: how long it is used. Left out, five years. */
+  writeOffMonths: z.int().min(1).max(120).nullish(),
 })
 export const BillInput = z
   .object({
@@ -287,6 +289,7 @@ export const BillDetail = SupplierBill.extend({
       netFils: z.int(),
       vatFils: z.int(),
       claimVat: z.boolean(),
+      writeOffMonths: z.int().nullable(),
       /** Billed minus received. Null when there is no delivery to compare with. */
       qtyDifference: z.int().nullable(),
       priceDifferenceFils: z.int().nullable(),
