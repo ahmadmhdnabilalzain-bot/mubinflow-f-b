@@ -104,7 +104,8 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
         : {}),
       receiptToken: invoice && !old ? await linkToken(inside, 'receipt', invoice) : null,
       ...(expired ? { expired } : {}),
-      ...(checkId ? { oneBill: true } : {}),
+      // An order that waits for its money is paid whole: part of it would start nothing.
+      ...(checkId && !order.payBy ? { oneBill: true } : {}),
     }
   })
 }
@@ -168,7 +169,8 @@ export async function payOpenedBill(
   )
   if (!check) throw conflict('nothing_to_pay', 'There is nothing to pay')
   // Only the code of one bill lets a share be paid: an order waiting for its money starts when all of it is paid.
-  const amountFils = checkId ? Math.min(input.amountFils ?? check.openFils, check.openFils) : check.openFils
+  const share = checkId && !found.payBy ? input.amountFils : undefined
+  const amountFils = Math.min(share ?? check.openFils, check.openFils)
   return startOnlinePayment(ctx, {
     purpose: 'check',
     checkId: check.row.id,

@@ -30,7 +30,14 @@ export async function scan(ctx: PublicCtx, code: string): Promise<GuestVisit> {
 export function kioskStart(ctx: Ctx, http: Parameters<typeof startVisit>[2]): Promise<GuestVisit> {
   return startVisit(
     ctx,
-    { place: 'kiosk', tableId: null, areaId: null, tableName: null, path: '/kiosk' },
+    {
+      place: 'kiosk',
+      tableId: null,
+      areaId: null,
+      tableName: null,
+      path: '/kiosk',
+      ...(ctx.actor.deviceId ? { deviceId: ctx.actor.deviceId } : {}),
+    },
     http,
   )
 }

@@ -30,6 +30,7 @@ export { receiptAfterPayment } from './application/receipt-choice.ts'
 export {
   askTerminalPayment,
   cancelTerminalPayment,
+  hasOwnTerminal,
   hasTerminal,
   startTerminalPayment,
   type TerminalPayment,
