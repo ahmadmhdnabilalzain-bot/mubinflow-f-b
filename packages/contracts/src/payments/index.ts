@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
+import { Phone } from '../reservations/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Language, Ok, Page, paged } from '../shared/fields.ts'
 import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
@@ -656,6 +657,57 @@ export const OwedRefund = z.object({
   methods: z.array(PaymentMethod),
 })
 export type OwedRefund = z.infer<typeof OwedRefund>
+
+export const PayLinkState = z.enum(['open', 'part_paid', 'paid', 'expired', 'withdrawn', 'closed'])
+export type PayLinkState = z.infer<typeof PayLinkState>
+const PayLinkPurpose = z.enum(['check', 'deposit', 'house_account'])
+const PayLinkToken = z.object({ token: z.string().min(20).max(120) })
+
+export const CreatePayLink = z.object({
+  purpose: PayLinkPurpose,
+  /** The bill, the reservation or the house account. */
+  referenceId: Id,
+  amountFils: Fils.min(200),
+  /** How long it can be paid. */
+  hours: z.int().min(1).max(168),
+  language: Language,
+})
+
+export const PayLink = z.object({
+  id: Id,
+  purpose: PayLinkPurpose,
+  referenceId: Id,
+  amountFils: z.int(),
+  paidFils: z.int(),
+  state: PayLinkState,
+  url: z.string(),
+  expiresAt: IsoDateTime,
+  createdAt: IsoDateTime,
+  createdBy: z.string().nullable(),
+  /** The last digits of the phone it was sent to. */
+  sentTo: z.string().nullable(),
+})
+export type PayLink = z.infer<typeof PayLink>
+
+export const PayLinkPage = z.object({
+  venue: z.string(),
+  branch: z.string(),
+  branchAr: z.string().nullable(),
+  purpose: PayLinkPurpose,
+  orderNumber: z.int().nullable(),
+  amountFils: z.int(),
+  paidFils: z.int(),
+  /** What paying now would take. */
+  remainingFils: z.int(),
+  /** For a bill: all that is still open on it, so that a part is seen to be a part. */
+  billOpenFils: z.int().nullable(),
+  expiresAt: IsoDateTime,
+  language: Language,
+  state: PayLinkState,
+  /** The guest paid and the payment company has not confirmed it yet. */
+  confirming: z.boolean(),
+})
+export type PayLinkPage = z.infer<typeof PayLinkPage>
 
 export const CardTip = z.object({
   paymentId: Id,
@@ -1387,6 +1439,64 @@ export const paymentsApi = {
     params: IdParams,
     body: z.object({ result: z.enum(['won', 'lost']) }),
     response: Ok,
+  }),
+  payLinks: endpoint({
+    method: 'GET',
+    path: '/payments/links',
+    summary: 'The payment links of one bill, booking or account',
+    access: 'payments.take',
+    scope: 'branch',
+    query: z.object({ referenceId: Id }),
+    response: z.array(PayLink),
+  }),
+  createPayLink: endpoint({
+    method: 'POST',
+    path: '/payments/links/:id',
+    summary: 'Make a link to pay a bill, a deposit or a house account',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: CreatePayLink,
+    response: Ok,
+  }),
+  sendPayLink: endpoint({
+    method: 'POST',
+    path: '/payments/links/:id/send',
+    summary: 'Send a payment link to a phone',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ phone: Phone }),
+    response: Ok,
+  }),
+  withdrawPayLink: endpoint({
+    method: 'POST',
+    path: '/payments/links/:id/withdraw',
+    summary: 'Stop a payment link',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  publicPayLink: endpoint({
+    method: 'GET',
+    path: '/public/pay-links/:token',
+    summary: 'What a payment link asks for',
+    access: 'public',
+    limit: { max: 240, minutes: 10 },
+    params: PayLinkToken,
+    query: z.object({ payment: Id.optional() }),
+    response: PayLinkPage,
+  }),
+  publicPayLinkPay: endpoint({
+    method: 'POST',
+    path: '/public/pay-links/:token/pay',
+    summary: 'Pay what a link asks for',
+    access: 'public',
+    limit: { max: 30, minutes: 10 },
+    params: PayLinkToken,
+    body: z.object({ language: Language }),
+    response: z.object({ payUrl: z.string() }),
   }),
   cardTips: endpoint({
     method: 'GET',

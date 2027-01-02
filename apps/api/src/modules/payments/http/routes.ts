@@ -23,6 +23,14 @@ import {
   giftPageSettings,
   saveGiftPage,
 } from '../application/gift-online.ts'
+import {
+  createPayLink,
+  payLinkPage,
+  payLinks,
+  sendPayLink,
+  startLinkPayment,
+  withdrawPayLink,
+} from '../application/links.ts'
 import { creditInvoice, giveOwed, owedRefunds } from '../application/owed-refunds.ts'
 import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
@@ -173,6 +181,25 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
   implement(api.cardTips, (ctx) => cardTips(ctx))
+  implement(api.payLinks, (ctx, { query }) => payLinks(ctx, query.referenceId))
+  implement(api.createPayLink, async (ctx, { params, body }) => {
+    await createPayLink(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(api.sendPayLink, async (ctx, { params, body }) => {
+    await sendPayLink(ctx, params.id, body.phone)
+    return { ok: true as const }
+  })
+  implement(api.withdrawPayLink, async (ctx, { params }) => {
+    await withdrawPayLink(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement.public(api.publicPayLink, (ctx, { params, query }) =>
+    payLinkPage(ctx, params.token, query.payment),
+  )
+  implement.public(api.publicPayLinkPay, (ctx, { params, body }) =>
+    startLinkPayment(ctx, params.token, body.language),
+  )
   implement(api.addCardTip, async (ctx, { params, body }) => {
     await addCardTip(ctx, params.id, body)
     return { ok: true as const }

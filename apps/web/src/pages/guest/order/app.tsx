@@ -23,6 +23,7 @@ import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
+import { PayLinkPage } from './pay-link.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
@@ -46,6 +47,7 @@ type Route =
   | { place: 'kiosk' }
   | { place: 'receipt'; token: string }
   | { place: 'bill'; token: string }
+  | { place: 'pay'; token: string }
 
 function routeOf(path: string): Route {
   const [, area = '', rest = ''] = path.split('/')
@@ -53,6 +55,7 @@ function routeOf(path: string): Route {
   if (area === 'kiosk') return { place: 'kiosk' }
   if (area === 'receipt') return { place: 'receipt', token: rest }
   if (area === 'bill') return { place: 'bill', token: rest }
+  if (area === 'pay') return { place: 'pay', token: rest }
   return { place: 'table', code: rest }
 }
 
@@ -109,6 +112,8 @@ export function App() {
             <Receipt token={route.token} />
           ) : route.place === 'bill' ? (
             <BillPage token={route.token} />
+          ) : route.place === 'pay' ? (
+            <PayLinkPage token={route.token} />
           ) : (
             <Ordering route={route} menuLang={speaking} onLanguages={setOffered} />
           )}
@@ -118,7 +123,7 @@ export function App() {
   )
 }
 
-type Place = Exclude<Route, { place: 'receipt' | 'bill' }>
+type Place = Exclude<Route, { place: 'receipt' | 'bill' | 'pay' }>
 const VISIT_KEY = 'mf.guest.visit'
 
 const startVisit = (route: Place) =>
