@@ -353,6 +353,11 @@ const Period = z.object({
 export const Records = z.object({ entries: z.array(CheckEntry), missed: z.array(MissedCheck) })
 export type Records = z.infer<typeof Records>
 
+export const EquipmentAdvice = z.enum(['keep', 'watch', 'replace'])
+export type EquipmentAdvice = z.infer<typeof EquipmentAdvice>
+export const EquipmentReason = z.enum(['cost', 'often', 'days_out', 'old'])
+export type EquipmentReason = z.infer<typeof EquipmentReason>
+
 export const Equipment = z.object({
   id: Id,
   kind: EquipmentKindKey,
@@ -365,6 +370,16 @@ export const Equipment = z.object({
   serviceDueOn: IsoDate.nullable(),
   lastTempTenthC: z.number().nullable(),
   lastCheckedAt: IsoDateTime.nullable(),
+  boughtOn: IsoDate.nullable(),
+  /** What a new one would cost today. */
+  newPriceFils: z.int().nullable(),
+  lifeYears: z.int().nullable(),
+  /** Of the last twelve months. */
+  repairs: z.int(),
+  repairCostFils: z.int(),
+  daysOut: z.int(),
+  advice: EquipmentAdvice,
+  reasons: z.array(EquipmentReason),
 })
 export type Equipment = z.infer<typeof Equipment>
 
@@ -375,6 +390,9 @@ export const EquipmentInput = z.object({
   serial: OptionalText,
   serviceEveryMonths: z.int().min(1).max(120).nullish(),
   active: z.boolean().default(true),
+  boughtOn: IsoDate.nullish(),
+  newPriceFils: z.int().min(1).max(1_000_000_000).nullish(),
+  lifeYears: z.int().min(1).max(50).nullish(),
 })
 export type EquipmentInput = z.input<typeof EquipmentInput>
 
@@ -389,6 +407,8 @@ export const EquipmentDetail = Equipment.extend({
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
+      costFils: z.int().nullable(),
+      daysOut: z.int().nullable(),
     }),
   ),
 })
@@ -398,6 +418,9 @@ export const EquipmentEventInput = z.object({
   onDate: IsoDate,
   note: OptionalText,
   fileIds: Files,
+  costFils: z.int().min(0).max(1_000_000_000).nullish(),
+  /** Days it could not be used. */
+  daysOut: z.int().min(0).max(366).nullish(),
 })
 
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
