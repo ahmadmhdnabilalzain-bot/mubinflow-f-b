@@ -5,6 +5,10 @@ import { guestForOrder } from '../../guests/index.ts'
 import { knownAllergies, type OrderRow } from './state.ts'
 
 /** The part every ordering event carries. */
+/** What a guest ordered that nobody of the staff has looked at yet. */
+export const unseenNews = (row: { guestNewsAt: string | null; guestSeenAt: string | null }) =>
+  row.guestNewsAt && (!row.guestSeenAt || row.guestSeenAt < row.guestNewsAt) ? row.guestNewsAt : null
+
 export function about(order: OrderRow, tableIds: string[]): EventPayload<'ordering.guest_attached'> {
   return {
     orderId: order.id,

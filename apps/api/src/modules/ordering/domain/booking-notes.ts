@@ -2,11 +2,11 @@
  * What a booking knows about the party, added to what the order already says. Nothing is ever taken away: a
  * warning too many is better than one too few, and the same news twice is written once.
  */
-/** Written in both languages: the waiter and the kitchen may each read another one. */
+/** As the waiter and the kitchen read it, in both languages. "Other" says nothing by itself. */
 const OCCASIONS: Record<string, string> = {
   birthday: 'Birthday · عيد ميلاد',
   anniversary: 'Anniversary · ذكرى سنوية',
-  business: 'Business meal · وجبة عمل',
+  business: 'Business · عمل',
 }
 
 export function withBookingNotes(
@@ -18,12 +18,11 @@ export function withBookingNotes(
   },
 ): { allergies: string[]; note: string | null } {
   const lines = order.note?.split('\n') ?? []
-  // Each line once, however often the booking is heard of.
-  const added = [OCCASIONS[booking.occasion ?? ''], booking.notes?.trim()].filter(
+  const news = [OCCASIONS[booking.occasion ?? ''], booking.notes?.trim()].filter(
     (line): line is string => Boolean(line) && !lines.includes(line as string),
   )
   return {
     allergies: [...new Set([...order.allergies, ...(booking.allergies ?? [])])],
-    note: added.length ? [...lines, ...added].join('\n') : order.note,
+    note: news.length ? [order.note, ...news].filter(Boolean).join('\n') : order.note,
   }
 }

@@ -34,6 +34,7 @@ import {
   board,
   cancelOrder,
   clearTable,
+  guestSeen,
   handOver,
   moveLines,
   openFromScreen,
@@ -138,6 +139,10 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.staff, (ctx) => activeStaff(ctx))
+  implement(api.guestSeen, async (ctx, { params }) => {
+    await guestSeen(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
   implement(api.takeOrderDeposit, async (ctx, { params, body }) => {
     await takeOrderDeposit(ctx, params.id, body)
     return orderView(ctx, params.id)

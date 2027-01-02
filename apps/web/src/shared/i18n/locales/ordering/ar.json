@@ -824,5 +824,9 @@
   "desk.resume_kiosk": "تشغيل جهاز الطلب الذاتي",
   "errors.ordering_paused": "الطلب من هنا متوقف مؤقتًا. يرجى الطلب من فريقنا.",
   "audit.guests_paused": "أوقف طلب الضيوف",
-  "audit.guests_resumed": "استأنف طلب الضيوف"
+  "audit.guests_resumed": "استأنف طلب الضيوف",
+  "nav.sound_on": "تشغيل الصوت",
+  "nav.sound_off": "إيقاف الصوت",
+  "tables.guest_news": "جديد من الضيف",
+  "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}"
 }

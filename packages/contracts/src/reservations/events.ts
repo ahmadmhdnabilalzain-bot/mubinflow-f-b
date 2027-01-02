@@ -15,7 +15,6 @@ const Reservation = z.object({
   source: z.enum(['staff', 'phone', 'whatsapp', 'web', 'walk_in', 'partner']),
   allergies: z.array(Allergen).optional(),
   notes: z.string().nullable().optional(),
-  /** What is being celebrated, for whoever serves them. */
   occasion: z.enum(['birthday', 'anniversary', 'business', 'other']).nullable().optional(),
 })
 

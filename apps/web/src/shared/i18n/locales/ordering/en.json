@@ -816,5 +816,9 @@
   "desk.resume_kiosk": "Open the kiosk again",
   "errors.ordering_paused": "Ordering from here is paused. Please order with our staff.",
   "audit.guests_paused": "Paused guest ordering",
-  "audit.guests_resumed": "Opened guest ordering again"
+  "audit.guests_resumed": "Opened guest ordering again",
+  "nav.sound_on": "Turn the sound on",
+  "nav.sound_off": "Turn the sound off",
+  "tables.guest_news": "New from the guest",
+  "sheet.substitute": "Made with a substitute today. It now also contains: {allergens}"
 }

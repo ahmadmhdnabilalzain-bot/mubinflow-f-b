@@ -23,6 +23,15 @@ Keeps a server healthy and tells the owner when it is not. The tools that instal
 - Devices, delivery apps and the inbox add their lines with `addHealthCheck` (`application/health.ts` in each). Another module does the same, with `addHealthCheck(async (ctx) => [...])`, with texts `check.<key>`, `health.<key>.<code>` and `advice.<key>.<code>` in `locales/upkeep`.
 - `openShiftCount(ctx)` (payments) is asked by `node apps/api/src/cli.ts busy` before a new version is put in.
 
+## Proven on Windows, and not
+
+| Workflow | Where it ran | What that proves |
+| --- | --- | --- |
+| `Bridge installer` | GitHub's Windows machine (`windows-2022`), pull request #7, January 2027: passed | The bridge's installer compiles, installs, and its smoke test (`deploy/windows/bridge-smoke.ps1`) passes |
+| `Installer` (the server) | Waiting in GitHub's queue when this was written | Nothing yet |
+
+Not proven by either: a real venue PC (an ordinary Windows 10 or 11 with its antivirus, its accounts and its printers), real hardware of any kind, and the installers are not signed, so Windows warns before running them.
+
 ## Open
 
 - The lines of other modules are shown for the server that answers; the cloud's list of venues shows backups, updates, line and clock only.
