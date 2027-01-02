@@ -3242,11 +3242,69 @@ export interface PlatformJobRun {
   rowNode: string | null
 }
 
+export interface PlatformMailAccount {
+  id: string
+  companyId: string
+  provider: 'http' | 'test'
+  url: Generated<string>
+  fromAddress: Generated<string>
+  fromName: Generated<string>
+  sealedToken: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformNode {
   id: Generated<string>
   kind: Generated<'cloud' | 'venue'>
   companyId: string | null
   singleton: Generated<boolean>
+}
+
+export interface PlatformNoticeDelivery {
+  id: string
+  companyId: string
+  notificationId: string
+  userId: string
+  channel: 'push' | 'email' | 'whatsapp'
+  status: Generated<'queued' | 'sending' | 'sent' | 'failed' | 'skipped'>
+  notBefore: string
+  attempts: Generated<number>
+  problem: string | null
+  claimedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformNoticePreference {
+  id: string
+  companyId: string
+  userId: string
+  kind: string
+  inApp: boolean
+  push: boolean
+  email: boolean
+  whatsapp: boolean
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformNoticeQuiet {
+  id: string
+  companyId: string
+  userId: string
+  quietFrom: string | null
+  quietTo: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PlatformNotification {
@@ -3275,6 +3333,26 @@ export interface PlatformNotificationRead {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface PlatformPushSubscription {
+  id: string
+  companyId: string
+  userId: string
+  endpoint: string
+  p256dh: string
+  auth: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformServerKey {
+  name: string
+  publicKey: string
+  sealedPrivateKey: string
+  createdAt: Generated<string>
 }
 
 export interface PlatformSession {
@@ -3469,20 +3547,6 @@ export interface PurchasingLineAlias {
   account: string
   ingredientId: string | null
   perUnitQty: number | null
-  createdAt: Generated<string>
-  updatedAt: Generated<string>
-  rowVersion: Generated<number>
-  rowNode: string | null
-}
-
-export interface PurchasingMailAccount {
-  id: string
-  companyId: string
-  provider: 'http' | 'test'
-  url: Generated<string>
-  fromAddress: Generated<string>
-  fromName: Generated<string>
-  sealedToken: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4480,9 +4544,15 @@ export interface DB {
   'platform.file': PlatformFile
   'platform.idempotency': PlatformIdempotency
   'platform.jobRun': PlatformJobRun
+  'platform.mailAccount': PlatformMailAccount
   'platform.node': PlatformNode
+  'platform.noticeDelivery': PlatformNoticeDelivery
+  'platform.noticePreference': PlatformNoticePreference
+  'platform.noticeQuiet': PlatformNoticeQuiet
   'platform.notification': PlatformNotification
   'platform.notificationRead': PlatformNotificationRead
+  'platform.pushSubscription': PlatformPushSubscription
+  'platform.serverKey': PlatformServerKey
   'platform.session': PlatformSession
   'platform.setting': PlatformSetting
   'platform.syncConflict': PlatformSyncConflict
@@ -4497,7 +4567,6 @@ export interface DB {
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
   'purchasing.lineAlias': PurchasingLineAlias
-  'purchasing.mailAccount': PurchasingMailAccount
   'purchasing.order': PurchasingOrder
   'purchasing.orderLine': PurchasingOrderLine
   'purchasing.orderSend': PurchasingOrderSend

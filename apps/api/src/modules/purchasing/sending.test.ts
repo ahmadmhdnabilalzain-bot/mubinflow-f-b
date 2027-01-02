@@ -2,10 +2,10 @@ import { purchasingApi as api, identityApi, inboxApi, stockApi } from '@mubinflo
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { failNextTestEmail, testMail } from '../../platform/mail/sender.ts'
 import { deliverOutbox } from '../inbox/index.ts'
 import { testOutbox } from '../inbox/infrastructure/providers.ts'
 import { deliverOrderEmails } from './index.ts'
-import { failNextTestEmail, testMail } from './infrastructure/email.ts'
 
 let t: TestApp
 beforeAll(async () => {

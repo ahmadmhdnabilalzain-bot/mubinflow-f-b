@@ -122,5 +122,9 @@
   "import.action_many": "استيراد {count} صفاً",
   "import.action_other": "استيراد {count} صف",
   "import.not_in_file": "غير موجود في الملف",
-  "import.unreadable": "تعذرت قراءة هذا الملف."
+  "import.unreadable": "تعذرت قراءة هذا الملف.",
+  "errors.unknown_alert": "لا يوجد تنبيه كهذا.",
+  "errors.sign_in_needed": "سجّل الدخول باسمك أولاً.",
+  "errors.address_refused": "عنوان الويب هذا غير مسموح.",
+  "errors.test_sender_off": "مرسل التجربة غير متاح على النظام الفعلي."
 }

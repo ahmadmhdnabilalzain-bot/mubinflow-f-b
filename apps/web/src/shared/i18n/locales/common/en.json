@@ -112,5 +112,9 @@
   "import.action_one": "Import {count} row",
   "import.action_other": "Import {count} rows",
   "import.not_in_file": "Not in the file",
-  "import.unreadable": "This file could not be read."
+  "import.unreadable": "This file could not be read.",
+  "errors.unknown_alert": "There is no such alert.",
+  "errors.sign_in_needed": "Sign in as yourself first.",
+  "errors.address_refused": "This web address is not allowed.",
+  "errors.test_sender_off": "The practice sender is not available on a live system."
 }

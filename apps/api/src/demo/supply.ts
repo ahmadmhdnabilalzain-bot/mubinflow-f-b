@@ -1,11 +1,11 @@
 import { purchasingApi } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { deliverOrderEmails, readWaitingBills } from '../modules/purchasing/index.ts'
-import { testMail } from '../modules/purchasing/infrastructure/email.ts'
 import { SYSTEM_ACTOR } from '../platform/actor.ts'
 import { saveFile } from '../platform/files.ts'
 import { runAs } from '../platform/http.ts'
 import { Client } from '../platform/local-client.ts'
+import { testMail } from '../platform/mail/sender.ts'
 import type { DemoVenue } from './venue.ts'
 
 /**
