@@ -30,10 +30,10 @@ export async function askModel(
   const record = (usage: Parameters<typeof recordUse>[3]) =>
     runAs(services, as, (ctx) => recordUse(ctx, grant as AiGrant, purpose, usage))
   try {
-    const answer =
-      services.config.ai.practice && request.practice
-        ? { json: request.practice(), usage: { inputTokens: 0, outputTokens: 0 } }
-        : await providers[grant.provider as TextProvider](request, grant, fetcher)
+    // Where practice is on, nothing is ever sent: a kind without a made-up answer simply gets none.
+    const answer = services.config.ai.practice
+      ? { json: request.practice?.() ?? null, usage: { inputTokens: 0, outputTokens: 0 } }
+      : await providers[grant.provider as TextProvider](request, grant, fetcher)
     await record(answer.usage)
     return answer.json
   } catch (error) {

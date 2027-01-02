@@ -4725,6 +4725,18 @@ export interface PeopleTick {
   rowNode: string | null
 }
 
+export interface PlatformAiHold {
+  id: string
+  companyId: string
+  month: string
+  at: string
+  micro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAiJob {
   id: string
   companyId: string
@@ -7240,6 +7252,7 @@ export interface DB {
   'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
+  'platform.aiHold': PlatformAiHold
   'platform.aiJob': PlatformAiJob
   'platform.aiKey': PlatformAiKey
   'platform.aiUse': PlatformAiUse

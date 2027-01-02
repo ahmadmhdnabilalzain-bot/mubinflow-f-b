@@ -5,6 +5,7 @@
 import { localDate, newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
+import type { Config } from '../config.ts'
 import type { Ctx } from '../context.ts'
 import { conflict, invalid } from '../errors.ts'
 import type { AiProvider, AiUsage } from './types.ts'
@@ -15,6 +16,8 @@ const DEFAULT_LIMIT_FILS = 5_000
 /** Dirhams for a dollar. Fixed by the central bank. */
 const AED_PER_USD = 3.6725
 const MICRO_PER_FILS = 10_000
+/** A hold nobody released, because the server stopped in the middle, no longer counts after this. */
+const HOLD_MS = 30 * 60_000
 
 export const StoredAiSettings = z.object({
   provider: z.enum(['anthropic', 'gemini', 'openai']).nullable(),
@@ -103,26 +106,46 @@ const PROBLEMS = {
 } as const
 export type AiProblem = keyof typeof PROBLEMS
 
+/** The seller's own ceiling holds for the seller's key, whatever a company writes in its settings. */
+function ceilingFils(ctx: Ctx, settings: StoredAiSettings): number {
+  const { sellerLimitFils } = ctx.services.config.ai
+  return settings.keySource === 'seller' && sellerLimitFils !== null
+    ? Math.min(sellerLimitFils, settings.monthlyLimitFils)
+    : settings.monthlyLimitFils
+}
+
+const holds = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('platform.aiHold')
+    .where('month', '=', month(ctx))
+    .where('at', '>', new Date(ctx.now.getTime() - HOLD_MS).toISOString())
+
+/** What is spent and what is set aside for work under way. */
+async function takenFils(ctx: Ctx): Promise<number> {
+  const held = await holds(ctx)
+    .select((eb) => eb.fn.sum<string>('micro').as('micro'))
+    .executeTakeFirst()
+  return (await spentThisMonth(ctx)).totalFils + Number(held?.micro ?? 0) / MICRO_PER_FILS
+}
+
+/** The key for a provider: the company's own or the seller's, as the company chose. */
+async function keyFor(ctx: Ctx, settings: StoredAiSettings, provider: AiProvider) {
+  if (settings.keySource === 'seller') return ctx.services.config.ai.keys[provider]
+  const row = await keyRows(ctx).where('provider', '=', provider).executeTakeFirst()
+  return row ? (await ctx.unseal([row.sealedKey]))[0] : undefined
+}
+
 async function resolve(ctx: Ctx, wanted?: AiProvider): Promise<{ grant: AiGrant } | { problem: AiProblem }> {
   const settings = await aiSettings(ctx)
   const provider = wanted ?? settings.provider
   if (!provider) return { problem: 'ai_off' }
   const { ai } = ctx.services.config
-  let apiKey = ai.keys[provider]
-  if (settings.keySource === 'own') {
-    const row = await keyRows(ctx).where('provider', '=', provider).executeTakeFirst()
-    apiKey = row ? (await ctx.unseal([row.sealedKey]))[0] : undefined
-  }
+  const apiKey = await keyFor(ctx, settings, provider)
   if (!apiKey) return { problem: 'ai_no_key' }
   const model = settings.models[provider] || ai.models[provider]
   if (!model) return { problem: 'ai_no_model' }
   if (!ai.prices[model]) return { problem: 'ai_no_price' }
-  // The seller's own ceiling holds for the seller's key, whatever a company writes in its settings.
-  const ceiling =
-    settings.keySource === 'seller' && ai.sellerLimitFils !== null
-      ? Math.min(ai.sellerLimitFils, settings.monthlyLimitFils)
-      : settings.monthlyLimitFils
-  if ((await spentThisMonth(ctx)).totalFils >= ceiling) return { problem: 'ai_limit_reached' }
+  if ((await takenFils(ctx)) >= ceilingFils(ctx, settings)) return { problem: 'ai_limit_reached' }
   return { grant: { provider, model, apiKey, keySource: settings.keySource } }
 }
 
@@ -140,12 +163,102 @@ export async function grantFor(ctx: Ctx, provider?: AiProvider): Promise<AiGrant
   throw fail(found.problem, PROBLEMS[found.problem])
 }
 
-/** Writes down what a call cost, whether or not its answer was of any use. */
-export async function recordUse(ctx: Ctx, grant: AiGrant, purpose: string, usage: AiUsage) {
+/** Providers that make pictures. */
+export type ImageProvider = Extract<AiProvider, 'fal' | 'gemini' | 'openai'>
+
+const imageModel = (ctx: Ctx, settings: StoredAiSettings, provider: ImageProvider) =>
+  ctx.services.config.ai.imageModels[provider] ??
+  // fal only makes pictures, so its one model is the picture model.
+  (provider === 'fal' ? settings.models.fal || ctx.services.config.ai.models.fal : undefined)
+
+async function forImages(ctx: Ctx, provider: ImageProvider) {
+  const settings = await aiSettings(ctx)
+  const apiKey = await keyFor(ctx, settings, provider)
+  if (!apiKey) return { problem: 'ai_no_key' as const, settings }
+  const model = imageModel(ctx, settings, provider)
+  if (!model) return { problem: 'ai_no_model' as const, settings }
+  const price = ctx.services.config.ai.prices[model]?.image
+  if (price === undefined) return { problem: 'ai_no_price' as const, settings }
+  const micro = Math.round(price * AED_PER_USD * 1_000_000)
+  const grant: AiGrant = { provider, model, apiKey, keySource: settings.keySource }
+  return { grant, micro, settings }
+}
+
+/** What pictures would cost and what is left, for the screen to say before anything is spent. */
+export async function imageQuote(ctx: Ctx, provider: ImageProvider) {
+  const found = await forImages(ctx, provider)
+  const limitFils = ceilingFils(ctx, found.settings)
+  const usedFils = await takenFils(ctx)
+  const ready = 'grant' in found && found.grant ? found : null
+  return {
+    problem: ready ? null : (found.problem ?? null),
+    model: ready?.grant.model ?? null,
+    keySource: found.settings.keySource,
+    pricePerImageFils: ready ? ready.micro / MICRO_PER_FILS : null,
+    usedFils,
+    limitFils,
+    leftFils: Math.max(0, limitFils - usedFils),
+  }
+}
+
+/**
+ * Before a batch of pictures: refuses the whole batch when it would pass the month's limit, and otherwise sets its
+ * cost aside. Give the hold to recordUse for each picture that came back, and release it when the batch is over.
+ */
+export async function reserveImages(ctx: Ctx, provider: ImageProvider, count: number) {
+  await ctx.lock('ai.limit')
+  const found = await forImages(ctx, provider)
+  if (!('grant' in found) || !found.grant) throw invalid(found.problem, PROBLEMS[found.problem])
+  const micro = found.micro * count
+  if ((await takenFils(ctx)) + micro / MICRO_PER_FILS > ceilingFils(ctx, found.settings)) {
+    throw conflict('ai_limit_reached', PROBLEMS.ai_limit_reached)
+  }
+  const holdId = ctx.newId()
+  await ctx.tx
+    .insertInto('platform.aiHold')
+    .values({
+      id: holdId,
+      companyId: ctx.companyId,
+      month: month(ctx),
+      at: ctx.now.toISOString(),
+      micro,
+    })
+    .execute()
+  return { grant: found.grant, holdId }
+}
+
+/** What was set aside and not used is free again. */
+export async function releaseHold(ctx: Ctx, holdId: string) {
+  await ctx.tx.deleteFrom('platform.aiHold').where('id', '=', holdId).execute()
+}
+
+/**
+ * The seller's key and picture model outside any company, for the seller's own scripts such as filling the shared
+ * dish library. No limit applies and nothing is written down.
+ */
+export function sellerImageGrant(ai: Config['ai'], provider: ImageProvider): AiGrant | null {
+  const apiKey = ai.keys[provider]
+  const model = ai.imageModels[provider] ?? (provider === 'fal' ? ai.models.fal : undefined)
+  return apiKey && model ? { provider, model, apiKey, keySource: 'seller' } : null
+}
+
+/**
+ * Writes down what a call cost, whether or not its answer was of any use. For pictures, count only those that came
+ * back, and name the hold so that it shrinks by as much.
+ */
+export async function recordUse(ctx: Ctx, grant: AiGrant, purpose: string, usage: AiUsage, holdId?: string) {
   const price = ctx.services.config.ai.prices[grant.model]
   const usd =
     (usage.inputTokens * (price?.input ?? 0) + usage.outputTokens * (price?.output ?? 0)) / 1_000_000 +
     (usage.images ?? 0) * (price?.image ?? 0)
+  const costMicro = Math.round(usd * AED_PER_USD * 1_000_000)
+  if (holdId) {
+    await ctx.tx
+      .updateTable('platform.aiHold')
+      .set({ micro: sql<number>`greatest(0, micro - ${costMicro})` })
+      .where('id', '=', holdId)
+      .execute()
+  }
   await ctx.tx
     .insertInto('platform.aiUse')
     .values({
@@ -160,7 +273,7 @@ export async function recordUse(ctx: Ctx, grant: AiGrant, purpose: string, usage
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
       images: usage.images ?? 0,
-      costMicro: Math.round(usd * AED_PER_USD * 1_000_000),
+      costMicro,
     })
     .execute()
 }
