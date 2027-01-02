@@ -338,5 +338,6 @@
   "audit.delivery_delivered": "تم توصيل الطلب",
   "audit.delivery_failed": "تعذّر التوصيل",
   "audit.cash_handed": "استلم نقداً من سائق",
-  "audit.driver_saved": "حفظ بيانات سائق"
+  "audit.driver_saved": "حفظ بيانات سائق",
+  "setup.other_app": "تطبيق آخر"
 }

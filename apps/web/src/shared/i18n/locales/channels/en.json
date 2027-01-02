@@ -338,5 +338,6 @@
   "audit.delivery_delivered": "Order delivered",
   "audit.delivery_failed": "Delivery failed",
   "audit.cash_handed": "Took cash from a driver",
-  "audit.driver_saved": "Saved a driver"
+  "audit.driver_saved": "Saved a driver",
+  "setup.other_app": "Another app"
 }

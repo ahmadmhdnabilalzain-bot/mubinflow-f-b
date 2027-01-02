@@ -289,7 +289,6 @@ export async function testOrder(ctx: Ctx, appId: string): Promise<void> {
     placedAt: ctx.now.toISOString(),
     lines,
     totalFils: lines.reduce((s, l) => s + l.unitFils + l.options.reduce((o, x) => o + x.priceFils, 0), 0),
-    customerName: 'Test guest',
   })
   const row = await ctx.tx
     .selectFrom('channels.app')

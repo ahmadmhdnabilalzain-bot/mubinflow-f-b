@@ -224,7 +224,7 @@ function AppDialog({
             if (name === NAMES[kind]) setName(NAMES[next])
             setKind(next)
           }}
-          options={APP_KEYS.map((key) => ({ value: key, label: NAMES[key] || t('reason.other') }))}
+          options={APP_KEYS.map((key) => ({ value: key, label: NAMES[key] || t('setup.other_app') }))}
         />
         <TextField label={t('setup.name')} value={name} onChange={(e) => setName(e.target.value)} />
         <SelectField

@@ -1,5 +1,6 @@
 import { type AppOrder, channelsApi } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -12,6 +13,7 @@ const REFRESH = [channelsApi.queue]
 /** One app order and what can be done with it. Used on the queue and in the alert. */
 export function OrderCard({ order }: { order: AppOrder }) {
   const t = useT('channels')
+  const mayAnswer = useSession().can('channels.work_orders')
   const format = useFormat()
   const toast = useToast()
   const errorText = useErrorText('channels')
@@ -75,7 +77,7 @@ export function OrderCard({ order }: { order: AppOrder }) {
           {t(`problem.${p}`)}
         </p>
       ))}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" hidden={!mayAnswer}>
         {order.state === 'waiting' && (
           <>
             <Button size="lg" busy={accept.isPending} onClick={() => accept.mutate(id, failed)}>

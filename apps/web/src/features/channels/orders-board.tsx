@@ -79,7 +79,10 @@ export function OrdersBoard() {
                   {t('send_problem', { name: a.name })}
                 </p>
               ))}
-            <div className="flex flex-wrap items-center justify-between gap-4">
+            <div
+              className="flex flex-wrap items-center justify-between gap-4"
+              hidden={!can('channels.work_orders')}
+            >
               <div className="grid gap-2">
                 {apps.map((app) => (
                   <StoreSwitch key={app.id} app={app} />
