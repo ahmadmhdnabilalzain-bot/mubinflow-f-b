@@ -6,6 +6,7 @@ export interface Staff {
   name: string
   email: string
   role: OperatorRole
+  resellerName: string | null
 }
 
 const Context = createContext<Staff | null>(null)
@@ -15,5 +16,10 @@ export const OperatorProvider = Context.Provider
 export function useOperator() {
   const staff = useContext(Context)
   if (!staff) throw new Error('useOperator needs a page of the console')
-  return { staff, can: (capability: OperatorCapability) => operatorCan(staff.role, capability) }
+  return {
+    staff,
+    can: (capability: OperatorCapability) => operatorCan(staff.role, capability),
+    /** For what only the seller itself does. */
+    isSeller: staff.resellerName === null,
+  }
 }

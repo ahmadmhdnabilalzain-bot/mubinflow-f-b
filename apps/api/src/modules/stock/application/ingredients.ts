@@ -207,6 +207,11 @@ export async function alertLow(ctx: Ctx): Promise<void> {
       namesAr: first.map((s) => s.nameAr ?? s.name).join('، ') + more,
     },
     link: '/stock?show=low',
+    // Ingredient names are nothing private: an email may list them.
+    away: {
+      en: first.map((s) => s.name).join(', ') + more,
+      ar: first.map((s) => s.nameAr ?? s.name).join('، ') + more,
+    },
     permission: 'stock.manage',
     dedupeKey: `stock.low_list:${ctx.branch}:${localDate(ctx.now)}`,
   })

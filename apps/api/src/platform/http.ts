@@ -151,7 +151,7 @@ async function gateBranch(services: Services, endpoint: AnyEndpoint, branchId: s
       .where('id', '=', branchId)
       .executeTakeFirst(),
   )
-  if (branch) await services.entitlement?.({ endpoint, ...branch, branchId })
+  if (branch) await services.entitlement?.({ endpoint, ...branch })
 }
 
 const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
@@ -234,12 +234,7 @@ export function createImplement(
         }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
-        await services.entitlement?.({
-          endpoint,
-          companyId,
-          closingHour: branch?.closingHour ?? null,
-          branchId: branch?.id ?? actor.homeBranchId,
-        })
+        await services.entitlement?.({ endpoint, companyId, closingHour: branch?.closingHour ?? null })
         // Support reads the cloud's copy: its grant is not known to a venue's own server.
         if (
           branch &&

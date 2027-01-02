@@ -1,5 +1,6 @@
 import type { Emirate } from '@mubinflow/contracts'
 import type { Dated } from './rule.ts'
+import { SERVING } from './safety.ts'
 
 /** What a menu must show or keep to. Details: docs/research/02, section 3.1, and docs/research/01, section 4. */
 export type MenuRequirement =
@@ -94,5 +95,5 @@ export function startsLater(requirement: MenuRequirement, emirate: Emirate, day:
 /** Daily energy figures a menu with calories has to quote. Dubai Municipality calorie guide, November 2020. */
 export const DAILY_KCAL = { adult: 2000, child: 1500 } as const
 
-/** Youngest age to be served alcohol. Federal Decree-Law 31/2021; Ras Al Khaimah reported 18 since 2026. */
-export const alcoholMinAge = (emirate: Emirate): number => (emirate === 'RAK' ? 18 : 21)
+/** Youngest age to be served alcohol. RAK is reported as 18 since 2026: see SERVING for why it stays 21. */
+export const alcoholMinAge = (_emirate: Emirate): number => SERVING.alcohol.minAge

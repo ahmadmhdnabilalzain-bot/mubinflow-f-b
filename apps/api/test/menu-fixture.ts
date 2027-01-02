@@ -37,6 +37,7 @@ export async function seedMenu(t: TestApp, company: TestCompany) {
         priceFils?: number
         isDefault?: boolean
         removesTag?: string
+        maxQty?: number
         addsAllergens?: string[]
         removesAllergens?: string[]
       }[],
@@ -64,7 +65,7 @@ export async function seedMenu(t: TestApp, company: TestCompany) {
       'Extras',
       [0, 3],
       [
-        { name: 'Extra cheese', priceFils: 700 },
+        { name: 'Extra cheese', priceFils: 700, maxQty: 2 },
         { name: 'Cashew pesto', priceFils: 900, addsAllergens: ['tree_nuts'] },
       ],
     )

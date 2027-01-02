@@ -1,5 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import {
+  Ban,
   Banknote,
   ChefHat,
   GraduationCap,
@@ -15,7 +16,9 @@ import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
+import { hasTables } from '@/shared/lib/route'
 import { HelpButton, IconButton } from '@/shared/ui'
+import { CallBell } from './call-bell.tsx'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -55,7 +58,7 @@ export function PosHeader({
         aria-label={t('nav.screens')}
         className={cx('flex gap-1', compact && 'max-sm:[&>a:not(:first-child)]:hidden')}
       >
-        {can('ordering.take_orders') && (
+        {can('ordering.take_orders') && hasTables(branch) && (
           <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
             <LayoutGrid className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nav.tables')}</span>
@@ -79,6 +82,18 @@ export function PosHeader({
             <span className="hidden lg:inline">{t('nav.kitchen')}</span>
           </NavLink>
         )}
+        {/* A screen in the kitchen has no side menu, and this is where something runs out. */}
+        {can('catalog.mark_sold_out') && (
+          <NavLink
+            to="/sold-out"
+            // A phone has no room for a fourth tab. Somebody with the side menu finds it there.
+            className={(at) => cx(tab(at), !me.device && 'max-sm:hidden')}
+            aria-label={t('catalog:nav.soldOut')}
+          >
+            <Ban className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('catalog:nav.soldOut')}</span>
+          </NavLink>
+        )}
       </nav>
       <h1
         className={cx(
@@ -89,6 +104,7 @@ export function PosHeader({
       >
         {title}
       </h1>
+      {can('ordering.take_orders') && <CallBell />}
       {children}
       <HelpButton size="lg" />
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>

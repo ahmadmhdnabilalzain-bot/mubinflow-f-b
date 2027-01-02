@@ -7,15 +7,20 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Part | Rule |
 | --- | --- |
 | Order | One open order per table: opening it twice gives the same one. The number is short and starts again each business day. The fee profile is stored when it opens. |
-| Lines | Changed freely until sent. After that only cancelled, with permission or a manager's PIN, a reason and "was it made". Nothing is deleted. |
+| Lines | Changed freely until sent. After that only cancelled, with permission or a manager's PIN, a reason and "was it made". Seat can still change, and price with `ordering.change_price` and a reason. Nothing is deleted. |
+| Sent twice | The till gives every tapped item a `key`. A basket sent again after a lost answer adds only what is new, and the till drops what the server already has. |
 | Countdowns | `takePortions` when ordered, `returnPortions` when dropped before it was made. |
-| Allergies | A line with an allergen of the guest stops until a person confirms. The confirmation is logged and printed on the ticket. |
+| Allergies | A line with an allergen of the guest stops until a person confirms. The confirmation is logged and printed on the ticket. A yes counts only for the allergens shown (`sawAllergens`). |
+| Allergies that travel | Moving or merging carries allergies, notes and guest, and asks where food and allergy meet for the first time. A second phone or guest at the table adds theirs. Saving the form only adds (`allergies`) and removes by name (`removeAllergies`). |
+| Kitchen acknowledges | A ticket with an allergy nobody in the kitchen has said they saw cannot move on, also when it is told late; ready food comes back until somebody looks. |
+| ID | Alcohol and shisha need one answer per order before staff can send (`id_check`), logged in compliance. Alcohol is 21 everywhere until the RAK circular is seen. |
 | Discounts | Limits per role, approval above them. |
 | Checks | By seat, item, equal parts or amount. Every fils is accounted for. |
 | Payment | `applyPayment` locks the check, refuses more than is open, and issues the invoice with the last payment. The same `paymentId` counts once; sent again it returns the invoice's id. |
 | Guest orders | `placeGuestOrder` sends food to the kitchen at once. Only lines that need an ID check (alcohol, shisha) wait for staff, or everything when the branch asks for it. Notes are kept with their writer. |
 | Alcohol and shisha | `application/serving.ts` asks compliance when a line is added and again when it is sent: licence, hours, dry days, never outside the premises. The error `serve_<reason>` names the items. Nobody can wave it through, so there is no approval for it. |
-| Kitchen | Stations, tickets per station and course, bump, recall, expeditor view, late marks. One station makes everything until more are set up. |
+| Kitchen | Stations, tickets per station and course, bump, recall, expeditor view with what is ready to hand out, late marks. One station makes everything until more are set up. A ticket's age counts from when it was fired, so pre-orders are there on their day. |
+| Floor | Served and to-clear table states, my tables (floor sections), calls on every till screen, rush and fire all, hold a counter sale, repeat a regular's last visit. |
 
 ## Guests' phones
 
@@ -67,7 +72,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ## Testing
 
-`ordering.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
+`ordering.test.ts`, `allergies.test.ts`, `preorders.test.ts`, `id-check.test.ts`, `floor-service.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
 
 ## Open
 
@@ -78,5 +83,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 - No printing: tickets and bills are data and a browser print page.
 - No training mode, upsell prompts or voice.
+- Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
+- Holding an unsent basket at a table stays on the device it was typed on.
 - A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

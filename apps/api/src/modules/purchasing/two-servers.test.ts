@@ -4,8 +4,8 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { saveFile } from '../../platform/files.ts'
+import { testMail } from '../../platform/mail/sender.ts'
 import { deliverOrderEmails, readWaitingBills } from './index.ts'
-import { testMail } from './infrastructure/email.ts'
 
 /** An order made and sent at a venue: the cloud sends the email, the supplier confirms there, the venue sees it. */
 
@@ -39,7 +39,7 @@ it('sends from the cloud what was ordered at the venue, and brings the confirmat
   testMail.length = 0
   // The account, with its token, never reaches the venue. Only that email can be used does.
   const accounts = await servers.venue.as(servers.company, (ctx) =>
-    ctx.tx.selectFrom('purchasing.mailAccount').select('id').execute(),
+    ctx.tx.selectFrom('platform.mailAccount').select('id').execute(),
   )
   expect(accounts).toEqual([])
   await until('the venue to know email is set up', async () => (await venue.call(api.channels)).email)

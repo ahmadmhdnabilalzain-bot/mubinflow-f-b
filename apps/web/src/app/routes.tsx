@@ -1,6 +1,6 @@
 import { featureOfPage } from '@mubinflow/contracts'
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
@@ -32,7 +32,9 @@ function Allowed({
 function ForVenue({ route, children }: { route: PageRoute; children: ReactNode }) {
   const t = useT('common')
   const { branch, me } = useSession()
-  return fitsVenue(route, branch, me.branches.length) ? children : <EmptyState title={t('errors.pack_off')} />
+  if (fitsVenue(route, branch, me.branches.length)) return children
+  if (route.elsewhere) return <Navigate to={route.elsewhere} replace />
+  return <EmptyState title={t('errors.pack_off')} />
 }
 
 /** On a venue's own server, a page about the whole company sends people to the cloud. */
@@ -85,7 +87,8 @@ function toRoute(route: PageRoute): RouteObject {
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
   const planned = featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
-  const page = route.venues || route.group ? <ForVenue route={route}>{planned}</ForVenue> : planned
+  const page =
+    route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed permission={route.permission}>{page}</Allowed> : page,

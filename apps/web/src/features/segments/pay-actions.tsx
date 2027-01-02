@@ -1,5 +1,6 @@
 import { hotelApi } from '@mubinflow/contracts'
 import { Contact, Hotel } from 'lucide-react'
+import { useHasFeature } from '@/entities/account'
 import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -42,7 +43,8 @@ export function PackPayActions({ checkId }: { checkId: string }) {
 /** True where rooms are charged through the hotel's system, so the till's own button must not be offered. */
 export function useHotelSystemConnected(): boolean {
   const { branch } = useSession()
-  const hotel = branch.venueTypes.some((v) => HOTEL.includes(v))
+  const has = useHasFeature()
+  const hotel = has('hotel') && branch.venueTypes.some((v) => HOTEL.includes(v))
   const settings = useApi(hotelApi.settings, { enabled: hotel, live: ['segments'] })
   return hotel && settings.data?.connected === true
 }

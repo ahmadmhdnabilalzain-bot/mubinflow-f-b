@@ -143,6 +143,8 @@
   "pos/practice.first": "Start practising and take one order.",
   "host.body": "See the bookings of the day, seat guests and take walk-ins. Drag a booking to move its time or table.",
   "host.first": "Add a booking or a walk-in.",
+  "pos/brands.body": "One column for each brand the kitchen cooks for, with what is still to be made and packed under its name. A dish leaves its column once it is checked into its bag.",
+  "pos/brands.first": "Start with the oldest order in each column.",
   "pos/weigh.body": "Sell food by weight, with the price worked out from the scale or typed grams. Items must be set to sold by weight in the menu.",
   "pos/weigh.first": "Choose the item and put it on the scale.",
   "pos/labels.body": "Print labels with weight, price, use-by date and a barcode the till can read. A label printer must be set up.",

@@ -358,5 +358,6 @@
   "settings.add_item": "أضف هذا الصنف إلى القائمة",
   "events.status": "الحالة",
   "events.tab_nights": "الليالي",
-  "errors.credit_for_drinks": "رصيد الدخول للمشروبات فقط"
+  "errors.credit_for_drinks": "رصيد الدخول للمشروبات فقط",
+  "errors.allergy": "يحتوي هذا على ما يتحسس منه الضيف. افتح الطلب لتأكيده."
 }

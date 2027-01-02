@@ -294,5 +294,19 @@
   "orders.why.cheapest": "الأرخص بين {count} موردين. يطلب {next} أكثر بنسبة {percent}%.",
   "orders.why.same": "السعر نفسه لدى {count} موردين",
   "approval.bill_above": "فواتير تزيد على سعر الطلب بأكثر من (%)",
-  "approval.bill_hint": "اتركه فارغاً للاكتفاء بعرض الفرق في الفاتورة."
+  "approval.bill_hint": "اتركه فارغاً للاكتفاء بعرض الفرق في الفاتورة.",
+  "receive.something_else": "وصل صنف آخر بدلاً منه",
+  "receive.instead_of": "بدلاً من {name}. اختر ما وصل وتحقق من العبوة والسعر.",
+  "orders.came_instead": "وصل {name} بدلاً منه",
+  "errors.substitute_unit": "{name} لا يُقاس بالطريقة نفسها كالمطلوب.",
+  "standing.repeat": "كرر هذا الطلب",
+  "standing.intro": "يُنشأ صباح الأيام التي تختارها، وترسله أنت.",
+  "standing.days": "في هذه الأيام",
+  "standing.title": "الطلبات الدائمة",
+  "standing.line": "{count} × {pack} {item}",
+  "standing.comma": "، ",
+  "standing.stop": "إيقاف التكرار",
+  "notice.standing_made": "طلب الشراء {number} إلى {supplier} جاهز للإرسال",
+  "audit.order_repeats": "جعل طلباً يتكرر",
+  "audit.order_repeat_stopped": "أوقف تكرار طلب"
 }

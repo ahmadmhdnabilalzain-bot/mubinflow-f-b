@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type AccountFacts, refusalFor, standingOn } from './account.ts'
+import { type AccountFacts, mayOpenOrders, refusalFor, standingOn } from './account.ts'
 
 const active: AccountFacts = {
   status: 'active',
@@ -83,12 +83,14 @@ describe('what is refused', () => {
     expect(refusalFor('limited', { method: 'GET', path: '/ledger/journal' })).toBeNull()
   })
 
-  it('stops only new orders, so that open tables can be finished and paid', () => {
-    for (const level of ['stopped', 'paused'] as const) {
-      expect(refusalFor(level, post('/ordering/orders'))).toBe('selling_stopped')
-      expect(refusalFor(level, post('/guest/orders'))).toBe('selling_stopped')
-      expect(refusalFor(level, post('/ordering/orders/:id/lines'))).toBeNull()
-      expect(refusalFor(level, post('/payments/payments'))).toBeNull()
-    }
+  it('stops only new orders, and only when stopped or paused', () => {
+    expect(['full', 'limited', 'paused', 'stopped'].map((l) => mayOpenOrders(l as never))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(refusalFor('stopped', post('/ordering/orders/:id/lines'))).toBeNull()
+    expect(refusalFor('stopped', post('/payments/payments'))).toBeNull()
   })
 })

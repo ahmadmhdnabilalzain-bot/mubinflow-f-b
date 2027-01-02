@@ -7,6 +7,12 @@ export { expect }
 
 const unique = () => crypto.randomUUID().slice(0, 13)
 
+/**
+ * Every test's owner signs up from an address of their own, as real owners do. Without it the whole suite looks like one
+ * visitor, and the limit on new companies from one address stops it. The test servers sit behind "one proxy".
+ */
+const visitorAddress = () => `10.${[...crypto.getRandomValues(new Uint8Array(3))].join('.')}`
+
 /** Calls the API as whoever is signed in on the page. Use it to prepare data, not to replace clicking. */
 export async function api<E extends Endpoint>(
   request: APIRequestContext,
@@ -16,8 +22,7 @@ export async function api<E extends Endpoint>(
     query?: QueryInput<E>
     body?: BodyInput<E>
     branchId?: string
-    /** The internet address the request comes from, as a proxy in front of the server would report it. */
-    from?: string
+    headers?: Record<string, string>
   } = {},
 ): Promise<ResponseOf<E>> {
   const path = endpoint.path.replace(/:(\w+)/g, (_, name: string) => options.params?.[name] ?? '')
@@ -25,10 +30,7 @@ export async function api<E extends Endpoint>(
     method: endpoint.method,
     ...(options.query ? { params: options.query as Record<string, string> } : {}),
     ...(options.body === undefined ? {} : { data: options.body }),
-    headers: {
-      ...(options.branchId ? { 'x-branch-id': options.branchId } : {}),
-      ...(options.from ? { 'x-forwarded-for': options.from } : {}),
-    },
+    headers: { ...options.headers, ...(options.branchId ? { 'x-branch-id': options.branchId } : {}) },
   })
   if (!response.ok())
     throw new Error(`${endpoint.method} ${path}: ${response.status()} ${await response.text()}`)
@@ -47,8 +49,7 @@ export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> 
   const email = `owner-${unique()}@example.com`
   const password = 'correct horse battery'
   await api(page.request, identityApi.signUp, {
-    // Every test is another customer. From one address, the whole suite would reach the limit on new companies.
-    from: `10.${crypto.getRandomValues(new Uint8Array(3)).join('.')}`,
+    headers: { 'x-forwarded-for': visitorAddress() },
     body: {
       companyName: 'Palm Kitchen',
       ownerName: 'Huda',

@@ -359,12 +359,30 @@ function Setup({ setup }: { setup: KitchenSetup }) {
           </ul>
         )}
       </Card>
-      {editing && <ItemForm start={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <ItemForm
+          start={editing === 'new' ? null : editing}
+          ingredients={setup.ingredients}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   )
 }
 
-function ItemForm({ start, onClose }: { start: SupplyItem | null; onClose: () => void }) {
+function ItemForm({
+  start,
+  ingredients,
+  onClose,
+}: {
+  start: SupplyItem | null
+  ingredients: KitchenSetup['ingredients']
+  onClose: () => void
+}) {
+  const localName = useLocalName()
+  const [ingredientId, setIngredient] = useState(start?.ingredientId ?? '')
+  const [holds, setHolds] = useState<number | null>(start?.unitQty ? start.unitQty / 1_000 : null)
+  const base = ingredients.find((i) => i.id === ingredientId)?.baseUnit ?? 'g'
   const t = useT('segments')
   const fail = useFail()
   const [id] = useState(() => start?.id ?? newId())
@@ -377,7 +395,18 @@ function ItemForm({ start, onClose }: { start: SupplyItem | null; onClose: () =>
   const submit = (e: FormEvent) => {
     e.preventDefault()
     save.mutate(
-      { params: { id }, body: { name, nameAr, unit, transferPriceFils: price ?? 0, active } },
+      {
+        params: { id },
+        body: {
+          name,
+          nameAr,
+          unit,
+          transferPriceFils: price ?? 0,
+          active,
+          ingredientId: ingredientId || null,
+          unitQty: ingredientId && holds ? holds * 1_000 : null,
+        },
+      },
       { onError: fail },
     )
   }
@@ -399,8 +428,21 @@ function ItemForm({ start, onClose }: { start: SupplyItem | null; onClose: () =>
           onChange={(e) => setUnit(e.target.value)}
         />
         <MoneyField label={t('kitchen.price')} value={price} onChange={setPrice} />
+        <SelectField
+          label={t('kitchen.ingredient')}
+          hint={t('kitchen.ingredient_hint')}
+          value={ingredientId}
+          placeholder={t('none')}
+          onChange={(e) => setIngredient(e.target.value)}
+          options={ingredients.map((i) => ({ value: i.id, label: localName(i) }))}
+        />
+        {ingredientId && <CountField label={t(`kitchen.holds.${base}`)} value={holds} onChange={setHolds} />}
         <CheckboxField label={t('in_use')} checked={active} onChange={setActive} />
-        <Button type="submit" busy={save.isPending} disabled={!name.trim() || !unit.trim() || price === null}>
+        <Button
+          type="submit"
+          busy={save.isPending}
+          disabled={!name.trim() || !unit.trim() || price === null || (!!ingredientId && !holds)}
+        >
           {t('common:save')}
         </Button>
       </form>

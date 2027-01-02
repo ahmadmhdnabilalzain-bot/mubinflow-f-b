@@ -27,10 +27,31 @@ function ramadansAt(date: string, seasons: readonly Season[]): [Season, Season] 
  * eleven days earlier each year, so "the Ramadan before" shifts by the distance between the two first days.
  * Null when there is nothing to compare with.
  */
+export interface HolidayDate {
+  date: string
+  name: string
+}
+
+/**
+ * How far back the same holiday lay last year: from the first day of the first holiday in the period to the first day
+ * of the holiday of that name before. Null when the period holds no holiday, or last year's is not known.
+ */
+export function holidayDistance(range: Range, holidays: readonly HolidayDate[]): number | null {
+  const sorted = [...holidays].sort((a, b) => a.date.localeCompare(b.date))
+  const inside = sorted.find((h) => h.date >= range.from && h.date <= range.to)
+  if (!inside) return null
+  const firstOfYear = (year: string) =>
+    sorted.find((h) => h.name === inside.name && h.date.startsWith(year))?.date
+  const now = firstOfYear(inside.date.slice(0, 4))
+  const before = firstOfYear(String(Number(inside.date.slice(0, 4)) - 1))
+  return now && before ? daysBetween(before, now) : null
+}
+
 export function previousRange(
   range: Range,
   compare: CompareWith,
   seasons: readonly Season[] = RAMADAN_AND_EID,
+  holidays: readonly HolidayDate[] = [],
 ): Range | null {
   const shift = (days: number): Range => ({ from: addDays(range.from, -days), to: addDays(range.to, -days) })
   switch (compare) {
@@ -45,6 +66,10 @@ export function previousRange(
     case 'ramadan': {
       const pair = ramadansAt(range.to, seasons)
       return pair ? shift(daysBetween(pair[1].validFrom, pair[0].validFrom)) : null
+    }
+    case 'holiday': {
+      const distance = holidayDistance(range, holidays)
+      return distance === null ? null : shift(distance)
     }
   }
 }
