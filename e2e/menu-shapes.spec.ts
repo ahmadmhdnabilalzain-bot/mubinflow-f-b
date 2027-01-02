@@ -87,7 +87,7 @@ test('a venue chooses how its menu is written, and the phone follows', async ({ 
   await page.goto('/menu/menus')
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'How your menus are written' }) })
+    .filter({ has: page.getByRole('heading', { name: 'Prices, signs and foot note' }) })
   await card.getByLabel('How prices are written').selectOption('number')
   await expect(card.getByLabel('Contains pork (always shown, by law)')).toBeDisabled()
   await card.getByLabel('Letter for Contains alcohol').fill('AL')
