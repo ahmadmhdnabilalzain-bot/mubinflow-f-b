@@ -163,6 +163,8 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'v/:slug',
   // Food that came back: every venue writes its mistakes down.
   'came-back',
+  // What guests leave behind is written down by every venue.
+  'lost',
   'returns',
   // The one question a guest was asked: it stays answerable.
   'ask/:token',
@@ -326,6 +328,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['settings/bookings', 'reservations'],
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
+  ['energy', 'reports'],
   ['contests', 'reports'],
   ['worth-a-look', 'reports'],
   ['settings/alerts', 'reports'],

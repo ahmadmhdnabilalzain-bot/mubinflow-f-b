@@ -34,7 +34,7 @@ export async function today(ctx: Ctx, branchId?: string): Promise<string> {
 interface Filter extends Range {
   branchId?: string | undefined
   brandId?: string | undefined
-  group?: AccountGroup | undefined
+  group?: AccountGroup | 'cash' | undefined
   accountId?: string | undefined
 }
 
@@ -47,7 +47,10 @@ function resultLines(ctx: Ctx, f: Filter) {
     .where('a.type', 'in', ['income', 'expense'])
   if (f.branchId) select = select.where('l.forBranchId', '=', f.branchId)
   if (f.brandId) select = select.where('l.brandId', '=', f.brandId)
-  if (f.group) select = select.where('a.grp', '=', f.group)
+  // Cash over or short has a line of its own, so it is not among the other costs behind that figure.
+  if (f.group === 'cash') select = select.where('a.key', '=', CASH)
+  else if (f.group) select = select.where('a.grp', '=', f.group)
+  if (f.group === 'other') select = select.where(sql<boolean>`a.key is distinct from ${CASH}`)
   if (f.accountId) select = select.where('a.id', '=', f.accountId)
   return select
 }
@@ -186,19 +189,22 @@ function figuresOf(
       foodFils,
       staffFils: null,
       otherFils: null,
+      cashFils: null,
       leftFils: salesFils - foodFils,
       staffEstimated: false,
     }
   }
   const estimate = staffEstimate(payrolls, f)
   const staffFils = sum('staff') + estimate
-  const otherFils = sum('other')
+  const cashFils = lines.filter((l) => l.key === CASH).reduce((s, l) => s + l.amountFils, 0)
+  const otherFils = sum('other') - cashFils
   return {
     salesFils,
     foodFils,
     staffFils,
     otherFils,
-    leftFils: salesFils - foodFils - staffFils - otherFils,
+    cashFils,
+    leftFils: salesFils - foodFils - staffFils - otherFils - cashFils,
     staffEstimated: estimate !== 0,
   }
 }
@@ -209,13 +215,15 @@ export async function profitNowFigures(ctx: Ctx, f: Filter): Promise<Figures> {
 }
 
 const FEES = new Set<string | null>(['card_fees', 'commission'])
+const CASH = 'cash_differences'
 
 /** One day's money taken by card, online and on delivery apps, and the fees the books already hold for the day. */
 export async function dayTakings(ctx: Ctx, f: Filter) {
   const sums = await periodSums(ctx, f)
-  const bookedFeesFils = sums
-    .of(f)
-    .filter((l) => FEES.has(l.key))
+  const fees = sums.of(f).filter((l) => FEES.has(l.key))
+  const bookedFeesFils = fees.reduce((s, l) => s + l.amountFils, 0)
+  const bookedCommissionFils = fees
+    .filter((l) => l.key === 'commission')
     .reduce((s, l) => s + l.amountFils, 0)
   let select = ctx.tx
     .selectFrom('ledger.line as l')
@@ -234,6 +242,7 @@ export async function dayTakings(ctx: Ctx, f: Filter) {
     cardFils: of('card_clearing', 'online_clearing'),
     appFils: of('aggregator_receivable'),
     bookedFeesFils,
+    bookedCommissionFils,
   }
 }
 

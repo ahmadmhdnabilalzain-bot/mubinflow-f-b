@@ -304,6 +304,8 @@ export const Order = z.object({
   closedAt: IsoDateTime.nullable(),
   /** Money held for this order and not yet used on its bill. */
   depositFils: z.int(),
+  /** Of that, what was taken for this order itself and nobody has said what happens to it. */
+  depositUnansweredFils: z.int().default(0),
   billAskedAt: IsoDateTime.nullable(),
   /** A guest's order that goes to the kitchen once it is paid, and is given up after this moment. */
   payBy: IsoDateTime.nullable(),
@@ -356,6 +358,8 @@ export const OrderSummary = z.object({
   lastVisitAt: IsoDateTime,
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
+  /** What the till still has to settle. Null where no bill waits: all paid, or nothing ordered. */
+  toPayFils: z.int().nullable(),
   payBy: IsoDateTime.nullable(),
   /** A card or a page may or may not have taken money for it: nobody takes it again before that is settled. */
   paymentUnsure: z.boolean(),
@@ -1060,7 +1064,12 @@ export const orderingApi = {
     ...take,
     approval: true,
     params: IdParams,
-    body: z.object({ reason: z.string().trim().min(1).max(200), made: z.boolean().default(false) }),
+    body: z.object({
+      reason: z.string().trim().min(1).max(200),
+      made: z.boolean().default(false),
+      /** Needed when a deposit is held for the order. */
+      deposit: z.enum(['keep', 'give_back']).optional(),
+    }),
     response: Order,
   }),
   askBill: endpoint({
@@ -1352,4 +1361,5 @@ export const orderingApi = {
     response: OrderHistoryDetail,
   }),
 }
+export * from './found.ts'
 export * from './surplus.ts'

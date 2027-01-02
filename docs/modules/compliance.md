@@ -99,3 +99,18 @@ Each fryer in use (`compliance.equipment` of kind `fryer`) has a tile on `/safet
 
 Open: sales do not say which fryer a portion went into, so fried portions are shared evenly; fried options on other dishes and dishes cancelled after frying are not told apart; no test of the oil itself (a meter) is read.
 
+## Inspection reports (E89)
+
+A visit keeps the authority's paper (photo or PDF, shown in the page), its words, and each remark with who fixes it, by when and a photo of the repair. Reports are found by words, authority, dates and branch; grades are listed over time for each branch. Open remarks show on the owner's home page.
+
+`Read the paper` sends the file to the company's AI account from the queue. The answer only fills empty fields of the form, and a person saves it. Without an account, typing works the same. In tests and demos a practice model answers (`MF_AI_PRACTICE`). The result of the visit (passed or not) is never taken from the paper.
+
+Open: a photo of the repair is asked for on screen but not demanded, and who fixes a remark is a name, not a staff account, so that person is not notified.
+
+## Report shelf (E91)
+
+`/compliance/reports` lists every ready-made report from one register (`packages/contracts/src/compliance/report-shelf.ts`), only those that fit the branch (emirate, licences, VAT number) and the person's rights. Dated ones show the period, the due day and whether it is done: a VAT return is done when filed, the others are ticked by hand. A fee statement whose due day no source states says "ask the authority". Nothing is sent from here.
+
+A new page of money, compliance or the team must be put on the register or named in `apps/web/src/features/compliance/report-shelf.test.ts`.
+
+Open: there is no ready-made shisha report, so none is listed. The corporate tax date assumes the return is due nine months after the year end set in the books (reported, not read in the official text).

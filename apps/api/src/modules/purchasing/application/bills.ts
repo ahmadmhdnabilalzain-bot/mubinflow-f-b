@@ -527,3 +527,31 @@ async function joinEInvoice(
   await ctx.live('purchasing')
   return true
 }
+
+/** What the bills of this branch charge to utilities, newest first, for reading them against sales. */
+export async function utilityBills(ctx: Ctx, since: string) {
+  const rows = await ctx.tx
+    .selectFrom('purchasing.billLine as l')
+    .innerJoin('purchasing.bill as b', 'b.id', 'l.billId')
+    .innerJoin('purchasing.supplier as s', 's.id', 'b.supplierId')
+    .select((eb) => [
+      'b.id',
+      'b.number',
+      'b.date',
+      's.name as supplierName',
+      eb.fn.sum<string>('l.netFils').as('net'),
+    ])
+    .where('b.branchId', '=', ctx.branch)
+    .where('b.date', '>=', since)
+    .where('l.account', '=', 'utilities')
+    .groupBy(['b.id', 's.name'])
+    .orderBy('b.date', 'desc')
+    .execute()
+  return rows.map((r) => ({
+    purchasingBillId: r.id,
+    number: r.number,
+    date: r.date,
+    supplierName: r.supplierName,
+    costFils: Number(r.net),
+  }))
+}

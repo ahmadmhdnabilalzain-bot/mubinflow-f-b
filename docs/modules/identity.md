@@ -34,7 +34,7 @@ A card session holds only what floor staff hold (`CARD_GIVES` in `platform/actor
 
 ## Approving from a phone
 
-Beside the PIN pad, "Ask a manager on their phone" sends the question to everybody who holds the permission (notice and phone notice), who answers on `/approvals`. It waits 5 minutes; a yes is handed to the one who asked, once, and lasts 2 minutes, as the PIN's does. Nobody approves their own. The questions stay on the server where they were asked (`identity.approval_request`, not synced).
+Beside the PIN pad, "Ask a manager on their phone" sends the question to everybody who holds the permission (notice and phone notice), who answers on `/approvals`. It waits 5 minutes; a yes is handed to the one who asked, once, and lasts 2 minutes, as the PIN's does. Nobody approves their own. The question and its answer travel between a venue server and the cloud, so a manager away from the venue can answer. With the line down the button is not offered.
 
 ## How far back a person may look
 

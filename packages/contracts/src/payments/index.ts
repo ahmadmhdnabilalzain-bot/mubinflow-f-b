@@ -145,6 +145,11 @@ export const TillSettings = z.object({
   explainAboveFils: Fils,
   /** manual: the cashier keys the amount into a stand-alone terminal. connected: the till sends it. */
   terminal: z.enum(['manual', 'connected']),
+  /**
+   * While a venue server is cut off, the balance of a gift card or credit may be old: one card pays at most this
+   * until the line is back. 0: none at all.
+   */
+  offlineCardFils: Fils.default(20_000),
   /** Money back on one bill above this needs a manager. 0 sets no limit. */
   refundLimitFils: Fils.default(50_000),
   /** Money given back onto a gift card that has run out is good for this many months from that day. */
@@ -311,6 +316,10 @@ export const Attempt = z.object({
 })
 export type Attempt = z.infer<typeof Attempt>
 
+/** What becomes of deposit money a bill does not use. */
+export const DepositChoiceKind = z.enum(['keep', 'give_back'])
+export type DepositChoiceKind = z.infer<typeof DepositChoiceKind>
+
 export const Deposit = z.object({
   id: Id,
   leftFils: z.int(),
@@ -325,6 +334,12 @@ export const Deposit = z.object({
   forAt: IsoDateTime.nullable().default(null),
   /** The bill it was for is paid, and this much was not needed: it is the guest's. */
   toReturn: z.boolean().default(false),
+  /** Somebody at the till said it is to be given back. */
+  returnAsked: z.boolean().default(false),
+  /** Held for this very order: it comes off its bill before any other money. */
+  own: z.boolean().default(false),
+  /** Somebody set it aside on this bill, on purpose. */
+  setAside: DepositChoiceKind.nullable().default(null),
 })
 export type Deposit = z.infer<typeof Deposit>
 
@@ -361,8 +376,12 @@ export const PayView = z.object({
   /** Change of the last cash taken on this bill, still this cashier's to hand over. */
   change: z.object({ paymentId: Id, fils: z.int() }).nullable(),
   deposits: z.array(Deposit),
+  /** Of what is free to pay, what the order's own deposit takes: nobody is asked for it again. */
+  heldFils: z.int().default(0),
   /** Passes of the guest on the bill that cover something on it. */
   passes: z.array(z.object({ accountId: Id, usesLeft: z.int(), label: z.string().nullable() })),
+  /** Set while this venue is cut off from the cloud: the most one gift card or credit may pay until it is back. */
+  offlineCardFils: z.int().nullable(),
   /** Store credit of the guest on the bill. */
   credit: z.array(z.object({ accountId: Id, balanceFils: z.int(), label: z.string().nullable() })),
   loyalty: z
@@ -1186,6 +1205,21 @@ export const paymentsApi = {
     body: z.object({ refundId: Id, reason: Reason, cardDone: z.boolean().default(false) }),
     response: Ok,
   }),
+  answerDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/orders/:id/deposit-answer',
+    summary: 'Say what happens to the deposit held for an order',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      /** False sets the deposit aside: the bill is paid without it. */
+      useOnBill: z.boolean(),
+      choice: DepositChoiceKind,
+      reason: Reason,
+    }),
+    response: Ok,
+  }),
   giftPage: endpoint({
     method: 'GET',
     path: '/payments/gift-page',
@@ -1315,6 +1349,8 @@ export const paymentsApi = {
       foreignCountedFils: z.int(),
       differenceFils: z.int(),
       needsReason: z.boolean(),
+      /** Who may take the drawer over: people who take money in this branch. */
+      mayTakeOver: z.array(z.object({ id: Id, name: z.string() })),
     }),
   }),
   closeShift: endpoint({

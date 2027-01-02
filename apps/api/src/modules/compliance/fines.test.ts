@@ -233,3 +233,15 @@ describe('the fines book', () => {
     expect((await book(c)).fines).toHaveLength(2)
   })
 })
+
+describe('paying a fine', () => {
+  it('books no more than the fine', async () => {
+    const c = await fresh()
+    await add(c)
+    const { id } = await first(c)
+    const pay = (amountFils: number) =>
+      step(c, id, { kind: 'paid', on: '2027-01-08', amountFils, paidFrom: 'bank' })
+    await expect(pay(900_000)).rejects.toMatchObject({ code: 'fine_overpaid' })
+    await pay(200_000)
+  })
+})

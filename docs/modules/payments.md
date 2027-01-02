@@ -16,6 +16,7 @@
 - A drawer is counted blind. Whoever takes or gives cash holds the shift row, so a close waits for them or they find it closed.
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
 - Deposits are money held before a sale, used later as a payment method.
+- A deposit taken for an order (or for the booking or cake it belongs to) comes off that order's bill by itself, before cash, card, gift card or a guest's own phone payment, so every button asks only what is left. The cashier can set it aside with a reason and says whether it is kept for later or given back (`payments.deposit_answer`). An order is not called off, merged away or closed with money left over from its deposit until that is said. Jobs that cancel by themselves leave the deposit on the till's list.
 - Gift cards, paid credit and passes are sold at `/pos/gift-cards`. A card sent again shows its code only to whoever sold it, for ten minutes: the code is worked out from the payment's number and the company's key.
 - A pass is used on a bill with its own button: covered units are billed at what those uses cost when bought, and paid with method `pass` (booked with the gift cards).
 - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.

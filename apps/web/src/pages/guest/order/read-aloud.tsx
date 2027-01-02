@@ -1,4 +1,7 @@
+import type { GuestMenu } from '@mubinflow/contracts'
 import { useEffect, useRef, useState } from 'react'
+import { verdict, type Wants } from './filter.ts'
+import { spoken } from './spoken.ts'
 import { useText } from './text.ts'
 import { Button } from './ui.tsx'
 
@@ -36,4 +39,20 @@ export function ReadAloud({ label, texts }: { label: string; texts: () => string
       {reading ? x.t('read.stop') : label}
     </Button>
   )
+}
+
+/** The menu as it is on the screen, section by section: what was left off it is not read either. */
+export function MenuAloud({ menu, wants }: { menu: GuestMenu; wants: Wants }) {
+  const x = useText()
+  const texts = () => {
+    const items = new Map(menu.items.map((i) => [i.id, i]))
+    return menu.sections.flatMap((section) => [
+      x.name(section),
+      ...section.itemIds.flatMap((id) => {
+        const item = items.get(id)
+        return item && verdict(item, items, wants) !== 'hide' ? [spoken(x, item, items)] : []
+      }),
+    ])
+  }
+  return <ReadAloud label={x.t('read.menu')} texts={texts} />
 }

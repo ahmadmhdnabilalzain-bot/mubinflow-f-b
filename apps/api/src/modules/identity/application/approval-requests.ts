@@ -133,7 +133,9 @@ export async function waitingApprovals(ctx: Ctx): Promise<ApprovalRequestRow[]> 
       .filter((row) => mayDecide(ctx, row))
       .map(async (row) => {
         const action = row.action as Action | null
-        const subject = action && (await describeAction(ctx, action))
+        // Described where it was asked: what it names is looked up in that branch.
+        const where = row.branchId ? ctx.inBranch(row.branchId) : ctx
+        const subject = action && (await describeAction(where, action))
         return {
           id: row.id,
           permission: row.permission,

@@ -1,7 +1,7 @@
 import type { BodyOf, guestOrderingApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { conflict, notFound } from '../../../../platform/errors.ts'
-import { onlinePayment, startOnlinePayment } from '../../../payments/index.ts'
+import { heldForBill, onlinePayment, startOnlinePayment } from '../../../payments/index.ts'
 import { amountToPay, paysByPhone } from '../../domain/guest.ts'
 import { assertInCharge, loadState, lockOpenOrder } from '../state.ts'
 import { receiptToken } from './receipt.ts'
@@ -45,8 +45,9 @@ export async function payBill(
   const state = await loadState(ctx, order)
   const check = state.checks.find((c) => c.openFils > 0 && c.shares.length > 0)
   if (!check) throw conflict('nothing_to_pay', 'There is nothing to pay')
+  const openFils = Math.max(0, check.openFils - (await heldForBill(ctx, order.id)))
   const amountFils = amountToPay(input.pay, {
-    openFils: check.openFils,
+    openFils,
     totalFils: check.totals.totalFils,
     lines: check.shares,
   })

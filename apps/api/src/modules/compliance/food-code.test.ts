@@ -127,6 +127,44 @@ describe('chilled prepared food', () => {
 })
 
 describe('used cooking oil and water tanks', () => {
+  it('does not open a collection paper to whoever has its address', async () => {
+    const c = await fresh()
+    const file = await t.as(c, async (ctx) => {
+      const id = ctx.newId()
+      await ctx.services.files.write(id, Buffer.from('a manifest'))
+      await ctx.tx
+        .insertInto('platform.file')
+        .values({
+          id,
+          companyId: ctx.companyId,
+          mime: 'application/pdf',
+          size: 10,
+          origin: 'document',
+          isPublic: false,
+          permission: null,
+        })
+        .execute()
+      return id
+    })
+    await c.owner.call(complianceApi.addOilCollection, {
+      body: {
+        collectedOn: '2027-01-01',
+        litresMilli: 1_000,
+        manifestNo: 'M-1',
+        collector: 'Green Oil LLC',
+        fileIds: [file],
+      },
+    })
+    const row = await t.as(c, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.file')
+        .select('permission')
+        .where('id', '=', file)
+        .executeTakeFirstOrThrow(),
+    )
+    expect(row.permission).toBe('compliance.view')
+  })
+
   it('keeps each collection for the inspector, and asks for a monthly tank inspection', async () => {
     const c = await fresh()
     const collect = (collectedOn: string) =>
