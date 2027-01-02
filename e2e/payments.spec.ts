@@ -347,8 +347,8 @@ const WORDS = {
     save: 'حفظ',
     card: /^بطاقة ·/,
     exact: 'المبلغ بالضبط',
-    stuck: 'مبلغ مستلم دون فاتورة',
-    apply: 'أضِفه إلى الفاتورة',
+    stuck: 'مبلغ مستلم دون حساب',
+    apply: 'أضِفه إلى الحساب',
     none: 'لا شيء يحتاج إلى قرار',
   },
 }
@@ -444,7 +444,7 @@ for (const lang of ['en', 'ar'] as const) {
     if (lang === 'ar') await useArabic(page)
     const latte = lang === 'en' ? 'Latte' : 'لاتيه'
     await page.goto('/pos/counter')
-    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذه العملية' })
+    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذا البيع' })
     await menuItem(page, latte).click()
     await expect(basket.getByText('Full fat')).toBeVisible()
     await basket.getByRole('button', { name: new RegExp(`^${latte}`) }).click()
@@ -587,10 +587,10 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             latte: 'لاتيه',
-            open: 'إعادة فتح الفاتورة',
+            open: 'إعادة فتح الحساب',
             why: 'لماذا يُعاد فتحها؟',
-            confirm: 'افتح الفاتورة',
-            banner: 'أُعيد فتح هذه الفاتورة.',
+            confirm: 'فتح الحساب',
+            banner: 'أُعيد فتح هذا الحساب.',
             send: 'إرسال',
             pay: 'استلام الدفع',
             exact: 'المبلغ بالضبط',
@@ -654,7 +654,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: 'لاتيه',
             pizza: 'مارغريتا',
-            add: 'أضف اقتراحًا',
+            add: 'إضافة اقتراح',
             when: 'عند طلب',
             save: 'حفظ',
             offer: 'مع ذلك؟',
@@ -710,7 +710,7 @@ for (const lang of ['en', 'ar'] as const) {
             closed: 'Shift 1 is closed',
           }
         : {
-            add: 'أضف عملة',
+            add: 'إضافة عملة',
             rate: 'كم درهمًا يساوي 1 دولار أمريكي',
             save: 'حفظ',
             saved: 'تم الحفظ',
@@ -800,7 +800,7 @@ for (const lang of ['en', 'ar'] as const) {
             print: 'Print the evidence',
           }
         : {
-            add: 'سجّل اعتراضًا',
+            add: 'تسجيل اعتراض',
             which: 'أي دفعة؟',
             reason: 'السبب الذي تذكره الشركة',
             save: 'حفظ',
@@ -809,7 +809,7 @@ for (const lang of ['en', 'ar'] as const) {
             file: 'الملف 1',
             lost: 'خسرنا',
             state: 'خُسر',
-            print: 'اطبع الأدلة',
+            print: 'طباعة الأدلة',
           }
     if (lang === 'ar') await useArabic(page)
     await page.goto('/money/chargebacks')
@@ -986,7 +986,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: /^لاتيه/,
             find: 'البحث عن ضيف',
-            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            search: 'الهاتف أو الاسم أو رقم الضيف الدائم',
             ready: 'بطاقة القهوة: مجانًا الآن',
             pay: 'استلام الدفع',
             reward: 'بطاقة القهوة',
