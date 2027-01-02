@@ -13,7 +13,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Chapter | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 POS and order taking | 17 | 5 | 7 | 2 | 3 |
+| 7.1 POS and order taking | 17 | 6 | 7 | 2 | 2 |
 | 7.2 Tables and floor service | 13 | 4 | 9 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 8 | 3 | 4 | 1 |
 | 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
@@ -37,20 +37,20 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
-| 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 103 | 113 | 40 | 42 |
+| 7.25 Onboarding, migration and commercial | 9 | 5 | 4 | 0 | 0 |
+| **Total** | 298 | 107 | 113 | 37 | 41 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 55 | 48 | 1 | 18 |
-| Should | 148 | 47 | 57 | 23 | 21 |
-| Differentiator | 28 | 1 | 8 | 16 | 3 |
+| Must | 122 | 57 | 46 | 1 | 18 |
+| Should | 148 | 49 | 58 | 21 | 20 |
+| Differentiator | 28 | 1 | 9 | 15 | 3 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 27 | 12 | 11 | 3 | 1 |
+| Customer requests (PLAN section 2) | 27 | 13 | 12 | 1 | 1 |
 | Authority rules (PLAN section 3) | 73 | 52 | 15 | 3 | 3 |
-| Venue type features (PLAN section 4) | 54 | 35 | 8 | 3 | 8 |
+| Venue type features (PLAN section 4) | 54 | 38 | 6 | 2 | 8 |
 
 ## 7.1 POS and order taking
 
@@ -68,7 +68,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1.10 | M | Correct unsent item without a void | done | basket edit/remove; o.test 372 | Server-side drafts can only be removed, not edited (`changeLine` has no screen) |
 | 7.1.11 | M | Future orders with deposit and release time | partly | tables CustomerDialog "Wanted at"; o.test 227; pos/deposits. On claude/segments: console/bakery advance orders with day, time and deposit; bakery.test "takes a deposit, lists what to make..." | Bakeries only; no kitchen release time. Orders can drop off the kitchen screen (fault 1) |
 | 7.1.12 | S | Guest count and source | done | order-dialogs DetailsForm covers; channel on every order; o.test 766; guest.test.ts 656 | Covers not asked when seating |
-| 7.1.13 | S | Training mode | being built | on branch claude/setup: web:pages/pos/practice; api:ordering/practice.test.ts | Not yet joined. No browser test |
+| 7.1.13 | S | Training mode | done | web:pages/pos/practice; ordering/practice.test.ts; test/practice-evening.test.ts; e2e/setup.spec.ts, e2e/opening.spec.ts | |
 | 7.1.14 | S | Fast user switch PIN, card, fingerprint | partly | pos-header "Switch person"; web:pages/public/device; api:identity/identity.test.ts 152 | PIN only. No card or fingerprint, no auto-lock (PIN session lasts 16 h) |
 | 7.1.15 | S | Upsell prompts | missing | - | Nothing |
 | 7.1.16 | S | Repeat round | done | order-dialogs "Repeat the last round"; o.test 636 | See fault 7 |
@@ -465,15 +465,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.25.1 | M | Set-up wizard by venue type: sample menu, tables, taxes, roles | partly | Sign-up asks type/emirate; licence and check lists made automatically (compliance.test "is made for a new branch"); floor quick setup (e2e/floor); built-in roles | No wizard, no sample menu, tables and fees not filled by venue type. `company.setupCompletedAt` is never written. On claude/setup: server only: guide state, sample menu by venue type, go-live (api:setup; setup.test); no wizard screen |
-| 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | partly | e2e/catalog "a list from Excel..."; purchasing.test "adds new ones, updates known names"; privacy.test "previews, matches by phone"; stock.test "imports ingredients with opening stock only once" | No recipes, gift-card balances, loyalty points; no check that options/modifiers import; no undo of an import; supplier import has no column matching test in a browser. On claude/setup: server imports with check and undo for menu, suppliers, ingredients with opening stock, recipes, guests, gift cards, points, staff (setup.test); no screen, no modifiers |
-| 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Excel/CSV with column matching | No ready importer for any named system. On claude/setup: more spreadsheet import kinds on the server; still no named-system importer |
-| 7.25.4 | S | Parallel run and go-live checklist | missing | only docs/build/setup.md | All. On claude/setup: server only: go-live checks and daily totals beside the old till (setup.test); no screen |
-| 7.25.5 | S | In-app training, videos, practice mode | missing | none (only practice payment/SMS providers outside production) | All. On claude/setup: practice mode with screen (pos/practice; practice.test); no training or videos |
+| 7.25.1 | M | Set-up wizard by venue type: sample menu, tables, taxes, roles | done | web:pages/console/setup; setup/setup.test.ts, two-servers.test.ts; e2e/setup.spec.ts, opening.spec.ts | |
+| 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | done | web:pages/console/setup-imports; setup.test (each kind, sizes and extras, staff files and pay, undo); e2e/setup.spec.ts | |
+| 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Excel/CSV with columns matched by their usual headings (features/setup/columns.test.ts) | No importer made and tried for a named system: no real export file of any of them was available |
+| 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
+| 7.25.5 | S | In-app training, videos, practice mode | partly | practise mode (7.1.13); short help on every page of the menu in English and Arabic (features/help; e2e/help.spec.ts) | No videos (left out on purpose) |
 | 7.25.6 | S | Support with published response times | partly | Support access the owner opens and can read back (operator/support.test); support contact on the subscription pages | No published response times (a business decision) |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
-| 7.25.9 | D | Self-service one-day go-live for a cafe | missing | self-service sign-up exists | No wizard, no proof. On claude/setup: server-side guide and sample menu; no wizard screen, no timed proof |
+| 7.25.9 | D | Self-service one-day go-live for a cafe | partly | sign-up, guide, sample menu or dish library, practise, go live, all self-service; e2e/opening.spec.ts counts the way for a restaurant: 44 taps, 24 fields | Never tried with a person who has no training; the time is an estimate |
 
 ## Customer requests (PLAN section 2)
 
@@ -501,7 +501,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 18 | Venue types that switch features on | partly | claude/segments: pages, menu and endpoints of the packs follow the venue type; e2e/segments.spec.ts "a plain restaurant sees none of the packs"; `pnpm seed cafe|hotel|bakery|nightclub` (demo/venues.test.ts) | Night screens are claude/nightlife's | See venue type section. On claude/segments and claude/nightlife: bakery, catering, hotel and night screens show by venue type only |
 | 19 | Till, floor, printer, drawer, display, terminal, shifts | partly (hardware being built) | till/shift e2e/payments; devices branch | No: never on real hardware | Terminal and automatic receipt/drawer not wired |
 | 20 | Every UAE authority | partly | uae-rules, tax, compliance, people | No "rule by rule" proof; rules not re-checked against official texts (PLAN section 3) | FoodWatch, real e-invoice provider, official re-check |
-| 21 | Very simple setup | missing | see 7.25.1; claude/setup: setup.test | No | Setup wizard. On claude/setup: guide, sample menu, imports with undo and go-live on the server; practice mode has a screen; no wizard screen |
+| 21 | Very simple setup | done | 7.25.1; e2e/opening.spec.ts | Not tried with a real owner |
 | 22 | Cloud or own small server, one installer | partly | deploy/; claude/installer: upkeep.test, sync recovery.test, swap.test | No: deploy/test.sh does not install with the internet off, and would fail (compose pulls postgres) | Offline install, Windows. On claude/installer: health page, cloud restore and server swap; deploy/ unchanged |
 | 23 | Your operator console | done | Console at /operator: customers, plans, invoices, support, messages, team, resellers; apps/api/src/modules/operator/*.test.ts | Yes: e2e/operator.spec.ts "a customer is signed up, takes a plan, is invoiced and pays" | Never run with a real customer or payment |
 | 24 | No other system needed | partly | modules above; on claude/insights: /reports | No proof defined | Delivery apps, nightlife, reports, operator, hardware unfinished. On claude/nightlife and claude/operator: night screens built; operator has no screens |
@@ -643,11 +643,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Controls | no deleting | done | ledger.test "cannot be unbalanced or changed"; invoice.test | |
 | Controls | patterns flagged (voids after bill, repeated reprints) | being built | "after bill" badge in order history; `billPrints` counted; on branch claude/insights: alerts for void after bill and reprints; till-to-reports.test.ts | Not yet joined |
 | Setup 1 | name, emirate, type, hotel or not, licence and tax numbers | partly | sign-up; company and branch pages | sign-up does not ask hotel, licence no. or TRN |
-| Setup 2 | fills in fees, roles, tables, licence calendar, food checks | partly | licences and checks automatic; built-in roles | fees asked later on Charges; tables need the quick-setup button |
-| Setup 3 | menu: Dish Library, import, or type | partly | Excel import, typing; claude/setup: setup.test; claude/dishes: library test | Dish Library; import from old system. On claude/setup: imports on the server only; on claude/dishes: library data only |
+| Setup 2 | fills in fees, roles, tables, licence calendar, food checks | done | guide steps charges, tables, team, licences (e2e/opening.spec.ts); licences and checks automatic | |
+| Setup 3 | menu: Dish Library, import, or type | done | e2e/opening.spec.ts (library), e2e/setup.spec.ts (sample, import), e2e/library.spec.ts | Import from a named old system: see 7.25.3 |
 | Setup 4 | print table QR cards | done | e2e/floor | |
 | Setup 5 | connect printer, drawer, terminal | being built (devices) | e2e/devices (printer, drawer) | terminal not wired |
-| Setup 6 | practise mode, then go live | missing | claude/setup: practice.test, setup.test | On claude/setup: practice mode with screen; go-live on the server only |
+| Setup 6 | practise mode, then go live | done | e2e/opening.spec.ts; practice.test.ts, setup.test.ts | |
 | Setup note | suppliers, recipes, accounting added later | done | stock.test "leaves a cafe without recipes completely alone"; ordering.test "needs no setup" | |
 
 ## The ten most important gaps for a venue that wants to open tomorrow
@@ -659,7 +659,7 @@ In order. "Reproduced" means it was run; the others were found by reading the co
 3. **Allergy warnings can be lost.** Moving or merging tables drops the table's allergies and a nut dish is then accepted (reproduced); a ticket with an allergy can be made ready line by line without "I saw the allergy" (reproduced); the "Guests, allergies and notes" window can save old data over a newer allergy. Why: someone can be harmed.
 4. **Pre-orders can disappear.** A ticket sent more than 18 hours before it is due never shows on the kitchen screen (reproduced with an order two days ahead), and no staff screen shows when a pre-order is due. Why: a paid-for order is not cooked.
 5. **Money and legal figures go wrong.** Gift cards and store credit take no money and book no liability; prepaid passes cannot be used; the till's company form has no address, so an invoice over AED 10,000 with a TRN is refused; every guest ordering by code at a VAT-registered venue is told "5% VAT is added" on prices that include it (reproduced). Why: wrong books and wrong statements to guests from the first day.
-6. **A non-technical owner cannot set it up alone.** No setup guide, sample menu, dish library or practice mode on the checked branch (work on `claude/setup` and `claude/dishes`), and no password reset. Why: the first order never gets taken without help, and a forgotten password locks the owner out.
+6. **A non-technical owner setting it up alone.** The guide, sample menu, dish library and practise mode are there (e2e/opening.spec.ts), but nobody without training has tried them, and there is still no password reset. Why: a forgotten password locks the owner out.
 7. **The owner sees nothing.** The home page is a greeting; no sales by hour, item, category or channel, no voids report, no daily summary (work on `claude/insights`). Why: it is the reason an owner buys.
 8. **No ID prompt for alcohol or shisha** when staff add them; only a log someone has to remember. Why: licence and legal risk in bars and shisha cafés.
 9. **No delivery app can connect.** Only a pretend app and typing by hand, and that is on `claude/delivery`. Why: many venues take a large share of sales there.
