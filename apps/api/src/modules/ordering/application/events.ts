@@ -97,7 +97,7 @@ export async function forgetGuest(ctx: Ctx, guestId: string): Promise<void> {
   // Their name and number are taken off the phones they ordered from too.
   await ctx.tx
     .updateTable('ordering.guestVisit')
-    .set({ guestId: null, name: null, phoneHash: null, phoneSealed: null })
+    .set({ guestId: null, name: null, phoneHash: null, phoneSealed: null, phoneSentTo: [] })
     .where('guestId', '=', guestId)
     .where('branchId', 'in', branches)
     .execute()
