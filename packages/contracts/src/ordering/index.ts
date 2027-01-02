@@ -25,7 +25,12 @@ export * from './guest.ts'
 export const Course = z.int().min(0).max(3)
 export const Seat = z.int().min(1).max(99).nullable()
 
-export const ChosenOptionInput = z.object({ optionId: Id, qty: z.int().min(1).max(50).default(1) })
+export const ChosenOptionInput = z.object({
+  optionId: Id,
+  qty: z.int().min(1).max(50).default(1),
+  /** Brought beside the dish, not on it. It is still at the table, so its allergens still count. */
+  onSide: z.boolean().optional(),
+})
 
 /** What a screen or phone may ask for. Prices are never accepted, except for open-price items. */
 export const OrderLineInput = z.object({
@@ -125,6 +130,7 @@ export const LineOption = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   priceFils: z.int(),
+  onSide: z.boolean().optional(),
 })
 
 export const OrderLine = z.object({
@@ -364,7 +370,14 @@ export const TicketLine = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   soldBy: z.enum(['portion', 'weight', 'open']),
-  options: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  options: z.array(
+    z.object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      onSide: z.boolean().optional(),
+    }),
+  ),
   /** The set menu this dish belongs to. */
   setName: z.string().nullable(),
   seat: Seat,

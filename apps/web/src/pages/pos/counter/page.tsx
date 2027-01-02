@@ -17,6 +17,7 @@ import { type AllergyHit, useAllergyQuestion } from '@/features/ordering/allergy
 import {
   type BasketLine,
   conflictsOf,
+  defaultOptions,
   estimate,
   needsChoice,
   newLine,
@@ -59,14 +60,6 @@ const COUNTER_ORDER = 'mf.counter.order'
 
 type Sheet = BasketLine & { isNew: boolean }
 
-const defaultsOf = (item: SellableItem) =>
-  item.groups.flatMap((g) =>
-    g.options
-      .filter((o) => o.isDefault && !o.soldOut)
-      .slice(0, g.max)
-      .map((o) => ({ optionId: o.id, qty: 1 })),
-  )
-
 function Counter({ menu }: { menu: SellableMenu }) {
   const t = useT('payments')
   const ordering = useT('ordering')
@@ -107,7 +100,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
     } else basket.add(next)
   }
   const pick = (item: SellableItem) => {
-    const fresh = newLine({ menuItemId: item.id, options: defaultsOf(item) })
+    const fresh = newLine({ menuItemId: item.id, options: defaultOptions(item) })
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(fresh)
   }

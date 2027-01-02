@@ -1,4 +1,5 @@
 import type { Allergen, Order, OrderLine, SellableItem } from '@mubinflow/contracts'
+import { allGroups } from '@mubinflow/core'
 import { Minus, Plus, TriangleAlert } from 'lucide-react'
 import { useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -77,8 +78,10 @@ export function TicketPane({
             {basket.map((line) => {
               const item = items.get(line.menuItemId)
               const options = line.options.flatMap((c) => {
-                const o = item?.groups.flatMap((g) => g.options).find((x) => x.id === c.optionId)
-                return o && !o.isDefault ? [{ ...o, qty: c.qty }] : []
+                const o = allGroups(item?.groups ?? [])
+                  .flatMap((g) => g.options)
+                  .find((x) => x.id === c.optionId)
+                return o && (!o.isDefault || c.onSide) ? [{ ...o, qty: c.qty, onSide: c.onSide }] : []
               })
               const dishes = (line.choices ?? [])
                 .map((c) => items.get(c.menuItemId))

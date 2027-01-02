@@ -24,6 +24,7 @@ import { type AllergyHit, useAllergyQuestion } from './allergy-question.tsx'
 import {
   type BasketLine,
   conflictsOf,
+  defaultOptions,
   estimate,
   needsChoice,
   newLine,
@@ -41,14 +42,6 @@ import { PosHeader } from './pos-header.tsx'
 import { TicketPane } from './ticket-pane.tsx'
 
 type Sheet = BasketLine & { isNew: boolean }
-
-const defaultsOf = (item: SellableItem) =>
-  item.groups.flatMap((g) =>
-    g.options
-      .filter((o) => o.isDefault && !o.soldOut)
-      .slice(0, g.max)
-      .map((o) => ({ optionId: o.id, qty: 1 })),
-  )
 
 export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu }) {
   const t = useT('ordering')
@@ -100,7 +93,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     } else put(next)
   }
   const pick = (item: SellableItem) => {
-    const fresh = newLine({ menuItemId: item.id, options: defaultsOf(item), seat, course })
+    const fresh = newLine({ menuItemId: item.id, options: defaultOptions(item), seat, course })
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(item, fresh)
   }
@@ -110,7 +103,10 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const lastItem = lastLine && items.get(lastLine.menuItemId)
   const quick = (lastItem?.soldBy === 'portion' && !lastItem.comboSteps.length ? lastItem.groups : [])
     .flatMap((g) =>
-      g.options.filter((o) => !o.isDefault && !o.soldOut).map((option) => ({ group: g, option })),
+      g.options
+        // One that asks a further question is chosen on the sheet.
+        .filter((o) => !o.isDefault && !o.soldOut && !o.followUp)
+        .map((option) => ({ group: g, option })),
     )
     .slice(0, 8)
   const applyQuick = ({ group, option }: (typeof quick)[number]) => {
@@ -239,7 +235,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       .then(({ menuItemId, grams }) => {
         const item = items.get(menuItemId)
         if (!item) return toast('error', devices('scan.unknown', { code }))
-        const fresh = newLine({ menuItemId, options: defaultsOf(item), seat, course })
+        const fresh = newLine({ menuItemId, options: defaultOptions(item), seat, course })
         if (grams !== null) addChecked(item, { ...fresh, qty: grams * 1_000 })
         else pick(item)
       })

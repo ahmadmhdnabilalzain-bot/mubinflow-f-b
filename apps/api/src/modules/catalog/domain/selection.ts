@@ -1,9 +1,10 @@
 import type { SellableGroup, SellableItem, SellableOption } from '@mubinflow/contracts'
-import { type Fils, roundDiv } from '@mubinflow/core'
+import { activeGroups, type Fils, roundDiv } from '@mubinflow/core'
 
 export interface ChosenOption {
   optionId: string
   qty: number
+  onSide?: boolean | undefined
 }
 
 export interface LineRequest {
@@ -39,23 +40,27 @@ export class SelectionError extends Error {
   }
 }
 
-/** Chosen options checked against the item's groups. Sizes nobody picked fall back to their default. */
+/**
+ * Chosen options checked against the item's groups, and against what the chosen options ask in turn. Sizes nobody
+ * picked fall back to their default.
+ */
 export function checkOptions(
   groups: readonly SellableGroup[],
   chosen: readonly ChosenOption[],
-): { group: SellableGroup; option: SellableOption; qty: number }[] {
-  const known = new Set(groups.flatMap((g) => g.options.map((o) => o.id)))
-  for (const c of chosen) if (!known.has(c.optionId)) throw new SelectionError('option_unknown', c.optionId)
-  return groups.flatMap((group) => {
+): { group: SellableGroup; option: SellableOption; qty: number; onSide: boolean }[] {
+  const pickFrom = (group: SellableGroup) => {
     let picked = group.options.flatMap((option) => {
       const qty = chosen.filter((c) => c.optionId === option.id).reduce((s, c) => s + c.qty, 0)
-      return qty > 0 ? [{ group, option, qty }] : []
+      const onSide =
+        (group.kind === 'extra' || group.kind === 'choice') &&
+        chosen.some((c) => c.optionId === option.id && c.onSide)
+      return qty > 0 ? [{ group, option, qty, onSide }] : []
     })
     if (picked.length === 0 && group.min > 0) {
       picked = group.options
         .filter((o) => o.isDefault && !o.soldOut)
         .slice(0, group.max)
-        .map((option) => ({ group, option, qty: 1 }))
+        .map((option) => ({ group, option, qty: 1, onSide: false }))
     }
     const count = picked.reduce((s, p) => s + p.qty, 0)
     if (count < group.min) throw new SelectionError('too_few_options', group.name)
@@ -65,7 +70,13 @@ export function checkOptions(
       if (p.qty > p.option.maxQty) throw new SelectionError('too_many_options', p.option.name)
     }
     return picked
-  })
+  }
+  const own = groups.map(pickFrom)
+  const active = activeGroups(groups, new Set(own.flat().map((p) => p.option.id)))
+  const known = new Set(active.flatMap((g) => g.options.map((o) => o.id)))
+  for (const c of chosen) if (!known.has(c.optionId)) throw new SelectionError('option_unknown', c.optionId)
+  const inner = active.filter((g) => !groups.some((top) => top.id === g.id))
+  return [...own.flat(), ...inner.flatMap(pickFrom)]
 }
 
 /** Line amount: price of one, with options, times quantity. Weight prices are per kilogram. */

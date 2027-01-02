@@ -19,6 +19,7 @@ export interface ResolvedOption {
   /** For one unit of the option. */
   priceFils: Fils
   removesTag: string | null
+  onSide?: boolean
 }
 
 export interface ResolvedPart {
@@ -56,13 +57,14 @@ export async function resolveLines(
     const picked = checkOptions(item.groups, chosen)
     return {
       item,
-      options: picked.map(({ option, qty }) => ({
+      options: picked.map(({ option, qty, onSide }) => ({
         optionId: option.id,
         name: option.name,
         nameAr: option.nameAr,
         qty,
         priceFils: option.priceFils,
         removesTag: option.removesTag,
+        ...(onSide ? { onSide } : {}),
       })),
       allergens: allergensWith(
         item,

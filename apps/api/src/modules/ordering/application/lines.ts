@@ -614,8 +614,8 @@ async function orderAgain(
   round: readonly LineRow[],
   allergy: (line: LineRow) => { confirmAllergy: boolean; sawAllergens?: string[] | undefined },
 ): Promise<void> {
-  const chosen = (list: { optionId: string | null; qty: number }[]) =>
-    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
+  const chosen = (list: { optionId: string | null; qty: number; onSide?: boolean }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty, onSide: o.onSide }] : []))
   const inputs = round.map((line) =>
     OrderLineInput.parse({
       menuItemId: line.menuItemId,

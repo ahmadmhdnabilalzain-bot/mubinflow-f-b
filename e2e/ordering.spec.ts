@@ -1,9 +1,18 @@
-import { catalogApi, floorApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  floorApi,
+  type GroupInput,
+  identityApi,
+  orderingApi,
+  paymentsApi,
+} from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
 
 const PHONE = { width: 390, height: 844 }
+type GroupBody = GroupInput
 
 async function venue(page: Page) {
   const company = await signUp(page, { alcoholLicensed: true })
@@ -539,3 +548,61 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('an option asks its own question at the till, and "on the side" reaches the order', async ({ page }) => {
+  const { company } = await venue(page)
+  const syrup = newId()
+  const option = (name: string, more = {}) => ({
+    id: newId(),
+    name,
+    nameAr: null,
+    priceFils: 0,
+    isDefault: false,
+    maxQty: 1,
+    addsAllergens: [],
+    removesAllergens: [],
+    removesTag: null,
+    calories: null,
+    ...more,
+  })
+  const save = (id: string, body: GroupBody) =>
+    api(page.request, catalogApi.saveGroup, { params: { id }, body, branchId: company.branchId })
+  await save(syrup, {
+    kind: 'choice',
+    name: 'Syrup',
+    nameAr: null,
+    min: 1,
+    max: 1,
+    options: [option('Vanilla'), option('Caramel')],
+  })
+  const groups = await api(page.request, catalogApi.listGroups, { branchId: company.branchId })
+  const milk = groups.find((g) => g.options.some((o) => o.name === 'Oat'))
+  if (!milk) throw new Error('The venue has no milk group')
+  await save(milk.id, {
+    kind: 'choice',
+    name: milk.name,
+    nameAr: milk.nameAr,
+    min: milk.min,
+    max: milk.max,
+    options: milk.options.map((o) => ({
+      ...o,
+      calories: o.calories,
+      followGroupId: o.name === 'Oat' ? syrup : null,
+    })),
+  })
+
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await menuItem(page, 'Latte').click()
+  await page.getByRole('button', { name: /1× Latte/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Latte' })
+  await expect(sheet.getByRole('button', { name: 'Vanilla' })).toHaveCount(0)
+  await sheet.getByRole('button', { name: /^Oat/ }).first().click()
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await sheet.getByRole('button', { name: 'Vanilla', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Vanilla on the side' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Vanilla (on the side)')).toBeVisible()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+})

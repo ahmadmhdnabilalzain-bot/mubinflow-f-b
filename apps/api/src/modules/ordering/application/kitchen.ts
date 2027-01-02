@@ -52,8 +52,8 @@ export function soldItems(line: LineRow): SoldItem[] {
   ]
 }
 
-const plainOptions = (list: { name: string; nameAr: string | null; qty: number }[]) =>
-  list.map(({ name, nameAr, qty }) => ({ name, nameAr, qty }))
+const plainOptions = (list: { name: string; nameAr: string | null; qty: number; onSide?: boolean }[]) =>
+  list.map(({ name, nameAr, qty, onSide }) => ({ name, nameAr, qty, ...(onSide ? { onSide } : {}) }))
 
 /** What has to be made for a line, and where. A set menu is made dish by dish. */
 function dishesOf(line: LineRow) {
