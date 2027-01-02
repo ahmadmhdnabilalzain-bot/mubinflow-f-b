@@ -185,6 +185,14 @@ export async function menuView(ctx: Ctx, appId: string): Promise<AppMenu> {
     .where('menuItemId', 'is', null)
     .orderBy('externalName')
     .execute()
+  const matched = await ctx.tx
+    .selectFrom('channels.itemMatch')
+    .select(['externalId', 'externalName', 'menuItemId'])
+    .where('appId', '=', appId)
+    .where('menuItemId', 'is not', null)
+    .orderBy('externalName')
+    .execute()
+  const dishes = new Map(items.map((i) => [i.menuItemId, i.name]))
   const seen = await ctx.tx
     .selectFrom('channels.appSeen')
     .select('menuSentAt')
@@ -193,6 +201,13 @@ export async function menuView(ctx: Ctx, appId: string): Promise<AppMenu> {
   return {
     items: items.map(({ item: _item, ...rest }) => rest),
     unmatched: unmatched.map((u) => ({ externalId: u.externalId, name: u.externalName })),
+    // A match to something no longer on the menu says nothing any more.
+    matches: matched.flatMap((u) => {
+      const dish = dishes.get(u.menuItemId as string)
+      return dish
+        ? [{ externalId: u.externalId, name: u.externalName, menuItemId: u.menuItemId as string, dish }]
+        : []
+    }),
     sentAt: seen?.menuSentAt ?? null,
   }
 }

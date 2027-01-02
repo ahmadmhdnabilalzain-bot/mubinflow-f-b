@@ -470,6 +470,24 @@ export interface ChannelsCashHanded {
   rowNode: string | null
 }
 
+export interface ChannelsComplaint {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  code: string
+  what: string
+  amountFils: number
+  fileId: string | null
+  state: 'open' | 'sent' | 'won' | 'lost'
+  loggedBy: string
+  loggedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsCourier {
   id: string
   companyId: string
@@ -6682,6 +6700,7 @@ export interface DB {
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded
+  'channels.complaint': ChannelsComplaint
   'channels.courier': ChannelsCourier
   'channels.courierInvoice': ChannelsCourierInvoice
   'channels.courierJob': ChannelsCourierJob
