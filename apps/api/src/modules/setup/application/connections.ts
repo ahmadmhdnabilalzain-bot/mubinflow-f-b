@@ -15,10 +15,11 @@ import {
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { mailAccount, mailMissing, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
-import { listApps } from '../../channels/index.ts'
+import { courierAccounts, listApps, saveCourier } from '../../channels/index.ts'
 import { hardware, removePeripheral, testPeripheral } from '../../devices/index.ts'
 import { checkWhatsApp, listAccounts, listLines, removeAccount, removeLine } from '../../inbox/index.ts'
 import { gatewaySettings, saveGateway } from '../../payments/index.ts'
+import { listChannels, saveChannel } from '../../reservations/index.ts'
 
 /**
  * Every account a venue brings, gathered in one place. Each module keeps its own forms and rules: this only reads how
@@ -34,6 +35,8 @@ const SAVED_AS: Partial<Record<ConnectionKey, { action: string; channel?: string
   sms: { action: 'inbox.account_saved', channel: 'sms' },
   phone: { action: 'inbox.line_added' },
   delivery_apps: { action: 'channels.app_saved' },
+  couriers: { action: 'channels.courier_saved' },
+  booking_sites: { action: 'reservations.channel_saved' },
   ai: { action: 'ai.settings_saved' },
 }
 
@@ -144,6 +147,30 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     const typed = apps.filter((a) => a.mode !== 'connected')
     if (joined.length === 0) return none(typed.length ? ['by_hand'] : [])
     return { state: 'untried', notes: [], name: joined.map((a) => a.name).join(', ') }
+  },
+  async couriers(ctx) {
+    const active = (await courierAccounts(ctx)).filter((c) => c.active)
+    if (active.length === 0) return none()
+    const real = active.filter((c) => c.provider !== 'practice')
+    return {
+      state: stateFrom(
+        active.some((c) => !c.usable),
+        false,
+      ),
+      notes: real.length === 0 ? ['practice_only'] : [],
+      name: active.map((c) => c.name).join(', '),
+      canDisconnect: true,
+    }
+  },
+  async booking_sites(ctx) {
+    const on = (await listChannels(ctx)).channels.filter((c) => c.enabled)
+    if (on.length === 0) return none()
+    return {
+      state: 'untried',
+      notes: on.every((c) => c.kind === 'practice') ? ['practice_only'] : [],
+      name: on.map((c) => c.name).join(', '),
+      canDisconnect: true,
+    }
   },
   async email(ctx, checked) {
     const account = await mailAccount(ctx)
@@ -285,6 +312,18 @@ export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
   } else if (key === 'email') {
     ctx.require('identity.manage_company')
     await removeMailAccount(ctx)
+  } else if (key === 'couriers') {
+    ctx.require('channels.manage')
+    // Switched off, not forgotten: the keys stay for the day it is switched on again.
+    for (const c of (await courierAccounts(ctx)).filter((account) => account.active)) {
+      const { id, name, provider, auto } = c
+      await saveCourier(ctx, id, { name, provider, auto, active: false, fields: {} })
+    }
+  } else if (key === 'booking_sites') {
+    ctx.require('reservations.settings')
+    for (const c of (await listChannels(ctx)).channels.filter((channel) => channel.enabled)) {
+      await saveChannel(ctx, c.id, { name: c.name, kind: c.kind, enabled: false })
+    }
   } else if (key === 'ai') {
     ctx.require('ai.manage')
     const settings = await aiSettings(ctx)

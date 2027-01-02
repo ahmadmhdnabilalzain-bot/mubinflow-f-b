@@ -14,6 +14,7 @@ never hold their money. The page **Settings, Connections** shows each answer onc
 | Do they send SMS? | SMS company, registered sender name, web address and key | Owner |
 | Which phone system? | Brand or provider, and who administers it | Phone installer |
 | Which delivery apps? | Store ID of each, and the account manager's contact | Owner |
+| A courier company for riders? Which booking sites send reservations? | What the company's form asks for; the site's technical contact | Owner |
 | Which e-mail sends their orders and reports? | A sending service or mail server: what the chosen one asks for, sender address | Website or IT person |
 | Should a language model read their menu photos? Whose key? | The provider, its key if their own, a monthly limit | Owner |
 | Who is the accountant, and is an e-invoice provider chosen? | Contact; provider name if chosen | Accountant |

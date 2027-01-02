@@ -272,6 +272,8 @@ export const CONNECTION_KEYS = [
   'sms',
   'phone',
   'delivery_apps',
+  'couriers',
+  'booking_sites',
   'email',
   'ai',
   'einvoice',

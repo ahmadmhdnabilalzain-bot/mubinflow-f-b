@@ -46,7 +46,7 @@
   "card_terminal.title": "Card terminal",
   "card_terminal.for": "Takes card payments at the counter.",
   "card_terminal.who": "The owner; the bank or payment company supplies the device.",
-  "card_terminal.steps": "Ask your bank or payment company for a terminal. No live terminal is connected to MubinFlow yet: choose “stand-alone” and the cashier types the amount.",
+  "card_terminal.steps": "Ask your bank or payment company for a terminal. Under Printers and hardware add it and choose its maker if it is listed; otherwise choose “stand-alone” and the cashier types the amount. No listed maker has been tried with a real machine yet.",
   "card_terminal.without": "The cashier types each amount into the terminal by hand.",
   "printer.title": "Printers",
   "printer.for": "Prints receipts and kitchen tickets and opens the drawer.",
@@ -100,5 +100,15 @@
   "note.ai_no_key": "There is no key for this provider.",
   "note.ai_no_model": "No model is chosen for this provider.",
   "note.ai_no_price": "The price of this model is not set, so it is not used.",
-  "note.ai_limit_reached": "This month’s limit has been reached."
+  "note.ai_limit_reached": "This month’s limit has been reached.",
+  "couriers.title": "Courier companies",
+  "couriers.for": "Books a rider when none of your drivers is free.",
+  "couriers.who": "The owner, with the courier company.",
+  "couriers.steps": "Open an account with a courier company. Under Drivers, courier companies, choose it and fill in what it asks for.",
+  "couriers.without": "Riders are booked in the courier’s own app.",
+  "booking_sites.title": "Booking sites",
+  "booking_sites.for": "Takes table bookings from other sites into your own diary.",
+  "booking_sites.who": "The owner, with the booking site.",
+  "booking_sites.steps": "Under Booking rules add the site, and give its team the address and secret shown once.",
+  "booking_sites.without": "Bookings from those sites are typed in by hand. Your own booking page works as before."
 }
