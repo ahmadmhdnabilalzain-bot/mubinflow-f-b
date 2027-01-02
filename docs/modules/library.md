@@ -1,12 +1,12 @@
 # Dish Library
 
-511 well-known dishes and drinks that UAE venues sell. A company picks some, sets prices, and gets menu items with both names, a description, allergens, calories, a picture, sizes and extras, and a starter recipe. Request 2 in `docs/PLAN.md`.
+511 well-known dishes and drinks that UAE venues sell. A company picks some, sets prices, and gets menu items with both names, a description, allergens, calories, a photo where one exists, sizes and extras, and a starter recipe. Request 2 in `docs/PLAN.md`.
 
 ## How it works
 
 | Part | Place |
 | --- | --- |
-| The dishes, their ingredients, search, matching, drawings | `packages/dish-library` (data and pure rules; its test checks every entry) |
+| The dishes, their ingredients, search, matching | `packages/dish-library` (data and pure rules; its test checks every entry) |
 | Search, review, adding, pictures | `apps/api/src/modules/library` |
 | The library page, adding own photos, the picker in the item editor | `apps/web/src/pages/console/menu-library`, `menu-photos`, `features/library` |
 
@@ -27,11 +27,11 @@ Shown and added only when a branch is licensed (never in Sharjah). The item is n
 
 ## Pictures
 
-- Every entry without a fetched photo has a drawing of what it is (68 shapes in the dish's colours, `art.ts` and `art-of.ts`).
+- **Nothing is drawn by code.** An entry without a photo has no picture, and the screens show its name alone.
 - `node scripts/library-pictures.ts` fetches openly licensed photos from Openverse into `packages/dish-library/pictures`, with licence, source and credit. Only CC0 and public domain unless `--allow-by` is given. Look at each picture before committing it. **It has never run against the real service.**
-- Once a night (`library.fresh_pictures`) items that still show a library drawing get the library's newest picture. A picture a person chose is never touched.
+- Once a night (`library.fresh_pictures`) library items without a picture get a photo that has been found since. A photo taken off by a person is not put back.
 - A licence that asks for a credit shows it on the guest's dish sheet and in a list under the guest menu (`creditToShow`). The printed menu has no dish photos.
-- Delivery apps get neither drawings nor photos that need a credit.
+- Delivery apps get neither made pictures nor photos that need a credit.
 - A company stores each picture once (`library.picture_file`).
 - **Own photos:** "Take a photo" on a phone, or "Add photos" for many at once, matched to dishes by file name. They are cropped square around the dish and brightened if dim; the one as taken can be had back.
 

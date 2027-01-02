@@ -7,7 +7,7 @@ export const MadePicture = z.object({
   name: z.string(),
   nameAr: z.string().nullable(),
   /** What guests see today. */
-  shows: z.enum(['nothing', 'drawing', 'made']),
+  shows: z.enum(['nothing', 'made']),
   fileId: Id.nullable(),
   /** Waiting to be approved. Only people who look after the menu can open it. */
   draftFileId: Id.nullable(),

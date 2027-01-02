@@ -21,7 +21,6 @@ export async function saveMadePictures(ctx: Ctx, input: { enabled: boolean }) {
 /** What an item shows now. A photo of any kind that a person chose leaves it out. */
 function shows(row: { imageFileId: string | null; fileOrigin: string | null }): MadePicture['shows'] | null {
   if (!row.imageFileId) return 'nothing'
-  if (row.fileOrigin === 'library_illustration') return 'drawing'
   return row.fileOrigin === 'ai_image' ? 'made' : null
 }
 

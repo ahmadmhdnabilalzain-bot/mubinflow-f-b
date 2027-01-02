@@ -242,7 +242,7 @@ describe('who may do what', () => {
     expect((await cashier.call(channelsApi.accept, { params: { id } })).order.state).toBe('accepted')
   })
 
-  it('gets no drawing from the dish library and no photo that needs a credit', async () => {
+  it('gets no made picture and no photo that needs a credit', async () => {
     const { brandId, menuId } = await t.as(company, async (ctx) =>
       ctx.tx.selectFrom('catalog.menu').select(['brandId', 'id as menuId']).executeTakeFirstOrThrow(),
     )

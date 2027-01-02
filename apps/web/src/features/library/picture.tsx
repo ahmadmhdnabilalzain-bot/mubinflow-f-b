@@ -1,7 +1,8 @@
 import { cx } from '@/shared/lib/cx'
 
-/** The picture of a library dish. It is decoration: the name beside it says what it is. */
-export function LibraryPicture({ pictureKey, className }: { pictureKey: string; className?: string }) {
+/** The photo of a library dish, if there is one. It is decoration: the name beside it says what it is. */
+export function LibraryPicture({ pictureKey, className }: { pictureKey: string | null; className?: string }) {
+  if (!pictureKey) return null
   return (
     <img
       src={`/api/library/pictures/${pictureKey}`}
