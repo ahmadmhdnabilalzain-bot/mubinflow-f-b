@@ -1,4 +1,4 @@
-import { guestsApi, identityApi, ledgerApi, peopleApi, stockApi } from '@mubinflow/contracts'
+import { guestsApi, identityApi, insightsApi, ledgerApi, peopleApi, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mayWorkAt } from '../../src/modules/identity/index.ts'
@@ -150,5 +150,30 @@ describe('a tip', () => {
       false,
       false,
     ])
+  })
+})
+
+describe('the company’s alerts, scheduled reports and figures', () => {
+  it('are not changed by a manager of one branch', async () => {
+    const manager = await t.person(company, 'manager', {
+      branchId: company.branchId,
+    })
+    const calls = [
+      () => manager.call(insightsApi.schedules),
+      () => manager.call(insightsApi.removeSchedule, { params: { id: newId() } }),
+      () => manager.call(insightsApi.alertSettings),
+      () =>
+        manager.call(insightsApi.saveFees, {
+          body: { aggregatorBp: 2500, cardBp: 200 },
+        }),
+      () =>
+        manager.call(insightsApi.rebuild, {
+          body: { from: '2026-12-01', to: '2026-12-31' },
+        }),
+    ]
+    for (const call of calls)
+      await expect(call()).rejects.toMatchObject({
+        code: 'all_branches_needed',
+      })
   })
 })

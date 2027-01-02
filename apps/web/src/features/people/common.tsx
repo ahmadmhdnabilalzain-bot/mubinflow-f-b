@@ -19,9 +19,9 @@ export function useDuration() {
 
 /** "January 2027" in the person's language. */
 export function useMonthName() {
-  const { lang } = useI18n()
+  const { locale } = useI18n()
   return (month: string) =>
-    new Intl.DateTimeFormat(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-AE', {
+    new Intl.DateTimeFormat(locale, {
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC',

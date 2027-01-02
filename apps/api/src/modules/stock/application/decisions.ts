@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { branchesRunHere, runsCompanyWork } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
+import { inForce } from './book.ts'
 import { ingredientIndex, saveIngredient } from './ingredients.ts'
 import { post } from './movements.ts'
 import { saveRecipe } from './recipes.ts'
@@ -53,6 +54,8 @@ async function recipeClashes(ctx: Ctx) {
       .select(['id', 'version', 'outputQty', 'scaleBp', 'method', 'lines', 'createdAt'])
       .where('kind', '=', row.kind)
       .where('targetId', '=', row.targetId)
+      .where(inForce(ctx))
+      .orderBy('effectiveFrom', (order) => order.desc().nullsLast())
       .orderBy('version', 'desc')
       .orderBy('id', 'desc')
       .execute()
@@ -246,8 +249,10 @@ async function useInRecipes(ctx: Ctx, fromId: string, toId: string) {
     .selectFrom('stock.recipeVersion')
     .distinctOn(['kind', 'targetId'])
     .select(['kind', 'targetId', 'outputQty', 'scaleBp', 'method', 'lines'])
+    .where(inForce(ctx))
     .orderBy('kind')
     .orderBy('targetId')
+    .orderBy('effectiveFrom', (order) => order.desc().nullsLast())
     .orderBy('version', 'desc')
     .orderBy('id', 'desc')
     .execute()

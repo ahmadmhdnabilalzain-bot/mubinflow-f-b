@@ -8,6 +8,7 @@ import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, IconButton, SelectField, TextField, Toggle, useErrorText, useToast } from '@/shared/ui'
+import { PriceWarning } from './price-warning.tsx'
 
 const WRITE_OFF_YEARS = [1, 3, 5, 10] as const
 
@@ -43,7 +44,7 @@ export const blankBillLine = (): BillFormLine => ({
   readLine: null,
 })
 /** 5% of the amount, as a starting point that can be changed to what the bill says. */
-const vatOf = (net: string) => {
+export const vatOf = (net: string) => {
   const fils = parseMoney(net)
   return fils === null ? '' : (Math.round(fils * 0.05) / 100).toFixed(2)
 }
@@ -350,6 +351,9 @@ export function BillForm({
                 />
               )}
             </div>
+            {line.account === 'stock' && item && (
+              <PriceWarning ingredientId={item.id} baseUnit={item.baseUnit} qty={line.qty} net={line.net} />
+            )}
             <Toggle
               label={t('bills.claim_line')}
               checked={line.claimVat}

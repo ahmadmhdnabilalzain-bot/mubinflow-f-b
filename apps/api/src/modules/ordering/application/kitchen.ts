@@ -231,6 +231,22 @@ export async function rushOrder(ctx: Ctx, order: OrderRow): Promise<void> {
   await touched(ctx, order.id)
 }
 
+/**
+ * Tells the kitchen's printers that an order's allergies changed. Screens show them by themselves; paper that is
+ * already out does not.
+ */
+export async function warnKitchen(ctx: Ctx, orderId: string): Promise<void> {
+  const order = await lockOrder(ctx, orderId)
+  const fired = await ctx.tx
+    .selectFrom('ordering.ticket')
+    .select('id')
+    .where('orderId', '=', orderId)
+    .where('state', 'in', ['new', 'preparing', 'ready'])
+    .execute()
+  if (fired.length === 0) return
+  await announce(ctx, order, 'ordering.allergy_told', { orderId, ticketIds: fired.map((t) => t.id) })
+}
+
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
 export async function releaseDueTickets(ctx: Ctx): Promise<void> {
   const released = await ctx.tx

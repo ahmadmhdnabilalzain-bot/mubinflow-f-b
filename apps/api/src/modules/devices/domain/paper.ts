@@ -10,6 +10,7 @@ export type Row =
   /** White on black across the paper: what must not be missed. */
   | { type: 'banner'; text: string }
   | { type: 'barcode'; digits: string }
+  | { type: 'qr'; data: string }
   | { type: 'rule' }
   | { type: 'space' }
 

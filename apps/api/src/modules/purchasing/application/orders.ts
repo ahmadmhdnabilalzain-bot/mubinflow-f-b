@@ -242,43 +242,52 @@ function whyCheapest(
   }
 }
 
-/** What is under its level, after what is already on the way, grouped by who last sold it to us. */
-export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
-  const stock = (await stockList(ctx)).filter(
-    (s) => s.status === 'active' && s.kind === 'bought' && s.reorderQty !== null,
-  )
-  const open = (await listOrders(ctx)).filter((o) =>
-    ['awaiting_approval', 'approved', 'sent', 'partly_received'].includes(o.status),
-  )
-  const onOrder = new Map<string, number>()
-  for (const line of open.flatMap((o) => o.lines)) {
-    const left = Math.max(0, qtyOf(line.packQty, line.packs) - line.receivedQty)
-    onOrder.set(line.ingredientId, (onOrder.get(line.ingredientId) ?? 0) + left)
-  }
-  // What a recall blocked is on the shelf but cannot be cooked, so it has to be bought again.
-  const have = (s: (typeof stock)[number]) => s.onHandQty - s.blockedQty
-  const short = stock.filter((s) => have(s) + (onOrder.get(s.id) ?? 0) < (s.reorderQty ?? 0))
-  if (short.length === 0) return []
-  // Each supplier's newest price of each ingredient; of those, the cheapest for the same quantity.
+/** Each supplier's newest price of each ingredient, the cheapest for the same quantity first. */
+export async function cheapestOffers(ctx: Ctx, ingredientIds: readonly string[]) {
   const newest = await ctx.tx
     .selectFrom('purchasing.price as p')
     .innerJoin('purchasing.supplier as s', 's.id', 'p.supplierId')
     .distinctOn(['p.ingredientId', 'p.supplierId'])
     .select(['p.ingredientId', 'p.supplierId', 'p.packName', 'p.packQty', 'p.priceFils'])
     .where('s.status', '=', 'active')
-    .where(
-      'p.ingredientId',
-      'in',
-      short.map((s) => s.id),
-    )
+    .where('p.ingredientId', 'in', [...ingredientIds])
     .orderBy('p.ingredientId')
     .orderBy('p.supplierId')
     .orderBy('p.recordedAt', 'desc')
     .execute()
   const perUnit = (p: (typeof newest)[number]) => p.priceFils / p.packQty
-  const offers = Map.groupBy(
+  return Map.groupBy(
     newest.toSorted((a, b) => perUnit(a) - perUnit(b)),
     (p) => p.ingredientId,
+  )
+}
+
+/** What is on approved or waiting orders and has not arrived, by ingredient. */
+export async function onOrderByIngredient(ctx: Ctx): Promise<Map<string, number>> {
+  const open = (await listOrders(ctx)).filter((o) =>
+    ['awaiting_approval', 'approved', 'sent', 'partly_received'].includes(o.status),
+  )
+  const out = new Map<string, number>()
+  for (const line of open.flatMap((o) => o.lines)) {
+    const left = Math.max(0, qtyOf(line.packQty, line.packs) - line.receivedQty)
+    out.set(line.ingredientId, (out.get(line.ingredientId) ?? 0) + left)
+  }
+  return out
+}
+
+/** What is under its level, after what is already on the way, grouped by who last sold it to us. */
+export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
+  const stock = (await stockList(ctx)).filter(
+    (s) => s.status === 'active' && s.kind === 'bought' && s.reorderQty !== null,
+  )
+  const onOrder = await onOrderByIngredient(ctx)
+  // What a recall blocked is on the shelf but cannot be cooked, so it has to be bought again.
+  const have = (s: (typeof stock)[number]) => s.onHandQty - s.blockedQty
+  const short = stock.filter((s) => have(s) + (onOrder.get(s.id) ?? 0) < (s.reorderQty ?? 0))
+  if (short.length === 0) return []
+  const offers = await cheapestOffers(
+    ctx,
+    short.map((s) => s.id),
   )
   const priceOf = new Map([...offers].map(([ingredientId, [best]]) => [ingredientId, best]))
   const use = await recentUse(ctx)

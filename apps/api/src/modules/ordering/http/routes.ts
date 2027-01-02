@@ -45,6 +45,7 @@ import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
+import { noteUnsent } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
 export function orderingRoutes(implement: Implement): void {
@@ -153,6 +154,10 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.setBuyer, async (ctx, { params, body }) =>
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
+  implement(api.noteUnsent, async (ctx, { params, body }) => {
+    await noteUnsent(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
   implement(api.idCheck, async (ctx, { params, body }) => {
     await answerIdCheck(ctx, params.id, body)

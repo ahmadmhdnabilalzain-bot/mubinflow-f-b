@@ -22,6 +22,7 @@ export {
   Toggle,
 } from './field.tsx'
 export * from './guest-brand.tsx'
+export { type Help, HelpButton, HelpContext } from './help.tsx'
 export { ImageUpload } from './image-upload.tsx'
 export { ImportDialog, type ImportField } from './import-dialog.tsx'
 export { Badge, Card, PageHeader, Stat } from './layout.tsx'
