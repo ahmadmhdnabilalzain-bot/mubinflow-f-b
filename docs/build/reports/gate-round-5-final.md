@@ -116,3 +116,67 @@ Workaround: Till > Deposits > "Give back" AED 59.97 works (tried), but nothing s
 - Host cancel/no-show choice dialog is silent on a failed send or refusal (known 277).
 - Guest page does not say the deposit went back after a cancellation (known small).
 Not played: Arabic staff screens, a real payment company, venue server, phone-size staff screens.
+
+---
+
+# Gate again on bc9198af: STOP
+
+Gone: the card-plus-cash double payment; food money on "Bring back" is returned once. Still stopping: the three offer cases under a waiting card or link, and the 59.97 deposit.
+
+### Gate n2: fix a6cee64 (code bc9198af), real screens, two till screens (one user, one drawer), fresh company, development mode
+Offer in all: buy 1 latte, margherita 50% off. Card = typed terminal (Approved/Declined). VERDICT: STOP (3).
+#### Replay of 270 (T3/T4: 2 margherita split in 2, one half waiting, Latte added and sent at till 2)
+- Double card+cash: GONE. Split stays, offer stands still (bills 45 + 45 + 20).
+- Declined: offer follows, split undone, one bill 87.50, paid cash, VAT 4.17 (B1-000004). Right to the fil.
+- Approved: offer never comes; guest pays 45 + 45 + 20 = 110.00, not 87.50 (VAT 2.14+2.14+0.95). See STOP 2.
+#### STOP 1 (new with this fix): 50% off without the latte, restaurant loses money
+1. T5: 2 margherita + 1 latte, sent; bill 87.50 (discount 22.50). 2. Till 1: "1 of 3", Card (29.17 waiting).
+3. Till 2: tap the latte > reason > "No, not started" > Cancel item. Accepted: bill 67.50, discount stays.
+4. Till 1: Approved. 5. Take rest in cash (38.25). Invoice 67.42, discount 22.50, no latte. Should be 90.00.
+Money taken freezes the offer for good. Declined instead: corrects itself to 90.00 (tried).
+#### STOP 2 (new with this fix): guest overcharged 22.50, nothing says so
+T6: 2 margherita. Till 1: "1 of 3", Card. Till 2: add Latte, Send. Till 1: Approved; pay the rest (80.00).
+Invoice 110.00, discount 0. Offer price 87.50. Same with the split in the replay above.
+Cause of 1 and 2: promotions.ts returns early on isWaitedFor, then hasPayments keeps it off for ever. Offers
+need to be worked out when the payment is approved too, or the change refused while the card waits.
+#### STOP 3 (same family as 270, online payment, not covered by the fix): guest pays twice
+1. Practice online payments on. B1: 2 margherita, split evenly 2. Pay page of one half > Payment link > Make the link.
+2. Phone opens the link > "Pay AED 45.00" (stays on the payment company page).
+3. Till 2: add Latte, Send. Split silently undone; Bill shows 87.50, "Take payment", no warning.
+4. Till: Exact amount, invoice 87.50. 5. Phone: Pay. Guest is told "Paid. Thank you."
+Paid 132.50 for 87.50. Only trace: Payments in doubt "Money received, on no bill 45.00, Give it back".
+Cause: moneyWaiting() counts card only, so promotions.ts resetSplit voids a check with an open online page.
+#### Held while a card waits
+By code: removing the latte under a waiting half of a split is refused (it would void that half). By API:
+resplitting: unsplit, even and percent split refused "payment_in_progress"; latte cancelled under "1 of 2", then Declined: back to 90.00.
+#### List
+- Till 1's pay page still shows the waiting card after offers undo its bill on Decline; reload: "This no longer exists".
+Not played: happy hour by clock, offer expiring, table/service charge change, QR table ordering, amount/item split
+on screen, Arabic. By code only: offers recompute only on an order change; moving tables keeps the charges.
+
+VERDICT: STOP (bc9198af; real screens, Chromium, fresh company, practice payments, own DB; no-show/late time reached by moving booking times in my DB)
+
+STOP. After "Bring back", the deposit (AED 59.97) is not returned when the booking is then let go without a fee. Guest's money is kept.
+Steps: 1. guest books 3, pays 99.99 online (33.33 a guest, fee 19.99 a guest). 2. Host > booking > No-show > "keep the fee" (40.02 back).
+3. "Bring back" (fee credit note, 59.97 held again). 4. Cancel booking > "Our doing or excused: no fee".
+Got: nothing sent back, no notice; guest page says "Kept from your deposit: AED 59.97" though no fee or income is booked (it sits in 2300).
+Expected: 59.97 back to the card. Reproduced on screens:
+- Pia (no food): staff cancel, excused. Gus (with food): the same; the 90.00 food came back, the 59.97 did not.
+- Mona: brought back, moved to 5 Jan, guest cancels in time. Dialog promised "The AED 59.97 you paid comes back to you". Nothing did.
+- Omar: second no-show, "Our doing or excused". 59.97 not returned.
+- Jon (late cancel, bring back, move day, guest pays the 40.02 again, cancels): promised "AED 99.99 ... comes back", got 40.02 only.
+Cause: payments/application/booking-money.ts settleBookingMoney: requestId stableId(reservation,'return',deposit) equals the first return's, so returnOnlineDeposit takes it as done.
+By hand: Till > Deposits lists each as "Deposit for a booking · AED 59.97, Give back" (not pressed here), but nothing says it is needed.
+
+Held (to the fil, ledger debits = credits 5,142.24):
+- Bring back with food paid ahead: 90.00 returned once, fee credited once; pressed twice, answer lost, request dropped: once. Notice "take the order again" raised once each.
+- Eaten (Fay): ordered at the table, deposit 59.97 + card 30.03 = invoice 90.00. In 99.99+90+30.03, back 40.02+90, net 90.00.
+- No-show again "keep" (Nora, Ida with food): 59.97 kept once (VAT 2.86), 40.02 back once, food back once; nothing left on 2300 for them.
+- Late cancel by staff with food, then bring back: 90.00 back once.
+
+List (no money moved wrongly):
+- After Bring back the guest page says "Deposit requested 99.99 / Pay deposit AED 40.02" and "Paid AED 0.00, wanted at 6:00 PM", with no way to order again online.
+- Host dialog says "AED 0.00 was paid ahead ... it is sent back", and for the STOP cases "If not, all of it goes back" (untrue).
+- Bring back pressed twice: works, then shows "This cannot be done with this booking now."
+- Till "Without a table" still lists the cancelled, refunded order-aheads as "Ordered 90.00" (known).
+Not played: Arabic, cancel with a started kitchen ticket, party size change after bring back, venue server. Scripts: scratchpad/gate/g2w.
