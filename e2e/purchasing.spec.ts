@@ -214,6 +214,7 @@ test('a delivery photo can be seen again, and a suggestion says why that supplie
   await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
   await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
   await page.getByLabel('Packs accepted').fill('1')
+  await page.getByLabel('Price of one pack, without VAT').fill('18')
   await page.getByLabel('Temperature (°C)').fill('3')
   await page.getByLabel('Photo of the delivery note').setInputFiles({
     name: 'note.png',
@@ -806,4 +807,25 @@ test('a delivery at another price than ordered shows both and asks once', async 
   await asked.getByRole('button', { name: 'Save at this price' }).click()
   await expect(page.getByText('No bill yet')).toBeVisible()
   expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
+})
+
+test('a delivery without a price is not saved at nothing', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'Delivery without an order' }).click()
+  await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+  await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
+  await page.getByLabel('Packs accepted').fill('2')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Expiry date').fill('2030-01-05')
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(page.getByRole('alert')).toContainText('Enter the price')
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(0)
 })
