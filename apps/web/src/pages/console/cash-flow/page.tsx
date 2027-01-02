@@ -91,10 +91,7 @@ function Forecast({
         </p>
       )}
       {data.uncovered.length > 0 && (
-        <ul
-          role="alert"
-          className="grid gap-1 rounded-card border border-danger bg-danger-soft p-4 text-danger"
-        >
+        <ul className="grid gap-1 rounded-card border border-danger bg-danger-soft p-4 text-danger">
           {data.uncovered.map((c) => (
             <li key={`${c.date}:${c.party}:${c.amountFils}`} className="font-medium">
               {t('cash.uncovered', {
