@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BadSignature, type Fetch, GatewayRefused, GatewayUnreachable } from './infrastructure/gateway.ts'
+import { stripeGateway } from './infrastructure/gateways/stripe.ts'
+import { ziinaGateway } from './infrastructure/gateways/ziina.ts'
 import { hmacHex } from './infrastructure/signature.ts'
-import { stripeGateway } from './infrastructure/stripe.ts'
-import { ziinaGateway } from './infrastructure/ziina.ts'
 
 /** The real gateways against a fake network: what we send, and what we believe. */
 
@@ -28,6 +28,8 @@ const payment = {
   description: 'Bill 12',
   successUrl: 'https://example.com/ok',
   cancelUrl: 'https://example.com/no',
+  returnUrl: 'https://example.com/back',
+  notifyUrl: 'https://example.com/news',
   language: 'ar' as const,
   expiresAt: new Date('2027-01-01T10:00:00Z'),
 }
@@ -57,9 +59,12 @@ describe('Ziina', () => {
       event: 'payment_intent.status.updated',
       data: { id: 'pi_1', status: 'completed', amount: 5_500 },
     })
-    const gateway = ziinaGateway('key', false)
+    const gateway = ziinaGateway('key', false, fetch, 'secret')
     const read = (signature?: string) =>
-      gateway.readWebhook(body, signature ? { 'x-hmac-signature': signature } : {}, 'secret', NOW)
+      gateway.readCallback(
+        { rawBody: body, headers: signature ? { 'x-hmac-signature': signature } : {}, query: '' },
+        NOW,
+      )
     expect(read(hmacHex('secret', body))).toEqual({
       ref: 'pi_1',
       eventId: 'pi_1:completed',
@@ -113,15 +118,17 @@ describe('Stripe', () => {
       const t = Math.floor(time.getTime() / 1000)
       return { 'stripe-signature': `t=${t},v1=${hmacHex(secret, `${t}.${body}`)}` }
     }
-    const gateway = stripeGateway('sk')
-    expect(gateway.readWebhook(body, signed(NOW), 'whsec', NOW)).toEqual({
+    const gateway = stripeGateway('sk', fetch, 'whsec')
+    const read = (headers: Record<string, string>) =>
+      gateway.readCallback({ rawBody: body, headers, query: '' }, NOW)
+    expect(read(signed(NOW))).toEqual({
       eventId: 'evt_1',
       ref: 'cs_1',
       state: 'paid',
       amountFils: 5_500,
     })
-    expect(() => gateway.readWebhook(body, signed(NOW, 'x'), 'whsec', NOW)).toThrow(BadSignature)
+    expect(() => read(signed(NOW, 'x'))).toThrow(BadSignature)
     const old = new Date(NOW.getTime() - 600_000)
-    expect(() => gateway.readWebhook(body, signed(old), 'whsec', NOW)).toThrow(BadSignature)
+    expect(() => read(signed(old))).toThrow(BadSignature)
   })
 })

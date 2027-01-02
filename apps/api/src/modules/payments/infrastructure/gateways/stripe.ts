@@ -2,11 +2,12 @@ import {
   BadSignature,
   callGateway,
   type Fetch,
+  type GatewayCompany,
   GatewayRefused,
   type GatewayStatus,
   type PaymentGateway,
-} from './gateway.ts'
-import { hmacHex, sameSignature } from './signature.ts'
+} from '../gateway.ts'
+import { hmacHex, sameSignature } from '../signature.ts'
 
 const BASE = 'https://api.stripe.com/v1'
 /** How far the time in a signature may be from ours, as Stripe's own libraries allow. */
@@ -19,18 +20,20 @@ interface Session {
   payment_status?: 'paid' | 'unpaid' | 'no_payment_required'
   payment_intent?: string | null
   amount_total?: number
+  currency?: string
 }
 
 const statusOf = (session: Session): GatewayStatus => ({
   state: session.payment_status === 'paid' ? 'paid' : session.status === 'expired' ? 'failed' : 'pending',
   amountFils: typeof session.amount_total === 'number' ? session.amount_total : null,
+  ...(session.currency ? { currency: session.currency.toUpperCase() } : {}),
 })
 
 /**
  * Stripe Checkout (docs.stripe.com/api/checkout/sessions). AED has two decimals there, so amounts are fils. Written
  * from the documentation and the types of Stripe's library, never run against the real service.
  */
-export function stripeGateway(key: string, send: Fetch = fetch): PaymentGateway {
+export function stripeGateway(key: string, send: Fetch = fetch, webhookSecret = ''): PaymentGateway {
   const call = (method: string, path: string, form?: Record<string, string>, idempotencyKey?: string) =>
     callGateway(send, `${BASE}${path}`, {
       method,
@@ -45,7 +48,9 @@ export function stripeGateway(key: string, send: Fetch = fetch): PaymentGateway 
     (await call('GET', `/checkout/sessions/${encodeURIComponent(ref)}`)) as Session
 
   return {
-    name: 'stripe',
+    async check() {
+      await call('GET', '/balance')
+    },
     async createPayment(input) {
       const line = (index: number, name: string, fils: number) => ({
         [`line_items[${index}][quantity]`]: '1',
@@ -98,7 +103,9 @@ export function stripeGateway(key: string, send: Fetch = fetch): PaymentGateway 
       const failed = answer.status === 'failed' || answer.status === 'canceled'
       return { state: failed ? 'failed' : 'done', ref: answer.id ?? refundId }
     },
-    readWebhook(rawBody, headers, secret, now) {
+    readCallback({ rawBody, headers }, now) {
+      const secret = webhookSecret
+      if (!secret) throw new BadSignature()
       const header = headers['stripe-signature']
       if (typeof header !== 'string') throw new BadSignature()
       const parts = header.split(',').map((p) => p.split('='))
@@ -122,3 +129,44 @@ export function stripeGateway(key: string, send: Fetch = fetch): PaymentGateway 
     },
   }
 }
+
+const company: GatewayCompany = {
+  id: 'stripe',
+  name: { en: 'Stripe', ar: 'سترايب' },
+  kind: 'card',
+  fields: [
+    {
+      key: 'secretKey',
+      label: { en: 'Secret key', ar: 'المفتاح السري' },
+      hint: { en: 'Stripe dashboard: Developers, API keys', ar: 'لوحة سترايب: Developers ثم API keys' },
+      secret: true,
+      need: 'pay',
+    },
+    {
+      key: 'webhookSecret',
+      label: { en: 'Webhook signing secret', ar: 'مفتاح توقيع الإشعارات' },
+      hint: {
+        en: 'Shown when you add our address under Developers, Webhooks',
+        ar: 'يظهر عند إضافة عنواننا في Developers ثم Webhooks',
+      },
+      secret: true,
+      need: 'callback',
+    },
+  ],
+  addresses: { test: BASE, live: BASE },
+  can: {
+    hostedPage: true,
+    refunds: 'full_and_part',
+    repeatableRefunds: true,
+    holdAndCapture: true,
+    wallets: ['apple_pay', 'google_pay'],
+    payByLink: true,
+    news: 'webhook',
+    webhookByHand: true,
+    payLater: false,
+  },
+  confirmed: false,
+  sources: ['https://docs.stripe.com/api/checkout/sessions and the stripe npm package, read 2027-01-01'],
+  connect: ({ values }, { send }) => stripeGateway(values.secretKey ?? '', send, values.webhookSecret),
+}
+export default company

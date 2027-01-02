@@ -1,16 +1,22 @@
 import type { OnlinePaymentState } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { AppError, conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { checkForPayment } from '../../ordering/index.ts'
-import { GatewayRefused, type GatewayStatus, GatewayUnreachable } from '../infrastructure/gateway.ts'
-import { accountOf, activeAccount, gatewayFor } from './account.ts'
+import {
+  type CreatedPayment,
+  GatewayRefused,
+  type GatewayStatus,
+  GatewayUnreachable,
+} from '../infrastructure/gateway.ts'
+import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
-/** The smallest card payment gateways take. */
+/** The smallest card payment we send to a company. */
 const MINIMUM_ONLINE_FILS = 200
 /** How long a payment page stays open. Stripe asks for at least 30 minutes. */
 const PAGE_MINUTES = 31
@@ -34,6 +40,8 @@ export interface OnlinePaymentRequest {
   /** Where the guest comes back to, starting with "/". "payment=<id>" is added to it. */
   returnPath: string
   language: 'en' | 'ar'
+  /** Another company that is on beside the card one, such as pay later. */
+  provider?: string
 }
 
 export interface OnlinePaymentStatus {
@@ -45,7 +53,10 @@ export interface OnlinePaymentStatus {
   checkId?: string
 }
 
-const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
+export const payPagePath = (attemptId: string) => `/api/payments/pay-page/${attemptId}`
+export const returnPath = (attemptId: string) => `/api/payments/return/${attemptId}`
+
+export const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
 
 /** The page already opened for this, when it still fits. One that no longer fits is closed. */
 async function samePage(
@@ -103,8 +114,8 @@ export async function startOnlinePayment(
   if (purpose === 'check' && !(await runsThisBranch(ctx))) {
     throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   }
-  const account = await activeAccount(ctx)
-  if (!account) throw invalid('online_payments_off', 'Online payment is not set up')
+  const account = input.provider ? await accountOf(ctx, input.provider) : await activeAccount(ctx)
+  if (!account?.active) throw invalid('online_payments_off', 'Online payment is not set up')
   const gateway = await gatewayFor(ctx, account)
   const reference = input.reference ?? null
 
@@ -150,7 +161,8 @@ export async function startOnlinePayment(
   const id = ctx.newId()
   const expiresAt = new Date(ctx.now.getTime() + PAGE_MINUTES * 60_000)
   const back = `${ctx.services.guestUrl()}${withParam(input.returnPath, `payment=${id}`)}`
-  let created: { ref: string; payUrl: string }
+  const returnUrl = `${ctx.services.guestUrl()}${returnPath(id)}`
+  let created: CreatedPayment
   try {
     created = await gateway.createPayment({
       paymentId: id,
@@ -159,6 +171,8 @@ export async function startOnlinePayment(
       description,
       successUrl: back,
       cancelUrl: withParam(back, 'cancelled=1'),
+      returnUrl,
+      notifyUrl: `${ctx.services.guestUrl()}${webhookPath(account.id)}`,
       language,
       expiresAt,
     })
@@ -167,6 +181,8 @@ export async function startOnlinePayment(
     ctx.services.log.warn({ error: error.message }, 'The payment gateway did not open a payment')
     throw new AppError(502, 'gateway_unreachable', 'The payment company did not answer. Try again')
   }
+  // A page the guest's browser has to post or draw is shown from an address of ours.
+  const payUrl = 'payUrl' in created ? created.payUrl : `${ctx.services.guestUrl()}${payPagePath(id)}`
   await ctx.tx
     .insertInto('payments.attempt')
     .values({
@@ -181,9 +197,10 @@ export async function startOnlinePayment(
       reference,
       amountFils,
       tipFils,
-      provider: gateway.name,
+      provider: account.provider,
       providerRef: created.ref,
-      payUrl: created.payUrl,
+      payUrl,
+      payPage: json({ back, ...('page' in created ? { page: created.page } : {}) }),
       language,
       guestId,
       staffId,
@@ -194,10 +211,10 @@ export async function startOnlinePayment(
   await ctx.audit('payments.online_started', {
     entity: 'payment',
     entityId: id,
-    details: { purpose, amountFils, tipFils, provider: gateway.name },
+    details: { purpose, amountFils, tipFils, provider: account.provider },
   })
   await ctx.live('payments', { id })
-  return { paymentId: id, payUrl: created.payUrl }
+  return { paymentId: id, payUrl }
 }
 
 /**
@@ -219,6 +236,11 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
   // Money already written down is never written twice.
   if (await findPayment(own, attempt.id)) return
   if (news.state === 'paid') {
+    // Money in another currency is not what was asked for: a person looks.
+    if (news.currency && news.currency !== 'AED') {
+      if (attempt.problem !== 'amount_differs') await finish(own, attempt, 'in_doubt', 'amount_differs')
+      return
+    }
     // Also when we had given up on it: the guest's money is gone all the same.
     if (news.amountFils !== null && news.amountFils !== attempt.amountFils + attempt.tipFils) {
       if (attempt.problem !== 'amount_differs') await finish(own, attempt, 'in_doubt', 'amount_differs')
