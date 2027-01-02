@@ -131,3 +131,25 @@ Not done: a missed upsell brings no lesson by itself (nothing records what was o
 | E11: briefing before service (insights did not have it) | Bookings, guest profiles, feedback | "Who is coming today": table, occasion, allergies, regulars, VIP, do-not-serve, last unhappy visit; printable | `reservations.test.ts` "who is coming today", `e2e/people.spec.ts` |
 
 Not done: no post is placed on job sites; the procedure search works in the language the procedures are written in; the printer check reports the venue computer, not each printer's own state; staff-language texts are machine-made; no call has reached a real provider.
+
+| Run | Code | Result |
+| --- | --- | --- |
+| `pnpm test` | `0215876f` | 3686 passed, 1 failed (`statement-budget`: sending dishes 91 statements, 87 allowed), 1 skipped |
+| `pnpm build` | `0215876f` | passed |
+| `pnpm e2e` (all) | `0215876f` | 409 passed, 1 failed (`phone-orders.spec.ts:11`) |
+| `deploy/test.sh` | `0215876f` | "All good" |
+| web, people, reservations, security, plan-list and statement-budget tests | `9e4f23f2` (newest stage-5 merged) | 83 files, 511 tests passed |
+| phone-orders, people, AI and every-page journeys | `9e4f23f2` | 29 passed |
+
+The full suite and the deploy test were not run again on `9e4f23f2`.
+
+## Languages and accessibility of the staff's working screens
+
+- The person signed in reads every screen of the staff area in the language they chose: the layout holds it (`useHoldStaffLanguage`), and the header's language button lists all nine. Urdu runs right to left. A text with no translation shows whole in English.
+- 1,048 texts of the waiter, kitchen, bar, calls, own page and clock screens were added to the seven staff languages, all machine-made. They were found by tracing what those screens import; other staff screens (till, door, host and so on) still show English for their own texts.
+- The operator's console, Staff texts, lists every staff text with its English, marked "Machine-made" until a speaker's name is recorded against it; a changed text or changed English is marked again. It exports to a sheet.
+- `e2e/access.spec.ts`: Hindi and Urdu on the waiter's screens; an order taken, sent and made ready with the keyboard alone; every staff screen without a record to open at twice the text size on a phone, with axe and no sideways scroll.
+- Fault found and fixed: with large text, screens whose body scrolls could not be scrolled by keyboard. Their body is now one shared `ScreenBody`.
+- Colour: table tiles, kitchen tickets and bar tabs each carry a word or an icon beside the colour (read in the code; no automatic check).
+
+Not done: no screen reader program was run (axe checks names, roles and landmarks); no native speaker has read any staff text; Urdu readers see Arabic names of dishes and areas.

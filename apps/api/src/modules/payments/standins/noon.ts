@@ -21,8 +21,17 @@ interface Order {
 
 interface Request {
   apiOperation?: string
-  order?: { id?: string; reference?: string; amount?: string; currency?: string }
-  transaction?: { amount?: string; transactionReference?: string }
+  order?: {
+    id?: string
+    reference?: string
+    amount?: string
+    currency?: string
+    name?: string
+    channel?: string
+    category?: string
+  }
+  configuration?: { returnUrl?: string }
+  transaction?: { amount?: string; currency?: string; transactionReference?: string }
 }
 
 const standin: Standin = {
@@ -63,8 +72,16 @@ const standin: Standin = {
       const request = JSON.parse(body) as Request
       if (path !== '/order') return no(404, 1)
       if (request.apiOperation === 'INITIATE') {
+        // assumed: more than two decimals of a dirham are refused, and so is every currency but AED.
         const fils = noonFils(request.order?.amount)
         if (!fils || request.order?.currency !== 'AED') return no(400, 5001)
+        // Mandatory on the hosted page, name at most 50, and no query string on returnUrl (noon's documents).
+        // assumed: the result codes (19004 is noon's "invalid field").
+        const { name, channel, category } = request.order
+        const back = request.configuration?.returnUrl ?? ''
+        if (!name || name.length > 50 || !category) return no(400, 19004)
+        if (!['web', 'mobile'].includes((channel ?? '').toLowerCase())) return no(400, 19004)
+        if (!back.startsWith('https://') || back.includes('?')) return no(400, 19004)
         const order: Order = {
           id: 600000001 + orders.size,
           reference: request.order.reference ?? '',
@@ -90,6 +107,7 @@ const standin: Standin = {
         const amount = noonFils(request.transaction?.amount)
         const reference = request.transaction?.transactionReference ?? ''
         if (order.refunds.some((r) => r.transactionReference === reference)) return no(200, 19069)
+        // Never more than was captured (noon's refund reference).
         if (!amount || order.refunded + amount > order.fils || order.status === 'INITIATED') {
           return no(200, 19017)
         }

@@ -3,7 +3,7 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { EmptyState, QueryView } from '@/shared/ui'
+import { EmptyState, QueryView, ScreenBody } from '@/shared/ui'
 
 /** One column for each brand the kitchen cooks for: what is still to be made and packed under its name. */
 export default function BrandsPage() {
@@ -12,9 +12,9 @@ export default function BrandsPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('brands.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={bags}>{(rows) => <Board bags={rows} />}</QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

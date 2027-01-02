@@ -1,5 +1,6 @@
 import type { Allergen } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { allergensWith } from '../domain/selection.ts'
 import { stockAllergens } from './stock-allergens.ts'
 
@@ -29,6 +30,7 @@ export async function allergensNow(ctx: Ctx, dishes: readonly OrderedDish[]): Pr
   const itemOf = new Map(items.map((i) => [i.id, i.allergens as Allergen[]]))
   const optionOf = new Map(options.map((o) => [o.id, o]))
   const swapped = await stockAllergens(ctx)
+  const recipes = await recipeMarks(ctx)
   return dishes.map((dish) => {
     const own = dish.menuItemId ? (itemOf.get(dish.menuItemId) ?? []) : []
     const chosen = dish.optionIds.flatMap((id) => {
@@ -43,6 +45,10 @@ export async function allergensNow(ctx: Ctx, dishes: readonly OrderedDish[]): Pr
         : []
     })
     const extra = dish.menuItemId ? (swapped.get(dish.menuItemId) ?? []) : []
-    return [...new Set([...allergensWith({ allergens: own }, chosen), ...extra])]
+    const cooked = [
+      ...(dish.menuItemId ? (recipes.items.get(dish.menuItemId)?.allergens ?? []) : []),
+      ...dish.optionIds.flatMap((id) => recipes.options.get(id)?.allergens ?? []),
+    ]
+    return [...new Set([...allergensWith({ allergens: own }, chosen), ...cooked, ...extra])]
   })
 }

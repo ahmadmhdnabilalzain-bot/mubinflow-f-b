@@ -1,6 +1,6 @@
 import type { BillDetail, BillInput, CreditInput, EventPayload, SupplierBill } from '@mubinflow/contracts'
 import { addDays, applyRate, localDate } from '@mubinflow/core'
-import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { vatRateOn } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -119,7 +119,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   /** What a line costs: VAT that never comes back is part of it, also the VAT the business put on itself. */
   const lineCost = (l: (typeof input.lines)[number]) =>
     reverseCharge
-      ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, VAT_RATE_BP))
+      ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, vatRateOn(input.date)))
       : costOfLine(l, registered)
   const totals = billTotals(input.lines, registered)
   const dueDate = input.dueDate ?? addDays(input.date, supplier.termsDays)
@@ -166,7 +166,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       },
       // The goods were put away before the paper arrived, so there is no temperature to take. A bill entered late says
       // when they came: booked today, they would leave a month end asking for a bill it has.
-      { checkTemperature: false, came: input.date },
+      { checkTemperature: false, billed: true, came: input.date },
     )
     takenInReceipt = receipt.id
     for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')
@@ -433,7 +433,7 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
   })
   const costOfCredit = (l: (typeof credited)[number]) =>
     bill.reverseCharge
-      ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, VAT_RATE_BP))
+      ? l.netFils + (l.claimVat ? 0 : applyRate(l.netFils, vatRateOn(bill.date)))
       : costOfLine(l, claimed)
   // A line with money off and nothing sent back corrects what those goods cost.
   const goneBack = new Set(lines.filter((l) => l.returnedQty > 0).map((l) => l.billLineId))

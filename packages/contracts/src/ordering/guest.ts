@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { MenuStyle } from '../catalog/manage.ts'
+import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
@@ -159,6 +161,11 @@ export const GuestShopInfo = z.object({
   payFirst: z.object({ pickup: z.boolean(), delivery: z.boolean() }),
   brand: GuestBrand,
   coverFileId: Id.nullable(),
+  /** Who is selling, as the law has an online shop say it. */
+  legalName: z.string(),
+  tradeLicenceNo: z.string().nullable(),
+  email: z.string().nullable(),
+  notice: ConsumerNotice,
 })
 export type GuestShopInfo = z.infer<typeof GuestShopInfo>
 
@@ -199,6 +206,12 @@ export const GuestItem = z.object({
   descriptionAr: z.string().nullable(),
   type: ItemType,
   priceFils: z.int(),
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  minQty: z.int().optional(),
+  perPerson: z.boolean().optional(),
+  marketPrice: z.boolean().optional(),
+  priced: z.boolean().optional(),
+  soldBy: z.enum(['portion', 'weight', 'open']).optional(),
   usualPriceFils: z.int().nullable(),
   /** No VAT is charged on it, so that the basket can name the sum the bill will ask. */
   noVat: z.boolean(),
@@ -208,6 +221,11 @@ export const GuestItem = z.object({
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
   allergens: z.array(Allergen),
+  /**
+   * Everything that can be in the dish has been checked: the dish, and each choice that adds food to it. Only then
+   * may it be called free of an allergen.
+   */
+  allergensKnown: z.boolean().default(false),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen),
   diets: z.array(Diet),
@@ -217,7 +235,7 @@ export const GuestItem = z.object({
   calories: z.int().nullable(),
   soldOut: z.boolean(),
   /** Why it cannot be ordered here although it is on the menu. */
-  askStaff: z.enum(['by_weight', 'not_now']).nullable(),
+  askStaff: z.enum(['by_weight', 'not_now', 'market']).nullable(),
   /** Staff check an ID before it is made. */
   needsId: z.boolean(),
   groups: z.array(GuestGroup),
@@ -235,6 +253,7 @@ export const GuestItem = z.object({
 export type GuestItem = z.infer<typeof GuestItem>
 
 export const GuestMenu = z.object({
+  style: MenuStyle.optional(),
   /** Approved names and descriptions in further languages, by language and then by the id of what they name. */
   translations: z
     .record(
@@ -247,6 +266,8 @@ export const GuestMenu = z.object({
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),
+  /** The daily energy figures to quote when dishes show calories. */
+  dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullish(),
 })
 export type GuestMenu = z.infer<typeof GuestMenu>
 
@@ -321,6 +342,8 @@ export const GuestUsual = z.object({
 export type GuestUsual = z.infer<typeof GuestUsual>
 
 export const GuestState = z.object({
+  /** Per guest, told before anything is ordered. */
+  minimumChargeFils: z.int().nullable(),
   /** over: the bill was paid or the time ran out. The code has to be scanned again to order. */
   visit: z.enum(['open', 'over']),
   mode: GuestMode,
@@ -685,6 +708,8 @@ export const guestOrderingApi = {
     params: IdParams,
     response: z.object({
       state: z.enum(['waiting', 'paid', 'failed', 'in_doubt']),
+      /** The bill had no room for the money: it is on its way back. */
+      returned: z.boolean().optional(),
       amountFils: z.int(),
       tipFils: z.int(),
       receiptToken: z.string().nullable(),
@@ -835,6 +860,21 @@ export const guestOrderingApi = {
     summary: 'The online shop of this branch',
     ...setup,
     response: ShopState,
+  }),
+  getConsumerNotice: endpoint({
+    method: 'GET',
+    path: '/ordering/consumer-notice',
+    summary: 'The minimum charge, terms and return rules told to guests',
+    ...setup,
+    response: ConsumerNotice,
+  }),
+  saveConsumerNotice: endpoint({
+    method: 'PUT',
+    path: '/ordering/consumer-notice',
+    summary: 'Change what guests are told before they buy',
+    ...setup,
+    body: ConsumerNotice,
+    response: Ok,
   }),
   saveShop: endpoint({
     method: 'PUT',

@@ -1,16 +1,18 @@
 import { timingSafeEqual } from 'node:crypto'
-import type {
-  BodyOf,
-  BookingRules,
-  BookingVenue,
-  GuestBooking,
-  QueryOf,
-  reservationsApi,
+import {
+  type BodyOf,
+  type BookingRules,
+  type BookingVenue,
+  CONSENT_WORDING,
+  type GuestBooking,
+  type QueryOf,
+  type reservationsApi,
 } from '@mubinflow/contracts'
 import { addDays, normalisePhone } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -97,6 +99,20 @@ export async function bookingPagePath(ctx: Ctx): Promise<string | null> {
   return (await loadRules(ctx)).online ? `/book/${ctx.branch}` : null
 }
 
+/** When tables are served, as the booking page offers it. Nothing where guests cannot book online. */
+export async function bookingHours(
+  ctx: Ctx,
+): Promise<Pick<BookingRules, 'periods' | 'specialDays' | 'closedDates'>> {
+  const { online, periods, specialDays, closedDates } = await loadRules(ctx)
+  if (!online) return { periods: [], specialDays: [], closedDates: [] }
+  const from = await today(ctx)
+  return {
+    periods,
+    specialDays: specialDays.filter((d) => d.to >= from),
+    closedDates: closedDates.filter((d) => d >= from),
+  }
+}
+
 export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVenue> {
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
@@ -125,6 +141,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
       deposits: rules.deposits,
+      minimumChargeFils: (await consumerNotice(c)).minimumChargeFils,
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
     }
   })
@@ -334,7 +351,10 @@ export async function onlineWait(
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, ...details } = input
+    const { requestKey, allergyConsent, ...details } = input
+    if (details.allergies.length > 0 && !allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     const phone = normalisePhone(input.phone) ?? input.phone
     const day = await today(c)
     // Tapped twice, or scanned again at the door: the same place in the queue.
@@ -380,6 +400,13 @@ export async function onlineWait(
       marketingConsent: false,
     })
     await c.tx.updateTable('reservations.reservation').set({ requestKey }).where('id', '=', made.id).execute()
+    if (details.allergies.length > 0) {
+      await c.audit('reservations.health_consent', {
+        entity: 'reservation',
+        entityId: made.id,
+        details: { wording: CONSENT_WORDING.allergy[details.language] },
+      })
+    }
     const row = await getRow(c, made.id)
     return { token: token(row), booking: await guestView(c, row) }
   })
@@ -411,7 +438,10 @@ export async function onlineBook(
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, tableId, holdKey, confirmedAge, email, ...details } = input
+    const { requestKey, tableId, holdKey, confirmedAge, email, allergyConsent, ...details } = input
+    if (details.allergies.length > 0 && !allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     const before = await c.tx
       .selectFrom('reservations.reservation')
       .selectAll()
@@ -447,6 +477,13 @@ export async function onlineBook(
         email,
       },
     )
+    if (details.allergies.length > 0) {
+      await c.audit('reservations.health_consent', {
+        entity: 'reservation',
+        entityId: made.id,
+        details: { wording: CONSENT_WORDING.allergy[details.language] },
+      })
+    }
     await releaseHold(c, holdKey)
     const row = await getRow(c, made.id)
     await tellOccasion(c, row)
@@ -547,14 +584,27 @@ export async function moveByGuest(
   await mustBeOffered(ctx, input.date, input.time, input.partySize, row.id)
   const { tableId, confirmedAge, ...when } = input
   if (!tableId) {
-    await change(ctx, row.id, when)
+    await change(ctx, row.id, when, { byGuest: true })
   } else {
     const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
     ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
-    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
+    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true, byGuest: true })
   }
   await payForMove(ctx, row, rules.holdMinutes)
 }
+
+const kept = (row: Row) => ({
+  businessDay: row.businessDay,
+  startsAt: row.startsAt,
+  durationMinutes: row.durationMinutes,
+  partySize: row.partySize,
+  tableIds: row.tableIds,
+  depositFils: Number(row.depositFils),
+  noShowFeeFils: Number(row.noShowFeeFils),
+  minSpendFils: Number(row.minSpendFils),
+  depositTerms: row.depositTerms,
+  spendTerms: row.spendTerms,
+})
 
 /** A move that asks for more in advance keeps the table only while it is paid, as a new booking does. */
 async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<void> {
@@ -567,8 +617,15 @@ async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<v
   if (owed && !payBy && asksMore && after.spendTerms && (await takesOnline(ctx))) {
     payBy = new Date(ctx.now.getTime() + holdMinutes * 60_000).toISOString()
   }
-  if (payBy === after.payBy) return
-  await ctx.tx.updateTable('reservations.reservation').set({ payBy }).where('id', '=', after.id).execute()
+  // Somebody who has paid something keeps it: should this raise lapse, they get back the booking they had.
+  const beforeRaise =
+    payBy && (paid > 0 || Number(after.aheadFils) > 0) ? (before.beforeRaise ?? kept(before)) : null
+  if (payBy === after.payBy && !beforeRaise === !after.beforeRaise) return
+  await ctx.tx
+    .updateTable('reservations.reservation')
+    .set({ payBy, beforeRaise: beforeRaise ? JSON.stringify(beforeRaise) : null })
+    .where('id', '=', after.id)
+    .execute()
   await ctx.live('reservations', { id: after.id })
 }
 
@@ -597,8 +654,11 @@ export async function myAllergies(
   return onMine(ctx, token, async (c, row) => {
     if (!STILL_COMING.includes(row.status)) throw conflict('reservation_over', 'This reservation is over')
     const allergies = [...new Set(input.allergies)]
+    if (allergies.length > 0 && !input.allergyConsent) {
+      throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     if ([...allergies].sort().join() !== [...row.allergies].sort().join()) {
-      await change(c, row.id, { allergies })
+      await change(c, row.id, { allergies }, { byGuest: true })
       await c.notify({
         kind: 'reservations.allergy_changed',
         severity: 'warning',

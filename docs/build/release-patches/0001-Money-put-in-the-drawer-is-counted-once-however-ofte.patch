@@ -1,0 +1,114 @@
+From 229d068c373aa1c583b6e46aa5f64953e9494b42 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 15:17:47 +0000
+Subject: [PATCH 1/2] Money put in the drawer is counted once, however often it
+ is tapped
+
+A pay-in whose answer was lost, tapped again, was booked twice.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpxCZfuMkSXBuF7g4Ap
+---
+ apps/web/src/pages/pos/shift/page.tsx | 25 ++++++++++++++++++---
+ e2e/payments.spec.ts                  | 32 +++++++++++++++++++++++++++
+ 2 files changed, 54 insertions(+), 3 deletions(-)
+
+diff --git a/apps/web/src/pages/pos/shift/page.tsx b/apps/web/src/pages/pos/shift/page.tsx
+index f3f45ab1..4f180c75 100644
+--- a/apps/web/src/pages/pos/shift/page.tsx
++++ b/apps/web/src/pages/pos/shift/page.tsx
+@@ -1,4 +1,5 @@
+ import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
++import { newId } from '@mubinflow/core'
+ import { useState } from 'react'
+ import { useNavigate, useSearchParams } from 'react-router'
+ import { useSession } from '@/entities/session'
+@@ -205,6 +206,9 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
+   const errorText = useErrorText('payments')
+   const [amount, setAmount] = useState<number | null>(null)
+   const [reason, setReason] = useState('')
++  // One key for one movement: tapped again after a lost answer, it is not put in the drawer twice. Another amount or
++  // reason is another movement.
++  const [requestKey, setRequestKey] = useState(newId)
+   const move = useAction(paymentsApi.drawer, {
+     refreshes: REFRESH,
+     onDone: () => {
+@@ -225,7 +229,7 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
+           disabled={!ready}
+           onClick={() =>
+             move.mutate(
+-              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() } },
++              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() }, requestKey },
+               { onError: (e) => toast('error', errorText(e)) },
+             )
+           }
+@@ -236,9 +240,24 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
+     >
+       <div className="grid gap-3">
+         {kind !== 'no_sale' && (
+-          <MoneyField label={t('drawer.amount')} value={amount} onChange={setAmount} autoFocus />
++          <MoneyField
++            label={t('drawer.amount')}
++            value={amount}
++            onChange={(value) => {
++              setAmount(value)
++              setRequestKey(newId())
++            }}
++            autoFocus
++          />
+         )}
+-        <TextField label={t('drawer.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
++        <TextField
++          label={t('drawer.reason')}
++          value={reason}
++          onChange={(e) => {
++            setReason(e.target.value)
++            setRequestKey(newId())
++          }}
++        />
+       </div>
+     </Dialog>
+   )
+diff --git a/e2e/payments.spec.ts b/e2e/payments.spec.ts
+index 838939a8..9c90aa80 100644
+--- a/e2e/payments.spec.ts
++++ b/e2e/payments.spec.ts
+@@ -1461,3 +1461,35 @@ test('a gift card order whose answer got lost is the same order after loading an
+   await expect.poll(() => sent.length).toBe(2)
+   expect(sent[1]).toBe(sent[0])
+ })
++
++test('money put in the drawer is counted once when the answer is lost and the button is tapped again', async ({
++  page,
++}) => {
++  const { company } = await venue(page)
++  const shift = await api(page.request, paymentsApi.openShift, {
++    body: { drawer: 'Till 1', floatFils: 20_000 },
++    branchId: company.branchId,
++  })
++  await page.goto('/pos/shift')
++  // The server does it, and the till never hears.
++  await page.route('**/api/payments/drawer', async (route) => {
++    await route.fetch()
++    await route.abort()
++  })
++  await button(page, 'Pay in').click()
++  const dialog = page.getByRole('dialog')
++  await dialog.getByLabel('Amount').fill('50')
++  await dialog.getByLabel('Reason').fill('Change from the safe')
++  await dialog.getByRole('button', { name: 'Pay in' }).click()
++  await expect(page.getByText('No connection to the server').first()).toBeVisible()
++  await page.unrouteAll({ behavior: 'wait' })
++  await dialog.getByRole('button', { name: 'Pay in' }).click()
++  await expect(dialog).toBeHidden()
++
++  const counted = await api(page.request, paymentsApi.countShift, {
++    params: { id: shift.id },
++    body: { notes: [{ fils: 5_000, count: 5 }] },
++    branchId: company.branchId,
++  })
++  expect(counted.differenceFils).toBe(0)
++})
+-- 
+2.43.0
+

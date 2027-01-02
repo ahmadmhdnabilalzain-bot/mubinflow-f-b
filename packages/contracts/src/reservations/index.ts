@@ -429,6 +429,8 @@ export const BookingVenue = z.object({
   lastDate: IsoDate,
   /** What a party of which size pays, shown before booking. */
   deposits: z.array(DepositRule),
+  /** Per guest, told before a table is booked. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
   brand: GuestBrand,
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
@@ -521,6 +523,8 @@ export const OnlineBookInput = z.object({
   phone: Phone,
   language: Language,
   allergies: z.array(Allergen).default([]),
+  /** A separate yes to keeping the allergies, which say something about health. Needed with them. */
+  allergyConsent: z.literal(true).optional(),
   marketingConsent: z.boolean().default(false),
   occasion: Occasion.nullish(),
   /** Made up by the page, so that tapping twice books once. */
@@ -1042,7 +1046,11 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
-    body: z.object({ allergies: z.array(Allergen).max(20) }),
+    body: z.object({
+      allergies: z.array(Allergen).max(20),
+      /** The same yes as when booking or ordering. Needed to keep any allergy; none is needed to take them all off. */
+      allergyConsent: z.literal(true).optional(),
+    }),
     response: GuestBooking,
   }),
   myOrderAhead: endpoint({
@@ -1096,6 +1104,8 @@ export const reservationsApi = {
       phone: Phone,
       language: Language,
       allergies: z.array(Allergen).default([]),
+      /** The same yes as when booking or ordering. Needed with any allergy. */
+      allergyConsent: z.literal(true).optional(),
       requestKey: z.uuid(),
     }),
     response: z.object({ token: z.string(), booking: GuestBooking }),

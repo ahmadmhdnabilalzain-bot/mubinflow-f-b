@@ -11,8 +11,10 @@ import type {
   CourierInvoiceResult,
   CourierJob,
   CourierJobState,
+  CourierOffer,
   CourierProvider,
 } from '@mubinflow/contracts'
+import { CourierRule } from '@mubinflow/contracts'
 import { businessDay, parseAed } from '@mubinflow/core'
 import type { Selectable } from 'kysely'
 import type { z } from 'zod'
@@ -25,7 +27,8 @@ import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { expectedCost } from '../../stock/index.ts'
-import { dispatchBlock } from '../domain/rules.ts'
+import { type Offer, ranked, serves } from '../domain/courier-choice.ts'
+import { dispatchBlock, middayBlocked } from '../domain/rules.ts'
 import type { Courier, CourierStatus, CourierTrip } from '../infrastructure/couriers.ts'
 import { courierFor, courierSummary, saveCourierConnection } from './courier-connections.ts'
 import { driverRules } from './drivers.ts'
@@ -52,6 +55,9 @@ export async function courierAccounts(ctx: Ctx): Promise<CourierAccount[]> {
       name: r.name,
       provider: r.provider as CourierProvider,
       auto: r.auto,
+      areas: r.areas,
+      etaMinutes: r.etaMinutes,
+      priority: r.priority,
       active: r.active,
       ...(await courierSummary(ctx, r.id)),
       usable: (await courierFor(ctx, r)) !== null,
@@ -64,7 +70,15 @@ export async function saveCourier(
   id: string,
   input: z.output<typeof CourierAccountInput>,
 ): Promise<void> {
-  const values = { name: input.name, provider: input.provider, auto: input.auto, active: input.active }
+  const values = {
+    name: input.name,
+    provider: input.provider,
+    auto: input.auto,
+    active: input.active,
+    areas: input.areas,
+    etaMinutes: input.etaMinutes,
+    priority: input.priority,
+  }
   await ctx.tx
     .insertInto('channels.courier')
     .values({ id, companyId: ctx.companyId, branchId: ctx.branch, ...values })
@@ -90,6 +104,96 @@ async function accountOf(ctx: Ctx, id: string): Promise<{ name: string; courier:
   const courier = await courierFor(ctx, row)
   if (!courier) throw invalid('courier_not_here', 'This courier is not set up on this system')
   return { name: row.name, courier }
+}
+
+const RULE = 'channels.courier_rule'
+export const courierRule = (ctx: Ctx) => ctx.setting(RULE, CourierRule, 'cheapest')
+
+export async function saveCourierRule(ctx: Ctx, rule: CourierRule): Promise<void> {
+  await ctx.saveSetting(RULE, rule, ctx.branch)
+  await ctx.audit('channels.courier_rule_saved', { details: { rule } })
+  await ctx.live('channels')
+}
+
+/**
+ * Every courier that could be asked about this order, best first by the venue's rule, then those that cannot, with
+ * why. "onlyAuto" keeps to those the venue lets be called by themselves.
+ */
+async function offersFor(ctx: Ctx, order: DeliveryOrder, onlyAuto = false) {
+  const rows = await ctx.tx
+    .selectFrom('channels.courier')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('active', '=', true)
+    .$if(onlyAuto, (q) => q.where('auto', '=', true))
+    .orderBy('name')
+    .execute()
+  const rule = await courierRule(ctx)
+  const trip = await tripOf(ctx, order)
+  const can: (Offer & { name: string })[] = []
+  const cannot: CourierOffer[] = []
+  for (const row of rows) {
+    const courier = await courierFor(ctx, row)
+    if (!courier) continue
+    const no = (reason: 'area' | 'no_answer') =>
+      cannot.push({ courierId: row.id, name: row.name, feeFils: null, etaMinutes: null, reason })
+    if (!serves(row.areas, order.address)) {
+      no('area')
+      continue
+    }
+    const quote = await courier.quote(trip).catch(() => null)
+    if (!quote) {
+      no('no_answer')
+      continue
+    }
+    can.push({
+      courierId: row.id,
+      name: row.name,
+      feeFils: quote.feeFils,
+      etaMinutes: row.etaMinutes ?? quote.etaMinutes,
+      priority: row.priority,
+    })
+  }
+  return { rule, can: ranked(can, rule), cannot }
+}
+
+export async function courierOffers(ctx: Ctx, orderId: string) {
+  const { rule, can, cannot } = await offersFor(ctx, await takeable(ctx, orderId))
+  return {
+    rule,
+    offers: [...can.map(({ priority: _, ...offer }) => ({ ...offer, reason: null })), ...cannot],
+  }
+}
+
+/** Books the first of the ranked couriers that accepts, and says which. Null when there was nobody to ask. */
+async function bookFirst(ctx: Ctx, orderId: string, offers: (Offer & { name: string })[], upToFils: number) {
+  for (const offer of offers.filter((o) => o.feeFils <= upToFils)) {
+    try {
+      // A refusal comes before anything is written, so the next one can be asked in the same breath.
+      await bookCourier(ctx, orderId, offer.courierId, offer.feeFils)
+      return { courierName: offer.name, feeFils: offer.feeFils }
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'courier_no_answer') throw error
+      await ctx.audit('channels.courier_refused', {
+        entity: 'order',
+        entityId: orderId,
+        details: { courier: offer.name },
+      })
+    }
+  }
+  return null
+}
+
+export async function bookBestCourier(ctx: Ctx, orderId: string, upToFils: number) {
+  await ownBranch(ctx)
+  await ctx.lock(`channels.delivery:${orderId}`)
+  if (await jobOf(ctx, orderId))
+    throw conflict('courier_booked_already', 'A rider is booked for this order already')
+  const { can } = await offersFor(ctx, await takeable(ctx, orderId))
+  const booked = await bookFirst(ctx, orderId, can, upToFils)
+  if (!booked)
+    throw conflict('courier_nobody', 'No courier took the order at this price. Ask again or use a driver')
+  return booked
 }
 
 /** The booking that still counts for an order, if any. */
@@ -360,7 +464,7 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
 async function driverFree(ctx: Ctx): Promise<boolean> {
   const drivers = await ctx.tx
     .selectFrom('channels.driver')
-    .select(['id', 'expires'])
+    .select(['id', 'expires', 'middayConsentOn'])
     .where('branchId', '=', ctx.branch)
     .where('active', '=', true)
     .execute()
@@ -378,13 +482,14 @@ async function driverFree(ctx: Ctx): Promise<boolean> {
     .where('startedAt', '>', new Date(ctx.now.getTime() - 86_400_000).toISOString())
     .execute()
   const atWork = new Set(duty.filter((d) => d.endedAt === null).map((d) => d.driverId))
-  const { permitNeeded } = await driverRules(ctx)
+  const { permitNeeded, middayBan } = await driverRules(ctx)
   return drivers.some(
     (d) =>
       (duty.length === 0 || atWork.has(d.id)) &&
       !busy.some((b) => b.driverId === d.id) &&
       // Somebody who may not be sent out is not a free driver: a courier is called instead.
-      dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null,
+      dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null &&
+      !middayBlocked(ctx.now, d.middayConsentOn, middayBan),
   )
 }
 
@@ -395,14 +500,12 @@ const AHEAD_MS = 40 * 60_000
 async function callByRule(ctx: Ctx): Promise<void> {
   const rule = await ctx.tx
     .selectFrom('channels.courier')
-    .select(['id', 'provider'])
+    .select('id')
     .where('branchId', '=', ctx.branch)
     .where('active', '=', true)
     .where('auto', '=', true)
-    .orderBy('name')
     .executeTakeFirst()
-  const courier = rule && (await courierFor(ctx, rule))
-  if (!rule || !courier || (await driverFree(ctx))) return
+  if (!rule || (await driverFree(ctx))) return
   const waiting = await deliveryOrders(ctx, { businessDay: await today(ctx) })
   const taken = await ctx.tx
     .selectFrom('channels.delivery')
@@ -413,13 +516,9 @@ async function callByRule(ctx: Ctx): Promise<void> {
   for (const order of waiting) {
     const later = order.dueAt !== null && Date.parse(order.dueAt) - AHEAD_MS > ctx.now.getTime()
     if (order.openFils > 0 || order.gone || later || taken.some((d) => d.orderId === order.id)) continue
-    const trip = await tripOf(ctx, order)
-    const quote = await courier.quote(trip).catch(() => null)
-    if (!quote) continue
-    // A booking that fails is tried again next minute; the board shows the order still waiting.
-    await bookCourier(ctx, order.id, rule.id, quote.feeFils).catch((error) => {
-      if ((error as { code?: string }).code !== 'courier_no_answer') throw error
-    })
+    // Nobody accepting is tried again next minute; the board shows the order still waiting.
+    const { can } = await offersFor(ctx, order, true)
+    await bookFirst(ctx, order.id, can, Number.MAX_SAFE_INTEGER)
   }
 }
 

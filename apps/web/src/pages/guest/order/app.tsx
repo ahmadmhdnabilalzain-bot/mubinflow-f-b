@@ -15,10 +15,13 @@ import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
+import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
 import { KioskPay } from './kiosk-pay.tsx'
 import { Known } from './known.tsx'
+import { Legal, type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
+import { MenuFilter } from './menu-filter.tsx'
 import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { PayLinkPage } from './pay-link.tsx'
@@ -51,15 +54,17 @@ const MENU_LANGUAGE_NAMES: Record<string, string> = {
 
 type Route =
   | { place: 'table'; code: string }
-  | { place: 'shop'; branch: string }
+  | { place: 'shop'; branch: string; page?: LegalPage }
   | { place: 'kiosk' }
   | { place: 'receipt'; token: string }
   | { place: 'bill'; token: string }
   | { place: 'pay'; token: string }
 
 function routeOf(path: string): Route {
-  const [, area = '', rest = ''] = path.split('/')
-  if (area === 'order') return { place: 'shop', branch: rest }
+  const [, area = '', rest = '', page = ''] = path.split('/')
+  if (area === 'order') {
+    return { place: 'shop', branch: rest, ...(page === 'terms' || page === 'returns' ? { page } : {}) }
+  }
   if (area === 'kiosk') return { place: 'kiosk' }
   if (area === 'receipt') return { place: 'receipt', token: rest }
   if (area === 'bill') return { place: 'bill', token: rest }
@@ -129,6 +134,8 @@ export function App() {
         <main>
           {route.place === 'receipt' ? (
             <Receipt token={route.token} />
+          ) : route.place === 'shop' && route.page ? (
+            <Legal branch={route.branch} brand={brandOf(route)} page={route.page} />
           ) : route.place === 'bill' ? (
             <BillPage token={route.token} />
           ) : route.place === 'pay' ? (
@@ -341,7 +348,11 @@ function Visit({
   const [mine, setMine] = useState<Allergen[]>(() => JSON.parse(sessionStorage.getItem(told) ?? '[]'))
   useEffect(() => sessionStorage.setItem(told, JSON.stringify(mine)), [told, mine])
 
+  // What they left off the menu. Gone with the page, and at a kiosk with the next person.
+  const [wants, setWants] = useState<Wants>(NOTHING)
+
   const reset = useCallback(() => {
+    setWants(NOTHING)
     setCart([])
     setMine([])
     setSent(null)
@@ -487,6 +498,21 @@ function Visit({
         />
       )}
 
+      {tab === 'menu' && (
+        <>
+          {state.charges.serviceChargeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
+            </p>
+          )}
+          {!!state.minimumChargeFils && (
+            <p className="text-sm font-medium">
+              {x.t('charge.minimum', { amount: x.money(state.minimumChargeFils) })}
+            </p>
+          )}
+        </>
+      )}
+
       {!kiosk && (
         <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">
           {(['menu', 'order'] as const).map((name) => (
@@ -503,7 +529,11 @@ function Visit({
         </div>
       )}
       {tab === 'menu' ? (
-        <Menu menu={menu} onPick={setPicked} />
+        <>
+          <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+          <Menu menu={menu} wants={wants} onPick={setPicked} />
+          {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
+        </>
       ) : (
         <Bill state={state} canCall={visit.place === 'table' && !away} onPay={() => setSheet('pay')} />
       )}
@@ -642,7 +672,11 @@ function PaymentReturn({ onPaid }: { onPaid: () => Promise<void> }) {
   }, [id, cancelled, onPaid])
   if (!id) return null
   if (!payment) return <Note>{x.t('payment.checking')}</Note>
-  const state = payment.state === 'waiting' && cancelled ? 'cancelled' : payment.state
+  const state = payment.returned
+    ? 'returned'
+    : payment.state === 'waiting' && cancelled
+      ? 'cancelled'
+      : payment.state
   return (
     <div role="status" className="grid gap-1 rounded-control bg-brand-soft p-3">
       <p className="font-semibold">

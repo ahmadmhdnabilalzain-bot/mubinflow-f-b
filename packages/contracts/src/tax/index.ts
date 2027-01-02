@@ -147,6 +147,11 @@ export const InvoiceDocument = Sale.omit({ lines: true, roundingFils: true }).ex
    * stock must not be deducted again.
    */
   replacesInvoiceId: Id.nullish(),
+  /**
+   * Set on the invoice for money taken in advance, such as a booking deposit. It is credited again when the money is
+   * used, and the sale is then invoiced in full.
+   */
+  advance: z.boolean().optional(),
 })
 export type InvoiceDocument = z.infer<typeof InvoiceDocument>
 
@@ -167,6 +172,8 @@ export const CreditNoteDocument = z.object({
   totals: InvoiceTotals,
   /** Who issued it. */
   issuedByName: z.string().nullish(),
+  /** Set when it takes back an advance invoice: the money is owed to the guest again, or pays the final bill. */
+  advance: z.boolean().optional(),
 })
 export type CreditNoteDocument = z.infer<typeof CreditNoteDocument>
 
@@ -292,6 +299,11 @@ export const FeeSettingsInput = z.object({
   /** The owner read the warning that a service charge may not be allowed here. */
   acceptServiceChargeWarning: z.boolean().default(false),
   note: z.string().trim().max(500).nullish(),
+  /** Days on which the fee is not charged, as the authority granted. No last day: until changed. */
+  reliefFrom: IsoDate.nullish(),
+  reliefTo: IsoDate.nullish(),
+  /** Sharjah hotels: free food above this share of the year's sales bears the fee. Unanswered: nothing worked out. */
+  freeFoodAllowanceBp: z.int().min(0).max(10_000).nullish(),
 })
 export type FeeSettingsInput = z.infer<typeof FeeSettingsInput>
 
@@ -304,6 +316,9 @@ export const FeeSettingsRow = z.object({
   vatOnFee: z.boolean(),
   priceBasis: z.enum(['all_inclusive', 'vat_inclusive', 'exclusive']),
   note: z.string().nullable(),
+  reliefFrom: IsoDate.nullable(),
+  reliefTo: IsoDate.nullable(),
+  freeFoodAllowanceBp: z.int().nullable(),
 })
 export type FeeSettingsRow = z.infer<typeof FeeSettingsRow>
 
@@ -321,6 +336,7 @@ export const FeeSettings = z.object({
       rateBp: z.int().nullable(),
       confidence: z.enum(['official', 'reported', 'unclear']),
       source: z.string(),
+      authority: z.object({ name: z.string(), nameAr: z.string() }),
     })
     .nullable(),
   serviceChargeWarning: z.boolean(),
@@ -439,6 +455,78 @@ export const VatReturn = z.object({
 })
 export type VatReturn = z.infer<typeof VatReturn>
 
+/** Records of a period are kept longer while a refund claim for it is undecided. */
+export const RefundClaims = z.object({ openFor: z.array(IsoDate) })
+export type RefundClaims = z.infer<typeof RefundClaims>
+export const PeriodRecords = z.object({ claimOpen: z.boolean(), keptUntil: IsoDate })
+export type PeriodRecords = z.infer<typeof PeriodRecords>
+
+export const TaxChoices = z.object({
+  /** Whether output VAT is charged on a bill paid wholly as a staff meal. Unanswered: it is. */
+  staffMealVat: z.enum(['unasked', 'charge', 'none']),
+  /** When a booking deposit gets its tax invoice. Unanswered: when it is used. */
+  depositInvoice: z.enum(['unasked', 'at_use', 'at_receipt']),
+  /**
+   * A set sold at one price whose parts are taxed differently. Cabinet Decision 149 of 2026 taxes an inseparable
+   * composite supply as one; how it reads for a set menu is not settled. Unanswered: as the set itself is marked.
+   */
+  compositeSupply: z.enum(['unasked', 'as_marked', 'main_part']).default('unasked'),
+})
+export type TaxChoices = z.infer<typeof TaxChoices>
+
+/** Something given away for nothing. A negative value corrects a line entered wrongly. */
+export const FreeSupplyInput = z.object({
+  date: IsoDate,
+  /** Who got it, where it is known. */
+  recipient: z.string().trim().max(200).nullish(),
+  description: z.string().trim().min(1).max(200),
+  /** What it cost the business, without VAT. */
+  valueFils: z.int().refine((v) => v !== 0, 'Enter an amount'),
+  entityId: Id.nullish(),
+})
+export const FreeSupplyReport = z.object({
+  entries: z.array(
+    z.object({
+      id: Id,
+      date: IsoDate,
+      recipient: z.string().nullable(),
+      description: z.string(),
+      valueFils: z.int(),
+    }),
+  ),
+  recipients: z.array(z.object({ name: z.string(), valueFils: z.int(), over: z.boolean() })),
+  totalFils: z.int(),
+  /** Output tax on what went to recipients above their limit. */
+  vatFils: z.int(),
+  overTaxLimit: z.boolean(),
+  perRecipientFils: z.int(),
+  perYearVatFils: z.int(),
+})
+export type FreeSupplyReport = z.infer<typeof FreeSupplyReport>
+
+/** Cash about to be paid for purchases: each supply is one bill, or one expense. */
+export const CashCheckInput = z.object({
+  date: IsoDate,
+  /** For an expense: the branch that spends. */
+  branchId: Id.nullish(),
+  supplies: z
+    .array(z.object({ billId: Id.nullish(), amountFils: z.int().positive() }))
+    .min(1)
+    .max(200),
+})
+export const CashCheck = z.object({
+  /** Whether the rule is in force on that day. */
+  applies: z.boolean(),
+  /** One purchase would be paid more than the limit in cash. */
+  overSupply: z.boolean(),
+  /** The cash of the last 12 months would pass the limit. */
+  overYear: z.boolean(),
+  yearFils: z.int(),
+  perSupplyFils: z.int(),
+  perYearFils: z.int(),
+})
+export type CashCheck = z.infer<typeof CashCheck>
+
 /** Whether some of the companies file as one tax group. Asked, never guessed. */
 export const TaxGroup = z.object({
   answer: z.enum(['unasked', 'separate', 'group']),
@@ -489,6 +577,17 @@ export const FeeStatement = z.object({
   /** Which rule the fee comes from, for the authority's name. */
   ruleKey: z.string().nullable(),
   fileBy: IsoDate.nullable(),
+  authority: z.object({ name: z.string(), nameAr: z.string() }).nullable(),
+  /** Sharjah hotels: what was given away this year, at menu prices less VAT, against the limit. */
+  freeFood: z
+    .object({
+      valueFils: z.int(),
+      salesFils: z.int(),
+      allowanceBp: z.int().nullable(),
+      excessFils: z.int().nullable(),
+      feeFils: z.int().nullable(),
+    })
+    .nullable(),
   days: z.array(
     z.object({
       day: IsoDate,
@@ -674,6 +773,22 @@ export const taxApi = {
     body: FeeSettingsInput,
     response: FeeSettings,
   }),
+  choices: endpoint({
+    method: 'GET',
+    path: '/tax/choices',
+    summary: 'What the business chose where the tax rules leave it open',
+    access: 'tax.view',
+    response: TaxChoices,
+  }),
+  saveChoices: endpoint({
+    method: 'PUT',
+    path: '/tax/choices',
+    summary: 'VAT on staff meals, and when a booking deposit is invoiced',
+    access: 'tax.manage_settings',
+    wholeCompany: true,
+    body: TaxChoices,
+    response: TaxChoices,
+  }),
   taxGroup: endpoint({
     only: 'cloud',
     method: 'GET',
@@ -719,6 +834,34 @@ export const taxApi = {
     params: IdParams,
     response: Intercompany,
   }),
+  checkCashLimit: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/tax/cash-limit',
+    summary: 'Whether a cash payment would lose the input VAT',
+    access: 'ledger.record_expenses',
+    body: CashCheckInput,
+    response: CashCheck,
+  }),
+  freeSupplies: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/free-supplies',
+    summary: 'Goods and samples given away in the last 12 months',
+    access: 'tax.view',
+    query: z.object({ entityId: Id.optional() }),
+    response: FreeSupplyReport,
+  }),
+  addFreeSupply: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/tax/free-supplies',
+    summary: 'Record something given away for nothing',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: FreeSupplyInput,
+    response: FreeSupplyReport,
+  }),
   vatPeriod: endpoint({
     only: 'cloud',
     method: 'GET',
@@ -736,6 +879,25 @@ export const taxApi = {
     wholeCompany: true,
     body: VatPeriodInput,
     response: VatPeriod,
+  }),
+  periodRecords: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/period-records',
+    summary: 'How long the records of a VAT period are kept, and whether a refund claim for it is undecided',
+    access: 'tax.view',
+    query: z.object({ periodTo: IsoDate }),
+    response: PeriodRecords,
+  }),
+  saveRefundClaim: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/refund-claims',
+    summary: 'Mark a period’s refund claim as undecided, or as decided',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: z.object({ periodTo: IsoDate, open: z.boolean() }),
+    response: PeriodRecords,
   }),
   vatHealth: endpoint({
     only: 'cloud',
@@ -818,6 +980,24 @@ export const taxApi = {
     params: IdParams,
     response: EInvoiceRecord,
   }),
+  missingEInvoices: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/e-invoices/missing',
+    summary: 'Purchases with VAT claimed and no e-invoice from the supplier',
+    access: 'tax.view',
+    wholeCompany: true,
+    response: z.array(
+      z.object({
+        date: IsoDate,
+        supplier: z.string().nullable(),
+        number: z.string(),
+        vatFils: z.int(),
+        /** Every VAT-registered supplier had to send one by then; before, only the large ones. */
+        certain: z.boolean(),
+      }),
+    ),
+  }),
   listIncoming: endpoint({
     only: 'cloud',
     method: 'GET',
@@ -840,7 +1020,7 @@ export const taxApi = {
     method: 'GET',
     path: '/tax/audit-file',
     summary: 'Records for a tax audit',
-    access: 'tax.file_returns',
+    access: 'tax.export_audit_file',
     query: Period.extend({ entityId: Id.optional() }),
     response: z.object({ fileName: z.string(), content: z.string(), documents: z.int() }),
   }),

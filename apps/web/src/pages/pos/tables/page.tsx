@@ -25,6 +25,7 @@ import {
   Dialog,
   EmptyState,
   QueryView,
+  ScreenBody,
   TextArea,
   TextField,
   useErrorText,
@@ -70,7 +71,7 @@ export default function TablesPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('nav.tables')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <GuestDesk />
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="lg" onClick={() => start('takeaway')}>
@@ -182,7 +183,7 @@ export default function TablesPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
       {details && <CustomerDialog {...details} onClose={() => setDetails(null)} />}
     </div>
   )

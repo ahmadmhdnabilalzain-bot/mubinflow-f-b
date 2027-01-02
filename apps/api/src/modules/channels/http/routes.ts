@@ -94,6 +94,15 @@ export function channelsRoutes(implement: Implement): void {
     return done
   })
   implement(api.courierCompanies, async () => courierCompanies.map(infoOf))
+  implement(api.courierOffers, (ctx, { params }) => couriers.courierOffers(ctx, params.id))
+  implement(api.bookBestCourier, (ctx, { params, body }) =>
+    couriers.bookBestCourier(ctx, params.id, body.upToFils),
+  )
+  implement(api.courierRule, async (ctx) => ({ rule: await couriers.courierRule(ctx) }))
+  implement(api.saveCourierRule, async (ctx, { body }) => {
+    await couriers.saveCourierRule(ctx, body.rule)
+    return done
+  })
   implement(api.couriers, (ctx) => couriers.courierAccounts(ctx))
   implement(api.saveCourier, async (ctx, { params, body }) => {
     await couriers.saveCourier(ctx, params.id, body)

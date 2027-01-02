@@ -16,6 +16,7 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -30,9 +31,9 @@ export default function ShishaPage() {
   return (
     <div className="flex h-full flex-col">
       <NightHeader title={t('shisha.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={board}>{(data) => <Sessions board={data} />}</QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

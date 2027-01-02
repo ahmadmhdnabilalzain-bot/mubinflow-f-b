@@ -1,12 +1,54 @@
 import type { GuestReceipt } from '@mubinflow/contracts'
 import { useCallback, useEffect, useState } from 'react'
+import commonAr from '@/shared/i18n/locales/common/ar.json'
+import commonEn from '@/shared/i18n/locales/common/en.json'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
 import { tipFils } from './charges.ts'
 import { Rate } from './rate.tsx'
-import { problemText, useText } from './text.ts'
+import { loadTexts, problemText, tools, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
+
+/** The paper the law asks for is in Arabic whatever language the page is in, and here also in English. */
+type Key = Parameters<ReturnType<typeof tools>['t']>[0]
+
+function Both({ k, params }: { k: Key; params?: Record<string, string | number> }) {
+  // Made while drawing: the texts of the two languages are not there when this file is first read.
+  return (
+    <>
+      <bdi lang="en">{tools('en').t(k, params)}</bdi> / <bdi lang="ar">{tools('ar').t(k, params)}</bdi>
+    </>
+  )
+}
+
+/** The two forms of what the business wrote, each once. */
+function Twice({ en, ar }: { en: string | null; ar: string | null }) {
+  return (
+    <>
+      {en && <bdi className="block">{en}</bdi>}
+      {ar && ar !== en && (
+        <bdi className="block" lang="ar">
+          {ar}
+        </bdi>
+      )}
+    </>
+  )
+}
+
+/** A label in both languages and what stands beside it. */
+function Fact({ k, value, params }: { k: Key; value: string; params?: Record<string, string | number> }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt>
+        <Both k={k} {...(params ? { params } : {})} />
+      </dt>
+      <dd className="num">
+        <bdi>{value}</bdi>
+      </dd>
+    </div>
+  )
+}
 
 /** A tax invoice by its private link. */
 export function Receipt({ token }: { token: string }) {
@@ -18,6 +60,11 @@ export function Receipt({ token }: { token: string }) {
     api.receipt(token).then(setReceipt, setError)
   }, [token])
   useEffect(load, [load])
+  // A receipt is read in both languages, so it waits for both.
+  const [bilingual, setBilingual] = useState(false)
+  useEffect(() => {
+    Promise.all([loadTexts('en'), loadTexts('ar')]).then(() => setBilingual(true))
+  }, [])
   useBrand(receipt?.brand)
   if (error) {
     return (
@@ -29,10 +76,12 @@ export function Receipt({ token }: { token: string }) {
       </div>
     )
   }
-  if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
-  const { seller, totals } = receipt
-  const row = (label: string, value: number, strong = false) => (
-    <div key={label} className={strong ? 'flex justify-between text-lg font-bold' : 'flex justify-between'}>
+  if (!receipt || !bilingual) return <p className="py-8 text-center">{x.t('loading')}</p>
+  const { seller, totals, buyer } = receipt
+  const emirate = `emirate.${seller.emirate}` as keyof typeof commonEn
+  const registered = receipt.kind !== 'receipt'
+  const row = (label: string, value: number) => (
+    <div key={label} className="flex justify-between">
       <dt>{label}</dt>
       <dd className="num">{x.money(value)}</dd>
     </div>
@@ -41,18 +90,34 @@ export function Receipt({ token }: { token: string }) {
     <div className="grid gap-3 py-4">
       <div className="grid justify-items-center text-center">
         <Brand brand={receipt.brand} />
-        <h1 className="text-xl font-bold">{(x.lang === 'ar' && seller.legalNameAr) || seller.legalName}</h1>
-        <p>{(x.lang === 'ar' && seller.branchNameAr) || seller.branchName}</p>
-        <p className="text-sm">{(x.lang === 'ar' && seller.addressAr) || seller.address}</p>
-        {seller.trn && <p className="text-sm num">{x.t('receipt.trn', { trn: seller.trn })}</p>}
+        <h1 className="text-xl font-bold">
+          <Twice en={seller.legalName} ar={seller.legalNameAr} />
+        </h1>
+        <p>
+          <Twice en={seller.branchName} ar={seller.branchNameAr} />
+        </p>
+        <p className="text-sm">
+          <Twice en={seller.address} ar={seller.addressAr} />
+          <bdi lang="en">{commonEn[emirate]}</bdi> /{' '}
+          <bdi lang="ar">{(commonAr as Record<string, string>)[emirate]}</bdi>
+        </p>
         <p className="mt-2 font-semibold">
-          {x.t(receipt.kind === 'receipt' ? 'receipt.receipt' : 'receipt.invoice')}
+          <Both k={registered ? 'receipt.invoice' : 'receipt.receipt'} />
         </p>
         {/* Each on its own, or a number in Latin letters and an Arabic date run into each other. */}
         <p className="text-sm num">
           <bdi>{receipt.number}</bdi> · <bdi>{x.dateTime(receipt.issuedAt)}</bdi>
         </p>
       </div>
+      <dl className="grid gap-1 text-sm" data-testid="receipt-facts">
+        {seller.trn && <Fact k="receipt.trn_label" value={seller.trn} />}
+        {seller.tradeLicenceNo && <Fact k="receipt.licence" value={seller.tradeLicenceNo} />}
+        {seller.phone && <Fact k="receipt.phone" value={seller.phone} />}
+        <Fact k="receipt.supply_date" value={receipt.supplyDate} />
+        {buyer && <Fact k="receipt.buyer" value={buyer.name} />}
+        {buyer?.address && <Fact k="receipt.address" value={buyer.address} />}
+        {buyer?.trn && <Fact k="receipt.buyer_trn" value={buyer.trn} />}
+      </dl>
       <ul className="grid gap-1 border-y border-line py-3">
         {receipt.lines.map((line) => (
           <li key={line.lineId} className="flex justify-between gap-3">
@@ -62,7 +127,7 @@ export function Receipt({ token }: { token: string }) {
                   ? `${x.t('grams', { grams: line.qty / 1000 })} · `
                   : `${line.qty / 1000} × `}
               </span>
-              {x.name(line)}
+              <Twice en={line.name} ar={line.nameAr} />
             </span>
             <span className="num">{x.money(line.amountFils)}</span>
           </li>
@@ -70,8 +135,22 @@ export function Receipt({ token }: { token: string }) {
       </ul>
       <dl className="grid gap-1">
         <ChargeRows linesFils={receipt.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
-        {row(x.t('bill.total'), totals.totalFils, true)}
-        {receipt.kind !== 'receipt' && row(x.t('bill.vat_of_it'), totals.vatFils)}
+        {registered && <Fact k="receipt.net" value={x.money(totals.netFils)} />}
+        {registered &&
+          receipt.vatBreakdown.map((v) => (
+            <Fact
+              key={v.category}
+              k="receipt.vat_at"
+              params={{ rate: v.rateBp / 100 }}
+              value={x.money(v.vatFils)}
+            />
+          ))}
+        <div className="flex justify-between text-lg font-bold">
+          <dt>
+            <Both k="bill.total" />
+          </dt>
+          <dd className="num">{x.money(totals.totalFils)}</dd>
+        </div>
         {receipt.payments.map((p, i) =>
           row(
             // Numbered only where there are several.

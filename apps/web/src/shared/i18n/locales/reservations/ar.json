@@ -1,4 +1,7 @@
 {
+  "errors.allergy_consent_needed": "ضع علامة للموافقة على أن نحتفظ بمعلومات الحساسية، أو احذفها.",
+  "audit.health_consent": "وافق الضيف على حفظ الحساسية",
+  "guest.minimum": "يوجد حد أدنى للطلب قدره {amount} لكل ضيف.",
   "title": "الحجوزات",
   "home": "العودة إلى الرئيسية",
   "date": "التاريخ",
@@ -582,5 +585,6 @@
   "tonight.allergy": "حساسية: {names}",
   "tonight.avoids": "يتجنب: {names}",
   "tonight.complaint": "لم يكن راضياً يوم {day} (التقييم {rating} من 5):",
-  "guest.private": "مجموعة كبيرة أو مناسبة خاصة؟"
+  "guest.private": "مجموعة كبيرة أو مناسبة خاصة؟",
+  "audit.raise_lapsed": "ألغى تعديلاً غير مدفوع على الحجز"
 }

@@ -34,7 +34,30 @@ async function runReset() {
   await runMigrate()
 }
 
+async function seedKind(kind: string) {
+  if (kind === 'restaurant') await (await import('./demo/index.ts')).seedDemo(config, say)
+  else await (await import('./demo/venues.ts')).seedVenue(config, kind as 'cafe', say)
+}
+
+/** Builds a demo installation afresh, for the night. Refuses where anything real may live. */
+async function runDemoReset() {
+  const { refusal } = await import('./demo/reset.ts')
+  const no = await refusal(process.env.MF_DEMO, owner())
+  if (no) throw new Error(no)
+  const url = new URL(owner())
+  const name = url.pathname.slice(1)
+  url.pathname = '/postgres'
+  const client = new pg.Client({ connectionString: url.toString() })
+  await client.connect()
+  await client.query(`drop database if exists ${client.escapeIdentifier(name)} with (force)`)
+  await client.end()
+  await runMigrate()
+  const { DEMO_KINDS } = await import('./demo/venues.ts')
+  for (const kind of DEMO_KINDS) await seedKind(kind)
+}
+
 const commands: Record<string, () => Promise<void>> = {
+  'demo-reset': runDemoReset,
   migrate: runMigrate,
   reset: runReset,
   types: async () => {
@@ -109,18 +132,17 @@ const commands: Record<string, () => Promise<void>> = {
       await app.close()
     }
   },
-  // pnpm seed [restaurant|cafe|hotel|bakery|nightclub]
+  // pnpm seed [all|restaurant|cafeteria|cafe|fine_dining|bar|nightclub|hotel|bakery|cloud_kitchen]
   seed: async () => {
     await runMigrate()
-    const { DEMO_KINDS, seedVenue } = await import('./demo/venues.ts')
+    const { DEMO_KINDS } = await import('./demo/venues.ts')
     const kind = process.argv.slice(3).find((a) => a !== '--') ?? 'restaurant'
-    if (!(DEMO_KINDS as readonly string[]).includes(kind)) {
-      say(`Choose one of: ${DEMO_KINDS.join(', ')}`)
+    if (kind !== 'all' && !(DEMO_KINDS as readonly string[]).includes(kind)) {
+      say(`Choose one of: all, ${DEMO_KINDS.join(', ')}`)
       process.exitCode = 1
       return
     }
-    if (kind === 'restaurant') await (await import('./demo/index.ts')).seedDemo(config, say)
-    else await seedVenue(config, kind as 'cafe', say)
+    for (const each of kind === 'all' ? DEMO_KINDS : [kind]) await seedKind(each)
   },
 }
 

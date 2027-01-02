@@ -11,6 +11,7 @@ const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
 export * from './tickets.ts'
+export * from './valet.ts'
 
 export const NightSettings = z.object({
   /** An open-price dish the cover charge and entry tickets are sold as. */
@@ -20,6 +21,8 @@ export const NightSettings = z.object({
   shortfallRule: z.enum(['charge', 'waive']).default('charge'),
   /** What one manager may give away in one night, and how many drink tokens. */
   compLimitFils: Money.default(50_000),
+  /** May entry credit pay for alcohol? Unanswered: not in Abu Dhabi, yes elsewhere. */
+  creditForAlcohol: z.enum(['unasked', 'allow', 'block']).default('unasked'),
   tokenLimit: z.int().min(0).max(1000).default(20),
   /** A drink token is for one drink priced up to this, never a bottle. */
   tokenMaxFils: Money.default(10_000),
@@ -42,6 +45,8 @@ export const NightSettings = z.object({
    * sources, so off unless chosen.
    */
   walkOutVatRelief: z.boolean().default(false),
+  /** People the licence allows inside at once. Zero: only each night's own number holds. */
+  licensedInside: z.int().min(0).max(100_000).default(0),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -193,6 +198,10 @@ export const DoorBoard = z.object({
   businessDay: IsoDate,
   entries: z.array(ListEntry),
   refused: z.int(),
+  /** The most that may be inside: the night's number, or the licence's when that is lower. */
+  allowed: z.int(),
+  /** People on the bills still open, to hold beside what the door counted. */
+  coversOnBills: z.int(),
   /** Cover and ticket bills still to be paid. */
   unpaid: z.array(
     z.object({
@@ -277,6 +286,9 @@ export const TerminalTask = z.object({
   code: z.string(),
 })
 export type TerminalTask = z.infer<typeof TerminalTask>
+/** One that is written down and waits for somebody to say it is done. */
+export const PendingTerminalTask = TerminalTask.extend({ id: Id })
+export type PendingTerminalTask = z.infer<typeof PendingTerminalTask>
 const ByHand = z.object({ byHand: z.array(TerminalTask) })
 
 /** An open tab as whoever closes a drawer has to see it. */
@@ -366,6 +378,21 @@ export const PackageInput = z.object({
   choices: z.array(z.object({ stepId: Id, menuItemId: Id })).max(40),
 })
 export type PackageInput = z.infer<typeof PackageInput>
+
+export const BottleRun = z.object({
+  id: Id,
+  item: z.string(),
+  itemAr: z.string().nullable(),
+  /** The tables, or the name on the tab. */
+  where: z.string(),
+  state: z.enum(['waiting', 'taken', 'delivered']),
+  /** The bottle has a barcode on the menu, so it is scanned when it is taken. */
+  needsCode: z.boolean(),
+  takenBy: z.string().nullable(),
+})
+export type BottleRun = z.infer<typeof BottleRun>
+/** A bottle sold that is not on its table, or that left the bar and is no longer on the bill. */
+export const MissingBottle = BottleRun.omit({ needsCode: true, id: true }).extend({ offBill: z.boolean() })
 
 export const ShishaStart = z.object({
   label: Name,
@@ -496,6 +523,8 @@ export const NightReport = z.object({
   commissionFils: Money,
   compFils: Money,
   walkoutFils: Money,
+  /** Bottle service: how many were sold, how many reached their table, and the ones that did not. */
+  bottles: z.object({ sold: z.int(), delivered: z.int(), missing: z.array(MissingBottle) }),
   /** Tabs of this night nobody has settled yet, with what their cards hold. */
   openTabs: z.array(
     z.object({ name: z.string(), openFils: Money, holdFils: Money, keptReason: z.string().nullable() }),
@@ -506,6 +535,8 @@ export const NightReport = z.object({
     z.object({
       name: z.string(),
       kind: z.enum(['promoter', 'host']),
+      /** People on their list, and how many of them came. */
+      listed: z.int(),
       guests: z.int(),
       spendFils: Money,
       commissionFils: Money,
@@ -870,12 +901,18 @@ export const nightlifeApi = {
   }),
   terminalTasks: endpoint({
     method: 'GET',
-    path: '/payments/orders/:id/terminal',
-    summary: 'What to take or release on the card terminal for a bill',
-    access: 'payments.take',
-    ...branch,
+    path: '/payments/terminal-tasks',
+    summary: 'What is still to be taken or released on the card terminal',
+    ...bar,
+    response: z.array(PendingTerminalTask),
+  }),
+  terminalTaskDone: endpoint({
+    method: 'POST',
+    path: '/payments/terminal-tasks/:id/done',
+    summary: 'Say that it was done on the card terminal',
+    ...bar,
     params: IdParams,
-    response: z.array(TerminalTask),
+    response: Ok,
   }),
   keepTab: endpoint({
     method: 'POST',
@@ -1065,6 +1102,31 @@ export const nightlifeApi = {
     ...bar,
     params: IdParams,
     body: PackageInput,
+    response: Ok,
+  }),
+
+  bottleRuns: endpoint({
+    method: 'GET',
+    path: '/nightlife/bottle-runs',
+    summary: 'Bottles sold that are not on their table yet',
+    ...bar,
+    response: z.array(BottleRun),
+  }),
+  takeBottle: endpoint({
+    method: 'POST',
+    path: '/nightlife/bottle-runs/:id/take',
+    summary: 'Take a bottle from the bar, scanning it',
+    ...bar,
+    params: IdParams,
+    body: z.object({ code: z.string().trim().max(60).optional() }),
+    response: Ok,
+  }),
+  deliverBottle: endpoint({
+    method: 'POST',
+    path: '/nightlife/bottle-runs/:id/deliver',
+    summary: 'Say a bottle is on its table',
+    ...bar,
+    params: IdParams,
     response: Ok,
   }),
 

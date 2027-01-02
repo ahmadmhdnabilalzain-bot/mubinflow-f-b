@@ -26,9 +26,66 @@ export function ProfitSoFar({ home }: { home: OwnerHome }) {
         {home.profit.dayShareBp < 10_000
           ? t('home.so_far', { percent: format.percent(home.profit.dayShareBp) })
           : t('home.whole_day')}
-        {home.profit.staffEstimated && ` ${t('home.staff_estimated')}`}
+        {home.profit.wagesFrom === 'books' && home.profit.staffEstimated && ` ${t('home.staff_estimated')}`}
       </p>
+      <Parts profit={home.profit} salesFils={home.profit.salesFils} />
     </section>
+  )
+}
+
+/** What the figure is made of, what is only an estimate, when the day pays for itself and one thing to do. */
+function Parts({ profit, salesFils }: { profit: NonNullable<OwnerHome['profit']>; salesFils: number }) {
+  const t = useT('insights')
+  const format = useFormat()
+  const estimate = ` (${t('home.estimate')})`
+  const parts = [
+    { label: t('home.part_sales'), fils: salesFils },
+    {
+      label: t('home.part_food') + (profit.foodEstimated ? estimate : ''),
+      fils: 0 - profit.foodFils,
+    },
+    {
+      label:
+        t(profit.wagesFrom === 'clock' ? 'home.part_wages_clock' : 'home.part_wages') +
+        (profit.staffEstimated ? estimate : ''),
+      fils: 0 - profit.wagesFils,
+    },
+    { label: t('home.part_fixed'), fils: 0 - profit.fixedFils },
+    { label: t('home.part_fees') + (profit.feesEstimated ? estimate : ''), fils: 0 - profit.feesFils },
+  ]
+  const even = profit.breakEven
+  return (
+    <>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 border-line border-t pt-2 text-sm">
+        {parts.map((part) => (
+          <div key={part.label} className="contents">
+            <dt>{part.label}</dt>
+            <dd className="num text-end">
+              <bdi>{format.money(part.fils)}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm">
+        {!even
+          ? t('home.even_unknown')
+          : even.reachedAt
+            ? t('home.even_reached', { time: even.reachedAt })
+            : t('home.even_needs', {
+                amount: format.money(even.salesFils),
+                more: format.money(even.salesFils - salesFils),
+              })}
+      </p>
+      {profit.hint && (
+        <p className="text-sm font-medium">
+          {t('home.hint_send_home', {
+            job: t(`people:job.${profit.hint.job}` as 'home.part_sales'),
+            time: profit.hint.at,
+            amount: format.money(profit.hint.savesFils),
+          })}
+        </p>
+      )}
+    </>
   )
 }
 

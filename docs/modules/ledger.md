@@ -25,8 +25,19 @@
 
 ## Month end and reversals
 
-- The month is not ready until someone has said what was used and not billed yet (`accruals.ts`): booked on the month's last day against account 2030 and reversed on the next 1st, without VAT. The "Close the books" tab asks the same of the month its range ends in; the endpoint itself does not require it.
+- The month is not ready until someone has said what was used and not billed yet (`accruals.ts`): booked on the month's last day against account 2030 and reversed on the next 1st, without VAT. A branch answers a month once; a second sending returns the first. "Take them back" undoes a month's accruals in full and asks again. The "Close the books" tab asks the same of the month its range ends in; the endpoint itself does not require it.
 - Every reversal goes through `reverse()`: an entry matched to the bank statement needs confirming and frees the line. Reversed entries and their reversals are offered to no statement line. Reversing an expense's entry cancels the expense.
+
+## Company guests
+
+- A customer account can name who may sign, each with a limit for a calendar month. Named people make the signer compulsory at the till. The month report lists the tax invoices already given; no second invoice is made, so VAT is not counted twice.
+- A venue's own server counts a person's month from its own venue's bills.
+
+## An accountant from outside
+
+- Role "Accountant from outside": sees the books and tax reports, downloads the journal and the audit file, asks about a journal entry (`ledger.ask`) and changes nothing else. The owner answers under Accounts, Questions.
+- One login for several venues: each venue adds the same email; with the same password the sign-in asks which venue. Switching venue means signing out.
+- Not open to this role: the bank page, expenses and supplier bills (their pages need rights that also write).
 
 ## Customers who pay later
 

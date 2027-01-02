@@ -1,4 +1,4 @@
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import * as h from './application/handlers.ts'
 import { sendScheduledReports } from './application/schedules.ts'
 import * as signals from './application/signals.ts'
@@ -26,8 +26,19 @@ export const insightsModule: AppModule = {
     on('payments.shift_closed', 'insights.drawer_count', signals.noteDrawerCount),
     on('purchasing.bill_posted', 'insights.price_watch', signals.watchPrices),
     on('stock.low', 'insights.low_stock', signals.noteLowStock),
-    on('sync.rows_arrived', 'insights.rows_arrived', (ctx, { table, ids }) =>
-      h.onRowsArrived(ctx, table, ids),
+    onArrival(
+      [
+        'tax.invoice',
+        'tax.invoice_line',
+        'tax.credit_note',
+        'tax.credit_note_line',
+        'stock.sale_line',
+        'stock.sale_void',
+        'payments.refund',
+        'payments.payment',
+      ],
+      'insights.rows_arrived',
+      (ctx, { table, ids }) => h.onRowsArrived(ctx, table, ids),
     ),
   ],
   schedules: [

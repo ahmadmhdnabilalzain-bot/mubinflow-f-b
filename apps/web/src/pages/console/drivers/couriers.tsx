@@ -1,4 +1,9 @@
-import { type CourierAccount, type CourierInvoiceResult, channelsApi } from '@mubinflow/contracts'
+import {
+  type CourierAccount,
+  type CourierInvoiceResult,
+  type CourierRule,
+  channelsApi,
+} from '@mubinflow/contracts'
 import { localDate, newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -29,6 +34,8 @@ export function Couriers() {
   const { can } = useSession()
   const couriers = useApi(channelsApi.couriers)
   const [editing, setEditing] = useState<CourierAccount | 'new' | null>(null)
+  const rule = useApi(channelsApi.courierRule)
+  const saveRule = useAction(channelsApi.saveCourierRule, { refreshes: [channelsApi.courierRule] })
   const add = can('channels.manage') && (
     <Button size="lg" onClick={() => setEditing('new')}>
       {t('courier.add')}
@@ -52,6 +59,18 @@ export function Couriers() {
           )
         }
       </QueryView>
+      {can('channels.manage') && (couriers.data?.length ?? 0) > 1 && (
+        <SelectField
+          className="max-w-sm"
+          label={t('courier.rule')}
+          value={rule.data?.rule ?? 'cheapest'}
+          onChange={(e) => saveRule.mutate({ body: { rule: e.target.value as CourierRule } })}
+          options={(['cheapest', 'fastest', 'preferred'] as const).map((v) => ({
+            value: v,
+            label: t(`courier.rule.${v}`),
+          }))}
+        />
+      )}
       {can('channels.money') && <Costs />}
       {editing && (
         <CourierDialog courier={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
@@ -170,6 +189,9 @@ function CourierDialog({ courier, onClose }: { courier: CourierAccount | null; o
   const [name, setName] = useState(courier?.name ?? '')
   const [auto, setAuto] = useState(courier?.auto ?? false)
   const [active, setActive] = useState(courier?.active ?? true)
+  const [areas, setAreas] = useState(courier?.areas.join(', ') ?? '')
+  const [minutes, setMinutes] = useState(courier?.etaMinutes ? String(courier.etaMinutes) : '')
+  const [priority, setPriority] = useState(String(courier?.priority ?? 1))
   const save = useAction(channelsApi.saveCourier, { refreshes: [channelsApi.couriers], onDone: onClose })
   return (
     <Dialog
@@ -183,7 +205,22 @@ function CourierDialog({ courier, onClose }: { courier: CourierAccount | null; o
           disabled={!name.trim() || Boolean(company?.partnerOnly)}
           onClick={() =>
             save.mutate(
-              { params: { id }, body: { name: name.trim(), provider, fields, auto, active } },
+              {
+                params: { id },
+                body: {
+                  name: name.trim(),
+                  provider,
+                  fields,
+                  auto,
+                  active,
+                  areas: areas
+                    .split(/[,،]/)
+                    .map((a) => a.trim())
+                    .filter((a) => a.length > 1),
+                  etaMinutes: minutes ? Number(minutes) : null,
+                  priority: Number(priority) || 1,
+                },
+              },
               { onError: (e) => toast('error', errorText(e)) },
             )
           }
@@ -218,6 +255,28 @@ function CourierDialog({ courier, onClose }: { courier: CourierAccount | null; o
             />
           )
         )}
+        <TextField
+          label={t('courier.areas')}
+          hint={t('courier.areas_hint')}
+          value={areas}
+          onChange={(e) => setAreas(e.target.value)}
+        />
+        <TextField
+          label={t('courier.minutes')}
+          type="number"
+          min={5}
+          max={240}
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+        />
+        <TextField
+          label={t('courier.priority')}
+          type="number"
+          min={1}
+          max={99}
+          value={priority}
+          onChange={(e) => setPriority(e.target.value)}
+        />
         <CheckboxField label={t('courier.auto')} checked={auto} onChange={setAuto} />
         <CheckboxField label={t('courier.active')} checked={active} onChange={setActive} />
       </div>

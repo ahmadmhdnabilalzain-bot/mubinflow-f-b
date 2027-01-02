@@ -223,7 +223,16 @@ export async function aheadOrder(ctx: Ctx, orderId: string) {
     invoiceId: checks.find((c) => c.invoiceId)?.invoiceId ?? null,
     lines: view.lines
       .filter((l) => l.state !== 'removed' && l.state !== 'cancelled')
-      .map((l) => ({ id: l.id, name: l.name, nameAr: l.nameAr, qty: l.qty })),
+      .map((l) => ({
+        id: l.id,
+        name: l.name,
+        nameAr: l.nameAr,
+        qty: l.qty,
+        amountFils: checks
+          .flatMap((c) => c.lines)
+          .filter((share) => share.lineId === l.id)
+          .reduce((sum, share) => sum + share.amountFils, 0),
+      })),
   }
 }
 

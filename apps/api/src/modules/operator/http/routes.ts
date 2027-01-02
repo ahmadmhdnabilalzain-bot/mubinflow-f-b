@@ -8,6 +8,7 @@ import {
   statusApi,
   subscriptionApi,
   supportAccessApi,
+  textsApi,
 } from '@mubinflow/contracts'
 import { isSupport } from '../../../platform/actor.ts'
 import type { Implement } from '../../../platform/http.ts'
@@ -25,6 +26,7 @@ import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
 import * as subscriptions from '../application/subscriptions.ts'
 import * as support from '../application/support.ts'
+import * as texts from '../application/texts.ts'
 import * as wholesale from '../application/wholesale.ts'
 import { forStaff, onlyInCloud } from './staff-route.ts'
 
@@ -61,6 +63,7 @@ export function operatorRoutes(implement: Implement): void {
 
   console(customersApi.listCustomers, (ctx) => customers.listCustomers(ctx))
   console(customersApi.customer, (ctx, { params }) => customers.customer(ctx, params.id))
+  console(customersApi.restoreDrills, (ctx) => customers.restoreDrills(ctx))
   console(customersApi.createCustomer, async (ctx, { body }) => {
     ctx.require('customers_create')
     const { id } = await customers.createCustomer(ctx.services, body, ctx.services.side)
@@ -127,6 +130,11 @@ export function operatorRoutes(implement: Implement): void {
   implement(leavingApi.holdRecords, (ctx, { body }) => leaving.holdRecords(ctx, body.reason))
   implement(leavingApi.stay, (ctx) => leaving.stay(ctx))
   implement.public(statusApi.status, ({ services, now }) => notices.status(services, now))
+  console(textsApi.checkedTexts, (ctx, { params }) => texts.checkedTexts(ctx, params.lang))
+  console(textsApi.confirmTexts, (ctx, { params, body }) => texts.confirmTexts(ctx, params.lang, body))
+  console(textsApi.unconfirmTexts, (ctx, { params, body }) =>
+    texts.unconfirmTexts(ctx, params.lang, body.keys),
+  )
   console(customersApi.operatorNotices, (ctx) => notices.listNotices(ctx))
   console(customersApi.saveNotice, (ctx, { params, body }) => notices.saveNotice(ctx, params.id, body))
   console(customersApi.resolveNotice, (ctx, { params }) => notices.resolveNotice(ctx, params.id))

@@ -137,6 +137,14 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
   page loaded anew, is never made twice: all of it there gets the first answer, part of it is refused for the guest
   to look at (`already_sent`). The phone drops from its basket what `state.taken` says has arrived.
 
+- The guest's menu can be filtered by allergen and by diet. A dish is called free of an allergen only where the
+  dish and every question that adds food to it are marked as checked (`catalog.option_group.allergens_checked`);
+  otherwise it says "ask us". Diets, halal among them, are only what the venue states.
+
+- Suggestions: the owner's own rules first, then what this branch's orders of the last 90 days show is bought
+  together (`domain/together.ts`), worked out each night. The same checks apply to both: sold out, already ordered,
+  allergies. The guest's phone shows no suggestions yet.
+
 ## Open
 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.

@@ -514,6 +514,8 @@ export const TicketLine = z.object({
   leaveOut: z.array(z.string()),
   allergyConflicts: z.array(Allergen),
   allergyConfirmedBy: z.string().nullable(),
+  /** Said on the ticket: pork keeps its own board and pan, alcohol its own age. */
+  holds: z.array(z.enum(['pork', 'alcohol'])).default([]),
   ready: z.boolean(),
   cancelled: z.boolean(),
   /** Minutes after the ticket is started at which to start this dish. Only when dishes are timed together. */
@@ -795,6 +797,13 @@ export const orderingApi = {
     params: IdParams,
     body: z.object({ guestId: Id }),
     response: Order,
+  }),
+  boughtTogether: endpoint({
+    method: 'GET',
+    path: '/ordering/bought-together',
+    summary: 'For each dish, what is most often bought with it in this branch',
+    ...take,
+    response: z.object({ items: z.record(Id, z.array(Id)) }),
   }),
   addLines: endpoint({
     method: 'POST',

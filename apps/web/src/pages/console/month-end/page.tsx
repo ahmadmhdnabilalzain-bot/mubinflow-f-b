@@ -107,7 +107,13 @@ function Steps({ data }: { data: MonthEnd }) {
                 </LinkButton>
               )}
               {step.key === 'accruals' && can('ledger.manage') && !data.closed && (
-                <Accruals key={data.month} month={data.month} to={data.to} done={step.done} />
+                <Accruals
+                  key={data.month}
+                  month={data.month}
+                  to={data.to}
+                  done={step.done}
+                  answeredBranches={data.answeredBranches}
+                />
               )}
             </li>
           )

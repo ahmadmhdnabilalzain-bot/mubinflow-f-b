@@ -153,7 +153,7 @@ export class Ctx {
         occurredAt: this.now.toISOString(),
       })
       .execute()
-    const handlers = this.services.handlersFor(name)
+    const handlers = this.services.handlersFor(name, 'table' in payload ? payload.table : undefined)
     if (handlers.length === 0) return
     await this.tx
       .insertInto('platform.eventDelivery')

@@ -4,6 +4,7 @@ import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { balance, spend } from '../../guests/index.ts'
 import { addDiscount, type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils } from './money.ts'
@@ -69,7 +70,13 @@ export async function usePass(
   if (pass.balance <= 0) throw invalid('balance_too_low', 'There is not enough left on it', { balance: 0 })
   // Discounts come before a split and before money, like any other.
   if (!check.rest) throw conflict('pass_before_split', 'Use the pass before splitting the bill')
-  const { uses, lines } = covered(check, pass.menuItemIds, pass.balance)
+  // Abu Dhabi: a pack of drinks for one price is not poured, whenever it was bought.
+  const barred = (await singleDrinksHere(ctx)) ? await alcoholicItems(ctx, pass.menuItemIds) : new Set()
+  const pours = pass.menuItemIds.filter((id) => !barred.has(id))
+  if (pours.length === 0 && barred.size > 0) {
+    throw invalid('alcohol_offer', 'Free drinks and several drinks for one price are not allowed here')
+  }
+  const { uses, lines } = covered(check, pours, pass.balance)
   if (uses === 0) throw invalid('pass_item_missing', 'Nothing on this bill is covered by the pass')
 
   const discount = (lineId: string, value: number) =>

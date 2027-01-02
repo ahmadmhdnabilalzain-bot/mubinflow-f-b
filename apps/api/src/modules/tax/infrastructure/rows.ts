@@ -106,6 +106,7 @@ export async function loadInvoice(ctx: Ctx, id: string): Promise<StoredInvoice> 
       lines: lines.map(lineOf),
       totals: totalsOf(row),
       replacesInvoiceId: row.replacesInvoiceId,
+      ...(row.advance ? { advance: true } : {}),
     },
   }
 }
@@ -179,5 +180,6 @@ export function creditNoteDocument(
     reason: row.reason,
     lines,
     totals: totalsOf(row),
+    ...(invoice.advance ? { advance: true } : {}),
   }
 }

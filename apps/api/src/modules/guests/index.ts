@@ -1,4 +1,4 @@
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { sendAppOffers } from './application/app-offers.ts'
 import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
@@ -6,6 +6,7 @@ import { startCampaignEmails } from './application/email-campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
+import { forgetStaleGuests } from './application/records.ts'
 import { fetchAllReviews, sendReplies } from './application/reviews.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
 import { expireValue } from './application/value.ts'
@@ -29,7 +30,8 @@ export {
   type Redemption,
   redeem,
 } from './application/loyalty.ts'
-export { findOrCreateGuest } from './application/profiles.ts'
+export { eraseGuest, exportPerson } from './application/privacy.ts'
+export { findOrCreateGuest, setAllergies } from './application/profiles.ts'
 export { joinPath } from './application/public.ts'
 export { lookupGuests } from './application/queries.ts'
 export {
@@ -62,8 +64,19 @@ export const guestsModule: AppModule = {
   start: async (services) => startCampaignEmails(services),
   handlers: [
     on('guests.review_reply_approved', 'guests.send_review_reply', (ctx) => sendReplies(ctx)),
-    on('sync.rows_arrived', 'guests.work_out_arrivals', (ctx, { table, ids }) =>
-      rowsArrived(ctx, table, ids),
+    onArrival(
+      [
+        'guests.guest',
+        'guests.habit',
+        'guests.invoice_fact',
+        'guests.credit_fact',
+        'guests.phone',
+        'guests.health',
+        'guests.loyalty_entry',
+        'guests.value_entry',
+      ],
+      'guests.work_out_arrivals',
+      (ctx, { table, ids }) => rowsArrived(ctx, table, ids),
     ),
     on('tax.invoice_issued', 'guests.habits_from_invoice', (ctx, invoice) => recordInvoice(ctx, invoice)),
     on('tax.credit_note_issued', 'guests.habits_from_credit_note', (ctx, note) =>
@@ -99,6 +112,14 @@ export const guestsModule: AppModule = {
   ],
   // All decide for the whole company from every branch's records, so they run in the cloud only.
   schedules: [
+    {
+      name: 'guests.retention',
+      every: { day: '03:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await forgetStaleGuests(ctx)
+      },
+    },
     // Company work: offers to installed apps leave from where the other campaigns do.
     { name: 'guests.app_offers', every: { minutes: 1 }, each: 'company', run: sendAppOffers },
 

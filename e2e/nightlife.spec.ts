@@ -148,6 +148,11 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   // One tap for a package with nothing to choose; what is left is kept under the guest's name.
   await page.getByRole('button', { name: /^Gin service/ }).click()
   await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(3)
+  // The bottle is carried out, and each hand-over is said.
+  const onTheWay = page.getByRole('region', { name: 'Bottles on the way' })
+  await onTheWay.getByRole('button', { name: 'Take it out' }).click()
+  await onTheWay.getByRole('button', { name: 'On the table' }).click()
+  await expect(onTheWay).toHaveCount(0)
   await page.getByRole('button', { name: /Keep the rest of Bottle of house/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Keep bottle' }).click()
   await expect(page.getByText('Bottle kept').first()).toBeVisible()

@@ -14,6 +14,7 @@ import {
   databaseCheck,
   diskCheck,
   diskEncryptionCheck,
+  drillCheck,
   restoreTestCheck,
   updateCheck,
 } from '../domain/checks.ts'
@@ -60,6 +61,7 @@ async function ownChecks(ctx: Ctx): Promise<HealthCheck[]> {
     checks.push(
       backupCheck(runs.backup, ctx.now),
       restoreTestCheck(runs.restore_test, ctx.now),
+      drillCheck(runs.drill, ctx.now),
       copyCheck(runs.copy, ctx.now, link !== null),
       updateCheck(runs.update),
       certificateCheck(runs.certificate, ctx.now),
@@ -79,6 +81,7 @@ async function venues(ctx: Ctx): Promise<VenueHealth[]> {
     const reported = [
       backupCheck(runs.backup, ctx.now),
       restoreTestCheck(runs.restore_test, ctx.now),
+      drillCheck(runs.drill, ctx.now),
       copyCheck(runs.copy, ctx.now, true),
       updateCheck(runs.update),
     ]

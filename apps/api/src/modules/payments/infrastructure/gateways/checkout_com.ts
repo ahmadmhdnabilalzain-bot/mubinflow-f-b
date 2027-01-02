@@ -116,7 +116,8 @@ export function checkoutComGateway(account: GatewayAccount, send: Fetch, now: Da
         {
           amount: input.amountFils,
           currency: 'AED',
-          reference: input.paymentId,
+          // At most 30 characters for an American Express card. sameReference() knows the start of our number.
+          reference: input.paymentId.replaceAll('-', '').slice(0, 30),
           description: input.description.slice(0, 100),
           expires_in: Math.max(1, Math.ceil((input.expiresAt.getTime() - now.getTime()) / 1000)),
           billing: { address: { country: 'AE' } },

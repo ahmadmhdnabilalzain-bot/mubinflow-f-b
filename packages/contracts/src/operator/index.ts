@@ -3,3 +3,5 @@ export * from './customers.ts'
 export * from './features.ts'
 export * from './staff.ts'
 export * from './subscription.ts'
+
+export * from './texts.ts'

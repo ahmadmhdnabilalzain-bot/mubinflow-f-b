@@ -6,7 +6,7 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, LinkButton, QueryView, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Button, LinkButton, QueryView, ScreenBody, TextField, useErrorText, useToast } from '@/shared/ui'
 
 export default function MealPage() {
   const { id = '' } = useParams()
@@ -29,7 +29,7 @@ export default function MealPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('meal.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-lg gap-4">
           <QueryView query={check}>
             {(c) =>
@@ -90,7 +90,7 @@ export default function MealPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

@@ -179,3 +179,15 @@ them. Migration `3190`. Details and limits: `docs/modules/guests.md`.
 
 **Not done.** No social posts. Nothing was sent through a real account, and no real model worded a message. The weekly
 "propose toward a goal" schedule of the competitor (proposals arriving by themselves) is not built: the owner asks.
+
+## Demo and sale
+
+**Done.** Nine demo venues (cafeteria, café, fine dining, bar, nightclub with VIP tables, hotel, bakery, cloud kitchen,
+and the large restaurant), by `pnpm seed <kind>` or `pnpm seed all`, the small ones with 90 days of trade; demo
+companies are marked on screen; `demo-reset` rebuilds a demo installation for the night and refuses where anything real
+is. A tour per role on `/guide`, now with a manager's, and links to the guest's pages. The walk from sign-up to first
+paid bill is a test for eight kinds: 5.5 to 7.9 minutes, an estimate. Migration `3240`. `docs/modules/demo.md`.
+
+**Not done.** No button in the operator's console: making a demo runs the timed jobs at past dates, unsafe beside real
+companies; it needs its own installation. The small venues do not fill every module. The guest tour is two links, not
+ten steps. Guest pages and papers of a demo are not marked. Dishes show no picture.

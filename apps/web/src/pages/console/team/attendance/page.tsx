@@ -145,7 +145,16 @@ export default function AttendancePage() {
                   {
                     key: 'state',
                     header: t('att.state'),
-                    cell: (r) => <Badge tone={TONE[r.status]}>{status(r)}</Badge>,
+                    cell: (r) => (
+                      <span className="grid justify-items-start gap-1">
+                        <Badge tone={TONE[r.status]}>{status(r)}</Badge>
+                        {r.issues?.map((issue) => (
+                          <Badge key={issue} tone="warn">
+                            {t(`att.issue.${issue}`)}
+                          </Badge>
+                        ))}
+                      </span>
+                    ),
                   },
                 ]}
               />

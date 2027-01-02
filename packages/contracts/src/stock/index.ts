@@ -12,6 +12,7 @@ import {
   QtyMilli,
 } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
+import { Sending } from '../shared/sending.ts'
 
 /** Public contract of the stock module: endpoints, schemas and types. */
 
@@ -49,6 +50,8 @@ export const PLASTIC_ITEMS = [
   'container',
   'table_cover',
   'cotton_bud',
+  'chopsticks',
+  'paper_bag',
 ] as const
 export const PlasticItem = z.enum(PLASTIC_ITEMS)
 
@@ -84,6 +87,8 @@ export const IngredientInput = z.object({
   plasticItem: PlasticItem.nullish(),
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
+  /** Bags: how thick, in microns. Thin bags are banned, paper ones too. */
+  thicknessMicrons: z.int().min(1).max(5000).nullish(),
   status: z.enum(['active', 'archived']).default('active'),
   /** Kept in a store room of its own. */
   containsPork: z.boolean().default(false),
@@ -112,6 +117,7 @@ export const Ingredient = z.object({
   bottleTareG: z.int().nullable(),
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
+  thicknessMicrons: z.int().nullable(),
   status: z.enum(['active', 'archived']),
   containsPork: z.boolean(),
   packs: z.array(Pack),
@@ -558,8 +564,7 @@ export const WasteReason = z.enum(WASTE_REASONS)
 
 export const UsageInput = z
   .object({
-    /** Made by the screen once per form and kept until an answer comes. */
-    sendingKey: Id.nullish(),
+    ...Sending,
     kind: z.enum(['waste', 'staff_meal']),
     ingredientId: Id.nullish(),
     menuItemId: Id.nullish(),
@@ -575,7 +580,7 @@ export const UsageInput = z
 export type UsageInput = z.input<typeof UsageInput>
 
 export const ProductionInput = z.object({
-  sendingKey: Id.nullish(),
+  ...Sending,
   ingredientId: Id,
   /** What the ingredients were measured for. */
   plannedQty: PositiveQty,
@@ -594,6 +599,7 @@ export const Recorded = z.object({
       nameAr: z.string().nullable(),
       qty: z.int(),
       baseUnit: BaseUnitCode.nullable(),
+      at: IsoDateTime,
     })
     .optional(),
 })

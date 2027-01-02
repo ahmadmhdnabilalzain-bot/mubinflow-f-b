@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { coalesce } from './coalesce.ts'
 
 /** Reads that finish when the test says so. */
@@ -45,4 +45,22 @@ it('goes on after a read that failed', async () => {
   await expect(read()).rejects.toThrow('no line')
   await read()
   expect(calls).toBe(2)
+})
+
+it('leaves a pause between two reads while changes keep coming, and none after a quiet spell', async () => {
+  vi.useFakeTimers()
+  const at: number[] = []
+  const from = Date.now()
+  const read = coalesce(async () => {
+    at.push(Date.now() - from)
+  }, 1_000)
+  read()
+  await vi.advanceTimersByTimeAsync(100)
+  read()
+  read()
+  await vi.advanceTimersByTimeAsync(5_000)
+  read()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(at).toEqual([0, 1_000, 5_100])
+  vi.useRealTimers()
 })

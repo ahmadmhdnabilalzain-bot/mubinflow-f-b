@@ -14,6 +14,9 @@ interface Payment {
   refunded: number
 }
 
+/** Geidea's SDK: above zero, at most two decimals. */
+const AMOUNT = /^\d+(\.\d{1,2})?$/
+
 const standin: Standin = {
   values,
   open() {
@@ -24,6 +27,9 @@ const standin: Standin = {
     })
     const yes = (more: Record<string, unknown>): StandinAnswer => ({
       body: { responseCode: '000', detailedResponseCode: '000', ...more },
+    })
+    const refundRefused = (detailedResponseCode: string): StandinAnswer => ({
+      body: { responseCode: '800', detailedResponseCode, responseMessage: 'Refused' },
     })
     const detailOf = (p: Payment) => {
       if (p.refunded === 0) return p.detail
@@ -53,16 +59,27 @@ const standin: Standin = {
       const request = JSON.parse(body) as Record<string, string>
       if (path === '/payment-intent/api/v2/direct/session') {
         const { amount = '', currency = '', merchantReferenceId = '', timestamp = '' } = request
+        // Geidea's SDK and documents: these are required, and callbackUrl is https. assumed: the refusal codes.
+        if (!merchantReferenceId || !timestamp) return no('000')
+        if (request.callbackUrl && !request.callbackUrl.startsWith('https://')) return no('000')
+        // Geidea's plugin signs the amount with two decimals.
+        const signedAmount = AMOUNT.test(amount) ? Number(amount).toFixed(2) : amount
         const expected = geideaSignature(
           values.apiPassword,
           values.publicKey,
-          amount,
+          signedAmount,
           currency,
           merchantReferenceId,
           timestamp,
         )
+        // assumed: the codes of a refused session.
         if (request.signature !== expected) return no('023')
-        if (!/^\d+\.\d\d$/.test(amount) || currency !== 'AED') return no('018')
+        if (!AMOUNT.test(amount) || Number(amount) <= 0) return no('018')
+        // assumed: dirhams only for this UAE account.
+        if (currency !== 'AED') return no('018')
+        // A reference that was paid keeps its order. assumed: the company does not refuse the second session.
+        if (payments.get(merchantReferenceId)?.detail === 'Paid')
+          return yes({ session: { id: 'session-again' } })
         payments.set(merchantReferenceId, {
           reference: merchantReferenceId,
           orderId: `order-${payments.size + 1}`,
@@ -75,10 +92,14 @@ const standin: Standin = {
       const payment = [...payments.values()].find((p) => p.orderId === request.orderId)
       if (!payment) return no('001', 404)
       if (path === '/pgw/api/v1/direct/refund') {
+        // assumed: a refund amount is written like a session's.
+        if (!AMOUNT.test(String(request.refundAmount)) || Number(request.refundAmount) <= 0) return no('018')
         const fils = Math.round(Number(request.refundAmount) * 100)
-        if (payment.detail !== 'Paid' || payment.refunded + fils > Math.round(payment.amount * 100)) {
-          return no('007')
-        }
+        const total = Math.round(payment.amount * 100)
+        if (payment.detail !== 'Paid') return no('000')
+        // Geidea's response codes: 800.004 already refunded, 800.007 more than the remaining amount.
+        if (payment.refunded >= total) return refundRefused('004')
+        if (payment.refunded + fils > total) return refundRefused('007')
         payment.refunded += fils
         return yes({ order: shown(payment) })
       }

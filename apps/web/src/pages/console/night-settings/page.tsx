@@ -55,7 +55,13 @@ function Form({ view }: { view: NightSettingsView }) {
     ...priced.map((i) => ({ value: i.id, label: localName(i) })),
   ]
   const number = (
-    key: 'tokenLimit' | 'shishaSeats' | 'coalEveryMinutes' | 'sessionMinutes' | 'bottleDays',
+    key:
+      | 'tokenLimit'
+      | 'shishaSeats'
+      | 'coalEveryMinutes'
+      | 'sessionMinutes'
+      | 'bottleDays'
+      | 'licensedInside',
     label: string,
   ) => (
     <TextField
@@ -118,6 +124,16 @@ function Form({ view }: { view: NightSettingsView }) {
             ]}
           />
           <SelectField
+            label={t('settings.credit_alcohol')}
+            hint={t('settings.credit_alcohol_hint')}
+            value={settings.creditForAlcohol}
+            onChange={(e) => set({ creditForAlcohol: e.target.value as NightSettings['creditForAlcohol'] })}
+            options={(['unasked', 'allow', 'block'] as const).map((v) => ({
+              value: v,
+              label: t(`settings.credit_alcohol.${v}`),
+            }))}
+          />
+          <SelectField
             label={t('settings.hold')}
             value={settings.holdProvider}
             onChange={(e) => set({ holdProvider: e.target.value as NightSettings['holdProvider'] })}
@@ -161,6 +177,12 @@ function Form({ view }: { view: NightSettingsView }) {
             onChange={(v) => set({ tokenMaxFils: v ?? 0 })}
           />
           <p className="text-sm text-ink-soft">{t('comp.not_towards_minimum')}</p>
+        </div>
+      </Card>
+      <Card title={t('settings.licence')}>
+        <div className="grid gap-1">
+          {number('licensedInside', t('settings.licensed_inside'))}
+          <p className="text-sm text-ink-soft">{t('settings.licensed_hint')}</p>
         </div>
       </Card>
       <Card title={t('settings.shisha')}>
