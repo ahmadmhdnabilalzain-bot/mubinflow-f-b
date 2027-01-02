@@ -3,6 +3,7 @@ import {
   type ItemDetail,
   ItemInput,
   type ItemType,
+  type LibraryPrefill,
   type OptionGroup,
   stockApi,
 } from '@mubinflow/contracts'
@@ -16,6 +17,7 @@ import { GroupDialog } from '@/features/catalog/group-dialog'
 import { COMMON_TAGS, useMenuOptions, useTagLabel } from '@/features/catalog/options'
 import { PhonePreview } from '@/features/catalog/phone-preview'
 import { PictureField } from '@/features/catalog/picture-field'
+import { LibraryPicker } from '@/features/library/picker'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
@@ -272,10 +274,36 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
   const form = useFormContext<Values>()
   const { errors } = form.formState
   const soldBy = useWatch({ control: form.control, name: 'soldBy' })
+  const brandId = useWatch({ control: form.control, name: 'brandId' })
+  const [library, setLibrary] = useState(false)
+  // The price stays the venue's own. The allergens have to be confirmed again.
+  const fill = (dish: LibraryPrefill) => {
+    const options = { shouldDirty: true }
+    form.setValue('name', dish.name, options)
+    form.setValue('nameAr', dish.nameAr, options)
+    form.setValue('description', dish.description, options)
+    form.setValue('descriptionAr', dish.descriptionAr, options)
+    form.setValue('type', dish.type, options)
+    form.setValue('prepArea', dish.prepArea, options)
+    form.setValue('prepMinutes', dish.prepMinutes, options)
+    form.setValue('calories', dish.calories, options)
+    form.setValue('allergens', dish.allergens, options)
+    form.setValue('diets', dish.diets, options)
+    form.setValue('tags', dish.tags, options)
+    form.setValue('containsPork', dish.containsPork, options)
+    form.setValue('containsAlcohol', dish.containsAlcohol, options)
+    form.setValue('allergensConfirmed', false, options)
+    form.setValue(
+      'picture',
+      { fileId: dish.fileId, origin: dish.pictureOrigin, credit: dish.pictureCredit },
+      options,
+    )
+  }
   const priceLocked = !can('catalog.manage_prices')
   return (
     <Card>
       <div className="grid gap-4">
+        {library && <LibraryPicker brandId={brandId} onClose={() => setLibrary(false)} onPicked={fill} />}
         <Controller
           control={form.control}
           name="picture"
@@ -283,6 +311,7 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
             <PictureField
               value={field.value}
               onChange={field.onChange}
+              {...(can('catalog.manage_menu') ? { onLibrary: () => setLibrary(true) } : {})}
               error={errors.picture?.credit?.message}
             />
           )}
