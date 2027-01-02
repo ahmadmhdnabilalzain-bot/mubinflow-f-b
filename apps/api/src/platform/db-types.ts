@@ -5757,6 +5757,7 @@ export interface SegmentsRoomPosting {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allowanceDay: string | null
 }
 
 export interface SegmentsSpot {
