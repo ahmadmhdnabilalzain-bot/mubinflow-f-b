@@ -471,6 +471,27 @@ describe('counting, waste, preparation and transfers', () => {
     ])
   })
 
+  it('moves stock between the store rooms of a branch without changing what there is', async () => {
+    const { owner } = w.company
+    const [store] = await owner.call(api.places)
+    const cold = await owner.call(api.savePlace, {
+      params: { id: crypto.randomUUID() },
+      body: { name: 'Cold room' },
+    })
+    const move = (qty: number) =>
+      owner.call(api.movePlace, {
+        body: { ingredientId: w.beef, fromPlaceId: store?.id ?? '', toPlaceId: cold.id, qty },
+      })
+    await expect(move(11_000_000)).rejects.toMatchObject({ code: 'not_enough_there' })
+    await move(4_000_000)
+    const detail = await owner.call(api.detail, { params: { id: w.beef } })
+    expect(detail.ingredient.onHandQty).toBe(10_000_000)
+    expect(Object.fromEntries(detail.places.map((p) => [p.placeId, p.qty]))).toEqual({
+      [store?.id ?? '']: 6_000_000,
+      [cold.id]: 4_000_000,
+    })
+  })
+
   it('tells the allergens of a dish from its recipe, also what is inside prepared items', async () => {
     const flour = await ingredient(w.company, {
       name: 'Flour',

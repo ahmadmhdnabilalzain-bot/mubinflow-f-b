@@ -23,6 +23,7 @@ import {
   PageHeader,
   PrintButton,
   QueryView,
+  SelectField,
   Stat,
   Table,
   Tabs,
@@ -292,6 +293,7 @@ function IngredientPanel({ id, onClose }: { id: string; onClose: () => void }) {
               )}
               {d.ingredient.toFix && <p className="text-warn">{t('detail.to_fix')}</p>}
               <LevelForm key={d.ingredient.reorderQty ?? 'none'} detail={d} />
+              <MoveForm key={d.places.map((p) => p.qty).join()} detail={d} />
               {d.places.length > 0 && (
                 <Card title={t('detail.where')}>
                   <ul className="grid gap-1">
@@ -640,5 +642,66 @@ function NeedsDecision() {
       <span className="font-medium text-warn">{t('decide.banner', { count })}</span>
       <span className="text-brand underline">{t('decide.look')}</span>
     </Link>
+  )
+}
+
+/** Shown once there is something in one store room and another to take it to. */
+function MoveForm({ detail }: { detail: import('@mubinflow/contracts').IngredientDetail }) {
+  const t = useT('stock')
+  const name = useLocalName()
+  const units = useUnits()
+  const toast = useToast()
+  const errorText = useErrorText('stock')
+  const { can } = useSession()
+  const places = useApi(stockApi.places)
+  const item = detail.ingredient
+  const holding = detail.places.filter((p) => p.qty > 0)
+  const [from, setFrom] = useState(holding[0]?.placeId ?? '')
+  const [to, setTo] = useState('')
+  const [qty, setQty] = useState<number | null>(null)
+  const move = useAction(stockApi.movePlace, {
+    refreshes: [stockApi.list, stockApi.detail],
+    onDone: () => {
+      setQty(null)
+      toast('done', t('common:saved'))
+    },
+  })
+  if (!can('stock.count') || holding.length === 0 || (places.data?.length ?? 0) < 2) return null
+  const options = (places.data ?? []).map((p) => ({ value: p.id, label: name(p) }))
+  return (
+    <div className="grid gap-3 rounded-card border border-line p-4">
+      <h3 className="font-semibold">{t('move.title')}</h3>
+      <div className="grid grid-cols-2 gap-3">
+        <SelectField
+          label={t('move.from')}
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          options={options.filter((o) => holding.some((h) => h.placeId === o.value))}
+        />
+        <SelectField
+          label={t('move.to')}
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          placeholder={t('recipe.choose')}
+          options={options.filter((o) => o.value !== from)}
+        />
+      </div>
+      <QtyField label={t('move.qty')} value={qty} units={units(item)} onChange={setQty} />
+      {move.error && (
+        <p role="alert" className="text-danger">
+          {errorText(move.error)}
+        </p>
+      )}
+      <Button
+        className="justify-self-start"
+        disabled={!from || !to || !qty}
+        busy={move.isPending}
+        onClick={() =>
+          move.mutate({ body: { ingredientId: item.id, fromPlaceId: from, toPlaceId: to, qty: qty ?? 0 } })
+        }
+      >
+        {t('move.save')}
+      </Button>
+    </div>
   )
 }

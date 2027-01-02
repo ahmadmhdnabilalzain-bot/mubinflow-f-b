@@ -418,6 +418,8 @@ export const BillDetail = SupplierBill.extend({
       /** Billed minus received. Null when there is no delivery to compare with. */
       qtyDifference: z.int().nullable(),
       priceDifferenceFils: z.int().nullable(),
+      /** Billed more (positive) or less than the price on the purchase order. */
+      orderDifferenceFils: z.int().nullable(),
     }),
   ),
   credits: z.array(
@@ -555,7 +557,8 @@ export const purchasingApi = {
     access: 'purchasing.order',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ action: z.enum(['approve', 'sent', 'cancel']) }),
+    /** close: nothing more is coming of an order that arrived only in part. */
+    body: z.object({ action: z.enum(['approve', 'sent', 'cancel', 'close']) }),
     response: PurchaseOrder,
   }),
   sendOrder: endpoint({

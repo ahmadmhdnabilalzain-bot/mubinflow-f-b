@@ -181,6 +181,13 @@ function OneBill({ id, onClose }: { id: string; onClose: () => void }) {
                         })}
                       </p>
                     )}
+                    {!!l.orderDifferenceFils && (
+                      <p className="text-sm text-warn">
+                        {t(l.orderDifferenceFils > 0 ? 'bills.above_order' : 'bills.below_order', {
+                          amount: format.money(Math.abs(l.orderDifferenceFils)),
+                        })}
+                      </p>
+                    )}
                   </li>
                 )
               })}

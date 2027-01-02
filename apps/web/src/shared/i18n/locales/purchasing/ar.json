@@ -282,5 +282,11 @@
   "errors.draft_used": "حُفظت هذه الفاتورة من قبل.",
   "errors.test_reader_off": "القراءة التجريبية غير متاحة في النظام الفعلي.",
   "audit.bill_read": "طلب قراءة فاتورة",
-  "audit.reader_saved": "غيّر طريقة قراءة الفواتير"
+  "audit.reader_saved": "غيّر طريقة قراءة الفواتير",
+  "orders.close": "لن يصل الباقي",
+  "bills.above_order": "أكثر من الطلب بـ {amount}",
+  "bills.below_order": "أقل من الطلب بـ {amount}",
+  "receive.see_photo": "الصورة",
+  "errors.already_expired": "{name} منتهي الصلاحية. ارفضه أو اكتب في الملاحظة سبب قبوله.",
+  "audit.order_close": "أغلق طلباً وصل جزء منه"
 }

@@ -3262,7 +3262,7 @@ export interface StockMovement {
   placeId: string
   ingredientId: string
   batchId: string | null
-  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out' | 'join'
+  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out' | 'join' | 'move'
   qty: number
   valueMicro: Generated<number>
   sourceId: string

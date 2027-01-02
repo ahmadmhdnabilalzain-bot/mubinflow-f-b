@@ -413,5 +413,15 @@
   "decide.look": "عرض",
   "notice.decide": "{nameAr} بانتظار قرارك",
   "audit.ingredient_decided": "اختار بين تغييرين على مكون",
-  "audit.ingredients_joined": "دمج مكونين"
+  "audit.ingredients_joined": "دمج مكونين",
+  "log.see_photo": "عرض الصورة",
+  "movement.move": "نُقل بين المخازن",
+  "move.title": "النقل إلى مخزن آخر",
+  "move.from": "من",
+  "move.to": "إلى",
+  "move.qty": "الكمية المنقولة",
+  "move.save": "نقل",
+  "errors.same_place": "اختر مخزناً آخر.",
+  "errors.not_enough_there": "لا توجد هذه الكمية في هذا المخزن.",
+  "audit.moved": "نقل مخزوناً بين المخازن"
 }

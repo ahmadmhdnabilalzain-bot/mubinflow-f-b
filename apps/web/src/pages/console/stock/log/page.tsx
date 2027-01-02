@@ -2,7 +2,7 @@ import { type LogEntry, stockApi, WASTE_REASONS } from '@mubinflow/contracts'
 import { CookingPot, Trash2, UtensilsCrossed } from 'lucide-react'
 import { useState } from 'react'
 import { QtyField, useUnits } from '@/features/stock/units'
-import { uploadFile, useAction, useApi } from '@/shared/api'
+import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -86,6 +86,16 @@ export default function LogPage() {
                         {t(`log.is.${e.kind}`)}
                         {e.reason ? `${t('list.comma')}${t(`reason.${e.reason}`)}` : ''}
                       </span>
+                      {e.photoFileId && (
+                        <a
+                          className="text-sm font-medium text-brand underline"
+                          href={fileUrl(e.photoFileId)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t('log.see_photo')}
+                        </a>
+                      )}
                     </span>
                   ),
                 },

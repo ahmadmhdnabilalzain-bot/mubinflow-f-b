@@ -140,6 +140,7 @@ export const MovementKind = z.enum([
   'transfer_in',
   'transfer_out',
   'join',
+  'move',
 ])
 export type MovementKind = z.infer<typeof MovementKind>
 
@@ -799,6 +800,16 @@ export const stockApi = {
     access: 'stock.manage',
     only: 'cloud',
     body: z.object({ keepId: Id, otherId: Id }),
+    response: Ok,
+  }),
+
+  movePlace: endpoint({
+    method: 'POST',
+    path: '/stock/move',
+    summary: 'Move stock from one store room to another',
+    access: 'stock.count',
+    scope: 'branch',
+    body: z.object({ ingredientId: Id, fromPlaceId: Id, toPlaceId: Id, qty: Qty.min(1) }),
     response: Ok,
   }),
 

@@ -167,7 +167,7 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
 export async function moveOrder(
   ctx: Ctx,
   id: string,
-  action: 'approve' | 'sent' | 'cancel',
+  action: 'approve' | 'sent' | 'cancel' | 'close',
 ): Promise<PurchaseOrder> {
   const row = await ctx.tx
     .selectFrom('purchasing.order')
@@ -181,6 +181,7 @@ export async function moveOrder(
     approve: ['awaiting_approval'],
     sent: ['approved', 'sent'],
     cancel: ['awaiting_approval', 'approved', 'sent'],
+    close: ['partly_received'],
   }[action]
   if (!allowed.includes(row.status)) throw conflict('order_state', 'The order has already moved on')
   if (action === 'approve') ctx.require('purchasing.approve_order')
@@ -189,7 +190,7 @@ export async function moveOrder(
     .set(
       action === 'approve'
         ? { status: 'approved', approvedBy: ctx.actor.id }
-        : { status: action === 'sent' ? 'sent' : 'cancelled' },
+        : { status: action === 'sent' ? 'sent' : action === 'close' ? 'received' : 'cancelled' },
     )
     .where('id', '=', id)
     .execute()
@@ -217,10 +218,11 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
   const have = (s: (typeof stock)[number]) => s.onHandQty - s.blockedQty
   const short = stock.filter((s) => have(s) + (onOrder.get(s.id) ?? 0) < (s.reorderQty ?? 0))
   if (short.length === 0) return []
-  const prices = await ctx.tx
+  // Each supplier's newest price of each ingredient; of those, the cheapest for the same quantity.
+  const newest = await ctx.tx
     .selectFrom('purchasing.price as p')
     .innerJoin('purchasing.supplier as s', 's.id', 'p.supplierId')
-    .distinctOn('p.ingredientId')
+    .distinctOn(['p.ingredientId', 'p.supplierId'])
     .select(['p.ingredientId', 'p.supplierId', 'p.packName', 'p.packQty', 'p.priceFils'])
     .where('s.status', '=', 'active')
     .where(
@@ -229,9 +231,11 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
       short.map((s) => s.id),
     )
     .orderBy('p.ingredientId')
+    .orderBy('p.supplierId')
     .orderBy('p.recordedAt', 'desc')
     .execute()
-  const priceOf = new Map(prices.map((p) => [p.ingredientId, p]))
+  const perUnit = (p: (typeof newest)[number]) => p.priceFils / p.packQty
+  const priceOf = new Map(newest.toSorted((a, b) => perUnit(b) - perUnit(a)).map((p) => [p.ingredientId, p]))
   const use = await recentUse(ctx)
   const suppliers = new Map((await listSuppliers(ctx)).map((s) => [s.id, s]))
   const groups = Map.groupBy(short, (s) => priceOf.get(s.id)?.supplierId ?? '')

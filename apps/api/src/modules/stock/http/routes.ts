@@ -51,6 +51,7 @@ export function stockRoutes(implement: Implement): void {
   implement(api.decideRecipe, (ctx, { body }) => decisions.decideRecipe(ctx, body))
   implement(api.decideIngredient, (ctx, { body }) => decisions.decideIngredient(ctx, body))
   implement(api.joinIngredients, (ctx, { body }) => decisions.join(ctx, body))
+  implement(api.movePlace, (ctx, { body }) => usage.movePlace(ctx, body))
   implement(api.variance, (ctx, { query }) => variance(ctx, query))
   implement(api.menuEngineering, (ctx, { query }) => menuEngineering(ctx, query))
 }

@@ -4,7 +4,9 @@
 
 ## How it works
 
-- Suggestions: what is under its reorder level, minus what is already ordered, rounded up to whole packs of the supplier who was cheapest.
+- Suggestions: what is under its reorder level, minus what is already ordered, rounded up to whole packs of the supplier who is cheapest per unit at their newest price.
+- An order that arrived in part can be closed ("Nothing more is coming"); the rest is then suggested again.
+- Goods past their date need a written reason to be accepted. A bill shows what it asks above or below the order's price.
 - An order above the approval amount waits for someone with the approval right.
 - Receiving checks temperature and expiry, and can refuse packs. Stock takes the goods in from `purchasing.goods_received`.
 - The scan of a bill opens only for people who may see purchasing. Delivery photos are open to colleagues, because the venue needs them offline.

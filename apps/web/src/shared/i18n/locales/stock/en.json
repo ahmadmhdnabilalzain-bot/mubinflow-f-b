@@ -409,5 +409,15 @@
   "decide.look": "Look",
   "notice.decide": "{name} needs your decision",
   "audit.ingredient_decided": "Decided between two changes to an ingredient",
-  "audit.ingredients_joined": "Joined two ingredients"
+  "audit.ingredients_joined": "Joined two ingredients",
+  "log.see_photo": "See the photo",
+  "movement.move": "Moved between store rooms",
+  "move.title": "Move to another store room",
+  "move.from": "From",
+  "move.to": "To",
+  "move.qty": "How much to move",
+  "move.save": "Move",
+  "errors.same_place": "Choose another store room.",
+  "errors.not_enough_there": "There is not that much in this store room.",
+  "audit.moved": "Moved stock between store rooms"
 }

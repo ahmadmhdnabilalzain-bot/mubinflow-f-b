@@ -252,7 +252,10 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
   const lines = await ctx.tx
     .selectFrom('purchasing.billLine as l')
     .leftJoin('purchasing.receiptLine as r', 'r.id', 'l.receiptLineId')
+    .leftJoin('purchasing.orderLine as o', 'o.id', 'r.orderLineId')
     .select([
+      'o.priceFils as orderPriceFils',
+      'o.packQty as orderPackQty',
       'l.id',
       'l.account',
       'l.description',
@@ -278,12 +281,22 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
   return {
     ...bill,
     note: row.note,
-    lines: lines.map(({ packQty, packs, valueFils, ...l }) => {
+    lines: lines.map(({ packQty, packs, valueFils, orderPriceFils, orderPackQty, ...l }) => {
       const difference =
         packQty !== null && packs !== null && valueFils !== null && l.qty !== null
           ? compare({ qty: l.qty, netFils: l.netFils }, { qty: qtyOf(packQty, packs), valueFils })
           : { qtyDifference: null, priceDifferenceFils: null }
-      return { ...l, account: l.account as BillDetail['lines'][number]['account'], ...difference }
+      // Asked against what the order said, which a changed delivery price would otherwise hide.
+      const orderDifferenceFils =
+        orderPriceFils !== null && orderPackQty !== null && l.qty !== null
+          ? l.netFils - Math.round((orderPriceFils * l.qty) / orderPackQty)
+          : null
+      return {
+        ...l,
+        account: l.account as BillDetail['lines'][number]['account'],
+        ...difference,
+        orderDifferenceFils,
+      }
     }),
     credits,
   }

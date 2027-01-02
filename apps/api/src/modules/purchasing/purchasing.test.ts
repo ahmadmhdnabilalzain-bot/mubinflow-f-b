@@ -85,6 +85,51 @@ describe('ordering', () => {
 })
 
 describe('receiving', () => {
+  it('lets a short order be closed, so that the rest is suggested again', async () => {
+    await company.owner.call(stockApi.saveLevel, {
+      params: { id: chicken },
+      body: { reorderQty: 30_000_000 },
+    })
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        lines: [received({ orderLineId: order.lines[0]?.id, packs: 1_000 })],
+      },
+    })
+    await t.drainEvents()
+    // 10 kg came and 10 kg more are expected: the order is still on the way.
+    const packs = async () => (await company.owner.call(api.suggestions))[0]?.lines[0]?.packs ?? 0
+    const whileOpen = await packs()
+    await company.owner.call(api.moveOrder, { params: { id: order.id }, body: { action: 'close' } })
+    expect(await packs()).toBeGreaterThan(whileOpen)
+  })
+
+  it('asks why goods past their date were taken', async () => {
+    const body = { supplierId: supplier, lines: [received({ expiresOn: '2026-12-31' })] }
+    await expect(company.owner.call(api.receive, { body })).rejects.toMatchObject({ code: 'already_expired' })
+    await company.owner.call(api.receive, { body: { ...body, note: 'Agreed, for use today' } })
+  })
+
+  it('suggests the cheapest supplier, not the one who quoted last', async () => {
+    await company.owner.call(stockApi.saveLevel, { params: { id: chicken }, body: { reorderQty: 5_000_000 } })
+    const dear = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, { params: { id: dear }, body: { name: 'Dear Foods' } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    t.clock.advance({ minutes: 1 })
+    await company.owner.call(api.savePrice, {
+      params: { id: dear },
+      body: { ingredientId: chicken, packName: 'Bag 5 kg', packQty: 5_000_000, priceFils: 12_000 },
+    })
+    expect((await company.owner.call(api.suggestions))[0]?.supplier?.name).toBe('Emirates Poultry')
+  })
+
   it('insists on a temperature, and on a reason for warm or refused goods', async () => {
     const receive = (lines: object[], extra: object = {}) =>
       company.owner.call(api.receive, { body: { supplierId: supplier, lines, ...extra } as never })

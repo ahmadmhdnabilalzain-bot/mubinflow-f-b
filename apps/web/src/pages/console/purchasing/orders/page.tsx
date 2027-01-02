@@ -200,7 +200,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
   const message = useOrderMessage()
   const move = useAction(purchasingApi.moveOrder, { refreshes })
   const suppliers = useApi(purchasingApi.suppliers)
-  const act = (action: 'approve' | 'sent' | 'cancel') =>
+  const act = (action: 'approve' | 'sent' | 'cancel' | 'close') =>
     move.mutate({ params: { id: order.id }, body: { action } })
   const open = ['awaiting_approval', 'approved', 'sent'].includes(order.status)
   const copy = async () => {
@@ -267,6 +267,11 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
               </Button>
             )}
           </>
+        )}
+        {order.status === 'partly_received' && can('purchasing.order') && (
+          <Button variant="secondary" onClick={() => act('close')}>
+            {t('orders.close')}
+          </Button>
         )}
         {open && can('purchasing.order') && (
           <Button variant="quiet" onClick={() => act('cancel')}>

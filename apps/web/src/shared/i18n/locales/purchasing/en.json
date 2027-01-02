@@ -282,5 +282,11 @@
   "errors.draft_used": "This bill was already saved.",
   "errors.test_reader_off": "The practice reader is not available on a live system.",
   "audit.bill_read": "Had a bill read",
-  "audit.reader_saved": "Changed how bills are read"
+  "audit.reader_saved": "Changed how bills are read",
+  "orders.close": "Nothing more is coming",
+  "bills.above_order": "{amount} more than the order",
+  "bills.below_order": "{amount} less than the order",
+  "receive.see_photo": "Photo",
+  "errors.already_expired": "{name} is past its date. Refuse it, or write in the note why you accept it.",
+  "audit.order_close": "Closed an order that arrived in part"
 }
