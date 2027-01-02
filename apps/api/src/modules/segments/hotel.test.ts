@@ -151,6 +151,34 @@ describe('charging to a room', () => {
   })
 })
 
+describe('giving back what a package paid', () => {
+  it('lowers what the hotel is billed and sends nothing to the room', async () => {
+    const bill = await order()
+    const used = await hotel.owner.call(hotelApi.chargePackage, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), room: '110' },
+    })
+    const rest = used.openFils
+    if (rest > 0) {
+      await hotel.owner.call(paymentsApi.openShift, { body: { drawer: 'Bar', floatFils: 100_000 } })
+      await hotel.owner.call(paymentsApi.pay, {
+        params: { id: bill.checkId },
+        body: { paymentId: id(), method: 'cash', amountFils: rest, tenderedFils: rest },
+      })
+    }
+    const paid = await hotel.owner.call(orderingApi.order, { params: { id: bill.order.id } })
+    await hotel.owner.call(paymentsApi.refund, {
+      params: { id: paid.checks[0]?.invoiceId as string },
+      body: { refundId: id(), reason: 'Not served' },
+    })
+    await t.drainEvents()
+    const rows = (await postings()).filter((p) => p.room === '110')
+    const back = rows.find((p) => p.kind === 'reversal')
+    expect(back).toMatchObject({ packageBilled: true, state: 'by_hand', reference: null })
+    expect(back?.amountFils).toBe(used.usedFils)
+  })
+})
+
 describe('sunbeds and day passes', () => {
   it('sells a sunbed once, opens a bill and marks it paid', async () => {
     const spotId = id()
