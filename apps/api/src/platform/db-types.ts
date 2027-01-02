@@ -4672,6 +4672,7 @@ export interface PlatformAiJob {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  usedAt: string | null
 }
 
 export interface PlatformAiKey {

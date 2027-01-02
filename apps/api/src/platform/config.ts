@@ -65,6 +65,8 @@ const Env = z.object({
   MF_AI_PRICES: z.string().optional(),
   /** The most one company may spend in a month on the seller's keys. */
   MF_AI_SELLER_LIMIT_FILS: z.coerce.number().int().min(0).optional(),
+  /** For browser tests and demos: answers are made up here and nothing is sent. Ignored in production. */
+  MF_AI_PRACTICE: z.enum(['0', '1']).default('0'),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -96,6 +98,7 @@ export interface Config {
     models: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
     prices: Record<string, { input: number; output: number; image?: number | undefined }>
     sellerLimitFils: number | null
+    practice: boolean
   }
   licencePublicKey: string | null
 }
@@ -160,6 +163,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
       models: AiModels.parse(JSON.parse(env.MF_AI_MODELS ?? '{}')),
       prices: AiPrices.parse(JSON.parse(env.MF_AI_PRICES ?? '{}')),
       sellerLimitFils: env.MF_AI_SELLER_LIMIT_FILS ?? null,
+      practice: env.MF_AI_PRACTICE === '1' && env.NODE_ENV !== 'production',
     },
     licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,
   }

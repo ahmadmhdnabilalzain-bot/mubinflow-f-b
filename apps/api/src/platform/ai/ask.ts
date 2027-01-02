@@ -30,7 +30,10 @@ export async function askModel(
   const record = (usage: Parameters<typeof recordUse>[3]) =>
     runAs(services, as, (ctx) => recordUse(ctx, grant as AiGrant, purpose, usage))
   try {
-    const answer = await providers[grant.provider as TextProvider](request, grant, fetcher)
+    const answer =
+      services.config.ai.practice && request.practice
+        ? { json: request.practice(), usage: { inputTokens: 0, outputTokens: 0 } }
+        : await providers[grant.provider as TextProvider](request, grant, fetcher)
     await record(answer.usage)
     return answer.json
   } catch (error) {
@@ -76,9 +79,21 @@ export async function queueAiJob(ctx: Ctx, kind: string, input: unknown): Promis
 export async function aiJobState(ctx: Ctx, id: string) {
   return ctx.tx
     .selectFrom('platform.aiJob')
-    .select(['id', 'kind', 'status', 'problem', 'result', 'input', 'createdAt'])
+    .select(['id', 'kind', 'status', 'problem', 'result', 'input', 'createdAt', 'usedAt'])
     .where('id', '=', id)
     .executeTakeFirst()
+}
+
+/** Marks the result as taken in. False when somebody has done that already. */
+export async function useAiJob(ctx: Ctx, id: string): Promise<boolean> {
+  const done = await ctx.tx
+    .updateTable('platform.aiJob')
+    .set({ usedAt: ctx.now.toISOString() })
+    .where('id', '=', id)
+    .where('usedAt', 'is', null)
+    .where('status', '=', 'done')
+    .executeTakeFirst()
+  return done.numUpdatedRows > 0n
 }
 
 const STALE_MS = 10 * 60_000

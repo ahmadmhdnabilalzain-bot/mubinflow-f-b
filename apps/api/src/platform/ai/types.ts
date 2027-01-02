@@ -18,6 +18,8 @@ export interface AiRequest {
   /** The answer is held to this JSON schema. Every property required, no others allowed. */
   schema: Record<string, unknown>
   maxOutputTokens?: number
+  /** A made-up answer for browser tests and demos, used instead of a call where practice is switched on. */
+  practice?: () => unknown
 }
 
 export interface AiUsage {

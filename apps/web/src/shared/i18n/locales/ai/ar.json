@@ -32,5 +32,15 @@
   "errors.ai_no_key": "لا يوجد مفتاح لهذا المزوّد",
   "errors.ai_no_model": "لم يُختر نموذج لهذا المزوّد",
   "errors.ai_no_price": "سعر هذا النموذج غير محدد، فلا يمكن احتساب تكلفته",
-  "errors.ai_limit_reached": "بلغت حد هذا الشهر"
+  "errors.ai_limit_reached": "بلغت حد هذا الشهر",
+  "purpose.picture_make": "صور مُنشأة",
+  "errors.file_type": "لا يستطيع النموذج قراءة هذا النوع من الملفات",
+  "errors.unreachable": "تعذّر الوصول إلى مزوّد الخدمة. حاول مجدداً",
+  "errors.wrong_key": "لم يقبل مزوّد الخدمة المفتاح",
+  "errors.provider_busy": "مزوّد الخدمة مشغول. حاول بعد بضع دقائق",
+  "errors.no_answer": "تعذّر استخدام الرد. حاول مجدداً",
+  "errors.refused": "امتنع النموذج عن قراءة هذا",
+  "errors.too_long": "المحتوى كثير دفعة واحدة. أرسله على أجزاء",
+  "errors.nothing_read": "لم يُعثر على أطباق. جرّب صورة أوضح",
+  "errors.failed": "لم ينجح الأمر. حاول مجدداً"
 }
