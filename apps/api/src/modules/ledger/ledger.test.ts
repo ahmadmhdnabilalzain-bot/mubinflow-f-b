@@ -437,7 +437,7 @@ describe('money, bank and what is coming', () => {
     // It is matched to the statement, so cancelling it has to be meant.
     await expect(
       company.owner.call(ledgerApi.cancelExpense, { params: { id: expense.id } }),
-    ).rejects.toMatchObject({ code: 'expense_matched' })
+    ).rejects.toMatchObject({ code: 'entry_matched' })
     await company.owner.call(ledgerApi.cancelExpense, {
       params: { id: expense.id },
       body: { unmatch: true },
