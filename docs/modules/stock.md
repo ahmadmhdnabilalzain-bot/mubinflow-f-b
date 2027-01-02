@@ -69,6 +69,8 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 **Spot weighing** (`/portion-check`, `/stock/portions`). The kitchen weighs an ingredient on a plate and says who cooked; the recipe's figure is read on the server. The report is by cook and by dish over four weeks, and the cost is the average difference times every plate sold: an estimate from a sample, not a measurement. Nothing is weighed by itself, and shifts are not told apart.
 
+**What else can I use** (E66, top of `/stock/substitutes`). Choose what cannot be had: the same thing from other suppliers (for whoever may see purchasing), then other things measured the same way and of the same category, or agreed as a swap, each with the allergens it would add to each dish, what is on the shelf, its price and each dish's cost with it (costs only for `stock.view_cost`). "Use this instead" saves a swap for every recipe if none is agreed (needs `stock.recipes`) and starts it; a cook can start only agreed swaps. A replacement with no allergens marked says so, and to check its label. Nothing is guessed from names.
+
 ## Recipe book
 
 `/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.

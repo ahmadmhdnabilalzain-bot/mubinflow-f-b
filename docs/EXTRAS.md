@@ -136,7 +136,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | idea |
 | E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | idea |
 | E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | done (claude/x-stock): `/stock/price-shock` |
-| E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | idea |
+| E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | done (claude/x-stock): top of `/stock/substitutes` |
 | E67 | Energy by hour: electricity, water and gas bills against sales, and what runs while nobody eats | A cost nobody watches | idea |
 | E68 | Repair or replace: each machine's repairs, days out of use and age, with advice | No money into old machines | idea |
 | E69 | Trays and pots that must come home: who has the harees pot, since when, deposit held | Catering stops losing them | idea |

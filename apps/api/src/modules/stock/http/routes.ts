@@ -1,5 +1,6 @@
 import { stockApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { alternatives } from '../application/alternatives.ts'
 import { costingSettings } from '../application/book.ts'
 import { coldReport, setUnitPlace } from '../application/cold.ts'
 import * as counts from '../application/counts.ts'
@@ -45,6 +46,7 @@ export function stockRoutes(implement: Implement): void {
     recipes.withdrawRecipe(ctx, params.kind, params.id, body.effectiveFrom),
   )
   implement(api.priceShock, (ctx) => priceShock(ctx))
+  implement(api.alternatives, (ctx, { params }) => alternatives(ctx, params.id))
   implement(api.substitutes, (ctx) => substitutes.listSubstitutes(ctx))
   implement(api.saveSubstitute, (ctx, { params, body }) => substitutes.saveSubstitute(ctx, params.id, body))
   implement(api.startSubstitute, (ctx, { params }) => substitutes.startSubstitute(ctx, params.id))

@@ -604,5 +604,21 @@
   "shock.dish": "Dish",
   "shock.cost": "Cost now",
   "shock.current": "Price",
-  "shock.new": "Repair price"
+  "shock.new": "Repair price",
+  "missing.title": "What else can I use?",
+  "missing.what": "What cannot be had?",
+  "missing.dishes_one": "{count} dish uses it",
+  "missing.dishes_other": "{count} dishes use it",
+  "missing.same": "The same from another supplier",
+  "missing.order": "Order it",
+  "missing.instead": "Something else instead",
+  "missing.none": "Nothing else is measured the same way and of the same kind.",
+  "missing.agreed": "Agreed swap",
+  "missing.have": "{qty} here",
+  "missing.have_none": "None here",
+  "missing.dearer": "{percent} dearer",
+  "missing.cheaper": "{percent} cheaper",
+  "missing.unmarked": "No allergens are marked on it. Check its label before using it.",
+  "missing.cost": "{dish}: costs {after} to make instead of {before}",
+  "missing.use": "Use this instead"
 }

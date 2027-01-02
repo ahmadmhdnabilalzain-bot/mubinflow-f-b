@@ -243,7 +243,7 @@
   "menu/translations.first": "Choose which languages your guests can pick.",
   "head-office.body": "Group your branches, change prices from a date, note franchise visits and see every branch’s stock side by side. Changes made here reach the branches you choose.",
   "head-office.first": "Add a group of the branches one manager looks after.",
-  "stock/substitutes.body": "What may be used when something runs out. While a substitute is in use, dishes are costed and taken from stock with it and show its allergens.",
+  "stock/substitutes.body": "What may be used when something runs out or a supplier fails: choose what is missing to see replacements with their allergens and cost.",
   "stock/substitutes.first": "Add the swap you make most often",
   "purchasing/from-suppliers.body": "Price changes, new delivery dates and bills that suppliers sent from their own pages. Nothing changes until you accept it.",
   "purchasing/from-suppliers.first": "Open the oldest one and check it",
