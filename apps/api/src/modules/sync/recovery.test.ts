@@ -128,7 +128,9 @@ describe('restoring the cloud while a venue is live', () => {
       (await invoiceNumbers(cloud, company)).includes(next.number),
     )
     await addMenu('Later')
-    await until('the menu in the venue', async () => (await menus(venue)).includes('Later'))
+    // The cloud's database was swapped under the running server, so its nudge to the venue can get lost. The venue looks
+    // by itself every 15 seconds: waiting exactly that long would leave it to chance.
+    await until('the menu in the venue', async () => (await menus(venue)).includes('Later'), 30_000)
     await servers.settled()
     expect(await everything(cloud, company)).toMatchObject({
       'tax.invoice': (await everything(venue, company))['tax.invoice'],

@@ -34,7 +34,7 @@ import {
   setStatus,
   updateGuest,
 } from '../application/profiles.ts'
-import { guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
+import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
 import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
 import { countAudience, listSegments, narrowTo, saveSegment } from '../application/segments.ts'
@@ -161,6 +161,7 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement.public(guestsApi.joinInfo, (ctx, { params }) => joinInfo(ctx, params.code))
+  implement.public(guestsApi.confirmJoin, (ctx, { params, body }) => confirmJoin(ctx, params.code, body))
   implement.public(guestsApi.join, (ctx, { params, body }) => join(ctx, params.code, body))
   implement.public(guestsApi.guestFeedback, (ctx, { params, body }) => guestFeedback(ctx, params.code, body))
   implement.public(guestsApi.unsubscribe, (ctx, { params }) => unsubscribe(ctx, params.token))

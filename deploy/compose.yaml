@@ -70,6 +70,7 @@ services:
     restart: unless-stopped
     init: true
     command: [bash, /usr/local/bin/nightly]
+    security_opt: [no-new-privileges:true]
     environment:
       PGHOST: db
       PGUSER: mubinflow

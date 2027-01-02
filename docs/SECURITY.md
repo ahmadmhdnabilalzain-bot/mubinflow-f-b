@@ -1,0 +1,126 @@
+# Security
+
+What is worth protecting, who could attack, what stops them, what was found and fixed, and what is still open.
+Reviewed on 2 January 2027 against the code of stage 2. Only this code on the reviewer's own machine was tested.
+Weaknesses still open are described by their effect, without the way to use them.
+
+## What is worth protecting
+
+| What | Why |
+| --- | --- |
+| Money records: invoices, payments, refunds, journal, payroll, bank and gateway accounts | Theft, and a tax authority that must be able to trust them |
+| Guest data: phone, visits, allergies, consent, messages | Privacy law; an allergy is health data |
+| Staff data: passports, visas, pay, bank details, sick notes | The most damaging thing to leak |
+| Accounts and PINs of owners and managers | Whoever holds them holds the rest |
+| Selling itself | A venue that cannot take orders on a Friday night loses the evening |
+| One Company's data from every other Company | The product is shared |
+
+## Who could attack, and what stops them
+
+| Attacker | Has | What stops them |
+| --- | --- | --- |
+| Stranger on the internet | Public pages | Nothing private without a session. Limits per address on every public address. Passwords of 10 characters or more, guessing counted. Random codes in private links |
+| Guest with a table code or the shop | A guest session | Sees only their own visit. Prices come from the menu, never from the request. Only what stands in a section can be ordered. Limits per session, per address, per table and per Branch. A flood of online orders from unproven numbers waits for staff, and stops when too many wait |
+| Waiter or cashier | A PIN on a registered till | Permissions checked on the server for every action. A PIN never gives the office rights (money, pay, people, exports). PIN tries counted before they are answered, with a daily end. Sensitive actions need a manager's PIN and are logged |
+| Manager or accountant | A password | Nobody gives, takes over or edits more rights than they hold. What all Branches share needs the right in all Branches. The activity log cannot be changed, also not by the server's own database account |
+| Former employee | An old password or session | Disabling a person, or changing their password or PIN, ends their sessions at once. A disconnected device ends every session opened on it |
+| Another Company | Their own account | Row-level security in PostgreSQL on every table, forced for the server's account, which is neither superuser nor table owner. A test tries every address with another Company's ids |
+| Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
+| Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
+| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
+
+## How the main guards work
+
+- **Company isolation** is in the database. **Branch isolation** is in the code: `scope: 'branch'` endpoints take the Branch
+  from the request and check the permission in it; records are looked up with that Branch.
+- **`wholeCompany: true`** on an endpoint in `packages/contracts` means it changes or shows what all Branches share.
+- **Secrets at rest:** passwords and PINs are scrypt hashes; session and device tokens are stored as SHA-256; allergies, bank
+  details, two-step secrets and gateway keys are encrypted with the Company's key (AES-256-GCM), which is encrypted with the
+  server's `MF_SECRET_KEY`. Card numbers never reach the system.
+- **Uploads:** pictures are re-encoded (which removes location data). Only JPEG, PNG, WebP, AVIF and GIF are shown by the
+  browser; everything else is sent to be saved, with a sandbox policy. Only menu and company managers publish, only pictures.
+  A record that takes a private file calls `protectFile`, which refuses published files and other people's uploads.
+- **Addresses typed by users** are called only through `callOutside`: https, public addresses only, no redirects.
+- **Spreadsheet files** are written with `csvRow`, so typed text is never run as a formula.
+- **Logs** hold no query strings, private-link keys, cookies or tokens.
+- **Browser:** scripts only from the server itself, no type guessing, no framing by other sites, cookies `HttpOnly` and `SameSite=Lax`.
+
+## When you add something
+
+- A new endpoint is tried by `apps/api/test/security/every-endpoint.test.ts` without being listed. A route without a contract
+  fails that test until it is listed with its guard.
+- An endpoint about what all Branches share gets `wholeCompany: true`.
+- A new table goes through `platform.register_table`. A new secret column ends in `_hash` or `_sealed`.
+- A new table that travels between servers: ask whether a venue may write it. Company-wide `'up'` tables are refused from a venue
+  unless listed in `sync/infrastructure/tables.ts`.
+- A query made while a request already holds its transaction uses `services.side`, never `services.db`.
+
+## Found and fixed
+
+Critical: any Company or all money at risk. High: takes over accounts, money or private data, or stops selling.
+Medium: limited harm or needs an inside position. Low: hardening.
+
+| # | What was wrong | How bad | Test in `apps/api` |
+| --- | --- | --- | --- |
+| 1 | A manager could give themselves or a friend rights they did not hold, take over a colleague's account, or, as manager of one Branch, become manager of all | High | `test/security/accounts` |
+| 2 | Many sign-in or PIN attempts at the same moment hung the whole server, and all slipped under the limit | High | `test/security/accounts` |
+| 3 | Guessing a manager's PIN got a fresh allowance with each new sign-in; PINs had no daily end | High | `test/security/accounts` |
+| 4 | A PIN on a till carried all of that person's office rights | Medium | `test/security/accounts` |
+| 5 | Two-step sign-in could be moved to another phone from an open session | Medium | `test/security/accounts` |
+| 6 | Rights held in one Branch changed menus, prices, loyalty, the ledger, online payment accounts and more for the whole Company | High | `test/security/every-endpoint` |
+| 7 | A file from a venue server could run as a script on the cloud's own site | High | `sync/hostile-server` |
+| 8 | A venue server could remove a protected file, a Branch or a record and send it back changed | High | `sync/hostile-server` |
+| 9 | A venue server could write pay, bank and gateway records, another Branch's rows, or a payment confirmation | High | `sync/hostile-server` |
+| 10 | A disconnected or replaced server kept its open line and could still change shared records | Medium | `sync/hostile-server` |
+| 11 | Writing an id differently escaped limits and let the same table be booked twice | High | `test/security/public` |
+| 12 | One phone number written differently, or book and cancel in turn, sent messages without end | High | `test/security/public` |
+| 13 | Made-up online orders could fill the kitchen | High | `test/security/public` |
+| 14 | Made-up guest sessions escaped the limits; the code of the day could be guessed across tables; choices of set menus could be ordered alone | Low | `test/security/public` |
+| 15 | Any staff member could publish any file, or take a picture or a colleague's file out of use | Medium | `test/security/files` |
+| 16 | Typed text could run as a formula in the accountant's or auditor's spreadsheet | Medium | `packages/core/test/csv` |
+| 17 | Private links, searches and phone numbers were written to the server log | Medium | `test/security/files` |
+| 18 | Inspection papers, delivery notes and proofs were open to any colleague who had the address | Low | covered by rule 15's guard |
+| 19 | Backups were readable by other accounts on the computer | Medium | `deploy/test.sh` |
+| 20 | Money could be booked to or from the owner by somebody with rights in one Branch only; payment webhooks had no limit | Low | |
+
+## Open
+
+Decisions for the owner, and work for other packages.
+
+**Venue servers**
+- Whoever controls the computer of a venue server controls the Company's shared records, which include people and their roles.
+  So it can reach what those accounts reach, also in the cloud. Treat that computer like a safe. A stronger design would make
+  people and roles of office accounts changeable in the cloud only.
+- In a venue the address is plain http: passwords and PINs can be read by others on the same network. Keep tills and guests on
+  separate Wi-Fi until venue servers offer https.
+- The venue server holds the Company key, so it can read what is encrypted with it, including payment gateway keys.
+
+**Accounts**
+- Two-step sign-in is not required of owners and managers, although the architecture says it should be.
+- There is no password reset. An owner who forgets the password needs somebody with database access.
+- A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
+- Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
+  PIN set in the cloud does not lift the day's lock on a venue server.
+- Rights held in one Branch are refused for what all Branches share, but some screens still show the button.
+
+**Guests**
+- The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the
+  consent stays asked.
+- The phone number of an online order is not proven unless the guest enters a code. Orders from unproven numbers are limited,
+  so a determined stranger can make staff look at made-up orders, and with 60 waiting unanswered nobody unproven can order
+  until staff answer. Somebody who knows a regular's number is treated as that regular. A stranger can also block the code
+  of the day for a few hours.
+
+**Data**
+- Incident reports, including illness and a guest's phone number, are not encrypted in the database.
+- Photos on waste entries and task lists are not protected; anybody of the Company with the address can open them.
+- Any signed-in person can read the list of accounts. A manager of one Branch can mark another Branch's feedback as handled,
+  and reads correction requests of shared staff from other Branches. A tip can be booked to any id.
+
+**Outside systems**
+- No payment, messaging or phone integration has been tried against the real service. 3CX proves itself with a fixed secret and
+  Yeastar's messages carry no time, so a captured one could be sent again.
+
+**Dependencies and containers** (checked with `pnpm audit`)
+- One moderate and one low advisory in `glob`, used by `@fastify/static` to list our own built files. No user input reaches it.
+- The backup container runs as root and knows the database owner's password. CI actions are pinned by version tag, not by commit.

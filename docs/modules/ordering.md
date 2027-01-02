@@ -29,6 +29,7 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Paying | All, my dishes, a share or an amount, with a tip, through `payments.startOnlinePayment`. |
 | Known guest | A code sent to a mobile brings allergies and wishes. 3 codes per page and per number and 100 per branch in an hour; the manager is told when the 100th goes. |
 | Shop | Pick-up or delivery, now or later, areas with fee and smallest order, opening hours, pause. No alcohol or shisha. |
+| Made-up online orders | Only orders from numbers nobody vouches for are counted (no code, never served, not paid, not accepted). Past the shop's number an hour (20) new ones wait for staff, who are told once; with 60 waiting unanswered, nobody unproven can order. Table orders are not part of this. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
 
 ### A photographed table code

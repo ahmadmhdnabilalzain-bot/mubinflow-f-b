@@ -22,7 +22,7 @@ import type { Services } from '../../../platform/services.ts'
 import { reserveSeries } from '../../tax/index.ts'
 import { applyChanges } from '../infrastructure/applier.ts'
 import { copyRows, readChanges, settledThrough } from '../infrastructure/change-log.ts'
-import { loadSyncTables, type SyncTables, splitOtherBranches } from '../infrastructure/tables.ts'
+import { loadSyncTables, type SyncTables, splitWrites } from '../infrastructure/tables.ts'
 
 /** What the cloud does when a venue server calls. */
 
@@ -175,13 +175,20 @@ export async function pull(
   tables: SyncTables,
   peer: VenuePeer,
   after: number,
+  confirmed: number | null,
 ): Promise<z.input<typeof PullPage>> {
   const through = await settledThrough(services.db, peer.companyId)
   return asPeer(services, peer, async (ctx) => {
     const { tx, now } = ctx
-    // A venue that has read further than this log goes was told by a database that is gone: a backup was put back
-    // without the step that says so.
-    const lost = peer.state !== 'replaced' && through !== null && after > through
+    // A backup may have been put back without the step that says so. Then this database knows less of the venue than it
+    // once confirmed, or the venue has read further than this log goes.
+    const known = await tx
+      .selectFrom('platform.syncPeer')
+      .select('receivedPosition')
+      .where('id', '=', peer.id)
+      .executeTakeFirstOrThrow()
+    const forgot = confirmed !== null && confirmed > (known.receivedPosition ?? 0)
+    const lost = peer.state !== 'replaced' && (forgot || (through !== null && after > through))
     const recover = peer.recoverId ?? (lost ? crypto.randomUUID() : null)
     if (recover) {
       await tx
@@ -227,8 +234,10 @@ export async function push(
     const acked = request.received ?? row.ackedPosition
     const allowed =
       peer.state === 'replaced' ? request.changes.filter((c) => !DECIDED_HERE.test(c.table)) : request.changes
-    const { own, foreign } = await splitOtherBranches(ctx.tx, tables, allowed, peer.branchId)
-    if (foreign.length > 0) await setAside(ctx, peer, foreign)
+    const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: peer.state === 'replaced' }
+    const { own, foreign, refused } = await splitWrites(ctx.tx, tables, allowed, writer)
+    await setAside(ctx, peer, foreign, 'other_branch')
+    await setAside(ctx, peer, refused, 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own, { unsentAfter: acked })
     await ctx.tx
       .updateTable('platform.syncPeer')
@@ -273,8 +282,13 @@ export async function recover(
     throw refused('not_asked', 'The cloud did not ask for these records', 409)
   }
   const files = await asPeer(services, peer, async (ctx) => {
-    const { own, foreign } = await splitOtherBranches(ctx.tx, tables, request.changes, peer.branchId)
-    if (foreign.length > 0) await setAside(ctx, peer, foreign)
+    // The same limits as for every push: a computer in a back office gains nothing by being asked.
+    const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: false }
+    const { own, foreign, refused } = await splitWrites(ctx.tx, tables, request.changes, writer)
+    // The venue also sends its copies of the cloud's own records. Only what it wrote itself is worth showing the owner.
+    const itsOwn = (changes: readonly SyncChange[]) => changes.filter((c) => c.node === peer.nodeId)
+    await setAside(ctx, peer, itsOwn(foreign), 'other_branch')
+    await setAside(ctx, peer, itsOwn(refused), 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own)
     return applied.filter((c) => c.table === 'platform.file' && c.op !== 'DELETE').map((c) => c.id)
   })
@@ -298,8 +312,17 @@ export async function recovered(services: Services, peer: VenuePeer, id: string)
 }
 
 /** Keeps records that were not accepted where the owner can see them, without holding up the rest. */
-async function setAside(ctx: Ctx, peer: VenuePeer, changes: readonly SyncChange[]): Promise<void> {
-  ctx.services.log.warn({ peer: peer.id, rows: changes.length }, 'A venue sent records of another branch')
+async function setAside(
+  ctx: Ctx,
+  peer: VenuePeer,
+  changes: readonly SyncChange[],
+  reason: 'other_branch' | 'not_allowed',
+): Promise<void> {
+  if (changes.length === 0) return
+  ctx.services.log.warn(
+    { peer: peer.id, rows: changes.length, reason },
+    'A venue sent records it may not write',
+  )
   await ctx.tx
     .insertInto('platform.syncConflict')
     .values(
@@ -309,7 +332,7 @@ async function setAside(ctx: Ctx, peer: VenuePeer, changes: readonly SyncChange[
         rowId: c.id,
         kept: null,
         dropped: json(c.data ?? {}),
-        reason: 'other_branch',
+        reason,
       })),
     )
     .execute()

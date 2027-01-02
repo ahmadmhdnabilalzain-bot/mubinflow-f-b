@@ -87,15 +87,19 @@ elif [ -n "$address$port$domain$cloud$image$backups$copy$https_name$https_token"
   stop 'Already installed. Change .env in this folder, then run ./install.sh without choices.'
 fi
 
+# Backups hold guests, staff and sales. The folder is for whoever installed, and closed to every other account here.
+backup_dir=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
+[ -d "$backup_dir" ] || mkdir -p "$backup_dir"
+chmod 700 "$backup_dir" 2>/dev/null || say "Close $backup_dir to other users of this computer: it holds backups."
+
 # Marks the drive or folder, so that a backup is never "copied" into an empty mount point on this disk.
 copy_dir=$(sed -n 's/^MF_COPY_DIR=//p' .env)
 if [ -n "$copy_dir" ] && [ -n "$copy" ]; then
   [ -d "$copy_dir" ] || stop "There is no folder $copy_dir"
   touch "$copy_dir/.mubinflow-copy-here"
 fi
-# The backup container writes what happened here, and the app reads it.
-backup_dir=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
-# An older installation may have a folder only root can write in. Docker then makes this one.
+# The backup container writes what happened here, and the app reads it. An older installation may have a folder only root
+# can write in: Docker then makes this one.
 mkdir -p "$backup_dir/status" 2>/dev/null || true
 
 say 'Starting...'

@@ -30,6 +30,7 @@ echo 'Install'
 mkdir usb
 ./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install.sh'
 [ "$(stat -c %a .env)" = 600 ] || fail '.env can be read by others'
+[ "$(stat -c %a backups)" = 700 ] || fail 'the backups can be read by others'
 ok 'one command, and secrets only the owner can read'
 curl -sS "$url/" | has '<div id="root"' || fail 'the screens are not served'
 curl -sS "$url/api/health" | has '"node":"venue"' || fail 'health'

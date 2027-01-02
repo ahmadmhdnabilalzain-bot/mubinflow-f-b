@@ -81,8 +81,10 @@ export class CloudClient {
     return CopyPage.parse(await (await this.#fetch(`/copy${query}`)).json())
   }
 
-  async pull(after: number) {
-    return PullPage.parse(await (await this.#fetch(`/pull?after=${after}`)).json())
+  /** confirmed: how far the cloud has said it holds our changes. An older cloud ignores it. */
+  async pull(after: number, confirmed: number | null) {
+    const query = `after=${after}${confirmed === null ? '' : `&confirmed=${confirmed}`}`
+    return PullPage.parse(await (await this.#fetch(`/pull?${query}`)).json())
   }
 
   async download(id: string): Promise<Buffer | null> {

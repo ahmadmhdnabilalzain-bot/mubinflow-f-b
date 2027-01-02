@@ -615,6 +615,7 @@ describe('the online shop', () => {
     openFrom: null,
     openTo: null,
     acceptFirst: false,
+    unprovenPerHour: 20,
     onlinePayment: false,
     maxOrderFils: 20_000,
   }

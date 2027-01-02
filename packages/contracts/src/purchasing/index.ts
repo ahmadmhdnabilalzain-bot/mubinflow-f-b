@@ -440,6 +440,7 @@ export const purchasingApi = {
     path: '/purchasing/settings',
     summary: 'Change buying rules',
     access: 'purchasing.approve_order',
+    wholeCompany: true,
     only: 'cloud',
     body: BuyingSettings,
     response: BuyingSettings,

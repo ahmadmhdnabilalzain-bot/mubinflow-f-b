@@ -864,6 +864,23 @@ export interface GuestsJoinLink {
   rowNode: string | null
 }
 
+export interface GuestsJoinRequest {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  channels: string[]
+  language: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsLoyaltyBalance {
   id: string
   companyId: string
@@ -1691,6 +1708,7 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  unproven: Generated<boolean>
 }
 
 export interface OrderingGuestVisit {
@@ -2587,6 +2605,7 @@ export interface PlatformFile {
   rowVersion: Generated<number>
   rowNode: string | null
   permission: string | null
+  uploadedBy: string | null
 }
 
 export interface PlatformIdempotency {
@@ -2711,6 +2730,7 @@ export interface PlatformSyncPeer {
   version: string | null
   lastError: string | null
   recoverId: string | null
+  pushedPosition: number | null
 }
 
 export interface PlatformSyncReference {
@@ -3623,6 +3643,7 @@ export interface DB {
   'guests.health': GuestsHealth
   'guests.invoiceFact': GuestsInvoiceFact
   'guests.joinLink': GuestsJoinLink
+  'guests.joinRequest': GuestsJoinRequest
   'guests.loyaltyBalance': GuestsLoyaltyBalance
   'guests.loyaltyEntry': GuestsLoyaltyEntry
   'guests.phone': GuestsPhone

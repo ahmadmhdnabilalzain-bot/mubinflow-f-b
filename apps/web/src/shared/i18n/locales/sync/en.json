@@ -40,6 +40,7 @@
   "clash.dropped": "Does not count",
   "clash.unnamed": "Record without a name",
   "clash.other_branch": "Not accepted. It came from the server of another branch.",
+  "clash.not_allowed": "Not accepted. Only the cloud may write this.",
   "clash.seen": "Checked",
   "connect.title": "Connect this server",
   "connect.intro": "In MubinFlow in the cloud, open Settings, then Venue servers, and connect a server. Type the address and the code shown there.",

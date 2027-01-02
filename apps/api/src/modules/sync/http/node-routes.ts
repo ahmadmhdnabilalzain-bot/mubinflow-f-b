@@ -46,8 +46,9 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
     return copy(services, await syncTables(), await peerOf(request), cursor ?? null)
   })
   app.get('/sync/node/pull', async (request) => {
-    const { after } = z.object({ after: z.coerce.number().int().min(0) }).parse(request.query)
-    return pull(services, await syncTables(), await peerOf(request), after)
+    const Position = z.coerce.number().int().min(0)
+    const query = z.object({ after: Position, confirmed: Position.optional() }).parse(request.query)
+    return pull(services, await syncTables(), await peerOf(request), query.after, query.confirmed ?? null)
   })
   app.post('/sync/node/push', { bodyLimit: PUSH_LIMIT }, async (request) =>
     push(services, await syncTables(), await peerOf(request), PushRequest.parse(request.body)),
@@ -95,6 +96,11 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
         await peerOf(request)
       },
     },
-    async (socket, request) => connections.open(await peerOf(request), socket),
+    async (socket, request) => {
+      const peer = await peerOf(request)
+      // A replaced server hears nothing any more. It is let in only to be told to hang up, and then asks for its state.
+      if (peer.state === 'replaced') return socket.close(4001, 'This server was replaced')
+      connections.open(peer, socket)
+    },
   )
 }

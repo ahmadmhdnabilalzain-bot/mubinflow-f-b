@@ -363,6 +363,13 @@ export class CloudLine {
           changes: page.changes,
         })
         reached = answer.position
+        await this.#as(({ tx }) =>
+          tx
+            .updateTable('platform.syncPeer')
+            .set({ pushedPosition: answer.position })
+            .where('id', '=', row.id)
+            .execute(),
+        )
         for (const id of answer.missingFiles) await this.#upload(client, id)
       }
       if (reached !== after) {
@@ -382,7 +389,7 @@ export class CloudLine {
     for (;;) {
       const row = await this.#row()
       if (row.receivedPosition === null) return
-      const page = await client.pull(row.receivedPosition)
+      const page = await client.pull(row.receivedPosition, row.pushedPosition)
       if (page.state === 'replaced') return this.#setState('replaced')
       if (page.recover) return this.#recover(client, page.recover, page.state)
       if (this.#link?.state === 'releasing' && Date.now() - this.#releasingSince > RELEASE_MS) {
@@ -424,7 +431,7 @@ export class CloudLine {
     await this.#as((ctx) =>
       ctx.tx
         .updateTable('platform.syncPeer')
-        .set({ receivedPosition: null, copyCursor: null, version: null })
+        .set({ receivedPosition: null, pushedPosition: null, copyCursor: null, version: null })
         .where('id', '=', link.id)
         .execute(),
     )

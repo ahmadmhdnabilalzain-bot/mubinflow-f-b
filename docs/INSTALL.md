@@ -104,4 +104,5 @@ A venue without a cloud is reached inside the venue only.
 
 - The app runs without administrator rights. On Linux its file system is read-only and it never knows the password of the database's owner.
 - The database answers only on the computer itself.
+- On Linux the backup folder is closed to other accounts on the computer, and on Windows the whole data folder is. Backups on a disk elsewhere hold guests, staff and sales: keep them locked away.
 - `deploy/test.sh <image>` installs with Docker, backs up, copies, loses the computer, recovers, and updates well and badly. CI runs it on every change. The workflow `Installer` does the Windows part.

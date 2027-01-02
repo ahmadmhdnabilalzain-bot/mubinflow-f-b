@@ -51,6 +51,11 @@ export const ShopSettings = z.object({
   openTo: ClockTime.nullable().default(null),
   /** Staff accept each online order before the kitchen gets it. */
   acceptFirst: z.boolean().default(false),
+  /**
+   * Online orders an hour from numbers nobody vouches for. Past it, new ones wait for staff. A proven number, a guest
+   * served before, a paid order and one that staff accepted do not count.
+   */
+  unprovenPerHour: z.int().min(1).max(500).default(20),
   /** Guests may pay online after ordering, besides paying on collection or delivery. */
   onlinePayment: z.boolean().default(false),
   /** The largest order taken without a phone call. */

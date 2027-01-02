@@ -757,6 +757,7 @@ export const orderingApi = {
     path: '/ordering/reasons/:id',
     summary: 'Add or change a reason',
     access: 'ordering.setup',
+    wholeCompany: true,
     params: IdParams,
     body: ReasonInput,
     response: Ok,
