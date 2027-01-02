@@ -170,7 +170,8 @@
   "einvoice.check_provider": "تعيين مزود الخدمة",
   "einvoice.check_enabled": "تفعيل الإرسال",
   "einvoice.done": "تم",
-  "einvoice.missing": "ضريبة مستردة دون فاتورة المورّد الإلكترونية",
+  "einvoice.missing": "ناقص",
+  "einvoice.no_supplier": "ضريبة مستردة دون فاتورة المورّد الإلكترونية",
   "einvoice.test_provider": "يعمل هذا النظام بمزود تجريبي، ولا يصل شيء إلى الهيئة حتى يتم ربط مزود حقيقي.",
   "einvoice.settings": "بياناتك",
   "einvoice.enabled": "إرسال فواتير الشركات",
@@ -419,7 +420,7 @@
   "fees.paid_to": "تُدفع إلى: {authority}",
   "fees.free_food": "الطعام المجاني هذه السنة: {value}. فوق الحد: {excess}، ورسومه: {fee}. تضيفها أنت، وليست ضمن المجاميع.",
   "fees.free_food_ask": "الطعام المجاني هذه السنة: {value}. أدخل الحد في صفحة الرسوم لحساب رسوم ما يزيد عليه.",
-  "einvoice.missing_why": "اطلب من هؤلاء المورّدين الفاتورة الإلكترونية: دونها قد تُرفض الضريبة.",
-  "einvoice.missing_must": "كان إرسالها واجباً",
-  "einvoice.missing_may": "على المورّدين الكبار فقط حتى حينه"
+  "einvoice.no_supplier_why": "اطلب من هؤلاء المورّدين الفاتورة الإلكترونية: دونها قد تُرفض الضريبة.",
+  "einvoice.no_supplier_must": "كان إرسالها واجباً",
+  "einvoice.no_supplier_may": "على المورّدين الكبار فقط حتى حينه"
 }

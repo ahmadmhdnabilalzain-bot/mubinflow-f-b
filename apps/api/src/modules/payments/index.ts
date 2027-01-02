@@ -9,6 +9,7 @@ import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { reservedFils } from './application/money.ts'
 import { checkBack, closeOpenPayments } from './application/online.ts'
 import { sendBack, sendBackDue } from './application/send-back.ts'
+import { expireTreats } from './application/treats.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
@@ -114,5 +115,6 @@ export const paymentsModule: AppModule = {
   schedules: [
     { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },
     { name: 'payments.deposit_slips', every: { day: '10:00' }, each: 'branch', run: remindDeposits },
+    { name: 'payments.treats_expire', every: { minutes: 60 }, each: 'branch', run: expireTreats },
   ],
 }

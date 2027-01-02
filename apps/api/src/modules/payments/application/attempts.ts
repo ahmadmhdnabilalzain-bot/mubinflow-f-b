@@ -6,6 +6,7 @@ import { paymentGone } from '../../ordering/index.ts'
 import type { CardSeen } from '../infrastructure/card.ts'
 import { makeGiftCard } from './gift-online.ts'
 import { bookMoney, type Money, type Purpose, payCheck } from './money.ts'
+import { treatDetail } from './treat-detail.ts'
 
 /** Starts the reference of a payment made from the code of a bill: its receipt is printed at the till. */
 export const QR_REFERENCE = 'qr:'
@@ -89,6 +90,10 @@ export async function received(ctx: Ctx, attempt: AttemptRow): Promise<void> {
   const money = moneyOf(attempt)
   // The money is for the card that it buys, which is made now.
   if (money.purpose === 'gift_card') money.referenceId = await makeGiftCard(ctx, attempt)
+  // The till shows which treat a deposit is.
+  if (money.purpose === 'deposit' && money.referenceId) {
+    money.detail ??= await treatDetail(ctx, money.referenceId)
+  }
   if (money.purpose !== 'check' || !money.checkId) {
     await bookMoney(ctx, money)
     return finish(ctx, attempt, 'paid')

@@ -23,6 +23,13 @@
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
 - Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
 
+## Treat a friend
+
+- A guest picks dishes on `/treat/<branch>`, is told the last day it can be used, pays, and sends the link. The friend sees a four-character code; staff take the money off the bill as a deposit (its line reads "Treat CODE · name · dishes").
+- It is a deposit: held as money owed, and whether it gets a tax invoice when received follows the company's answer to that question for booking deposits (`tax.choices`). Unanswered, VAT is on the friend's bill.
+- Refused by the friend, or past its last day, it goes back to the card that paid. A company that will not take the refund leaves a notice to staff.
+- Only dishes with one price and nothing to choose, from the online menu: no alcohol or shisha.
+
 ## Old payment pages and money too much
 
 - A page of ours (practice page, posted form, card widget) opened for a bill that has since been paid or changed says so and takes nothing.

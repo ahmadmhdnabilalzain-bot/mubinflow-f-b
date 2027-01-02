@@ -34,6 +34,8 @@ export interface Tally {
   bought: Bought
   /** What the payroll shares out of the tips. */
   payrollTipsFils: number
+  /** No payroll was run: every tip is still owed to the staff. */
+  noPayroll?: boolean
   /** What the notebook says is left on each gift card and credit code. */
   cards: { code: string; left: number }[]
   /** What this person's drawer should hold, shift by shift. */
