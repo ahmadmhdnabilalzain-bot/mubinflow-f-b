@@ -2,6 +2,7 @@ import type { Allergen, EventPayload, OrderGuest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
+import { moneyWaiting } from '../../payments/index.ts'
 import { knownAllergies, type OrderRow } from './state.ts'
 import { assertWaitingCovered } from './waiting-money.ts'
 
@@ -77,14 +78,24 @@ async function watch(ctx: Ctx, orderId: string): Promise<void> {
   }
 }
 
-/** A card payment came to nothing: what stood still while it waited, such as offers, follows the order again. */
-export async function paymentGone(ctx: Ctx, checkId: string): Promise<void> {
+/** The payment of one part of a split came to nothing: the offers that stood still for it follow the order again. */
+export async function partNotPaid(ctx: Ctx, checkId: string): Promise<void> {
   const check = await ctx.tx
     .selectFrom('ordering.guestCheck')
     .select('orderId')
     .where('id', '=', checkId)
+    .where('rest', '=', false)
+    .where('status', '=', 'open')
     .executeTakeFirst()
   if (!check) return
+  // Another part may still be waited for, and a watcher could be refused: the answer of this payment must be kept.
+  const checks = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('id')
+    .where('orderId', '=', check.orderId)
+    .execute()
+  const waiting = await moneyWaiting(ctx)
+  if (checks.some((c) => waiting.has(c.id))) return
   await watch(ctx, check.orderId)
   await ctx.live('ordering', { id: check.orderId })
 }
