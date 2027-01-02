@@ -1,5 +1,37 @@
 # Installing and keeping a venue's own server healthy
 
+## Fourth round: take-over ends the old device, Safari looked at
+
+**A broken till is disconnected when another takes over.** Its sign-ins and device token are refused, its open live line is closed, and it has to be paired with a new code (`ordering/take-over.test.ts`, `e2e/devices.spec.ts`). Anyone who takes money can do this to another till from a paired screen, and anyone who takes orders to a waiter tablet. Say if it should need a manager.
+
+**Safari (WebKit), full suite on the take-over commit: 301 passed, 10 failed.** None reproduced as a fault of the app:
+
+| Journeys | Why |
+| --- | --- |
+| ledger, people, purchasing, reservations (1 each) | The test uses something only Chromium's tool has (clipboard permission, touch protocol, PDF, local network permission) |
+| devices and guest-app offline (3) | They need the service worker, which the Safari run blocks so that requests can be watched |
+| data use per sale (1) | The tool counts files read from the cache. Measured in the page, a reload takes 0 bytes of app files |
+| every screen, English and Arabic (2) | The engine stalls at varying points of a long run; `/account` passes alone, and the check passed in an earlier run |
+
+**Proof, on `claude/installer` with `claude/stage-5` at `3d5f5916` merged:**
+
+```
+pnpm lint                     No fixes applied
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+npx vitest run                14 failed | 3315 passed
+pnpm e2e                      6 failed | 321 passed
+MF_E2E_DEVICES=1 pnpm e2e     2 passed
+MF_E2E_WEBKIT=1  handheld     3 passed
+deploy/test.sh                All good
+```
+
+**Not green, so not done by the project's rule. The base fails the same by itself** (run on an untouched checkout of `3d5f5916`):
+
+- vitest, 14: `settings/ai` has no plan and no help text, three `/ai` endpoints are in no plan list, `PUT /purchasing/sending` answers a secret, Arabic words in guides and connections.
+- e2e: `every-page` (2, the AI settings page), `payment-companies` (2), `payments` counted dishes in Arabic (1), `identity` waiter menu (1).
+- The waiter menu one is partly mine: a waiter now has more than 12 pages, so the menu folds. My take-over entry is one of them; without it the journey still fails. Whoever owns the menu should decide the limit.
+
 ## Third round: checklist 7.23 and 7.24, the rows that need no hardware
 
 All on `ba2e1abd` (`claude/installer` with `claude/stage-5` merged as it stood at that commit); this report is the commit after it.
