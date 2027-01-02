@@ -119,9 +119,6 @@ export const paymentsModule: AppModule = {
     on('payments.send_back', 'payments.send_back', (ctx, e) => sendBack(ctx, e.owedId)),
     on('channels.app_sale', 'payments.app_sale', noteAppSale),
     on('payments.refunded', 'payments.app_refund', noteAppRefund),
-    on('channels.app_sale', 'payments.app_sale', noteAppSale),
-    on('payments.refunded', 'payments.app_refund', noteAppRefund),
-    on('payments.send_back', 'payments.send_back', (ctx, e) => sendBack(ctx, e.owedId)),
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     onArrival(['payments.gateway_event'], 'payments.gateway_news', (ctx, { table, ids }) =>
       newsArrived(ctx, table, ids),
