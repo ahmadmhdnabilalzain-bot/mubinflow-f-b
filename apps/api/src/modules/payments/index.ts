@@ -22,7 +22,7 @@ export {
   takesOnline,
 } from './application/booking-money.ts'
 export { openShiftCount } from './application/busy.ts'
-export { cardResult, startCard } from './application/card.ts'
+export { cardResult, chargeOwnMachine, machinePayment, startCard } from './application/card.ts'
 export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
 export { billsInDoubt } from './application/doubts.ts'
 export {

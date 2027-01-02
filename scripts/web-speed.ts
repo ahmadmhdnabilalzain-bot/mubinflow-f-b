@@ -74,10 +74,14 @@ try {
         if (sizes) bytes += sizes.responseBodySize + sizes.responseHeadersSize
       })
       await slow(page)
-      const from = Date.now()
       await page.goto(path, { waitUntil: 'commit' })
-      await page.locator(shows).first().waitFor({ timeout: 60_000 })
-      times.push(Date.now() - from)
+      // Looked at on every frame, by the page's own clock: waiting for a locator only looks every half second.
+      const shown = await page.waitForFunction(
+        (selector) => (document.querySelector(selector)?.checkVisibility() ? performance.now() : false),
+        shows,
+        { polling: 'raf', timeout: 60_000 },
+      )
+      times.push(Math.round(Number(await shown.jsonValue())))
       await context.close()
     }
     process.stdout.write(
