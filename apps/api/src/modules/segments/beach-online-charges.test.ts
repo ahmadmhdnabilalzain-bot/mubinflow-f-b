@@ -36,7 +36,6 @@ const book = (extra: Record<string, unknown> = {}) =>
       ...extra,
     },
   })
-const page = () => t.anonymous().call(beachPublicApi.page, { params: params(), query: { day: '2027-01-02' } })
 
 describe('the price a guest sees online', () => {
   beforeAll(async () => {
