@@ -861,7 +861,7 @@
   "audit.branch_freedom_saved": "حُدد ما يمكن للفرع تغييره",
   "audit.branch_item_saved": "غيّر فرع سعره أو قائمته",
   "offers.except": "ما عدا هذه الأصناف: {count}",
-  "style.title": "طريقة كتابة قوائمكم",
+  "style.title": "الأسعار والإشارات والملاحظة السفلية",
   "style.intro": "لهذا الفرع، على هواتف الضيوف وعلى الورق.",
   "style.price": "طريقة كتابة الأسعار",
   "style.signs": "الحروف بجانب الصنف",

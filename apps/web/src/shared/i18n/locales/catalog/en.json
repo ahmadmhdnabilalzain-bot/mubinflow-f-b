@@ -855,7 +855,7 @@
   "audit.branch_freedom_saved": "What a branch may change was set",
   "audit.branch_item_saved": "A branch changed its own price or menu",
   "offers.except": "Except these dishes ({count})",
-  "style.title": "How your menus are written",
+  "style.title": "Prices, signs and foot note",
   "style.intro": "For this branch, on guests’ phones and on paper.",
   "style.price": "How prices are written",
   "style.signs": "Letters beside a dish",
