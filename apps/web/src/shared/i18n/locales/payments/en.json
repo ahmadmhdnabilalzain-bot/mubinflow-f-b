@@ -1,0 +1,21 @@
+{
+  "errors.online_payments_off": "Online payment is not set up yet.",
+  "errors.test_gateway_off": "The practice gateway is not available on a live system.",
+  "errors.bad_amount": "Enter an amount more than zero.",
+  "errors.amount_too_small": "Online payment starts at AED 2.",
+  "errors.bad_return_path": "The return address is not valid.",
+  "errors.branch_elsewhere": "This branch takes payments on its own server.",
+  "errors.check_required": "Choose the bill to pay.",
+  "errors.check_paid": "This bill is already paid.",
+  "errors.payment_in_progress": "Somebody is already paying this bill. Check the payments waiting on it.",
+  "errors.overpayment": "That is more than is left to pay.",
+  "errors.check_not_wanted": "Only a bill payment names a bill.",
+  "errors.gateway_unreachable": "The payment company did not answer. Try again.",
+  "errors.bad_signature": "The signature is not right.",
+  "audit.gateway_saved": "Online payment account saved",
+  "audit.online_started": "Online payment started",
+  "audit.online_paid": "Online payment received",
+  "audit.online_failed": "Online payment not completed",
+  "audit.online_in_doubt": "Online payment needs a person to look at it",
+  "notice.in_doubt": "A payment needs a decision. Open payments in doubt."
+}
