@@ -3,6 +3,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { offerDiscountIds } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { type DiscountRule, openShares } from '../domain/money.ts'
+import { givenAway, takenBack } from './money-rules.ts'
 import { announce } from './practice.ts'
 import { readSettings } from './settings.ts'
 import { about, markChanged, tableIdsOf, touched } from './shared.ts'
@@ -32,7 +33,8 @@ export async function addDiscount(
   ctx: Ctx,
   orderId: string,
   input: DiscountInput,
-  options: { paidFor?: boolean } = {},
+  /** byStaff: somebody of the staff gives this away, as against a reward or something the system puts right. */
+  options: { paidFor?: boolean; byStaff?: boolean } = {},
 ): Promise<string> {
   const order = await lockOpenOrder(ctx, orderId)
   const state = await loadState(ctx, order)
@@ -92,6 +94,10 @@ export async function addDiscount(
     })
     .execute()
   const tables = await tableIdsOf(ctx, orderId)
+  if (options.byStaff) {
+    for (const old of replaced) await takenBack(ctx, old.id)
+    await givenAway(ctx, { orderId, key: id, deltaFils: gross - after })
+  }
   for (const old of replaced) {
     await announce(ctx, order, 'ordering.discount_removed', { ...about(order, tables), discountId: old.id })
   }
@@ -144,6 +150,7 @@ export async function removeDiscount(ctx: Ctx, discountId: string): Promise<stri
     .set({ removedAt: ctx.now.toISOString(), removedBy: ctx.actor.name })
     .where('id', '=', discountId)
     .execute()
+  await takenBack(ctx, discountId)
   await announce(ctx, order, 'ordering.discount_removed', {
     ...about(order, await tableIdsOf(ctx, order.id)),
     discountId,

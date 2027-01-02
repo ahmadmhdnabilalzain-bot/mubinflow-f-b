@@ -108,7 +108,7 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.setPrice, async (ctx, { params, body }) =>
-    orderView(ctx, await setPrice(ctx, params.id, body)),
+    orderView(ctx, await setPrice(ctx, params.id, body, { byStaff: true })),
   )
   implement(api.tableCleared, async (ctx, { params }) => {
     await clearTable(ctx, params.id)
@@ -140,7 +140,7 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.addDiscount, async (ctx, { params, body }) => {
-    await addDiscount(ctx, params.id, body)
+    await addDiscount(ctx, params.id, body, { byStaff: true })
     return orderView(ctx, params.id)
   })
   implement(api.removeDiscount, async (ctx, { params }) =>

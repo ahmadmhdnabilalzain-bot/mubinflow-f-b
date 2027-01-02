@@ -102,3 +102,9 @@ export async function openBill(
   if (!check) throw conflict('check_changed', 'The bill was split again. Look at it once more')
   return { orderId: order.id, checkId: check.id, amountFils: view.totals.totalFils }
 }
+
+const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
+
+/** Whether this branch is the kind whose nights are kept. */
+export const isNightVenue = async (ctx: Ctx) =>
+  (await getBranch(ctx, ctx.branch)).venueTypes.some((v) => NIGHT_VENUES.has(v))

@@ -45,7 +45,9 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
   implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
   implement(api.orderSpend, async (ctx, { params }) => ({ spend: await bookingSpend(ctx, params.id) }))
-  implement(api.shortfall, (ctx, { params, body }) => bookingShortfall(ctx, params.id, body.action))
+  implement(api.shortfall, (ctx, { params, body }) =>
+    bookingShortfall(ctx, params.id, body.action, body.reason),
+  )
   implement(api.getRules, getRules)
   implement(api.saveRules, (ctx, { body }) => saveRules(ctx, body))
   implement(api.channels, (ctx) => listChannels(ctx))

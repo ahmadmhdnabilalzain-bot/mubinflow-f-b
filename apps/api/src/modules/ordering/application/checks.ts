@@ -19,6 +19,7 @@ import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } fr
 import { tellFloor } from './guest-news.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
+import { assertMaySettle } from './money-rules.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -580,6 +581,7 @@ export async function closeFree(ctx: Ctx, checkId: string): Promise<string> {
   openCheck(check)
   if (check.shares.length === 0) throw conflict('empty_check', 'There is nothing on this check yet')
   if (check.totals.totalFils !== 0) throw conflict('not_free', 'There is something to pay on this check')
+  await assertMaySettle(ctx, order.id)
   await closeCheck(ctx, order, state, check, { roundingFils: 0 })
   await touched(ctx, order.id)
   return order.id

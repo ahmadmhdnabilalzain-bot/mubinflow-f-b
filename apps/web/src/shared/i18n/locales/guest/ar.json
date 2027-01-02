@@ -201,6 +201,7 @@
   "error.nothing_to_pay": "لا يوجد مبلغ للدفع.",
   "error.pay_with_staff": "يرجى الدفع لفريقنا.",
   "error.phone_invalid": "هذا ليس رقم هاتف.",
+  "error.minimum_short": "يُرجى سؤال الموظفين عن الحد الأدنى لطاولتك.",
   "error.price_changed": "تغيّر أحد الأسعار. راجع طلبك مرة أخرى.",
   "error.shop_closed": "لا نستقبل الطلبات الإلكترونية حالياً.",
   "error.too_soon": "هذا الوقت قريب جداً. اختر وقتاً لاحقاً.",

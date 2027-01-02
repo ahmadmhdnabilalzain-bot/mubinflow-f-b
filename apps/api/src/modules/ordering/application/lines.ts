@@ -26,6 +26,7 @@ import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { bringAllergensUpToDate } from './allergens.ts'
 import { soldItems } from './kitchen.ts'
+import { givenAway } from './money-rules.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { about, areaOf, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
@@ -424,6 +425,8 @@ export async function setPrice(
   ctx: Ctx,
   lineId: string,
   input: { unitPriceFils: number; reason: string },
+  /** byStaff: lowering it here gives money away; the system repricing a line of its own does not. */
+  options: { byStaff?: boolean } = {},
 ): Promise<string> {
   const { order, line } = await lockLine(ctx, lineId)
   if (line.state === 'cancelled' || line.state === 'removed') throw notFound('Item')
@@ -441,6 +444,8 @@ export async function setPrice(
     .set({ unitPriceFils: input.unitPriceFils, grossFils: Math.max(0, line.grossFils + more) })
     .where('id', '=', lineId)
     .execute()
+  if (options.byStaff && more !== 0)
+    await givenAway(ctx, { orderId: order.id, key: lineId, deltaFils: -more })
   const changed = await markChanged(ctx, order)
   await ctx.audit('ordering.price_changed', {
     entity: 'order',

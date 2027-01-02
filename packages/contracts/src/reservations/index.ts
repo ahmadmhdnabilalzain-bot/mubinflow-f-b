@@ -736,7 +736,11 @@ export const reservationsApi = {
     approval: true,
     scope: 'branch',
     params: IdParams,
-    body: z.object({ action: z.enum(['charge', 'waive']) }),
+    body: z.object({
+      action: z.enum(['charge', 'waive']),
+      /** Why the minimum is let go. Needed to let it go. */
+      reason: z.string().trim().min(1).max(200).optional(),
+    }),
     response: z.object({ remainingFils: z.int() }),
   }),
   venue: endpoint({
