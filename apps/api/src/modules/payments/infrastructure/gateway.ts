@@ -28,6 +28,8 @@ export interface GatewayCompany {
   confirmed: boolean
   /** Where the interface was taken from, with the date it was read. */
   sources: string[]
+  /** What the company wants to read back when it calls us. Without it: {"ok":true}. */
+  callbackAnswer?: Record<string, string>
   /** Only offered outside a live system. */
   practice?: boolean
   connect(account: GatewayAccount, deps: GatewayDeps): PaymentGateway

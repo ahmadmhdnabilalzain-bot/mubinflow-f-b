@@ -1,5 +1,6 @@
 import { MARKETING_HOURS } from '@mubinflow/uae-rules'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { outsideTransport } from '../../../platform/connectors/connector.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { protectFile, saveFile } from '../../../platform/files.ts'
@@ -10,13 +11,13 @@ import type { Services } from '../../../platform/services.ts'
 import { markMessage } from '../../guests/index.ts'
 import { freeUntil } from '../domain/window.ts'
 import {
-  httpSms,
   metaWhatsApp,
   type Outgoing,
   type Provider,
   SendError,
   testProvider,
 } from '../infrastructure/providers.ts'
+import { smsCompany } from '../infrastructure/sms/registry.ts'
 import type { Extra } from './outbox.ts'
 import { accountsOf, missingFor } from './settings.ts'
 import { isOnDoNotCall } from './texts.ts'
@@ -33,10 +34,23 @@ type AccountRow = Awaited<ReturnType<typeof accountsOf>>[number]
 
 async function providerOf(ctx: Ctx, account: AccountRow): Promise<Provider> {
   if (account.provider === 'test') return testProvider(account.channel)
-  const [accessToken = ''] = await ctx.unseal([account.sealedAccessToken ?? ''])
-  return account.channel === 'whatsapp'
-    ? metaWhatsApp({ phoneNumberId: account.phoneNumberId, accessToken })
-    : httpSms({ url: account.url, accessToken })
+  const open = async (sealed: string | null) => (sealed ? ((await ctx.unseal([sealed]))[0] ?? '') : '')
+  const accessToken = await open(account.sealedAccessToken)
+  const opened = await open(account.sealedFields)
+  if (account.channel === 'whatsapp') {
+    return metaWhatsApp({ phoneNumberId: account.phoneNumberId, accessToken })
+  }
+  const company = smsCompany(account.provider)
+  if (!company) throw new SendError('unknown_company', 'The company of this account is not known any more')
+  const sender = company.connect(
+    {
+      ...(account.fields as Record<string, string>),
+      ...(opened ? (JSON.parse(opened) as Record<string, string>) : {}),
+      ...(account.provider === 'http' ? { url: account.url, accessToken } : {}),
+    },
+    outsideTransport,
+  )
+  return { send: (m) => sender.send({ to: m.to, text: m.text, sender: m.sender ?? '' }) }
 }
 
 interface Ready {

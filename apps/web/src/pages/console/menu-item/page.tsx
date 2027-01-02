@@ -1,5 +1,6 @@
 import {
   catalogApi,
+  englishName,
   type ItemDetail,
   ItemInput,
   type ItemType,
@@ -114,7 +115,7 @@ function Editor({
 
   const form = useZodForm(ItemInput, 'catalog', {
     brandId: item?.brandId ?? search.get('brand') ?? me.brands[0]?.id ?? '',
-    name: item?.name ?? '',
+    name: item ? englishName(item) : '',
     nameAr: item?.nameAr ?? '',
     description: item?.description ?? '',
     descriptionAr: item?.descriptionAr ?? '',

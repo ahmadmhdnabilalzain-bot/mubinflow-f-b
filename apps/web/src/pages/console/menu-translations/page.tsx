@@ -8,7 +8,7 @@ import {
 import { Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import { readSheetFile } from '@/shared/lib/spreadsheet'
 import {
   Badge,
@@ -72,6 +72,29 @@ export default function TranslationsPage() {
   )
 }
 
+/** What the language model is doing with the texts it was given. */
+function Drafting({ id }: { id: string }) {
+  const t = useT('catalog')
+  const { lookup } = useI18n()
+  const job = useApi(catalogApi.translationJob, { params: { id }, live: ['ai'] })
+  if (!job.data) return null
+  const { status, problem, drafted, refused } = job.data
+  if (status === 'failed') {
+    return (
+      <p role="alert" className="text-danger">
+        {lookup('ai', `errors.${problem}`) ?? lookup('ai', 'errors.failed')}
+      </p>
+    )
+  }
+  return (
+    <p role="status">
+      {status === 'done'
+        ? `${t('translations.drafted', { count: drafted })}${refused ? ` ${t('translations.left_out', { count: refused })}` : ''}`
+        : t('translations.drafting')}
+    </p>
+  )
+}
+
 function Texts({ lang, canDraft }: { lang: MenuLanguage; canDraft: boolean }) {
   const t = useT('catalog')
   const toast = useToast()
@@ -89,7 +112,11 @@ function Texts({ lang, canDraft }: { lang: MenuLanguage; canDraft: boolean }) {
       toast('done', t('common:saved'))
     },
   })
-  const draft = useAction(catalogApi.draftTranslations, { refreshes })
+  const [jobId, setJobId] = useState('')
+  const draft = useAction(catalogApi.draftTranslations, {
+    refreshes,
+    onDone: (done) => setJobId(done.jobId ?? ''),
+  })
   const approve = useAction(catalogApi.approveTranslations, { refreshes })
 
   const typedFor = (row: TranslationRow) =>
@@ -112,6 +139,7 @@ function Texts({ lang, canDraft }: { lang: MenuLanguage; canDraft: boolean }) {
         const dirty = changed(rows)
         return (
           <div className="grid gap-4">
+            {jobId && <Drafting id={jobId} />}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 busy={keep.isPending}

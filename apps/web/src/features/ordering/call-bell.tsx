@@ -13,7 +13,7 @@ import { soundOn } from './sound.ts'
  */
 export function CallBell() {
   const t = useT('ordering')
-  const desk = useApi(guestOrderingApi.desk, { live: ['ordering'], every: 30_000 })
+  const desk = useApi(guestOrderingApi.desk, { live: ['ordering.calls'], every: 30_000 })
   const board = useApi(orderingApi.board, { live: ['ordering'] })
   const waiting = [
     ...(desk.data?.calls.map((c) => c.id) ?? []),

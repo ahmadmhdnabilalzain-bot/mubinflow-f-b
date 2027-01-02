@@ -20,6 +20,14 @@ x-settings: &settings
   MF_SECRET_KEY: ${MF_SECRET_KEY:?Run install.sh first}
   # The seller's public key: only licences signed with it are believed.
   MF_LICENCE_PUBLIC_KEY: ${MF_LICENCE_PUBLIC_KEY:-}
+  MF_AI_ANTHROPIC_KEY: ${MF_AI_ANTHROPIC_KEY:-}
+  MF_AI_GEMINI_KEY: ${MF_AI_GEMINI_KEY:-}
+  MF_AI_OPENAI_KEY: ${MF_AI_OPENAI_KEY:-}
+  MF_AI_FAL_KEY: ${MF_AI_FAL_KEY:-}
+  MF_AI_MODELS: ${MF_AI_MODELS:-}
+  MF_AI_IMAGE_MODELS: ${MF_AI_IMAGE_MODELS:-}
+  MF_AI_PRICES: ${MF_AI_PRICES:-}
+  MF_AI_SELLER_LIMIT_FILS: ${MF_AI_SELLER_LIMIT_FILS:-}
   MF_DATABASE_URL: postgres://mubinflow_app:${MF_APP_PASSWORD:?Run install.sh first}@db:5432/mubinflow
 
 services:

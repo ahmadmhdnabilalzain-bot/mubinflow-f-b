@@ -89,6 +89,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/setup',
   '/integrations',
   '/library',
+  // Which model, whose key and the monthly limit: what it costs is held by that limit, whatever the plan.
+  '/ai',
   '/upkeep',
   // A quotation already sent stays readable: sending it was behind a plan.
   '/public/segments/quote',
@@ -134,6 +136,9 @@ const API_PATHS: [string, PlanFeature][] = [
 
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
+  // Learning the system is not something a plan withholds.
+  'guide',
+  'pos/guide',
   '',
   'account',
   'approvals',
@@ -216,6 +221,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/table-cards',
   'reset-password',
   'settings/activity',
+  'settings/ai',
   'settings/charges',
   'settings/company',
   'settings/devices',

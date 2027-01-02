@@ -7,7 +7,7 @@ import {
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { mailAccount, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
+import { mailAccount, mailMissing, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
 import { listApps } from '../../channels/index.ts'
 import { hardware, removePeripheral, testPeripheral } from '../../devices/index.ts'
 import { checkWhatsApp, listAccounts, listLines, removeAccount, removeLine } from '../../inbox/index.ts'
@@ -135,7 +135,7 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     const account = await mailAccount(ctx)
     if (!account) return none()
     const practice = account.provider === 'test'
-    const missing = !practice && !(account.url && account.fromAddress && account.sealedToken)
+    const missing = mailMissing(account)
     return {
       state: stateFrom(missing, !practice && checked),
       notes: practice ? ['practice_only'] : [],
@@ -243,7 +243,7 @@ export async function checkConnection(ctx: Ctx, key: ConnectionKey, businessAcco
 export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
   if (key === 'payments') {
     ctx.require('payments.manage')
-    await saveGateway(ctx, { provider: null, testMode: false, fields: {} })
+    await saveGateway(ctx, { provider: null, testMode: false, off: false, fields: {} })
   } else if (key === 'whatsapp' || key === 'sms') {
     await removeAccount(ctx, ctx.branch, key)
   } else if (key === 'phone') {

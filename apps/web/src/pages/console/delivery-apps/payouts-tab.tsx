@@ -78,7 +78,7 @@ export function PayoutsTab() {
               rows={list}
               rowKey={(s) => s.id}
               onOpen={(s) => setOpen(s.id)}
-              openLabel={(s) => t('statement.open_one', { app: s.appName })}
+              openLabel={(s) => t('statement.open_of', { app: s.appName })}
               columns={[
                 {
                   key: 'app',
