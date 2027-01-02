@@ -1552,6 +1552,61 @@ export interface ComplianceWallItem {
   rowNode: string | null
 }
 
+export interface DealroomDocument {
+  id: string
+  companyId: string
+  folderId: string
+  title: string
+  kind: 'contract' | 'licence' | 'other'
+  fileId: string
+  sha256: string | null
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomFolder {
+  id: string
+  companyId: string
+  name: string
+  snapshot: NullableJson
+  sealedAt: string | null
+  digest: string | null
+  madeByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomLink {
+  id: string
+  companyId: string
+  folderId: string
+  who: string
+  tokenHash: string
+  endsAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomOpening {
+  id: string
+  companyId: string
+  linkId: string
+  documentId: string | null
+  openedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesBridge {
   id: string
   companyId: string
@@ -2947,6 +3002,34 @@ export interface InsightsChangeNote {
   day: string
   byName: string
   removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsComparisonConsent {
+  id: string
+  companyId: string
+  agreed: boolean
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsComparisonFigure {
+  id: string
+  companyId: string
+  month: string
+  venueType: string
+  emirate: string
+  avgBillFils: number
+  foodCostBp: number | null
+  discountBp: number
+  cancelledBp: number
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8902,6 +8985,10 @@ export interface DB {
   'compliance.visit': ComplianceVisit
   'compliance.wallCheck': ComplianceWallCheck
   'compliance.wallItem': ComplianceWallItem
+  'dealroom.document': DealroomDocument
+  'dealroom.folder': DealroomFolder
+  'dealroom.link': DealroomLink
+  'dealroom.opening': DealroomOpening
   'devices.bridge': DevicesBridge
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
@@ -8985,6 +9072,8 @@ export interface DB {
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
   'insights.changeNote': InsightsChangeNote
+  'insights.comparisonConsent': InsightsComparisonConsent
+  'insights.comparisonFigure': InsightsComparisonFigure
   'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary

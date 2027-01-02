@@ -472,7 +472,7 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await page.goto('/settings/order-rules')
   await expect(page.getByRole('button', { name: 'Staff meal' })).toBeVisible()
   await page.getByLabel('Staff discount limit, percent').fill('15')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
 
   await page.goto('/pos')

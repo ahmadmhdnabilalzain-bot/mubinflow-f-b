@@ -2,6 +2,7 @@ import { aiModule } from './modules/ai/index.ts'
 import { catalogModule } from './modules/catalog/index.ts'
 import { channelsModule } from './modules/channels/index.ts'
 import { complianceModule } from './modules/compliance/index.ts'
+import { dealroomModule } from './modules/dealroom/index.ts'
 import { devicesModule } from './modules/devices/index.ts'
 import { floorModule } from './modules/floor/index.ts'
 import { guestAccountModule } from './modules/guestaccount/index.ts'
@@ -59,4 +60,5 @@ export const modules: AppModule[] = [
   noticesModule,
   publicPageModule,
   guestAccountModule,
+  dealroomModule,
 ]
