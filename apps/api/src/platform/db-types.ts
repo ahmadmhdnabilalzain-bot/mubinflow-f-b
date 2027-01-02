@@ -3079,6 +3079,7 @@ export interface OrderingGuestOrder {
   handover: 'curbside' | 'drive_thru' | null
   car: string | null
   carHereAt: string | null
+  leaveBy: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>

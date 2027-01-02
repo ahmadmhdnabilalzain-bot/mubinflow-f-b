@@ -684,7 +684,8 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         pending: lines.filter((l) => l.state === 'pending').length,
         waiting:
           order.status === 'open' && tableIds.length > 0 && !order.practice
-            ? (overdue(order, own, ctx.now, limits)?.waiting ?? null)
+            ? (overdue({ ...order, ordered: lines.some((l) => l.state !== 'removed') }, own, ctx.now, limits)
+                ?.waiting ?? null)
             : null,
         late: own.some(
           (t) =>
@@ -692,10 +693,13 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
             t.firedAt !== null &&
             dueBy(t.firedAt, t.prepMinutes, lateAfterMinutes) < now,
         ),
+        leaveBy: order.leaveBy,
+        // A time of its own, from a booking or from staff, counts before the venue's usual one.
         overTime:
-          tableMinutes > 0 &&
           order.status === 'open' &&
-          Date.parse(order.openedAt) + tableMinutes * 60_000 < ctx.now.getTime(),
+          (order.leaveBy
+            ? Date.parse(order.leaveBy) < ctx.now.getTime()
+            : tableMinutes > 0 && Date.parse(order.openedAt) + tableMinutes * 60_000 < ctx.now.getTime()),
         openedAt: order.openedAt,
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,

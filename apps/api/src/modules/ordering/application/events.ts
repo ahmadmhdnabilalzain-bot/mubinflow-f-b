@@ -32,6 +32,16 @@ export async function openForReservation(
   })
   if (!seated) return
   const { order, opened } = seated
+  const end = booking.durationMinutes ? Date.parse(booking.at) + booking.durationMinutes * 60_000 : 0
+  // A party that comes after its time was up is not told to leave at once.
+  if (end > ctx.now.getTime()) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ leaveBy: new Date(end).toISOString() })
+      .where('id', '=', order.id)
+      .execute()
+    await ctx.live('ordering', { id: order.id })
+  }
   // Somebody seated them first: the booking is added to that order.
   if (!opened) {
     if (booking.guestId) await attachGuest(ctx, order, booking.guestId)

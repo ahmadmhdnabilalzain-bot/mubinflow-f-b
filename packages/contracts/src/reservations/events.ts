@@ -20,7 +20,11 @@ export const reservationsEvents = {
   'reservations.changed': Reservation,
   'reservations.cancelled': Reservation.extend({ reason: z.string().nullable() }),
   'reservations.reminder_due': Reservation,
-  'reservations.arrived': Reservation.extend({ orderId: Id.nullable() }),
+  'reservations.arrived': Reservation.extend({
+    orderId: Id.nullable(),
+    /** How long the table is theirs. Ordering says on the table when it is needed again. */
+    durationMinutes: z.int().optional(),
+  }),
   'reservations.no_show': Reservation,
   /** The host marked a seated party as gone. */
   'reservations.left': Reservation,
