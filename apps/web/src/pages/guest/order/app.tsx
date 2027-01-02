@@ -202,7 +202,13 @@ function Visit({
   useIdle(kiosk, sent ? 20 : 90, reset)
 
   const closed = shop?.closed ?? null
-  const canOrder = state.visit === 'open' && state.mode !== 'look' && !state.blocked && !away && !closed
+  // Outside the shop's hours an order can still be placed for later.
+  const canOrder =
+    state.visit === 'open' &&
+    state.mode !== 'look' &&
+    !state.blocked &&
+    !away &&
+    (!closed || closed === 'hours')
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
@@ -219,7 +225,8 @@ function Visit({
   }
 
   return (
-    <div className="grid gap-2">
+    // One column that may be narrower than what is in it, so that the row of sections scrolls and not the page.
+    <div className="grid grid-cols-1 gap-2">
       <header>
         <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
         <p className="text-ink-soft">

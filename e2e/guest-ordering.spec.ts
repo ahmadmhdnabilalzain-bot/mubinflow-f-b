@@ -1,4 +1,4 @@
-import { floorApi, guestOrderingApi, identityApi, orderingApi } from '@mubinflow/contracts'
+import { floorApi, guestOrderingApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -39,6 +39,10 @@ test('two phones and a waiter at one table', async ({ page, browser }) => {
   await expect(layla.getByRole('heading', { name: 'Palm Kitchen' })).toBeVisible()
   await expect(layla.getByText('Marina · Table T1')).toBeVisible()
   await expectGoodPage(layla)
+  // An old, small phone: nothing may stick out of the side.
+  await layla.setViewportSize({ width: 320, height: 568 })
+  await expectGoodPage(layla)
+  await layla.setViewportSize(PHONE)
 
   // A pizza without onion and with a note, and a coffee: sent without anybody's help.
   await dish(layla, 'Margherita').click()
@@ -129,6 +133,36 @@ test('the owner sets up the online shop and somebody orders a delivery', async (
   await expect(guest.getByText(/Order \d+ is with the kitchen/)).toBeVisible()
   await expectGoodPage(guest)
 
+  // Outside the opening hours an order is still taken, for later only.
+  const {
+    paused: _paused,
+    url: _url,
+    ...shop
+  } = await api(page.request, guestOrderingApi.getShop, {
+    branchId: company.branchId,
+  })
+  const hour = (ahead: number) => {
+    const at = new Date(Date.now() + ahead * 3_600_000)
+    return new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Asia/Dubai' }).format(at)
+  }
+  await api(page.request, guestOrderingApi.saveShop, {
+    body: { ...shop, openFrom: hour(2), openTo: hour(5) },
+    branchId: company.branchId,
+  })
+  await guest.reload()
+  await expect(guest.getByText(/We are closed now/)).toBeVisible()
+  await dish(guest, 'Latte').click()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  const place = dialog(guest).getByRole('button', { name: /^Place the order/ })
+  await expect(place).toBeDisabled()
+  const wanted = new Date(Date.now() + 3 * 3_600_000 + 4 * 3_600_000).toISOString().slice(0, 16)
+  await dialog(guest)
+    .getByLabel(/^For later/)
+    .fill(wanted)
+  await place.click()
+  await expect(guest.getByText(/Wanted at/)).toBeVisible()
+
   await api(page.request, guestOrderingApi.pauseShop, { body: { paused: true }, branchId: company.branchId })
   await guest.reload()
   await expect(guest.getByText(/too busy for online orders/)).toBeVisible()
@@ -168,5 +202,43 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
   await tablet.getByRole('button', { name: 'Next guest' }).click()
   await expect(dish(tablet, 'Latte')).toBeVisible()
   await expect(tablet.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a guest pays from the phone, with a tip, and keeps the receipt', async ({ page, browser }) => {
+  const errors: string[] = []
+  const { company, tables, address } = await venue(page)
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, guestOrderingApi.saveSettings, {
+    body: { defaultMode: 'pay' },
+    branchId: company.branchId,
+  })
+  const guest = await phone(browser, errors)
+  await guest.goto(address(tables.T1))
+  await dish(guest, 'Latte').click()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await dialog(guest)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+
+  await guest.getByRole('button', { name: 'Pay on your phone' }).click()
+  await dialog(guest).getByRole('button', { name: '5', exact: true }).click()
+  await expectGoodPage(guest)
+  await dialog(guest)
+    .getByRole('button', { name: /^Pay AED\s25\.00/ })
+    .click()
+  // The gateway's own page, here the practice one.
+  await guest.getByRole('button', { name: 'Pay', exact: false }).first().click()
+  await expect(guest.getByText(/Paid AED\s25\.00/)).toBeVisible()
+  await expect(guest.getByText('The bill is paid.', { exact: false })).toBeVisible()
+  await expectGoodPage(guest)
+
+  const [receipt] = await Promise.all([
+    guest.waitForEvent('popup'),
+    guest.getByRole('link', { name: 'Open the receipt' }).click(),
+  ])
+  await expect(receipt.getByText('Latte')).toBeVisible()
+  await expectGoodPage(receipt)
   expect(errors).toEqual([])
 })

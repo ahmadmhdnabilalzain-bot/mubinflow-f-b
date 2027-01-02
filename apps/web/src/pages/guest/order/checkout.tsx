@@ -65,7 +65,9 @@ function useFulfilment(shop: GuestShopInfo | null) {
         ...(kind === 'delivery' ? { zone, address: form.address.trim() } : {}),
       }
     },
-    ready: !shop || (form.name.trim() !== '' && form.phone.trim().length >= 7),
+    ready:
+      !shop ||
+      (form.name.trim() !== '' && form.phone.trim().length >= 7 && (shop.closed !== 'hours' || later !== '')),
   }
 }
 
