@@ -33,3 +33,11 @@
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
 - A joined ingredient keeps its history under its old id: the weighted average of the keeper does not take in bills still filed under the old one (the other costing methods do).
 - Bought ingredients can be joined only with bought ones, prepared with prepared, in the same unit.
+
+**Swaps.** An option that takes one ingredient out altogether and puts one other of the same unit in (oat drink for milk) is a swap: the new one takes the amount the dish used of the old one, sizes included. The quantity written on the option counts only for a dish that used none. Anything else on the option (another unit, a part taken out) counts as written.
+
+**A dearer bill.** A bill line is compared with the quantity-weighted unit price of the last three bills of that ingredient. Above the set share (10% unless changed) the bill form says so before saving and a notification follows saving, naming the dishes whose food cost share at the new price is over the target. Sizes and options are not costed for this.
+
+**Counting on a phone.** Lines follow the walking order set per branch on the count sheet (`branch_ingredient.walk_order`). A code on a pack (`stock.barcode`) leads to its line: typed, from a hand scanner, or read by the camera where the browser has `BarcodeDetector` and the page is on https (Chrome on Android; not Safari, and not a venue address on plain http). Entries are kept on the phone (`features/stock/count-outbox.ts`) and sent when the connection is back, each with its age, so it is compared with what the books held then. Not covered: opening the app with no connection at all; the sheet must already be open. The camera was never tried on a real phone.
+
+**Recipe changes on a day.** A version carries `effective_from`; the recipe is the latest one to have started (company day, UAE date). A scheduled change is called off by a later row marked `withdrawn`, since versions are only added. Costs of past sales are already frozen and never change.

@@ -67,7 +67,7 @@ function Event({ event }: { event: CateringDetail }) {
     )
   const open = event.status !== 'done' && event.status !== 'cancelled'
   const canQuote = event.status === 'inquiry' || event.status === 'quoted'
-  const due = (event.totalFils ?? 0) - event.paidFils
+  const due = (event.totalFils ?? 0) - event.paidFils - event.writtenOffFils
   const accepted = event.quotes.find((q) => q.version === event.acceptedVersion)
   return (
     <>

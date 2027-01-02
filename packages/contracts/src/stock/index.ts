@@ -146,6 +146,25 @@ export type MovementKind = z.infer<typeof MovementKind>
 
 export const DishRef = z.object({ menuItemId: Id, name: z.string(), nameAr: z.string().nullable() })
 
+/** Money per base unit is in micro-AED. Empty usual: the ingredient was never billed before. */
+export const PriceCheck = z.object({
+  unitCostMicro: z.int(),
+  usualUnitCostMicro: z.int().nullable(),
+  riseBp: z.int().nullable(),
+  dearer: z.boolean(),
+  /** Dishes that cost more than the target share of their price if this price stays. */
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      costBp: z.int(),
+      wasCostBp: z.int(),
+    }),
+  ),
+})
+export type PriceCheck = z.infer<typeof PriceCheck>
+
 export const IngredientDetail = z.object({
   ingredient: StockRow,
   places: z.array(z.object({ placeId: Id, qty: z.int() })),
@@ -227,6 +246,8 @@ export const RecipeInput = z.object({
   scaleBp: z.int().min(0).max(100_000).default(10_000),
   method: z.string().trim().max(5000).nullish(),
   lines: z.array(RecipeLine).max(80),
+  /** The day this version starts to apply. Left out: today. */
+  effectiveFrom: IsoDate.nullish(),
 })
 export type RecipeInput = z.input<typeof RecipeInput>
 
@@ -237,7 +258,21 @@ const CostShare = z.object({
   grossQty: z.int(),
   costMicro: z.int().nullable(),
 })
+export const RecipeVersion = z.object({
+  version: z.int(),
+  effectiveFrom: IsoDate.nullable(),
+  savedAt: IsoDateTime,
+  status: z.enum(['current', 'scheduled', 'old']),
+  outputQty: z.int(),
+  scaleBp: z.int(),
+  method: z.string().nullable(),
+  lines: z.array(RecipeLine),
+})
+export type RecipeVersion = z.infer<typeof RecipeVersion>
+
 export const RecipeDetail = z.object({
+  /** The latest versions, newest first. The one shown above them is the current one. */
+  versions: z.array(RecipeVersion),
   version: z.int(),
   outputQty: z.int(),
   scaleBp: z.int(),
@@ -296,6 +331,8 @@ export const CostingSettings = z.object({
   targetCostBp: z.int().min(500).max(9_000),
   /** Tell me when a supplier bill raises a dish's cost by more than this. */
   alertRiseBp: z.int().min(100).max(10_000),
+  /** Warn when a bill is dearer than the last three of the same ingredient by more than this. */
+  billRiseBp: z.int().min(100).max(10_000).default(1_000),
 })
 export type CostingSettings = z.infer<typeof CostingSettings>
 
@@ -322,7 +359,20 @@ export const CountLine = z.object({
   countedBy: z.string().nullable(),
 })
 export type CountLine = z.infer<typeof CountLine>
-export const CountSheet = z.object({ count: Count, places: z.array(Place), lines: z.array(CountLine) })
+/** A printed code as a scanner gives it: digits on most packs, letters on some. */
+export const Barcode = z
+  .string()
+  .trim()
+  .min(4)
+  .max(64)
+  .regex(/^[0-9A-Za-z-]+$/)
+export const CountSheet = z.object({
+  count: Count,
+  places: z.array(Place),
+  /** In walking order, where one was set. */
+  lines: z.array(CountLine),
+  barcodes: z.array(z.object({ code: z.string(), ingredientId: Id })),
+})
 export const CountReview = z.object({
   count: Count,
   lines: z.array(
@@ -530,6 +580,18 @@ export const stockApi = {
     params: IdParams,
     response: IngredientDetail,
   }),
+  priceCheck: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients/:id/price-check',
+    summary: 'Whether a price is well above the last three bills, and which dishes it hurts',
+    access: 'stock.view_cost',
+    params: IdParams,
+    query: z.object({
+      qty: z.coerce.number().int().positive(),
+      netFils: z.coerce.number().int().min(0),
+    }),
+    response: PriceCheck,
+  }),
   saveIngredient: endpoint({
     method: 'PUT',
     path: '/stock/ingredients/:id',
@@ -603,6 +665,16 @@ export const stockApi = {
     body: RecipeInput,
     response: RecipeDetail,
   }),
+  withdrawRecipe: endpoint({
+    method: 'POST',
+    path: '/stock/recipes/:kind/:id/withdraw',
+    summary: 'Call off a recipe change set for a later day',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ kind: RecipeKind, id: Id }),
+    body: z.object({ effectiveFrom: IsoDate }),
+    response: RecipeDetail,
+  }),
   costing: endpoint({
     method: 'GET',
     path: '/stock/costing',
@@ -663,7 +735,31 @@ export const stockApi = {
     access: 'stock.count',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ ingredientId: Id, placeId: Id, qty: Qty.nullable() }),
+    body: z.object({
+      ingredientId: Id,
+      placeId: Id,
+      qty: Qty.nullable(),
+      /** For an entry sent late, such as after a lost connection: how long ago it was counted. */
+      ageSeconds: z.int().min(0).max(604_800).optional(),
+    }),
+    response: Ok,
+  }),
+  arrangeShelf: endpoint({
+    method: 'PUT',
+    path: '/stock/shelf-order',
+    summary: 'The order in which the things on a shelf are walked past',
+    access: 'stock.count',
+    scope: 'branch',
+    body: z.object({ ingredientIds: z.array(Id).min(1).max(500) }),
+    response: Ok,
+  }),
+  linkBarcode: endpoint({
+    method: 'PUT',
+    path: '/stock/barcodes/:code',
+    summary: 'Say which ingredient a printed code stands for',
+    access: 'stock.count',
+    params: z.object({ code: Barcode }),
+    body: z.object({ ingredientId: Id }),
     response: Ok,
   }),
   submitCount: endpoint({
@@ -783,6 +879,7 @@ export const stockApi = {
     path: '/stock/decisions/recipe',
     summary: 'Choose which of two recipes counts',
     access: 'stock.recipes',
+    wholeCompany: true,
     only: 'cloud',
     body: z.object({ kind: RecipeKind, targetId: Id, version: z.int(), use: z.enum(['inUse', 'other']) }),
     response: Ok,
@@ -792,6 +889,7 @@ export const stockApi = {
     path: '/stock/decisions/ingredient',
     summary: 'Choose which of two changes to an ingredient counts',
     access: 'stock.manage',
+    wholeCompany: true,
     only: 'cloud',
     body: z.object({ id: Id, use: z.enum(['inUse', 'other']) }),
     response: Ok,
@@ -801,6 +899,7 @@ export const stockApi = {
     path: '/stock/ingredients/join',
     summary: 'Join two ingredients that are the same thing',
     access: 'stock.manage',
+    wholeCompany: true,
     only: 'cloud',
     body: z.object({ keepId: Id, otherId: Id }),
     response: Ok,

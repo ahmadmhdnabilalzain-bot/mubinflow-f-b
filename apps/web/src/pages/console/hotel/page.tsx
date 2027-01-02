@@ -84,7 +84,7 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
             header: t('state'),
             cell: (r) => (
               <div className="flex flex-wrap items-center gap-2">
-                {r.kind === 'package' ? (
+                {r.packageBilled ? (
                   <Badge>{t('hotel.state.package')}</Badge>
                 ) : (
                   <Badge tone={TONES[r.state]}>{t(`hotel.state.${r.state}`)}</Badge>
@@ -113,7 +113,7 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
             { header: t('room.guest'), value: (r) => r.guestName },
             { header: t('hotel.kind'), value: (r) => t(`hotel.kind.${r.kind}`) },
             { header: t('amount'), value: (r) => r.amountFils, kind: 'money' },
-            { header: t('state'), value: (r) => t(`hotel.state.${r.state}`) },
+            { header: t('state'), value: (r) => t(`hotel.state.${r.packageBilled ? 'package' : r.state}`) },
           ]}
         />
       </div>

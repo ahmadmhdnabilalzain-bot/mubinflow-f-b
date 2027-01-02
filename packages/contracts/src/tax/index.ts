@@ -630,6 +630,7 @@ export const taxApi = {
     path: '/tax/einvoicing/settings',
     summary: 'Change e-invoicing settings',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     body: EInvoiceSettings,
     response: Readiness,
   }),
@@ -648,6 +649,7 @@ export const taxApi = {
     path: '/tax/einvoices/:id/send',
     summary: 'Check the data again and send now',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     params: IdParams,
     response: EInvoiceRecord,
   }),
@@ -665,6 +667,7 @@ export const taxApi = {
     path: '/tax/einvoices/incoming/check',
     summary: 'Ask the provider for new supplier e-invoices',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     response: z.object({ received: z.int() }),
   }),
   auditFile: endpoint({

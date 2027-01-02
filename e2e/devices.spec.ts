@@ -73,7 +73,7 @@ async function tillScreen(owner: Page, browser: Browser, branchId: string) {
   await page.getByRole('button', { name: 'Sara' }).click()
   await page.keyboard.type('2468')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  await expect(page).toHaveURL(/\/pos\/till$/)
   return page
 }
 
@@ -305,6 +305,27 @@ test('cash at the counter prints the receipt and opens the drawer', async ({ pag
 
   await page.getByRole('button', { name: 'Print receipt', exact: true }).click()
   await expect(page.getByText('Sent to the receipt printer', { exact: true })).toBeVisible()
-  bridge.stop()
+
+  // The X report on the same printer.
+  await page.goto('/pos/shift')
+  await page.getByRole('button', { name: 'X report', exact: true }).click()
+  const pages = printer.pages.length
+  await page.getByRole('button', { name: 'Print on the receipt printer' }).click()
+  await expect.poll(() => printer.pages.length).toBe(pages + 1)
+  await expectGoodPage(page)
+
+  // A till that should ask first.
+  await page.goto('/settings/printers')
+  await page.getByLabel('Other screens').selectOption({ label: 'Ask first' })
+  await expectGoodPage(page)
+  await page.goto('/pos/counter')
+  await item(page, 'Latte').click()
+  await page.getByRole('button', { name: 'Take payment', exact: true }).click()
+  await page.getByRole('button', { name: '50.00', exact: true }).click()
+  await expect(page.getByText('Print the receipt?')).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'No receipt', exact: true }).click()
+  await expect(page.getByText('Print the receipt?')).toBeHidden()
+  await bridge.stop()
   printer.close()
 })

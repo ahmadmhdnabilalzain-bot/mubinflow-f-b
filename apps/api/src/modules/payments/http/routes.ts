@@ -7,6 +7,7 @@ import { collectAccount } from '../application/accounts.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { printMoneyReport } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
@@ -110,6 +111,7 @@ export function paymentsRoutes(implement: Implement): void {
   })
   implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
   implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
+  implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
   implement(api.list, (ctx, { query }) => moneyRows(ctx, { ...query, branchId: ctx.branch }))
