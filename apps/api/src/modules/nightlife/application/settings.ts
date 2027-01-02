@@ -2,6 +2,7 @@ import type { NightSettings, NightSettingsView } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
 import { testHoldAvailable } from '../infrastructure/card-hold.ts'
 import { houseItems } from './house.ts'
@@ -14,7 +15,8 @@ const MADE = 'nightlife.items_made'
  * themselves. Only once: an owner who then chooses otherwise is not overruled.
  */
 async function makeItemsOnce(ctx: Ctx): Promise<void> {
-  if (!ctx.can('nightlife.manage')) return
+  // Only the server in charge of the branch may write its settings; another one only looks.
+  if (!ctx.can('nightlife.manage') || !(await runsThisBranch(ctx))) return
   await ctx.lock(MADE)
   if (await ctx.setting(MADE, z.boolean(), false)) return
   const settings = await readSettings(ctx)

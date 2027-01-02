@@ -66,6 +66,7 @@ export async function startShisha(ctx: Ctx, input: z.output<typeof ShishaStart>)
   if (!input.ageChecked) {
     throw invalid('age_not_checked', 'Check that everyone is 18 or older')
   }
+  if (input.deposit) ctx.require('payments.take')
   const settings = await readSettings(ctx)
   if (settings.shishaSeats === 0) {
     throw invalid('no_seat_limit', 'Enter the number of seats on your shisha permit first')

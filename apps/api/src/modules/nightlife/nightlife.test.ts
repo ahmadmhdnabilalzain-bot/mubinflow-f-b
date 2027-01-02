@@ -4,6 +4,7 @@ import {
   floorApi,
   nightlifeApi,
   orderingApi,
+  paymentsApi,
   stockApi,
   taxApi,
 } from '@mubinflow/contracts'
@@ -742,6 +743,30 @@ describe('shisha', () => {
     expect(Object.entries(accounts).filter(([name]) => /deposit/i.test(name))).toEqual([])
     const { items } = await c.owner.call(taxApi.listInvoices, { query: {} })
     expect(items.map((i) => i.totalFils)).toEqual([10_000])
+  })
+
+  it('takes a cash deposit only into an open drawer, and pays it back from it', async () => {
+    const c = await club()
+    await openNight(c)
+    const start = () =>
+      c.owner.call(nightlifeApi.startShisha, {
+        body: {
+          label: 'T3',
+          flavour: 'Mint',
+          seats: 1,
+          ageChecked: true,
+          deposit: { paymentId: crypto.randomUUID(), amountFils: 10_000, method: 'cash' },
+        },
+      })
+    await expect(start()).rejects.toMatchObject({ code: 'no_shift' })
+    // The refused start left no session holding a seat.
+    expect((await c.owner.call(nightlifeApi.shishaBoard)).seatsUsed).toBe(0)
+    await c.owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 20_000 } })
+    const session = await start()
+    await c.owner.call(nightlifeApi.endShisha, { params: { id: session.id }, body: { deposit: 'return' } })
+    await t.drainEvents()
+    const accounts = await books(c.company, '2027-01-01')
+    expect(Object.entries(accounts).filter(([name]) => /deposit/i.test(name))).toEqual([])
   })
 
   it('is never started in Sharjah', async () => {
