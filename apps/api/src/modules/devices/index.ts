@@ -1,5 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { printCancellation, printFiredTickets } from './application/printing.ts'
+import { printAllergyWarning, printCancellation, printFiredTickets } from './application/printing.ts'
 import { giveUpSilent } from './application/terminal.ts'
 import { devicesRoutes } from './http/routes.ts'
 
@@ -21,6 +21,7 @@ export const devicesModule: AppModule = {
   handlers: [
     on('ordering.tickets_fired', 'devices.print_tickets', printFiredTickets),
     on('ordering.line_voided', 'devices.print_cancellation', printCancellation),
+    on('ordering.allergy_told', 'devices.print_allergy_warning', printAllergyWarning),
   ],
   schedules: [{ name: 'devices.give_up_silent', every: { minutes: 1 }, each: 'branch', run: giveUpSilent }],
 }

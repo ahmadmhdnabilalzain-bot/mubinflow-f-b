@@ -9,6 +9,7 @@ import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
+import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
@@ -215,6 +216,7 @@ export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typ
         entityId: orderId,
         details: { number: order.number, allergens: allergies },
       })
+      await warnKitchen(ctx, orderId)
     }
   }
   await touched(ctx, orderId)
@@ -245,6 +247,7 @@ export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): P
       .set({ allergies: [...new Set([...order.allergies, ...more])] })
       .where('id', '=', order.id)
       .execute()
+    await warnKitchen(ctx, order.id)
     return
   }
   const allergies = [...new Set([...order.allergies, ...(await guestAllergens(ctx, guestId))])]
@@ -253,6 +256,7 @@ export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): P
     .set({ guestId, allergies })
     .where('id', '=', order.id)
     .execute()
+  await warnKitchen(ctx, order.id)
   const tables = await tableIdsOf(ctx, order.id)
   await announce(ctx, order, 'ordering.guest_attached', about({ ...order, guestId }, tables))
 }
@@ -435,6 +439,7 @@ export async function moveLines(
       .execute()
   }
   await ensureRestCheck(ctx, to.id)
+  await warnKitchen(ctx, to.id)
   await markChanged(ctx, from)
   await markChanged(ctx, to)
 
@@ -552,6 +557,7 @@ async function tablesToClear(ctx: Ctx): Promise<string[]> {
     .distinct()
     .where('t.branchId', '=', ctx.branch)
     .where('o.status', '=', 'closed')
+    .where('o.practice', '=', false)
     .where('t.clearedAt', 'is', null)
     .where('t.releasedAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString())
     .execute()
