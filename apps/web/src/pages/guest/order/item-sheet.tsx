@@ -1,6 +1,7 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
 import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
+import { contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
 import { useText } from './text.ts'
@@ -189,13 +190,28 @@ export function ItemSheet({
       onClose={onClose}
       footer={
         orderable ? (
-          <Button
-            wide
-            disabled={!ready}
-            onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
-          >
-            {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
-          </Button>
+          <div className="grid gap-2">
+            {conflicts.length > 0 && (
+              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-1 size-5"
+                />
+                {x.t('allergy_agree', {
+                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
+                })}
+              </label>
+            )}
+            <Button
+              wide
+              disabled={!ready}
+              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+            >
+              {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
+            </Button>
+          </div>
         ) : (
           <p className="text-center font-semibold">
             {item.soldOut ? x.t('sold_out') : item.askStaff ? x.t(`ask.${item.askStaff}`) : x.t('ask.order')}
@@ -229,12 +245,9 @@ export function ItemSheet({
             })}
           </p>
         )}
-        <p className="text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft" data-testid="contains">
           {[
-            item.allergens.length > 0 &&
-              x.t('contains', {
-                list: item.allergens.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-              }),
+            containsText(x, contained(item, items, inside.slice(1))),
             ...item.diets.map((d) => x.t(`diet.${d}`)),
             item.containsAlcohol && x.t('alcohol'),
             item.containsPork && x.t('pork'),
@@ -274,6 +287,7 @@ export function ItemSheet({
                         >
                           {x.name(option)}
                           {c.surchargeFils > 0 && <span className="num"> +{x.money(c.surchargeFils)}</span>}
+                          <span className="block text-sm">{containsText(x, contained(option, items))}</span>
                         </button>
                       ) : null
                     })}
@@ -319,19 +333,6 @@ export function ItemSheet({
                 +
               </Button>
             </div>
-            {conflicts.length > 0 && (
-              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-1 size-5"
-                />
-                {x.t('allergy_agree', {
-                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-                })}
-              </label>
-            )}
           </>
         )}
       </div>

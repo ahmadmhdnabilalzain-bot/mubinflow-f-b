@@ -18,6 +18,7 @@ export { ledgerSettings, saveFilingPeriod } from './application/forecast.ts'
 export {
   chargeHouseAccount,
   collectFromAccount,
+  houseAccountChoices,
   houseAccountCompanies,
   paymentsOnNoAccount,
 } from './application/house-accounts.ts'

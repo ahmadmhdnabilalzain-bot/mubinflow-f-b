@@ -3,12 +3,13 @@ import { useSearchParams } from 'react-router'
 import { renderSVG } from 'uqr'
 import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { Button, QueryView } from '@/shared/ui'
 
 /** Table cards: one to sign up, one to rate the visit. In both languages, whatever the screen shows. */
 export default function GuestCardsPage() {
   const t = useT('guests')
+  const localName = useLocalName()
   const [params] = useSearchParams()
   const { me, branch } = useSession()
   const shown = me.branches.find((b) => b.id === params.get('branch')) ?? branch
@@ -49,7 +50,7 @@ export default function GuestCardsPage() {
                   />
                   <p className="text-sm">{t('card.scan')}</p>
                   <p className="text-sm font-medium">
-                    {me.company.name} · {shown.name}
+                    {localName({ name: me.company.name, nameAr: me.company.legalNameAr })} · {shown.name}
                   </p>
                 </section>
               ))}
@@ -64,6 +65,7 @@ export default function GuestCardsPage() {
 /** One guest's card. A barcode reader at the till reads it and puts them on the order. */
 function OwnCard({ id }: { id: string }) {
   const t = useT('guests')
+  const localName = useLocalName()
   const { me } = useSession()
   const profile = useApi(guestsApi.get, { params: { id } })
   return (
@@ -81,7 +83,7 @@ function OwnCard({ id }: { id: string }) {
               src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(`G-${guest.regularNumber}`))}`}
             />
             <p className="num text-lg font-medium">{guest.regularNumber}</p>
-            <p className="text-sm">{me.company.name}</p>
+            <p className="text-sm">{localName({ name: me.company.name, nameAr: me.company.legalNameAr })}</p>
           </section>
         )}
       </QueryView>

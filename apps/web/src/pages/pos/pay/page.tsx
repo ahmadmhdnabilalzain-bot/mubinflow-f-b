@@ -19,6 +19,7 @@ import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
+import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { ReopenedBalance } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -83,6 +84,13 @@ export default function PayPage() {
             ) : (
               <>
                 <PackPayActions checkId={data.checkId} />
+                {till.data?.onlineEnabled && !data.practice && data.openFils > 0 && (
+                  <div className="mx-auto mb-3 flex max-w-5xl justify-end">
+                    <PayLinkButton
+                      target={{ purpose: 'check', referenceId: data.checkId, amountFils: data.openFils }}
+                    />
+                  </div>
+                )}
                 <Take
                   key={data.checkId}
                   view={data}

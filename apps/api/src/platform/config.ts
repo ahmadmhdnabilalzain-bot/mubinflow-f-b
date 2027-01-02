@@ -69,6 +69,8 @@ const Env = z.object({
   MF_AI_SELLER_LIMIT_FILS: z.coerce.number().int().min(0).optional(),
   /** For browser tests and demos: answers are made up here and nothing is sent. Ignored in production. */
   MF_AI_PRACTICE: z.enum(['0', '1']).default('0'),
+  /** A file that stands for every picture where practice is on. */
+  MF_AI_PRACTICE_PICTURE: z.string().optional(),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -102,6 +104,7 @@ export interface Config {
     prices: Record<string, { input: number; output: number; image?: number | undefined }>
     sellerLimitFils: number | null
     practice: boolean
+    practicePicture: string | null
   }
   licencePublicKey: string | null
 }
@@ -168,6 +171,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
       prices: AiPrices.parse(JSON.parse(env.MF_AI_PRICES ?? '{}')),
       sellerLimitFils: env.MF_AI_SELLER_LIMIT_FILS ?? null,
       practice: env.MF_AI_PRACTICE === '1' && env.NODE_ENV !== 'production',
+      practicePicture: env.MF_AI_PRACTICE_PICTURE || null,
     },
     licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,
   }

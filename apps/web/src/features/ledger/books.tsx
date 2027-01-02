@@ -46,6 +46,8 @@ export function Journal() {
   const [cursors, setCursors] = useState<string[]>([])
   const [open, setOpen] = useState<JournalEntry | null>(null)
   const [adding, setAdding] = useState(false)
+  /** The day the reversal is dated, while it is being asked for. */
+  const [backOn, setBackOn] = useState<string | null>(null)
   const cursor = cursors.at(-1)
   const query = useApi(ledgerApi.journal, {
     query: { limit: 50, ...(cursor ? { cursor } : {}) },
@@ -129,16 +131,7 @@ export function Journal() {
           description={format.date(open.date)}
           footer={
             can('ledger.manage') && !open.reversed && !open.reversesId ? (
-              <Button
-                variant="secondary"
-                busy={reverse.isPending}
-                onClick={() =>
-                  reverse.mutate(
-                    { params: { id: open.id }, body: { date: todayDate() } },
-                    { onError: (e) => toast('error', errorText(e)) },
-                  )
-                }
-              >
+              <Button variant="secondary" onClick={() => setBackOn(open.date)}>
                 {t('journal.reverse')}
               </Button>
             ) : undefined
@@ -158,6 +151,39 @@ export function Journal() {
               </li>
             ))}
           </ul>
+        </Dialog>
+      )}
+      {open && backOn !== null && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setBackOn(null)}
+          title={t('journal.reverse')}
+          footer={
+            <Button
+              variant="danger"
+              busy={reverse.isPending}
+              disabled={!backOn}
+              onClick={() =>
+                reverse.mutate(
+                  { params: { id: open.id }, body: { date: backOn } },
+                  { onSuccess: () => setBackOn(null), onError: (e) => toast('error', errorText(e)) },
+                )
+              }
+            >
+              {t('journal.reverse')}
+            </Button>
+          }
+        >
+          <div className="grid gap-3">
+            <p>{t('journal.reverse_ask')}</p>
+            <TextField
+              type="date"
+              label={t('journal.reverse_date')}
+              value={backOn}
+              onChange={(e) => setBackOn(e.target.value)}
+            />
+          </div>
         </Dialog>
       )}
       {adding && <ManualEntry onClose={() => setAdding(false)} />}

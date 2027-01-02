@@ -1,4 +1,9 @@
-import { type AvailabilityState, catalogApi, type SetAvailability } from '@mubinflow/contracts'
+import {
+  type AvailabilityState,
+  catalogApi,
+  type SetAvailability,
+  type StockFollowRow,
+} from '@mubinflow/contracts'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -20,6 +25,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { StockList, StockSettings, stockRefreshes, useStockReason } from './stock.tsx'
 
 interface Row {
   id: string
@@ -30,7 +36,7 @@ interface Row {
   state: AvailabilityState
 }
 
-const refreshes = [catalogApi.availability, catalogApi.getSettings]
+const refreshes = stockRefreshes
 
 export default function SoldOutPage() {
   const t = useT('catalog')
@@ -87,31 +93,15 @@ export default function SoldOutPage() {
                   tabs={[
                     { key: 'items', label: t('soldOut.dishes'), content: <Tiles rows={items} /> },
                     { key: 'options', label: t('soldOut.options'), content: <Tiles rows={options} /> },
+                    { key: 'stock', label: t('stockFollow.tab'), content: <StockList /> },
                   ]}
                 />
               )
             }}
           </QueryView>
-          {can('catalog.manage_menu') && <AutoSetting />}
+          {can('catalog.manage_menu') && <StockSettings />}
         </div>
       </div>
-    </div>
-  )
-}
-
-function AutoSetting() {
-  const t = useT('catalog')
-  const settings = useApi(catalogApi.getSettings, { live: ['catalog'] })
-  const save = useAction(catalogApi.saveSettings, { refreshes })
-  if (!settings.data) return null
-  return (
-    <div className="rounded-card border border-line bg-surface px-4 py-3">
-      <Toggle
-        label={t('soldOut.auto')}
-        hint={t('soldOut.auto_hint')}
-        checked={settings.data.autoSoldOut}
-        onChange={(autoSoldOut) => save.mutate({ body: { autoSoldOut } })}
-      />
     </div>
   )
 }
@@ -123,6 +113,9 @@ function Tiles({ rows }: { rows: Row[] }) {
   const errorText = useErrorText('catalog')
   const [more, setMore] = useState<Row | null>(null)
   const set = useAction(catalogApi.setAvailability, { refreshes })
+  const follow = useApi(catalogApi.stockFollow, { live: ['catalog'] })
+  const reason = useStockReason()
+  const stockOf = new Map((follow.data ?? []).map((r) => [r.itemId ?? r.optionId, r]))
   const send = (body: Partial<SetAvailability> & { action: SetAvailability['action'] }, row: Row) =>
     set.mutate(
       { body: { ...row.target, ...body } },
@@ -165,6 +158,9 @@ function Tiles({ rows }: { rows: Row[] }) {
                   )}
                 </p>
               </div>
+              {row.state.byStock && stockOf.has(row.id) && (
+                <p className="text-sm">{reason(stockOf.get(row.id) as StockFollowRow)}</p>
+              )}
               <div className="flex gap-2">
                 <Button
                   size="lg"
@@ -201,6 +197,10 @@ function More({
   const t = useT('catalog')
   const [count, setCount] = useState(row.state.remaining ?? 5)
   const [until, setUntil] = useState('')
+  const { can } = useSession()
+  const stock = useApi(catalogApi.stockFollow)
+  const follows = useAction(catalogApi.neverFollowStock, { refreshes: stockRefreshes })
+  const never = (stock.data ?? []).some((r) => r.itemId === row.id && r.never)
   return (
     <Dialog open onClose={onClose} title={row.name}>
       <div className="grid gap-6">
@@ -265,6 +265,13 @@ function More({
             </Button>
           </div>
         </section>
+        {'itemId' in row.target && can('catalog.manage_menu') && (
+          <Toggle
+            label={t('stockFollow.never')}
+            checked={never}
+            onChange={(next) => follows.mutate({ params: { id: row.id }, body: { never: next } })}
+          />
+        )}
         {row.state.status !== 'available' && (
           <Button size="lg" onClick={() => onSend({ action: 'available' }, row)}>
             {t('soldOut.back')}

@@ -1,37 +1,14 @@
-import { type AppModule, on } from '../../platform/module.ts'
-import { onOrderChanged } from '../ordering/index.ts'
-import { guardReopen, referToDeposits } from '../payments/index.ts'
-import { followOrder } from './application/follow.ts'
-import { noteDocument, noteOrderOver } from './application/listeners.ts'
-import { remindCoal } from './application/shisha.ts'
-import { assertNotWalkedOut } from './application/tabs.ts'
-import { bookingsOfOrder } from './application/vip.ts'
-import { nightlifeRoutes } from './http/routes.ts'
-
 /** The only file other modules may import from nightlife. */
+export {
+  bindMinimum,
+  bookingShortfall,
+  bookingSpend,
+  holdToMinimum,
+  type Night,
+  nightAge,
+  nightOn,
+  prepareShortfall,
+} from './application/booked.ts'
 export { saveSettings as saveNightSettings } from './application/settings.ts'
 export { readSettings as readNightSettings } from './application/shared.ts'
 export { type CardHold, setCardHold } from './infrastructure/card-hold.ts'
-
-// A top-up and entry credit on a bill follow what happens to the rest of it.
-onOrderChanged('nightlife.follow_order', followOrder)
-// A deposit taken for a VIP table is offered first on that table's bill.
-referToDeposits('nightlife.bookings', bookingsOfOrder)
-// The debt of a walk-out follows the invoice it was written for.
-guardReopen('nightlife.walk_outs', assertNotWalkedOut)
-
-export const nightlifeModule: AppModule = {
-  name: 'nightlife',
-  routes: nightlifeRoutes,
-  handlers: [
-    on('tax.invoice_issued', 'nightlife.note_sale', (ctx, invoice) => noteDocument(ctx, invoice, 1)),
-    on('tax.credit_note_issued', 'nightlife.note_refund', (ctx, note) => noteDocument(ctx, note, -1)),
-    on('ordering.order_closed', 'nightlife.order_over', (ctx, order) =>
-      noteOrderOver(ctx, order.orderId, true),
-    ),
-    on('ordering.order_cancelled', 'nightlife.order_cancelled', (ctx, order) =>
-      noteOrderOver(ctx, order.orderId, false),
-    ),
-  ],
-  schedules: [{ name: 'nightlife.coal', every: { minutes: 1 }, each: 'branch', run: remindCoal }],
-}

@@ -284,3 +284,21 @@ test('last year is closed on its own page, and the new one starts at nothing', a
   await page.getByRole('tab', { name: 'Trial balance' }).click()
   await expect(page.getByRole('cell', { name: /3100/ })).toBeVisible()
 })
+
+test('reversing a journal entry asks first, and is dated as the entry unless changed', async ({ page }) => {
+  await ready(page)
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Journal' }).click()
+  const { items } = await api(page.request, ledgerApi.journal)
+  await page.getByRole('row', { name: /Sale / }).first().click()
+  const dialog = page.getByRole('dialog').first()
+  await dialog.getByRole('button', { name: 'Reverse this entry' }).click()
+  const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
+  await expect(ask.getByLabel('Date of the reversal')).not.toHaveValue('')
+  // Nothing is posted until it is answered.
+  expect((await api(page.request, ledgerApi.journal)).items).toHaveLength(items.length)
+  await ask.getByRole('button', { name: 'Reverse this entry' }).click()
+  await expect
+    .poll(async () => (await api(page.request, ledgerApi.journal)).items.length)
+    .toBe(items.length + 1)
+})

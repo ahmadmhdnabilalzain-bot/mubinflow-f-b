@@ -20,6 +20,7 @@ export interface CatalogAvailability {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  haveItSince: string | null
 }
 
 export interface CatalogComboChoice {
@@ -185,6 +186,11 @@ export interface CatalogPicture {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  provider: string | null
+  model: string | null
+  style: string | null
+  styleVersion: number | null
+  sourceFileId: string | null
 }
 
 export interface CatalogPictureDraft {
@@ -196,6 +202,11 @@ export interface CatalogPictureDraft {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  provider: string | null
+  model: string | null
+  style: string | null
+  styleVersion: number | null
+  sourceFileId: string | null
 }
 
 export interface CatalogPlannedChange {
@@ -345,6 +356,51 @@ export interface CatalogStockBlock {
   itemId: string
   ingredientId: string
   out: boolean
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockNever {
+  id: string
+  companyId: string
+  itemId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockOutage {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string | null
+  optionId: string | null
+  wentAt: string
+  cameAt: string | null
+  short: NullableJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockState {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string | null
+  optionId: string | null
+  portions: number | null
+  portionsPacked: number | null
+  short: NullableJson
+  countNeeded: Generated<boolean>
+  freshAt: string | null
+  asked: Generated<boolean>
+  agreed: Generated<boolean>
   at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -2462,6 +2518,7 @@ export interface IntegrationsApiKey {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  madeById: string | null
 }
 
 export interface IntegrationsApiOrder {
@@ -3220,7 +3277,7 @@ export interface NightlifeVipBooking {
   id: string
   companyId: string
   branchId: string
-  eventId: string
+  eventId: string | null
   tableId: string
   name: string
   phone: string | null
@@ -3236,6 +3293,7 @@ export interface NightlifeVipBooking {
   rowNode: string | null
   depositPaymentId: string | null
   depositFils: Generated<number>
+  reservationId: string | null
 }
 
 export interface NightlifeWalkOutDebt {
@@ -3993,7 +4051,10 @@ export interface PaymentsAttempt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  linkId: string | null
   payPage: NullableJson
+  cardScheme: string | null
+  cardArea: string | null
 }
 
 export interface PaymentsCashMovement {
@@ -4053,6 +4114,35 @@ export interface PaymentsDepositSlip {
   bankedFils: number | null
 }
 
+export interface PaymentsFeeClaim {
+  id: string
+  companyId: string
+  settlementId: string
+  state: 'claimed' | 'recovered' | 'accepted'
+  byName: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsFeeRule {
+  id: string
+  companyId: string
+  method: 'card' | 'online'
+  provider: Generated<string>
+  scheme: string | null
+  area: 'domestic' | 'international' | null
+  rateBp: number
+  fixedFils: Generated<number>
+  payoutDays: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -4084,6 +4174,8 @@ export interface PaymentsGatewayEvent {
   rowVersion: Generated<number>
   rowNode: string | null
   currency: string | null
+  cardScheme: string | null
+  cardArea: string | null
 }
 
 export interface PaymentsGiftOrder {
@@ -4137,6 +4229,26 @@ export interface PaymentsOwedRefund {
   parts: DefaultedJson
 }
 
+export interface PaymentsPayLink {
+  id: string
+  companyId: string
+  branchId: string
+  purpose: 'check' | 'deposit' | 'house_account'
+  referenceId: string
+  amountFils: number
+  language: Generated<'en' | 'ar'>
+  expiresAt: string
+  createdBy: string | null
+  createdAt: string
+  sentTo: string | null
+  sentAt: string | null
+  withdrawnAt: string | null
+  withdrawnBy: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsPayment {
   id: string
   companyId: string
@@ -4170,6 +4282,9 @@ export interface PaymentsPayment {
   foreignMinor: number | null
   foreignFils: number | null
   tipsPaymentId: string | null
+  linkId: string | null
+  cardScheme: string | null
+  cardArea: string | null
 }
 
 export interface PaymentsReceipt {
@@ -5611,6 +5726,22 @@ export interface ReservationsChannelCall {
   rowNode: string | null
 }
 
+export interface ReservationsHold {
+  id: string
+  companyId: string
+  branchId: string
+  tableIds: string[]
+  startsAt: string
+  durationMinutes: number
+  partySize: number
+  expiresAt: string
+  key: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsOccupancy {
   id: string
   companyId: string
@@ -5682,6 +5813,13 @@ export interface ReservationsReservation {
   channelId: string | null
   channelName: string | null
   channelRef: string | null
+  minSpendFils: Generated<number>
+  spendTerms: NullableJson
+  payBy: string | null
+  chosenByGuest: Generated<boolean>
+  ageConfirmed: number | null
+  venueNote: string | null
+  email: string | null
 }
 
 export interface ReservationsRules {
@@ -6223,6 +6361,21 @@ export interface SetupOldTillDay {
   businessDay: string
   amountFils: number
   note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  items: NullableJson
+  cashFils: number | null
+  cardFils: number | null
+}
+
+export interface SetupOldTillName {
+  id: string
+  companyId: string
+  branchId: string
+  oldName: string
+  name: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7015,6 +7168,9 @@ export interface DB {
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.stockNever': CatalogStockNever
+  'catalog.stockOutage': CatalogStockOutage
+  'catalog.stockState': CatalogStockState
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
   'channels.adSpend': ChannelsAdSpend
@@ -7227,11 +7383,14 @@ export interface DB {
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
   'payments.depositSlip': PaymentsDepositSlip
+  'payments.feeClaim': PaymentsFeeClaim
+  'payments.feeRule': PaymentsFeeRule
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder
   'payments.giftPage': PaymentsGiftPage
   'payments.owedRefund': PaymentsOwedRefund
+  'payments.payLink': PaymentsPayLink
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
@@ -7326,6 +7485,7 @@ export interface DB {
   'purchasing.supplierSubmission': PurchasingSupplierSubmission
   'reservations.channel': ReservationsChannel
   'reservations.channelCall': ReservationsChannelCall
+  'reservations.hold': ReservationsHold
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
@@ -7360,6 +7520,7 @@ export interface DB {
   'setup.importRun': SetupImportRun
   'setup.mark': SetupMark
   'setup.oldTillDay': SetupOldTillDay
+  'setup.oldTillName': SetupOldTillName
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
   'stock.barcode': StockBarcode

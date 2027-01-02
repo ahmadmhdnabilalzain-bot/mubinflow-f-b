@@ -9,6 +9,7 @@ import {
   slotsOn,
   stayMinutes,
   type TableSpec,
+  tablesWith,
   waitMinutes,
 } from './availability.ts'
 import { nextStatus } from './status.ts'
@@ -122,5 +123,25 @@ describe('pace, money, reminders and waiting', () => {
     expect(nextStatus('seated', 'cancel')).toBeNull()
     expect(nextStatus('left', 'seat')).toBeNull()
     expect(nextStatus('no_show', 'restore')).toBe('booked')
+  })
+})
+
+describe('picking a table', () => {
+  const table = (id: string, seats: number, combinesWith: string[] = []) => ({
+    id,
+    seats,
+    minSeats: 1,
+    combinesWith,
+    outdoor: false,
+    smoking: false,
+  })
+  const free = [table('a', 2, ['b']), table('b', 2, ['a', 'c']), table('c', 4, ['b']), table('d', 2)]
+
+  it('takes the table alone, or with the fewest that push against it', () => {
+    expect(tablesWith(free, 'c', 4)).toEqual(['c'])
+    expect(tablesWith(free, 'a', 4)).toEqual(['a', 'b'])
+    expect(tablesWith(free, 'a', 8)).toEqual(['a', 'b', 'c'])
+    expect(tablesWith(free, 'd', 4)).toBeNull()
+    expect(tablesWith(free, 'gone', 1)).toBeNull()
   })
 })

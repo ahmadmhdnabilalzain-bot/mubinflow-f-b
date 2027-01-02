@@ -59,6 +59,12 @@ Drivers in `infrastructure/gateways/`, beside one card company (kinds `pay_later
 - Aani: Al Etihad Payments gives merchants no interface, so it goes through Network International (request to pay to the guest's number). There is no Aani code to scan yet: the server call for one was not found.
 - None was tried with a real account. Each file says what is not confirmed.
 
+## Tap to Pay on a waiter's phone
+
+No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/07-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.
+
+So nothing is built that pretends. The waiter types the amount into the bank's own app on the phone and says what it showed, as with a stand-alone machine.
+
 ## Foreign cash
 
 - The owner lists currencies and rates per branch (till settings). Foreign notes are a cash payment worth `foreignValueFils` (core): the rate, rounded down to the till's coin. Change is in dirhams.
@@ -113,3 +119,11 @@ payment was paid out, never more than the bill. Staff tip shares and insights li
 nobody can be billed for it. With no account yet the till says so and links to where one is added. What the owners
 eat or take is its own tender, "owner": it needs `payments.on_account` and a note of whose it was, and is booked to
 "Money the owners took out".
+
+**Payment links.** `payments.pay_link` says what to ask for: a bill, a booking's deposit or a house account, for how
+long, and for how much (a part of a bill is said to be a part). What was paid is counted from the payments carrying
+`link_id`, so a link is never paid twice: pressing Pay again gives the same payment page, and a paid, run-out or
+withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no sign-in and shows the venue, what the
+money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
+links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
+that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.

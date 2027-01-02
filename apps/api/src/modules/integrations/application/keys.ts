@@ -57,6 +57,7 @@ export async function createKey(ctx: Ctx, input: z.output<typeof ApiKeyInput>) {
       revokedAt: null,
       madeAt: ctx.now.toISOString(),
       madeBy: ctx.actor.name,
+      madeById: ctx.actor.kind === 'user' ? ctx.actor.id : null,
     })
     .execute()
   await ctx.audit('integrations.key_made', {
