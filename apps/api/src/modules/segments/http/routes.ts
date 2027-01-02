@@ -1,8 +1,9 @@
-import { bakeryApi, cateringApi, hotelApi } from '@mubinflow/contracts'
+import { bakeryApi, cateringApi, groupsApi, hotelApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import * as bakery from '../application/bakery.ts'
 import * as beach from '../application/beach.ts'
 import * as catering from '../application/catering.ts'
+import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
 
 export function segmentsRoutes(implement: Implement): void {
@@ -49,4 +50,16 @@ export function segmentsRoutes(implement: Implement): void {
   implement(bakeryApi.saveScale, (ctx, { body }) => bakery.saveScale(ctx, body))
   implement(bakeryApi.markdown, (ctx) => bakery.readMarkdown(ctx))
   implement(bakeryApi.saveMarkdown, (ctx, { body }) => bakery.saveMarkdown(ctx, body))
+
+  implement(groupsApi.kitchen, (ctx) => groups.kitchenSetup(ctx))
+  implement(groupsApi.setKitchen, (ctx, { body }) => groups.setKitchen(ctx, body))
+  implement(groupsApi.saveItem, (ctx, { params, body }) => groups.saveSupplyItem(ctx, params.id, body))
+  implement(groupsApi.orders, (ctx, { query }) => groups.listOrders(ctx, query.which))
+  implement(groupsApi.order, (ctx, { params, body }) => groups.requestOrder(ctx, params.id, body))
+  implement(groupsApi.send, (ctx, { params, body }) => groups.sendOrder(ctx, params.id, body))
+  implement(groupsApi.setStatus, (ctx, { params, body }) => groups.setInternalStatus(ctx, params.id, body))
+  implement(groupsApi.plan, (ctx, { query }) => groups.productionPlan(ctx, query.day))
+  implement(groupsApi.franchise, (ctx) => groups.listFranchise(ctx))
+  implement(groupsApi.saveFranchise, (ctx, { body }) => groups.saveFranchise(ctx, body))
+  implement(groupsApi.fees, (ctx, { query }) => groups.monthStatement(ctx, query.month))
 }

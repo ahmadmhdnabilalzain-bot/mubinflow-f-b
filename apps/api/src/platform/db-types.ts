@@ -3106,6 +3106,53 @@ export interface SegmentsEventItem {
   rowNode: string | null
 }
 
+export interface SegmentsFranchise {
+  id: string
+  companyId: string
+  franchiseBranchId: string
+  royaltyBp: number
+  marketingBp: number
+  minimumFils: Generated<number>
+  lockMenu: Generated<boolean>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsFranchiseSale {
+  id: string
+  companyId: string
+  branchId: string
+  sourceId: string
+  day: string
+  netFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsInternalOrder {
+  id: string
+  companyId: string
+  fromBranchId: string
+  kitchenBranchId: string
+  number: number
+  status: Generated<'requested' | 'sent' | 'received' | 'cancelled'>
+  needDay: string
+  note: string | null
+  lines: Json
+  requestedAt: string
+  requestedBy: string
+  receivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsPackage {
   id: string
   companyId: string
@@ -3193,6 +3240,20 @@ export interface SegmentsSpotBooking {
   orderId: string
   checkId: string
   createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsSupplyItem {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  unit: string
+  transferPriceFils: number
+  active: Generated<boolean>
+  createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -3914,11 +3975,15 @@ export interface DB {
   'segments.event': SegmentsEvent
   'segments.eventInvoice': SegmentsEventInvoice
   'segments.eventItem': SegmentsEventItem
+  'segments.franchise': SegmentsFranchise
+  'segments.franchiseSale': SegmentsFranchiseSale
+  'segments.internalOrder': SegmentsInternalOrder
   'segments.package': SegmentsPackage
   'segments.quote': SegmentsQuote
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking
+  'segments.supplyItem': SegmentsSupplyItem
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
   'stock.batch': StockBatch

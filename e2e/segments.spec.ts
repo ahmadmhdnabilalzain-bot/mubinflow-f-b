@@ -155,3 +155,41 @@ test('a bakery takes a cake order with a deposit, and sells sweets by weight', a
   await expect(page.getByText('80.00').first()).toBeVisible()
   await goodEverywhere(page, '/bakery', { en: 'Advance orders', ar: 'الطلبات المسبقة' })
 })
+
+test('a branch orders from the central kitchen and head office sets franchise terms', async ({ page }) => {
+  const company = await signUp(page)
+  const mall = await api(page.request, identityApi.createBranch, {
+    body: { name: 'Mall', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await page.goto('/kitchen-orders')
+  await page.getByRole('tab', { name: 'Items and prices' }).click()
+  await page.getByLabel('Which branch is the central kitchen').selectOption(mall.id)
+  await button(page, 'Add item').click()
+  await page.getByLabel('Name in English').fill('Pizza dough')
+  await page.getByLabel('Unit', { exact: true }).fill('kg')
+  await page.getByLabel('Transfer price per unit').fill('9')
+  await button(page, 'Save').click()
+  await expect(page.getByText('AED\u00a09.00 per kg')).toBeVisible()
+  await button(page, 'New order').click()
+  await page.getByLabel('Pizza dough (kg)').fill('4')
+  await button(page, 'Send order').click()
+  await page.getByRole('tab', { name: 'Orders' }).click()
+  await expect(page.getByText('Order 1 · Marina')).toBeVisible()
+  await expect(page.getByText('Value at transfer prices: AED\u00a036.00')).toBeVisible()
+  await goodEverywhere(page, '/kitchen-orders', { en: 'Central kitchen', ar: 'المطبخ المركزي' })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  expect(company.branchId).toBeTruthy()
+})
+
+test('franchise fees are set per branch', async ({ page }) => {
+  await signUp(page)
+  await api(page.request, identityApi.createBranch, {
+    body: { name: 'Mall', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await page.goto('/money/franchise')
+  await page.getByRole('listitem').filter({ hasText: 'Mall' }).getByRole('button', { name: 'Edit' }).click()
+  await button(page, 'Save').click()
+  await expect(page.getByText('6% franchise fee, 2% marketing')).toBeVisible()
+  await expect(page.getByRole('row', { name: /Mall/ })).toContainText('0.00')
+  await goodEverywhere(page, '/money/franchise', { en: 'Franchise fees', ar: 'رسوم الامتياز' })
+})
