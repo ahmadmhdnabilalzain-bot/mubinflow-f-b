@@ -37,6 +37,12 @@ export interface Services {
   nodeId: string
   db: Database
   pool: pg.Pool
+  /**
+   * A few connections of their own, for what must be read or written while a request already holds a transaction, such
+   * as counting a wrong PIN. Asking the main pool for a second connection would hang the server once enough requests did
+   * it at the same time. Nothing that holds a connection from here may ask for another one.
+   */
+  side: Database
   clock: Clock
   log: Logger
   files: FileStore

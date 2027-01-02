@@ -1,5 +1,5 @@
 import { type Channel, type FloorTable, floorApi, type OrderSummary, orderingApi } from '@mubinflow/contracts'
-import { Bell, Clock, Flame, UserRound } from 'lucide-react'
+import { Bell, Clock, Flame, Hourglass, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { minutesSince, useNow } from '@/entities/order'
@@ -178,6 +178,12 @@ function Tile({
             </span>
             <span className="num">{format.amount(order.totalFils)}</span>
           </span>
+          {order.payBy && (
+            <span className="flex items-center gap-1 text-sm font-semibold">
+              <Hourglass className="size-4" aria-hidden />
+              {t('tables.awaiting_payment')}
+            </span>
+          )}
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />

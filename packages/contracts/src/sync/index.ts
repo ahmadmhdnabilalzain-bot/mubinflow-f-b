@@ -42,7 +42,7 @@ export const SyncConflict = z.object({
   kept: z.record(z.string(), z.unknown()).nullable(),
   dropped: z.record(z.string(), z.unknown()).nullable(),
   /** duplicate: the same thing exists here already, for example a person with this email. Stored once that is solved. */
-  reason: z.enum(['both_changed', 'other_branch', 'duplicate']),
+  reason: z.enum(['both_changed', 'other_branch', 'duplicate', 'not_allowed']),
   createdAt: IsoDateTime,
 })
 export type SyncConflict = z.infer<typeof SyncConflict>
@@ -89,6 +89,7 @@ export const syncApi = {
     path: '/sync/servers',
     summary: 'Venue servers of this company and how they are doing',
     access: 'sync.manage',
+    wholeCompany: true,
     only: 'cloud',
     response: z.array(VenueServer),
   }),
@@ -97,6 +98,7 @@ export const syncApi = {
     path: '/sync/branches/:branchId/server',
     summary: 'Prepares a server for a branch and gives the code to type on it',
     access: 'sync.manage',
+    wholeCompany: true,
     only: 'cloud',
     secret: true,
     params: z.object({ branchId: Id }),
@@ -108,6 +110,7 @@ export const syncApi = {
     path: '/sync/branches/:branchId/cloud',
     summary: 'Moves a branch back to the cloud',
     access: 'sync.manage',
+    wholeCompany: true,
     only: 'cloud',
     params: z.object({ branchId: Id }),
     body: TakeBackInput,
@@ -118,6 +121,7 @@ export const syncApi = {
     path: '/sync/conflicts',
     summary: 'Records changed in two places at once, with the version that was not kept',
     access: 'sync.manage',
+    wholeCompany: true,
     only: 'cloud',
     response: z.array(SyncConflict),
   }),
@@ -126,6 +130,7 @@ export const syncApi = {
     path: '/sync/conflicts/:id/resolve',
     summary: 'Marks a conflict as looked at',
     access: 'sync.manage',
+    wholeCompany: true,
     only: 'cloud',
     params: z.object({ id: Id }),
     response: z.object({ ok: z.literal(true) }),

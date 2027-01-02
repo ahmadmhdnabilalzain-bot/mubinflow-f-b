@@ -29,7 +29,16 @@ States of a server: **waiting** (code not used yet), **copying**, **live** (in c
 
 ## What a venue server may do
 
-It holds the Company's shared records, so whoever controls that computer can change them, as in any system with a server on site. It cannot reach other Companies, cannot write sales, stock or money of another Branch (those rows are set aside for the owner), and cannot change which server runs a Branch or the Company's status. `hostile-server.test.ts` checks this.
+It holds the Company's shared records, so whoever controls that computer can change them, people and roles included. It cannot
+reach other Companies. The cloud checks what is sent and what is already stored (`splitWrites` in `infrastructure/tables.ts`)
+and sets aside, where the owner sees it:
+
+- rows of another Branch;
+- what only the cloud writes: payment gateway accounts and what a gateway said, and company-wide `'up'` tables such as pay
+  and payroll (a supplier credit against its own bill and cash paid to suppliers are the exceptions);
+- removing or creating a Branch or the Company, and removing a file.
+
+A replaced server may only add rows and change its own Branch's. `hostile-server.test.ts` checks this. See `docs/SECURITY.md`.
 
 ## For other modules
 

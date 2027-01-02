@@ -110,6 +110,13 @@ export async function assertInCharge(ctx: Ctx): Promise<void> {
   }
 }
 
+/** An order that waits for its money stays in one piece: a part of it paid must not start all of it. */
+export function assertNotAwaitingPayment(order: OrderRow): void {
+  if (order.payBy && order.status === 'open') {
+    throw conflict('waiting_for_payment', 'This order goes to the kitchen once it is paid')
+  }
+}
+
 export async function lockOpenOrder(ctx: Ctx, orderId: string): Promise<OrderRow> {
   await assertInCharge(ctx)
   const order = await lockOrder(ctx, orderId)

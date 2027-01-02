@@ -1,9 +1,9 @@
-import { floorApi, type QrCard } from '@mubinflow/contracts'
+import { catalogApi, floorApi, type QrCard } from '@mubinflow/contracts'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
-import { useApi } from '@/shared/api'
+import { fileUrl, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import ar from '@/shared/i18n/locales/floor/ar.json'
 import en from '@/shared/i18n/locales/floor/en.json'
@@ -140,7 +140,9 @@ function CutMarks() {
 /** One card, always in both languages: the guest decides which one to read. */
 function TableCard({ card, size }: { card: QrCard; size: Size }) {
   const { me, branch } = useSession()
-  const brand = me.brands[0]
+  // A company can run several brands: the card carries the one whose menu a phone at this table will see.
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'table_qr' } })
+  const brand = me.brands.find((b) => b.id === menu.data?.menus[0]?.brandId) ?? me.brands[0]
   const name = brand?.name ?? branch.name
   const nameAr = brand?.nameAr ?? null
   const { size: modules, path } = qrDrawing(card.url)
@@ -156,6 +158,13 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
     >
       <CutMarks />
       <div className={cx('grid justify-items-center gap-[1mm]', small && 'order-2 flex-1')}>
+        {brand?.logoFileId && (
+          <img
+            src={fileUrl(brand.logoFileId, 320)}
+            alt=""
+            className={cx('object-contain', small ? 'h-[9mm] max-w-[30mm]' : 'h-[14mm] max-w-[60mm]')}
+          />
+        )}
         <p className={cx('font-bold', small ? 'text-[11pt]' : 'text-[16pt]')} dir="auto">
           {name}
         </p>

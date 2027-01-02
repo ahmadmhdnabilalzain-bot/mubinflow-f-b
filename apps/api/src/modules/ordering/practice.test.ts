@@ -1,10 +1,11 @@
-import { floorApi, identityApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import { floorApi, identityApi, nightlifeApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, useTestGateway } from '../../../test/payments-fixture.ts'
 import { startOnlinePayment } from '../payments/index.ts'
+import { openOrders } from './index.ts'
 
 // Practise mode: nothing a trainee does may be sold, cooked from stock or booked.
 
@@ -185,6 +186,26 @@ describe('a training shift', () => {
     expect((await waiter.call(orderingApi.order, { params: { id: left.id } })).status).toBe('cancelled')
     await t.drainEvents()
     expect((await traces(company)).stock).toBe(0)
+  })
+})
+
+describe('what other modules would hear', () => {
+  it('hears nothing of a discount or a printed bill, and the owner figures leave practice out', async () => {
+    const { company, menu, owner } = await venue()
+    const order = await counterOrder(owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    await owner.call(orderingApi.addDiscount, {
+      params: { id: order.order.id },
+      body: { kind: 'percent', value: 500, reason: 'Offer' },
+    })
+    await owner.call(orderingApi.printBill, { params: { id: order.checkId } })
+    await t.drainEvents()
+    expect((await traces(company)).events).toEqual([])
+    const now = await t.as(company, (ctx) => openOrders(ctx))
+    expect(now).toEqual({ tables: 0, orders: 0, openFils: 0 })
+    await expect(owner.call(nightlifeApi.openTab, { body: { name: 'Sam' } })).rejects.toMatchObject({
+      code: 'practice_no_nightlife',
+    })
+    await expect(owner.call(nightlifeApi.tabs)).resolves.toEqual([])
   })
 })
 

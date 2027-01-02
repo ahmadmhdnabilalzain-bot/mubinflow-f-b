@@ -2,6 +2,7 @@ import type { Deposit, PaymentMethod } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { openDrawer } from '../../devices/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
@@ -92,4 +93,5 @@ export async function takeDeposit(
     entityId: input.paymentId,
     details: { amountFils: input.amountFils, method: input.method, name: input.detail },
   })
+  if (input.method === 'cash') await openDrawer(ctx, { reason: 'deposit', key: input.paymentId })
 }

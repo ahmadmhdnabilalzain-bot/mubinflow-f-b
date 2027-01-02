@@ -8,8 +8,10 @@ import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
+import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { writeUpTheWeek } from './reports.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
@@ -68,6 +70,9 @@ export async function seedDemo(
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await venue.settle()
+    await writeUpTheWeek(venue, today)
+    await holdTonight(venue, now)
     await venue.settle()
     await finishSetup(venue)
     await venue.settle()

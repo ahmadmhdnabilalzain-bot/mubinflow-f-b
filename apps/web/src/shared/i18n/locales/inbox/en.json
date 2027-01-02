@@ -328,5 +328,6 @@
   "audit.text_changed": "Changed the wording of a message",
   "audit.do_not_call_added": "Added numbers to the do-not-call list",
   "audit.do_not_call_removed": "Took a number off the do-not-call list",
-  "audit.message_retried": "Sent a failed message again"
+  "audit.message_retried": "Sent a failed message again",
+  "kind.receipt": "Receipt"
 }

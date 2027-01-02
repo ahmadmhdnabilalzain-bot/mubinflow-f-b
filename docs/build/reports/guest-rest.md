@@ -1,0 +1,65 @@
+# Report: guest ordering, the rest (`guest-rest`)
+
+## 1. Branch and last commit
+
+`claude/guest-rest`, with `claude/stage-2` merged. The code that was checked is commit `c8d7335`; the only commit after it adds this report.
+
+## 2. What a user can now do
+
+- Guest pages, receipts and table cards carry the logo and colour of the brand on sale. A colour too pale to read is darkened. The shop can have a picture across the top.
+- An area can be "pay only": guests see and pay their bill by code and order with the waiter.
+- Pick-up, delivery and kiosk can each ask to be paid first. The kitchen sees nothing until the money is there. An unpaid order is given up after 20 minutes; money that arrives later is kept as a payment in doubt.
+- A guest can have the receipt sent to their mobile by WhatsApp or text message, where the venue connected one.
+- After the food, guests give stars and a word. It lands in the guests' feedback; 2 stars or less alert the manager.
+- A recognised guest sees their usual order and favourites and repeats it with one tap. Allergies are checked again.
+- "Kitchen busy" on the tables screen gives longer times and fewer online orders per quarter of an hour.
+- From the audit: D1 (false "VAT is added"), D6 (send button without service charge and fee), C8 (always the first brand), E5 (no logo on table cards). Each has a test seen failing first, except D1, whose test was written after the first fix and then seen failing against the old rule.
+
+## 3. Proof
+
+On `c8d7335`:
+
+```
+pnpm lint        Checked 997 files in 488ms. No fixes applied.
+pnpm typecheck   passed
+pnpm db:types    no diff
+vitest run       Test Files  89 passed (89)
+                      Tests  829 passed (829)
+pnpm build       ✓ built in 743ms
+pnpm e2e         84 passed (5.0m)
+deploy/test.sh   All good
+pnpm audit --prod --audit-level high   1 low, 1 moderate, none high
+```
+
+**GitHub CI has not run on this branch**: it runs on `main` and on pull requests, and this session opens none. The lines above are its four jobs run here.
+
+Pictures of the kiosk, pay sheet, receipt, calls banner, shop and table cards were looked at, mostly in Arabic on phone or tablet and some on desktop. Not every page was seen in every language and size. Four faults seen there are fixed. To take them again: `MF_LOOK=<folder> pnpm e2e guest-rest.spec.ts`.
+
+## 4. Not done
+
+- **Never tried against the real service**: WhatsApp, text messages, payment companies. WhatsApp needs a template named `receipt` approved by Meta to reach somebody who has not written in the last 24 hours.
+- Receipt by email (checklist 7.7.6): the inbox has no email sender.
+- The page that stops offers has no logo or colour: it is not to say which links exist.
+- Messages from the inbox still name the first brand.
+- One guest can rate once from the table page and once more from the receipt.
+- The kiosk says "pay at the counter first" after the order is placed, not before.
+- The rest of 7.7 and 7.8 that was not on this list (rotating table code, own domain, map zones, WhatsApp ordering, phone orders with address history) is as it was.
+
+## 5. Changes outside ordering, and new exports
+
+- `core`: `contrast(a, b)`, `brandColours(hex)`, `brandStyle(hex)`.
+- `contracts`: `GuestBrand` in shared fields; `brand` on the booking venue and join page; inbox text kind `receipt`.
+- `payments`: `closeOpenPayments(ctx, checkId): Promise<'free' | 'busy'>`, `onlinePaymentsOn(ctx)`.
+- `guests`: `addFeedback` exported, takes an optional `invoiceId`; join page returns the brand.
+- `reservations`: the public venue returns the brand.
+- `inbox`: `canMessageGuests(ctx)`, `sendReceiptLink(ctx, { phone, link, language, key })`, plugged in through ordering's new `setGuestReceiptSender(services, sender)`.
+- Web: `BrandArea` in `shared/ui`; the join, rate and booking pages; `print/table-cards` (floor).
+- Demo restaurant: a brand colour. Test fixture: `kioskVisitor`.
+- Migrations 2152 to 2155. No new dependencies. No event shape changed.
+
+## 6. For the lead to decide or pass on
+
+- Decisions taken, change them if wrong: "per channel" means pick-up, delivery and kiosk; paying first replaces staff acceptance; dishes that need an ID check cannot be prepaid; the hold is 20 minutes; online and kiosk orders are rated once handed out, or after an hour in the kitchen.
+- An unpaid order can no longer be split, merged or have lines moved.
+- `docs/CHECKLIST.md` (7.7.1, 7.7.3, 7.7.6) is out of date after this merge.
+- Audit A1 (a pre-order more than 18 hours ahead vanishes from the kitchen screen) also affects the online shop. I left it, as kitchen faults are with `claude/ordering-faults`.

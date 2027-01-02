@@ -1,0 +1,310 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { devicesApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import type { Browser, Page } from '@playwright/test'
+import { Bridge, pair } from '../apps/bridge/src/bridge.ts'
+import { type FakePrinter, fakePrinter, readPage } from '../apps/bridge/test/fake-printer.ts'
+import {
+  api,
+  expect,
+  expectGoodPage,
+  openFromMenu,
+  type SignedUp,
+  signUp,
+  test,
+  useArabic,
+} from './support/fixtures.ts'
+import { giveBarcode, stockVenue } from './support/venue.ts'
+
+const PHONE = { width: 390, height: 844 }
+
+async function venue(page: Page) {
+  const company = await signUp(page)
+  return { company, ...(await stockVenue(company)) }
+}
+
+/** The real bridge program, connected with a code as a person would do it. */
+async function bridgeFor(server: string, code: string) {
+  const { token } = await pair(server, code)
+  const bridge = new Bridge({ server, token, dir: mkdtempSync(path.join(tmpdir(), 'mf-e2e-bridge-')) })
+  bridge.start()
+  return bridge
+}
+
+/** A printer and a bridge set up through the API, for journeys that are not about setting them up. */
+async function hardware(page: Page, company: SignedUp, printer: FakePrinter, server: string) {
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Back office PC', kind: 'bridge' },
+    branchId: company.branchId,
+  })
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: {
+      kind: 'printer',
+      name: 'Kitchen printer',
+      connection: 'network',
+      address: printer.address,
+      routes: [{ use: 'kitchen' }, { use: 'receipt' }],
+    },
+  })
+  return bridgeFor(server, pairingCode)
+}
+
+/** A paired till with a cashier signed in. */
+async function tillScreen(owner: Page, browser: Browser, branchId: string) {
+  await api(owner.request, identityApi.createUser, {
+    body: {
+      name: 'Sara',
+      pin: '2468',
+      language: 'en',
+      roles: [{ branchId, builtinRole: 'waiter', roleId: null }],
+    },
+  })
+  const { pairingCode } = await api(owner.request, identityApi.createDevice, {
+    body: { name: 'Front till', kind: 'till' },
+    branchId,
+  })
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } })
+  const page = await context.newPage()
+  await page.goto('/device')
+  await page.getByLabel('Pairing code').fill(pairingCode)
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await page.getByRole('button', { name: 'Sara' }).click()
+  await page.keyboard.type('2468')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  return page
+}
+
+const item = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
+const send = (page: Page) => page.getByRole('button', { name: 'Send', exact: true })
+
+test('a manager connects a computer, adds a printer and sees it print a test page', async ({
+  page,
+  baseURL,
+}) => {
+  await venue(page)
+  const printer = await fakePrinter()
+  await page.goto('/')
+  await openFromMenu(page, 'Settings', 'Printers and hardware')
+  await expect(page.getByText('Nothing set up yet')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('button', { name: 'Connect a computer' }).click()
+  await page.getByLabel('Name of the computer').fill('Back office PC')
+  await page.getByRole('button', { name: 'Next' }).click()
+  const command = (await page.getByTestId('bridge-command').textContent()) ?? ''
+  const bridge = await bridgeFor(baseURL ?? '', command.match(/--code (\d{8})/)?.[1] ?? '')
+  await page.getByRole('button', { name: 'Close' }).last().click()
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15_000 })
+
+  await page.getByRole('button', { name: 'Add a device' }).first().click()
+  const panel = page.getByRole('dialog', { name: 'Add a device' })
+  await panel.getByLabel('Name', { exact: true }).fill('Counter printer')
+  await panel.getByLabel('Address, port or name').fill(printer.address)
+  await panel.getByLabel('Cash drawer is plugged into it').click()
+  await panel.getByLabel('Receipts').click()
+  await panel.getByLabel('Kitchen tickets').click()
+  await expectGoodPage(page)
+  await panel.getByRole('button', { name: 'Save' }).click()
+
+  const row = page.getByRole('row', { name: /Counter printer/ })
+  await row.getByRole('button', { name: 'Test' }).click()
+  await expect.poll(() => printer.pages.length).toBe(1)
+  expect(readPage(printer.pages[0] as Buffer)).toMatchObject({ width: 576, cut: true })
+  await expect(row).toContainText('Ready')
+
+  await row.getByRole('button', { name: 'Open drawer' }).click()
+  await page.getByLabel('Why').fill('Change for a guest')
+  await page.getByRole('dialog').getByRole('button', { name: 'Open drawer' }).click()
+  await expect.poll(() => printer.pages.length).toBe(2)
+  expect(readPage(printer.pages[1] as Buffer).drawer).toBe(true)
+
+  await page.setViewportSize(PHONE)
+  await page.reload()
+  await expect(page.getByRole('row', { name: /Counter printer/ })).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'الطابعات والأجهزة' })).toBeVisible()
+  await expectGoodPage(page)
+  await bridge.stop()
+  printer.close()
+})
+
+test('a printer that fails is shown on the till, and the page prints when it is back', async ({
+  page,
+  baseURL,
+}) => {
+  const { company } = await venue(page)
+  const printer = await fakePrinter()
+  const bridge = await hardware(page, company, printer, baseURL ?? '')
+  await printer.unplug()
+  await page.goto('/pos')
+  await item(page, 'T1').click()
+  await item(page, 'Latte').click()
+  await send(page).click()
+
+  const alert = page.getByRole('alert').filter({ hasText: 'Not printed' })
+  await expect(alert).toContainText('Kitchen printer', { timeout: 15_000 })
+  await alert.getByRole('button', { name: 'Show it' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Page to print' })
+  await expectGoodPage(page)
+
+  await printer.plugIn()
+  await dialog.getByRole('button', { name: 'Print again' }).click()
+  await expect.poll(() => printer.pages.length).toBe(1)
+  await expect(alert).toHaveCount(0)
+  await bridge.stop()
+  printer.close()
+})
+
+test('the guest sees the order on the customer screen as it is rung up, in both languages', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const till = await tillScreen(page, browser, company.branchId)
+  const screen = await till.context().newPage()
+  await screen.goto('/display')
+  await screen.getByRole('link', { name: 'Front till' }).click()
+  await expect(screen.getByText('Welcome')).toBeVisible()
+  await expectGoodPage(screen)
+
+  await till.goto('/pos')
+  await item(till, 'T2').click()
+  await item(till, 'Latte').click()
+  await item(till, 'Latte').click()
+  const lines = screen.getByRole('list', { name: 'Your order' })
+  // Two of the same drink are one line of two.
+  await expect(lines.getByRole('listitem')).toHaveText(/2 ×.*Latte/s)
+  await expectGoodPage(screen)
+  await useArabic(screen)
+  await screen.reload()
+  await expect(screen.getByRole('listitem').first()).toContainText('لاتيه')
+  await expectGoodPage(screen)
+  await till.context().close()
+})
+
+test('a screen paired as the customer screen goes straight to it', async ({ page, browser }) => {
+  const { company } = await venue(page)
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Facing screen', kind: 'customer_display' },
+    branchId: company.branchId,
+  })
+  const context = await browser.newContext({ viewport: PHONE })
+  const screen = await context.newPage()
+  await screen.goto('/display')
+  await screen.getByRole('link', { name: 'Connect this screen' }).click()
+  await screen.getByLabel('Pairing code').fill(pairingCode)
+  await screen.getByRole('button', { name: 'Connect' }).click()
+  await expect(screen.getByText('No till is connected yet')).toBeVisible()
+  await expectGoodPage(screen)
+  await context.close()
+})
+
+test('a till keeps its open order through a reload without a connection', async ({ page, browser }) => {
+  const { company } = await venue(page)
+  const till = await tillScreen(page, browser, company.branchId)
+  await till.goto('/pos')
+  await item(till, 'T3').click()
+  await item(till, 'Latte').click()
+  await till.evaluate(() => navigator.serviceWorker.ready)
+  // Loaded once more, now through the part of the app that keeps it.
+  await till.reload()
+  await expect(send(till)).toBeEnabled()
+
+  await till.context().setOffline(true)
+  await till.reload()
+  await expect(send(till)).toBeEnabled()
+  await expect(till.getByRole('complementary')).toContainText('Latte')
+  await expect(
+    till
+      .getByRole('status')
+      .filter({ hasText: /connection|offline/i })
+      .first(),
+  ).toBeVisible()
+
+  await till.context().setOffline(false)
+  await send(till).click()
+  await expect(item(till, 'T3')).toContainText('Ordered')
+  await till.context().close()
+})
+
+test('a weight label is printed and read back by the scanner on the order', async ({ page, baseURL }) => {
+  const { company, menu } = await venue(page)
+  await giveBarcode(company, menu.items.steak, '42')
+  const printer = await fakePrinter()
+  const bridge = await hardware(page, company, printer, baseURL ?? '')
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: {
+      kind: 'printer',
+      name: 'Labels',
+      connection: 'network',
+      address: printer.address,
+      widthDots: 384,
+      routes: [{ use: 'label' }],
+    },
+  })
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: { kind: 'scale', name: 'Deli scale', connection: 'test' },
+  })
+  await page.goto('/pos/labels')
+  await page.getByRole('button', { name: 'Read the scale' }).click()
+  await expect(page.getByLabel('Weight in grams')).toHaveValue('350', { timeout: 10_000 })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Print label' }).click()
+  await expect.poll(() => printer.pages.length).toBe(1)
+  expect(readPage(printer.pages[0] as Buffer).width).toBe(384)
+
+  // A scanner types the digits of that label and presses Enter. 21, number 00042, 00350 grams and a check digit.
+  await page.goto('/pos')
+  await item(page, 'T4').click()
+  await expect(page.getByRole('heading', { name: /T4/ })).toBeVisible()
+  await page.keyboard.type('2100042003507')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('complementary')).toContainText('Steak')
+  await expect(page.getByRole('complementary')).toContainText('350 g')
+  await bridge.stop()
+  printer.close()
+})
+
+test('cash at the counter prints the receipt and opens the drawer', async ({ page, baseURL }) => {
+  const { company } = await venue(page)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  const printer = await fakePrinter()
+  const bridge = await hardware(page, company, printer, baseURL ?? '')
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: {
+      kind: 'printer',
+      name: 'Counter printer',
+      connection: 'network',
+      address: printer.address,
+      drawer: true,
+      routes: [{ use: 'receipt' }],
+    },
+  })
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  const drawerKicks = () => printer.pages.filter((p) => readPage(p).drawer).length
+
+  await page.goto('/pos/counter')
+  await item(page, 'Latte').click()
+  await page.getByRole('button', { name: 'Take payment', exact: true }).click()
+  await page.getByRole('button', { name: '50.00', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+  await expect.poll(drawerKicks).toBe(1)
+
+  await page.getByRole('button', { name: 'Print receipt', exact: true }).click()
+  await expect(page.getByText('Sent to the receipt printer')).toBeVisible()
+  bridge.stop()
+  printer.close()
+})

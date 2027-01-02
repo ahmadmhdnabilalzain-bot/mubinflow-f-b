@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { clearPracticeOrders } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
@@ -13,14 +14,24 @@ export {
   checkForPayment,
   type PaymentOptions,
   type PaymentResult,
+  settleShort,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { lateTickets, openOrders } from './application/export.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
-export { listStations } from './application/kitchen.ts'
-export { requestBill } from './application/orders.ts'
-export { hasPractised, practiceStatus } from './application/practice.ts'
+export {
+  listStations,
+  type PrintedLine,
+  type PrintedTicket,
+  ticketIdsOfLines,
+  ticketsForPrint,
+} from './application/kitchen.ts'
+export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
+export { hasPractised, isPractising, practiceStatus } from './application/practice.ts'
+export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
+export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',
@@ -39,5 +50,6 @@ export const orderingModule: AppModule = {
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     // Training shifts that ran out leave their orders behind.
     { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: clearPracticeOrders },
+    { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
   ],
 }
