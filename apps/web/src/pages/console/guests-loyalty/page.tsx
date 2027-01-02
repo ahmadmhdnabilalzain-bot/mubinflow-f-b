@@ -47,7 +47,7 @@ export default function LoyaltyPage() {
               <Stat
                 label={t('loyalty.owed_points')}
                 value={format.money(liability.pointsFils)}
-                note={format.number(liability.pointsCount)}
+                note={t('loyalty.point_count', { count: liability.pointsCount })}
               />
               <Stat label={t('loyalty.owed_stamps')} value={format.money(liability.stampsFils)} />
               <Stat
