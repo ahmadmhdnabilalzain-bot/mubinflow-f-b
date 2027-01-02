@@ -60,3 +60,8 @@
 - The Ziina and Stripe adapters were written without access to the live services and were never run against them. Try each with a test account before a restaurant uses it.
 - Removing a reward on the pay screen gives the points back. Removing its discount on the order screen does not.
 - The ledger finds the waiting account of a payout from the payments it has booked. A payout handled before them is taken from the card account, also when it was online money. A `method` in `payments.settled` would close this.
+
+**Tips from card slips.** A payment is never changed, so a tip keyed in after the terminal is a payment of its own:
+nothing towards the bill, the tip, and `tips_payment_id` naming the card payment. Same day only, not after that
+payment was paid out, never more than the bill. Staff tip shares and insights listen for it (`tipOf` on
+`payments.captured`), because the invoice does not carry it.

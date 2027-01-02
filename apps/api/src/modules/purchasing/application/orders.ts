@@ -11,6 +11,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { preferences } from './preferences.ts'
 import { sendsOf } from './sending.ts'
 import { getSupplier, listSuppliers } from './suppliers.ts'
 
@@ -225,9 +226,14 @@ export async function moveOrder(
   return order
 }
 
-/** The words behind a suggestion: how many were compared, and what the next one would cost. `offers` is cheapest first. */
+/** The words behind a suggestion: why this supplier, and what the next one would cost. `offers` is best first. */
 function whyCheapest(
-  offers: readonly { supplierId: string; priceFils: number; packQty: number }[],
+  offers: readonly {
+    supplierId: string
+    priceFils: number
+    packQty: number
+    chosen: 'preferred' | 'backup' | null
+  }[],
   suppliers: ReadonlyMap<string, { name: string; nameAr: string | null }>,
 ) {
   const [best, next] = offers
@@ -235,6 +241,7 @@ function whyCheapest(
   const other = next ? suppliers.get(next.supplierId) : undefined
   const unit = (o: typeof best) => o.priceFils / o.packQty
   return {
+    chosen: best.chosen,
     suppliers: offers.length,
     nextName: other?.name ?? null,
     nextNameAr: other?.nameAr ?? null,
@@ -242,7 +249,10 @@ function whyCheapest(
   }
 }
 
-/** Each supplier's newest price of each ingredient, the cheapest for the same quantity first. */
+/**
+ * Each supplier's newest price of each ingredient: the preferred supplier first, then the backup, then the cheapest for
+ * the same quantity.
+ */
 export async function cheapestOffers(ctx: Ctx, ingredientIds: readonly string[]) {
   const newest = await ctx.tx
     .selectFrom('purchasing.price as p')
@@ -255,9 +265,21 @@ export async function cheapestOffers(ctx: Ctx, ingredientIds: readonly string[])
     .orderBy('p.supplierId')
     .orderBy('p.recordedAt', 'desc')
     .execute()
-  const perUnit = (p: (typeof newest)[number]) => p.priceFils / p.packQty
+  const chosen = await preferences(ctx, ingredientIds)
+  const ranked = newest.map((p) => {
+    const choice = chosen.get(p.ingredientId)
+    const as =
+      p.supplierId === choice?.preferredId
+        ? ('preferred' as const)
+        : p.supplierId === choice?.backupId
+          ? ('backup' as const)
+          : null
+    return { ...p, chosen: as }
+  })
+  const rank = { preferred: 0, backup: 1, none: 2 }
+  const perUnit = (p: (typeof ranked)[number]) => p.priceFils / p.packQty
   return Map.groupBy(
-    newest.toSorted((a, b) => perUnit(a) - perUnit(b)),
+    ranked.toSorted((a, b) => rank[a.chosen ?? 'none'] - rank[b.chosen ?? 'none'] || perUnit(a) - perUnit(b)),
     (p) => p.ingredientId,
   )
 }

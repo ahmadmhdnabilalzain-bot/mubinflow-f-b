@@ -56,6 +56,14 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 
 A package can leave dishes out, cap one bill, be good only between two times, and give a child its own rate (the person at the till says how many are children: hotel systems do not). Paying from it needs the same approval as charging the room. Online prices include every charge. A pass shows the name of what was bought, so an adult's and a child's are told apart. `spotItemIds` lists what is sold only by booking, for guest menus to leave off.
 
+## Private events and catering
+
+The same events, quotations and invoices at two addresses. **Catering** (`/catering`, catering venues, the catering part of a plan) is work away from the venue. **Private events** (`/private-events`, every venue, the reservations part of a plan) are parties in the venue's own rooms: a room or floor area is held for a day and times, once at a time. `event.at_venue` says which; each address sees only its own. A quotation already sent stays readable whatever the plan.
+
+## A store room of its own
+
+A branch of kind `store` sells nothing and is what outlets draw from. A transfer it sends is received at once: no one confirms. The outlet's side is written by the server that runs the outlet, so with a server in the venue it happens when the transfer arrives there. Between two outlets the receiver still confirms.
+
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.

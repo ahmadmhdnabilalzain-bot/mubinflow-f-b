@@ -388,7 +388,16 @@ function Visit({
           {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
         </div>
       )}
-      {!kiosk && <Rate ask={state.canRate} onSend={(answer) => api.rate(answer).then(refresh)} />}
+      {!kiosk && (
+        <Rate
+          ask={state.canRate}
+          onSend={async (answer) => {
+            const said = await api.rate(answer)
+            await refresh()
+            return said
+          }}
+        />
+      )}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
 
       {canOrder && tab === 'menu' && state.known && (

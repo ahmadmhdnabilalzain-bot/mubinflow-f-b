@@ -91,6 +91,9 @@ export default function TillPage() {
             <LinkButton to="/pos/gift-cards" size="lg" variant="secondary">
               {t('till.gift_cards')}
             </LinkButton>
+            <LinkButton to="/pos/subscriptions" size="lg" variant="secondary">
+              {t('meal.title')}
+            </LinkButton>
           </div>
           {can('ordering.take_orders') && (
             <section aria-labelledby="open-bills" className="grid gap-2">

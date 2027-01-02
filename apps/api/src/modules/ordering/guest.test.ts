@@ -967,6 +967,8 @@ describe('the online shop', () => {
   }
 
   describe('when it must be paid first', () => {
+    // The day's jobs of every restaurant made so far in this file: work of its own, not of the first test that waits.
+    beforeAll(() => t.app.worker.runDueSchedules())
     beforeEach(async () => {
       await useTestGateway(company)
       await save({ payFirstPickup: true })

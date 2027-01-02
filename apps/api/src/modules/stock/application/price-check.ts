@@ -17,7 +17,7 @@ async function usualCost(ctx: Ctx, ingredientId: string, billId: string | null):
   const merged = await mergedInto(ctx)
   const ids = [ingredientId, ...[...merged].flatMap(([from, into]) => (into === ingredientId ? [from] : []))]
   let query = ctx.tx
-    .selectFrom('stock.price')
+    .selectFrom('stock.priceNet')
     .select((eb) => [eb.fn.sum<string>('netFils').as('net'), eb.fn.sum<string>('qty').as('qty')])
     .where('ingredientId', 'in', ids)
     .where('source', '=', 'bill')

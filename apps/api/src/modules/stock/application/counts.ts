@@ -188,6 +188,8 @@ async function countLines(
         nameAr: i.nameAr,
         baseUnit: i.baseUnit,
         bottleQty: i.bottleQty,
+        bottleFullG: i.bottleFullG,
+        bottleTareG: i.bottleTareG,
         packs: i.packs,
         countedQty: r.countedQty,
         countedBy: r.countedByName,

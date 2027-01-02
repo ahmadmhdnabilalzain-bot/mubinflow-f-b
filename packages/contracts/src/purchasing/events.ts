@@ -113,6 +113,8 @@ export const purchasingEvents = {
         }),
       )
       .optional(),
+    /** Money taken off the price of goods that stay: what they cost goes down. */
+    priceCuts: z.array(z.object({ billLine: z.int(), ingredientId: Id, costFils: z.int() })).optional(),
     /** Goods that went back to the supplier, in milli base units. Leave the store room. */
     returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),

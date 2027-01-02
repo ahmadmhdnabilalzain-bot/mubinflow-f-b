@@ -27,6 +27,8 @@ export const AppRules = z.object({
   autoMaxCooking: z.int().min(1).max(500),
   /** A note may name an allergy, so a person reads it first. */
   autoHoldNotes: z.boolean(),
+  /** An order whose prices are not the app menu's waits for a person. */
+  autoHoldPrices: z.boolean().default(true),
   /** A manager is told when an order was not answered for this long. */
   alertAfterMinutes: z.int().min(1).max(60),
   /** An order that reaches the till this long after the guest placed it is not cooked without asking. */
@@ -198,6 +200,8 @@ export const AppMenu = z.object({
   items: z.array(AppMenuItem),
   /** Names the app has sent that are no dish of ours yet. */
   unmatched: z.array(z.object({ externalId: z.string(), name: z.string() })),
+  /** Names of the app that somebody has said the dish of. */
+  matches: z.array(z.object({ externalId: z.string(), name: z.string(), menuItemId: Id, dish: z.string() })),
   sentAt: IsoDateTime.nullable(),
 })
 export type AppMenu = z.infer<typeof AppMenu>
@@ -353,11 +357,33 @@ export const ProfitRow = z.object({
   commissionFils: z.int(),
   packagingFils: z.int(),
   foodFils: z.int(),
+  /** Advertising bought from the app in these days. */
+  adsFils: z.int(),
   profitFils: z.int(),
   /** Some dishes have no full recipe, so the food cost is too low. */
   costIncomplete: z.boolean(),
 })
 export type ProfitRow = z.infer<typeof ProfitRow>
+
+export const AdSpend = z.object({
+  id: Id,
+  appId: Id,
+  appName: z.string(),
+  day: IsoDate,
+  /** Without VAT. Negative on an entry that takes another back. */
+  amountFils: z.int(),
+  note: z.string(),
+  /** It takes another entry back, or was taken back itself. */
+  settled: z.boolean(),
+})
+export type AdSpend = z.infer<typeof AdSpend>
+
+export const AdSpendInput = z.object({
+  appId: Id,
+  day: IsoDate,
+  amountFils: z.int().min(1).max(100_000_000),
+  note: z.string().trim().max(200).default(''),
+})
 
 // Own drivers
 
@@ -577,7 +603,44 @@ const view = { ...branch, access: 'channels.view' } as const
 const money = { access: 'channels.money', only: 'cloud' } as const
 const OrderResult = z.object({ order: AppOrder })
 
+export const ComplaintState = z.enum(['open', 'sent', 'won', 'lost'])
+export type ComplaintState = z.infer<typeof ComplaintState>
+export const ComplaintInput = z.object({
+  appId: Id,
+  /** The number on the app's tablet. */
+  code: z.string().trim().min(1).max(40),
+  what: z.string().trim().min(3).max(500),
+  amountFils: z.int().min(0).max(100_000_000),
+  fileId: Id.nullable(),
+  state: ComplaintState,
+})
+export const Complaint = ComplaintInput.extend({
+  id: Id,
+  appName: z.string(),
+  loggedBy: z.string(),
+  loggedAt: IsoDateTime,
+})
+export type Complaint = z.infer<typeof Complaint>
+
 export const channelsApi = {
+  complaints: endpoint({
+    method: 'GET',
+    path: '/channels/complaints',
+    summary: 'Complaints about app orders',
+    ...branch,
+    access: 'channels.work_orders',
+    response: z.array(Complaint),
+  }),
+  saveComplaint: endpoint({
+    method: 'PUT',
+    path: '/channels/complaints/:id',
+    summary: 'Log a complaint, or say how it went',
+    ...branch,
+    access: 'channels.work_orders',
+    params: IdParams,
+    body: ComplaintInput,
+    response: Ok,
+  }),
   apps: endpoint({
     method: 'GET',
     path: '/channels/apps',
@@ -790,6 +853,37 @@ export const channelsApi = {
     summary: 'Agree to a full refund: reverse the sale with a credit note',
     ...branch,
     access: 'channels.money',
+    params: IdParams,
+    response: Ok,
+  }),
+  adSpend: endpoint({
+    method: 'GET',
+    path: '/channels/ads',
+    summary: 'Advertising bought from delivery apps',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.array(AdSpend),
+  }),
+  addAdSpend: endpoint({
+    method: 'PUT',
+    path: '/channels/ads/:id',
+    summary: 'Write down advertising bought from an app',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    params: IdParams,
+    body: AdSpendInput,
+    response: Ok,
+  }),
+  reverseAdSpend: endpoint({
+    method: 'POST',
+    path: '/channels/ads/:id/reverse',
+    summary: 'Take back an advertising entry made by mistake',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
     params: IdParams,
     response: Ok,
   }),
