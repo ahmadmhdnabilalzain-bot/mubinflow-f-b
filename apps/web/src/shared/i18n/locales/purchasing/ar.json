@@ -331,5 +331,21 @@
   "compare.over": "أغلى بنسبة {percent}%",
   "compare.per.g": "{price} للكيلوغرام",
   "compare.per.ml": "{price} للتر",
-  "compare.per.pc": "{price} للحبة"
+  "compare.per.pc": "{price} للحبة",
+  "tonight.title": "طلبية الليلة",
+  "tonight.intro": "محسوبة من استهلاك اليوم نفسه من الأسابيع السابقة، والضيوف المحجوزين، والمخزون، ومهلة كل مورد وحده الأدنى.",
+  "tonight.nothing": "لا حاجة لطلب شيء الليلة",
+  "tonight.nothing_body": "ما في المخزون وما هو في الطريق يكفي حتى التوريد التالي لهذا.",
+  "tonight.window": "اطلب الليلة، تصل {arrives}. يجب أن تكفي حتى {until}.",
+  "tonight.arrives": "تصل",
+  "tonight.usual": "الاستهلاك المعتاد {qty} (اليوم نفسه، آخر {weeks} أسابيع).",
+  "tonight.usual_new": "نحو {qty} بالمعدل اليومي؛ لم تكتمل أسابيع كافية بعد.",
+  "tonight.no_history": "لا يوجد استهلاك مسجل بعد.",
+  "tonight.extra": "زائد {qty} لعدد {guests} من الضيوف المحجوزين فوق المعتاد.",
+  "tonight.have": "في المخزون {have}.",
+  "tonight.on_order": "قيد الطلب {qty}.",
+  "tonight.keep": "أبقِ على الأقل {qty}.",
+  "tonight.topped_up": "عبوات أُضيفت لبلوغ الحد الأدنى للمورد: {count}.",
+  "tonight.short_of_minimum": "أقل من الحد الأدنى لهذا المورد بمبلغ {amount}؛ والزيادة لن تبقى صالحة.",
+  "tonight.made": "تم إنشاء الطلبية."
 }

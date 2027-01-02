@@ -331,5 +331,21 @@
   "compare.over": "{percent}% dearer",
   "compare.per.g": "{price} a kg",
   "compare.per.ml": "{price} a litre",
-  "compare.per.pc": "{price} each"
+  "compare.per.pc": "{price} each",
+  "tonight.title": "Order tonight",
+  "tonight.intro": "Worked out from what the same weekday used before, the guests booked, what is in stock and each supplier’s notice and minimum.",
+  "tonight.nothing": "Nothing needs ordering tonight",
+  "tonight.nothing_body": "What is in stock and on the way lasts until the delivery after next.",
+  "tonight.window": "Order tonight, arrives {arrives}. It must last until {until}.",
+  "tonight.arrives": "Arrives",
+  "tonight.usual": "Usual use {qty} (same weekdays, last {weeks} weeks).",
+  "tonight.usual_new": "About {qty} at the usual daily rate; not enough weeks yet.",
+  "tonight.no_history": "No use recorded yet.",
+  "tonight.extra": "Plus {qty} for {guests} more guests booked than usual.",
+  "tonight.have": "In stock {have}.",
+  "tonight.on_order": "On order {qty}.",
+  "tonight.keep": "Keep at least {qty}.",
+  "tonight.topped_up": "Packs added to reach the supplier’s minimum: {count}.",
+  "tonight.short_of_minimum": "{amount} short of this supplier’s minimum order; more would not keep.",
+  "tonight.made": "Order made."
 }

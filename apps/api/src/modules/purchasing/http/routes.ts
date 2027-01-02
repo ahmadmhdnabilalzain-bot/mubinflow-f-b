@@ -8,6 +8,7 @@ import { listReceipts, receive } from '../application/receipts.ts'
 import * as sending from '../application/sending.ts'
 import * as standing from '../application/standing.ts'
 import * as suppliers from '../application/suppliers.ts'
+import { tonight } from '../application/tonight.ts'
 
 export function purchasingRoutes(implement: Implement): void {
   implement(api.suppliers, (ctx) => suppliers.listSuppliers(ctx))
@@ -18,6 +19,7 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.priceComparison, (ctx) => suppliers.priceComparison(ctx))
   implement(api.ingredients, (ctx) => suppliers.buyables(ctx))
 
+  implement(api.tonight, (ctx) => tonight(ctx))
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))
   implement(api.orders, (ctx) => orders.listOrders(ctx))
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))

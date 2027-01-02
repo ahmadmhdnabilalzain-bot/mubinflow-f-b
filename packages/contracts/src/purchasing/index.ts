@@ -329,6 +329,41 @@ export const OrderSuggestion = z.object({
 })
 export type OrderSuggestion = z.infer<typeof OrderSuggestion>
 
+/** What to order from one supplier tonight, and the figures behind each line. Quantities in milli base units. */
+export const TonightOrder = z.object({
+  supplier: Supplier.nullable(),
+  arrivesOn: IsoDate,
+  /** The goods must last until this day. */
+  until: IsoDate,
+  totalFils: z.int(),
+  /** Above zero: nothing more could be added without waste, and the supplier's minimum is not met. */
+  shortOfMinimumFils: z.int(),
+  lines: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: BaseUnitCode,
+      packName: z.string(),
+      packQty: z.int(),
+      packs: z.int(),
+      priceFils: z.int(),
+      why: z.object({
+        usualQty: z.int(),
+        extraQty: z.int(),
+        extraGuests: z.int(),
+        keepQty: z.int(),
+        haveQty: z.int(),
+        onOrderQty: z.int(),
+        /** Same weekdays the usual use rests on; 0 means it is too new to know. */
+        weeks: z.int(),
+        toppedUpPacks: z.int(),
+      }),
+    }),
+  ),
+})
+export type TonightOrder = z.infer<typeof TonightOrder>
+
 export const ReceiptLineInput = z.object({
   ingredientId: Id,
   orderLineId: Id.nullish(),
@@ -592,6 +627,14 @@ export const purchasingApi = {
     access: view,
     scope: 'branch',
     response: z.array(OrderSuggestion),
+  }),
+  tonight: endpoint({
+    method: 'GET',
+    path: '/purchasing/tonight',
+    summary: 'What to order tonight, from bookings, past weekdays and stock',
+    access: view,
+    scope: 'branch',
+    response: z.array(TonightOrder),
   }),
   orders: endpoint({
     method: 'GET',

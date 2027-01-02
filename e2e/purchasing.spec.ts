@@ -355,6 +355,39 @@ test('a dearer bill is warned about while it is typed, and suppliers are compare
   await expectGoodPage(page)
 })
 
+test('an owner sees what to order tonight, why, and makes the order', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, stockApi.saveLevel, {
+    branchId,
+    params: { id: ingredientId },
+    body: { reorderQty: 5_000_000 },
+  })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry', minOrderFils: 50_000 },
+  })
+  await api(page.request, purchasingApi.savePrice, {
+    branchId,
+    params: { id: supplierId },
+    body: { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 },
+  })
+
+  await page.goto('/purchasing/tonight')
+  await expect(page.getByRole('heading', { name: 'Emirates Poultry' })).toBeVisible()
+  await expect(page.getByText(/No use recorded yet.*Keep at least 5\skg/)).toBeVisible()
+  // One box covers it, but this supplier delivers nothing under AED 500 and nothing is known about use.
+  await expect(page.getByText(/AED.320\.00 short of this supplier/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: /Save order/ }).click()
+  await expect(page.getByText('Nothing needs ordering tonight')).toBeVisible()
+  await page.goto('/purchasing/orders')
+  await expect(page.getByText(/Order 1/)).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -407,6 +440,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/bills',
       '/purchasing/suppliers',
       '/purchasing/prices',
+      '/purchasing/tonight',
     ]
     for (const size of [
       { width: 1366, height: 768 },

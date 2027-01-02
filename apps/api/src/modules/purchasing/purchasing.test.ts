@@ -578,3 +578,73 @@ describe('comparing suppliers', () => {
     })
   })
 })
+
+describe('what to order tonight', () => {
+  it('goes by the same weekday before, adds for bookings, and says why', async () => {
+    const company = await t.company()
+    const rice = crypto.randomUUID()
+    await company.owner.call(stockApi.saveIngredient, {
+      params: { id: rice },
+      body: { name: 'Rice', category: 'dry', baseUnit: 'g', storage: 'ambient' },
+    })
+    const supplier = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, {
+      params: { id: supplier },
+      body: { name: 'Mill', leadDays: 1, minOrderFils: 5_000 },
+    })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: rice, packName: 'Sack 5 kg', packQty: 5_000_000, priceFils: 2_000 },
+    })
+    // Today is Friday 1 January 2027. The last four Saturdays each threw away 4 kg, as a stand-in for use.
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        lines: [{ ingredientId: rice, packName: 'kg', packQty: 1_000_000, packs: 17_000, priceFils: 400 }],
+      },
+    })
+    await t.drainEvents()
+    await t.as(company, async (ctx) => {
+      const held = await ctx.tx
+        .selectFrom('stock.movement')
+        .select(['placeId', 'branchId'])
+        .where('ingredientId', '=', rice)
+        .executeTakeFirstOrThrow()
+      for (const day of ['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26']) {
+        await ctx.tx
+          .insertInto('stock.movement')
+          .values({
+            id: ctx.newId(),
+            companyId: ctx.companyId,
+            branchId: held.branchId,
+            placeId: held.placeId,
+            ingredientId: rice,
+            kind: 'waste',
+            qty: -4_000_000,
+            sourceId: ctx.newId(),
+            at: `${day}T12:00:00Z`,
+            businessDay: day,
+          })
+          .execute()
+      }
+    })
+    // 17 kg came in and 16 kg went: the level table follows the movements, so 1 kg is there.
+    const [plan] = await company.owner.call(api.tonight)
+    expect(plan).toMatchObject({
+      supplier: { id: supplier },
+      arrivesOn: '2027-01-02',
+      until: '2027-01-02',
+      // 4 kg for a Saturday, 1 kg in stock: one sack. AED 20 is under the AED 50 minimum, topped up to three.
+      totalFils: 6_000,
+      shortOfMinimumFils: 0,
+      lines: [
+        {
+          ingredientId: rice,
+          packName: 'Sack 5 kg',
+          packs: 3_000,
+          why: { usualQty: 4_000_000, haveQty: 1_000_000, weeks: 4, toppedUpPacks: 2_000 },
+        },
+      ],
+    })
+  })
+})
