@@ -227,6 +227,7 @@ test('a lost answer does not order twice, and a pre-order shows when it is wante
   const tomorrow = new Date(Date.now() + 30 * 3_600_000).toISOString().slice(0, 16)
   await page.getByLabel('Wanted at').fill(tomorrow)
   await page.getByRole('button', { name: 'Start the order' }).click()
+  // The order's own line: the phone panel beside the menu says it too.
   await expect(page.getByRole('paragraph').filter({ hasText: /^Wanted at / })).toBeVisible()
   await page.goto('/pos')
   await expect(page.getByRole('button', { name: /Mona/ })).toContainText('Wanted at')
