@@ -482,5 +482,8 @@
   "errors.pork_apart": "يُحفظ لحم الخنزير في مخزن مستقل",
   "errors.alcohol_apart": "تُحفظ المشروبات الكحولية في مخزن خاص بها",
   "errors.pork_needs_store": "خصّص مخزناً للحم الخنزير قبل استلامه",
-  "errors.room_holds_other": "انقل من هذا المخزن ما لا يجوز بقاؤه فيه أولاً"
+  "errors.room_holds_other": "انقل من هذا المخزن ما لا يجوز بقاؤه فيه أولاً",
+  "category.smallware": "أدوات صغيرة (أطباق وأكواب ومعدات)",
+  "category.uniform": "الزي الرسمي",
+  "reason.broken": "مكسور أو تالف"
 }

@@ -453,3 +453,32 @@ test('a guest takes a buzzer at the counter and it is rung when the order is rea
   await expect(page.getByLabel('رقم جهاز التنبيه')).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('a label with the price in it sells at that price, once the venue says which labels carry one', async ({
+  page,
+}) => {
+  const { company, menu } = await venue(page)
+  await giveBarcode(company, menu.items.steak, '42')
+  await page.goto('/settings/printers')
+  const prefixes = page.getByLabel('Labels with a price start with')
+  await prefixes.fill('21')
+  await expect(page.getByText('Two digits from 20 to 29, but not 21')).toBeVisible()
+  await prefixes.fill('22')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expectGoodPage(page)
+
+  // 22, item 00042, AED 12.40 and a check digit, as a scanner types it.
+  await page.goto('/pos')
+  await item(page, 'T4').click()
+  await expect(page.getByRole('heading', { name: /T4/ })).toBeVisible()
+  await page.keyboard.type('2200042012407')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('complementary')).toContainText('Steak')
+  await expect(page.getByRole('complementary')).toContainText('12.40')
+
+  await useArabic(page)
+  await page.goto('/settings/printers')
+  await expect(page.getByLabel('ملصقات السعر تبدأ بـ')).toHaveValue('22')
+  await expectGoodPage(page)
+})

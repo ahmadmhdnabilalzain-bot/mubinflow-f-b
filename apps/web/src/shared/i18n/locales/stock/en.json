@@ -478,5 +478,8 @@
   "errors.pork_apart": "Pork is kept in a store room of its own",
   "errors.alcohol_apart": "Alcohol is kept in its own store room",
   "errors.pork_needs_store": "Mark a store room for pork before taking it in",
-  "errors.room_holds_other": "Move what may not stay out of this room first"
+  "errors.room_holds_other": "Move what may not stay out of this room first",
+  "category.smallware": "Smallware (plates, glasses, tools)",
+  "category.uniform": "Uniforms",
+  "reason.broken": "Broken or damaged"
 }

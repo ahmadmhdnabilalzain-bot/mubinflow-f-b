@@ -755,3 +755,18 @@ describe('recipe changes that start on a day', () => {
     t.clock.advance({ days: -2 })
   })
 })
+
+describe('non-food stock', () => {
+  it('keeps plates and uniforms, and takes out what breaks', async () => {
+    const company = await t.company()
+    const plates = await ingredient(company, { name: 'Dinner plate', category: 'smallware', baseUnit: 'pc' })
+    await ingredient(company, { name: 'Apron', category: 'uniform', baseUnit: 'pc' })
+    await company.owner.call(api.recordUsage, {
+      body: { kind: 'waste', ingredientId: plates, qty: 3_000, reason: 'broken', note: 'Tray fell' },
+    })
+    // Nothing was bought in yet, so the shelf goes below nothing by what broke, and a count will show it.
+    expect((await row(company, plates)).onHandQty).toBe(-3_000)
+    const [entry] = await company.owner.call(api.log)
+    expect(entry).toMatchObject({ name: 'Dinner plate', reason: 'broken', qty: 3_000, baseUnit: 'pc' })
+  })
+})
