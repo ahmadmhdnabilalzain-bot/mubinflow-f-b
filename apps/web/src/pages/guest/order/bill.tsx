@@ -116,7 +116,7 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
               {x.t('call.waiter')}
             </Button>
           )}
-          {canCall && order && order.openFils > 0 && !state.blocked && (
+          {canCall && order && order.openFils > 0 && (!state.blocked || state.blocked === 'paused') && (
             <div className="grid grid-cols-2 gap-2">
               <Button look="secondary" onClick={() => call('bill_cash')}>
                 {x.t('call.bill_cash')}

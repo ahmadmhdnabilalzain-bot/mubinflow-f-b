@@ -293,5 +293,7 @@
   "charge.rounding": "التقريب",
   "charge.in_prices.service": "رسوم الخدمة، ضمن الأسعار",
   "charge.in_prices.municipality": "رسوم البلدية، ضمن الأسعار",
-  "charge.discounted": "الخصم، محسوم من الأسعار"
+  "charge.discounted": "الخصم، محسوم من الأسعار",
+  "blocked.paused": "لا نستقبل الطلبات من هنا مؤقتًا. يرجى الطلب من فريقنا.",
+  "error.ordering_paused": "الطلب من هنا متوقف مؤقتًا. يرجى الطلب من فريقنا."
 }

@@ -125,6 +125,18 @@ describe('a guest orders from the table', () => {
     expect((await state(elsewhere)).order).toBeNull()
   })
 
+  it('cannot order while the floor has paused table orders, and can still call for the bill', async () => {
+    const guest = await phone()
+    await send(guest, [latte()])
+    await company.owner.call(api.pauseGuests, { body: { place: 'table', paused: true } })
+    expect(await state(guest)).toMatchObject({ blocked: 'paused' })
+    await expect(send(guest, [latte()])).rejects.toMatchObject({ code: 'ordering_paused' })
+    await guest.call(api.call, { body: { kind: 'bill_cash' } })
+    expect(await company.owner.call(api.desk)).toMatchObject({ tables: 'paused', kiosk: null })
+    await company.owner.call(api.pauseGuests, { body: { place: 'table', paused: false } })
+    await send(guest, [latte()])
+  })
+
   it('is never offered an item whose price staff type in, such as an entry fee', async () => {
     await t.as(company, (ctx) =>
       ctx.tx

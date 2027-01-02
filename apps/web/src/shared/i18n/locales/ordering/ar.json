@@ -817,5 +817,12 @@
   "charge.in_prices.service": "رسوم الخدمة، ضمن الأسعار",
   "charge.in_prices.municipality": "رسوم البلدية، ضمن الأسعار",
   "charge.discounted": "الخصم، محسوم من الأسعار",
-  "charge.vat_of_it": "ضريبة القيمة المضافة ضمن الإجمالي"
+  "charge.vat_of_it": "ضريبة القيمة المضافة ضمن الإجمالي",
+  "desk.pause_table": "إيقاف طلبات الطاولات",
+  "desk.resume_table": "استئناف طلبات الطاولات",
+  "desk.pause_kiosk": "إيقاف جهاز الطلب الذاتي",
+  "desk.resume_kiosk": "تشغيل جهاز الطلب الذاتي",
+  "errors.ordering_paused": "الطلب من هنا متوقف مؤقتًا. يرجى الطلب من فريقنا.",
+  "audit.guests_paused": "أوقف طلب الضيوف",
+  "audit.guests_resumed": "استأنف طلب الضيوف"
 }

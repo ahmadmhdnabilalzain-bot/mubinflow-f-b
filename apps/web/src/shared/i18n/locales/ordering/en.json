@@ -809,5 +809,12 @@
   "charge.in_prices.service": "Service charge, already in the prices",
   "charge.in_prices.municipality": "Municipality fee, already in the prices",
   "charge.discounted": "Discount, already taken off",
-  "charge.vat_of_it": "VAT in the total"
+  "charge.vat_of_it": "VAT in the total",
+  "desk.pause_table": "Pause table orders",
+  "desk.resume_table": "Take table orders again",
+  "desk.pause_kiosk": "Pause the kiosk",
+  "desk.resume_kiosk": "Open the kiosk again",
+  "errors.ordering_paused": "Ordering from here is paused. Please order with our staff.",
+  "audit.guests_paused": "Paused guest ordering",
+  "audit.guests_resumed": "Opened guest ordering again"
 }

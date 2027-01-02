@@ -25,6 +25,7 @@ import {
   assertNotOver,
   blockedBy,
   guestSettings,
+  isPaused,
   lockVisit,
   modeOf,
   type Standing,
@@ -242,6 +243,9 @@ export async function sendGuestOrder(
   const at: Standing = await standing(ctx, visit)
   assertNotOver(at)
   if (!ordersByPhone(await modeOf(ctx, data))) throw conflict('look_only', 'Please order with our staff')
+  // Paying and calling staff go on; only new food is stopped.
+  if (await isPaused(ctx, data.place))
+    throw conflict('ordering_paused', 'Please order with our staff for now')
   const blocked = await blockedBy(ctx, visit, at)
   if (blocked === 'staff_opens') throw conflict('table_not_open', 'Ask our staff to open your table')
   if (blocked === 'daily_code') throw conflict('table_code_needed', 'Enter the code on your table')

@@ -15,6 +15,7 @@ import { shopSettings } from './shop.ts'
 import {
   blockedBy,
   guestSettings,
+  isPaused,
   lockVisit,
   modeOf,
   peekVisit,
@@ -149,7 +150,12 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     visit: at.over ? 'over' : 'open',
     mode,
     // Said before the guest chooses anything. What the table has already had can still be seen and paid.
-    blocked: (await getBranch(ctx)).status === 'active' ? blocked : 'branch_paused',
+    blocked:
+      (await getBranch(ctx)).status !== 'active'
+        ? 'branch_paused'
+        : (await isPaused(ctx, data.place))
+          ? 'paused'
+          : blocked,
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'

@@ -293,5 +293,7 @@
   "charge.rounding": "Rounding",
   "charge.in_prices.service": "Service charge, already in the prices",
   "charge.in_prices.municipality": "Municipality fee, already in the prices",
-  "charge.discounted": "Discount, already taken off"
+  "charge.discounted": "Discount, already taken off",
+  "blocked.paused": "We are not taking orders from here for a while. Please order with our staff.",
+  "error.ordering_paused": "Ordering from here is paused. Please order with our staff."
 }

@@ -290,7 +290,7 @@ export const GuestState = z.object({
   visit: z.enum(['open', 'over']),
   mode: GuestMode,
   /** What still has to happen before this phone can order. */
-  blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused']).nullable(),
+  blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused', 'paused']).nullable(),
   callWaiter: z.boolean(),
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
@@ -689,6 +689,14 @@ export const guestOrderingApi = {
     body: ShopSettings,
     response: Ok,
   }),
+  pauseGuests: endpoint({
+    method: 'PUT',
+    path: '/ordering/guest-pause',
+    summary: 'Stop or take again orders from table codes or the kiosk',
+    ...staff,
+    body: z.object({ place: z.enum(['table', 'kiosk']), paused: z.boolean() }),
+    response: Ok,
+  }),
   pauseShop: endpoint({
     method: 'PUT',
     path: '/ordering/shop/paused',
@@ -713,6 +721,9 @@ export const guestOrderingApi = {
     response: z.object({
       calls: z.array(GuestCall),
       todayCode: z.string().nullable(),
+      /** Null where no guest used that way lately: there is nothing to pause. */
+      tables: z.enum(['open', 'paused']).nullable(),
+      kiosk: z.enum(['open', 'paused']).nullable(),
       shop: z.enum(['off', 'open', 'busy', 'paused']),
     }),
   }),
