@@ -412,7 +412,7 @@ test('a venue without internet clocks its people and says what waits for the clo
   await page.getByRole('button', { name: 'Get the code' }).click()
   const code = (await page.getByTestId('server-code').innerText()).trim()
 
-  const venueUrl = `http://localhost:${cloudPort + 1}`
+  const venueUrl = `http://localhost:${cloudPort + 2}`
   const context = await browser.newContext({ baseURL: venueUrl })
   const venue = await context.newPage()
   await venue.goto('/')
