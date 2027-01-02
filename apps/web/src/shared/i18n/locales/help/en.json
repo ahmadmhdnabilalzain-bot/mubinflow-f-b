@@ -264,7 +264,5 @@
   "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
   "guide.first": "Press Start here",
   "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "pos/guide.first": "Press Start here",
-  "settings/ai.body": "A language model reads menus from photos and translates. Each call costs money, so you set the most it may cost in a month. Nothing it reads is added until a person has checked it.",
-  "settings/ai.first": "First, choose the provider."
+  "pos/guide.first": "Press Start here"
 }
