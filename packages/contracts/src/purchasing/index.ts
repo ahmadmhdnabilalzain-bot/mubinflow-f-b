@@ -530,6 +530,7 @@ export const purchasingApi = {
     path: '/purchasing/suppliers/import',
     summary: 'Import suppliers from a sheet',
     access: 'purchasing.suppliers',
+    wholeCompany: true,
     body: z.object({ rows: z.array(SupplierImportRow).min(1).max(1000) }),
     response: z.object({ created: z.int(), updated: z.int() }),
   }),

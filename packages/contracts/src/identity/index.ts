@@ -371,6 +371,7 @@ export const identityApi = {
     path: '/identity/branches/:id',
     summary: 'Change a branch',
     access: 'identity.manage_company',
+    wholeCompany: true,
     params: IdParams,
     body: BranchInput,
     response: Branch,

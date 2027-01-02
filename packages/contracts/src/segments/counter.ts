@@ -423,6 +423,7 @@ export const popupApi = {
     path: '/segments/popups/:id/close',
     summary: 'The day is over: close the branch. Its sales stay',
     access: 'identity.manage_company',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     response: Ok,
