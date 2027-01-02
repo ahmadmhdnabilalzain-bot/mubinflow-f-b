@@ -1,0 +1,6 @@
+Voucher Date,Voucher Type Name,Voucher Number,Ledger Name,Ledger Amount,Ledger Amount Dr/Cr,Voucher Narration
+05/03/2027,Journal,J1,Cash,105.00,Dr,sale - B1-000001
+05/03/2027,Journal,J1,Food sales,100.00,Cr,sale - B1-000001
+05/03/2027,Journal,J1,VAT on sales,5.00,Cr,sale - B1-000001
+31/03/2027,Journal,J2,Utilities,1250.50,Dr,"expense - Gas, March"
+31/03/2027,Journal,J2,Cash,1250.50,Cr,"expense - Gas, March"

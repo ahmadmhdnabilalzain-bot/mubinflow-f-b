@@ -2,6 +2,7 @@ import type { Uptime } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { withSystem } from '../../../platform/db.ts'
 import type { Services } from '../../../platform/services.ts'
+import { plannedWork, uptimeTarget } from '../../operator/index.ts'
 import { minuteOf, uptimeOf } from '../domain/uptime.ts'
 
 const KEEP_DAYS = 92
@@ -25,15 +26,24 @@ export function startBeating(services: Services): () => void {
   return () => clearInterval(timer)
 }
 
-/** Over the last 30 days, or since the server was first watched. */
+/** Over the last 30 days, or since the server was first watched. Announced work is left out of both sides. */
 export async function uptime(services: Services): Promise<Uptime> {
   const now = services.clock.now()
   const from = new Date(now.getTime() - 30 * 86_400_000)
-  const { rows } = await withSystem(services.db, (tx) =>
-    sql<{ first: Date | null; seen: number }>`
-      select min(minute) as first, count(*)::int as seen from upkeep.beat
-      where minute >= ${from} and minute < ${minuteOf(now)}`.execute(tx),
-  )
-  const { first = null, seen = 0 } = rows[0] ?? {}
-  return uptimeOf(first ? new Date(first) : null, now, seen)
+  return withSystem(services.db, async (tx) => {
+    const until = minuteOf(now)
+    const beats = await sql<{ minute: Date }>`
+      select minute from upkeep.beat where minute >= ${from} and minute < ${until} order by minute`.execute(
+      tx,
+    )
+    const first = beats.rows[0] ? new Date(beats.rows[0].minute) : null
+    const planned = first ? await plannedWork(tx, first, until) : []
+    const within = (at: Date) => planned.some((w) => at >= w.from && at < w.to)
+    const seen = beats.rows.filter((b) => !within(new Date(b.minute))).length
+    const minutes = planned.reduce(
+      (sum, w) => sum + Math.round((w.to.getTime() - w.from.getTime()) / 60_000),
+      0,
+    )
+    return { ...uptimeOf(first, now, seen, minutes), targetPercent: await uptimeTarget(tx) }
+  })
 }

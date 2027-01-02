@@ -302,5 +302,6 @@
   "kiosk.raise": "♿ Use the whole screen",
   "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
-  "picture_made_short": "Computer picture"
+  "picture_made_short": "Computer picture",
+  "offer.off_amount": "{amount} comes off your bill."
 }

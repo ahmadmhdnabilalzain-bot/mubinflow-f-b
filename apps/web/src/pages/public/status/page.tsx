@@ -52,6 +52,21 @@ export default function StatusPage() {
                     minutes: uptime.data.downMinutes,
                   })}
                 </p>
+                {uptime.data.plannedMinutes > 0 && (
+                  <p className="text-sm text-ink-soft">
+                    {t('status.planned', { minutes: uptime.data.plannedMinutes })}
+                  </p>
+                )}
+                {uptime.data.targetPercent !== null && (
+                  <p className="flex flex-wrap items-center gap-2">
+                    {t('status.target', { percent: uptime.data.targetPercent })}
+                    <Badge tone={uptime.data.percent >= uptime.data.targetPercent ? 'good' : 'warn'}>
+                      {uptime.data.percent >= uptime.data.targetPercent
+                        ? t('status.met')
+                        : t('status.missed')}
+                    </Badge>
+                  </p>
+                )}
               </section>
             )}
             <section className="grid gap-3">

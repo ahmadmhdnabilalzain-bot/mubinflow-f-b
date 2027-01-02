@@ -119,3 +119,29 @@ Re-opening a closed bill was checked against what came since, which found three 
 a minimum spend top-up charged on top of what was added to a re-opened bill; a walked-out bill could be re-opened
 under its debt (now refused); and any partial refund of a bill paid from a deposit failed as an unknown gift card,
 which was not only about re-opening.
+
+## Audit 3: five till faults
+
+Passed on by the audit session (`docs/build/reports/audit-3.md` on `claude/audit`). Numbers are the audit's.
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| 6. A table order makes no sound | An order that goes to the kitchen by itself, or is paid first, is put on the floor's list as "Table T1 ordered from a phone". The bell counts it, and rings again for a second round | `ordering.test.ts` (2), `guest-ordering.spec.ts` |
+| 13. Bill lines do not add up | One rule, `billRows` in core: charges, then the VAT on them, then the total; what the prices already carry is named under it. Used on the till's bill window, pay screen, printed bill, guest bill and guest receipt. It also stops a discount being listed under prices that already had it | `bill-rows.test.ts` (4), `payments.spec.ts` "every bill adds up" EN and AR |
+| 18. No new guest at the counter, cup name lost | "Add as a new guest" inside Find guest, with the typed number filled in. The cup name is kept with the basket | `segments.spec.ts` "first-time guest" EN and AR |
+| 19. A free coffee is easy to miss | Stamp cards show under the guest's name at the counter. The reward sits right under the amount to pay. No "Points: 0" where the house gives no points | `payments.spec.ts` "earned" EN and AR, on a phone |
+| 20. The change disappears | The pay screen keeps it with its place in the history, so Close brings it back | `payments.spec.ts` "closing a receipt" EN and AR |
+
+Found on the way: tests under `packages/*/src` never ran (`vitest.config.ts` looked only in `test/`). They are included now; the five files there pass.
+
+Not covered: a guest picked at the counter (not the cup name) is still forgotten on leaving the screen. Web orders and kiosk orders do not ring this bell; they have no table.
+
+## Audit 3: the closing papers
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| 9. After midnight the money pages open on an empty day | Shifts, the day report and Payments open on the business day | `payments.spec.ts` "after midnight" EN and AR, at 03:30 |
+| 10. A cash refund is not rounded to the coin | All the cash of one refund is rounded together. The odd fils are kept on the refund (`rounding_fils`, migration 2115) and booked as rounding, as on a sale | `closing.test.ts` |
+| 11. Reports leave out the closing drop and the difference | Z, X, day report and the printed paper show what went to the safe at closing on its own line, the difference, and each reason. The drawer lines still add up to what should be in it | `closing.test.ts`, `payments.spec.ts` |
+| 25. "Opening float" on the Arabic Z report | No English words are stored beside a float; old rows are blanked when read | `closing.test.ts`, `payments.spec.ts` |
+| 26. A pass is "Gift card sold" | Called a prepaid pass in Payments, its Excel and the journal. The money is booked where it was. Journal entries already written keep their old wording | `closing.test.ts`, `payments.spec.ts` |

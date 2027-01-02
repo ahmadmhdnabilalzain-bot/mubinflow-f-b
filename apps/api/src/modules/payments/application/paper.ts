@@ -1,4 +1,4 @@
-import type { MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
+import type { DayReport, MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
 import { formatAed } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
@@ -59,17 +59,51 @@ function rowsOf(report: MoneyReport): Row[] {
     line('report.dropped', formatAed(cash.droppedFils)),
     line('report.expected', formatAed(cash.expectedFils)),
     ...(cash.countedFils === null ? [] : [line('report.counted', formatAed(cash.countedFils))]),
+    ...(cash.closingDropFils ? [line('report.closing_drop', formatAed(cash.closingDropFils))] : []),
+    ...(cash.differenceFils === null ? [] : [line('report.difference', formatAed(cash.differenceFils))]),
+    ...report.differences.map(
+      (d): Row => ({
+        type: 'line',
+        en: [d.drawer, d.name, d.reason].filter(Boolean).join(' · '),
+        ar: null,
+        value: formatAed(d.differenceFils),
+      }),
+    ),
     line('report.no_sales', String(report.noSales)),
     ...(report.movements.length
       ? [
           heading('report.movements'),
           ...report.movements.map((m) =>
-            line(`drawer.${m.kind}`, formatAed(m.amountFils), `${time(m.at)} · `, ` · ${m.by} · ${m.reason}`),
+            line(
+              `drawer.${m.kind}`,
+              formatAed(m.amountFils),
+              `${time(m.at)} · `,
+              ` · ${[m.by, m.reason].filter(Boolean).join(' · ')}`,
+            ),
           ),
         ]
       : []),
   ]
 }
+
+/** The same warnings as on the screen, above the figures. */
+const warningsOf = (report: DayReport): Row[] => [
+  ...report.openDrawers.map((d): Row => {
+    const day = d.businessDay.split('-').reverse().join('/')
+    return {
+      type: 'heading',
+      ...named('report.still_open', { drawer: d.drawer, name: d.userName, date: day }),
+    }
+  }),
+  ...(report.cashInOtherDaysFils
+    ? [
+        {
+          type: 'heading' as const,
+          ...named('report.other_days', { amount: `AED ${formatAed(report.cashInOtherDaysFils)}` }),
+        },
+      ]
+    : []),
+]
 
 const shiftTitle = (shift: ShiftSummary) => {
   const kind = words(shift.status === 'closed' ? 'shifts.z_report' : 'shift.x_report')
@@ -91,7 +125,7 @@ export async function printMoneyReport(
     return printReport(ctx, {
       report: {
         title: { en: `${title.en} · ${of.day}`, ar: `${title.ar} · ${of.day}` },
-        rows: rowsOf(report).slice(0, 300),
+        rows: [...warningsOf(report), ...rowsOf(report)].slice(0, 300),
       },
     })
   }

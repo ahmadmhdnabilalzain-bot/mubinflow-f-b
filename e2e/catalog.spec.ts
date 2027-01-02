@@ -131,10 +131,6 @@ test('an owner builds a menu, is told what is missing and publishes it', async (
   await expect(page.getByText('Someone else changed this')).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Publish' }).click()
-  // What guests will see is listed before it is published.
-  const publishing = page.getByRole('dialog', { name: 'Publish this menu' })
-  await expect(publishing.getByRole('listitem').filter({ hasText: 'Chicken machboos' })).toBeVisible()
-  await publishing.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 
   const popup = page.waitForEvent('popup')
@@ -215,6 +211,13 @@ test('several dishes change at once, and the menu goes back to how it was publis
   await page.getByRole('dialog').last().getByRole('button', { name: 'Go back to this' }).click()
   await expect(page.getByText('The menu is back as it was').first()).toBeVisible()
   await expect(page.getByText('AED 78.00')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to draft' }).click()
+  await page.getByRole('button', { name: 'Publish' }).click()
+  const publishing = page.getByRole('dialog', { name: 'Publish this menu' })
+  await expect(publishing).toContainText('Nothing has changed.')
+  await publishing.getByRole('button', { name: 'Publish' }).click()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 })
 
 test('a list from Excel is checked row by row before it is saved', async ({ page }) => {
@@ -316,3 +319,16 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a menu pasted as text is read into rows and checked like a file', async ({ page }) => {
+  await signUp(page)
+  await makeMenu(page)
+  await page.goto('/menu/items/import')
+  await page
+    .getByLabel('Or paste the menu as text')
+    .fill('SOUPS\nLentil soup شوربة عدس ...... AED 22\nTomato soup 19.50')
+  await page.getByRole('button', { name: 'Read this text' }).click()
+  await page.getByRole('button', { name: 'Check the rows' }).click()
+  await expect(page.getByRole('row', { name: /Lentil soup.*22\.00/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Tomato soup.*19\.50/ })).toBeVisible()
+})

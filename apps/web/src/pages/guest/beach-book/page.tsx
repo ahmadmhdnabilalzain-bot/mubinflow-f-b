@@ -24,6 +24,8 @@ export default function BeachBookPage() {
 function Status({ branchId, id }: { branchId: string; id: string }) {
   const t = useT('segments')
   const format = useFormat()
+  const { lang } = useI18n()
+  const pickName = (en: string, ar: string | null) => (lang === 'ar' ? (ar ?? en) : en)
   const status = useApi(beachPublicApi.status, { params: { branchId, id }, every: 3_000 })
   if (status.error) return <EmptyState title={t('online.no_page')} />
   if (!status.data) return <Loading />
@@ -32,7 +34,9 @@ function Status({ branchId, id }: { branchId: string; id: string }) {
     <div className="grid gap-3 text-center" role="status">
       <h1 className="text-2xl font-semibold">{t(`online.state.${s.status}`)}</h1>
       <p className="text-lg">
-        {s.name} · {s.spot ?? t('online.pass')} · {format.date(s.day)} · {t('people', { count: s.persons })}
+        {s.name} ·{' '}
+        {s.spot ?? (s.passName ? <bdi>{pickName(s.passName, s.passNameAr)}</bdi> : t('online.pass'))} ·{' '}
+        {format.date(s.day)} · {t('people', { count: s.persons })}
       </p>
       {s.status !== 'cancelled' && <p className="text-ink-soft">{t(`online.hint.${s.status}`)}</p>}
     </div>

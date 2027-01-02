@@ -128,6 +128,10 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Their stamp cards, so that whoever serves them sees a free one coming. */
+  stamps: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+  ),
 })
 export type GuestCard = z.infer<typeof GuestCard>
 
@@ -174,10 +178,14 @@ export type ConsentRecord = z.infer<typeof ConsentRecord>
 
 /** Stands for the guest's cashback among the rewards of a bill. Not a reward somebody set up. */
 export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
+/** A reward somebody set up, or the cashback, whose marker is not an id anything else would accept. */
+export const RewardRef = z.union([z.literal(CASHBACK_REWARD), Id])
 
 export const LoyaltyState = z.object({
   cashbackFils: z.int(),
   points: z.int(),
+  /** Whether the house gives points at all. */
+  pointsOn: z.boolean(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
   stamps: z.array(
@@ -185,7 +193,7 @@ export const LoyaltyState = z.object({
   ),
   rewards: z.array(
     z.object({
-      rewardId: Id,
+      rewardId: RewardRef,
       name: z.string(),
       nameAr: z.string().nullable(),
       paysWith: z.enum(['points', 'stamps']),

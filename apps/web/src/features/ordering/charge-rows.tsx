@@ -9,19 +9,19 @@ export function ChargeRows({ linesFils, totals }: { linesFils: Fils; totals: Bil
   const { added, included, discountFils } = billRows(linesFils, totals)
   if (added.length + included.length === 0 && discountFils === 0) return null
   const line = (key: string, label: string, fils: Fils, muted = false) => (
-    <p
+    <div
       key={key}
       className={muted ? 'flex justify-between gap-2 text-ink-soft' : 'flex justify-between gap-2'}
     >
-      <span>{label}</span>
-      <span className="num">{format.amount(fils)}</span>
-    </p>
+      <dt>{label}</dt>
+      <dd className="num">{format.amount(fils)}</dd>
+    </div>
   )
   return (
-    <div className="grid gap-1 text-sm">
+    <dl className="grid gap-1 text-sm">
       {added.map((row) => line(row.kind, t(`charge.${row.kind}`), row.fils))}
       {included.map((row) => line(row.kind, t(`charge.in_prices.${row.kind}`), row.fils, true))}
       {discountFils > 0 && line('discount', t('charge.discounted'), discountFils, true)}
-    </div>
+    </dl>
   )
 }

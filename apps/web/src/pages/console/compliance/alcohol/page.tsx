@@ -169,6 +169,12 @@ function Settings({ settings }: { settings: ServingSettings }) {
               value={values.alcoholAreas}
               onChange={(e) => setValues({ ...values, alcoholAreas: e.target.value })}
             />
+            <Toggle
+              label={t('serving.licensed_only')}
+              hint={t('serving.licensed_only_hint')}
+              checked={values.alcoholLicensedAreasOnly}
+              onChange={(on) => setValues({ ...values, alcoholLicensedAreasOnly: on })}
+            />
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-sm font-medium">{t('serving.dry_days')}</legend>
               <ul className="flex flex-wrap gap-2">

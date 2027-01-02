@@ -721,6 +721,8 @@ const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels', '
 /** Lists of single events, where there is no row to set beside another. */
 const LISTS: readonly ReportKind[] = ['voids', 'discounts', 'refunds']
 
+const MOST_DAYS = 1_100
+
 /** The company's own holiday calendar for the years of the period and the year before each. */
 async function holidayDates(ctx: Ctx, range: { from: string; to: string }) {
   const first = Number(range.from.slice(0, 4)) - 1
@@ -733,6 +735,10 @@ async function holidayDates(ctx: Ctx, range: { from: string; to: string }) {
 
 export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): Promise<InsightReport> {
   if (input.to < input.from) throw invalid('bad_period', 'The period ends before it starts')
+  // Some reports are worked out day by day: a period of centuries would hold the database for hours.
+  if (daysBetween(input.from, input.to) >= MOST_DAYS) {
+    throw invalid('report_too_long', 'Ask for at most three years at a time')
+  }
   const allowed = await branchesFor(ctx, 'insights.view', input.branchId)
   const seeCost = allowed.every((b) => ctx.inBranch(b.id).can('stock.view_cost'))
   if (NEEDS_COST.includes(kind) && !seeCost) throw forbidden('stock.view_cost')

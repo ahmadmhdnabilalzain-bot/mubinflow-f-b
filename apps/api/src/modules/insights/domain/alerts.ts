@@ -15,6 +15,7 @@ export const ALERT_DEFAULTS: Record<AlertKind, RuleDefault> = {
   void_after_bill: { enabled: true, threshold: null, severity: 'critical', link: '/reports/voids' },
   reprints: { enabled: true, threshold: 3, severity: 'warning', link: '/reports/voids' },
   discount_cluster: { enabled: true, threshold: 5, severity: 'warning', link: '/reports/discounts' },
+  guest_cluster: { enabled: true, threshold: 4, severity: 'warning', link: '/reports/staff' },
   cash_short: { enabled: true, threshold: 2_000, severity: 'critical', link: '/money/shifts' },
   late_orders: { enabled: true, threshold: 15, severity: 'warning', link: '/pos/kitchen' },
   below_cost: { enabled: true, threshold: null, severity: 'warning', link: '/reports/profit_dishes' },

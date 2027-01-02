@@ -1,9 +1,10 @@
 import type { PaymentMethod, SellValueInput, ValueSale } from '@mubinflow/contracts'
+import { normalisePhone } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, invalid } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
-import { codeForSale, issue, listValue } from '../../guests/index.ts'
+import { codeForSale, guestContact, issue, listValue } from '../../guests/index.ts'
 import { assertSelling, getBranch } from '../../identity/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
@@ -74,6 +75,7 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
   await bookMoney(ctx, {
     paymentId: input.paymentId,
     purpose: purposeOf(input.kind),
+    pass: input.kind === 'pass',
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
@@ -83,6 +85,17 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
     shiftId: shift?.id ?? null,
     detail: input.detail ?? null,
   })
+  if (input.buyerPhone) {
+    await ctx.tx
+      .insertInto('payments.valueBuyer')
+      .values({
+        id: input.paymentId,
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        phoneHash: await buyerHash(ctx, input.buyerPhone),
+      })
+      .execute()
+  }
   await ctx.audit('payments.value_sold', {
     entity: 'payment',
     entityId: input.paymentId,
@@ -93,17 +106,22 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
 }
 
 /** The latest sales of this branch, with what can still be given back. */
-export async function valueSales(ctx: Ctx): Promise<ValueSale[]> {
-  const sales = await ctx.tx
+const soldHere = (ctx: Ctx) =>
+  ctx.tx
     .selectFrom('payments.payment')
     .select(['id', 'takenAt', 'method', 'amountFils', 'referenceId', 'takenByName'])
     .where('branchId', '=', ctx.branch)
     .where('purpose', 'in', ['gift_card', 'store_credit'])
     .orderBy('takenAt', 'desc')
     .limit(50)
-    .execute()
+
+export async function valueSales(ctx: Ctx): Promise<ValueSale[]> {
+  return described(ctx, await soldHere(ctx).execute())
+}
+
+async function described(ctx: Ctx, sales: Awaited<ReturnType<ReturnType<typeof soldHere>['execute']>>) {
   const accounts = new Map((await listValue(ctx)).map((a) => [a.id, a]))
-  return sales.flatMap((s) => {
+  return sales.flatMap((s): ValueSale[] => {
     const account = accounts.get(s.referenceId)
     if (!account) return []
     return [
@@ -120,4 +138,59 @@ export async function valueSales(ctx: Ctx): Promise<ValueSale[]> {
       },
     ]
   })
+}
+
+const buyerHash = async (ctx: Ctx, phone: string) => {
+  const normal = normalisePhone(phone)
+  if (!normal) throw invalid('bad_phone', 'Enter a mobile number')
+  return ctx.keyedHash(`payments.buyer:${normal}`)
+}
+
+/**
+ * The sales of one buyer: by the number given at the till, by the guest it was sold to, or by the number that paid
+ * online.
+ */
+async function salesOfBuyer(ctx: Ctx, phone: string) {
+  const hash = await buyerHash(ctx, phone)
+  const normal = normalisePhone(phone) as string
+  const guest = await guestContact(ctx, { phone: normal })
+  return soldHere(ctx)
+    .where((eb) =>
+      eb.or([
+        eb('id', 'in', eb.selectFrom('payments.valueBuyer').select('id').where('phoneHash', '=', hash)),
+        eb(
+          'referenceId',
+          'in',
+          eb
+            .selectFrom('payments.giftOrder')
+            .select('accountId')
+            .where('buyerPhone', '=', normal)
+            .where('accountId', 'is not', null)
+            .$narrowType<{ accountId: string }>(),
+        ),
+        ...(guest ? [eb('guestId', '=', guest.id)] : []),
+      ]),
+    )
+    .execute()
+}
+
+export async function findValueSales(ctx: Ctx, phone: string): Promise<ValueSale[]> {
+  return described(ctx, await salesOfBuyer(ctx, phone))
+}
+
+/** The code again, for the buyer standing there. A manager agrees to it, and it is written down who saw it. */
+export async function showCode(ctx: Ctx, paymentId: string, phone: string): Promise<{ code: string }> {
+  await ctx.allow('payments.find_code')
+  const [sale] = await described(
+    ctx,
+    (await salesOfBuyer(ctx, phone)).filter((s) => s.id === paymentId),
+  )
+  if (!sale) throw notFound('Payment')
+  if (sale.leftFils <= 0) throw conflict('nothing_left', 'Nothing is left on this card')
+  await ctx.audit('payments.code_shown_again', {
+    entity: 'payment',
+    entityId: paymentId,
+    details: { codeEnd: sale.codeEnd, leftFils: sale.leftFils },
+  })
+  return { code: await codeForSale(ctx, paymentId) }
 }

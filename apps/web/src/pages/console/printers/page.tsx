@@ -65,6 +65,7 @@ export default function PrintersPage() {
           <div className="grid gap-6">
             <Peripherals data={data} onEdit={setEditing} />
             <ReceiptChoices />
+            <ScaleLabelRules />
             <RecentPages />
             <Bridges bridges={data.bridges} onConnect={() => setConnecting(true)} />
             {editing && (
@@ -386,6 +387,51 @@ function ReceiptChoices() {
           </div>
         )}
       </QueryView>
+    </Card>
+  )
+}
+
+/** Which labels from the venue's scale carry a price instead of a weight. */
+function ScaleLabelRules() {
+  const t = useT('devices')
+  const toast = useToast()
+  const errorText = useErrorText('devices')
+  const rules = useApi(devicesApi.scaleLabels, { live: ['devices'] })
+  const save = useAction(devicesApi.saveScaleLabels, { refreshes: [devicesApi.scaleLabels] })
+  const [typed, setTyped] = useState<string | null>(null)
+  const value = typed ?? rules.data?.pricePrefixes.join(', ') ?? ''
+  const pricePrefixes = value.split(/[,،\s]+/).filter(Boolean)
+  const wrong = pricePrefixes.some((p) => !/^2[02-9]$/.test(p))
+  return (
+    <Card>
+      <h2 className="font-semibold">{t('labels.title')}</h2>
+      <p className="mb-3 text-ink-soft">{t('labels.intro')}</p>
+      <form
+        className="flex flex-wrap items-start gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (wrong) return
+          save.mutate(
+            { body: { pricePrefixes } },
+            {
+              onSuccess: () => toast('done', t('common:saved')),
+              onError: (error) => toast('error', errorText(error)),
+            },
+          )
+        }}
+      >
+        <TextField
+          label={t('labels.prefixes')}
+          dir="ltr"
+          inputMode="numeric"
+          value={value}
+          error={wrong ? t('labels.wrong') : undefined}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+        <Button type="submit" className="self-end" busy={save.isPending}>
+          {t('common:save')}
+        </Button>
+      </form>
     </Card>
   )
 }

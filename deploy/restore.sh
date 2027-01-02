@@ -24,7 +24,8 @@ docker compose stop app
 # Sorting as the app's own database does (apps/api/src/platform/migrate.ts), also if this server was made without it.
 in_backup psql -qd postgres -c 'drop database if exists mubinflow_restore with (force)' \
   -c "create database mubinflow_restore template template0 locale_provider icu icu_locale 'en-US'"
-in_backup pg_restore --exit-on-error --no-owner --dbname=mubinflow_restore "/backups/$name"
+in_backup bash -c 'set -o pipefail
+  bash /usr/local/bin/nightly plain "$1" | pg_restore --exit-on-error --no-owner --dbname=mubinflow_restore' _ "$name"
 if [ "$(in_backup psql -qtAd mubinflow_restore -c "select count(*) from platform.sync_peer where kind = 'cloud' and revoked_at is null")" != 0 ]; then
   in_backup psql -qd postgres -c 'drop database mubinflow_restore with (force)'
   ./install.sh >/dev/null
@@ -32,9 +33,11 @@ if [ "$(in_backup psql -qtAd mubinflow_restore -c "select count(*) from platform
 ./install.sh --cloud <address of the cloud> and connect it there under Settings, Venue servers: "The computer is lost or broken".'
 fi
 in_backup psql -qd postgres -c 'drop database mubinflow with (force)' -c 'alter database mubinflow_restore rename to mubinflow'
+in_backup bash /usr/local/bin/nightly unpack
 docker compose run --rm --no-deps -T --user root --cap-add CHOWN --cap-add DAC_OVERRIDE \
-  -v "$(realpath "$MF_BACKUP_DIR")/files:/from:ro" --entrypoint sh app \
+  -v "$(realpath "$MF_BACKUP_DIR")/restore-files:/from:ro" --entrypoint sh app \
   -c 'mkdir -p /data/files && cp -rn /from/. /data/files/ && chown -R node:node /data'
+in_backup rm -rf /backups/restore-files
 docker compose run --rm --no-deps -T migrate
 docker compose run --rm --no-deps -T app node apps/api/src/cli.ts restored
 ./install.sh

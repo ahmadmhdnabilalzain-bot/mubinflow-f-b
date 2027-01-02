@@ -23,6 +23,7 @@ import {
   giftPageSettings,
   saveGiftPage,
 } from '../application/gift-online.ts'
+import { creditInvoice, giveOwed, owedRefunds } from '../application/owed-refunds.ts'
 import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
@@ -43,7 +44,7 @@ import {
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
-import { sellValue, valueSales } from '../application/value-sales.ts'
+import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(register: Implement): void {
   // Somebody practising touches no real money or value. Paying a bill stays open: a practice bill writes none down,
@@ -109,6 +110,11 @@ export function paymentsRoutes(register: Implement): void {
   }))
 
   implement(api.printValueSale, (ctx, { params, body }) => printValueReceipt(ctx, params.id, body.tillId))
+  implement(api.creditInvoice, (ctx, { params, body }) => creditInvoice(ctx, params.id, body))
+  implement(api.owedRefunds, (ctx) => owedRefunds(ctx))
+  implement(api.giveOwed, (ctx, { params, body }) => giveOwed(ctx, params.id, body))
+  implement(api.findValueSales, (ctx, { body }) => findValueSales(ctx, body.phone))
+  implement(api.showCode, (ctx, { params, body }) => showCode(ctx, params.id, body.phone))
   implement(api.giftPage, (ctx) => giftPageSettings(ctx))
   implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
   implement.public(giftPublicApi.page, (ctx, { params }) => giftPage(ctx, params.branchId))

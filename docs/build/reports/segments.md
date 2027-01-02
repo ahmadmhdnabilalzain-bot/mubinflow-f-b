@@ -6,6 +6,8 @@
 
 `claude/segments`, checks run on `bbb50e97`.
 
+**After the third audit (on `claude/stage-5`):** paying from a package needs the manager's approval; online sunbed prices include every charge; packages can leave dishes out, cap a bill, keep hours and have a child rate; a child's pass is told from an adult's; a package counts on the day the meal was ordered and refunds go back to that day; money given back shows as a minus with date and invoice; `spotItemIds` lets guest menus leave off what is sold only by booking. Migrations 2663 and 2664. The proof for this is at the end of the section.
+
 **What a user can now do**
 - **Driver, on the phone** (`/pos/my-deliveries`): start and end work, leave with all ready orders, map, call, collect, deliver with a name or picture (can be required), or say why not.
 - **Dispatcher:** give a driver change from a drawer and take it back with the cash, set pay per trip and per hour and read the report, see the proof.
@@ -24,7 +26,7 @@ $ npx vitest run
       Tests  2331 passed (2331)
 $ pnpm build       (exit 0)
 $ pnpm e2e --trace off
-(still running when this was committed; the result follows)
+  199 passed, 2 failed (people rota and bill scanning, not changed here; the next full run, on `168d27a2`, passed 265 of 265)
 $ docker build -f deploy/Dockerfile -t mubinflow:test .   (exit 0, run on 1207cb88)
 $ bash deploy/test.sh mubinflow:test                       All good
 ```
@@ -43,6 +45,19 @@ $ bash deploy/test.sh mubinflow:test                       All good
 - The phone gives no live position and no route order.
 
 **Changed outside my packs:** channels (drivers), payments (`useDrawer` exported), ordering (brand on `Ticket`), devices (brand on the paper ticket), stock (`variance` exported), insights (branch list on the home page when there are more than six), help texts, `features.ts`. Migrations 2380 (channels) and 2662 (segments).
+
+**Proof after the audit fixes, on `c55f65c0`:**
+
+```
+$ pnpm lint        Checked 2190 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ npx vitest run
+ Test Files  336 passed (336)
+      Tests  2664 passed (2664)
+(browser tests and deploy/test.sh were still running when this was committed)
+```
+
+`claude/stage-5` holds two migrations with the same number three times (1102, 1354, 1553). None is from this package.
 
 ## 1. Branch and commit
 
