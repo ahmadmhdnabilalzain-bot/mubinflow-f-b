@@ -3,8 +3,9 @@ import type { Ctx } from '../../platform/context.ts'
 import type { AppModule } from '../../platform/module.ts'
 import type { Services } from '../../platform/services.ts'
 import { venueServers as allVenueServers } from './application/about.ts'
+import { listConflicts, useConflict } from './application/clashes.ts'
 import { linkToCloud } from './application/link.ts'
-import { connectVenue, listConflicts, listServers, resolveConflict, takeBack } from './application/servers.ts'
+import { connectVenue, listServers, resolveConflict, takeBack } from './application/servers.ts'
 import { nodeRoutes } from './http/node-routes.ts'
 import { trimChangeLog } from './infrastructure/change-log.ts'
 import { CloudLine } from './infrastructure/cloud-line.ts'
@@ -60,6 +61,7 @@ export const syncModule: AppModule = {
       takeBack(ctx, connections(ctx.services), params.branchId, body),
     )
     implement(syncApi.listConflicts, listConflicts)
+    implement(syncApi.useConflict, (ctx, { params, body }) => useConflict(ctx, params.id, body.side))
     implement(syncApi.resolveConflict, (ctx, { params }) => resolveConflict(ctx, params.id))
     implement.public(syncApi.link, ({ services }) => venueLink(services))
     implement.public(syncApi.linkToCloud, ({ services }, { body }) =>

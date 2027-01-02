@@ -2,7 +2,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { on, onArrival } from '../../../platform/module.ts'
 import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
 import { sendNewPrices } from './menu-prices.ts'
-import { cancelByApp, onLinesReady, onOrderCancelled, process } from './orders.ts'
+import { cancelByApp, onCreditNote, onLinesReady, onOrderCancelled, process } from './orders.ts'
 import { sendReplies } from './replies.ts'
 import { tellAvailability, watchLine } from './setup.ts'
 
@@ -55,6 +55,9 @@ export const listeners = [
   }),
   on('ordering.order_cancelled', 'channels.follow_cancellation', async (ctx, payload) => {
     if (await runsThisBranch(ctx)) await onOrderCancelled(ctx, payload.orderId)
+  }),
+  on('tax.credit_note_issued', 'channels.follow_credit_note', async (ctx, note) => {
+    if (await runsThisBranch(ctx)) await onCreditNote(ctx, note)
   }),
   on('channels.reply_queued', 'channels.send_replies', (ctx, payload) => send(ctx, payload.appId)),
   on('catalog.availability_changed', 'channels.tell_sold_out', async (ctx) => {

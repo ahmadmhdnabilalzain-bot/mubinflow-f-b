@@ -52,6 +52,13 @@ describe('hiring', () => {
     })
   })
 
+  it('keeps an application that somebody sends again under the same name with another number', async () => {
+    const { apply, seen } = await setup()
+    await apply()
+    await apply({ phone: '050 999 9999' })
+    expect((await seen()).applicants.map((a) => a.phone).sort()).toEqual(['050 123 4567', '050 999 9999'])
+  })
+
   it('closes the link with the opening, and keeps one company’s openings from another', async () => {
     const { id, save, guest, apply, seen } = await setup()
     await save(false)

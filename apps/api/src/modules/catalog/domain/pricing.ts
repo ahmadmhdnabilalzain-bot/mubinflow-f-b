@@ -66,10 +66,25 @@ export function ruledPrice(price: Fils, rule: Pick<PriceRule, 'kind' | 'value'>)
   return rule.kind === 'percent_off' ? price - part : price + part
 }
 
-type Priced = { id: string; type: ItemType; priceFils: Fils; sectionIds: readonly string[] }
+type Priced = {
+  id: string
+  type: ItemType
+  priceFils: Fils
+  sectionIds: readonly string[]
+  noDiscounts?: boolean
+}
+
+/**
+ * A dish that takes no discounts is not covered by anything that would lower its price. A price of a branch's or an
+ * area's own, which runs all the time for everybody, is that place's price and not a discount.
+ */
+const discounts = (rule: PriceRule, price: Fils) =>
+  ruledPrice(price, rule) < price &&
+  !(rule.kind === 'fixed' && rule.schedule === null && !rule.guestTags.length)
 
 const covers = (rule: PriceRule, item: Priced) =>
   !rule.excludeItemIds?.includes(item.id) &&
+  !(item.noDiscounts && discounts(rule, item.priceFils)) &&
   (rule.itemIds.includes(item.id) ||
     rule.itemTypes.includes(item.type) ||
     rule.sectionIds.some((s) => item.sectionIds.includes(s)))

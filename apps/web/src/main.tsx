@@ -17,6 +17,9 @@ const queryClient = new QueryClient({
       retry: (count, error) =>
         !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 3,
     },
+    // A change made without a connection fails and is said so. Held back quietly, it would be sent later unseen, or
+    // be lost with a reload. What must survive is kept on the device by name (features/kept).
+    mutations: { networkMode: 'always' },
   },
 })
 

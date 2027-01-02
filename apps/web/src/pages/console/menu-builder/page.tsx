@@ -1,11 +1,12 @@
-import { catalogApi, englishName, type MenuDetail, type SectionItem } from '@mubinflow/contracts'
-import { BookImage, ChevronLeft, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { catalogApi, type MenuDetail, type SectionItem } from '@mubinflow/contracts'
+import { BookImage, ChevronLeft, ImageDown, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { CheckList } from '@/features/catalog/check-list'
 import { MenuDialog } from '@/features/catalog/menu-dialog'
 import { HistoryDialog, PublishDialog } from '@/features/catalog/menu-versions'
+import { SectionDialog } from '@/features/catalog/section-dialog'
 import { Sortable } from '@/features/catalog/sortable'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -88,6 +89,14 @@ function Builder({ menu }: { menu: MenuDetail }) {
             <Printer className="size-4" aria-hidden />
             {t('menus.print')}
           </Link>
+          <Link
+            to={`/print/menu-picture/${menu.id}`}
+            target="_blank"
+            className="inline-flex h-11 items-center gap-2 rounded-control border border-line bg-surface px-4 font-medium hover:bg-sunken"
+          >
+            <ImageDown className="size-4" aria-hidden />
+            {t('menus.picture')}
+          </Link>
           <Button variant="secondary" onClick={() => setDialog('history')}>
             {t('versions.history')}
           </Button>
@@ -163,6 +172,7 @@ function Builder({ menu }: { menu: MenuDetail }) {
       {settings && <MenuDialog menu={menu} onClose={() => setSettings(false)} />}
       {section && (
         <SectionDialog
+          refreshes={refreshes}
           menuId={menu.id}
           section={section === 'new' ? null : section}
           onClose={() => setSection(null)}
@@ -301,75 +311,6 @@ function SectionCard({
         busy={remove.isPending}
       />
     </section>
-  )
-}
-
-function SectionDialog({
-  menuId,
-  section,
-  onClose,
-}: {
-  menuId: string
-  section: Section | null
-  onClose: () => void
-}) {
-  const t = useT('catalog')
-  const errorText = useErrorText('catalog')
-  const [name, setName] = useState(section ? englishName(section) : '')
-  const [nameAr, setNameAr] = useState(section?.nameAr ?? '')
-  const create = useAction(catalogApi.createSection, { refreshes, onDone: onClose })
-  const update = useAction(catalogApi.updateSection, { refreshes, onDone: onClose })
-  const error = create.error ?? update.error
-  const named = Boolean(name.trim() || nameAr.trim())
-  const submit = (e?: FormEvent) => {
-    e?.preventDefault()
-    if (!named) return
-    const body = { name, nameAr }
-    if (section) update.mutate({ params: { id: section.id }, body })
-    else create.mutate({ params: { id: menuId }, body })
-  }
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="sm"
-      title={section ? t('sections.edit') : t('sections.add')}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common:cancel')}
-          </Button>
-          <Button disabled={!named} busy={create.isPending || update.isPending} onClick={() => submit()}>
-            {t('sections.save')}
-          </Button>
-        </>
-      }
-    >
-      <form onSubmit={submit} className="grid gap-3">
-        <TextField
-          label={t('field.name')}
-          dir="ltr"
-          placeholder={t('sections.example')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <TextField
-          label={t('field.nameAr')}
-          dir="rtl"
-          lang="ar"
-          value={nameAr}
-          onChange={(e) => setNameAr(e.target.value)}
-        />
-        <button type="submit" hidden>
-          {t('sections.save')}
-        </button>
-        {error && (
-          <p role="alert" className="text-danger">
-            {errorText(error)}
-          </p>
-        )}
-      </form>
-    </Dialog>
   )
 }
 

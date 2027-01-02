@@ -1,5 +1,6 @@
 import type { Allergen, GuestItem, GuestLineInput } from '@mubinflow/contracts'
 import { activeGroups, settleChoices } from '@mubinflow/core'
+import { withSpice } from './spice.ts'
 
 /** The chosen option ids of each group. One taken twice is in the list twice. */
 export type Picked = Record<string, string[]>
@@ -59,7 +60,7 @@ export const orderable = (item: GuestItem) => !item.soldOut && !item.askStaff &&
  * Extras and things left off are not a choice that has to be made.
  */
 export function quickLine(item: GuestItem, allergies: readonly Allergen[]): GuestLineInput | null {
-  const picked = defaults(item)
+  const picked = withSpice(item, defaults(item))
   const toChoose = asked(item, picked).some((g) => g.min > 0)
   const warned =
     item.needsId ||

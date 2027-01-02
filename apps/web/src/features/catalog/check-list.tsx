@@ -68,7 +68,9 @@ export function CheckList({
                 {localName(p)}
               </a>
             )}
-            <span>{t(`check.${p.code}`, p.date ? { date: format.date(p.date) } : {})}</span>
+            <span>
+              {t(`check.${p.code}`, { date: p.date ? format.date(p.date) : '', other: p.other ?? '' })}
+            </span>
           </li>
         ))}
       </ul>

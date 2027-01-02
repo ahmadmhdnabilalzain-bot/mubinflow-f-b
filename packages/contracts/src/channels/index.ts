@@ -124,6 +124,10 @@ export const AppOrderProblem = z.enum([
   'came_late',
   'cancelled_after_handover',
   'cannot_cook',
+  /** A note speaks of an allergy: a person reads it before anything is cooked. */
+  'allergy',
+  /** Our own driver is to take it, and the app sent no address. */
+  'no_address',
 ])
 export type AppOrderProblem = z.infer<typeof AppOrderProblem>
 
@@ -313,6 +317,7 @@ export const DifferenceKind = z.enum([
   'net_differs',
   'cancelled_charged',
   'paid_twice',
+  'listed_twice',
   'bank_differs',
 ])
 export type DifferenceKind = z.infer<typeof DifferenceKind>
@@ -841,6 +846,12 @@ export const channelsApi = {
     summary: 'Accept an order and send it to the kitchen',
     ...work,
     params: IdParams,
+    body: z
+      .object({
+        allergyRead: z.boolean().default(false),
+        address: z.string().trim().min(5).max(300).optional(),
+      })
+      .default({ allergyRead: false }),
     response: OrderResult,
   }),
   reject: endpoint({
@@ -875,7 +886,8 @@ export const channelsApi = {
     ...work,
     approval: true,
     params: IdParams,
-    body: z.object({ made: z.boolean() }),
+    /** The reason is needed once the sale is written: taking it back is a refund. */
+    body: z.object({ made: z.boolean(), reason: z.string().trim().min(2).max(200).optional() }),
     response: OrderResult,
   }),
 

@@ -34,6 +34,8 @@ import {
   PromotionRow,
   ReplacedPrice,
   SetAvailability,
+  ShownDishFacts,
+  ShownSectionStyle,
   SoldBy,
   StockFollowRow,
   WaitingDish,
@@ -80,6 +82,9 @@ const group = <T extends z.ZodType>(option: T) =>
     max: z.int(),
     /** Somebody has checked the allergens of these choices. */
     allergensChecked: z.boolean().default(false),
+    onMenu: z.boolean().optional(),
+    /** Asks how hot, lowest first. A guest's phone remembers the answer. */
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 
@@ -101,6 +106,9 @@ export const DayPrice = z.object({
 export type DayPrice = z.infer<typeof DayPrice>
 
 export const SellableItem = z.object({
+  ...ShownDishFacts.shape,
+  /** Served later today or from a later day: shown with when, and not orderable yet. */
+  notYet: z.boolean().optional(),
   id: Id,
   brandId: Id,
   name: z.string(),
@@ -131,6 +139,9 @@ export const SellableItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen).default([]),
@@ -195,6 +206,7 @@ export const SellableMenu = z.object({
       nameAr: z.string().nullable(),
       sections: z.array(
         z.object({
+          ...ShownSectionStyle.shape,
           id: Id,
           name: z.string(),
           nameAr: z.string().nullable(),

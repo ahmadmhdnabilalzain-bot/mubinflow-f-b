@@ -18,8 +18,9 @@ import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { linkKey } from './address-key.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, QR_REFERENCE, received } from './attempts.ts'
+import { heldForBill } from './deposits.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
-import { assertInvoiceable } from './pay.ts'
+import { applyHeldDeposits, assertInvoiceable } from './pay.ts'
 import { sendBackSurplus } from './surplus.ts'
 
 /** The smallest card payment we send to a company. */
@@ -75,7 +76,17 @@ const FOLLOW_EVERY_MINUTES = 5
 
 export const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
 
-/** The page already opened for this, when it still fits. One that no longer fits is closed. */
+/** A page that no longer fits: closed at the company, and still to be written down as given up. */
+interface Replaced {
+  attempt: AttemptRow
+  news: GatewayStatus | null
+}
+
+/**
+ * The page already opened for this, when it still fits. One that no longer fits is closed at the company, but is only
+ * given up here once the page that replaces it is written down: in between, what its money was for would count as
+ * paid by nobody, and an offer could take a split part away under the guest (fault 278).
+ */
 async function samePage(
   ctx: Ctx,
   reference: string | null,
@@ -84,7 +95,7 @@ async function samePage(
   checkId: string | null,
   provider: string,
   linkId: string | null,
-): Promise<{ paymentId: string; payUrl: string } | null> {
+): Promise<{ page: { paymentId: string; payUrl: string } } | { replaced: Replaced } | null> {
   if (!reference) return null
   const before = await ctx.tx
     .selectFrom('payments.attempt')
@@ -100,16 +111,29 @@ async function samePage(
   if (!before?.payUrl) return null
   const page = { paymentId: before.id, payUrl: before.payUrl }
   const same = before.amountFils === amountFils && before.tipFils === tipFils && before.provider === provider
-  if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) return page
+  if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) return { page }
   // Only the server in charge may close a page: closing it can find the money and write it down. Elsewhere it may
   // have been paid already, so no second page is offered until that server has said.
   if (!(await runsThisBranch(ctx))) {
     throw conflict('payment_waiting', 'Your earlier payment is still being confirmed. Try again later')
   }
   // They changed their mind: the old page must not stay payable.
-  await giveUp(ctx, before)
+  const news = await closePage(ctx, before)
+  if (news?.state !== 'paid') return { replaced: { attempt: before, news } }
   // It had been paid after all: the money is written down, and nobody is asked to pay it twice.
-  return (await findPayment(ctx, before.id)) ? page : null
+  await applyNews(ctx, before.id, news)
+  return (await findPayment(ctx, before.id)) ? { page } : null
+}
+
+/** Whether money was already asked for or taken under this reference. */
+export async function referenceTaken(ctx: Ctx, referenceId: string): Promise<boolean> {
+  const asked = await ctx.tx
+    .selectFrom('payments.attempt')
+    .select('id')
+    .where('referenceId', '=', referenceId)
+    .union(ctx.tx.selectFrom('payments.payment').select('id').where('referenceId', '=', referenceId))
+    .executeTakeFirst()
+  return asked !== undefined
 }
 
 /**
@@ -120,7 +144,8 @@ export async function startOnlinePayment(
   ctx: Ctx,
   input: OnlinePaymentRequest,
 ): Promise<{ paymentId: string; payUrl: string }> {
-  const { purpose, amountFils, tipFils, language } = input
+  const { purpose, tipFils, language } = input
+  let { amountFils } = input
   if (!Number.isInteger(amountFils) || !Number.isInteger(tipFils) || amountFils <= 0 || tipFils < 0) {
     throw invalid('bad_amount', 'The amount must be more than nothing')
   }
@@ -153,6 +178,7 @@ export async function startOnlinePayment(
   let staffId: string | null = null
   let description = 'Payment'
   let billFils: number | undefined
+  let replaced: Replaced | undefined
   if (purpose === 'check') {
     if (!input.checkId) throw invalid('check_required', 'Choose the bill to pay')
     await lockCheckMoney(ctx, input.checkId)
@@ -162,6 +188,17 @@ export async function startOnlinePayment(
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
     assertInvoiceable(check)
     await assertMaySettle(ctx, check.orderId)
+    // The order's own deposit comes off first: a guest is never asked for it again.
+    const held = await heldForBill(ctx, check.orderId)
+    if (held > 0) {
+      if (held >= check.openFils) {
+        throw conflict('deposit_covers_bill', 'The deposit already covers this bill')
+      }
+      await applyHeldDeposits(ctx, input.checkId)
+      const left = await checkForPayment(ctx, input.checkId)
+      amountFils = Math.min(amountFils, left?.openFils ?? 0)
+      check.openFils = left?.openFils ?? 0
+    }
 
     // The same person pressing Pay again.
     const open = await samePage(
@@ -173,7 +210,8 @@ export async function startOnlinePayment(
       account.provider,
       input.linkId ?? null,
     )
-    if (open) return open
+    if (open && 'page' in open) return open.page
+    replaced = open?.replaced
 
     if (reference?.startsWith(QR_REFERENCE)) {
       const pages = await ctx.tx
@@ -189,7 +227,8 @@ export async function startOnlinePayment(
       }
     }
 
-    const free = check.openFils - (await reservedFils(ctx, input.checkId))
+    // The page being replaced no longer holds its part of the bill.
+    const free = check.openFils - (await reservedFils(ctx, input.checkId, replaced?.attempt.id))
     if (amountFils > free) {
       if (amountFils <= check.openFils) {
         throw conflict('payment_in_progress', 'Somebody else is paying this bill right now', {
@@ -217,7 +256,8 @@ export async function startOnlinePayment(
         account.provider,
         input.linkId ?? null,
       )
-      if (open) return open
+      if (open && 'page' in open) return open.page
+      replaced = open?.replaced
     }
   }
 
@@ -279,6 +319,7 @@ export async function startOnlinePayment(
       expiresAt: expiresAt.toISOString(),
     })
     .execute()
+  if (replaced) await pageClosed(ctx, replaced.attempt, replaced.news)
   await ctx.audit('payments.online_started', {
     entity: 'payment',
     entityId: id,
@@ -358,17 +399,21 @@ async function ask(ctx: Ctx, attempt: AttemptRow): Promise<GatewayStatus | null>
   }
 }
 
-/** Closes a payment page that is no longer wanted. When it was paid after all, the money is taken. */
-export async function giveUp(ctx: Ctx, attempt: AttemptRow): Promise<void> {
+/** Asks the company to close a page. Null: we have no way to ask it. */
+async function closePage(ctx: Ctx, attempt: AttemptRow): Promise<GatewayStatus | null> {
   const gateway = await gatewayOfAttempt(ctx, attempt)
-  if (!gateway || !attempt.providerRef) return
-  let now: GatewayStatus
+  if (!gateway || !attempt.providerRef) return null
   try {
-    now = await gateway.cancel(attempt.providerRef)
+    return await gateway.cancel(attempt.providerRef)
   } catch (error) {
     if (!(error instanceof GatewayUnreachable || error instanceof GatewayRefused)) throw error
     throw new AppError(502, 'gateway_unreachable', 'The payment company did not answer. Try again')
   }
+}
+
+/** Writes down what closing a page came to. */
+async function pageClosed(ctx: Ctx, attempt: AttemptRow, now: GatewayStatus | null): Promise<void> {
+  if (!now) return
   if (now.state !== 'pending') return applyNews(ctx, attempt.id, now)
   // A gateway that cannot close a page says it still waits: it is forgotten here and asked about for two more days,
   // so that a late payment is still taken.
@@ -377,6 +422,11 @@ export async function giveUp(ctx: Ctx, attempt: AttemptRow): Promise<void> {
   await note(ctx.inBranch(attempt.branchId), attempt.id, {
     followUntil: new Date(last + FOLLOW_HOURS * 3_600_000).toISOString(),
   })
+}
+
+/** Closes a payment page that is no longer wanted. When it was paid after all, the money is taken. */
+export async function giveUp(ctx: Ctx, attempt: AttemptRow): Promise<void> {
+  await pageClosed(ctx, attempt, await closePage(ctx, attempt))
 }
 
 /**

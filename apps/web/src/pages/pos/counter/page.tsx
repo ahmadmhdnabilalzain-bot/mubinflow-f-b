@@ -40,6 +40,7 @@ import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { askServer } from '@/shared/lib/ask-server.ts'
 import { useSingleRun } from '@/shared/lib/use-single-run.ts'
 import {
   Button,
@@ -56,7 +57,8 @@ import {
 export default function CounterPage() {
   const t = useT('payments')
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
-  if (menu.data) return <Counter menu={menu.data} refreshMenu={async () => (await menu.refetch()).data} />
+  if (menu.data)
+    return <Counter menu={menu.data} refreshMenu={() => askServer(async () => (await menu.refetch()).data)} />
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.counter')} />

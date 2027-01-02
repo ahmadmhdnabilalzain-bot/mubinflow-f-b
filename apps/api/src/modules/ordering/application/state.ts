@@ -62,7 +62,9 @@ export const discountRules = (discounts: readonly DiscountRow[]): DiscountRule[]
   discounts.filter((d) => !d.removedAt).map((d) => ({ lineId: d.lineId, kind: d.kind, value: d.value }))
 
 export const priced = (lines: readonly LineRow[]) =>
-  lines.filter(billable).map((l) => ({ id: l.id, qty: l.qty, grossFils: l.grossFils }))
+  lines
+    .filter(billable)
+    .map((l) => ({ id: l.id, qty: l.qty, grossFils: l.grossFils, noDiscounts: l.noDiscounts }))
 
 /** The line as tax and the invoice want it, for the part of it that a check carries. */
 export function saleLine(line: LineRow, share: Share): SaleLine {

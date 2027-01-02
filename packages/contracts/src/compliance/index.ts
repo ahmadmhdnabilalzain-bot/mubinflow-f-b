@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
+import { REPORT_GROUPS } from './report-shelf.ts'
 
 /** Public contract of the compliance module: endpoints, schemas and types. */
 
@@ -353,6 +354,11 @@ const Period = z.object({
 export const Records = z.object({ entries: z.array(CheckEntry), missed: z.array(MissedCheck) })
 export type Records = z.infer<typeof Records>
 
+export const EquipmentAdvice = z.enum(['keep', 'watch', 'replace'])
+export type EquipmentAdvice = z.infer<typeof EquipmentAdvice>
+export const EquipmentReason = z.enum(['cost', 'often', 'days_out', 'old'])
+export type EquipmentReason = z.infer<typeof EquipmentReason>
+
 export const Equipment = z.object({
   id: Id,
   kind: EquipmentKindKey,
@@ -365,6 +371,16 @@ export const Equipment = z.object({
   serviceDueOn: IsoDate.nullable(),
   lastTempTenthC: z.number().nullable(),
   lastCheckedAt: IsoDateTime.nullable(),
+  boughtOn: IsoDate.nullable(),
+  /** What a new one would cost today. */
+  newPriceFils: z.int().nullable(),
+  lifeYears: z.int().nullable(),
+  /** Of the last twelve months. */
+  repairs: z.int(),
+  repairCostFils: z.int(),
+  daysOut: z.int(),
+  advice: EquipmentAdvice,
+  reasons: z.array(EquipmentReason),
 })
 export type Equipment = z.infer<typeof Equipment>
 
@@ -375,8 +391,33 @@ export const EquipmentInput = z.object({
   serial: OptionalText,
   serviceEveryMonths: z.int().min(1).max(120).nullish(),
   active: z.boolean().default(true),
+  boughtOn: IsoDate.nullish(),
+  newPriceFils: z.int().min(1).max(1_000_000_000).nullish(),
+  lifeYears: z.int().min(1).max(50).nullish(),
 })
 export type EquipmentInput = z.input<typeof EquipmentInput>
+
+export const Fryer = z.object({
+  equipmentId: Id,
+  name: z.string(),
+  /** Baskets this oil may fry. Null: the venue has not said. */
+  changeAfterBaskets: z.int().nullable(),
+  portionsPerBasket: z.int(),
+  /** Worked out from the dishes sold since the last change. Null until a change is written down. */
+  baskets: z.int().nullable(),
+  changedAt: IsoDateTime.nullable(),
+  changedBy: z.string().nullable(),
+  due: z.boolean(),
+  checkedAt: IsoDateTime.nullable(),
+  checkPassed: z.boolean().nullable(),
+})
+export type Fryer = z.infer<typeof Fryer>
+
+export const FryerRuleInput = z.object({
+  changeAfterBaskets: z.int().min(1).max(100_000),
+  portionsPerBasket: z.int().min(1).max(100),
+})
+export type FryerRuleInput = z.infer<typeof FryerRuleInput>
 
 export const EquipmentDetail = Equipment.extend({
   limits: Limits,
@@ -389,6 +430,8 @@ export const EquipmentDetail = Equipment.extend({
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
+      costFils: z.int().nullable(),
+      daysOut: z.int().nullable(),
     }),
   ),
 })
@@ -398,6 +441,9 @@ export const EquipmentEventInput = z.object({
   onDate: IsoDate,
   note: OptionalText,
   fileIds: Files,
+  costFils: z.int().min(0).max(1_000_000_000).nullish(),
+  /** Days it could not be used. */
+  daysOut: z.int().min(0).max(366).nullish(),
 })
 
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -609,6 +655,8 @@ export const ViolationInput = z.object({
   deadline: IsoDate.nullish(),
   fineFils: PositiveFils.default(0),
   photoIds: Files,
+  /** Who will put it right. */
+  assigneeName: OptionalText,
 })
 export const VisitInput = z.object({
   visitedOn: IsoDate,
@@ -619,6 +667,8 @@ export const VisitInput = z.object({
   grade: OptionalText,
   note: OptionalText,
   fileIds: Files,
+  /** The words of the paper, typed or read from a photo, so that it can be found again. */
+  reportText: z.string().trim().max(40_000).nullish(),
   violations: z.array(ViolationInput).max(50).default([]),
 })
 export type VisitInput = z.input<typeof VisitInput>
@@ -636,11 +686,14 @@ export const Violation = z.object({
   closedByName: z.string().nullable(),
   closedAt: IsoDateTime.nullable(),
   proofIds: z.array(Id),
+  assigneeName: z.string().nullable(),
 })
 export type Violation = z.infer<typeof Violation>
 
 export const Visit = z.object({
   id: Id,
+  branchId: Id,
+  reportText: z.string().nullable(),
   visitedOn: IsoDate,
   authority: z.string(),
   inspector: z.string().nullable(),
@@ -653,6 +706,62 @@ export const Visit = z.object({
   violations: z.array(Violation),
 })
 export type Visit = z.infer<typeof Visit>
+
+export const VisitSearch = z.object({
+  /** Looked for in the words of the paper, the note, the inspector and the remarks. */
+  text: z.string().trim().max(200).optional(),
+  authority: z.string().trim().max(200).optional(),
+  from: IsoDate.optional(),
+  to: IsoDate.optional(),
+  /** Every branch the person may see, not only this one. */
+  everyBranch: z.enum(['yes']).optional(),
+})
+
+export const ViolationPlan = z.object({
+  assigneeName: OptionalText,
+  deadline: IsoDate.nullish(),
+})
+
+/** What a model made of a photo of the paper. A person checks it before anything is saved. */
+export const ReportRead = z.object({
+  text: z.string(),
+  authority: z.string(),
+  visitedOn: IsoDate.nullable(),
+  grade: z.string(),
+  score: z.number().nullable(),
+  remarks: z.array(
+    z.object({
+      text: z.string(),
+      severity: z.enum(['minor', 'major', 'critical']),
+      deadline: IsoDate.nullable(),
+    }),
+  ),
+})
+export type ReportRead = z.infer<typeof ReportRead>
+
+export const ShelfRow = z.object({
+  key: z.string(),
+  group: z.enum(REPORT_GROUPS),
+  page: z.string(),
+  goes: z.enum(['by_hand', 'shown', 'provider']),
+  /** The month, year end or tax period this is about. Null: there is no period. */
+  period: z.string().nullable(),
+  dueOn: IsoDate.nullable(),
+  status: z.enum(['done', 'due', 'late', 'no_date', 'when_asked']),
+  /** Whether the person may tick it done here. */
+  canMark: z.boolean(),
+  doneByName: z.string().nullable(),
+})
+export type ShelfRow = z.infer<typeof ShelfRow>
+
+export const ReportMark = z.object({ period: z.string().min(1).max(40), done: z.boolean() })
+
+export const ReportReading = z.object({
+  id: Id,
+  status: z.enum(['waiting', 'working', 'done', 'failed']),
+  problem: z.string().nullable(),
+  result: ReportRead.nullable(),
+})
 
 export const CloseViolationInput = z.object({
   note: z.string().trim().min(1).max(1000),
@@ -1097,6 +1206,16 @@ export const complianceApi = {
     body: ComplianceItemInput,
     response: Ok,
   }),
+  saveRenewalCost: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/compliance/items/:id/renewal-cost',
+    summary: 'What renewing this licence or permit costs',
+    access: Manage,
+    params: IdParams,
+    body: z.object({ costFils: z.int().min(0).max(100_000_000).nullable() }),
+    response: Ok,
+  }),
   addRecord: endpoint({
     method: 'POST',
     path: '/compliance/items/:id/records',
@@ -1171,6 +1290,33 @@ export const complianceApi = {
     params: IdParams,
     body: EquipmentInput,
     response: Ok,
+  }),
+  fryers: endpoint({
+    method: 'GET',
+    path: '/compliance/fryers',
+    summary: 'The oil of each fryer: what it has fried and whether a change is due',
+    access: 'compliance.record',
+    scope: 'branch',
+    response: z.array(Fryer),
+  }),
+  saveFryerRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/fryers/:id',
+    summary: 'Say when the oil of a fryer is to be changed',
+    access: 'compliance.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: FryerRuleInput,
+    response: z.array(Fryer),
+  }),
+  oilChanged: endpoint({
+    method: 'POST',
+    path: '/compliance/fryers/:id/changed',
+    summary: 'Write down that the oil was changed now',
+    access: 'compliance.record',
+    scope: 'branch',
+    params: IdParams,
+    response: z.array(Fryer),
   }),
   addEquipmentEvent: endpoint({
     method: 'POST',
@@ -1559,7 +1705,55 @@ export const complianceApi = {
     summary: 'Inspection visits and violations',
     access: View,
     ...branch,
+    query: VisitSearch,
     response: z.array(Visit),
+  }),
+  reportShelf: endpoint({
+    method: 'GET',
+    path: '/compliance/reports',
+    summary: 'Every ready-made report, when it is due and whether it is done',
+    access: View,
+    ...branch,
+    response: z.array(ShelfRow),
+  }),
+  markReport: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/compliance/reports/:key',
+    summary: 'Tick this period’s report as done, or take the tick back',
+    access: View,
+    ...branch,
+    params: z.object({ key: z.string().max(40) }),
+    body: ReportMark,
+    response: Ok,
+  }),
+  planViolation: endpoint({
+    method: 'PUT',
+    path: '/compliance/violations/:id/plan',
+    summary: 'Say who puts a remark right, and by when',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: ViolationPlan,
+    response: Ok,
+  }),
+  readReport: endpoint({
+    method: 'POST',
+    path: '/compliance/report-reading',
+    summary: 'Read a photo or PDF of an inspection report',
+    access: Manage,
+    ...branch,
+    body: z.object({ fileId: Id }),
+    response: z.object({ id: Id }),
+  }),
+  reportReading: endpoint({
+    method: 'GET',
+    path: '/compliance/report-reading/:id',
+    summary: 'What was read from an inspection report',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    response: ReportReading,
   }),
   addVisit: endpoint({
     method: 'POST',
@@ -1617,3 +1811,5 @@ export const complianceApi = {
     response: Ok,
   }),
 }
+
+export * from './report-shelf.ts'

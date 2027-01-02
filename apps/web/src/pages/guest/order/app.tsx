@@ -19,7 +19,9 @@ import { payable } from './charges.ts'
 import { least, quickLine } from './choices.ts'
 import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
+import { GuideChoice, GuideProvider } from './guide.tsx'
 import { Known } from './known.tsx'
+import { Large, largeAgain } from './large.tsx'
 import { type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MenuFilter } from './menu-filter.tsx'
@@ -33,6 +35,7 @@ import {
   ItemSheet,
   KioskPay,
   Legal,
+  MenuAloud,
   Pay,
   PayLinkPage,
   Rate,
@@ -139,6 +142,7 @@ export function App() {
               ))}
             </select>
           )}
+          <Large />
           <Button look="quiet" lang={other} onClick={change}>
             {x.t('language')}
           </Button>
@@ -304,7 +308,11 @@ function Ordering({
   if (!loaded || (route.place === 'shop' && !shop))
     return <p className="py-8 text-center">{x.t('loading')}</p>
   const menu = menuLang ? translateMenu(loaded.menu, menuLang) : loaded.menu
-  return <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+  return (
+    <GuideProvider rates={menu.guide}>
+      <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+    </GuideProvider>
+  )
 }
 
 /** The shop is the venue's app: it names itself, and the pages open again without a connection. */
@@ -379,6 +387,7 @@ function Visit({
 
   const reset = useCallback(() => {
     setWants(NOTHING)
+    largeAgain()
     setCart([])
     setMine([])
     setSent(null)
@@ -563,7 +572,12 @@ function Visit({
         <>
           {state.charges.serviceChargeBp > 0 && (
             <p className="text-sm font-medium">
-              {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.service_included'
+                  : 'charge.service_note',
+                { percent: state.charges.serviceChargeBp / 100 },
+              )}
             </p>
           )}
           {state.charges.municipalityFeeBp > 0 && (
@@ -613,6 +627,8 @@ function Visit({
           ) : (
             <>
               <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+              <MenuAloud menu={menu} wants={wants} />
+              <GuideChoice />
               <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
             </>
           )}
@@ -626,7 +642,10 @@ function Visit({
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
           <div className="mx-auto max-w-2xl">
             <Button wide onClick={() => setSheet('cart')}>
-              {x.t('cart.open', { count, amount: x.money(payable(cartLines(menu, here), state.charges, 0)) })}
+              {x.t('cart.open', {
+                count,
+                amount: x.money(payable(cartLines(menu, here), state.charges, 0)),
+              })}
             </Button>
           </div>
         </div>
