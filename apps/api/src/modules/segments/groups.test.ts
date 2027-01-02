@@ -151,7 +151,7 @@ describe('a franchise', () => {
       franchisee.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'Own menu', channels: [], branchIds: null, schedule: null },
       }),
-    ).rejects.toMatchObject({ code: 'forbidden' })
+    ).rejects.toMatchObject({ code: 'all_branches_needed' })
     await expect(franchisee.call(catalogApi.listMenus)).resolves.toBeTruthy()
     await expect(
       co.owner.call(catalogApi.createMenu, {
@@ -164,6 +164,6 @@ describe('a franchise', () => {
       elsewhere.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'Own', channels: [], branchIds: null, schedule: null },
       }),
-    ).rejects.toMatchObject({ code: 'forbidden' })
+    ).rejects.toMatchObject({ code: 'all_branches_needed' })
   })
 })

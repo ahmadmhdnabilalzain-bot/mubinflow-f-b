@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
 import { listNames } from '../../identity/index.ts'
+import { allowAmount } from './limits.ts'
 import { today } from './money.ts'
 import { tillSettings } from './settings.ts'
 
@@ -417,6 +418,10 @@ export async function useDrawer(ctx: Ctx, input: z.output<typeof DrawerInput>): 
   const { kind, reason } = input
   if (kind !== 'no_sale' && input.amountFils === 0) {
     throw invalid('bad_amount', 'The amount must be more than nothing')
+  }
+  if (kind === 'pay_out') {
+    const { payOutLimitFils } = await tillSettings(ctx)
+    await allowAmount(ctx, input.amountFils, payOutLimitFils, 'payments.drawer_large')
   }
   const amount = kind === 'no_sale' ? 0 : kind === 'pay_in' ? input.amountFils : -input.amountFils
   await writeMovement(ctx, shift, kind, amount, reason)

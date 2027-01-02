@@ -4,7 +4,7 @@
 set -euo pipefail
 image=${1:?Name the image to test}
 work=$(mktemp -d)
-cp "$(dirname "${BASH_SOURCE[0]}")"/{compose.yaml,*.sh} "$work"
+cp "$(dirname "${BASH_SOURCE[0]}")"/{compose.yaml,Caddyfile,*.sh} "$work"
 cd "$work"
 export MF_PROJECT=mubinflow-test-$$
 port=${MF_TEST_PORT:-4180}
@@ -12,7 +12,7 @@ url=http://127.0.0.1:$port
 clean() {
   docker compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups /work/usb >/dev/null 2>&1 || true
-  docker image rm "$image-broken-$$" "$image-dead-$$" >/dev/null 2>&1 || true
+  docker image rm "$image-broken-$$" "$image-dead-$$" "$image-auto-$$" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean EXIT
@@ -35,9 +35,18 @@ ok 'one command, and secrets only the owner can read'
 curl -sS "$url/" | has '<div id="root"' || fail 'the screens are not served'
 curl -sS "$url/api/health" | has '"node":"venue"' || fail 'health'
 ok 'screens and server answer'
+sorts() { [ "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select datlocprovider from pg_database where datname = 'mubinflow'")" = i ]; }
+sorts || fail 'the database does not sort with ICU'
 post /identity/sign-up '{"companyName":"Palm","ownerName":"Noura","email":"owner@example.com","password":"correct horse battery","language":"en","branch":{"name":"Marina","emirate":"DXB","venueTypes":["restaurant"]}}' >/dev/null || fail 'sign up'
 [ -n "$(token)" ] || fail 'sign in'
 ok 'a company can sign up and sign in'
+for _ in $(seq 60); do
+  paired=$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select count(*) from identity.device where kind = 'bridge' and name = 'This computer' and paired_at is not null")
+  [ "$paired" = 1 ] && break
+  sleep 2
+done
+[ "$paired" = 1 ] || { docker compose logs --tail 20 bridge >&2; fail 'the server did not connect its own bridge'; }
+ok 'the server is also the printing computer, without anybody typing a code'
 docker compose exec -T app sh -c 'env; tr "\0" "\n" < /proc/1/environ' > app.env
 has MF_DATABASE_URL < app.env || fail 'could not look at the settings of the app'
 has "$(sed -n 's/^MF_ADMIN_PASSWORD=//p' .env)" < app.env && fail 'the app knows the password of the database owner'
@@ -79,6 +88,7 @@ docker compose down -v >/dev/null 2>&1
 session=$(token)
 [ -n "$session" ] || fail 'sign in after restoring'
 curl -sS --fail-with-body -H "authorization: Bearer $session" "$url/api/files/$file" | cmp -s - compose.yaml || fail 'the file is gone'
+sorts || fail 'the restored database does not sort with ICU'
 ok 'people, passwords and files are back'
 [ "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select count(*) from platform.audit where action = 'sync.backup_restored'")" = 1 ] || fail 'the step after restoring did not run'
 ok 'invoices go on with a new prefix'
@@ -100,7 +110,13 @@ key=$(sed -n 's/^MF_SECRET_KEY=//p' .env)
 docker compose down -v >/dev/null 2>&1
 rm -f .env
 docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups
-./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install on the new computer'
+# The new computer has no internet: one file holds the program and the database, and nothing may be downloaded.
+docker save "$image" postgres:16-bookworm -o image.tar
+docker image rm "$image" postgres:16-bookworm >/dev/null || fail 'could not empty the computer of its programs'
+docker image inspect postgres:16-bookworm >/dev/null 2>&1 && fail 'the database program is still there'
+MF_PULL=never ./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install without internet'
+rm image.tar
+ok 'installs without internet from the one file'
 ./recover.sh "$work/usb" "$(printf 'a%.0s' $(seq 64))" >/dev/null 2>&1 && fail 'took a wrong recovery key'
 ./recover.sh "$work/usb" "$key" >/dev/null 2>recover.log || { cat recover.log >&2; fail 'recover'; }
 session=$(token)
@@ -119,6 +135,7 @@ printf 'FROM %s\nUSER root\nRUN echo "process.exit(1)" > /app/apps/api/src/main.
 ./update.sh "$dead" --yes >/dev/null 2>&1 && fail 'took a version that does not start'
 [ -n "$(token)" ] || fail 'the old version did not come back'
 [ -z "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select to_regclass('public.half_done')")" ] || fail 'the database was not put back'
+sorts || fail 'the database put back after the update does not sort with ICU'
 ok 'a version that does not start is taken back, database and all'
 branch=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/identity/me" | sed -n 's/.*"branches":\[{"id":"\([^"]*\)".*/\1/p')
 post /payments/shifts '{"drawer":"Front","floatFils":0}' -H "authorization: Bearer $(token)" -H "x-branch-id: $branch" >/dev/null || fail 'open a shift'
@@ -133,4 +150,43 @@ docker save "$image-next" postgres:16-bookworm -o next.tar
 docker image rm "$image-next" >/dev/null 2>&1 || true
 [ -n "$(token)" ] || fail 'sign in after the update'
 ok 'updated, and the data is still there'
+echo 'A new version at night by itself'
+[ -z "$(sed -n 's/^MF_UPDATE_IMAGE=//p' .env)" ] || fail 'updating by itself is on without being asked for'
+./auto-update.sh || fail 'auto-update.sh when off'
+newer=$image-auto-$$
+printf 'FROM %s\nLABEL release=newer\n' "$image" | docker build -q -t "$newer" - >/dev/null
+sed -i "s|^MF_UPDATE_IMAGE=.*|MF_UPDATE_IMAGE=$newer|" .env
+running=$(sed -n 's/^MF_IMAGE=//p' .env)
+branch=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/identity/me" | sed -n 's/.*"branches":\[{"id":"\([^"]*\)".*/\1/p')
+post /payments/shifts '{"drawer":"Back","floatFils":0}' -H "authorization: Bearer $(token)" -H "x-branch-id: $branch" >/dev/null || fail 'open a shift'
+./auto-update.sh >/dev/null 2>&1 && fail 'updated by itself while a till had an open shift'
+[ "$(sed -n 's/^MF_IMAGE=//p' .env)" = "$running" ] || fail 'changed the version with a shift open'
+docker compose exec -T db psql -qU mubinflow mubinflow -c "update payments.shift set status = 'closed', closed_at = now()" >/dev/null
+./auto-update.sh >/dev/null 2>auto.log || { cat auto.log >&2; fail 'auto update'; }
+[ "$(sed -n 's/^MF_IMAGE=//p' .env)" = "$newer" ] || fail 'did not take the new version'
+[ -n "$(token)" ] || fail 'sign in after updating by itself'
+./auto-update.sh || fail 'nothing newer is not a failure'
+ok 'takes a new version by itself, never with a shift open'
+
+echo 'https in a venue that works with a cloud'
+docker compose down -v >/dev/null 2>&1
+rm -f .env
+export MF_HTTPS_PORT=$((port + 1))
+./install.sh --address "$url" --port "$port" --image "$image" --cloud https://cloud.invalid >/dev/null || fail 'install with a cloud'
+curl -sS "$url/api/health" | has '"node":"venue"' || fail 'plain http stopped working'
+ok 'plain http goes on working through the front door'
+# What the app writes once the cloud has given it a certificate. Here one of our own stands in for it.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 60 -subj /CN=v1.venues.example.com \
+  -addext subjectAltName=DNS:v1.venues.example.com -keyout k.pem -out c.pem 2>/dev/null
+pem() { awk '{printf "%s\\n", $0}' "$1"; }
+printf '{"name":"v1.venues.example.com","key":"%s","cert":"%s"}' "$(pem k.pem)" "$(pem c.pem)" |
+  docker compose exec -T app sh -c 'cat > /certificates/cloud-certificate.json' || fail 'the app cannot write certificates'
+for _ in $(seq 90); do
+  # Straight to the front door, also on a machine that sends https through a proxy.
+  answer=$(curl -sS --noproxy '*' --max-time 5 --cacert c.pem --resolve "v1.venues.example.com:$MF_HTTPS_PORT:127.0.0.1" \
+    "https://v1.venues.example.com:$MF_HTTPS_PORT/api/health" 2>/dev/null) && break
+  sleep 1
+done
+[[ ${answer:-} == *'"node":"venue"'* ]] || fail 'the front door did not take the certificate'
+ok 'phones get https as soon as the certificate is there'
 echo 'All good'

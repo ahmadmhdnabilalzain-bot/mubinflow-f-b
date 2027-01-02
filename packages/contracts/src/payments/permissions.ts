@@ -13,6 +13,16 @@ export const paymentsPermissions = {
     ar: 'إعادة فتح فاتورة مغلقة لتصحيحها',
     roles: ['manager'],
   },
+  'payments.refund_large': {
+    en: 'Give back more than the refund limit',
+    ar: 'إرجاع مبالغ تتجاوز حد الإرجاع',
+    roles: ['manager'],
+  },
+  'payments.drawer_large': {
+    en: 'Pay out more than the pay-out limit',
+    ar: 'صرف مبالغ تتجاوز حد الصرف من الدرج',
+    roles: ['manager'],
+  },
   'payments.drawer': {
     en: 'Open the drawer without a sale, pay money in or out',
     ar: 'فتح الدرج دون بيع وإدخال أو إخراج المال',

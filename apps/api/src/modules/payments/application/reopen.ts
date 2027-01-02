@@ -4,9 +4,11 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { printReceipt } from '../../devices/index.ts'
 import { checkForPayment, reopenCheck, settleReopened } from '../../ordering/index.ts'
 import { getInvoice, issueCreditNote } from '../../tax/index.ts'
+import { allowAmount } from './limits.ts'
 import { lockCheckMoney } from './money.ts'
 import { checkOfInvoice, saveReceipt } from './receipts.ts'
 import { done, give, plan, sourcesWhere } from './refunds.ts'
+import { tillSettings } from './settings.ts'
 
 /**
  * Opens the bill of an invoice again. The invoice stays as it was: a credit note takes all of it back now, and
@@ -80,6 +82,9 @@ export async function giveBackExcess(
   if (!check.reopened || excess <= 0) throw conflict('nothing_left', 'Nothing is to be given back')
 
   const parts = plan(sources, excess, false)
+  // The limit on money back holds here too, counted over the whole bill.
+  const already = sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0)
+  await allowAmount(ctx, already + excess, (await tillSettings(ctx)).refundLimitFils, 'payments.refund_large')
   const result = await give(ctx, parts, {
     requestId: input.refundId,
     reason: 'Bill corrected',

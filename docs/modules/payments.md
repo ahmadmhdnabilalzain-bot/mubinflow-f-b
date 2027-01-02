@@ -16,6 +16,9 @@
 - A drawer is counted blind. Whoever takes or gives cash holds the shift row, so a close waits for them or they find it closed.
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
 - Deposits are money held before a sale, used later as a payment method.
+- Gift cards, paid credit and passes are sold at `/pos/gift-cards`. A card sent again shows its code only to whoever sold it, for ten minutes: the code is worked out from the payment's number and the company's key.
+- A pass is used on a bill with its own button: covered units are billed at what those uses cost when bought, and paid with method `pass` (booked with the gift cards).
+- A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
 
 ## Foreign cash
 

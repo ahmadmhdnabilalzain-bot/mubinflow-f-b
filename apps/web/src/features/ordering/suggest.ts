@@ -1,17 +1,12 @@
 import type { Allergen, SellableItem } from '@mubinflow/contracts'
+import { settleChoices } from '@mubinflow/core'
 // By path, not by alias: this rule is tested without a browser.
 import { allergensOf } from '../../entities/order/allergens.ts'
 
 const AT_MOST = 3
 
-/** Everything in a dish as it comes, with its usual choices. */
-const asItComes = (item: SellableItem) =>
-  allergensOf(
-    item,
-    item.groups.flatMap((g) =>
-      g.options.filter((o) => o.isDefault && !o.soldOut).map((o) => ({ optionId: o.id, qty: 1 })),
-    ),
-  )
+/** Everything in a dish as it comes, with its usual choices and what they bring. */
+const asItComes = (item: SellableItem) => allergensOf(item, settleChoices(item.groups, null, []))
 
 /**
  * What to offer after a dish: what the owner chose, that can be sold now, is not ordered already and holds nothing

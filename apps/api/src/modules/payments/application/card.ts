@@ -4,14 +4,14 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import {
   askTerminalPayment,
   cancelTerminalPayment,
-  printReceipt,
+  receiptAfterPayment,
   startTerminalPayment,
   type TerminalPayment,
 } from '../../devices/index.ts'
 import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
-import { assertInvoiceable, takable } from './pay.ts'
+import { assertInvoiceable, requireTipPerson, takable } from './pay.ts'
 import { tillSettings } from './settings.ts'
 import { myShift } from './shift.ts'
 
@@ -57,6 +57,7 @@ export async function startCard(
     return resultOf(ctx, before.id)
   }
   const check = await takable(ctx, checkId, input.amountFils)
+  await requireTipPerson(ctx, input.tipFor)
   const { terminal } = await tillSettings(ctx)
   const shift = await myShift(ctx)
   await ctx.tx
@@ -113,7 +114,7 @@ export async function cardResult(
     const taken = await resultOf(ctx, id)
     // The card paid the last of the bill: its receipt comes out without anybody asking.
     if (attempt.purpose === 'check' && taken.invoiceId) {
-      await printReceipt(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
+      await receiptAfterPayment(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
     }
     return taken
   } else if (attempt.state === 'waiting') {

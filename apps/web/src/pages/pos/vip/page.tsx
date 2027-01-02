@@ -1,9 +1,13 @@
 import { nightlifeApi, type VipTable } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { TableBottles } from '@/features/nightlife/packages.tsx'
 import { SpendBar } from '@/features/nightlife/spend-bar.tsx'
+import { useSelectedTable, VipPlan } from '@/features/nightlife/vip-plan.tsx'
+import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -13,8 +17,10 @@ import {
   Dialog,
   EmptyState,
   LinkButton,
+  MoneyField,
   QueryView,
   SelectField,
+  Tabs,
   TextField,
   useErrorText,
   useToast,
@@ -54,13 +60,7 @@ export default function VipPage() {
                 {data.tables.length === 0 ? (
                   <EmptyState title={t('vip.empty')} body={t('vip.empty_hint')} />
                 ) : (
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
-                    {data.tables.map((table) => (
-                      <li key={table.tableId} data-table={table.name}>
-                        <TableCard eventId={event.id} table={table} />
-                      </li>
-                    ))}
-                  </ul>
+                  <Views eventId={event.id} tables={data.tables} />
                 )}
               </>
             )
@@ -71,6 +71,48 @@ export default function VipPage() {
   )
 }
 
+function Views({ eventId, tables }: { eventId: string; tables: VipTable[] }) {
+  const t = useT('nightlife')
+  const [view, setView] = useState('plan')
+  const { selected, select } = useSelectedTable(tables)
+  const card = (table: VipTable) => (
+    <div data-vip={table.name}>
+      <TableCard eventId={eventId} table={table} />
+    </div>
+  )
+  return (
+    <Tabs
+      value={view}
+      onChange={setView}
+      tabs={[
+        {
+          key: 'plan',
+          label: t('vip.plan'),
+          content: (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <VipPlan tables={tables} selectedId={selected?.tableId ?? null} onSelect={select} />
+              <div aria-live="polite">
+                {selected ? card(selected) : <p className="text-ink-soft">{t('vip.choose')}</p>}
+              </div>
+            </div>
+          ),
+        },
+        {
+          key: 'list',
+          label: t('vip.list'),
+          content: (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+              {tables.map((table) => (
+                <li key={table.tableId}>{card(table)}</li>
+              ))}
+            </ul>
+          ),
+        },
+      ]}
+    />
+  )
+}
+
 function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
   const t = useT('nightlife')
   const format = useFormat()
@@ -78,6 +120,9 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const [booking, setBooking] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [taking, setTaking] = useState(false)
+  const { can } = useSession()
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const seat = useAction(nightlifeApi.seatBooking, {
     refreshes: REFRESH,
@@ -105,13 +150,26 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
             {b.name} · <span className="num">{b.covers}</span>
             {b.promoter ? ` · ${b.promoter}` : ''}
           </p>
+          {b.depositFils > 0 && (
+            <p className="text-sm">
+              {b.depositLeftFils > 0
+                ? t('vip.deposit_held', { amount: format.money(b.depositLeftFils) })
+                : t('vip.deposit_used', { amount: format.money(b.depositFils) })}
+            </p>
+          )}
           {b.status !== 'booked' && <SpendBar spent={b.spentFils} minimum={b.minSpendFils} />}
         </>
       )}
+      {b?.status === 'seated' && b.orderId && <TableBottles orderId={b.orderId} guestName={b.name} />}
       <div className="flex flex-wrap gap-2">
         {!b && (
           <Button size="lg" onClick={() => setBooking(true)}>
             {t('vip.book')}
+          </Button>
+        )}
+        {b && b.status !== 'closed' && b.depositFils === 0 && can('payments.take') && (
+          <Button size="lg" variant="secondary" onClick={() => setTaking(true)}>
+            {t('vip.deposit_take')}
           </Button>
         )}
         {b?.status === 'booked' && (
@@ -134,15 +192,13 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
         )}
         {b?.status === 'seated' && b.orderId && (
           <>
+            <WristbandButton orderId={b.orderId} />
             <LinkButton size="lg" variant="secondary" to={`/pos/order/${b.orderId}`}>
               {t('vip.order')}
             </LinkButton>
             {b.remainingFils > 0 && b.shortfall === 'none' && (
               <>
-                <Button
-                  size="lg"
-                  onClick={() => short.mutate({ params: { id: b.id }, body: { action: 'charge' } }, failed)}
-                >
+                <Button size="lg" onClick={() => setAsking(true)}>
                   {t('vip.charge')}
                 </Button>
                 <Button
@@ -157,8 +213,81 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
           </>
         )}
       </div>
+      {asking && b && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setAsking(false)}
+          title={t('vip.charge_ask', { amount: format.money(b.remainingFils) })}
+          footer={
+            <Button
+              size="lg"
+              busy={short.isPending}
+              onClick={() =>
+                short.mutate(
+                  { params: { id: b.id }, body: { action: 'charge' } },
+                  { ...failed, onSettled: () => setAsking(false) },
+                )
+              }
+            >
+              {t('vip.charge_add')}
+            </Button>
+          }
+        >
+          <p>{t('vip.charge_note')}</p>
+        </Dialog>
+      )}
+      {taking && b && <TakeDeposit bookingId={b.id} onClose={() => setTaking(false)} />}
       {booking && <Book eventId={eventId} tableId={table.tableId} onClose={() => setBooking(false)} />}
     </div>
+  )
+}
+
+function TakeDeposit({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  // One number for one dialog, so that a second tap takes nothing more.
+  const [paymentId] = useState(newId)
+  const [amount, setAmount] = useState<number | null>(null)
+  const [method, setMethod] = useState<'cash' | 'card' | 'bank_transfer'>('card')
+  const take = useAction(nightlifeApi.bookingDeposit, { refreshes: REFRESH, onDone: onClose })
+  return (
+    <Dialog
+      open
+      size="sm"
+      onClose={onClose}
+      title={t('vip.deposit_take')}
+      footer={
+        <Button
+          size="lg"
+          busy={take.isPending}
+          disabled={!amount || amount < 100}
+          onClick={() =>
+            take.mutate(
+              { params: { id: bookingId }, body: { paymentId, method, amountFils: amount as number } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('vip.deposit_take')}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        <MoneyField label={t('vip.deposit_amount')} value={amount} onChange={setAmount} />
+        <SelectField
+          label={t('shisha.paid_by')}
+          value={method}
+          onChange={(e) => setMethod(e.target.value as 'cash' | 'card' | 'bank_transfer')}
+          options={[
+            { value: 'card', label: t('shisha.card') },
+            { value: 'cash', label: t('shisha.cash') },
+            { value: 'bank_transfer', label: t('vip.transfer') },
+          ]}
+        />
+      </div>
+    </Dialog>
   )
 }
 

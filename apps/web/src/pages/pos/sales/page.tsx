@@ -60,7 +60,7 @@ export default function SalesPage() {
                         )}
                       </div>
                       <div className="flex gap-2">
-                        <Button size="lg" variant="secondary" onClick={() => void print(sale.invoiceId)}>
+                        <Button size="lg" variant="secondary" onClick={() => print(sale.invoiceId)}>
                           {t('pay.receipt')}
                         </Button>
                         <LinkButton to={`/pos/refund/${sale.invoiceId}`} size="lg" variant="secondary">

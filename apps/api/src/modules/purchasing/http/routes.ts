@@ -1,13 +1,15 @@
 import { purchasingApi as api } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
-import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
+import { creditBill, billDraft as einvoiceDraft, getBill, listBills, postBill } from '../application/bills.ts'
 import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
+import * as requests from '../application/requests.ts'
 import * as sending from '../application/sending.ts'
 import * as standing from '../application/standing.ts'
 import * as suppliers from '../application/suppliers.ts'
+import { tonight } from '../application/tonight.ts'
 
 export function purchasingRoutes(implement: Implement): void {
   implement(api.suppliers, (ctx) => suppliers.listSuppliers(ctx))
@@ -15,8 +17,16 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.importSuppliers, (ctx, { body }) => suppliers.importSuppliers(ctx, body.rows))
   implement(api.prices, (ctx, { params }) => suppliers.priceHistory(ctx, params.id))
   implement(api.savePrice, (ctx, { params, body }) => suppliers.addPrice(ctx, params.id, body))
+  implement(api.priceComparison, (ctx) => suppliers.priceComparison(ctx))
   implement(api.ingredients, (ctx) => suppliers.buyables(ctx))
 
+  implement(api.tonight, (ctx) => tonight(ctx))
+  implement(api.requests, (ctx) => requests.listRequests(ctx))
+  implement(api.createRequest, (ctx, { body }) => requests.createRequest(ctx, body))
+  implement(api.orderRequest, (ctx, { params }) => requests.orderRequest(ctx, params.id))
+  implement(api.declineRequest, (ctx, { params, body }) =>
+    requests.declineRequest(ctx, params.id, body.reason),
+  )
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))
   implement(api.orders, (ctx) => orders.listOrders(ctx))
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
@@ -50,6 +60,7 @@ export function purchasingRoutes(implement: Implement): void {
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))
+  implement(api.einvoiceDraft, (ctx, { params }) => einvoiceDraft(ctx, params.id))
   implement(api.postBill, (ctx, { body }) => {
     // A manager's PIN stands in for the price, not for the right to enter bills.
     ctx.require('purchasing.bills')

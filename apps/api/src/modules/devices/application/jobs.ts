@@ -18,6 +18,9 @@ export interface Doc {
   /** On a kitchen ticket: the cancellations it already left out, so no slip follows for them. */
   cancelledSeen?: string[]
   openDrawer?: boolean
+  /** Of a kitchen ticket: its dishes and the allergies it warned of, to print it again as things stand. */
+  lineIds?: string[]
+  allergies?: string[]
 }
 
 export interface NewJob {
@@ -35,6 +38,13 @@ export interface NewJob {
 /** Puts something in the queue of a bridge. Returns its id, also when it was queued before. */
 export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
   const id = ctx.newId()
+  const to = await ctx.tx
+    .selectFrom('devices.peripheral')
+    .select(['kind', 'connection'])
+    .where('id', '=', job.peripheralId)
+    .executeTakeFirst()
+  // A practice printer has no hardware: the page counts as out at once and can be looked at on screen.
+  const practice = to?.kind === 'printer' && to.connection === 'test'
   const inserted = await ctx.tx
     .insertInto('devices.job')
     .values({
@@ -50,6 +60,7 @@ export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
       amountFils: job.amountFils ?? null,
       copy: job.copy ?? false,
       queuedAt: ctx.now.toISOString(),
+      ...(practice ? { state: 'done' as const, finishedAt: ctx.now.toISOString() } : {}),
     })
     .onConflict((c) => c.doNothing())
     .returning('id')
@@ -100,6 +111,22 @@ async function views(ctx: Ctx, rows: JobRow[]): Promise<PrintJob[]> {
 
 const PAPER: JobKind[] = ['ticket', 'receipt', 'report', 'label', 'test', 'drawer']
 
+// Receipts and shift reports carry the money: someone who only prints, such as a cook, does not see them.
+const MONEY: JobKind[] = ['receipt', 'report']
+
+const kindsFor = (ctx: Ctx) =>
+  ctx.can('payments.take') || ctx.can('payments.view') ? PAPER : PAPER.filter((k) => !MONEY.includes(k))
+
+/** A job this person may look at or work with. Card payments are never among them: they end at the terminal. */
+async function ownJob(ctx: Ctx, id: string): Promise<JobRow> {
+  const job = await jobRow(ctx, id)
+  // A scale reading is not paper, but the till that asked for it follows and dismisses it.
+  if (!job || !(job.kind === 'weigh' || kindsFor(ctx).includes(job.kind as JobKind))) {
+    throw notFound('Print job')
+  }
+  return job
+}
+
 /** Problems: what failed, may not have printed, or waits too long. Only of the last day, so old trouble fades. */
 export async function listJobs(ctx: Ctx, show: 'problems' | 'recent'): Promise<PrintJob[]> {
   const since = new Date(ctx.now.getTime() - 24 * 3_600_000).toISOString()
@@ -107,7 +134,7 @@ export async function listJobs(ctx: Ctx, show: 'problems' | 'recent'): Promise<P
     .selectFrom('devices.job')
     .selectAll()
     .where('branchId', '=', ctx.branch)
-    .where('kind', 'in', PAPER)
+    .where('kind', 'in', kindsFor(ctx))
     .where('queuedAt', '>', since)
     .orderBy('queuedAt', 'desc')
     .orderBy('id', 'desc')
@@ -127,8 +154,7 @@ export async function listJobs(ctx: Ctx, show: 'problems' | 'recent'): Promise<P
 }
 
 export async function jobView(ctx: Ctx, id: string): Promise<PrintJob & { grams: number | null }> {
-  const row = await jobRow(ctx, id)
-  if (!row) throw notFound('Print job')
+  const row = await ownJob(ctx, id)
   const [view] = await views(ctx, [row])
   return { ...(view as PrintJob), grams: row.grams }
 }
@@ -164,11 +190,11 @@ export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
  * Tries again. What may have come out already is printed as a copy, so that nobody cooks or pays twice. A job that
  * never printed moves, one that did stays as it was and a new one is made.
  */
-export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) {
+export async function retryJob(ctx: Ctx, id: string, printerId?: string | null, fresh?: Doc) {
   await ctx.lock(`devices.job:${id}`)
-  const job = await jobRow(ctx, id)
+  const job = await ownJob(ctx, id)
   // A drawer is opened with a reason that is written down, never by trying an old job again.
-  if (!job || job.kind === 'drawer' || !PAPER.includes(job.kind as JobKind)) throw notFound('Print job')
+  if (job.kind === 'drawer' || job.kind === 'weigh') throw notFound('Print job')
   const printers = await rowsOfBranch(ctx)
   const target = printers.find((p) => p.id === (printerId ?? job.peripheralId) && p.kind === 'printer')
   if (!target) throw notFound('Printer')
@@ -191,7 +217,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
         attempt: job.attempt + 1,
         queuedAt: ctx.now.toISOString(),
         // Only the first try opens the drawer: it was written down for that moment.
-        ...(job.doc ? { doc: json({ ...(job.doc as Doc), openDrawer: false }) } : {}),
+        ...(job.doc ? { doc: json({ ...(fresh ?? (job.doc as Doc)), openDrawer: false }) } : {}),
       })
       .where('id', '=', id)
       .execute()
@@ -203,7 +229,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
     peripheralId: target.id,
     kind: job.kind as JobKind,
     title: job.title,
-    doc: { ...(job.doc as Doc), openDrawer: false },
+    doc: { ...(fresh ?? (job.doc as Doc)), openDrawer: false },
     refId: job.refId,
     copy: true,
   })
@@ -212,8 +238,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
 }
 
 export async function dismissJob(ctx: Ctx, id: string) {
-  const job = await jobRow(ctx, id)
-  if (!job) throw notFound('Print job')
+  const job = await ownJob(ctx, id)
   // A job still waiting must not come out later, after somebody wrote it by hand.
   const open = job.state === 'waiting' || job.state === 'sending'
   await ctx.tx
@@ -227,9 +252,9 @@ export async function dismissJob(ctx: Ctx, id: string) {
 
 /** A job as it comes off the paper, for screens and the browser's printer. */
 export async function jobPicture(ctx: Ctx, id: string) {
-  const job = await jobRow(ctx, id)
-  const rows = job ? await rowsToPrint(ctx, job) : []
-  if (!job || rows.length === 0) throw notFound('Print job')
+  const job = await ownJob(ctx, id)
+  const rows = await rowsToPrint(ctx, job)
+  if (rows.length === 0) throw notFound('Print job')
   const printer = (await rowsOfBranch(ctx)).find((p) => p.id === job.peripheralId)
   const dots = await render(rows, printer?.widthDots ?? 576)
   return { title: job.title, widthDots: dots.width, png: (await picture(dots)).toString('base64') }

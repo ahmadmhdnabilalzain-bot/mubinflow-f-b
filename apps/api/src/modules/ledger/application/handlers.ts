@@ -1,9 +1,11 @@
 import type { EventPayload } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { applyRate, localDate, reverseCharged } from '@mubinflow/core'
+import { VAT_RATE_BP } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import type { AccountKey } from '../domain/chart.ts'
 import * as rules from '../domain/posting.ts'
+import { noteInvoice, refundCharge } from './house-accounts.ts'
 import { postDraft } from './journal.ts'
 import { claimableVat } from './vat.ts'
 
@@ -20,6 +22,7 @@ export async function onInvoice(ctx: Ctx, invoice: EventPayload<'tax.invoice_iss
     invoice.lines.map((l) => l.menuItemId),
   )
   for (const draft of rules.invoiceDrafts(invoice, brandOf)) await postDraft(ctx, draft)
+  await noteInvoice(ctx, invoice)
 }
 
 export async function onCreditNote(ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) {
@@ -28,6 +31,10 @@ export async function onCreditNote(ctx: Ctx, note: EventPayload<'tax.credit_note
     note.lines.map((l) => l.menuItemId),
   )
   await postDraft(ctx, rules.creditNoteDraft(note, brandOf))
+}
+
+export async function onBadDebt(ctx: Ctx, debt: EventPayload<'nightlife.debt_written_off'>) {
+  await postDraft(ctx, rules.badDebtDraft(debt))
 }
 
 export async function onSaleCost(ctx: Ctx, cost: EventPayload<'stock.sale_costed'>) {
@@ -42,8 +49,10 @@ const WAITING: readonly AccountKey[] = ['card_clearing', 'online_clearing', 'agg
 
 /** A payout clears the account its payments are waiting in. */
 export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.settled'>) {
-  let from: AccountKey = 'card_clearing'
-  if (settlement.paymentIds.length) {
+  // The event says what kind of money it is: the payments themselves may not be booked yet.
+  const named = settlement.method ? rules.METHOD_ACCOUNT[settlement.method] : undefined
+  let from: AccountKey = named ?? 'card_clearing'
+  if (!named && settlement.paymentIds.length) {
     const rows = await ctx.tx
       .selectFrom('ledger.entry as e')
       .innerJoin('ledger.line as l', 'l.entryId', 'e.id')
@@ -64,7 +73,8 @@ export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.
 
 export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
   const recoverableVatFils = await claimableVat(ctx, bill.recoverableVatFils)
-  await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }))
+  const rc = bill.reverseCharge ? reverseCharged(bill.lines, VAT_RATE_BP) : null
+  await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }, rc))
   await ctx.tx
     .insertInto('ledger.bill')
     .values({
@@ -78,14 +88,32 @@ export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_poste
       date: bill.date,
       dueDate: bill.dueDate,
       totalFils: bill.totalFils,
+      rcVatFils: rc?.vatFils ?? 0,
+      rcRecoverableFils: rc?.recoverableFils ?? 0,
     })
     .onConflict((c) => c.column('id').doNothing())
     .execute()
 }
 
+/** The share of a bill's self-declared VAT that a credit on it takes back. */
+async function givenBack(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
+  if (!credit.billId) return null
+  const bill = await ctx.tx
+    .selectFrom('ledger.bill')
+    .select(['rcVatFils', 'rcRecoverableFils'])
+    .where('id', '=', credit.billId)
+    .executeTakeFirst()
+  if (!bill?.rcVatFils) return null
+  const vatFils = applyRate(credit.netFils, VAT_RATE_BP)
+  return { vatFils, recoverableFils: Math.round((vatFils * bill.rcRecoverableFils) / bill.rcVatFils) }
+}
+
 export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
   const recoverableVatFils = await claimableVat(ctx, credit.recoverableVatFils ?? credit.vatFils)
-  await postDraft(ctx, rules.supplierCreditDraft({ ...credit, recoverableVatFils }))
+  await postDraft(
+    ctx,
+    rules.supplierCreditDraft({ ...credit, recoverableVatFils }, await givenBack(ctx, credit)),
+  )
   if (!credit.billId) return
   await ctx.tx
     .insertInto('ledger.settlement')
@@ -105,7 +133,10 @@ const post = (ctx: Ctx, draft: rules.Draft) => postDraft(ctx, draft).then(() => 
 
 export const onCaptured = (ctx: Ctx, p: EventPayload<'payments.captured'>) =>
   post(ctx, rules.paymentDraft({ ...p, date: p.businessDay }))
-export const onRefunded = (ctx: Ctx, p: EventPayload<'payments.refunded'>) => post(ctx, rules.refundDraft(p))
+export async function onRefunded(ctx: Ctx, p: EventPayload<'payments.refunded'>) {
+  await post(ctx, rules.refundDraft(p))
+  await refundCharge(ctx, p)
+}
 export const onChargeback = (ctx: Ctx, p: EventPayload<'payments.chargeback'>) => {
   const draft = rules.chargebackDraft(p)
   return draft.lines.length ? post(ctx, draft) : Promise.resolve()
@@ -131,6 +162,14 @@ export const onOpeningCredit = async (
 ) => {
   // Every other change of stored value is booked with the money that moved it.
   if (p.opening) await post(ctx, rules.openingCreditDraft(p, event.id, localDate(new Date(event.occurredAt))))
+}
+export const onCreditChange = async (
+  ctx: Ctx,
+  p: EventPayload<'guests.credit_changed'>,
+  event: { id: string; occurredAt: string },
+) => {
+  const draft = rules.creditChangeDraft(p, event.id, localDate(new Date(event.occurredAt)))
+  if (draft) await post(ctx, draft)
 }
 export const onPoints = (
   ctx: Ctx,

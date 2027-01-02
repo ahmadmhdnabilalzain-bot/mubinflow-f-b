@@ -1,6 +1,6 @@
-import { type Buyer, EMIRATES, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { type Buyer, EMIRATES, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
-import { useAction } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, SelectField, TextField, useErrorText, useToast } from '@/shared/ui'
 
@@ -26,6 +26,19 @@ export function CompanyForm({
   const [trn, setTrn] = useState(buyer?.trn ?? '')
   const [address, setAddress] = useState(buyer?.address ?? '')
   const [emirate, setEmirate] = useState(buyer?.emirate ?? '')
+  // A company dealt with before is found by what is typed into either of the first two fields.
+  const search = (trn.trim().length >= 4 ? trn : name).trim()
+  const known = useApi(taxApi.knownBuyers, {
+    query: { search },
+    enabled: search.length >= 2,
+    keepPrevious: true,
+  }).data
+  const fill = (found: Buyer) => {
+    setName(found.name)
+    setTrn(found.trn ?? '')
+    setAddress(found.address ?? '')
+    setEmirate(found.emirate ?? '')
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const company: Buyer = {
@@ -50,6 +63,17 @@ export function CompanyForm({
         value={trn}
         onChange={(e) => setTrn(e.target.value)}
       />
+      {known?.some((k) => k.name !== name || (k.address ?? '') !== address) && (
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 text-sm font-medium">{t('bill.company_known')}</legend>
+          {known.map((k) => (
+            <Button key={k.trn ?? k.name} size="lg" variant="secondary" onClick={() => fill(k)}>
+              {k.name}
+              {k.trn && <span className="num" dir="ltr">{` · ${k.trn}`}</span>}
+            </Button>
+          ))}
+        </fieldset>
+      )}
       <TextField
         label={t('bill.company_address')}
         hint={addressNeeded ? undefined : t('bill.company_address_hint')}

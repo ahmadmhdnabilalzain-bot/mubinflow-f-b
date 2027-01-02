@@ -149,6 +149,44 @@ export async function getItem(ctx: Ctx, id: string): Promise<ItemDetail> {
   }
 }
 
+/** Items copied from the dish library that still show one of its drawings. A venue's own picture is not among them. */
+export async function drawnItems(ctx: Ctx): Promise<{ id: string; libraryKey: string; fileId: string }[]> {
+  const rows = await ctx.tx
+    .selectFrom('catalog.item as i')
+    .innerJoin('platform.file as f', 'f.id', 'i.imageFileId')
+    .select(['i.id', 'i.libraryKey', 'i.imageFileId'])
+    .where('i.status', '=', 'active')
+    .where('i.libraryKey', 'is not', null)
+    .where('f.origin', '=', 'library_illustration')
+    .execute()
+  return rows.map((r) => ({ id: r.id, libraryKey: r.libraryKey as string, fileId: r.imageFileId as string }))
+}
+
+/**
+ * Gives an item another picture. With replacing, only while it still shows that file, so that a picture a person put
+ * there meanwhile stays.
+ */
+export async function setItemPicture(
+  ctx: Ctx,
+  id: string,
+  picture: NonNullable<ItemValues['picture']>,
+  replacing?: string,
+): Promise<boolean> {
+  await lockMenus(ctx)
+  const item = await ctx.tx
+    .selectFrom('catalog.item')
+    .select('imageFileId')
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!item) throw notFound('Item')
+  if (replacing && item.imageFileId !== replacing) return false
+  await savePicture(ctx, picture)
+  await ctx.tx.updateTable('catalog.item').set({ imageFileId: picture.fileId }).where('id', '=', id).execute()
+  await menuChanged(ctx, id)
+  return true
+}
+
 /** Keeps the record of where a picture came from. The file itself was uploaded through the file service. */
 async function savePicture(ctx: Ctx, picture: NonNullable<ItemValues['picture']>): Promise<void> {
   const file = await ctx.tx

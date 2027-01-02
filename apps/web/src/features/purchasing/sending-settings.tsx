@@ -11,7 +11,7 @@ export function SendingSettingsPanel() {
   const t = useT('purchasing')
   const { can } = useSession()
   const venue = useVenueLink()
-  if (!can('purchasing.approve_order') || venue) return null
+  if (!can('identity.manage_company') || venue) return null
   return (
     <details className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">{t('sending.title')}</summary>

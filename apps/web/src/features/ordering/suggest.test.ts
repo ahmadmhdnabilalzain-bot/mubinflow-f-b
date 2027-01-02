@@ -38,6 +38,9 @@ describe('what is suggested after a dish', () => {
     const latte = dish('latte', {
       groups: [
         {
+          id: 'milk',
+          min: 1,
+          max: 1,
           options: [
             { id: 'full', isDefault: true, soldOut: false, addsAllergens: ['milk'], removesAllergens: [] },
           ],

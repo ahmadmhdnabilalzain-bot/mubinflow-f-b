@@ -3,6 +3,7 @@ import { addDays, costOf, microToFils } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { hasFile, protectFile } from '../../../platform/files.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { takeFefo } from '../domain/stock.ts'
@@ -64,6 +65,11 @@ export async function noteUsage(
   entry: Pick<z.output<typeof UsageInput>, 'kind' | 'qty'> &
     Partial<z.output<typeof UsageInput>> & { id: string; day: string; valueMicro: number; byName: string },
 ): Promise<void> {
+  // A photo of what was thrown away shows the inside of the kitchen. Taken in the cloud for a branch with its own server,
+  // it may not have reached that server yet.
+  if (entry.photoFileId && (await hasFile(ctx, entry.photoFileId))) {
+    await protectFile(ctx, entry.photoFileId, 'stock.waste')
+  }
   await ctx.tx
     .insertInto('stock.log')
     .values({

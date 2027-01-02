@@ -72,14 +72,24 @@ export async function hardware(ctx: Ctx): Promise<Hardware> {
 }
 
 const HOST_PORT = /^[A-Za-z0-9.-]+(:\d{1,5})?$/
+// The bridge opens a port and starts programs with what is written here. It holds the same rules (bridge/address.ts).
+const PORT =
+  /^(COM\d{1,3}|LPT\d|\/dev\/(usb\/lp\d+|lp\d+|rfcomm\d+|tty[A-Za-z0-9._-]+|cu\.[A-Za-z0-9._-]+|serial\/by-(id|path)\/[A-Za-z0-9_+-][A-Za-z0-9._:+-]*))$/i
+const PRINTER_NAME = /^[^-\p{Cc}][^\p{Cc}]*$/u
 
 async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promise<void> {
   if (input.connection === 'network' && !HOST_PORT.test(input.address)) {
     throw invalid('printer_address', 'Write the address like 192.168.1.50 or 192.168.1.50:9100')
   }
   if (input.connection !== 'test' && !input.address) throw invalid('address_needed', 'Say how to reach it')
-  if (input.connection === 'test' && input.kind === 'printer') {
-    throw invalid('printer_address', 'A printer needs a real connection')
+  const unfit =
+    ((input.connection === 'usb' || input.connection === 'serial') && !PORT.test(input.address)) ||
+    (input.connection === 'system' && !PRINTER_NAME.test(input.address))
+  if (unfit) throw invalid('device_address', 'Choose a port or a printer of the venue computer')
+  // A practice terminal approves payments that nobody made, and a practice printer's pages exist only on screen.
+  const practice = input.connection === 'test' || (input.kind === 'terminal' && input.provider === 'test')
+  if (practice && ctx.services.config.env === 'production') {
+    throw invalid('test_device', 'Practice devices only work on a practice server')
   }
   if (input.kind === 'terminal' && !input.provider)
     throw invalid('provider_needed', 'Choose the card terminal')

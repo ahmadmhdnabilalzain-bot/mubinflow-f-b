@@ -34,6 +34,19 @@ export function parseAed(text: string): Fils {
   return match[1] ? -fils : fils
 }
 
+/**
+ * A number as people write it in a file, such as "1,250.50", "12,50" or "١٢٫٥", as plain digits with a dot. Null when
+ * it cannot be read without guessing: a wrong guess would price a dish ten or a hundred times too high.
+ */
+export function plainDecimal(text: string): string | null {
+  const value = text.trim().replace(/٫/g, '.').replace(/٬/g, ',')
+  if (/^-?\d+(\.\d+)?$/.test(value)) return value
+  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(value)) return value.replaceAll(',', '')
+  // A comma before one or two digits can only be a decimal comma.
+  if (/^-?\d+,\d{1,2}$/.test(value)) return value.replace(',', '.')
+  return null
+}
+
 /** Plain "1234.50" form for documents and files. Use Intl for screens. */
 export function formatAed(amount: Fils): string {
   assertFils(amount)

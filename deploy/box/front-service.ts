@@ -1,10 +1,10 @@
 /**
- * The front door of a venue server that runs in Docker (compose service "https-venue"): gets and renews the certificate
- * and passes requests on to the app.
+ * The front door of a venue server that runs in Docker (compose service "https-venue"): serves plain http and https,
+ * with a certificate for a name of its own, or the one the app got from the cloud.
  */
-import { ensureCertificate, setupFor } from './certificates.ts'
+import { ensureCertificate, setupFor, useCloudCertificate } from './certificates.ts'
 import { openFront } from './front.ts'
-import { defaults, type Settings } from './settings.ts'
+import { defaults, folders, type Settings } from './settings.ts'
 
 const env = process.env
 const provider =
@@ -28,7 +28,15 @@ async function secure() {
   if (certificate) await front.secure(certificate)
 }
 
-const round = () => secure().catch((error) => process.stderr.write(`${(error as Error).stack}\n`))
+let fromCloud = { cert: '', noted: 0 }
+/** A name of its own is looked after here once a day; one from the cloud is read from the app's volume each minute. */
+const look = async () => {
+  if (settings.httpsName) return secure()
+  const { status } = folders(settings.home)
+  const take = front.secure.bind(front)
+  fromCloud = await useCloudCertificate('/cloud-certificate', status, take, fromCloud)
+}
+const round = () => look().catch((error) => process.stderr.write(`${(error as Error).stack}\n`))
 await round()
-setInterval(round, 86_400_000)
+setInterval(round, settings.httpsName ? 86_400_000 : 60_000)
 process.once('SIGTERM', () => void front.close().then(() => process.exit(0)))

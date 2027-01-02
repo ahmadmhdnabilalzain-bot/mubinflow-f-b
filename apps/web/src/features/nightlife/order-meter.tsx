@@ -9,6 +9,7 @@ export function OrderSpendMeter({ orderId }: { orderId: string }) {
   const meter = useApi(nightlifeApi.spendMeter, {
     params: { id: orderId },
     live: ['ordering', 'nightlife'],
+    // Nightlife is an add-on: without it the order screen asks nothing.
     enabled: has('nightlife'),
   })
   if (!meter.data) return null

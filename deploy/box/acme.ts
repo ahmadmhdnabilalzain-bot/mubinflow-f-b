@@ -113,7 +113,7 @@ export interface Issued {
   cert: string
 }
 
-export async function obtainCertificate(options: {
+export interface OrderOptions {
   name: string
   directoryUrl: string
   account: { privateKey: KeyObject; publicKey: KeyObject }
@@ -121,7 +121,18 @@ export async function obtainCertificate(options: {
   /** Waits until the record can be seen from outside. */
   visible: (name: string, value: string) => Promise<void>
   pauseMs?: number
-}): Promise<Issued> {
+}
+
+/** A certificate for a new key made here. */
+export async function obtainCertificate(options: OrderOptions): Promise<Issued> {
+  const pair = newKey()
+  const request = certificateRequest(options.name, pair.privateKey, pair.publicKey)
+  const cert = await orderCertificate(options, request)
+  return { key: pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), cert }
+}
+
+/** A certificate for a signing request, whoever made it. The authority refuses one that names anything else. */
+export async function orderCertificate(options: OrderOptions, request: Buffer): Promise<string> {
   const { name, account, dns, pauseMs = 3_000 } = options
   const directory = (await (await fetch(options.directoryUrl)).json()) as Directory
   const session = new Session(directory, account)
@@ -156,16 +167,12 @@ export async function obtainCertificate(options: {
     }
   }
 
-  const pair = newKey()
-  await session.post(order.finalize, {
-    csr: base64url(certificateRequest(name, pair.privateKey, pair.publicKey)),
-  })
+  await session.post(order.finalize, { csr: base64url(request) })
   order = await until(
     async () => (await (await session.post(orderUrl)).json()) as Order,
     (o) => o.status === 'valid' && Boolean(o.certificate),
     (o) => o.status === 'invalid',
     pauseMs,
   )
-  const cert = await (await session.post(order.certificate ?? '')).text()
-  return { key: pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), cert }
+  return (await session.post(order.certificate ?? '')).text()
 }

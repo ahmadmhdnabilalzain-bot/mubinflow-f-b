@@ -36,7 +36,13 @@ export type GuestSettings = z.infer<typeof GuestSettings>
 
 const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 
+export const GeoPoint = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+export type GeoPoint = z.infer<typeof GeoPoint>
+
 export const ShopZone = z.object({
+  /** A circle around the branch, or an outline drawn around it. Neither: the area is its name. */
+  radiusKm: z.number().min(0.2).max(100).nullable().default(null),
+  outline: z.array(GeoPoint).min(3).max(60).nullable().default(null),
   name: z.string().trim().min(1).max(60),
   nameAr: z.string().trim().max(60).nullable().default(null),
   feeFils: z.int().min(0).max(100_000),
@@ -49,6 +55,8 @@ export const ShopSettings = z.object({
   pickup: z.boolean().default(true),
   delivery: z.boolean().default(false),
   zones: z.array(ShopZone).max(40).default([]),
+  /** Where the branch is: the centre of the circles and of the drawing. */
+  location: GeoPoint.nullable().default(null),
   /** How long an order takes: the earliest "later" time. */
   leadMinutes: z.int().min(5).max(600).default(30),
   /** Both empty: open all day. May run past midnight. */
@@ -105,6 +113,7 @@ export const GuestShopInfo = z.object({
   pickup: z.boolean(),
   delivery: z.boolean(),
   zones: z.array(ShopZone),
+  location: GeoPoint.nullable(),
   /** Longer while the kitchen is busy. */
   leadMinutes: z.int(),
   busy: z.boolean(),
@@ -116,7 +125,7 @@ export const GuestShopInfo = z.object({
 })
 export type GuestShopInfo = z.infer<typeof GuestShopInfo>
 
-export const GuestOption = z.object({
+const PlainGuestOption = z.object({
   id: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -127,17 +136,22 @@ export const GuestOption = z.object({
   addsAllergens: z.array(Allergen),
   removesAllergens: z.array(Allergen),
 })
+
+const guestGroup = <T extends z.ZodType>(option: T) =>
+  z.object({
+    id: Id,
+    kind: z.enum(['size', 'choice', 'extra', 'remove']),
+    name: z.string(),
+    nameAr: z.string().nullable(),
+    min: z.int(),
+    max: z.int(),
+    options: z.array(option),
+  })
+
+export const GuestOption = PlainGuestOption.extend({ followUp: guestGroup(PlainGuestOption).optional() })
 export type GuestOption = z.infer<typeof GuestOption>
 
-export const GuestGroup = z.object({
-  id: Id,
-  kind: z.enum(['size', 'choice', 'extra', 'remove']),
-  name: z.string(),
-  nameAr: z.string().nullable(),
-  min: z.int(),
-  max: z.int(),
-  options: z.array(GuestOption),
-})
+export const GuestGroup = guestGroup(GuestOption)
 export type GuestGroup = z.infer<typeof GuestGroup>
 
 export const GuestItem = z.object({
@@ -152,6 +166,8 @@ export const GuestItem = z.object({
   /** No VAT is charged on it, so that the basket can name the sum the bill will ask. */
   noVat: z.boolean(),
   imageFileId: Id.nullable(),
+  /** Shown with the picture when its licence asks for it. */
+  pictureCredit: z.string().nullable(),
   allergens: z.array(Allergen),
   diets: z.array(Diet),
   containsAlcohol: z.boolean(),
@@ -261,7 +277,7 @@ export const GuestState = z.object({
   visit: z.enum(['open', 'over']),
   mode: GuestMode,
   /** What still has to happen before this phone can order. */
-  blocked: z.enum(['staff_opens', 'daily_code']).nullable(),
+  blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused']).nullable(),
   callWaiter: z.boolean(),
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
@@ -281,6 +297,8 @@ export const GuestState = z.object({
   order: GuestOrder.nullable(),
   /** The order waits for payment until this moment, and the kitchen has not seen it. */
   payBy: IsoDateTime.nullable(),
+  /** At a kiosk: nothing is made until it is paid at the counter. */
+  counterFirst: z.boolean(),
   /** The order was not paid in time and was not made. */
   notPaid: z.boolean(),
   /** The visit is paid for and has not been rated: ask how it was. */
@@ -327,6 +345,8 @@ export const GuestFulfilment = z.object({
   phone: z.string().trim().min(6).max(30),
   zone: ShortText(60).nullable().default(null),
   address: ShortText(300).nullable().default(null),
+  /** Where the guest's phone says they are. Used to check the area and not kept. */
+  location: GeoPoint.nullable().default(null),
 })
 export type GuestFulfilment = z.input<typeof GuestFulfilment>
 
@@ -420,6 +440,8 @@ export const guestOrderingApi = {
     limit: { max: 60, minutes: 10 },
     secret: true,
     params: CodeParams,
+    /** key: from a link sent to the guest's phone, so that the shop knows them. */
+    query: z.object({ key: z.string().max(100).optional() }),
     response: GuestVisit,
   }),
   kioskStart: endpoint({

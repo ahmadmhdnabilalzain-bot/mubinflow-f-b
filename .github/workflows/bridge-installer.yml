@@ -1,0 +1,45 @@
+# The Windows installer of the bridge: builds it, installs it on the runner, has it print, and keeps it as an artifact
+# of the run. Nothing is published. The same way as installer.yml builds the server's.
+name: Bridge installer
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/bridge/**
+      - deploy/windows/**
+      - .github/workflows/bridge-installer.yml
+  push:
+    branches: [main]
+
+concurrency:
+  group: bridge-installer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows bridge installer
+    # This image has Inno Setup.
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Version from the date and the commit
+        shell: bash
+        run: echo "VERSION=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Put the bridge and Node together
+        run: node deploy/windows/bridge-assemble.ts --out "$env:RUNNER_TEMP\bridge" --version $env:VERSION
+      - name: Make the installer
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" "/DSource=$env:RUNNER_TEMP\bridge" "/O$env:RUNNER_TEMP\installer" deploy\windows\bridge.iss'
+      - name: Install it, print with it, remove it
+        shell: powershell
+        run: .\deploy\windows\bridge-smoke.ps1 -Installer "$env:RUNNER_TEMP\installer\MubinFlow-Bridge-Setup-$env:VERSION.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MubinFlow-Bridge-Setup-${{ env.VERSION }}
+          path: ${{ runner.temp }}/installer/*.exe
+          retention-days: 14

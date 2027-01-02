@@ -176,7 +176,9 @@ export const AppMenuItem = z.object({
   /** Null when there is no picture the app may be given. */
   pictureFileId: Id.nullable(),
   allergens: z.array(Allergen),
-  problems: z.array(z.enum(['no_arabic_name', 'no_picture', 'ai_picture', 'no_price'])),
+  problems: z.array(
+    z.enum(['no_arabic_name', 'no_picture', 'ai_picture', 'picture_needs_credit', 'no_price']),
+  ),
   options: z.array(
     z.object({
       optionId: Id,
@@ -611,6 +613,7 @@ export const channelsApi = {
     path: '/channels/statements',
     summary: 'Read a payout statement and compare it with our own orders',
     ...money,
+    wholeCompany: true,
     body: StatementInput,
     response: StatementDetail,
   }),
@@ -627,6 +630,7 @@ export const channelsApi = {
     path: '/channels/statements/:id',
     summary: 'Forget a statement that was read and not yet booked',
     ...money,
+    wholeCompany: true,
     params: IdParams,
     response: Ok,
   }),
@@ -635,6 +639,7 @@ export const channelsApi = {
     path: '/channels/statements/:id/book',
     summary: 'Enter the payout into the books',
     ...money,
+    wholeCompany: true,
     params: IdParams,
     response: StatementDetail,
   }),
@@ -643,6 +648,7 @@ export const channelsApi = {
     path: '/channels/differences/:id/accept',
     summary: 'Agree to a deduction and book it as a cost',
     ...money,
+    wholeCompany: true,
     params: IdParams,
     response: Ok,
   }),

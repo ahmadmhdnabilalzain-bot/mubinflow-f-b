@@ -99,10 +99,18 @@ describe('restoring the cloud while a venue is live', () => {
     await note()
     await sell(venue, company, 3_000)
     await addMenu('After the backup')
+    // "Settled" speaks of what the venue sends. What it receives has to be waited for.
+    await until(
+      'the menu in the venue',
+      async () => (await menus(venue)).includes('After the backup'),
+      30_000,
+    )
     await servers.settled()
     const sold = await invoiceNumbers(venue, company)
     expect(sold).toHaveLength(3)
 
+    // The cloud can only get back what the venue had received before the backup was put back.
+    await until('the menu in the venue', async () => (await menus(venue)).includes('After the backup'))
     await restore()
     await until(
       'the cloud to have every sale again',
@@ -128,7 +136,9 @@ describe('restoring the cloud while a venue is live', () => {
       (await invoiceNumbers(cloud, company)).includes(next.number),
     )
     await addMenu('Later')
-    await until('the menu in the venue', async () => (await menus(venue)).includes('Later'))
+    // The cloud's database was swapped under the running server, so its nudge to the venue can get lost. The venue looks
+    // by itself every 15 seconds: waiting exactly that long would leave it to chance.
+    await until('the menu in the venue', async () => (await menus(venue)).includes('Later'), 30_000)
     await servers.settled()
     expect(await everything(cloud, company)).toMatchObject({
       'tax.invoice': (await everything(venue, company))['tax.invoice'],

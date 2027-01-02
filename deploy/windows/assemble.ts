@@ -76,10 +76,12 @@ const PARTS = [
   'packages/uae-rules',
   'scripts/load-env.ts',
   'deploy/box',
+  'apps/bridge/package.json',
+  'apps/bridge/src',
 ]
 
 const leftOut = (file: string) =>
-  /(\.test\.ts|test-support\.ts)$|[\\/](node_modules|test)([\\/]|$)/.test(file)
+  /(\.test\.ts|test-support\.ts|test-authority\.ts)$|[\\/](node_modules|test)([\\/]|$)/.test(file)
 
 export function assembleProgram(target: string): void {
   if (!existsSync(path.join(REPOSITORY, 'apps/web/dist/index.html')))

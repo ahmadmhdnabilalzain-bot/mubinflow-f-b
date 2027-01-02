@@ -288,6 +288,12 @@ function Behaviour({ saved }: { saved: InboxSettings }) {
           onChange={(chatBooking) => change({ chatBooking })}
         />
         <Toggle
+          label={t('behaviour.chat_ordering')}
+          hint={t('behaviour.chat_ordering_hint')}
+          checked={saved.chatOrdering}
+          onChange={(chatOrdering) => change({ chatOrdering })}
+        />
+        <Toggle
           label={t('behaviour.recordings')}
           hint={t('behaviour.recordings_hint')}
           checked={saved.keepRecordings}

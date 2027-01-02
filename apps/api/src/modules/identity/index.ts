@@ -3,6 +3,7 @@ import { identityRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from identity. */
 export {
+  assertSelling,
   createBranch,
   getBranch,
   getCompany,
@@ -13,10 +14,25 @@ export {
   updateCompany,
 } from './application/branches.ts'
 export { closeCompany } from './application/closing.ts'
-export { getDevice, listDevices } from './application/devices.ts'
+export { createDevice, getDevice, listDevices } from './application/devices.ts'
 export { attempt, clearFailures, forgive } from './application/guard.ts'
+export { recoverFromServer } from './application/recovery.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
-export { createUser, listNames, listUsers, ownerOf, setOwnerSignIn, updateUser } from './application/users.ts'
+export {
+  assertTellApart,
+  createUser,
+  listNames,
+  listUsers,
+  mayWorkAt,
+  ownerOf,
+  setOwnerSignIn,
+  updateUser,
+} from './application/users.ts'
+export {
+  type PasswordResetMessage,
+  type PasswordResetSender,
+  setPasswordResetSender,
+} from './infrastructure/reset-sender.ts'
 
 export const identityModule: AppModule = { name: 'identity', routes: identityRoutes }

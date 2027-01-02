@@ -8,6 +8,7 @@
 !apps/bridge/package.json
 !apps/api/src
 !apps/api/migrations
+!apps/bridge/src
 !apps/bridge/package.json
 !apps/web
 !packages
@@ -17,3 +18,4 @@
 **/*.test.tsx
 !deploy/box
 **/test-support.ts
+**/test-authority.ts

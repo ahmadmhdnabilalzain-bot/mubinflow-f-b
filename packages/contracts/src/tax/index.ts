@@ -27,6 +27,8 @@ export const PAYMENT_METHODS = [
   'room_charge',
   'staff_meal',
   'bank_transfer',
+  /** A prepaid pass: money taken when it was sold, used a visit at a time. */
+  'pass',
   'other',
 ] as const
 export const PaymentMethod = z.enum(PAYMENT_METHODS)
@@ -43,6 +45,10 @@ export const Buyer = z.object({
   address: z.string().trim().max(300).nullish(),
   emirate: z.string().nullish(),
   email: z.email().nullish(),
+  /** Trade licence of the buyer. E-invoices to a company without a tax number need it. */
+  tradeLicenceNo: z.string().trim().max(40).nullish(),
+  /** Who issued that licence. */
+  licenceAuthority: z.string().trim().max(120).nullish(),
 })
 export type Buyer = z.infer<typeof Buyer>
 
@@ -351,7 +357,15 @@ export type VatBoxRow = z.infer<typeof VatBoxRow>
 
 export const VatDocument = z.object({
   box: VatBox,
-  sourceType: z.enum(['invoice', 'credit_note', 'bill', 'supplier_credit', 'expense']),
+  sourceType: z.enum([
+    'invoice',
+    'credit_note',
+    'bill',
+    'supplier_credit',
+    'expense',
+    'asset_sale',
+    'settlement',
+  ]),
   sourceId: Id,
   number: z.string(),
   date: IsoDate,
@@ -441,9 +455,21 @@ export const EInvoiceSettings = z.object({
   /** Who issued the trade licence, as printed on it. */
   licenceAuthority: z.string().trim().max(120).nullable(),
   /** Whether meals count as goods or services is open. The owner's accountant chooses. */
-  itemType: z.enum(['G', 'S']).nullable(),
+  itemType: z.enum(['G', 'S', 'B']).nullable(),
   /** HS code for goods, service code for services. */
   itemCode: z.string().trim().max(20).nullable(),
+  /** Tax identification number (10 digits) of a business that is not registered for VAT. */
+  tin: z
+    .string()
+    .regex(/^1\d{9}$/, '10 digits, starting with 1')
+    .nullable()
+    .default(null),
+  /** Account that transfers go to, printed on invoices paid that way. */
+  iban: z
+    .string()
+    .regex(/^AE\d{21}$/, 'AE followed by 21 digits')
+    .nullable()
+    .default(null),
   /** When the accredited provider was appointed. */
   providerAppointedOn: IsoDate.nullable(),
 })
@@ -461,6 +487,15 @@ export const Readiness = z.object({
 export type Readiness = z.infer<typeof Readiness>
 
 export const taxApi = {
+  knownBuyers: endpoint({
+    method: 'GET',
+    path: '/tax/buyers',
+    summary: 'Companies invoiced before or with an account, by name or tax number',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    query: z.object({ search: z.string().trim().min(2).max(100) }),
+    response: z.array(Buyer),
+  }),
   listInvoices: endpoint({
     method: 'GET',
     path: '/tax/invoices',
@@ -599,6 +634,7 @@ export const taxApi = {
     path: '/tax/einvoicing/settings',
     summary: 'Change e-invoicing settings',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     body: EInvoiceSettings,
     response: Readiness,
   }),
@@ -617,6 +653,7 @@ export const taxApi = {
     path: '/tax/einvoices/:id/send',
     summary: 'Check the data again and send now',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     params: IdParams,
     response: EInvoiceRecord,
   }),
@@ -634,6 +671,7 @@ export const taxApi = {
     path: '/tax/einvoices/incoming/check',
     summary: 'Ask the provider for new supplier e-invoices',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     response: z.object({ received: z.int() }),
   }),
   auditFile: endpoint({

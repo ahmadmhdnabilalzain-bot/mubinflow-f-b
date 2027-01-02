@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cx } from '../lib/cx.ts'
+import { HelpButton } from './help.tsx'
 
 export function PageHeader({
   title,
@@ -16,7 +17,10 @@ export function PageHeader({
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {intro && <p className="mt-1 text-ink-soft">{intro}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <div className="flex flex-wrap gap-2">
+        {actions}
+        <HelpButton />
+      </div>
     </header>
   )
 }

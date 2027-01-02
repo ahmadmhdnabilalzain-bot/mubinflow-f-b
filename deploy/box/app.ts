@@ -13,9 +13,15 @@ export function nodeOf(release: string): string {
 
 const script = (release: string, name: string) => path.join(release, 'apps', 'api', 'src', name)
 
-export async function command(s: Settings, release: string, name: string, owner = false): Promise<string> {
+export async function command(
+  s: Settings,
+  release: string,
+  name: string,
+  owner = false,
+  args: readonly string[] = [],
+): Promise<string> {
   return must(
-    run(nodeOf(release), [script(release, 'cli.ts'), name], {
+    run(nodeOf(release), [script(release, 'cli.ts'), name, ...args], {
       env: appEnvironment(s, release, { owner }),
       cwd: release,
     }),
@@ -32,30 +38,37 @@ export async function openShifts(s: Settings, release: string): Promise<number> 
 
 const LOG_LIMIT = 10 * 1024 * 1024
 
-export class AppProcess {
+interface Launch {
+  program: string
+  args: string[]
+  env: Record<string, string>
+  cwd: string
+}
+
+/** A program that is kept running: started again if it ends, with its output in a log of its own. */
+export class KeptProcess {
   #child: ChildProcess | null = null
   #stopping = false
   #restarts = 0
-  readonly #settings: Settings
+  readonly #logFile: string
 
-  constructor(settings: Settings) {
-    this.#settings = settings
+  constructor(logFile: string) {
+    this.#logFile = logFile
   }
 
   get running(): boolean {
     return this.#child !== null
   }
 
-  start(release: string): void {
+  launch(what: Launch): void {
     this.#stopping = false
-    const { logs } = folders(this.#settings.home)
-    mkdirSync(logs, { recursive: true })
-    const file = path.join(logs, 'app.log')
+    const file = this.#logFile
+    mkdirSync(path.dirname(file), { recursive: true })
     if (existsSync(file) && statSync(file).size > LOG_LIMIT) renameSync(file, `${file}.1`)
     const log = createWriteStream(file, { flags: 'a' })
-    const child = spawn(nodeOf(release), [script(release, 'main.ts')], {
-      env: { ...process.env, ...appEnvironment(this.#settings, release) },
-      cwd: release,
+    const child = spawn(what.program, what.args, {
+      env: { ...process.env, ...what.env },
+      cwd: what.cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })
@@ -72,7 +85,7 @@ export class AppProcess {
       this.#restarts = Date.now() - started > 60_000 ? 0 : this.#restarts + 1
       setTimeout(
         () => {
-          if (!this.#stopping && !this.#child) this.start(release)
+          if (!this.#stopping && !this.#child) this.launch(what)
         },
         Math.min(1_000 * 2 ** this.#restarts, 60_000),
       ).unref()
@@ -90,12 +103,30 @@ export class AppProcess {
     await ended
     clearTimeout(force)
   }
+}
+
+export class AppProcess extends KeptProcess {
+  readonly #settings: Settings
+
+  constructor(settings: Settings) {
+    super(path.join(folders(settings.home).logs, 'app.log'))
+    this.#settings = settings
+  }
+
+  start(release: string): void {
+    this.launch({
+      program: nodeOf(release),
+      args: [script(release, 'main.ts')],
+      env: appEnvironment(this.#settings, release),
+      cwd: release,
+    })
+  }
 
   /** Waits until the app answers as this release. */
   async healthy(withinMs = 90_000): Promise<boolean> {
     const end = Date.now() + withinMs
     while (Date.now() < end) {
-      if (!this.#child) return false
+      if (!this.running) return false
       const ok = await fetch(`http://127.0.0.1:${this.#settings.appPort}/api/health`)
         .then((r) => r.ok)
         .catch(() => false)

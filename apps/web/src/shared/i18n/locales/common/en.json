@@ -55,6 +55,8 @@
   "errors.title": "That did not work",
   "errors.unexpected": "Something went wrong on our side. Try again in a moment.",
   "errors.unauthenticated": "Please sign in again.",
+  "errors.all_branches_needed": "This is shared by all branches. Only somebody who looks after all branches can change it.",
+  "shared_notice": "Some of this page is shared by all branches. Only somebody who looks after all branches can change it.",
   "errors.forbidden": "You are not allowed to do this.",
   "errors.not_found": "This no longer exists.",
   "errors.invalid_input": "Some fields need attention.",
@@ -123,5 +125,8 @@
   "errors.unknown_alert": "There is no such alert.",
   "errors.sign_in_needed": "Sign in as yourself first.",
   "errors.address_refused": "This web address is not allowed.",
-  "errors.test_sender_off": "The practice sender is not available on a live system."
+  "errors.test_sender_off": "The practice sender is not available on a live system.",
+  "branch_paused": "This branch is paused: nothing new can be sold. Open bills can still be paid.",
+  "errors.name_taken": "Somebody here already has this name. Add a family name or an initial.",
+  "errors.pin_taken": "Choose another PIN."
 }

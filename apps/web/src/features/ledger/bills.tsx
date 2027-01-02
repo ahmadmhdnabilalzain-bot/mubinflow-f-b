@@ -1,5 +1,5 @@
 import { ledgerApi, type OpenBill, type SupplierPayInput, type SupplierPayment } from '@mubinflow/contracts'
-import { addDays, type Fils } from '@mubinflow/core'
+import { AGE_GROUPS, addDays, ageGroup, type Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
 import { useAction, useApi } from '@/shared/api'
@@ -76,6 +76,27 @@ function BillList({ bills, onPaid }: { bills: OpenBill[]; onPaid: (payment: Supp
         <Stat label={t('pay.due_week')} value={format.money(due(addDays(today, 7)))} />
         <Stat label={t('pay.all_open')} value={format.money(bills.reduce((s, b) => s + b.openFils, 0))} />
       </div>
+      {bills.some((b) => b.dueDate < today) && (
+        <section aria-labelledby="ageing" className="grid gap-2">
+          <h2 id="ageing" className="font-semibold">
+            {t('pay.by_age')}
+          </h2>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {AGE_GROUPS.map((group) => (
+              <div key={group} className="rounded-card border border-line bg-surface p-3">
+                <dt className="text-sm text-ink-soft">{t(`pay.age.${group}`)}</dt>
+                <dd className="num font-semibold">
+                  {format.money(
+                    bills
+                      .filter((b) => ageGroup(b.dueDate, today) === group)
+                      .reduce((s, b) => s + b.openFils, 0),
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       <div className="flex flex-wrap gap-2">
         <ExportButton
           fileName={t('pay.title')}
@@ -86,6 +107,7 @@ function BillList({ bills, onPaid }: { bills: OpenBill[]; onPaid: (payment: Supp
             { header: t('date'), value: (b) => b.date, kind: 'date' },
             { header: t('pay.due'), value: (b) => b.dueDate, kind: 'date' },
             { header: t('pay.open'), value: (b) => b.openFils, kind: 'money' },
+            { header: t('pay.age_of'), value: (b) => t(`pay.age.${ageGroup(b.dueDate, today)}`) },
           ]}
         />
         <PrintButton />

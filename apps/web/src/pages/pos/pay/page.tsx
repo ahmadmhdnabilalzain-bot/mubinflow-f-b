@@ -1,4 +1,6 @@
 import {
+  devicesApi,
+  ledgerApi,
   orderingApi,
   type PayView,
   paymentsApi,
@@ -153,6 +155,9 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
   const t = useT('payments')
   const format = useFormat()
   const print = usePrintReceipt()
+  const td = useT('devices')
+  const choice = useApi(devicesApi.receiptChoices).data?.mine
+  const [answered, setAnswered] = useState(false)
   const invoiceId = view.invoiceId
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-8 text-center" role="status">
@@ -172,8 +177,27 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         <LinkButton to="/pos/counter" size="lg">
           {t('pay.next')}
         </LinkButton>
-        {invoiceId && (
-          <Button size="lg" variant="secondary" onClick={() => void print(invoiceId)}>
+        {invoiceId && choice === 'ask' && !answered && (
+          <div className="grid gap-2 rounded-card border-2 border-brand bg-surface p-3">
+            <p className="text-lg font-semibold">{td('choice.question')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                size="lg"
+                onClick={() => {
+                  setAnswered(true)
+                  print(invoiceId)
+                }}
+              >
+                {td('choice.yes')}
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => setAnswered(true)}>
+                {td('choice.no')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {invoiceId && !(choice === 'ask' && !answered) && (
+          <Button size="lg" variant="secondary" onClick={() => print(invoiceId)}>
             {t('pay.receipt')}
           </Button>
         )}
@@ -248,10 +272,12 @@ function Take({
   const [tendered, setTendered] = useState<number | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [abroad, setAbroad] = useState(false)
+  const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const [paymentId, setPaymentId] = useState(newId)
 
   const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
+  const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
   const card = useAction(paymentsApi.startCard, { refreshes: REFRESH })
   const send = useAction(paymentsApi.sendToTerminal, { refreshes: REFRESH })
   const addReward = useAction(paymentsApi.addReward, { refreshes: REFRESH })
@@ -303,6 +329,8 @@ function Take({
   const busy = pay.isPending || card.isPending || send.isPending
   // What a guest is likely to hand over: the amount, or the next whole number of each note.
   const quick = [...new Set([cashDue, ...NOTES.map((n) => Math.ceil(cashDue / n) * n)])].slice(0, 5)
+  // Given free in full, or by a reward: there is no money to take, only an invoice to issue.
+  const nothingToPay = view.totalFils === 0
   const nothingFree = view.freeFils === 0
   const chip = (on: boolean) =>
     cx(
@@ -347,7 +375,17 @@ function Take({
         </LinkButton>
       </section>
 
-      {nothingFree ? (
+      {nothingToPay ? (
+        <div className="grid content-start gap-3">
+          <Button
+            size="lg"
+            busy={free.isPending}
+            onClick={() => free.mutate({ params: { id: view.checkId } }, { onError })}
+          >
+            {t('ordering:bill.close_free')}
+          </Button>
+        </div>
+      ) : nothingFree ? (
         <p className="rounded-card border border-line bg-surface p-4">{t('pay.all_held')}</p>
       ) : (
         <div className="grid content-start gap-4">
@@ -467,6 +505,9 @@ function Take({
             <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
               {t('method.gift_card')}
             </Button>
+            <Button size="lg" variant="secondary" onClick={() => setPassOpen(true)}>
+              {t('method.pass')}
+            </Button>
             {view.credit.length > 0 && (
               <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'store_credit' })}>
                 {t('method.store_credit')}
@@ -537,6 +578,7 @@ function Take({
         />
       )}
 
+      {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
       {ask && ask.method !== 'reward' && (
         <OtherMethod
           method={ask.method}
@@ -549,6 +591,61 @@ function Take({
         />
       )}
     </div>
+  )
+}
+
+/** A pass the guest holds, or the code of one: what it covers comes off the bill. */
+function UsePassDialog({ view, onClose }: { view: PayView; onClose: () => void }) {
+  const t = useT('payments')
+  const errorText = useErrorText('payments')
+  const toast = useToast()
+  const [code, setCode] = useState('')
+  const [paymentId, setPaymentId] = useState(newId)
+  const use = useAction(paymentsApi.usePass, { refreshes: REFRESH })
+  const take = (by: { code: string } | { accountId: string }) =>
+    use.mutate(
+      { params: { id: view.checkId }, body: { paymentId, ...by } },
+      {
+        onSuccess: (result) => {
+          setPaymentId(newId())
+          toast('done', t('pay.pass_used', { count: result.uses }))
+          onClose()
+        },
+        onError: (error) => toast('error', errorText(error)),
+      },
+    )
+  return (
+    <Dialog open onClose={onClose} title={t('method.pass')}>
+      <div className="grid gap-3">
+        {view.passes.map((pass) => (
+          <Button
+            key={pass.accountId}
+            size="lg"
+            busy={use.isPending}
+            onClick={() => take({ accountId: pass.accountId })}
+          >
+            {t('pay.use_pass', { name: pass.label ?? t('method.pass'), count: pass.usesLeft })}
+          </Button>
+        ))}
+        <TextField
+          label={t('pay.pass_code')}
+          value={code}
+          dir="ltr"
+          autoFocus
+          autoComplete="off"
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <Button
+          size="lg"
+          variant="secondary"
+          busy={use.isPending}
+          disabled={code.trim().length < 4}
+          onClick={() => take({ code })}
+        >
+          {t('pay.use_code')}
+        </Button>
+      </div>
+    </Dialog>
   )
 }
 
@@ -576,6 +673,13 @@ function OtherMethod({
   const toast = useToast()
   const [text, setText] = useState('')
   const check = useAction(paymentsApi.giftCard)
+  const localName = useLocalName()
+  const accounts = useApi(ledgerApi.houseAccountChoices, {
+    enabled: method === 'house_account',
+    live: ['ledger'],
+  })
+  // Without accounts set up, a bill on account is written to a name, as before.
+  const choose = method === 'house_account' && (accounts.data?.length ?? 0) > 0
   if (method === 'card') return null
 
   const button = (amountFils: number, extra: Partial<TakePayment> = {}, label?: string, off = false) => (
@@ -647,8 +751,32 @@ function OtherMethod({
             ))}
           </>
         )}
+        {choose &&
+          accounts.data?.map((account) => {
+            const over = account.availableFils !== null && account.availableFils < part + tipFils
+            return (
+              <div key={account.id} className="grid gap-1">
+                <p className="text-sm text-ink-soft">
+                  {account.blocked
+                    ? t('pay.account_blocked')
+                    : account.availableFils === null
+                      ? t('pay.account_no_limit')
+                      : t('pay.account_can_take', { amount: format.money(account.availableFils) })}
+                </p>
+                {button(
+                  part,
+                  { accountId: account.id, detail: account.name },
+                  t('pay.on_account_of', {
+                    name: localName(account),
+                    amount: format.money(part + tipFils),
+                  }),
+                  account.blocked || over,
+                )}
+              </div>
+            )
+          })}
         {(method === 'room_charge' ||
-          method === 'house_account' ||
+          (method === 'house_account' && !choose && !accounts.isLoading) ||
           method === 'staff_meal' ||
           method === 'bank_transfer') && (
           <>

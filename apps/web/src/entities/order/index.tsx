@@ -28,8 +28,15 @@ export function useQtyText() {
 export function useOptionsText() {
   const localName = useLocalName()
   const t = useT('ordering')
-  return (options: readonly { name: string; nameAr: string | null; qty: number }[]) =>
-    options.map((o) => (o.qty > 1 ? `${o.qty}× ${localName(o)}` : localName(o))).join(t('list_comma'))
+  return (
+    options: readonly { name: string; nameAr: string | null; qty: number; onSide?: boolean | undefined }[],
+  ) =>
+    options
+      .map((o) => {
+        const words = o.qty > 1 ? `${o.qty}× ${localName(o)}` : localName(o)
+        return o.onSide ? `${words} (${t('line.on_side')})` : words
+      })
+      .join(t('list_comma'))
 }
 
 /** The time now, ticking, for timers on screens that stay open. */

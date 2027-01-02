@@ -6,19 +6,31 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 
 - **A night** is an event with date, doors, capacity, cover, drink credit and costs. It is published only when compliance says the permits for its show (`entertainment`), its one-off event (`special`) and its tickets are held. A change of date, name or show takes it back to draft.
 - **The door** admits, takes back in, lets out and refuses. Headcount is the sum of an append-only log, and one lock per night keeps capacity and wristbands right with several doors. The trading day decides which night is "tonight", so 2 a.m. belongs to the night before.
-- **Every charge is a normal bill.** Cover, tickets and a minimum spend shortfall are open-price menu items the owner chooses in Night settings (no kitchen station), so tax, invoices, till and books treat them like any sale.
+- **Every charge is a normal bill.** Cover, tickets and a minimum spend shortfall are open-price menu items named in Night settings (no kitchen station), so tax, invoices, till and books treat them like any sale.
 - **Drink credit** of a paid cover or ticket is an amount discount on a bill, capped to its drink lines.
-- **Bar tabs** are orders. A card hold is its own small interface (`CardHold`): staff pre-authorise on their terminal and type the code, or a practice one in development. A walk-out takes the hold as a card payment, frees the table and keeps the rest open. A manager writes it off: nothing paid cancels the order (food made, not paid), part paid discounts the rest and issues the invoice for what was received.
+- **Bar tabs** are orders. A card hold is its own small interface (`CardHold`): staff pre-authorise on their terminal and type the code, or a practice one in development.
+- **A walk-out** is invoiced in full with its full VAT, because it was served. The hold is taken as a card payment; the rest goes on account as a debt. It is then collected (cash or card) or written off by a manager to "Bills never paid (bad debts)". The invoice never changes.
+- **VAT relief** on a written-off debt is off by default. When the owner chooses it, write-offs are listed with the first day (six months after the supply) and whether the guest was told. Nothing changes a VAT return: the accountant enters the claim. Source and confidence are in `uae-rules/bad-debt.ts` (secondary summaries only; the FTA pages could not be opened).
+- **Bottle packages** are set menus the owner marks. Stock is taken per bottle and mixer by their recipes, and the price counts towards a minimum spend. The rest of a bottle is kept from the tab or table.
+- **The dishes charges are sold as** (entry, top-up, deposit kept) make themselves, on a staff-only menu, the first time somebody who plans nights opens Night settings.
+- **Shisha deposit:** a payments deposit. Returning it needs the refund permission or a manager's PIN. Keeping it is an invoiced sale, VAT included, paid from the deposit.
+- **VIP tables** are shown on the floor plan (never mirrored) and as a list.
+- The door can be set to refuse anyone new without an ID logged.
 - **Comps** are free lines within a manager's nightly money limit. **Tokens** are counted per manager per night.
 - **Shisha** sessions stay within the seats typed from the permit. Coal rounds and time limits raise notices.
 - **Profit of a night** is net sales of the trading day less performer fee, promotion and commissions. The cost of drinks and food is not taken off.
+- **Following the bill:** ordering calls `onOrderChanged` inside the transaction that changed an order. Nightlife uses it (`application/follow.ts`) so that a charged top-up is only what is still missing (a top-up taken off by a manager can be charged again), and entry credit goes back to the wristband when what it paid for is given free or cancelled. Nothing changes once money was taken for the line.
+- **Entry credit counts towards a minimum spend**: the guest paid it at the door. A comp does not: a table under its minimum still pays the minimum.
+- **A VIP deposit** is taken on the booking and offered first on that table's bill (`referToDeposits` in payments).
+- **A shisha session** can be tied to a bill and shows whether the pipe is on it. Ending one that is not tells the manager.
+- **Unpaid covers** of people already inside show on the shift screen and in the night's report.
 
 ## Decisions
 
 - Entry age comes from `doorAge` in uae-rules: 21 everywhere. Ras Al Khaimah's reported 18 only when the owner ticks it.
 - Alcohol and shisha hours, licences and Sharjah are enforced by compliance through ordering, not repeated here.
 - Performer fees and promoter rates are hidden from people without "plan nights" or "reports".
-- Ladies' night and happy hour are the menu's weekly price rules.
+- Ladies' night, happy hour and a drink price for one night are the menu's price rules, which take a first and last date.
 
 ## With a server in the venue
 
@@ -27,7 +39,6 @@ All tables are `'up'` with a branch. The door, bar, tables, cloakroom and shisha
 ## Open
 
 - No card hold through a payment company. `setCardHold` is the place for a connected terminal.
-- VAT on a written-off walk-out: the invoice shows only what was received. Ask a tax agent before relying on it.
-- Price rules have no date range, so a one-off event cannot change drink prices, only cover and table prices.
-- The VIP tables are a list, not drawn on the floor plan.
-- Tokens are read out and typed; nothing prints them.
+- A debt collected after it was written off has no screen; the accountant books it.
+- No bottle presentation, no printed tickets or tokens, no online ticket sales.
+- No age prompt when alcohol is added on the order screen.

@@ -108,6 +108,7 @@ describe('ordering without staff', () => {
     maxOrderFils: 100_000,
     unprovenPerHour: 20,
     coverFileId: null,
+    location: null,
     payFirstPickup: false,
     payFirstDelivery: false,
     busyExtraMinutes: 20,
@@ -217,6 +218,14 @@ describe('ordering without staff', () => {
     await expect(table.call(guestOrderingApi.send, { body: { lines: [latte()] } })).resolves.toMatchObject({
       waiting: false,
     })
+  })
+
+  it('lets nobody flood the kitchen with the number of a regular', async () => {
+    await company.owner.call(guestOrderingApi.saveShop, { body: shop })
+    await regular(700)
+    const answers = []
+    for (let i = 0; i < 5; i++) answers.push(await code(order(await online(), number(700))))
+    expect(answers).toEqual(['ok', 'ok', 'ok', 'too_many_orders', 'too_many_orders'])
   })
 
   it('never refuses because of the orders that staff accepted', async () => {

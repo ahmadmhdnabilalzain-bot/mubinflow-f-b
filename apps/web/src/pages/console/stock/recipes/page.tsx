@@ -242,6 +242,7 @@ function Costing({ settings, onClose }: { settings: CostingSettings; onClose: ()
   const [kind, setKind] = useState(settings.method.kind)
   const [target, setTarget] = useState(String(settings.targetCostBp / 100))
   const [rise, setRise] = useState(String(settings.alertRiseBp / 100))
+  const [billRise, setBillRise] = useState(String(settings.billRiseBp / 100))
   const method: CostingMethodInput =
     kind === 'average_of_last' ? { kind, bills: 3, weighting: 'weighted' } : { kind }
   const preview = useAction(stockApi.previewCosting)
@@ -267,7 +268,12 @@ function Costing({ settings, onClose }: { settings: CostingSettings; onClose: ()
             busy={save.isPending}
             onClick={() =>
               save.mutate({
-                body: { method, targetCostBp: bp(target, 3_000), alertRiseBp: bp(rise, 500) },
+                body: {
+                  method,
+                  targetCostBp: bp(target, 3_000),
+                  alertRiseBp: bp(rise, 500),
+                  billRiseBp: bp(billRise, 1_000),
+                },
               })
             }
           >
@@ -337,6 +343,13 @@ function Costing({ settings, onClose }: { settings: CostingSettings; onClose: ()
             dir="ltr"
             value={rise}
             onChange={(e) => setRise(e.target.value)}
+          />
+          <TextField
+            label={t('costing.bill_rise')}
+            inputMode="decimal"
+            dir="ltr"
+            value={billRise}
+            onChange={(e) => setBillRise(e.target.value)}
           />
         </div>
       </div>

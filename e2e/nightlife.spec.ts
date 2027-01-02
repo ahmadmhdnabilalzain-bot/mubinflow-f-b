@@ -1,4 +1,4 @@
-import { nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockNightVenue } from './support/night.ts'
 
@@ -14,16 +14,58 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   test.setTimeout(90_000)
   const company = await signUp(page, CLUB)
   const { branchId } = company
-  await stockNightVenue(company)
+  const { menu } = await stockNightVenue(company)
+  // A bottle package is a set menu: here a bottle on its own.
+  await api(page.request, catalogApi.createItem, {
+    body: {
+      brandId: menu.brandId,
+      name: 'Gin service',
+      nameAr: 'خدمة الجن',
+      type: 'alcohol',
+      soldBy: 'portion',
+      priceFils: 90_000,
+      vatCategory: 'S',
+      prepArea: 'bar',
+      picture: null,
+      allergens: [],
+      allergensConfirmed: true,
+      diets: [],
+      tags: [],
+      containsAlcohol: true,
+      containsPork: false,
+      minAge: 21,
+      calories: null,
+      prepMinutes: null,
+      barcode: null,
+      sku: null,
+      notInBranches: [],
+      groupIds: [],
+      comboSteps: [
+        {
+          id: crypto.randomUUID(),
+          name: 'Bottle',
+          min: 1,
+          max: 1,
+          choices: [{ itemId: menu.items.bottle, surchargeFils: 0 }],
+        },
+      ],
+      sectionId: menu.sectionId,
+    },
+  })
 
   await page.goto('/')
   await openFromMenu(page, 'Settings', 'Night settings')
-  await page.getByLabel('Menu item for cover charges and tickets').selectOption({ label: 'Entry' })
-  await page
-    .getByLabel('Menu item for a minimum spend shortfall')
-    .selectOption({ label: 'Minimum spend top-up' })
+  // The two dishes charges are sold as have made themselves.
+  for (const label of [
+    'Menu item for cover charges and tickets',
+    'Menu item for a minimum spend shortfall',
+  ]) {
+    await expect(page.getByLabel(label).locator('option:checked')).not.toHaveText('Not chosen')
+  }
   await page.getByLabel('Seats your shisha permit allows').fill('8')
   await page.getByLabel('Flavours, one on each line').fill('Mint\nDouble apple')
+  await page.getByRole('button', { name: 'Gin service' }).click()
+  await page.getByLabel('Deposit asked for a pipe').fill('100')
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
 
@@ -82,6 +124,11 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
       branchId,
     })
   }
+  // Closing the till shows what those already inside have not paid.
+  await page.goto('/pos/shift')
+  await expect(page.getByRole('alert')).toContainText(/Cover not paid: AED/)
+  await expectGoodPage(page)
+  await page.goto('/pos/door')
   await pay(checkId, board.unpaid[0]?.amountFils as number)
   await expect(page.getByText('Bills to pay')).toHaveCount(0)
 
@@ -98,6 +145,12 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expect(page.getByRole('region', { name: 'On this tab' })).toContainText('Mojito')
   await page.getByRole('button', { name: 'Same again' }).click()
   await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(2)
+  // One tap for a package with nothing to choose; what is left is kept under the guest's name.
+  await page.getByRole('button', { name: /^Gin service/ }).click()
+  await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: /Keep the rest of Bottle of house/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep bottle' }).click()
+  await expect(page.getByText('Bottle kept').first()).toBeVisible()
   await page.getByRole('button', { name: 'Use entry credit' }).click()
   await page.getByRole('dialog').getByLabel('Wristband number').fill('101')
   await page.getByRole('dialog').getByRole('button', { name: 'Use entry credit' }).click()
@@ -105,18 +158,27 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expectGoodPage(page)
 
   await page.goto('/pos/vip')
-  const t1 = page.locator('[data-table="T1"]')
+  const t1 = page.locator('[data-vip="T1"]')
+  // The tables stand where they are in the room.
+  await page.locator('[data-table="T1"]').click()
   await t1.getByRole('button', { name: 'Keep this table' }).click()
   await page.getByRole('dialog').getByLabel('Name').fill('Khalid')
   await page.getByRole('dialog').getByRole('button', { name: 'Keep this table' }).click()
+  await t1.getByRole('button', { name: 'Take a deposit' }).click()
+  await page.getByRole('dialog').getByLabel('Deposit', { exact: true }).fill('200')
+  await page.getByRole('dialog').getByRole('button', { name: 'Take a deposit' }).click()
+  await expect(t1).toContainText(/Deposit held: AED\s200\.00/)
   await t1.getByRole('button', { name: 'They have arrived' }).click()
   await expect(page).toHaveURL(/\/pos\/order\//)
   await expect(page.getByRole('meter')).toBeVisible()
   await expect(page.getByText(/AED\s1,000\.00\sto\sgo/)).toBeVisible()
   await page.goto('/pos/vip')
+  await expect(page.locator('[data-table="T1"]')).toContainText(/Khalid/)
+  await page.locator('[data-table="T1"]').click()
   await expect(t1).toContainText(/AED\s1,000\.00\sto\sgo/)
   await expectGoodPage(page)
   await t1.getByRole('button', { name: 'Charge the shortfall' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to the bill' }).click()
   await expect(t1).toContainText('Minimum reached')
   await expect(t1).toContainText('Shortfall charged')
 
@@ -125,12 +187,19 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   const start = page.getByRole('dialog')
   await start.getByLabel('Table or seat').fill('T2')
   await start.getByLabel('Seats').fill('3')
+  await expect(start.getByLabel('Deposit for the pipe')).toHaveValue(/^100/)
+  await start.getByLabel('Paid by').selectOption({ label: 'Card' })
   await start.getByLabel(/18 or older/).check()
   await start.getByRole('button', { name: 'Start session' }).click()
   await expect(page.getByText('Seats used: 3 of 8')).toBeVisible()
+  const pipe = page.locator('[data-session="T2"]')
+  await pipe.getByLabel('Bill').selectOption({ index: 1 })
+  await expect(pipe).toContainText(/shisha not added yet/)
   await page.locator('[data-session="T2"]').getByRole('button', { name: 'Coal brought' }).click()
   await expect(page.locator('[data-session="T2"]')).toContainText('Coal rounds: 1')
   await expectGoodPage(page)
+  await page.getByRole('button', { name: /^Return AED\s100/ }).click()
+  await expect(page.getByText('Seats used: 0 of 8')).toBeVisible()
 
   await page.goto('/pos/cloakroom')
   await page.getByRole('button', { name: 'Give a ticket' }).click()

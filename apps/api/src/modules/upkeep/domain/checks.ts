@@ -62,6 +62,7 @@ export function updateCheck(runs: Runs = NONE): HealthCheck {
   const { last } = runs
   if (!last) return check('update', 'ok', 'none')
   const [code, version = ''] = last.detail.split(':')
+  if (code === 'not_fetched') return check('update', 'warn', 'not_fetched', { when: last.at })
   if (!last.ok) return check('update', 'bad', 'taken_back', { version, when: last.at })
   if (code === 'waiting') return check('update', 'warn', 'waiting', { version })
   return check('update', 'ok', 'installed', { version, when: last.at })
@@ -72,12 +73,15 @@ export function certificateCheck(runs: Runs = NONE, now: Date): HealthCheck {
   const { last, lastOkAt } = runs
   if (!last) return check('certificate', 'off', 'not_set_up')
   if (!lastOkAt) return check('certificate', 'bad', 'failed', { reason: last.detail })
-  const ends = last.ok ? last.detail : ''
+  // The date it ends, and for a name from the cloud that name, which is what people type on a phone.
+  const [ends = '', name = ''] = last.ok ? last.detail.split(' ') : []
   const left = ends ? Math.floor((Date.parse(ends) - now.getTime()) / DAY) : null
   if (left !== null) {
     if (left < 0) return check('certificate', 'bad', 'ended')
     if (left < 14) return check('certificate', 'warn', 'ending', { count: left })
-    return check('certificate', 'ok', 'valid', { count: left })
+    return name
+      ? check('certificate', 'ok', 'valid_at', { count: left, name })
+      : check('certificate', 'ok', 'valid', { count: left })
   }
   // The last try to renew failed. There is time while the old one lasts.
   return check('certificate', 'warn', 'renewal_failed', { reason: last.detail })
