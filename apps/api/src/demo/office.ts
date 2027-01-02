@@ -1,4 +1,12 @@
-import { type Account, complianceApi, finesApi, ledgerApi, peopleApi, type Task } from '@mubinflow/contracts'
+import {
+  type Account,
+  complianceApi,
+  finesApi,
+  ledgerApi,
+  peopleApi,
+  type Task,
+  wallApi,
+} from '@mubinflow/contracts'
 import { addDays, newId } from '@mubinflow/core'
 import type { House, Moment } from './service.ts'
 import { at } from './venue.ts'
@@ -306,6 +314,10 @@ export class Office {
       body: { kind: 'objected', on: addDays(this.#today, -6) },
     })
     await write('DM-5388', 'Fridge temperature not written down for two days', 200_000, 20, 4)
+    // The walk round of the walls was started: one notice was found torn.
+    await this.#owner.call(wallApi.check, {
+      body: { key: 'wall_prices', seen: 'damaged', note: 'Torn at the corner by the entrance' },
+    })
   }
 
   async #setUpChecks(): Promise<void> {

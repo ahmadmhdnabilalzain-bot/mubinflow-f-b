@@ -22,6 +22,10 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - Fines carry no VAT. They are not added back in the corporate tax paper by themselves: the accountant types the add-back there.
 - Deadlines are typed from the notice. No law figure about objection periods is assumed.
 
+## Walk round the walls
+
+`/compliance/walk` (E93). What must be seen is in `packages/uae-rules/src/wall.ts`, each with source and confidence; the research found a duty to hang only a few (Zadna rating, RAK food safety in-charge, shisha age sign, pork sign, allergen and price information), so the rest say so and a manager can mark them not needed. A venue adds its own. A look is a row only added (`compliance.wall_check`) with a photo; "it is there" without one is refused. A renewed certificate, an expired one, or 30 days (a product choice) ask for a new look. Staff with `compliance.record` can walk.
+
 ## For other modules
 
 - `mayServe(ctx, { kind, at?, channel? })`: ask before an alcohol or shisha item is added. Ordering does so for every line, whoever adds it, so the till, the guest's phone and the shop need not.

@@ -294,5 +294,7 @@
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
   "contests.first": "Add a contest and name its prize.",
   "compliance/fines.body": "Every fine with its last day to pay or object, what was done about it and what stops the next one. You are reminded before each day.",
-  "compliance/fines.first": "Write in the last fine you received"
+  "compliance/fines.first": "Write in the last fine you received",
+  "compliance/walk.body": "The papers, signs and notices that must be seen on the wall of this branch, with their dates. Photograph each one; you are asked to look again when a paper is renewed or thirty days have passed.",
+  "compliance/walk.first": "Walk through the list with your phone"
 }

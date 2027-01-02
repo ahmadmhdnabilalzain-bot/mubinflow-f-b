@@ -1,4 +1,4 @@
-import { complianceApi, finesApi } from '@mubinflow/contracts'
+import { complianceApi, finesApi, wallApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { alcoholReport } from '../application/alcohol.ts'
 import {
@@ -45,6 +45,7 @@ import {
   traceDay,
 } from '../application/trace.ts'
 import { addVisit, closeViolation, listVisits } from '../application/visits.ts'
+import { addToWall, checkWall, needOnWall, wall } from '../application/wall.ts'
 
 const ok = { ok: true as const }
 
@@ -108,6 +109,11 @@ export function complianceRoutes(implement: Implement): void {
   implement(finesApi.add, (ctx, { body }) => addFine(ctx, body))
   implement(finesApi.change, (ctx, { params, body }) => changeFine(ctx, params.id, body))
   implement(finesApi.step, (ctx, { params, body }) => addFineStep(ctx, params.id, body))
+
+  implement(wallApi.wall, (ctx) => wall(ctx))
+  implement(wallApi.check, (ctx, { body }) => checkWall(ctx, body))
+  implement(wallApi.need, (ctx, { body }) => needOnWall(ctx, body))
+  implement(wallApi.add, (ctx, { body }) => addToWall(ctx, body))
 
   implement(complianceApi.serving, (ctx) => serving(ctx))
   implement(complianceApi.saveServing, (ctx, { body }) => saveServing(ctx, body))

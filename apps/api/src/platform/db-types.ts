@@ -1344,6 +1344,36 @@ export interface ComplianceVisit {
   rowNode: string | null
 }
 
+export interface ComplianceWallCheck {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  state: 'ok' | 'missing' | 'old' | 'damaged'
+  photoId: string | null
+  note: string | null
+  recordId: string | null
+  checkedByName: string
+  checkedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceWallItem {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  title: string | null
+  notNeededReason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesBridge {
   id: string
   companyId: string
@@ -8164,6 +8194,8 @@ export interface DB {
   'compliance.sentLine': ComplianceSentLine
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
+  'compliance.wallCheck': ComplianceWallCheck
+  'compliance.wallItem': ComplianceWallItem
   'devices.bridge': DevicesBridge
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
