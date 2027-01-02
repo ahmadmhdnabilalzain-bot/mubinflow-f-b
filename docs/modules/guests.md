@@ -38,6 +38,13 @@ the credit offered and anything else written down. Where the guest agreed to one
 whether it was put right (`/ask/<token>`). "No" opens it again for the same person with a new deadline. Late ones are
 told once, by the server of the branch. The first answer of the guest stands.
 
+## The promise book
+
+`application/promises.ts`. A promise is written on a profile or with the answer to a complaint (`guests.promise`, for
+managers). Whoever serves the guest sees it in guest search, on the order, on today's regulars and on the profile, in
+every branch, and taps "Given". A promise with a last day stops being owed after it. It is not money: what is given away
+is rung up as usual. Kept on both sides while the line is down, it can be given twice.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.

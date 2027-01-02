@@ -75,6 +75,7 @@ export const guestsModule: AppModule = {
         'guests.health',
         'guests.loyalty_entry',
         'guests.value_entry',
+        'guests.promise',
       ],
       'guests.work_out_arrivals',
       (ctx, { table, ids }) => rowsArrived(ctx, table, ids),

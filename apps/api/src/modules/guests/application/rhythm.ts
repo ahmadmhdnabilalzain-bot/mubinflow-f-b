@@ -12,6 +12,7 @@ import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent } from './consent.ts'
 import { catchUpHabits, pausesBetween, rhythmSettings } from './habits.ts'
 import { phonesOf } from './profiles.ts'
+import { owedTo } from './promises.ts'
 import { liveGuests, usualOf } from './queries.ts'
 
 /** More than this in one day and the manager gets one summary instead of a pile of alerts. */
@@ -306,6 +307,7 @@ export async function regularsToday(ctx: Ctx): Promise<TodayGuest[]> {
     .execute()
   const allergies = ctx.can('guests.health') ? await readAllergies(ctx, ids) : new Map()
   const byId = new Map(guests.map((g) => [g.id, g]))
+  const promises = await owedTo(ctx, ids)
   return ids.flatMap((id) => {
     const g = byId.get(id)
     const reason = why.get(id)
@@ -324,6 +326,7 @@ export async function regularsToday(ctx: Ctx): Promise<TodayGuest[]> {
         allergies: allergies.get(id) ?? [],
         usual: usualOf(g.favourites),
         note: g.note,
+        promises: promises.get(id) ?? [],
       },
     ]
   })

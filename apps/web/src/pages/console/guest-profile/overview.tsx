@@ -2,6 +2,7 @@ import type { GuestProfile } from '@mubinflow/contracts'
 import type { ReactNode } from 'react'
 import { useSession } from '@/entities/session'
 import { Names } from '@/features/guests/parts'
+import { PromiseCard } from '@/features/guests/promises'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Card, Stat } from '@/shared/ui'
@@ -54,6 +55,7 @@ export function Overview({ guest }: { guest: GuestProfile }) {
           note={h.usualGapDays ? `${t('stat.gap')} ${t('stat.days', { count: h.usualGapDays })}` : undefined}
         />
       </div>
+      <PromiseCard guestId={guest.id} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title={t('usual.title')}>
           {h.visits === 0 ? (

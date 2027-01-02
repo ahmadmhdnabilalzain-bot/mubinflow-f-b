@@ -17,12 +17,25 @@ export async function rowsArrived(ctx: Ctx, table: string, ids: string[]): Promi
   if (table === 'guests.guest') await (decides ? guestsArrived(ctx, ids) : passOn(ctx, ids))
   if (table === 'guests.habit' && !decides) await ctx.live('guests', { branchId: null })
   if (!decides) return
+  if (table === 'guests.promise') await followGuests(ctx, table, ids)
   if (table === 'guests.invoice_fact') await factsArrived(ctx, ids)
   if (table === 'guests.credit_fact') await creditsArrived(ctx, ids)
   if (table === 'guests.phone') await phonesArrived(ctx, ids)
   if (table === 'guests.health') await allergiesArrived(ctx, ids)
   if (table === 'guests.loyalty_entry') await pointsArrived(ctx, ids)
   if (table === 'guests.value_entry') await spendingArrived(ctx, ids)
+}
+
+/** Written down at a venue for a profile that has been erased or merged away meanwhile. */
+async function followGuests(ctx: Ctx, table: 'guests.promise', ids: string[]): Promise<void> {
+  const rows = await ctx.tx.selectFrom(table).select(['id', 'guestId']).where('id', 'in', ids).execute()
+  for (const row of rows) {
+    const guest = await resolveGuest(ctx, row.guestId)
+    if (!guest) await ctx.tx.deleteFrom(table).where('id', '=', row.id).execute()
+    else if (guest.id !== row.guestId) {
+      await ctx.tx.updateTable(table).set({ guestId: guest.id }).where('id', '=', row.id).execute()
+    }
+  }
 }
 
 async function factsArrived(ctx: Ctx, ids: string[]): Promise<void> {

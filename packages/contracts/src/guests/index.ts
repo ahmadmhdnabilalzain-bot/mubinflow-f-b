@@ -16,6 +16,7 @@ import {
 } from '../shared/fields.ts'
 import { Allergen, FoodTag } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
+import { OwedPromise } from './promises.ts'
 
 /** Public contract of the guests module: endpoints, schemas and types. */
 
@@ -36,6 +37,8 @@ export const OrderGuest = z.object({
   note: z.string().nullable(),
   /** Not to be served, with the reason. Shown to managers only. */
   blocked: z.boolean(),
+  /** What the house still owes them from the promise book. */
+  promises: z.array(OwedPromise).optional(),
 })
 export type OrderGuest = z.infer<typeof OrderGuest>
 
@@ -130,6 +133,7 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  promises: z.array(OwedPromise).default([]),
   /** Their stamp cards, so that whoever serves them sees a free one coming. */
   stamps: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
@@ -315,6 +319,7 @@ export const TodayGuest = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
   note: z.string().nullable(),
+  promises: z.array(OwedPromise).default([]),
 })
 export type TodayGuest = z.infer<typeof TodayGuest>
 
@@ -1113,6 +1118,8 @@ export const guestsApi = {
       costFils: z.int().min(0).max(10_000_000).optional(),
       /** The guest agreed to one message asking whether it was put right. */
       askOk: z.boolean().optional(),
+      /** Something promised for a next visit, written into the promise book. */
+      promise: z.string().trim().min(3).max(200).optional(),
     }),
     response: Ok,
   }),

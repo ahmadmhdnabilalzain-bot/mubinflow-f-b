@@ -1,4 +1,6 @@
 import type { OrderGuest } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import { jsonArrayFrom } from 'kysely/helpers/postgres'
 import type { Ctx } from '../../../platform/context.ts'
 import { readAllergies } from '../infrastructure/health.ts'
 import { resolveGuest } from './profiles.ts'
@@ -7,18 +9,30 @@ import { resolveGuest } from './profiles.ts'
 export async function guestForOrder(ctx: Ctx, guestId: string): Promise<OrderGuest | null> {
   const guest = await resolveGuest(ctx, guestId)
   if (!guest) return null
-  const habit = await ctx.tx
-    .selectFrom('guests.habit')
-    .select('visits')
-    .where('guestId', '=', guest.id)
-    .executeTakeFirst()
+  // Asked for with every order, so the visits and what is owed come in one statement.
+  const today = localDate(ctx.now)
+  const more = await ctx.tx
+    .selectNoFrom((eb) => [
+      eb.selectFrom('guests.habit').select('visits').where('guestId', '=', guest.id).as('visits'),
+      jsonArrayFrom(
+        eb
+          .selectFrom('guests.promise')
+          .select(['id', 'what', 'validUntil'])
+          .where('guestId', '=', guest.id)
+          .where('state', '=', 'open')
+          .where((w) => w.or([w('validUntil', 'is', null), w('validUntil', '>=', today)]))
+          .orderBy('madeAt'),
+      ).as('promises'),
+    ])
+    .executeTakeFirstOrThrow()
   return {
     id: guest.id,
     name: guest.name,
     regularNumber: String(guest.regularNumber),
     vip: guest.vip,
     tags: guest.tags,
-    visits: habit?.visits ?? 0,
+    visits: more.visits ?? 0,
+    promises: more.promises,
     allergies: (await readAllergies(ctx, [guest.id])).get(guest.id) ?? [],
     avoids: guest.avoids,
     note: guest.note,

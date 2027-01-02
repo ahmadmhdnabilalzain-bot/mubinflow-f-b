@@ -7,6 +7,7 @@ import { readAllergies } from '../infrastructure/health.ts'
 import { consentHistory, currentConsent } from './consent.ts'
 import { loyaltyFor } from './loyalty.ts'
 import { phonesOf, requireGuest } from './profiles.ts'
+import { owedTo } from './promises.ts'
 
 /** Profiles that are people: not erased, not merged away. */
 export function liveGuests(ctx: Ctx) {
@@ -136,8 +137,10 @@ export async function lookupGuests(ctx: Ctx, typed: string): Promise<GuestCard[]
       state.stamps.map(({ name, nameAr, have, need }) => ({ name, nameAr, have, need })),
     )
   }
+  const promises = await owedTo(ctx, ids)
   return rows.map((row) => ({
     id: row.id,
+    promises: promises.get(row.id) ?? [],
     stamps: stamps.get(row.id) ?? [],
     name: row.name,
     regularNumber: String(row.regularNumber),

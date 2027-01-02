@@ -1,4 +1,4 @@
-import { complaintsApi, guestsApi, privacyApi } from '@mubinflow/contracts'
+import { complaintsApi, guestsApi, privacyApi, promisesApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
@@ -47,6 +47,7 @@ import {
   setStatus,
   updateGuest,
 } from '../application/profiles.ts'
+import { keepPromise, listPromises, makePromise, withdrawPromise } from '../application/promises.ts'
 import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
 import {
@@ -176,6 +177,16 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement(guestsApi.feedback, (ctx, { query }) => listFeedback(ctx, query.show))
+  implement(promisesApi.list, (ctx, { query }) => listPromises(ctx, query))
+  implement(promisesApi.make, (ctx, { body }) => makePromise(ctx, body))
+  implement(promisesApi.keep, async (ctx, { params }) => {
+    await keepPromise(ctx, params.id)
+    return ok
+  })
+  implement(promisesApi.withdraw, async (ctx, { params, body }) => {
+    await withdrawPromise(ctx, params.id, body.reason)
+    return ok
+  })
   implement(complaintsApi.people, (ctx) => complaintPeople(ctx))
   implement(complaintsApi.figures, (ctx) => complaintFigures(ctx))
   implement(complaintsApi.settings, (ctx) => complaintSettings(ctx))

@@ -10,6 +10,7 @@ import { remember } from './forgotten.ts'
 import { recalculate } from './habits.ts'
 import { addEntry, balances, entriesOf, loyaltyHistory, POINTS } from './loyalty.ts'
 import { lockGuest, phonesOf, refreshSearch, requireGuest } from './profiles.ts'
+import { listPromises } from './promises.ts'
 import { getProfile, liveGuests, summaryColumns, toSummaries } from './queries.ts'
 import { listValue } from './value.ts'
 
@@ -39,6 +40,8 @@ export async function exportPerson(ctx: Ctx, id: string): Promise<Record<string,
     messages: strip(await where('guests.campaignMessage')),
     followUps: strip(await where('guests.slip')),
     rewardsUsed: strip(await where('guests.redemption')),
+    promises: await listPromises(ctx, { show: 'open', guestId: guest.id }),
+    promisesClosed: await listPromises(ctx, { show: 'closed', guestId: guest.id }),
   }
   await ctx.audit('guests.data_exported', { entity: 'guest', entityId: guest.id })
   return data
@@ -93,7 +96,8 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
       | 'guests.invoiceFact'
       | 'guests.campaignMessage'
       | 'guests.appSubscription'
-      | 'guests.callAttempt',
+      | 'guests.callAttempt'
+      | 'guests.promise',
   ) => ctx.tx.deleteFrom(table).where('guestId', 'in', ids).execute()
   for (const table of [
     'guests.phone',
@@ -104,6 +108,7 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     'guests.campaignMessage',
     'guests.appSubscription',
     'guests.callAttempt',
+    'guests.promise',
   ] as const) {
     await remove(table)
   }
@@ -327,6 +332,11 @@ export async function mergeGuests(ctx: Ctx, input: { fromId: string; intoId: str
     .execute()
   await ctx.tx
     .updateTable('guests.appSubscription')
+    .set({ guestId: into.id })
+    .where('guestId', '=', from.id)
+    .execute()
+  await ctx.tx
+    .updateTable('guests.promise')
     .set({ guestId: into.id })
     .where('guestId', '=', from.id)
     .execute()

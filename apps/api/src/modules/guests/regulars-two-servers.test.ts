@@ -1,4 +1,4 @@
-import { complaintsApi, guestsApi, identityApi } from '@mubinflow/contracts'
+import { complaintsApi, guestsApi, identityApi, promisesApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
 import { createTwoServers, linkOf, until } from '../../../test/two-servers.ts'
@@ -74,6 +74,24 @@ describe('a complaint with a server in the venue', () => {
         handledAt: null,
         complaint: { answer: 'no' },
       })
+    }
+  }, 60_000)
+})
+
+describe('the promise book with a server in the venue', () => {
+  it('shows and closes a promise while the line is down', async () => {
+    const guest = await add(cloud, 'Mona', '0501230102')
+    // The cloud passes a branch's work on to its own server, which has to know the guest first.
+    await servers.settled()
+    const { id } = await cloud.call(promisesApi.make, { body: { guestId: guest.id, what: 'Dessert on us' } })
+    await servers.settled()
+    await servers.unplug()
+    const [found] = await till.call(guestsApi.lookup, { query: { q: '0501230102' } })
+    expect(found?.promises.map((p) => p.what)).toEqual(['Dessert on us'])
+    await till.call(promisesApi.keep, { params: { id } })
+    await reconnect()
+    for (const who of [cloud, till]) {
+      expect(await who.call(promisesApi.list, { query: {} })).toEqual([])
     }
   }, 60_000)
 })

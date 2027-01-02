@@ -1967,6 +1967,27 @@ export interface GuestsProcessingActivity {
   rowNode: string | null
 }
 
+export interface GuestsPromise {
+  id: string
+  companyId: string
+  guestId: string
+  what: string
+  madeAt: string
+  madeBy: string
+  madeAtBranchId: string
+  validUntil: string | null
+  feedbackId: string | null
+  state: Generated<'open' | 'kept' | 'withdrawn'>
+  closedAt: string | null
+  closedBy: string | null
+  closedAtBranchId: string | null
+  closedReason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsRedemption {
   id: string
   companyId: string
@@ -8165,6 +8186,7 @@ export interface DB {
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.processingActivity': GuestsProcessingActivity
+  'guests.promise': GuestsPromise
   'guests.redemption': GuestsRedemption
   'guests.referral': GuestsReferral
   'guests.reviewAccount': GuestsReviewAccount
