@@ -15,9 +15,8 @@ import { conflict, forbidden, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { branchOfHost, guestBase, shopWays } from '../../ordering/index.ts'
+import { branchOfHost, shopWays } from '../../ordering/index.ts'
 import { bookingPagePath } from '../../reservations/index.ts'
-import { withHead } from '../domain/head.ts'
 import { slugFrom } from '../domain/slug.ts'
 
 const DAY = 24 * 60 * 60_000
@@ -72,38 +71,8 @@ export async function frontDoor(services: Services, host: string, path: string):
   return page ? `/v/${page.slug}` : null
 }
 
-/** The page with the venue's name in the address bar of whoever shares its link. */
-export async function previewPage(
-  services: Services,
-  slug: string,
-  template: string,
-): Promise<string | null> {
-  const found = await publishedPage(services, slug).catch(() => null)
-  if (!found) return null
-  const page = await runAs(services, { ...found, actor: GUEST }, pageView)
-  const picture = page.coverFileId ?? page.brand.logoFileId
-  // The venue's own web address once proved: that is the one search engines should keep.
-  const site = await runAs(services, { ...found, actor: GUEST }, guestBase)
-  return withHead(template, {
-    title: [page.name, page.branchName].join(' · '),
-    description: (
-      page.aboutEn ||
-      page.headlineEn ||
-      page.headlineAr ||
-      page.aboutAr ||
-      page.address ||
-      page.name
-    ).slice(0, 200),
-    url: `${site}/v/${slug}`,
-    imageUrl: picture ? `${site}/api/files/${picture}?w=1280` : null,
-  })
-}
-
-export function showPage(ctx: PublicCtx, slug: string): Promise<PublicPage> {
-  return atPage(ctx, slug, pageView)
-}
-
-async function pageView(c: Ctx): Promise<PublicPage> {
+/** What the page of the context's branch shows. */
+export async function pageView(c: Ctx): Promise<PublicPage> {
   const row = await pageOf(c)
   const content = PageContent.parse(row?.content ?? {})
   const branch = await getBranch(c)
@@ -130,6 +99,8 @@ async function pageView(c: Ctx): Promise<PublicPage> {
     phone: content.call ? branch.phone : null,
   }
 }
+
+export const showPage = (ctx: PublicCtx, slug: string): Promise<PublicPage> => atPage(ctx, slug, pageView)
 
 export function countVisit(
   ctx: PublicCtx,

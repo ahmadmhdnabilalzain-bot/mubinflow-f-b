@@ -14,13 +14,12 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - A shared link shows the venue's name, words and picture: the server writes them into the page's head (`domain/head.ts`).
 - On the venue's own web address (Settings, Guest ordering), `/` opens the public page once one is published.
 
-## Open
+## Search engines
 
-- E3: prefill on the booking page and the shop before a code, and a check against each recipe.
-- Account: birthday, preferences, addresses, passes and gift cards, e-mail sign-in.
-- Search data (pay-online), opening hours, pictures beyond the cover, order of the parts.
-- Gift cards, tickets, waiting list and event requests on the page.
-- `booked` is not counted yet: the booking page has to report it.
+- One address per page and language: `/v/<name>` (English) and `/v/<name>?lang=ar`. The app follows `?lang=`.
+- `venueStructuredData` writes the venue out as a schema.org `Restaurant` from what the page shows: menu with prices (the online shop's, so no alcohol or shisha, and only where orders are offered), sittings, closed and special dates (only where tables can be booked), booking and order links, address, and the phone if the page shows it.
+- `/sitemap.xml` lists every published page in both languages; `/robots.txt` points to it. Both are served by the module (`siteRoutes`).
+- The menu is the one of the moment the page is read: a breakfast menu is not listed in the evening.
 
 ## The guest's account (module `guestaccount`)
 
@@ -31,3 +30,11 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - A guest downloads their data and deletes it; deletion is the same erasure staff use (bookings lose the person, invoices stay), refused while a booking is coming or money is left.
 - Taking a number off the guest's profile ends every sign-in proved with it.
 - A booking made with a typed, unproved number already joins that number's profile (reservations does this), so whoever later proves the number sees it.
+
+## Open
+
+- E3: prefill on the booking page and the shop before a code, and a check against each recipe.
+- Account: birthday, preferences, addresses, passes and gift cards, e-mail sign-in.
+- Gift cards, tickets, waiting list and event requests on the page; opening hours on it, pictures beyond the cover, order of the parts.
+- `booked` is not counted yet: the booking page has to report it.
+- The sitemap and the structured data use the system's address, the canonical link the venue's own once proved.

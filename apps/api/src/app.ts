@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
@@ -10,7 +10,7 @@ import type { Endpoint } from '@mubinflow/contracts'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { ownAddressPage } from './modules/ordering/index.ts'
-import { frontDoor, previewPage } from './modules/publicpage/index.ts'
+import { frontDoor } from './modules/publicpage/index.ts'
 import { modules } from './modules.ts'
 import { compressJson } from './platform/compress.ts'
 import type { Config } from './platform/config.ts'
@@ -184,6 +184,8 @@ export async function buildApp(
     { prefix: '/api' },
   )
 
+  for (const module of modules) module.siteRoutes?.(http, services)
+
   // A restaurant's own web address opens its shop and booking page.
   http.addHook('onRequest', async (request, reply) => {
     if (request.method !== 'GET') return
@@ -206,17 +208,11 @@ export async function buildApp(
     })
     // Guests get their own small app (apps/web/guest.html), everybody else the main one.
     const guestPages = /^\/(t|order|receipt|bill|pay)\/|^\/kiosk(\?|$)/
-    // A venue's public page names the venue in its head, for link previews and search.
-    const venuePage = /^\/v\/([a-z0-9-]{3,40})(\?|$)/
-    const template = readFileSync(path.join(config.webDir, 'index.html'), 'utf8')
-    http.setNotFoundHandler(async (request, reply) => {
-      if (request.method !== 'GET') return reply.code(404).send()
-      const slug = venuePage.exec(request.url)?.[1]
-      const preview = slug ? await previewPage(services, slug, template) : null
-      if (preview)
-        return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(preview)
-      return reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')
-    })
+    http.setNotFoundHandler((request, reply) =>
+      request.method === 'GET'
+        ? reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')
+        : reply.code(404).send(),
+    )
   }
 
   // An extra process answers requests and delivers events. Scheduled and recurring work stays in the first one.
