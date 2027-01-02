@@ -4757,6 +4757,17 @@ export interface SegmentsBeachPage {
   rowNode: string | null
 }
 
+export interface SegmentsBranchGroup {
+  id: string
+  companyId: string
+  name: string
+  branchIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsBuffetSitting {
   id: string
   companyId: string
@@ -4920,6 +4931,22 @@ export interface SegmentsFranchise {
   rowNode: string | null
 }
 
+export interface SegmentsFranchiseAudit {
+  id: string
+  companyId: string
+  forBranchId: string
+  visitedOn: string
+  byName: string
+  answers: Json
+  scoreBp: number
+  note: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsFranchiseSale {
   id: string
   companyId: string
@@ -5050,6 +5077,21 @@ export interface SegmentsQuoteSend {
   messageId: string | null
   at: string
   sentBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsRollout {
+  id: string
+  companyId: string
+  name: string
+  branchIds: string[]
+  prices: Json
+  startsOn: string
+  status: Generated<'planned' | 'applied' | 'ended' | 'cancelled'>
+  appliedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6087,6 +6129,7 @@ export interface DB {
   'reservations.rules': ReservationsRules
   'segments.bag': SegmentsBag
   'segments.beachPage': SegmentsBeachPage
+  'segments.branchGroup': SegmentsBranchGroup
   'segments.buffetSitting': SegmentsBuffetSitting
   'segments.cakeOrder': SegmentsCakeOrder
   'segments.calibration': SegmentsCalibration
@@ -6095,6 +6138,7 @@ export interface DB {
   'segments.eventInvoice': SegmentsEventInvoice
   'segments.eventItem': SegmentsEventItem
   'segments.franchise': SegmentsFranchise
+  'segments.franchiseAudit': SegmentsFranchiseAudit
   'segments.franchiseSale': SegmentsFranchiseSale
   'segments.internalOrder': SegmentsInternalOrder
   'segments.mealAccount': SegmentsMealAccount
@@ -6103,6 +6147,7 @@ export interface DB {
   'segments.popup': SegmentsPopup
   'segments.quote': SegmentsQuote
   'segments.quoteSend': SegmentsQuoteSend
+  'segments.rollout': SegmentsRollout
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking

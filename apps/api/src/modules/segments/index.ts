@@ -7,6 +7,7 @@ import { onEventCredit, onEventInvoiceReplaced, onEventRefund } from './applicat
 import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
 import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
+import { applyDueRollouts } from './application/many.ts'
 import { sendQueuedQuotes } from './application/quote-send.ts'
 import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
@@ -44,6 +45,8 @@ export const segmentsModule: AppModule = {
   schedules: [
     { name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings },
     // Only the server that holds the company's email account sends.
+    // Prices are the whole company's: changed where the company's work is done.
+    { name: 'segments.rollouts', every: { minutes: 15 }, each: 'company', run: applyDueRollouts },
     { name: 'segments.send_quotes', every: { minutes: 1 }, each: 'company', run: sendQueuedQuotes },
   ],
 }

@@ -8,6 +8,7 @@ import {
   cateringPublicApi,
   groupsApi,
   hotelApi,
+  manyBranchesApi,
   packingApi,
   popupApi,
 } from '@mubinflow/contracts'
@@ -23,6 +24,7 @@ import * as catering from '../application/catering.ts'
 import * as costs from '../application/catering-costs.ts'
 import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
+import * as many from '../application/many.ts'
 import * as packing from '../application/packing.ts'
 import * as popup from '../application/popup.ts'
 import * as sending from '../application/quote-send.ts'
@@ -134,4 +136,37 @@ export function segmentsRoutes(register: Implement): void {
   implement.public(cateringPublicApi.accept, (ctx, { params, body }) =>
     sending.clientAccept(ctx, params.branchId, params.token, body),
   )
+  implement(manyBranchesApi.branchGroups, (ctx) => many.listGroups(ctx))
+  implement(manyBranchesApi.saveBranchGroup, async (ctx, { params, body }) => {
+    await many.saveGroup(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.removeBranchGroup, async (ctx, { params }) => {
+    await many.removeGroup(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.setAreaManager, async (ctx, { params, body }) => {
+    await many.setAreaManager(ctx, params.id, body.userId)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.rollouts, (ctx) => many.listRollouts(ctx))
+  implement(manyBranchesApi.planRollout, async (ctx, { params, body }) => {
+    await many.planRollout(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.endRollout, async (ctx, { params }) => {
+    await many.endRollout(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.auditQuestions, (ctx) => many.auditQuestions(ctx))
+  implement(manyBranchesApi.saveAuditQuestions, async (ctx, { body }) => {
+    await many.saveAuditQuestions(ctx, body.questions)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.audits, (ctx) => many.listAudits(ctx))
+  implement(manyBranchesApi.addAudit, async (ctx, { params, body }) => {
+    await many.addAudit(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(manyBranchesApi.stock, (ctx, { query }) => many.stockAcross(ctx, query))
 }
