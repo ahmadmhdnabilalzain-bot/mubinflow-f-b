@@ -83,6 +83,7 @@
   "print.button_other": "طباعة {count} بطاقة",
   "print.empty": "لا توجد طاولات بعد",
   "print.preview": "معاينة الأوراق",
+  "card.no_internet": "لا إنترنت؟ اتصل بشبكتنا وامسح هنا",
   "card.room": "غرفة {name}",
   "card.sunbed": "سرير الشاطئ {name}",
   "card.vip": "طاولة كبار الشخصيات {name}",

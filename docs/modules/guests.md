@@ -16,6 +16,8 @@
 - Cashback is a second balance, in fils, spent on a bill like a reward. Answering a poor rating can put store credit on the guest's account.
 - Campaign email is sent by this module through the company's mail account (`application/email-campaigns.ts`); WhatsApp and SMS by the inbox.
 
+- A coffee or meal plan is sold a month at a time, each month a prepaid pass (`application/subscriptions.ts`), so money, books and VAT on each use are a pass's. Pausing holds the pass and keeps its days; the guest does it from `/meal-plan/<token>`.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.
@@ -29,7 +31,7 @@
 ## Open
 
 - The guest is attached to an order, not to one seat. Their card code is read by a barcode reader, not by a camera.
-- No subscriptions: renewing one by itself needs a payment company that can charge a saved card.
+- A subscription renews when staff take the money: charging by itself needs a payment company that keeps the card. The guest cannot pay the next month online.
 - A card sale prints no receipt. VAT on what expires unused is not charged; ask a tax agent.
 - Saved segments and campaigns cannot be edited or deleted. A favourite item cannot be chosen as a condition on screen.
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.

@@ -715,6 +715,15 @@ export const BankDeposit = z.object({
 })
 export type BankDeposit = z.infer<typeof BankDeposit>
 
+export const SubscribeInput = z.object({
+  /** Made by the till, once for each sale. */
+  paymentId: Id,
+  planId: Id,
+  guestId: Id,
+  method: z.enum(['cash', 'card', 'bank_transfer']),
+})
+export const RenewInput = z.object({ paymentId: Id, method: z.enum(['cash', 'card', 'bank_transfer']) })
+
 export const paymentsApi = {
   gateway: endpoint({
     method: 'GET',
@@ -933,6 +942,29 @@ export const paymentsApi = {
     scope: 'branch',
     body: z.object({ online: z.boolean() }),
     response: GiftPageSettings,
+  }),
+  subscribe: endpoint({
+    method: 'POST',
+    path: '/payments/subscriptions',
+    summary: 'Sell the first month of a coffee or meal plan',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    body: SubscribeInput,
+    response: z.object({ subscriptionId: Id, code: z.string() }),
+  }),
+  renewSubscription: endpoint({
+    method: 'POST',
+    path: '/payments/subscriptions/:id/renew',
+    summary: 'Take the money for the next month',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    params: IdParams,
+    body: RenewInput,
+    response: z.object({ code: z.string() }),
   }),
   sellValue: endpoint({
     method: 'POST',

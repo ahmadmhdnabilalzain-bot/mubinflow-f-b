@@ -44,6 +44,7 @@ import {
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
+import { renewSubscription, subscribe } from '../application/subscriptions.ts'
 import { addCardTip, cardTips } from '../application/tips.ts'
 import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
@@ -149,6 +150,8 @@ export function paymentsRoutes(register: Implement): void {
   })
 
   implement(api.sellValue, (ctx, { body }) => sellValue(ctx, body))
+  implement(api.subscribe, (ctx, { body }) => subscribe(ctx, body))
+  implement(api.renewSubscription, (ctx, { params, body }) => renewSubscription(ctx, params.id, body))
   implement(api.valueSales, (ctx) => valueSales(ctx))
   implement(api.refundValue, async (ctx, { params, body }) => {
     await refundValue(ctx, params.id, body)

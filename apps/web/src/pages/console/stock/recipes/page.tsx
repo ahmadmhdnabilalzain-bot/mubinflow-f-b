@@ -243,6 +243,7 @@ function Costing({ settings, onClose }: { settings: CostingSettings; onClose: ()
   const [target, setTarget] = useState(String(settings.targetCostBp / 100))
   const [rise, setRise] = useState(String(settings.alertRiseBp / 100))
   const [billRise, setBillRise] = useState(String(settings.billRiseBp / 100))
+  const [belowZero, setBelowZero] = useState(settings.belowZero)
   const method: CostingMethodInput =
     kind === 'average_of_last' ? { kind, bills: 3, weighting: 'weighted' } : { kind }
   const preview = useAction(stockApi.previewCosting)
@@ -273,6 +274,7 @@ function Costing({ settings, onClose }: { settings: CostingSettings; onClose: ()
                   targetCostBp: bp(target, 3_000),
                   alertRiseBp: bp(rise, 500),
                   billRiseBp: bp(billRise, 1_000),
+                  belowZero,
                 },
               })
             }
@@ -352,6 +354,15 @@ function Costing({ settings, onClose }: { settings: CostingSettings; onClose: ()
             onChange={(e) => setBillRise(e.target.value)}
           />
         </div>
+        <SelectField
+          label={t('costing.below_zero')}
+          value={belowZero}
+          onChange={(e) => setBelowZero(e.target.value as 'allow' | 'refuse')}
+          options={(['allow', 'refuse'] as const).map((v) => ({
+            value: v,
+            label: t(`costing.below_zero.${v}`),
+          }))}
+        />
       </div>
     </Dialog>
   )
