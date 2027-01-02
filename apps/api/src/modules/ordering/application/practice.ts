@@ -1,8 +1,8 @@
-import type { EventName, EventPayload, PracticeStatus } from '@mubinflow/contracts'
+import type { Channel, EventName, EventPayload, PracticeStatus } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { listNames } from '../../identity/index.ts'
-import type { OrderRow } from './state.ts'
+import { getBranch, getCompany, getDevice } from '../../identity/index.ts'
+import { loadStates, type OrderRow, sumTotals } from './state.ts'
 
 /**
  * Practise mode. This file and the few places that call it are the whole of it: the order carries the mark, its
@@ -10,20 +10,43 @@ import type { OrderRow } from './state.ts'
  * system learns of sales from those, so none of it needs to know that practise mode exists.
  */
 
-/** A training shift ends by itself, long enough for a working day. */
-const LASTS_HOURS = 12
+/** A training shift ends by itself: a working day while a venue is being set up, a short lesson once it sells. */
+const HOURS = { setup: 12, live: 2 }
+
+/** Orders that arrive from outside are somebody's real food and money, whoever is looking at the screen. */
+const NEVER_PRACTICE: readonly Channel[] = ['table_qr', 'web', 'kiosk', 'aggregator']
 
 const running = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('ordering.training')
-    .select(['userId', 'userName', 'startedAt', 'endsAt'])
+    .select(['id', 'userId', 'userName', 'startedAt', 'endsAt', 'screenId'])
     .where('branchId', '=', ctx.branch)
     .where('endedAt', 'is', null)
     .where('endsAt', '>', ctx.now.toISOString())
 
+/** The paired device, or else this one sign-in of a browser. */
+const screenOf = (ctx: Ctx) => ctx.actor.deviceId ?? ctx.actor.sessionId
+
+/** The training shift of the person on this screen, if one is running. */
+export async function myTraining(ctx: Ctx): Promise<{ id: string; endsAt: string } | null> {
+  const screen = screenOf(ctx)
+  // Work on the whole company, such as the menu, is not done in a branch and is never practice.
+  if (ctx.actor.kind !== 'user' || !ctx.actor.id || !screen || !ctx.branchId) return null
+  const row = await running(ctx)
+    .where('userId', '=', ctx.actor.id)
+    .where('screenId', '=', screen)
+    .executeTakeFirst()
+  return row ?? null
+}
+
 export async function isPractising(ctx: Ctx): Promise<boolean> {
-  if (ctx.actor.kind !== 'user') return false
-  return (await running(ctx).where('userId', '=', ctx.actor.id).executeTakeFirst()) !== undefined
+  return (await myTraining(ctx)) !== null
+}
+
+/** The training shift a new order of this kind belongs to. Null: it is a real order. */
+export async function trainingFor(ctx: Ctx, channel: Channel): Promise<string | null> {
+  if (NEVER_PRACTICE.includes(channel)) return null
+  return (await myTraining(ctx))?.id ?? null
 }
 
 /** Whether anybody in this branch has ever practised. For the setup guide. */
@@ -59,36 +82,128 @@ export async function assertSameMode(ctx: Ctx, order: Pick<OrderRow, 'practice'>
 
 export async function practiceStatus(ctx: Ctx): Promise<PracticeStatus> {
   const people = await running(ctx).orderBy('startedAt').execute()
-  const mine = people.find((p) => p.userId === ctx.actor.id)
-  return { on: mine !== undefined, endsAt: mine?.endsAt ?? null, people }
+  const mine = await myTraining(ctx)
+  return {
+    on: mine !== null,
+    endsAt: mine?.endsAt ?? null,
+    people: people.map(({ userId, userName, startedAt, endsAt }) => ({
+      userId,
+      userName,
+      startedAt,
+      endsAt,
+    })),
+  }
 }
 
-export async function startPractice(ctx: Ctx, forUser?: string): Promise<PracticeStatus> {
-  const userId = forUser ?? ctx.actor.id ?? ''
-  await ctx.lock(`ordering.training:${ctx.branch}`)
-  const person = (await listNames(ctx)).find((p) => p.id === userId && p.active)
-  if (!person) throw notFound('Person')
-  await ctx.tx
+/** Whether the venue sells already: it said so, or it has issued an invoice here. */
+async function selling(ctx: Ctx): Promise<boolean> {
+  if ((await getCompany(ctx)).setupCompletedAt) return true
+  const sold = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .where('invoiceId', 'is not', null)
+    .limit(1)
+    .executeTakeFirst()
+  return sold !== undefined
+}
+
+/** How many practice orders the shift made and what they came to. */
+async function madeIn(ctx: Ctx, trainingId: string): Promise<{ orders: number; totalFils: number }> {
+  const orders = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .selectAll()
+    .where('trainingId', '=', trainingId)
+    .execute()
+  const states = await loadStates(ctx, orders)
+  const made = states.filter((s) => s.lines.some((l) => l.state !== 'removed'))
+  return {
+    orders: made.length,
+    totalFils: made.reduce((sum, s) => sum + sumTotals(s.checks).totalFils, 0),
+  }
+}
+
+/** Ends the shifts that match, and says what was made in each. */
+async function finish(ctx: Ctx, which: { userId: string } | { expired: true }): Promise<number> {
+  let query = ctx.tx
     .updateTable('ordering.training')
     .set({ endedAt: ctx.now.toISOString() })
     .where('branchId', '=', ctx.branch)
-    .where('userId', '=', userId)
     .where('endedAt', 'is', null)
-    .execute()
+  query =
+    'userId' in which
+      ? query.where('userId', '=', which.userId)
+      : query.where('endsAt', '<=', ctx.now.toISOString())
+  const ended = await query.returning(['id', 'userName', 'live']).execute()
+  for (const shift of ended) {
+    const made = await madeIn(ctx, shift.id)
+    await ctx.audit('ordering.practice_stopped', { details: { name: shift.userName, ...made } })
+    if (!shift.live) continue
+    await ctx.notify({
+      kind: 'ordering.practice_ended',
+      severity: made.orders > 0 ? 'warning' : 'info',
+      permission: 'identity.manage_company',
+      params: {
+        name: shift.userName,
+        branch: (await getBranch(ctx, ctx.branch)).name,
+        orders: made.orders,
+        total: (made.totalFils / 100).toFixed(2),
+      },
+      link: '/settings/activity',
+      dedupeKey: `practice_ended:${shift.id}`,
+    })
+  }
+  return ended.length
+}
+
+/**
+ * Starts practising on the screen in hand, and on no other: the person who takes over a shared till signs in as
+ * themselves and sells for real.
+ */
+export async function startPractice(ctx: Ctx): Promise<PracticeStatus> {
+  const userId = ctx.actor.id
+  const screenId = screenOf(ctx)
+  if (ctx.actor.kind !== 'user' || !userId || !screenId) throw notFound('Person')
+  await ctx.lock(`ordering.training:${ctx.branch}`)
+  await finish(ctx, { userId })
+  const live = await selling(ctx)
+  const id = ctx.newId()
+  const endsAt = new Date(ctx.now.getTime() + HOURS[live ? 'live' : 'setup'] * 3_600_000).toISOString()
+  const screenName = ctx.actor.deviceId ? (await getDevice(ctx, ctx.actor.deviceId))?.name : null
   await ctx.tx
     .insertInto('ordering.training')
     .values({
-      id: ctx.newId(),
+      id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
       userId,
-      userName: person.name,
+      userName: ctx.actor.name,
       startedBy: ctx.actor.name,
       startedAt: ctx.now.toISOString(),
-      endsAt: new Date(ctx.now.getTime() + LASTS_HOURS * 3_600_000).toISOString(),
+      endsAt,
+      screenId,
+      screenName,
+      live,
     })
     .execute()
-  await ctx.audit('ordering.practice_started', { details: { name: person.name } })
+  await ctx.audit('ordering.practice_started', {
+    details: { name: ctx.actor.name, screen: screenName, endsAt },
+  })
+  if (live) {
+    const branch = await getBranch(ctx, ctx.branch)
+    await ctx.notify({
+      kind: 'ordering.practice_started',
+      severity: 'warning',
+      permission: 'identity.manage_company',
+      params: {
+        name: ctx.actor.name,
+        where: screenName ? `${branch.name}, ${screenName}` : branch.name,
+        until: endsAt,
+      },
+      link: '/settings/activity',
+      dedupeKey: `practice_started:${id}`,
+    })
+  }
   await ctx.live('ordering')
   return practiceStatus(ctx)
 }
@@ -96,16 +211,7 @@ export async function startPractice(ctx: Ctx, forUser?: string): Promise<Practic
 export async function stopPractice(ctx: Ctx, forUser?: string): Promise<PracticeStatus> {
   const userId = forUser ?? ctx.actor.id ?? ''
   await ctx.lock(`ordering.training:${ctx.branch}`)
-  const ended = await ctx.tx
-    .updateTable('ordering.training')
-    .set({ endedAt: ctx.now.toISOString() })
-    .where('branchId', '=', ctx.branch)
-    .where('userId', '=', userId)
-    .where('endedAt', 'is', null)
-    .returning('userName')
-    .executeTakeFirst()
-  if (ended) {
-    await ctx.audit('ordering.practice_stopped', { details: { name: ended.userName } })
+  if (await finish(ctx, { userId })) {
     await clearPracticeOrders(ctx)
     await ctx.live('ordering')
   }
@@ -135,8 +241,13 @@ export async function discardPractice(ctx: Ctx, orderIds: readonly string[]): Pr
   for (const id of ids) await ctx.live('ordering', { id })
 }
 
-/** Once nobody in the branch is practising, whatever was left open is put away. */
-export async function clearPracticeOrders(ctx: Ctx): Promise<void> {
+/** Shifts that ran out are closed and reported. Once nobody is practising, what was left open is put away. */
+export async function endExpiredPractice(ctx: Ctx): Promise<void> {
+  await finish(ctx, { expired: true })
+  await clearPracticeOrders(ctx)
+}
+
+async function clearPracticeOrders(ctx: Ctx): Promise<void> {
   if (await running(ctx).executeTakeFirst()) return
   const open = await ctx.tx
     .selectFrom('ordering.guestOrder')

@@ -358,6 +358,5 @@
   "settings.add_item": "Add such a dish to the menu",
   "events.status": "Status",
   "events.tab_nights": "Nights",
-  "errors.credit_for_drinks": "Entry credit is for drinks",
-  "errors.practice_no_nightlife": "Not in practise mode. End practising first."
+  "errors.credit_for_drinks": "Entry credit is for drinks"
 }

@@ -2748,6 +2748,7 @@ export interface OrderingGuestOrder {
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
+  trainingId: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -2947,6 +2948,9 @@ export interface OrderingTraining {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  screenId: string | null
+  screenName: string | null
+  live: Generated<boolean>
 }
 
 export interface OrderingVisitRating {

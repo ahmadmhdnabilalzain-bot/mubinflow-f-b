@@ -358,6 +358,5 @@
   "settings.add_item": "أضف هذا الصنف إلى القائمة",
   "events.status": "الحالة",
   "events.tab_nights": "الليالي",
-  "errors.credit_for_drinks": "رصيد الدخول للمشروبات فقط",
-  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا."
+  "errors.credit_for_drinks": "رصيد الدخول للمشروبات فقط"
 }

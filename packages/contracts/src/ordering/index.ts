@@ -447,12 +447,12 @@ export const orderingApi = {
   startPractice: endpoint({
     method: 'POST',
     path: '/ordering/practice',
-    summary: 'Start a training shift, for yourself or somebody else',
+    summary: 'Start a training shift on this screen',
     access: 'ordering.practice',
     // A waiter starts on the shared till and a manager puts in their PIN.
     approval: true,
     scope: 'branch',
-    body: z.object({ userId: Id.optional() }),
+    body: z.object({}),
     response: PracticeStatus,
   }),
   stopPractice: endpoint({
