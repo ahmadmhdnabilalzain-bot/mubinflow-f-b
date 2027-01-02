@@ -476,5 +476,7 @@
   "home.missing": "Not in: {name}, due {from}.",
   "home.attendance_link": "Open attendance",
   "home.actions": "Suggested changes: {count}, worth about {amount}",
-  "home.ask": "Ask about your business"
+  "home.ask": "Ask about your business",
+  "report.brands": "By brand",
+  "about.brands": "Sales of each brand."
 }

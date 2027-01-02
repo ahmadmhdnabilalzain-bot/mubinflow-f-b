@@ -908,5 +908,7 @@
   "method.owner": "Owner’s account",
   "audit.code_added": "typed a discount code",
   "takeOver.not_here": "Do this on a till or tablet that is connected to this branch.",
-  "takeOver.pin": "PIN of somebody who may take money"
+  "takeOver.pin": "PIN of somebody who may take money",
+  "guests.brand_pages": "A page for each brand",
+  "guests.brand_code": "Code of {brand}"
 }
