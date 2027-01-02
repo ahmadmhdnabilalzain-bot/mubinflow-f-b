@@ -6421,6 +6421,7 @@ export interface ReservationsReservation {
   aheadFils: Generated<number>
   aheadRule: NullableJson
   aheadRefund: 'due' | 'done' | null
+  beforeRaise: NullableJson
   occasionDone: Generated<string[]>
 }
 
