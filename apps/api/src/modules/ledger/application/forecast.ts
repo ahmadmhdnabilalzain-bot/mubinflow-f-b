@@ -19,9 +19,11 @@ export const ledgerSettings = (ctx: Ctx) => ctx.setting('ledger.settings', Ledge
 
 export async function saveLedgerSettings(ctx: Ctx, input: LedgerSettings): Promise<LedgerSettings> {
   within(ctx, 'ledger.manage', null)
-  await ctx.saveSetting('ledger.settings', input, null)
-  await ctx.audit('ledger.settings_changed', { details: { ...input } })
-  return input
+  // The year end is set on its own page: saving the cash settings leaves it as it was.
+  const next = { ...input, yearEndMonth: input.yearEndMonth ?? (await ledgerSettings(ctx)).yearEndMonth }
+  await ctx.saveSetting('ledger.settings', next, null)
+  await ctx.audit('ledger.settings_changed', { details: { ...next } })
+  return next
 }
 
 /** The VAT period, chosen where the return is made: a company files it whether or not it keeps its books here. */

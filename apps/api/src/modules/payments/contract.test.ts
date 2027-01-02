@@ -7,6 +7,7 @@ import {
   GatewayUnreachable,
   type NewGatewayPayment,
   type PaymentGateway,
+  sameReference,
 } from './infrastructure/gateway.ts'
 import { companies } from './infrastructure/registry.ts'
 import type { Standin, StandinWorld } from './standins/kit.ts'
@@ -84,6 +85,10 @@ describe.each(real)('$id', (company) => {
       if (field.need === 'pay') expect(standin.values[field.key], field.key).toBeTruthy()
     }
     expect(company.fields.some((field) => field.secret && field.need === 'pay')).toBe(true)
+    for (const field of company.fields) {
+      const value = standin.values[field.key]
+      if (field.shape && value) expect(value, field.key).toMatch(new RegExp(`^(?:${field.shape})$`))
+    }
     for (const address of [company.addresses.test, company.addresses.live]) {
       expect(new URL(address).protocol).toBe('https:')
     }
@@ -100,6 +105,7 @@ describe.each(real)('$id', (company) => {
     expect(now.state).toBe('paid')
     expect(now.amountFils).toBe(12_345)
     expect(now.currency ?? 'AED').toBe('AED')
+    expect(sameReference(now.reference, ID), `reference ${now.reference}`).toBe(true)
   })
 
   it('says failed when the card was declined', async () => {

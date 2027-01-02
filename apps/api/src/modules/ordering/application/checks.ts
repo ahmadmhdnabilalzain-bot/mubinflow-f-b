@@ -19,6 +19,7 @@ import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } fr
 import { tellFloor } from './guest-news.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
+import { assertMaySettle } from './money-rules.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -58,10 +59,25 @@ async function storeItems(ctx: Ctx, checkId: string, shares: readonly Share[]): 
  * Divides what nobody has started paying into checks. An earlier split that was not paid is undone first, so
  * splitting again always starts from the whole open bill.
  */
+type SplitGuard = (ctx: Ctx, checkIds: string[]) => Promise<void>
+const splitGuards = new Map<string, SplitGuard>()
+
+/** Lets the module that takes money refuse to rearrange bills while money is on its way to one of them. */
+export function guardSplit(name: string, guard: SplitGuard): void {
+  splitGuards.set(name, guard)
+}
+
 export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   assertNotAwaitingPayment(order)
-  await resetSplit(ctx, await loadState(ctx, order))
+  const before = await loadState(ctx, order)
+  for (const guard of splitGuards.values()) {
+    await guard(
+      ctx,
+      before.checks.filter((check) => check.row.status === 'open').map((check) => check.row.id),
+    )
+  }
+  await resetSplit(ctx, before)
   if (input.by === 'none') return touched(ctx, orderId)
   await ensureRestCheck(ctx, orderId)
   const state = await loadState(ctx, order)
@@ -580,6 +596,7 @@ export async function closeFree(ctx: Ctx, checkId: string): Promise<string> {
   openCheck(check)
   if (check.shares.length === 0) throw conflict('empty_check', 'There is nothing on this check yet')
   if (check.totals.totalFils !== 0) throw conflict('not_free', 'There is something to pay on this check')
+  await assertMaySettle(ctx, order.id)
   await closeCheck(ctx, order, state, check, { roundingFils: 0 })
   await touched(ctx, order.id)
   return order.id

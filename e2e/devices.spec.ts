@@ -392,7 +392,14 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   await expect(old).toContainText('Comes with: Counter printer')
   await expectGoodPage(spare)
   await old.getByRole('button', { name: 'Take over' }).click()
-  await spare.getByRole('dialog').getByRole('button', { name: 'Take over' }).click()
+  // The question names what is signed out, and asks for the PIN of somebody who takes money.
+  const question = spare.getByRole('dialog', { name: 'Sign out Front till and take over?' })
+  await expectGoodPage(spare)
+  await spare.keyboard.type('1111')
+  await spare.keyboard.press('Enter')
+  await expect(question.getByText('Type the PIN of somebody who may take money.')).toBeVisible()
+  await spare.keyboard.type('2468')
+  await spare.keyboard.press('Enter')
   await expect(spare.getByRole('status').filter({ hasText: 'taken over from Front till' })).toContainText(
     'Now on this till: Counter printer',
   )

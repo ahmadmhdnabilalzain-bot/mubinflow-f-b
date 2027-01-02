@@ -510,5 +510,20 @@
   "costing.below_zero.allow": "Allow, and flag it to be counted",
   "costing.below_zero.refuse": "Refuse until it is counted",
   "errors.below_zero": "There is not that much in stock: {names}. Count it first.",
-  "errors.bottle_weights": "Give both weights, the full one above the empty one."
+  "errors.bottle_weights": "Give both weights, the full one above the empty one.",
+  "count.tonight": "Only what matters tonight",
+  "count.say": "Say how much {name} there is",
+  "today.title": "Cook this today",
+  "today.intro": "What spoils within two days, and the dishes that use it. Offer one at a special price for today.",
+  "today.empty": "Nothing spoils in the next two days",
+  "today.empty_body": "Write the expiry date when you receive goods, and what is running out of time shows here.",
+  "today.spoils": "{qty} until {date}, worth {value}",
+  "today.special": "Today at {price} instead of {usual}, earning {margin} a plate",
+  "today.as_usual": "Put it forward at {price}: it earns too little to discount. {margin} a plate",
+  "today.publish": "Offer it today",
+  "today.published": "On the menu at this price until tonight.",
+  "today.no_dishes": "No dish uses it. Record it as waste or staff food if it is not used.",
+  "today.rule": "Today: {item}",
+  "today.portions_one": "Enough for {count} portion",
+  "today.portions_other": "Enough for {count} portions"
 }

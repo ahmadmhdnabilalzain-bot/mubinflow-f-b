@@ -1,4 +1,7 @@
 {
+  "errors.reason_needed": "Say why it is let go",
+  "errors.minimum_short": "This table is below its minimum spend. Charge what is missing, or ask a manager to let it go",
+  "errors.comp_limit": "This is more than may be given away tonight",
   "money": "AED {amount}",
   "qty": "{value} {unit}",
   "unit.mg": "mg",

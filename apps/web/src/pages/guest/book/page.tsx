@@ -6,6 +6,7 @@ import {
   reservationsApi,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
+import { MessageCircle } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
@@ -88,7 +89,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [party, setParty] = useState(Math.max(venue.minParty, Math.min(2, venue.maxParty)))
   const [date, setDate] = useState(venue.firstDate)
   const [time, setTime] = useState('')
-  const [form, setForm] = useState({ name: '', phone: '', email: '' })
+  const [form, setForm] = useState({ name: '', phone: '' })
   const [consent, setConsent] = useState(false)
   const [oldEnough, setOldEnough] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
@@ -123,7 +124,6 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       partySize: party,
       name: form.name,
       phone: form.phone,
-      ...(form.email.trim() ? { email: form.email.trim() } : {}),
       language: lang,
       allergies,
       marketingConsent: consent,
@@ -134,15 +134,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
     })
     const wrong = body.success ? null : body.error.issues[0]?.path[0]
     const unready = !body.success
-      ? t(
-          wrong === 'time'
-            ? 'check.time'
-            : wrong === 'phone'
-              ? 'check.phone'
-              : wrong === 'email'
-                ? 'check.email'
-                : 'check.name',
-        )
+      ? t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name')
       : age && !oldEnough
         ? t('errors.age_needed', { age })
         : undefined
@@ -220,14 +212,6 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         value={form.phone}
         onChange={(e) => setForm({ ...form, phone: e.target.value })}
       />
-      <TextField
-        label={t('guest.email')}
-        type="email"
-        dir="ltr"
-        autoComplete="email"
-        value={form.email}
-        onChange={(e) => setForm({ ...form, email: e.target.value })}
-      />
       <div className="grid gap-2">
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
@@ -257,6 +241,17 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       <Button type="submit" size="lg" busy={book.isPending}>
         {held.table ? t('guest.book_table', { name: held.table.name }) : t('guest.book')}
       </Button>
+      {venue.whatsapp && (
+        <a
+          href={`https://wa.me/${venue.whatsapp}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control border border-line font-medium"
+        >
+          <MessageCircle className="size-5" aria-hidden />
+          {t('guest.whatsapp')}
+        </a>
+      )}
       {venue.phone && (
         <p className="text-center text-sm text-ink-soft">{t('guest.call', { phone: venue.phone })}</p>
       )}

@@ -1,11 +1,9 @@
 import type { Ctx } from '../../../platform/context.ts'
-import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
 import { remainingSpend } from '../domain/rules.ts'
+import { isNightVenue } from './shared.ts'
 import { releaseTabHold } from './tabs.ts'
 import { spentOn } from './vip.ts'
-
-const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
 
 /** Keeps the night's takings for the profit of a night. Credit notes count the other way. */
 export async function noteDocument(
@@ -13,8 +11,7 @@ export async function noteDocument(
   document: { id: string; businessDay: string; totals: { netFils: number; serviceChargeFils: number } },
   sign: 1 | -1,
 ): Promise<void> {
-  const branch = await getBranch(ctx, ctx.branch)
-  if (!branch.venueTypes.some((v) => NIGHT_VENUES.has(v))) return
+  if (!(await isNightVenue(ctx))) return
   await ctx.tx
     .insertInto('nightlife.nightSale')
     .values({

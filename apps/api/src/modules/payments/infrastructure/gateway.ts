@@ -50,6 +50,11 @@ export interface AccountField {
   need: 'pay' | 'callback' | 'optional'
   /** A fixed choice instead of typing, such as a region. */
   options?: { value: string; label: Words }[]
+  /**
+   * A regular expression the whole value must fit. Only where the company's own documents or library show the shape:
+   * a wrong guess would turn a real key away.
+   */
+  shape?: string
   /** Made up by us when the account is saved, never typed. */
   generated?: boolean
 }
@@ -144,6 +149,16 @@ export interface GatewayStatus {
   amountFils: number | null
   /** The currency the company says it was, when it says. Anything but AED is never booked. */
   currency?: string | null
+  /** Our payment number as the company's answer carries it, when it does. Another one is never booked. */
+  reference?: string | null
+}
+
+/** Whether a company's answer is about this payment. Companies cut long references and drop the dashes. */
+export function sameReference(reference: string | null | undefined, paymentId: string): boolean {
+  if (!reference) return true
+  const plain = (text: string) => text.replaceAll('-', '').toLowerCase()
+  const [theirs, ours] = [plain(reference), plain(paymentId)]
+  return theirs === ours || (theirs.length >= 20 && ours.startsWith(theirs))
 }
 
 export interface GatewayNews extends GatewayStatus {
@@ -174,9 +189,12 @@ export async function requestGateway(
 ): Promise<string> {
   let response: Response
   try {
-    response = await send(url, { ...init, signal: AbortSignal.timeout(10_000) })
+    // A company's API has no reason to send us elsewhere, and our keys would go along.
+    response = await send(url, { redirect: 'error', ...init, signal: AbortSignal.timeout(10_000) })
   } catch (error) {
-    throw new GatewayUnreachable(`No answer from ${new URL(url).host}: ${(error as Error).message}`)
+    // Not the message: a key with a line break in it is quoted whole there, and messages are logged.
+    const { name, cause } = error as Error & { cause?: { code?: string } }
+    throw new GatewayUnreachable(`No answer from ${new URL(url).host}: ${cause?.code ?? name}`)
   }
   const text = await response.text().catch(() => '')
   if (response.status >= 500 || response.status === 429) {

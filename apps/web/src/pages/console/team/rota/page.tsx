@@ -24,6 +24,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { today, useDuration } from '@/features/people/common'
 import { SuggestionDialog } from '@/features/people/rota-suggestion'
+import { SwapCheckLines } from '@/features/people/swap-check'
 import { useShiftMove } from '@/features/people/use-shift-move'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
@@ -155,7 +156,7 @@ export default function RotaPage() {
           ) : (
             <div className="grid gap-5">
               <Money data={data} />
-              <Swaps swaps={data.swaps} />
+              <Swaps swaps={data.swaps} staff={data.staff} />
               <div className="grid gap-2">
                 <p className="text-sm text-ink-soft print:hidden">{t('rota.moveHint')}</p>
                 <Grid data={data} onEdit={setEditing} />
@@ -463,7 +464,7 @@ function Warnings({ data }: { data: RotaWeek }) {
   )
 }
 
-function Swaps({ swaps }: { swaps: Swap[] }) {
+function Swaps({ swaps, staff }: { swaps: Swap[]; staff: RotaWeek['staff'] }) {
   const t = useT('people')
   const localName = useLocalName()
   const format = useFormat()
@@ -489,10 +490,17 @@ function Swaps({ swaps }: { swaps: Swap[] }) {
                 <Button
                   size="sm"
                   onClick={() =>
-                    decide.mutate({ params: { id: swap.id }, body: { approve: true } }, { onError: fail })
+                    decide.mutate(
+                      // The warnings are on this line, so pressing it is the manager's answer to them.
+                      {
+                        params: { id: swap.id },
+                        body: { approve: true, acceptWarnings: Boolean(swap.check?.needsAccept) },
+                      },
+                      { onError: fail },
+                    )
                   }
                 >
-                  {t('rota.approve')}
+                  {t(swap.check?.needsAccept ? 'swap.approveAnyway' : 'rota.approve')}
                 </Button>
               )}
               <Button
@@ -504,6 +512,15 @@ function Swaps({ swaps }: { swaps: Swap[] }) {
               >
                 {t('rota.refuse')}
               </Button>
+              {swap.check && (
+                <SwapCheckLines
+                  check={swap.check}
+                  name={(id) => {
+                    const person = staff.find((s) => s.id === id)
+                    return person ? localName(person) : ''
+                  }}
+                />
+              )}
             </li>
           )
         })}

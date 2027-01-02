@@ -1,5 +1,33 @@
 # Report: stock and suppliers, the rest (`supply-rest`)
 
+## The menu follows the stock (the owner's request)
+
+Code at `f8ed31c8` (`claude/stage-5` at `aa0b6f43`). Off until a branch switches it on.
+
+**What it does.** A dish or a choice that cannot be made from what is in stock leaves the till, QR, shop and delivery menus, and comes back with the delivery, transfer, batch, count or cancelled order. Reserve, show as sold out or hide, ask first, packaging, never per dish. Of two orders for the last portion one is refused. A person's own "sold out" is never undone; "we do have it" holds until the next delivery or count. Why and since when is shown on the sold-out screen. How it works: `docs/modules/catalog.md`.
+
+**Proof.**
+
+```
+$ pnpm lint, pnpm typecheck      clean
+$ npx vitest run                 423 files passed, 2 failed; 8 + 1 tests failed (see below)
+$ pnpm build                     exit 0
+$ pnpm e2e --trace off           334 passed, 5 failed
+$ bash deploy/test.sh            24 ok, "All good"
+```
+
+- Of the unit failures, one was this branch's (no name for the `catalog` alert group) and is fixed, with `apps/web/src` run again. The other 8 are `shared/i18n/words.test.ts` on other modules' Arabic and fail the same on the untouched base.
+- Browser: `identity` (waiter on a till), both `payment-companies` and `payments` "counted dishes ... (ar)" fail the same on the base. `insights` "the period stays" failed once in the full run and passes alone, here and on the base.
+- New tests: `apps/api/test/menu-follows-stock.test.ts` (12), `stock/menu-two-servers.test.ts`, `catalog/domain/stock-follow.test.ts`, `e2e/menu-follows-stock.spec.ts`.
+
+**Limits.** Guest phones ask every 6 seconds, so "at once" is up to 6 seconds there. A larger size is not stopped by itself when only it cannot be made. Lines typed but not sent are not counted. Bottles are joined to a dish only by exactly the same name, otherwise by a one-line recipe. Never tried with a real delivery app. The old "ingredient hit zero" path (`catalog.stock_block`) is no longer read.
+
+**Outside stock.** `catalog` (migration 3150, the logic and endpoints), the sold-out and setup screens, three notice kinds. Three old tests in `catalog.test.ts` were rewritten for the new message from stock, with the same intentions.
+
+---
+
+## Earlier on this branch (already reported)
+
 ## 1. Branch and last commit
 
 `claude/supply-rest`, code at `6f10d91d`: this branch with `claude/stage-5` merged at `2eb7dab6`. Only this report comes after it. `stage-5` has moved on since; a trial merge has no clashes, but the two together were not tested.

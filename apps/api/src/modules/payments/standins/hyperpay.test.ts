@@ -21,6 +21,28 @@ const reporting = (...codes: string[]) =>
     })) as typeof fetch)
 
 describe('hyperpay', () => {
+  it('takes a test mode code for money only in test mode', async () => {
+    const test = reporting('000.100.110')
+    await expect(test.status('ref-1')).resolves.toMatchObject({ state: 'paid' })
+    const live = connect(
+      (async () =>
+        Response.json({
+          result: { code: '000.000.100' },
+          payments: [
+            {
+              id: 'P1',
+              paymentType: 'DB',
+              amount: '123.45',
+              currency: 'AED',
+              result: { code: '000.100.110' },
+            },
+          ],
+        })) as typeof fetch,
+      false,
+    )
+    await expect(live.status('ref-1')).resolves.toEqual({ state: 'pending', amountFils: null })
+  })
+
   it('decrypts a known AES-256-GCM notification and reads the JSON-wrapped form too', () => {
     const gateway = connect(standin.open().send)
     const message = notification({

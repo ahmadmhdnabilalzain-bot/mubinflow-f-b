@@ -4,6 +4,7 @@ import type { Client, TestApp, TestCompany } from '../harness.ts'
 import { type SeededMenu, seedMenu } from '../menu-fixture.ts'
 import { giveTrn, useTestGateway } from '../payments-fixture.ts'
 import type { Tally } from './day.ts'
+import { furnishOffice, type Office } from './office.ts'
 import type { Random } from './random.ts'
 
 /** A restaurant with everything that moves money switched on. */
@@ -15,12 +16,15 @@ export interface Venue {
   clock: { set(iso: string): void; advance(by: { minutes: number }): void }
   /** Waits until every event is handled, and with two servers until they are in step. */
   settle(): Promise<void>
+  /** Runs what is due by the clock, as the night does. */
+  night(): Promise<void>
   /** Guests pay from their phones on the server they can reach. Only one server: not played on two. */
   guests: boolean
   company: TestCompany
   /** The line to the cloud, where there is one to cut. */
   line?: { down(): Promise<void>; up(): Promise<void> }
   menu: SeededMenu
+  office: Office
   tables: string[]
   guestId: string
   accountId: string
@@ -36,12 +40,15 @@ export async function openVenue(t: TestApp, rng: Random): Promise<Venue> {
   t.clock.set('2027-01-01T06:00:00Z')
   const company = await t.company(VENUE)
   const menu = await seedMenu(t, company)
-  const set = await furnish(t, company, rng)
+  const set = await furnish(t, company, menu, rng)
   return {
     t,
     till: company.owner,
     clock: t.clock,
     settle: () => t.drainEvents(),
+    night: async () => {
+      await t.app.worker.runDueSchedules()
+    },
     guests: true,
     company,
     menu,
@@ -50,7 +57,7 @@ export async function openVenue(t: TestApp, rng: Random): Promise<Venue> {
 }
 
 /** Switches on everything that moves money, in a company that has its menu. */
-export async function furnish(t: TestApp, company: TestCompany, rng: Random) {
+export async function furnish(t: TestApp, company: TestCompany, menu: SeededMenu, rng: Random) {
   await giveTrn(company)
   const tables = await seedTables(t, company)
   await useTestGateway(company)
@@ -83,10 +90,19 @@ export async function furnish(t: TestApp, company: TestCompany, rng: Random) {
     params: { id: accountId },
     body: { name: 'Creek Offices', limitFils: null, termsDays: 30 },
   })
+  const office = await furnishOffice(t, company, menu, rng)
   return {
+    office,
     tables: Object.values(tables).slice(0, 6),
     guestId: guest.id,
     accountId,
-    tally: { shifts: [], money: [], log: [], cards: [] } as Tally,
+    tally: {
+      shifts: [],
+      money: [],
+      log: [],
+      cards: [],
+      bought: { netFils: 0, vatFils: 0 },
+      payrollTipsFils: 0,
+    } as Tally,
   }
 }

@@ -25,7 +25,7 @@ Add a "Buzzer transmitter" (network, USB, serial, or the test one). The counter 
 
 ## A till breaks
 
-On the spare, sign in and open Take over a broken till (`/pos/take-over`). Its unsent baskets come over (ordering), and on a till, somebody who takes money also moves what was set up for the broken one: routes of printers, the drawer with its printer, the card terminal and the scale (`application/take-over.ts`). The old device is then disconnected at once (`revokeDevice`): its sign-ins and its device token are refused and its live line is closed, so a till that is found or mended is paired with a new code. Anybody who takes money can do this to a till, and anybody who takes orders to a waiter tablet, from a paired screen; it is in the activity log. The cash shift belongs to the person, so it carries on by itself. A screen that faces the guest is pointed at the new till by hand, and a printer on a USB cable of the broken computer itself has to be moved with its bridge.
+On the spare, sign in and open Take over a broken till (`/pos/take-over`). Its unsent baskets come over (ordering), and on a till, somebody who takes money also moves what was set up for the broken one: routes of printers, the drawer with its printer, the card terminal and the scale (`application/take-over.ts`). The old device is then disconnected at once (`revokeDevice`): its sign-ins and its device token are refused and its live line is closed, so a till that is found or mended is paired with a new code. It is done from a paired screen. A till asks for the PIN of somebody who may take money, a manager's if that till was taken over in the last ten minutes (`devices.take_over`); the people who connect tills get a notice with who, when and which, and it is in the activity log. A waiter tablet needs no PIN. The cash shift belongs to the person, so it carries on by itself. A screen that faces the guest is pointed at the new till by hand, and a printer on a USB cable of the broken computer itself has to be moved with its bridge.
 
 ## Card machines
 
@@ -87,3 +87,13 @@ The answer also arrives as the event `devices.terminal_answered`. The bridge onl
 - Network Service sees printers installed for the whole computer. A printer added for one user only is not visible to the bridge.
 
 Bag labels of takeaway and delivery orders are printed when ordering says a bag is closed (`ordering.bag_packed`), on the label printer, or the receipt printer where there is none.
+
+## Menu boards
+
+- A screen paired as "Menu board" opens `/menu-board`. Boards are set up at Settings, Menu boards (`devices.manage`).
+- A board names its sections (none: all), whose prices (eating in as a waiter takes it, or takeaway), wide or upright, English and Arabic side by side or in turn, seconds per page, pictures, and its screens from left to right.
+- Prices of the minute, timed offers, sold out and portions gone come from `sellableMenu`. Changes arrive live; timed prices are also asked again every 30 seconds. A venue server does this without internet.
+- Screens of one board turn by the clock, so they stay in step and show pages that follow each other.
+- Calories show only where the law asks (`menuRules`: Abu Dhabi from 1 June 2027).
+- A television hung upright that still sends a wide picture is turned a quarter by the page.
+- Open: tried in a browser only, never on a television or stick; the look is plain until the design phase.

@@ -1,5 +1,6 @@
 import { type Branch, BranchInput, englishName, identityApi } from '@mubinflow/contracts'
 import { Controller } from 'react-hook-form'
+import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
@@ -12,6 +13,7 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
   const t = useT('identity')
   const toast = useToast()
   const errorText = useErrorText('identity')
+  const { me } = useSession()
   const done = () => {
     toast('done', t('common:saved'))
     onClose()
@@ -23,7 +25,8 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
     'identity',
     branch
       ? { ...branch, name: englishName(branch), email: branch.email }
-      : { name: '', venueTypes: [], closingHour: 5 },
+      : // A new outlet is most often in the same emirate as the first.
+        { name: '', emirate: me.branches[0]?.emirate, venueTypes: [], closingHour: 5 },
   )
   const { errors } = form.formState
   const error = create.error ?? update.error

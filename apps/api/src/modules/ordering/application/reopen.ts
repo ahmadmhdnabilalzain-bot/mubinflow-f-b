@@ -64,8 +64,8 @@ export async function settleReopened(ctx: Ctx, checkId: string): Promise<string 
 }
 
 /**
- * Money given back from a re-opened check, out of one of its payments. Nothing happens for money that is not on
- * such a check, such as an ordinary refund.
+ * Money given back from an open check, out of one of its payments: a corrected bill, or a card the machine says was
+ * never charged. Nothing happens for money that is not on an open check, such as an ordinary refund.
  */
 export async function noteReturned(
   ctx: Ctx,
@@ -78,7 +78,6 @@ export async function noteReturned(
     .where('p.paymentId', '=', input.paymentId)
     .where('p.returnsPaymentId', 'is', null)
     .where('c.status', '=', 'open')
-    .where('c.reopenedInvoiceId', 'is not', null)
     .executeTakeFirst()
   if (!paid) return
   await lockOrder(ctx, paid.orderId)

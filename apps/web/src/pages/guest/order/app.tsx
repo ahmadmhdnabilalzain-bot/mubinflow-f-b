@@ -186,7 +186,8 @@ function useVisit(route: Place) {
       const [state, menu] = await Promise.all([api.state(), api.menu()])
       setLoaded((now) => now && { ...now, state: state.data, menu: menu.data, away: state.copy })
     } catch (e) {
-      if (e instanceof Refused && e.status === 401) {
+      if (e instanceof Refused && e.code === 'card_ended') setError(e)
+      else if (e instanceof Refused && e.status === 401) {
         setLoaded((now) => now && { ...now, state: { ...now.state, visit: 'over' } })
       }
     }
@@ -505,6 +506,7 @@ function Visit({
           }}
           onClose={() => setSheet(null)}
           onPartly={refresh}
+          onStale={refresh}
           onSent={async (result) => {
             setCart([])
             setSheet(null)
