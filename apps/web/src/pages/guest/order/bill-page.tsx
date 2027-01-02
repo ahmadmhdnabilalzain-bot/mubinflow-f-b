@@ -101,30 +101,32 @@ export function BillPage({ token }: { token: string }) {
         </p>
       )}
       {bill.payBy && bill.state === 'open' && <Note>{x.t('bill.held', { time: x.time(bill.payBy) })}</Note>}
-      <ul className="grid gap-1 rounded-card border border-line bg-surface p-3">
-        {bill.lines.map((line, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a bill's lines have no identity of their own here
-          <li key={i} className="flex justify-between gap-3">
-            <span>
-              <span className="num">{line.qty / 1000} × </span>
-              {x.name(line)}
-            </span>
-            <span className="num">{x.money(line.amountFils)}</span>
+      {bill.lines.length > 0 && (
+        <ul className="grid gap-1 rounded-card border border-line bg-surface p-3">
+          {bill.lines.map((line, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a bill's lines have no identity of their own here
+            <li key={i} className="flex justify-between gap-3">
+              <span>
+                <span className="num">{line.qty / 1000} × </span>
+                {x.name(line)}
+              </span>
+              <span className="num">{x.money(line.amountFils)}</span>
+            </li>
+          ))}
+          <li>
+            <dl className="grid gap-1">
+              <ChargeRows
+                linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)}
+                totals={bill.totals}
+              />
+            </dl>
           </li>
-        ))}
-        <li>
-          <dl className="grid gap-1">
-            <ChargeRows
-              linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)}
-              totals={bill.totals}
-            />
-          </dl>
-        </li>
-        <li className="mt-1 flex justify-between gap-3 border-t border-line pt-2 text-lg font-bold">
-          <span>{x.t('bill.total')}</span>
-          <span className="num">{x.money(bill.totals.totalFils)}</span>
-        </li>
-      </ul>
+          <li className="mt-1 flex justify-between gap-3 border-t border-line pt-2 text-lg font-bold">
+            <span>{x.t('bill.total')}</span>
+            <span className="num">{x.money(bill.totals.totalFils)}</span>
+          </li>
+        </ul>
+      )}
       {bill.expired && <Problem>{x.t('error.bill_code_old')}</Problem>}
       {bill.canPay && bill.state === 'open' && (
         <>

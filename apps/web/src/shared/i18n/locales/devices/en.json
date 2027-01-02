@@ -207,5 +207,8 @@
   "field.choose": "Choose",
   "errors.terminal_field_needed": "Fill in what the card machine needs",
   "errors.bad_choice": "Choose one of the choices offered",
-  "terminal.not_public": "Network International, Magnati, Mashreq NEOPAY, Geidea, Verifone, Ingenico and PAX give the way to connect their machines only under contract, and Nomod and Worldline offer none we could use here. Use those by typing the amount on the machine."
+  "terminal.not_public": "Network International, Magnati, Mashreq NEOPAY, Geidea, Verifone, Ingenico and PAX give the way to connect their machines only under contract, and Nomod and Worldline offer none we could use here. Use those by typing the amount on the machine.",
+  "errors.take_over_pin": "Type the PIN of somebody who may take money.",
+  "errors.take_over_manager": "This till was taken over a moment ago. A manager has to type their PIN.",
+  "notice.till_taken_over": "{who} signed out {device} and took over on {by}"
 }

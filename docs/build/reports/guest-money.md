@@ -135,3 +135,7 @@ Both were in the back office refund added in section 10.
 For the owner of walk-outs: there is no way to correct a walked-out bill (a wrong dish, say). It needs the debt and the credit note to move together.
 
 Not covered: delivery app orders, hotel room charges, catering invoices, foreign cash, chargebacks, loyalty rewards, and re-opened bills are not played. Guests paying from their phones are not played on the two-server day.
+
+Proof. On f3d9bc2d: lint and typecheck clean, `npx vitest run` 378 files and 2840 tests passed, `pnpm build`, `pnpm e2e` 303 passed and 4 failed, all four on a text missing from `claude/stage-5` at that time (`notices:area.channels`), since added there.
+
+The lead then took this work into `claude/stage-5`. On its head aa0b6f43: the money days, payments, nightlife, plan lists and endpoint security tests pass; 8 tests of `words.test.ts` fail on Arabic wording in texts of other packages; of the identity, insights, payments and tax browser files 74 passed and 2 failed ("the waiter signs in on a connected till": no "Tables" link; "counted dishes show what is left" in Arabic: the message is not found), neither in code I changed tonight. The whole suite was not run through on that head, and neither were `deploy/test.sh` or CI.

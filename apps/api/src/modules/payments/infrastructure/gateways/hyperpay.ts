@@ -252,6 +252,7 @@ const company: GatewayCompany = {
     },
     {
       key: 'entityId',
+      shape: '[0-9a-fA-F]{32}',
       label: { en: 'Entity ID (AED cards)', ar: 'معرّف القناة Entity ID (بطاقات بالدرهم)' },
       hint: {
         en: 'The channel of your account that takes AED cards, shown beside the access token',
@@ -262,6 +263,7 @@ const company: GatewayCompany = {
     },
     {
       key: 'webhookSecret',
+      shape: '[0-9a-fA-F]{64}',
       label: { en: 'Webhook decryption key', ar: 'مفتاح فك تشفير الإشعارات' },
       hint: {
         en: '64 characters. BackOffice, Webhooks: add our address there, or ask HyperPay support to do it',

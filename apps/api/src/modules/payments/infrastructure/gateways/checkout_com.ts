@@ -162,6 +162,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: 'sk_[\\w*#$=]+',
       label: { en: 'Secret key', ar: 'المفتاح السري' },
       hint: {
         en: 'Checkout.com dashboard: Developers, Keys. It starts with sk_',

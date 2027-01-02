@@ -728,14 +728,6 @@ export const orderingApi = {
     ...take,
     response: z.array(LostDevice),
   }),
-  takeOverUnsent: endpoint({
-    method: 'POST',
-    path: '/ordering/unsent/take-over',
-    summary: 'Carry on the baskets of a device that broke, on this one',
-    ...take,
-    body: z.object({ deviceId: Id, holder: Id }),
-    response: z.array(TakenBasket),
-  }),
   popularItems: endpoint({
     method: 'GET',
     path: '/ordering/popular-items',
