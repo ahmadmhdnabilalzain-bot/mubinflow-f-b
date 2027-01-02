@@ -6216,6 +6216,8 @@ export interface StockIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   mergedInto: string | null
+  bottleFullG: number | null
+  bottleTareG: number | null
   containsPork: Generated<boolean>
 }
 
@@ -6387,6 +6389,21 @@ export interface StockRecipeVersion {
   rowNode: string | null
   effectiveFrom: string | null
   withdrawn: Generated<boolean>
+}
+
+export interface StockRecost {
+  id: string
+  companyId: string
+  branchId: string
+  lineId: string
+  part: Generated<number>
+  ingredientId: string
+  billId: string
+  deltaMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface StockSaleLine {
@@ -7194,6 +7211,7 @@ export interface DB {
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion
+  'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid
   'stock.substitute': StockSubstitute
