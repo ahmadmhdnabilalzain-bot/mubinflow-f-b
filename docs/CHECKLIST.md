@@ -28,7 +28,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 3 | 2 | 2 | 11 |
 | 7.14 Inventory | 15 | 8 | 4 | 2 | 1 |
 | 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
-| 7.16 Purchasing and suppliers | 13 | 6 | 4 | 3 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 7 | 3 | 3 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 1 | 4 | 4 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 6 | 6 | 0 | 2 |
 | 7.19 Staff, rota and payroll | 11 | 7 | 2 | 1 | 1 |
@@ -38,12 +38,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 4 | 7 | 5 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 0 | 4 | 5 | 0 |
-| **Total** | 298 | 86 | 113 | 50 | 49 |
+| **Total** | 298 | 87 | 112 | 50 | 49 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 50 | 50 | 1 | 21 |
-| Should | 148 | 35 | 55 | 33 | 25 |
+| Should | 148 | 36 | 54 | 33 | 25 |
 | Differentiator | 28 | 1 | 8 | 16 | 3 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -323,7 +323,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.3 | M | Request, approval, order, receipt, bill: three-way match | partly | purchasing.test "needs a manager above that percentage"; bill shows the difference from the order and the delivery | No separate purchase request. Only lines tied to a delivery of an order are compared with its price. On claude/supply-rest. |
 | 7.16.4 | M | Short, damaged, substituted; credits and returns | done | Refused packs, partly received, close a short order, credit with returned qty; purchasing.test "lets a short order be closed", "links what came instead to the line that was ordered" | - On claude/supply-rest. |
 | 7.16.5 | M | Payables ageing and due reminders | partly | /money/pay-suppliers: overdue and due in 7 days (web:features/ledger/bills.tsx:70) | No age buckets, no reminder notification |
-| 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | partly | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order | No standing orders. Real email service and WhatsApp template never tried. On claude/supply-rest. |
+| 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | done | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order; standing orders: purchasing.test "makes the same order again", e2e/purchasing | Real email service and WhatsApp template never tried. On claude/supply-rest. |
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - On claude/supply-rest. |
 | 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; purchasing/reading.test; e2e/purchasing "photographs a bill" | Real reader never tried against the Claude API. On claude/supply-rest. |
 | 7.16.9 | S | Compare quotes; preferred and backup supplier | missing | Suggestions just take the latest price recorded | Comparison view, preferred, backup |

@@ -9,6 +9,7 @@ import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
 import { SendButtons, SendState } from '@/features/purchasing/send'
 import { SendingSettingsPanel } from '@/features/purchasing/sending-settings'
+import { RepeatButton, StandingOrders } from '@/features/purchasing/standing'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -95,6 +96,7 @@ export default function OrdersPage() {
       <div className="grid gap-6">
         <Approval />
         <SendingSettingsPanel />
+        <StandingOrders />
         <QueryView query={suggestions}>
           {(groups) =>
             groups.length === 0 ? null : (
@@ -309,6 +311,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
             {t('orders.close')}
           </Button>
         )}
+        {order.status !== 'cancelled' && can('purchasing.order') && <RepeatButton order={order} />}
         {open && can('purchasing.order') && (
           <Button variant="quiet" onClick={() => act('cancel')}>
             {t('orders.cancel')}

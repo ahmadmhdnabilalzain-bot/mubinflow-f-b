@@ -3004,6 +3004,22 @@ export interface PurchasingReceiptLine {
   rowNode: string | null
 }
 
+export interface PurchasingStandingOrder {
+  id: string
+  companyId: string
+  branchId: string
+  supplierId: string
+  weekdays: number[]
+  lines: Json
+  note: string | null
+  active: Generated<boolean>
+  lastMadeOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingSupplier {
   id: string
   companyId: string
@@ -3844,6 +3860,7 @@ export interface DB {
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
+  'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder

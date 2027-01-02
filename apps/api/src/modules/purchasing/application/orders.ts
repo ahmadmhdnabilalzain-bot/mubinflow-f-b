@@ -113,7 +113,11 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
-export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>): Promise<PurchaseOrder> {
+export async function createOrder(
+  ctx: Ctx,
+  input: z.output<typeof OrderInput>,
+  { unattended = false } = {},
+): Promise<PurchaseOrder> {
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
     (
@@ -126,7 +130,9 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
   const totalFils = input.lines.reduce((s, l) => s + priceOfPacks(l.priceFils, l.packs), 0)
   const { approvalAboveFils } = await buyingSettings(ctx)
   const waits =
-    approvalAboveFils !== null && totalFils > approvalAboveFils && !ctx.can('purchasing.approve_order')
+    approvalAboveFils !== null &&
+    totalFils > approvalAboveFils &&
+    (unattended || !ctx.can('purchasing.approve_order'))
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
   await ctx.tx

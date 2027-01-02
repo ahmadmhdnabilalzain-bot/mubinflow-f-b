@@ -248,6 +248,38 @@ test('a store keeper receives a substitute against the ordered line', async ({ p
   await expect(page.getByText('Chicken thigh came instead')).toBeVisible()
 })
 
+test('an owner makes an order repeat every Monday and stops it again', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [ingredientId, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [{ ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 2_000 }],
+    },
+  })
+  await page.goto('/purchasing/orders')
+  await page.getByRole('button', { name: 'Repeat this order' }).click()
+  const dialog = page.getByRole('dialog')
+  // Before a day is picked: a chip fades into its colour, and a check mid-fade reads a colour that is never seen.
+  await expectGoodPage(page)
+  const monday = dialog.getByRole('button', { name: 'Monday' })
+  await monday.click()
+  await expect(monday).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('2 x Box 10 kg Chicken')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Stop repeating' }).click()
+  await expect(page.getByText('Standing orders')).toHaveCount(0)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
