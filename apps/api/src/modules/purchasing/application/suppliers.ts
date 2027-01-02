@@ -15,6 +15,7 @@ import { getBranch } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { needsBatch } from '../domain/batches.ts'
 import { endSupplierLink } from './links.ts'
+import { preferences } from './preferences.ts'
 
 const toSupplier = (r: Record<string, unknown>) => r as unknown as Supplier
 
@@ -171,8 +172,15 @@ export async function priceComparison(ctx: Ctx): Promise<PriceComparison[]> {
       },
     ]
   })
-  const spread = (c: PriceComparison) => c.offers.at(-1)?.overBp ?? 0
-  return out.sort((a, b) => spread(b) - spread(a) || a.name.localeCompare(b.name))
+  const chosen = await preferences(ctx, [...ingredients.keys()])
+  const spread = (c: (typeof out)[number]) => c.offers.at(-1)?.overBp ?? 0
+  return out
+    .sort((a, b) => spread(b) - spread(a) || a.name.localeCompare(b.name))
+    .map((c) => ({
+      ...c,
+      preferredId: chosen.get(c.ingredientId)?.preferredId ?? null,
+      backupId: chosen.get(c.ingredientId)?.backupId ?? null,
+    }))
 }
 
 export async function addPrice(

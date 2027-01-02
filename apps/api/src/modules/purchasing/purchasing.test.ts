@@ -283,7 +283,38 @@ describe('receiving', () => {
       nextName: 'Dear Foods',
       nextNameAr: null,
       nextMorePercent: 33,
+      chosen: null,
     })
+  })
+
+  it('suggests the preferred supplier whatever the price, and the backup when they have none', async () => {
+    await company.owner.call(stockApi.saveLevel, { params: { id: chicken }, body: { reorderQty: 5_000_000 } })
+    const [dear, other] = [crypto.randomUUID(), crypto.randomUUID()]
+    await company.owner.call(api.saveSupplier, { params: { id: dear }, body: { name: 'Dear Foods' } })
+    await company.owner.call(api.saveSupplier, { params: { id: other }, body: { name: 'Third Foods' } })
+    const price = (id: string, priceFils: number) =>
+      company.owner.call(api.savePrice, {
+        params: { id },
+        body: { ingredientId: chicken, ...box, priceFils },
+      })
+    await price(supplier, 18_000)
+    await price(dear, 24_000)
+    const choose = (preferredId: string | null, backupId: string | null) =>
+      company.owner.call(api.savePreference, { params: { id: chicken }, body: { preferredId, backupId } })
+    const picked = async () => {
+      const [group] = await company.owner.call(api.suggestions)
+      return { name: group?.supplier?.name, chosen: group?.lines[0]?.why?.chosen }
+    }
+    await choose(dear, null)
+    expect(await picked()).toEqual({ name: 'Dear Foods', chosen: 'preferred' })
+    // The preferred one never quoted it: the backup stands in, and without either the price decides.
+    await choose(other, dear)
+    expect(await picked()).toEqual({ name: 'Dear Foods', chosen: 'backup' })
+    await choose(null, null)
+    expect(await picked()).toEqual({ name: 'Emirates Poultry', chosen: null })
+    await expect(choose(dear, dear)).rejects.toMatchObject({ code: 'same_supplier_twice' })
+    const [row] = await company.owner.call(api.priceComparison)
+    expect(row).toMatchObject({ preferredId: null, backupId: null })
   })
 
   it('insists on a temperature, and on a reason for warm or refused goods', async () => {

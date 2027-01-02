@@ -546,5 +546,14 @@
   "portal.order.received": "Delivered",
   "portal.order.cancelled": "Cancelled",
   "errors.link_ended": "This link has ended. Ask the restaurant to send you a new one.",
-  "link.ended": "The link has ended. Make a new one and send it."
+  "link.ended": "The link has ended. Make a new one and send it.",
+  "compare.choice": "Buy from",
+  "compare.choice_for": "{item} from {supplier}",
+  "compare.by_price": "By price",
+  "compare.preferred": "Preferred",
+  "compare.backup": "Backup",
+  "orders.why.preferred": "Your preferred supplier",
+  "orders.why.backup": "Your backup supplier: the preferred one has no price for it",
+  "errors.same_supplier_twice": "The backup has to be another supplier.",
+  "audit.preference_saved": "Chose whom to buy an ingredient from"
 }

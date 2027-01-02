@@ -134,15 +134,17 @@ export default function OrdersPage() {
                           </bdi>
                           {l.why && (
                             <span className="w-full text-sm text-ink-soft">
-                              {l.why.suppliers === 1
-                                ? t('orders.why.only')
-                                : l.why.nextMorePercent
-                                  ? t('orders.why.cheapest', {
-                                      count: l.why.suppliers,
-                                      next: name({ name: l.why.nextName ?? '', nameAr: l.why.nextNameAr }),
-                                      percent: l.why.nextMorePercent,
-                                    })
-                                  : t('orders.why.same', { count: l.why.suppliers })}
+                              {l.why.chosen
+                                ? t(`orders.why.${l.why.chosen}`)
+                                : l.why.suppliers === 1
+                                  ? t('orders.why.only')
+                                  : l.why.nextMorePercent
+                                    ? t('orders.why.cheapest', {
+                                        count: l.why.suppliers,
+                                        next: name({ name: l.why.nextName ?? '', nameAr: l.why.nextNameAr }),
+                                        percent: l.why.nextMorePercent,
+                                      })
+                                    : t('orders.why.same', { count: l.why.suppliers })}
                             </span>
                           )}
                         </li>
