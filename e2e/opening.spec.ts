@@ -83,6 +83,8 @@ test('a restaurant is opened from nothing, and the way is short', async ({ page 
   await tap(button(`Add ${dishes.length} dishes`))
   await tap(link('Open the menu'))
   await tap(button('Publish'))
+  // Publishing shows what guests will see and asks once more.
+  await tap(page.getByRole('dialog').getByRole('button', { name: 'Publish' }))
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
 
   // Somebody to serve, then one practice sale through till, kitchen and payment.
