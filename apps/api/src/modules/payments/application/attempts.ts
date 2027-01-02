@@ -2,6 +2,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { receiptAfterPayment } from '../../devices/index.ts'
+import { paymentGone } from '../../ordering/index.ts'
 import type { CardSeen } from '../infrastructure/card.ts'
 import { makeGiftCard } from './gift-online.ts'
 import { bookMoney, type Money, type Purpose, payCheck } from './money.ts'
@@ -47,6 +48,7 @@ export async function finish(
     details: { amountFils: attempt.amountFils, tipFils: attempt.tipFils, problem: problem ?? null },
   })
   await ctx.live('payments', { id: attempt.id })
+  if (state === 'failed' && attempt.checkId) await paymentGone(ctx, attempt.checkId)
 }
 
 export const moneyOf = (attempt: AttemptRow): Money => ({

@@ -969,5 +969,10 @@
   "errors.surplus_unpaid": "Pay for what you already chose first.",
   "audit.surplus_offered": "Offered a leftover",
   "audit.surplus_closed": "Withdrew a leftover offer",
-  "audit.surplus_switched": "Switched leftovers on or off"
+  "audit.surplus_switched": "Switched leftovers on or off",
+  "errors.payment_waiting": "A card payment is waiting on this bill. Open the bill to see at which till, then ask the machine or stop it.",
+  "waiting.title": "A card payment is waiting",
+  "waiting.at": "{amount} at {time}, {till}.",
+  "waiting.no_till": "another screen",
+  "waiting.settle": "Ask the machine or stop it"
 }

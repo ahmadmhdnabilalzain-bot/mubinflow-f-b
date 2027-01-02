@@ -784,5 +784,6 @@
   "refund.card_until": "Card ending {end} can be used again until {date}.",
   "errors.card_held": "This card is held while a card company takes back what was paid for it, so nothing can be put on it. Give the money back once the case is decided.",
   "till_settings.card_months": "Months a refunded gift card lasts",
-  "till_settings.card_months_hint": "Money given back onto an expired card can be used for this long. At least 6."
+  "till_settings.card_months_hint": "Money given back onto an expired card can be used for this long. At least 6.",
+  "errors.tip_given_back": "This payment was given back. It takes no tip."
 }

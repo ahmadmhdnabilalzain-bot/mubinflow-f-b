@@ -116,7 +116,9 @@ export async function sendAhead(
   }
   if (row.aheadOrderId) {
     const before = await aheadOrder(ctx, row.aheadOrderId)
-    if (before.state === 'paid') throw conflict('ahead_paid', 'You have already ordered ahead')
+    if (before.state === 'paid' && row.aheadRefund !== 'done') {
+      throw conflict('ahead_paid', 'You have already ordered ahead')
+    }
     // An order left unpaid is replaced by what the guest chose now.
     if (before.state === 'unpaid') await withdrawAheadOrder(ctx, row.aheadOrderId)
   }
@@ -138,6 +140,7 @@ export async function sendAhead(
     .updateTable('reservations.reservation')
     .set({
       aheadOrderId: made.orderId,
+      aheadRefund: null,
       aheadRule: JSON.stringify({
         freeHours: rules.aheadFreeHours,
         acceptedAt: ctx.now.toISOString(),
@@ -210,6 +213,33 @@ export async function endAhead(
     link: `/host?date=${row.businessDay}`,
     dedupeKey: `reservations.ahead:${row.id}`,
   })
+}
+
+/**
+ * A party brought back after its booking ended: the food paid ahead was taken from the kitchen then and is not made by
+ * itself, so its money goes back and staff take the order again. Says whether there was such food.
+ */
+export async function returnGivenUpFood(ctx: Ctx, before: Row): Promise<boolean> {
+  if (!before.aheadOrderId || before.aheadRefund) return false
+  if (before.status !== 'cancelled' && before.status !== 'no_show') return false
+  if ((await aheadOrder(ctx, before.aheadOrderId)).state !== 'paid') return false
+  if ((await standing(ctx, before.aheadOrderId)).totalFils <= 0) return false
+  await ctx.tx
+    .updateTable('reservations.reservation')
+    .set({ aheadRefund: 'due' })
+    .where('id', '=', before.id)
+    .execute()
+  await refundAhead(ctx, before.id)
+  await keepMinimum(ctx, await getRow(ctx, before.id))
+  await ctx.notify({
+    kind: 'reservations.ahead_take_again',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: before.name },
+    link: `/host?date=${before.businessDay}`,
+    dedupeKey: `reservations.ahead_again:${before.id}`,
+  })
+  return true
 }
 
 /** Sends back what is due. Runs as often as it is asked and pays once: the request is named after the order. */
