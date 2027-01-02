@@ -41,9 +41,10 @@ const toMember = (row: {
 
 export async function me(ctx: StaffCtx) {
   const row = await ctx.tx
-    .selectFrom('operator.staff')
-    .select(['id', 'name', 'email', 'role'])
-    .where('id', '=', ctx.staff.id)
+    .selectFrom('operator.staff as s')
+    .leftJoin('operator.reseller as r', 'r.id', 's.resellerId')
+    .select(['s.id', 's.name', 's.email', 's.role', 'r.name as resellerName'])
+    .where('s.id', '=', ctx.staff.id)
     .executeTakeFirstOrThrow()
   return { ...row, role: row.role as OperatorRole }
 }
@@ -93,7 +94,12 @@ export async function changePassword(
 
 export async function listStaff(ctx: StaffCtx): Promise<OperatorMember[]> {
   ctx.require('staff')
-  const rows = await ctx.tx.selectFrom('operator.staff').select(columns).orderBy('createdAt').execute()
+  const rows = await ctx.tx
+    .selectFrom('operator.staff')
+    .select(columns)
+    .where('resellerId', ctx.staff.resellerId ? '=' : 'is', ctx.staff.resellerId)
+    .orderBy('createdAt')
+    .execute()
   return rows.map(toMember)
 }
 
@@ -120,6 +126,7 @@ export async function createStaff(
       name: input.name,
       email: input.email,
       role: input.role,
+      resellerId: ctx.staff.resellerId,
       passwordHash: await hashSecret(input.password, ctx.services.config.scryptCost),
     })
     .returning(columns)
@@ -139,6 +146,7 @@ export async function updateStaff(
     .selectFrom('operator.staff')
     .select(columns)
     .where('id', '=', id)
+    .where('resellerId', ctx.staff.resellerId ? '=' : 'is', ctx.staff.resellerId)
     .executeTakeFirst()
   if (!before) throw notFound('Person')
   if (await taken(ctx, input.email, id)) throw conflict('email_taken', 'Somebody already uses this email')
@@ -149,6 +157,7 @@ export async function updateStaff(
       .selectFrom('operator.staff')
       .select('id')
       .where('role', '=', 'owner')
+      .where('resellerId', ctx.staff.resellerId ? '=' : 'is', ctx.staff.resellerId)
       .where('disabledAt', 'is', null)
       .where('id', '<>', id)
       .executeTakeFirst()

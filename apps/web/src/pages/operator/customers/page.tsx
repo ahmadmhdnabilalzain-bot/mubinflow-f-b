@@ -29,7 +29,7 @@ import {
 export default function CustomersPage() {
   const t = useT('operator')
   const format = useFormat()
-  const { can } = useOperator()
+  const { can, isSeller } = useOperator()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
@@ -102,7 +102,20 @@ export default function CustomersPage() {
                 rowKey={(c) => c.id}
                 onOpen={(c) => navigate(`/operator/customers/${c.id}`)}
                 columns={[
-                  { key: 'name', header: t('customers.name'), cell: (c) => <bdi>{c.name}</bdi> },
+                  {
+                    key: 'name',
+                    header: t('customers.name'),
+                    cell: (c) => (
+                      <span className="grid">
+                        <bdi>{c.name}</bdi>
+                        {isSeller && c.resellerName && (
+                          <span className="text-sm font-normal text-ink-soft">
+                            {t('customers.sold_by', { name: c.resellerName })}
+                          </span>
+                        )}
+                      </span>
+                    ),
+                  },
                   { key: 'standing', header: t('customers.plan'), cell: standing },
                   {
                     key: 'problems',

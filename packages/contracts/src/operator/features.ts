@@ -10,20 +10,36 @@ export const PLAN_FEATURES = [
   'guests',
   'inbox',
   'staff',
+  'reports',
+  'buffet',
   'accounting',
   'payroll',
   'delivery',
   'nightlife',
+  'hotel',
+  'catering',
+  'bakery',
+  'counter',
+  'groups',
 ] as const
 export type PlanFeature = (typeof PLAN_FEATURES)[number]
 
 export const PLAN_CODES = ['start', 'restaurant', 'complete'] as const
 export type PlanCode = (typeof PLAN_CODES)[number]
-export const ADDON_CODES = ['nightlife', 'delivery'] as const
+/** Extras on top of a plan. The last five are the packs for one kind of venue each. */
+export const ADDON_CODES = [
+  'nightlife',
+  'delivery',
+  'hotel',
+  'catering',
+  'bakery',
+  'counter',
+  'groups',
+] as const
 export type AddonCode = (typeof ADDON_CODES)[number]
 
 const START: PlanFeature[] = ['stock', 'compliance']
-const RESTAURANT: PlanFeature[] = [...START, 'reservations', 'guests', 'inbox', 'staff']
+const RESTAURANT: PlanFeature[] = [...START, 'reservations', 'guests', 'inbox', 'staff', 'reports', 'buffet']
 
 export const INCLUDED: Record<PlanCode | AddonCode, readonly PlanFeature[]> = {
   start: START,
@@ -31,12 +47,50 @@ export const INCLUDED: Record<PlanCode | AddonCode, readonly PlanFeature[]> = {
   complete: [...RESTAURANT, 'accounting', 'payroll', 'delivery'],
   nightlife: ['nightlife'],
   delivery: ['delivery'],
+  hotel: ['hotel', 'buffet'],
+  catering: ['catering'],
+  bakery: ['bakery'],
+  counter: ['counter'],
+  groups: ['groups'],
+}
+
+/** Which kinds of venue each extra is for, and so which branches it is charged for. null: every branch. */
+export const ADDON_VENUES: Record<AddonCode, readonly string[] | null> = {
+  nightlife: ['bar', 'lounge', 'nightclub', 'shisha'],
+  delivery: null,
+  hotel: ['hotel_outlet', 'beach_club'],
+  catering: ['catering', 'food_truck'],
+  bakery: ['bakery'],
+  counter: ['cafe', 'canteen'],
+  groups: null,
 }
 
 export function featuresOf(plan: PlanCode, addons: readonly AddonCode[]): PlanFeature[] {
   const held = new Set([plan, ...addons].flatMap((code) => INCLUDED[code]))
   return PLAN_FEATURES.filter((feature) => held.has(feature))
 }
+
+/**
+ * Every address of the product is in one of two lists: a feature a plan may leave out, or every plan. A test fails
+ * when a new endpoint or page is in neither, so that nobody forgets to decide.
+ */
+export const EVERY_PLAN_API: readonly string[] = [
+  '/identity',
+  '/catalog',
+  '/floor',
+  '/ordering',
+  '/guest',
+  '/payments',
+  '/tax',
+  '/sync',
+  '/operator',
+  '/devices',
+  '/setup',
+  '/library',
+  '/upkeep',
+  '/insights/home',
+  '/insights/heartbeat',
+]
 
 /** The first matching start of a path decides. Longer ones stand first. */
 const API_PATHS: [string, PlanFeature][] = [
@@ -52,24 +106,128 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/reservations', 'reservations'],
   ['/guests', 'guests'],
   ['/inbox', 'inbox'],
+  ['/insights', 'reports'],
   ['/ledger', 'accounting'],
   ['/channels', 'delivery'],
+  ['/track', 'delivery'],
   ['/nightlife', 'nightlife'],
+  ['/segments/bakery', 'bakery'],
+  ['/segments/beach', 'hotel'],
+  ['/segments/hotel', 'hotel'],
+  ['/segments/buffet', 'buffet'],
+  ['/segments/cafe', 'counter'],
+  ['/segments/canteen', 'counter'],
+  ['/segments/catering', 'catering'],
+  ['/segments/popups', 'catering'],
+  ['/segments/groups', 'groups'],
+  ['/segments/packing', 'delivery'],
+]
+
+/** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
+export const EVERY_PLAN_PAGES: readonly string[] = [
+  '',
+  'account',
+  'clock',
+  'connect',
+  'device',
+  'display/:till?',
+  'floor',
+  'login',
+  'menu/items',
+  'menu/items/:itemId',
+  'menu/items/import',
+  'menu/library',
+  'menu/menus',
+  'menu/menus/:id',
+  'menu/options',
+  'menu/prices',
+  'money/e-invoicing',
+  'money/fee-statement',
+  'money/invoices',
+  'money/payments',
+  'money/payouts',
+  'money/shifts',
+  'money/till',
+  'money/vat',
+  'operator',
+  'operator/business',
+  'operator/customers/:id',
+  'operator/invoices',
+  'operator/login',
+  'operator/messages',
+  'operator/plans',
+  'operator/resellers',
+  'operator/team',
+  'orders',
+  'orders/:id',
+  'pickup',
+  'pos',
+  'pos/counter',
+  'pos/deposits',
+  'pos/doubts',
+  'pos/kitchen',
+  'pos/labels',
+  'pos/order/:id',
+  'pos/pay/:id',
+  'pos/practice',
+  'pos/refund/:id',
+  'pos/sales',
+  'pos/shift',
+  'pos/till',
+  'print/bill/:checkId',
+  'print/credit-note/:id',
+  'print/invoice/:id',
+  'print/job/:id',
+  'print/menu/:id',
+  'print/receipt/:id',
+  'print/subscription-invoice/:id',
+  'print/table-cards',
+  'settings/activity',
+  'settings/charges',
+  'settings/company',
+  'settings/devices',
+  'settings/guest-ordering',
+  'settings/health',
+  'settings/kitchen-stations',
+  'settings/order-rules',
+  'settings/people',
+  'settings/printers',
+  'settings/servers',
+  'settings/subscription',
+  'setup',
+  'setup/imports',
+  'setup/old-till',
+  'sign-up',
+  'sold-out',
+  'status',
+  'unsubscribe/:token',
+  'waiter-sections',
 ]
 
 const PAGE_PATHS: [string, PlanFeature][] = [
   ['team/payroll', 'payroll'],
+  ['print/payslip', 'payroll'],
   ['team', 'staff'],
   ['my', 'staff'],
-  ['host', 'reservations'],
-  ['find-guest', 'guests'],
-  ['safety', 'compliance'],
   ['stock', 'stock'],
   ['purchasing', 'stock'],
+  ['kitchen-orders', 'stock'],
+  ['supplier-order', 'stock'],
+  ['print/purchase-order', 'stock'],
   ['compliance', 'compliance'],
+  ['safety', 'compliance'],
+  ['print/label', 'compliance'],
+  ['host', 'reservations'],
+  ['book', 'reservations'],
   ['settings/bookings', 'reservations'],
   ['reports/reservations', 'reservations'],
+  ['reports', 'reports'],
+  ['settings/alerts', 'reports'],
   ['guests', 'guests'],
+  ['find-guest', 'guests'],
+  ['join', 'guests'],
+  ['rate', 'guests'],
+  ['print/guest-cards', 'guests'],
   ['inbox', 'inbox'],
   ['settings/messages', 'inbox'],
   // VAT, invoices and fee statements are the law's, and in every plan.
@@ -80,21 +238,42 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/expenses', 'accounting'],
   ['money/pay-suppliers', 'accounting'],
   ['money/profit', 'accounting'],
-  ['delivery', 'delivery'],
+  ['print/voucher', 'accounting'],
+  ['delivery-apps', 'delivery'],
+  ['drivers', 'delivery'],
+  ['track', 'delivery'],
+  ['pos/apps', 'delivery'],
+  ['pos/riders', 'delivery'],
+  ['pos/packing', 'delivery'],
   ['nights', 'nightlife'],
-  ['settings/nightlife', 'nightlife'],
-  ['pos/door', 'nightlife'],
   ['pos/bar', 'nightlife'],
-  ['pos/vip', 'nightlife'],
-  ['pos/shisha', 'nightlife'],
   ['pos/cloakroom', 'nightlife'],
-  ['nightlife', 'nightlife'],
+  ['pos/door', 'nightlife'],
+  ['pos/shisha', 'nightlife'],
+  ['pos/vip', 'nightlife'],
+  ['settings/nightlife', 'nightlife'],
+  ['bakery', 'bakery'],
+  ['pos/weigh', 'bakery'],
+  ['beach', 'hotel'],
+  ['hotel', 'hotel'],
+  ['pos/room', 'hotel'],
+  ['buffet', 'buffet'],
+  ['cafe', 'counter'],
+  ['canteen', 'counter'],
+  ['pos/meal', 'counter'],
+  ['print/cups', 'counter'],
+  ['catering', 'catering'],
+  ['print/quote', 'catering'],
+  ['settings/popups', 'catering'],
+  ['money/franchise', 'groups'],
 ]
 
 const startsWithPath = (path: string, start: string) => path === start || path.startsWith(`${start}/`)
 
 export const featureOfApi = (path: string): PlanFeature | null =>
-  API_PATHS.find(([start]) => startsWithPath(path, start))?.[1] ?? null
+  EVERY_PLAN_API.some((start) => startsWithPath(path, start))
+    ? null
+    : (API_PATHS.find(([start]) => startsWithPath(path, start))?.[1] ?? null)
 
 /** For a page, without its leading slash. */
 export const featureOfPage = (path: string): PlanFeature | null =>

@@ -10,7 +10,7 @@ import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
-import { announce, discardPractice, isPractising } from './practice.ts'
+import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
 import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
@@ -95,12 +95,18 @@ export interface NewOrder {
  * Opens an order, or returns the one already open on the table: two waiters tapping the same table at the same
  * moment get one order.
  */
-export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: OrderRow; opened: boolean }> {
+export async function openOrder(
+  ctx: Ctx,
+  input: NewOrder,
+  /** continuing: for items that are already being served and move to another table. Never refused. */
+  options: { continuing?: boolean } = {},
+): Promise<{ order: OrderRow; opened: boolean }> {
   await assertInCharge(ctx)
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
-  const practice = await isPractising(ctx)
+  const trainingId = await trainingFor(ctx, input.channel)
+  const practice = trainingId !== null
   if (tableIds.length > 0) {
     let existing = await openOn(ctx, tableIds)
     // A real guest's table always wins over somebody's practice on it.
@@ -123,6 +129,14 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
     }
   }
   const branch = await getBranch(ctx, ctx.branch)
+  // The one place where a new order begins, whoever asks: a waiter, a guest, a night's tab, a delivery app.
+  if (!practice && !options.continuing) {
+    await ctx.services.newOrder?.({
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      closingHour: branch.closingHour,
+    })
+  }
   const day = businessDay(ctx.now, branch.closingHour)
   const id = ctx.newId()
   const now = ctx.now.toISOString()
@@ -136,6 +150,7 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
       // Practice has its own numbers, so that the numbers called out to real guests have no holes.
       number: await ctx.nextNumber(`ordering.${practice ? 'practice' : 'order'}.${day}`),
       practice,
+      trainingId,
       businessDay: day,
       channel: input.channel,
       status: 'open',
@@ -341,7 +356,11 @@ export async function moveLines(
       .where('id', '=', orderId)
       .executeTakeFirst()
     if (!source) throw notFound('Order')
-    const target = await openOrder(ctx, { channel: source.channel as Channel, tableIds: [input.toTableId] })
+    const target = await openOrder(
+      ctx,
+      { channel: source.channel as Channel, tableIds: [input.toTableId] },
+      { continuing: true },
+    )
     toId = target.order.id
   }
   if (!toId) throw invalid('target_needed', 'Say where the items go')
@@ -441,7 +460,9 @@ export async function moveLines(
         .set({ guestId: from.guestId })
         .where('id', '=', to.id)
         .execute()
-      await ctx.emit(
+      await announce(
+        ctx,
+        to,
         'ordering.guest_attached',
         about({ ...to, guestId: from.guestId }, await tableIdsOf(ctx, to.id)),
       )

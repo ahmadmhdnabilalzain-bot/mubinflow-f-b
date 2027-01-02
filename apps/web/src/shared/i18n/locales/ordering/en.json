@@ -509,7 +509,7 @@
   "practice.explain": "Learn the till with real menu and tables. Nothing you do here is sold.",
   "practice.no_sale": "No tax invoice, no money, no stock used and nothing in the reports.",
   "practice.kitchen": "Tickets reach the kitchen screen marked as practice. Nobody cooks them.",
-  "practice.ends": "It ends by itself after 12 hours.",
+  "practice.ends": "It runs on this screen only, and ends by itself: after 12 hours while you set up, after 2 hours once you are selling.",
   "practice.you_are": "You are practising until {time}.",
   "practice.go": "Go to the tables",
   "practice.start": "Start practising",
@@ -599,5 +599,9 @@
   "price.change": "Change the price",
   "price.why": "Why",
   "price.each": "New price for one",
-  "price.title": "Price"
+  "price.title": "Price",
+  "practice.across": "PRACTICE",
+  "practice.owner_told": "Once you are selling, the owner is told when it starts and what was made in it.",
+  "notice.practice_started": "{name} started practise mode at {where}, until {until}.",
+  "notice.practice_ended": "Practise mode of {name} at {branch} ended. Practice orders: {orders}, AED {total}."
 }

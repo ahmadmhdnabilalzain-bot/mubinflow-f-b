@@ -2,8 +2,8 @@
 
 ## 1. Branch and commit
 
-`claude/setup`. All checks below ran on `d922a45`, which has `claude/stage-2` at `01e52dd` merged in. Only this report
-was added after it.
+`claude/setup`. All checks below ran on `b52b669`, which has `claude/stage-3` at `17978dd` merged in. Only this report
+was changed after it.
 
 ## 2. What a user can now do
 
@@ -19,16 +19,17 @@ was added after it.
 ## 3. Proof
 
 ```
-pnpm lint        Checked 1026 files in 689ms. No fixes applied.
-pnpm typecheck   exit 0, no output
-pnpm db:types    Database is up to date / Wrote apps/api/src/platform/db-types.ts   (no diff)
-npx vitest run   Test Files  90 passed (90)
-                 Tests  827 passed (827)
-pnpm build       ✓ built in 873ms
-pnpm e2e --trace off    82 passed (5.3m)
+pnpm lint        Checked 1207 files in 838ms. No fixes applied.
+pnpm typecheck   exit 0
+pnpm db:types    exit 0, no diff
+npx vitest run   Test Files  117 passed (117)
+                 Tests  1047 passed (1047)
+pnpm build       exit 0
+pnpm e2e --trace off    101 passed (6.5m)
 ```
 
-Pages were looked at with `pnpm shots` on the seeded demo: desktop and phone, English and Arabic.
+Pages were looked at with `pnpm shots` on the seeded demo before stage 3 was merged: desktop and phone, English and
+Arabic. The demo was not seeded again and no new pictures were taken after the merge.
 
 ## 4. Not done
 
@@ -76,8 +77,19 @@ Exports: `practiceStatus(ctx)`, `hasPractised(ctx)`, `listStations(ctx)`.
 tables, pay and bill pages, kitchen ticket card, a card on the home page, error texts in `ordering`, `payments`,
 `guests` and `ledger`, and `demo/setup.ts`.
 
+**After merging stage 3**
+- Kitchen printing, discount and printed-bill signals are announced through `announce()` too, so printers and the
+  owner's alerts hear nothing of practice. `openOrders`, `lateTickets` and a guest's past visits leave it out.
+- Nightlife: somebody practising can look but change nothing (`practice_no_nightlife`, in its `http/routes.ts`), because
+  the door, tabs and card holds are real records. Ordering exports `isPractising(ctx)` for it.
+- Browser tests: the stage 3 limit of 100 new companies an hour per address was reached by the whole suite. `signUp` in
+  `e2e/support/fixtures.ts` now sends its own `x-forwarded-for`, and `playwright.config.ts` sets `MF_PROXIES=1`.
+
 ## 6. For the lead and other packages
 
+- A trainee can still sell a gift card, take a deposit or move drawer cash: those are not orders or bills and stay real.
+  Decide whether practise mode should refuse them.
+- The demo test's time was not measured again after stage 3.
 - **Owner reports and anything else that reads `ordering` tables must leave out `practice` orders.**
 - **Printers and delivery apps:** nothing is announced for practice orders, so event handlers never see them. Code that
   reads tickets or orders directly must check `practice`.

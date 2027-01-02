@@ -25,6 +25,10 @@ interface Line {
   key: string
   ingredientId: string
   orderLineId: string | null
+  /** What the order line asked for. */
+  orderedId: string
+  /** Something else came in its place. */
+  substitute: boolean
   packName: string
   packQty: number
   packs: string
@@ -39,6 +43,8 @@ const blank = (): Line => ({
   key: newId(),
   ingredientId: '',
   orderLineId: null,
+  orderedId: '',
+  substitute: false,
   packName: '',
   packQty: 0,
   packs: '',
@@ -58,6 +64,7 @@ const fromOrder = (order: PurchaseOrder): Line[] =>
             ...blank(),
             ingredientId: l.ingredientId,
             orderLineId: l.id,
+            orderedId: l.ingredientId,
             packName: l.packName,
             packQty: l.packQty,
             packs: packsText(left),
@@ -269,6 +276,7 @@ function DeliveryLine({
   const name = useLocalName()
   const format = useFormat()
   const item = ingredients.find((x) => x.id === line.ingredientId)
+  const asked = ingredients.find((x) => x.id === line.orderedId)
   const cold = item && item.storage !== 'ambient'
   const standard = item
     ? [
@@ -291,7 +299,7 @@ function DeliveryLine({
           className="flex-1"
           label={t('ingredient')}
           value={line.ingredientId}
-          disabled={ordered}
+          disabled={ordered && !line.substitute}
           onChange={(e) => {
             const next = ingredients.find((x) => x.id === e.target.value)
             const first = next?.packs[0]
@@ -304,12 +312,23 @@ function DeliveryLine({
             })
           }}
           placeholder={t('choose')}
-          options={ingredients.map((x) => ({ value: x.id, label: name(x) }))}
+          options={ingredients
+            .filter((x) => !asked || x.baseUnit === asked.baseUnit)
+            .map((x) => ({ value: x.id, label: name(x) }))}
         />
         <IconButton label={t('common:delete')} onClick={onRemove}>
           <Trash2 className="size-4.5" aria-hidden />
         </IconButton>
       </div>
+      {ordered &&
+        asked &&
+        (line.substitute ? (
+          <p className="text-sm text-warn">{t('receive.instead_of', { name: name(asked) })}</p>
+        ) : (
+          <Button variant="quiet" size="lg" onClick={() => onChange({ substitute: true })}>
+            {t('receive.something_else')}
+          </Button>
+        ))}
       {item && (
         <>
           <div className="grid grid-cols-2 gap-3">
@@ -323,7 +342,7 @@ function DeliveryLine({
             <SelectField
               label={t('pack')}
               value={line.packName}
-              disabled={ordered}
+              disabled={ordered && !line.substitute}
               onChange={(e) =>
                 onChange({
                   packName: e.target.value,

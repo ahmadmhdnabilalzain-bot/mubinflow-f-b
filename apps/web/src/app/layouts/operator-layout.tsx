@@ -7,12 +7,13 @@ import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { ErrorState, IconButton, Loading } from '@/shared/ui'
 
-const LINKS: { to: string; label: string; needs: OperatorCapability }[] = [
+const LINKS: { to: string; label: string; needs: OperatorCapability; sellerOnly?: true }[] = [
   { to: '/operator', label: 'nav.customers', needs: 'customers_view' },
   { to: '/operator/invoices', label: 'nav.invoices', needs: 'billing' },
   { to: '/operator/plans', label: 'nav.plans', needs: 'customers_view' },
   { to: '/operator/messages', label: 'nav.messages', needs: 'customers_view' },
   { to: '/operator/team', label: 'nav.team', needs: 'customers_view' },
+  { to: '/operator/resellers', label: 'nav.resellers', needs: 'staff', sellerOnly: true },
   { to: '/operator/business', label: 'nav.business', needs: 'business' },
 ]
 
@@ -33,7 +34,7 @@ function Shell() {
   const t = useT('operator')
   const common = useT('common')
   const { lang, setLang } = useI18n()
-  const { staff, can } = useOperator()
+  const { staff, can, isSeller } = useOperator()
   const navigate = useNavigate()
   const logout = useAction(operatorStaffApi.operatorLogout, { onDone: () => navigate('/operator/login') })
   return (
@@ -41,7 +42,9 @@ function Shell() {
       <header className="bg-nav text-nav-ink print:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <img src="/icon.svg" alt="" className="size-8" />
-          <span className="flex-1 font-semibold text-white">{t('title')}</span>
+          <span className="flex-1 font-semibold text-white">
+            <bdi>{staff.resellerName ?? t('title')}</bdi>
+          </span>
           <span className="hidden text-sm sm:inline">
             {staff.name} · {t(`role.${staff.role}`)}
           </span>
@@ -64,7 +67,7 @@ function Shell() {
         </div>
         <nav aria-label={common('menu')} className="mx-auto max-w-6xl px-2">
           <ul className="flex flex-wrap">
-            {LINKS.filter((l) => can(l.needs)).map((l) => (
+            {LINKS.filter((l) => can(l.needs) && (isSeller || !l.sellerOnly)).map((l) => (
               <li key={l.to}>
                 <NavLink
                   to={l.to}

@@ -70,6 +70,8 @@ test('an owner orders what is low, receives it and enters the bill', async ({ pa
 })
 
 test('an owner sends an order by email and the supplier confirms it', async ({ page, browser }) => {
+  // Its own address, so that the mail of this test is told apart from any other's.
+  const address = `orders-${crypto.randomUUID()}@poultry.example.com`
   const { branchId } = await signUp(page)
   const ingredientId = crypto.randomUUID()
   const supplierId = crypto.randomUUID()
@@ -77,9 +79,9 @@ test('an owner sends an order by email and the supplier confirms it', async ({ p
   await api(page.request, purchasingApi.saveSupplier, {
     branchId,
     params: { id: supplierId },
-    body: { name: 'Emirates Poultry', email: 'orders@poultry.example.com', phone: '0501234567' },
+    body: { name: 'Emirates Poultry', email: address, phone: '0501234567' },
   })
-  const order = await api(page.request, purchasingApi.createOrder, {
+  await api(page.request, purchasingApi.createOrder, {
     branchId,
     body: {
       supplierId,
@@ -110,7 +112,7 @@ test('an owner sends an order by email and the supplier confirms it', async ({ p
 
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const supplier = await context.newPage()
-  await supplier.goto(new URL(sentOrderLink(order.id), page.url()).href)
+  await supplier.goto(new URL(sentOrderLink(address), page.url()).href)
   await expect(supplier.getByRole('heading', { name: 'Order 1' })).toBeVisible()
   await expect(supplier.getByText('2 x Box 10 kg')).toBeVisible()
   await expectGoodPage(supplier)
@@ -208,6 +210,76 @@ test('a delivery photo can be seen again, and a suggestion says why that supplie
   await page.goto('/purchasing/orders')
   await expect(page.getByText('Cheapest of 2 suppliers. Dear Foods asks 33% more.')).toBeVisible()
   await expectGoodPage(page)
+})
+
+test('a store keeper receives a substitute against the ordered line', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, thigh, supplierId] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+  for (const [id, name] of [
+    [breast, 'Chicken'],
+    [thigh, 'Chicken thigh'],
+  ] as const) {
+    await api(page.request, stockApi.saveIngredient, { branchId, params: { id }, body: { ...chicken, name } })
+  }
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 1_000 },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: /Order 1/ }).click()
+  await page.getByRole('button', { name: 'Something else came instead' }).click()
+  await page.getByLabel('Ingredient').selectOption({ label: 'Chicken thigh' })
+  await expect(page.getByText(/Instead of Chicken\./)).toBeVisible()
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Batch number').fill('T-1')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(page.getByText('No bill yet')).toBeVisible()
+  await page.goto('/purchasing/orders')
+  await expect(page.getByText('Chicken thigh came instead')).toBeVisible()
+})
+
+test('an owner makes an order repeat every Monday and stops it again', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [ingredientId, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [{ ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 2_000 }],
+    },
+  })
+  await page.goto('/purchasing/orders')
+  await page.getByRole('button', { name: 'Repeat this order' }).click()
+  const dialog = page.getByRole('dialog')
+  // Before a day is picked: a chip fades into its colour, and a check mid-fade reads a colour that is never seen.
+  await expectGoodPage(page)
+  const monday = dialog.getByRole('button', { name: 'Monday' })
+  await monday.click()
+  await expect(monday).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('2 x Box 10 kg Chicken')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Stop repeating' }).click()
+  await expect(page.getByText('Standing orders')).toHaveCount(0)
 })
 
 for (const lang of ['en', 'ar'] as const) {

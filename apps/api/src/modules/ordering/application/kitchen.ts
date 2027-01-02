@@ -634,7 +634,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
     .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''))
   const allDay = new Map<string, { name: string; nameAr: string | null; qty: number }>()
   for (const ticket of open) {
-    // Practice food is not cooked, so it does not count towards what to make.
+    // Practice food is not cooked, and ready food is made, so neither counts towards what to make.
     if (ticket.state === 'held' || ticket.state === 'ready' || ticket.practice) continue
     for (const line of ticket.lines.filter((l) => !l.cancelled && !l.ready)) {
       const count = allDay.get(line.name) ?? { name: line.name, nameAr: line.nameAr, qty: 0 }

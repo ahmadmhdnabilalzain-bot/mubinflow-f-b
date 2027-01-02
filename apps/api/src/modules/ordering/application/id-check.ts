@@ -35,7 +35,8 @@ export async function answerIdCheck(
   input: BodyOf<typeof orderingApi.idCheck>,
 ): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
-  await recordIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
+  // Nobody is served while practising, so the log for inspectors stays as it is.
+  if (!order.practice) await recordIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
   if (input.outcome === 'passed') {
     await ctx.tx
       .updateTable('ordering.guestOrder')

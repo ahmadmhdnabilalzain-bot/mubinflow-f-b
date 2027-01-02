@@ -30,6 +30,10 @@ export interface PageRoute {
   only?: 'cloud'
   /** Only for these kinds of venue. In every other branch the page and its menu entry do not exist. */
   venues?: readonly VenueType[]
+  /** About tables, which a venue that only cooks for delivery does not have. */
+  needsTables?: boolean
+  /** Where somebody is sent instead, when this page is not for their venue. */
+  elsewhere?: string
   /** Only for companies with more than one branch. */
   group?: boolean
   /** Hides the page and its menu entry from people without it. */
@@ -48,11 +52,16 @@ export interface PageRoute {
 
 /** Each page folder has a route.ts that default-exports this. Pages are found automatically. */
 /** Whether a page belongs in the branch somebody is working in. */
+export const hasTables = (branch: { venueTypes: readonly VenueType[] }): boolean =>
+  branch.venueTypes.some((v) => v !== 'cloud_kitchen')
+
 export const fitsVenue = (
-  route: Pick<PageRoute, 'venues' | 'group'>,
+  route: Pick<PageRoute, 'venues' | 'group' | 'needsTables'>,
   branch: { venueTypes: readonly VenueType[] },
   branches: number,
 ): boolean =>
-  (!route.venues || route.venues.some((v) => branch.venueTypes.includes(v))) && (!route.group || branches > 1)
+  (!route.venues || route.venues.some((v) => branch.venueTypes.includes(v))) &&
+  (!route.group || branches > 1) &&
+  (!route.needsTables || hasTables(branch))
 
 export const defineRoute = (route: PageRoute): PageRoute => route

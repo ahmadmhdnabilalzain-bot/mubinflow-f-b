@@ -235,6 +235,11 @@ describe('every report ties to the books and the VAT return', () => {
     expect((await query('items', { hour: '3' })).rows).toHaveLength(0)
   })
 
+  it('sets New Year beside the New Year before', async () => {
+    const days = await query('days', { compare: 'holiday' })
+    expect(days.previousRange).toEqual({ from: '2026-01-01', to: '2026-01-01' })
+  })
+
   it('ranks food and drinks apart', async () => {
     const food = await query('items', { group: 'food' })
     const drinks = await query('items', { group: 'drinks' })
