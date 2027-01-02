@@ -217,6 +217,8 @@ export const GroupOption = z.object({
   removesAllergens: z.array(Allergen),
   removesTag: FoodTag.nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
+  /** One more question asked of whoever takes this option, such as the dressing of a salad. */
+  followGroupId: Id.nullable().optional(),
 })
 export type GroupOption = z.infer<typeof GroupOption>
 

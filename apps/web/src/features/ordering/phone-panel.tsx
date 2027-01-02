@@ -14,7 +14,6 @@ export const isAway = (order: Order) => AWAY.has(order.channel) && order.tableId
 /** Beside the menu while a caller orders: where it goes, what it costs to bring, when, their usual and the link. */
 export function PhonePanel({ order, onAdd }: { order: Order; onAdd: (lines: BasketLine[]) => void }) {
   const t = useT('ordering')
-  const format = useFormat()
   const facts = useApi(phoneOrderApi.facts, { params: { id: order.id }, live: ['ordering'] })
   const [editing, setEditing] = useState(false)
   const [linking, setLinking] = useState(false)
@@ -31,11 +30,12 @@ export function PhonePanel({ order, onAdd }: { order: Order; onAdd: (lines: Bask
           {t(data.kind === 'delivery' ? 'phone.delivery_to' : 'phone.pickup', { zone: data.zone ?? '' })}
         </span>
         {data.address && <span className="text-ink-soft"> · {data.address}</span>}
-        <span className="block text-sm text-ink-soft">
-          {order.dueAt
-            ? t('phone.wanted', { time: format.dateTime(order.dueAt) })
-            : t('phone.promise', { count: data.leadMinutes })}
-        </span>
+        {/* A wanted time is already above the order, in its header. */}
+        {!order.dueAt && (
+          <span className="block text-sm text-ink-soft">
+            {t('phone.promise', { count: data.leadMinutes })}
+          </span>
+        )}
       </p>
       {/* Side by side on a phone, so that the menu keeps most of the screen. */}
       <div className="flex w-full gap-2 sm:w-auto [&>*]:flex-1">

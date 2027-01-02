@@ -1,4 +1,5 @@
 import type { Allergen, SellableItem } from '@mubinflow/contracts'
+import { allGroups } from '@mubinflow/core'
 import { TriangleAlert } from 'lucide-react'
 import { useFoodWords, useOptionsText } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -37,8 +38,10 @@ export function Allergy({ found }: { found: readonly Allergen[] }) {
 
 const optionsOf = (item: SellableItem | undefined, chosen: BasketLine['options'], standard: boolean) =>
   chosen.flatMap((c) => {
-    const o = item?.groups.flatMap((g) => g.options).find((x) => x.id === c.optionId)
-    return o && (standard || !o.isDefault) ? [{ ...o, qty: c.qty }] : []
+    const o = allGroups(item?.groups ?? [])
+      .flatMap((g) => g.options)
+      .find((x) => x.id === c.optionId)
+    return o && (standard || !o.isDefault || c.onSide) ? [{ ...o, qty: c.qty, onSide: c.onSide }] : []
   })
 
 /**

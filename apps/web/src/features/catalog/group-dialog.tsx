@@ -4,8 +4,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 import { useSession } from '@/entities/session'
-import { useAction } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
 import {
   Button,
@@ -34,6 +34,7 @@ const blankOption = () => ({
   removesAllergens: [],
   removesTag: null,
   calories: null,
+  followGroupId: null,
 })
 
 /** A group of sizes, choices, extras or things to leave out, shared by every item that asks it. */
@@ -47,11 +48,20 @@ export function GroupDialog({
   onSaved?: (id: string) => void
 }) {
   const t = useT('catalog')
+  const localName = useLocalName()
   const toast = useToast()
   const errorText = useErrorText('catalog')
   const { can } = useSession()
   const menuOptions = useMenuOptions()
   const [id] = useState(() => group?.id ?? newId())
+  const groups = useApi(catalogApi.listGroups)
+  // What can be asked inside an option: any other question that asks nothing further itself.
+  const inner = [
+    { value: '', label: t('groups.then_ask_none') },
+    ...(groups.data ?? [])
+      .filter((g) => g.id !== id && g.options.every((o) => !o.followGroupId))
+      .map((g) => ({ value: g.id, label: localName(g) })),
+  ]
   const save = useAction(catalogApi.saveGroup, {
     refreshes: [catalogApi.listGroups, catalogApi.priceHistory],
     onDone: () => {
@@ -231,6 +241,15 @@ export function GroupDialog({
                       />
                     )}
                   />
+                  {kind !== 'remove' && inner.length > 1 && (
+                    <SelectField
+                      label={t('groups.then_ask')}
+                      options={inner}
+                      {...form.register(`options.${i}.followGroupId`, {
+                        setValueAs: (v: string | null) => v || null,
+                      })}
+                    />
+                  )}
                   {kind === 'extra' && (
                     <TextField
                       label={t('groups.max_qty')}

@@ -38,6 +38,9 @@ export interface Settings {
   updateFrom: string
   updateUntil: string
   keepDays: number
+  /** Where new versions are fetched from by itself, and the key they must be signed with. Empty: off. */
+  updateUrl: string
+  updateKey: string
   /** The name phones use with https, and how to prove it is ours. Empty: plain http only. */
   httpsName: string
   httpsProvider: '' | 'duckdns' | 'cloudflare'
@@ -65,6 +68,8 @@ const NAMES: Record<keyof Omit<Settings, 'home'>, string> = {
   updateFrom: 'MF_UPDATE_FROM',
   updateUntil: 'MF_UPDATE_UNTIL',
   keepDays: 'MF_BACKUP_KEEP_DAYS',
+  updateUrl: 'MF_UPDATE_URL',
+  updateKey: 'MF_UPDATE_KEY',
   httpsName: 'MF_HTTPS_NAME',
   httpsProvider: 'MF_HTTPS_PROVIDER',
   httpsToken: 'MF_HTTPS_TOKEN',
@@ -97,6 +102,8 @@ export function defaults(home: string): Settings {
     updateFrom: '05:00',
     updateUntil: '07:00',
     keepDays: 14,
+    updateUrl: '',
+    updateKey: '',
     httpsName: '',
     httpsProvider: '',
     httpsToken: '',
@@ -111,7 +118,12 @@ export const folders = (home: string) => ({
   status: path.join(home, 'status'),
   logs: path.join(home, 'logs'),
   certificates: path.join(home, 'certificates'),
-  /** Names the version that runs, and one that waits to be put in. */
+  /** The server's own bridge to the printers keeps its connection and journal here. */
+  bridge: path.join(home, 'bridge'),
+  /** Versions fetched by itself. Those an installer brings lie beside the program. */
+  versions: path.join(home, 'versions'),
+  /** Names the version that runs, the one before it, and one that waits to be put in. */
+  previous: path.join(home, 'previous-version'),
   current: path.join(home, 'current-version'),
   next: path.join(home, 'next-version'),
 })

@@ -144,7 +144,8 @@ function Why({ line }: { line: Line }) {
   const t = useT('purchasing')
   const format = useFormat()
   const { why, baseUnit } = line
-  const qty = (n: number) => format.qty(n, baseUnit)
+  // Nobody counts part of a bottle or a bun.
+  const qty = (n: number) => format.qty(baseUnit === 'pc' ? Math.ceil(n / 1_000) * 1_000 : n, baseUnit)
   return (
     <span className="text-sm text-ink-soft">
       {why.weeks > 0

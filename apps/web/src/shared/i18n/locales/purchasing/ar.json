@@ -357,7 +357,7 @@
   "tonight.topped_up": "عبوات أُضيفت لبلوغ الحد الأدنى للمورد: {count}.",
   "tonight.short_of_minimum": "أقل من الحد الأدنى لهذا المورد بمبلغ {amount}؛ والزيادة لن تبقى صالحة.",
   "tonight.made": "تم إنشاء الطلبية.",
-  "requests.title": "طلبات الشراء",
+  "requests.title": "طلبات المواد",
   "requests.intro": "اطلب ما أوشك على النفاد، ومن يتولى الشراء يحوّله إلى أوامر.",
   "requests.add": "أضف صنفًا",
   "requests.quantity": "الكمية",

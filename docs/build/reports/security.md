@@ -63,7 +63,7 @@ Nothing here is merged to `main` by this session. Open weaknesses are listed in 
 need work by somebody:
 
 - People and roles can still be changed from a venue server (design in section 7, not built, as asked).
-- Venue servers speak plain http, and there is no password reset: both are with other branches.
+- Venue servers speak plain http: that is with another branch.
 - On pages that are partly shared, the buttons are still shown to a one-Branch person; the page says why they will refuse.
 - A scheduled report's file is not limited to the person it was sent to.
 - A waste photo taken in the cloud for a venue Branch, before its record reached the venue, stays unprotected.
