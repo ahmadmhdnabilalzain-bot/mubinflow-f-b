@@ -254,6 +254,18 @@ for (const lang of ['en', 'ar'] as const) {
   })
 }
 
+test('a drawer somebody else has open is not offered, and the day report names it', async ({ page }) => {
+  const { company } = await venue(page)
+  const branchId = company.branchId
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Pool bar', floatFils: 20_000 },
+    branchId,
+  })
+  await page.goto('/money/shifts')
+  await page.getByRole('button', { name: 'Day report' }).click()
+  await expect(page.getByText(/Pool bar is still open since/)).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {
     const { company, menu, tables } = await venue(page)

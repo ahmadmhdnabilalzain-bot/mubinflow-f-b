@@ -552,5 +552,7 @@
   "lost.find": "Find",
   "lost.none": "Nothing was sold here to this number.",
   "lost.show": "Show the code",
-  "code.print": "Print the code"
+  "code.print": "Print the code",
+  "report.still_open": "{drawer} is still open since {date} ({name}). Close it before you check this day.",
+  "report.other_days": "{amount} of this day's cash went through a drawer opened on another day. It is counted with that day."
 }

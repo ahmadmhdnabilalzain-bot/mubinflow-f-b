@@ -161,7 +161,13 @@ export type MoneyReport = z.infer<typeof MoneyReport>
 export const ShiftReport = MoneyReport.extend({ shift: ShiftSummary })
 export type ShiftReport = z.infer<typeof ShiftReport>
 
-export const DayReport = MoneyReport.extend({ shifts: z.array(ShiftSummary) })
+export const DayReport = MoneyReport.extend({
+  shifts: z.array(ShiftSummary),
+  /** Drawers of this day or an earlier one that nobody has closed yet. */
+  openDrawers: z.array(z.object({ drawer: z.string(), userName: z.string(), businessDay: IsoDate })),
+  /** Cash of this day that went through a drawer opened another day, and is counted there. */
+  cashInOtherDaysFils: z.int(),
+})
 export type DayReport = z.infer<typeof DayReport>
 
 export const Till = z.object({
