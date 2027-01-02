@@ -30,9 +30,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11 Reservations, waitlist and events | 9 | 3 | 4 | 2 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 6 | 7 | 1 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
-| 7.14 Inventory | 15 | 8 | 4 | 2 | 1 |
-| 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
-| 7.16 Purchasing and suppliers | 13 | 7 | 3 | 3 | 0 |
+| 7.14 Inventory | 15 | 9 | 4 | 1 | 1 |
+| 7.15 Recipes, costing and menu engineering | 13 | 8 | 2 | 2 | 1 |
+| 7.16 Purchasing and suppliers | 13 | 9 | 2 | 2 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 5 | 2 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 6 | 6 | 0 | 2 |
 | 7.19 Staff, rota and payroll | 11 | 10 | 1 | 0 | 0 |
@@ -42,13 +42,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 120 | 111 | 37 | 30 |
+| **Total** | 298 | 124 | 109 | 35 | 30 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 58 | 48 | 1 | 15 |
-| Should | 148 | 58 | 55 | 21 | 14 |
-| Differentiator | 28 | 4 | 8 | 15 | 1 |
+| Must | 122 | 62 | 44 | 1 | 15 |
+| Should | 148 | 58 | 56 | 20 | 14 |
+| Differentiator | 28 | 4 | 9 | 14 | 1 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -286,9 +286,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | --- | --- | --- | --- | --- | --- |
 | 7.14.1 | M | Purchase, stock and recipe units with conversions | done | Packs: web:features/stock/ingredient-form.tsx, units.tsx; api:purchasing/domain/amounts.test.ts:5; stock/domain/domain.test.ts:142 | One pack level (no case-of-boxes chain) |
 | 7.14.2 | M | Auto depletion incl. modifiers and packaging | done | api:stock/application/sales.ts; stock.test.ts:148; domain.test.ts:79 | - |
-| 7.14.3 | M | Low-stock alerts (push/email/WhatsApp) and suggested order | partly | api:stock/application/movements.ts `announceLow`; stock.test "says at once that meat fell under 5 kg"; 09:00 list; /purchasing/orders says why a supplier | Alert is in-app only: no push, email or WhatsApp. On claude/supply-rest. |
+| 7.14.3 | M | Low-stock alerts (push/email/WhatsApp) and suggested order | done | api:stock/application/movements.ts `announceLow`; stock.test "says at once that meat fell under 5 kg"; 09:00 list; push, email and WhatsApp by each person's choice (platform/notices, stock/notice-kinds.test); /purchasing/tonight | Never tried on a real phone or mail service. On claude/supply-rest. |
 | 7.14.4 | M | Several stores per branch | done | `stock.place`; move between store rooms on /stock; stock.test "moves stock between the store rooms" | - On claude/supply-rest. |
-| 7.14.5 | M | Full and partial counts on phone, blind | done | /stock/count; stock.test.ts:306; e2e/stock.spec.ts:7 (phone size) | Daily and per-place count kinds have no test |
+| 7.14.5 | M | Full and partial counts on phone, blind | done | /stock/count; stock.test "counts blind", "walks a shelf in the order set, knows printed codes"; e2e/stock "a count on a phone keeps going without a connection", EN and AR | Opening the app with no connection is not covered; camera scan never tried on a real phone; daily count kind has no test. On claude/supply-rest. |
 | 7.14.6 | M | Waste log with reason, photo, value | done | /stock/log with "See the photo"; stock.test.ts; e2e/stock "the photo taken of wasted food can be seen again" | - On claude/supply-rest. |
 | 7.14.7 | M | Actual against theoretical variance | done | /stock/usage; stock.test.ts:306-345 | - |
 | 7.14.8 | S | Batch, expiry, FEFO, labels | done | domain.test.ts:205; purchasing.test.ts:103; /print/label; e2e/compliance.spec.ts:183 | Label is typed by hand, not printed from a batch or production |
@@ -298,7 +298,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.14.12 | S | Transfers between stores and branches | done | /stock/transfers; between store rooms on /stock; refusal with reason and pictures; stock.test, stock/two-servers.test, e2e/stock | A move inside a branch has no dispatch and receipt step. On claude/supply-rest. |
 | 7.14.13 | S | Returnables | missing | none | All |
 | 7.14.14 | S | Non-food stock and breakage | partly | Categories `packaging`, `cleaning`, `other` | No uniforms or smallware, no breakage reason, no test |
-| 7.14.15 | D | Forecast by weekday, season, booking, event | missing | Suggestions use level plus 4-week average (api:purchasing/application/orders.ts) | All |
+| 7.14.15 | D | Forecast by weekday, season, booking, event | partly | /purchasing/tonight: same weekday and bookings; purchasing/domain/tonight.test | No season, holiday or event. On claude/supply-rest. |
 
 ## 7.15 Recipes, costing and menu engineering
 
@@ -308,11 +308,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.15.2 | M | Sub-recipes | done | Prep items; domain.test.ts:98,122; stock.test.ts:347 | - |
 | 7.15.3 | M | Yield and trim loss | done | `usableBp`, ingredient form; domain.test.ts:98; planned/actual batch stock.test.ts:347 | By-products of one fish not split |
 | 7.15.4 | M | Cost method choice | done | /stock/recipes costing dialog; stock.test.ts:252; stock/two-servers.test.ts:117 | - |
-| 7.15.5 | M | Recipe versions with effective dates | partly | `stock.recipe_version`; cost frozen at sale, stock.test.ts:167 | No effective date (cannot schedule a change); no screen lists old versions |
+| 7.15.5 | M | Recipe versions with effective dates | done | `effective_from`, scheduled and withdrawn changes, old versions in the recipe editor; stock.test "keeps selling by the old one until then"; e2e/stock | - On claude/supply-rest. |
 | 7.15.6 | S | Packaging, garnish, staff-meal cost | partly | Takeaway-only lines (domain.test.ts:79); staff meal on /stock/log | No test records a staff meal |
 | 7.15.7 | S | Cost by channel incl. each app after commission | being built (claude/delivery) | delivery `api:channels/application/payouts.ts:~530-580`, delivery-apps profit tab | Per app totals only; no per-dish view, no dine-in vs takeaway comparison. On claude/insights: per-dish and per-channel profit with one commission rate for all apps |
 | 7.15.8 | S | Menu engineering matrix | done | /stock/menu-engineering; stock.test.ts:167; domain.test.ts:235 | - |
-| 7.15.9 | S | Price-rise alert with dishes and suggested price | done | api:stock/application/recipes.ts:230; stock.test.ts:275-282; suggested price on /stock/recipes | Suggested price is on the page, not in the alert |
+| 7.15.9 | S | Price-rise alert with dishes and suggested price | done | api:stock/application/recipes.ts and price-check.ts; warning while a bill is typed (e2e/purchasing "a dearer bill is warned about"); stock.test "is warned about before and after saving" | Suggested price is on the page, not in the alert. On claude/supply-rest. |
 | 7.15.10 | S | Substitute ingredients | missing | none | All |
 | 7.15.11 | S | Allergen roll-up to dish | done | stock.test.ts:420; web:pages/console/menu-item/page.tsx:400-422 ("mark them"); /stock/recipes warning | Staff must press to copy it onto the menu item |
 | 7.15.12 | S | Recipe book with photos and method, locked | partly | Method text in recipe editor; `stock.recipes` locks editing | No photos; no book for cooks (/stock/recipes needs `stock.view_cost`, which kitchen lacks) |
@@ -322,15 +322,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.16.1 | M | Supplier record | done | /purchasing/suppliers; purchasing.test.ts:197,262; e2e/purchasing.spec.ts:12 | Minimum order only warns; one contact |
+| 7.16.1 | M | Supplier record | done | /purchasing/suppliers; purchasing.test; e2e/purchasing | One contact. Minimum order is topped up on tonight's order, elsewhere only warned. |
 | 7.16.2 | M | Price list with full history | done | Price list tab; e2e/purchasing.spec.ts:12; bill price history stock.test.ts:268 | - |
-| 7.16.3 | M | Request, approval, order, receipt, bill: three-way match | partly | purchasing.test "needs a manager above that percentage"; bill shows the difference from the order and the delivery | No separate purchase request. Only lines tied to a delivery of an order are compared with its price. On claude/supply-rest. |
+| 7.16.3 | M | Request, approval, order, receipt, bill: three-way match | done | /purchasing/requests (kitchen asks, buyer orders or declines); purchasing.test "lets the kitchen ask", "needs a manager above that percentage"; bill shows the difference from order and delivery | Only lines tied to a delivery of an order are compared with its price. On claude/supply-rest. |
 | 7.16.4 | M | Short, damaged, substituted; credits and returns | done | Refused packs, partly received, close a short order, credit with returned qty; purchasing.test "lets a short order be closed", "links what came instead to the line that was ordered" | - On claude/supply-rest. |
-| 7.16.5 | M | Payables ageing and due reminders | partly | /money/pay-suppliers: overdue and due in 7 days (web:features/ledger/bills.tsx:70) | No age buckets, no reminder notification |
+| 7.16.5 | M | Payables ageing and due reminders | done | /money/pay-suppliers age groups; daily reminder `ledger.bills_due`; core/ageing.test, ledger.test "reminds of bills due soon or late" | - On claude/supply-rest. |
 | 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | done | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order; standing orders: purchasing.test "makes the same order again", e2e/purchasing | Real email service and WhatsApp template never tried. On claude/supply-rest. |
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - On claude/supply-rest. |
-| 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; purchasing/reading.test; e2e/purchasing "photographs a bill" | Real reader never tried against the Claude API. On claude/supply-rest. |
-| 7.16.9 | S | Compare quotes; preferred and backup supplier | missing | Suggestions just take the latest price recorded | Comparison view, preferred, backup |
+| 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; PDF text read on our own server; purchasing/reading.test, pdf-text.test; e2e/purchasing "photographs a bill" | A photo or scan is typed beside the picture unless a reading key is set; the Claude API was never tried. On claude/supply-rest. |
+| 7.16.9 | S | Compare quotes; preferred and backup supplier | partly | /purchasing/prices compares suppliers per kg, litre or piece; tonight's order takes the cheapest | No preferred or backup supplier. On claude/supply-rest. |
 | 7.16.10 | S | Rebates, free goods, consignment | missing | none | All |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers" list; api:tax/tax.test.ts:311 | Nothing turns one into a bill or stock (`markIncomingUsed` has no caller) |
