@@ -2201,6 +2201,34 @@ export interface InboxAccount {
   secretKeys: Generated<string[]>
 }
 
+export interface InboxAssistant {
+  id: string
+  companyId: string
+  outletBranchId: string
+  provider: string
+  handoverPhone: string
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  lastCalledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxAssistantCall {
+  id: string
+  companyId: string
+  branchId: string
+  step: string
+  data: Json
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InboxBooking {
   id: string
   companyId: string
@@ -7506,6 +7534,8 @@ export interface DB {
   'identity.signInCard': IdentitySignInCard
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
+  'inbox.assistant': InboxAssistant
+  'inbox.assistantCall': InboxAssistantCall
   'inbox.booking': InboxBooking
   'inbox.chat': InboxChat
   'inbox.doNotCall': InboxDoNotCall

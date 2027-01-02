@@ -58,6 +58,7 @@ const WITHOUT_CONTRACT = [
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
+  'POST /api/inbox/voice/:id', // signed by the telephone service
   'POST /api/channels/webhook/:appId', // signed by the delivery app
   'GET /api/guest/app/:branchId/manifest.webmanifest', // public, as the shop page itself
   'GET /api/guest/app/:branchId/icon-:size.png', // public, as the shop page itself

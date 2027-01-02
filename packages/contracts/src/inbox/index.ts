@@ -262,7 +262,44 @@ export type DoNotCall = z.infer<typeof DoNotCall>
 const Typed = z.string().trim().min(1).max(30)
 const ReplyText = z.string().trim().min(1).max(1000)
 
+export const AssistantSettings = z.object({
+  provider: z.string().nullable(),
+  /** Where a caller is passed when a person is wanted. */
+  handoverPhone: z.string(),
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
+  companies: z.array(ConnectorInfo),
+  /** Where the telephone service sends the calls. */
+  address: z.string().nullable(),
+  lastCalledAt: IsoDateTime.nullable(),
+})
+export type AssistantSettings = z.infer<typeof AssistantSettings>
+
 export const inboxApi = {
+  assistant: endpoint({
+    method: 'GET',
+    path: '/inbox/assistant',
+    summary: 'The assistant that answers the telephone',
+    access: 'inbox.settings',
+    scope: 'branch',
+    only: 'cloud',
+    response: AssistantSettings,
+  }),
+  saveAssistant: endpoint({
+    method: 'PUT',
+    path: '/inbox/assistant',
+    summary: 'Connect or remove the telephone assistant',
+    access: 'inbox.settings',
+    scope: 'branch',
+    only: 'cloud',
+    secret: true,
+    body: z.object({
+      provider: z.string().max(40).nullable(),
+      handoverPhone: z.string().max(40).default(''),
+      fields: ConnectorValues.default({}),
+    }),
+    response: Ok,
+  }),
   threads: endpoint({
     method: 'GET',
     path: '/inbox/threads',

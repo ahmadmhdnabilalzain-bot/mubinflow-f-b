@@ -340,5 +340,16 @@
   "kind.driver_on_way": "Order is on its way",
   "kind.staff_alert": "Alert to a colleague",
   "kind.quotation": "Quotation",
-  "kind.gift_card": "Gift card for a friend"
+  "kind.gift_card": "Gift card for a friend",
+  "assistant.title": "Assistant on the telephone",
+  "assistant.intro": "It answers in Arabic and English and takes table bookings. It says it is a machine, passes to a person whenever asked, and never answers about allergies.",
+  "assistant.service": "Telephone service",
+  "assistant.off": "Switched off",
+  "assistant.handover": "Number of a person",
+  "assistant.handover_hint": "Callers are passed to this number. It must not be the line that is forwarded to the assistant.",
+  "assistant.address": "Address for the telephone service",
+  "assistant.last_call": "Last call: {at}",
+  "errors.handover_needed": "Enter the number a caller is passed to",
+  "audit.assistant_saved": "Connected the telephone assistant",
+  "audit.assistant_removed": "Switched off the telephone assistant"
 }

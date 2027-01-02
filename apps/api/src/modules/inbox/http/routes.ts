@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { Implement } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
+import { assistantSettings, saveAssistant, voiceWebhook } from '../application/assistant.ts'
 import { phoneWebhook, ringingCalls, setCall, typedCall } from '../application/calls.ts'
 import { reply, retry, threadDetail } from '../application/conversation.ts'
 import {
@@ -45,6 +46,11 @@ export function inboxRoutes(implement: Implement): void {
     ...(await listThreads(ctx, query)),
     channels: await connectedChannels(ctx),
   }))
+  implement(inboxApi.assistant, (ctx) => assistantSettings(ctx))
+  implement(inboxApi.saveAssistant, async (ctx, { body }) => {
+    await saveAssistant(ctx, body)
+    return ok
+  })
   implement(inboxApi.unread, async (ctx) => ({ count: await unreadCount(ctx) }))
   implement(inboxApi.thread, (ctx, { params }) => threadDetail(ctx, params.id))
   implement(inboxApi.start, (ctx, { body }) => startThread(ctx, body))
@@ -144,6 +150,13 @@ export function inboxWebhooks(app: FastifyInstance, services: Services): void {
       body: raw(request.body),
     })
     return ok
+  })
+  app.post('/inbox/voice/:id', LIMIT, async (request, reply) => {
+    const answer = await voiceWebhook(services, IdPath.parse(request.params).id, {
+      headers: request.headers,
+      body: raw(request.body),
+    })
+    return reply.type(answer.contentType).send(answer.body)
   })
   app.post('/inbox/phone/:id', LIMIT, async (request) => {
     await phoneWebhook(services, IdPath.parse(request.params).id, {
