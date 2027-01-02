@@ -38,6 +38,13 @@ for (const arabic of [false, true]) {
         chat: 'تحدث معنا',
         booked: 'حجزوا',
         yours: 'حجوزاتك',
+        account: 'حسابي',
+        name: 'اسمك',
+        mobile: 'رقم الهاتف المحمول',
+        sendCode: 'أرسل لي رمزاً',
+        code: 'الرمز',
+        signIn: 'تسجيل الدخول',
+        signOut: 'تسجيل الخروج',
       }
     : {
         publish: 'Publish the page',
@@ -48,6 +55,13 @@ for (const arabic of [false, true]) {
         chat: 'Chat with us',
         booked: 'Booked',
         yours: 'Your bookings',
+        account: 'My account',
+        name: 'Your name',
+        mobile: 'Mobile number',
+        sendCode: 'Send me a code',
+        code: 'Code',
+        signIn: 'Sign in',
+        signOut: 'Sign out',
       }
   test(`the owner publishes the page and a guest from Instagram chooses (${arabic ? 'ar' : 'en'})`, async ({
     page,
@@ -127,6 +141,22 @@ for (const arabic of [false, true]) {
       `/book/manage/${booked.token}`,
     )
     await expectGoodPage(guest)
+
+    // Signing in with the code shows that booking on the guest's own page, from any phone.
+    await guest.evaluate(() => localStorage.removeItem('mf.guest.bookings'))
+    await guest.getByRole('link', { name: words.account }).click()
+    await guest.getByLabel(words.name).fill('Mona')
+    await guest.getByRole('textbox', { name: words.mobile }).fill('0507654321')
+    const sent = guest.waitForResponse((r) => r.url().endsWith('/code') && r.ok())
+    await guest.getByRole('button', { name: words.sendCode }).click()
+    const { testCode } = await (await sent).json()
+    await guest.getByRole('textbox', { name: words.code }).fill(testCode)
+    await guest.getByRole('button', { name: words.signIn, exact: true }).click()
+    await expect(guest.locator(`a[href="/book/manage/${booked.token}"]`)).toBeVisible()
+    await expectGoodPage(guest)
+    await look(guest, `page-account-${arabic ? 'ar' : 'en'}`)
+    await guest.getByRole('button', { name: words.signOut, exact: true }).click()
+    await expect(guest.getByRole('button', { name: words.sendCode })).toBeVisible()
     await context.close()
   })
 }

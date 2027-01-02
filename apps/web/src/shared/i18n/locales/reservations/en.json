@@ -530,5 +530,17 @@
   "rules.part.occasionTasks": "Occasions",
   "audit.task_ticked": "Ticked a task for an occasion",
   "notice.occasion": "{name} booked for an occasion. Open the booking to see what to get ready.",
-  "errors.unknown_task": "That task is not on the list any more."
+  "errors.unknown_task": "That task is not on the list any more.",
+  "tonight.title": "Who is coming today",
+  "tonight.intro": "Read this together before service: tables, allergies, regulars and anyone who left unhappy last time.",
+  "tonight.empty": "No bookings for today",
+  "tonight.total": "Bookings: {parties}, guests: {guests}",
+  "tonight.people": "Party of {count}",
+  "tonight.table": "Table {names}",
+  "tonight.vip": "VIP",
+  "tonight.regular": "Visits: {count}",
+  "tonight.blocked": "On the do-not-serve list. Tell the manager.",
+  "tonight.allergy": "Allergy: {names}",
+  "tonight.avoids": "Avoids: {names}",
+  "tonight.complaint": "Unhappy on {day} ({rating} of 5):"
 }

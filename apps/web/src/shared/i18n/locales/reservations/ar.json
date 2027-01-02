@@ -569,5 +569,17 @@
   "rules.part.occasionTasks": "المناسبات",
   "audit.task_ticked": "أنجز مهمة لمناسبة",
   "notice.occasion": "حجز {name} لمناسبة. افتح الحجز لترى ما يجب تحضيره.",
-  "errors.unknown_task": "هذه المهمة لم تعد في القائمة."
+  "errors.unknown_task": "هذه المهمة لم تعد في القائمة.",
+  "tonight.title": "من يأتي اليوم",
+  "tonight.intro": "اقرؤوها معاً قبل الخدمة: الطاولات والحساسية والضيوف الدائمون ومن غادر غير راضٍ في المرة الأخيرة.",
+  "tonight.empty": "لا توجد حجوزات اليوم",
+  "tonight.total": "الحجوزات: {parties}، الضيوف: {guests}",
+  "tonight.people": "عدد الأشخاص: {count}",
+  "tonight.table": "الطاولة {names}",
+  "tonight.vip": "ضيف مميّز",
+  "tonight.regular": "عدد الزيارات: {count}",
+  "tonight.blocked": "مدرج في قائمة من لا يُخدم. أبلغ المدير.",
+  "tonight.allergy": "حساسية: {names}",
+  "tonight.avoids": "يتجنب: {names}",
+  "tonight.complaint": "لم يكن راضياً يوم {day} (التقييم {rating} من 5):"
 }

@@ -282,5 +282,9 @@
   "menu/branch.body": "Change the prices and dishes of this branch, as far as head office allows. Everything else follows the company's menu.",
   "menu/branch.first": "Find a dish and set its price here.",
   "team/procedures.body": "Write down how things are done here, such as closing the kitchen or what to do for an allergy. Staff search them on their phones.",
-  "team/procedures.first": "Press “Write a procedure” and start with the one new staff ask about most."
+  "team/procedures.first": "Press “Write a procedure” and start with the one new staff ask about most.",
+  "host/tonight.body": "Today’s bookings with what the team should know about each guest. Print it for the briefing.",
+  "host/tonight.first": "Open it before service and read it aloud.",
+  "team/hiring.body": "Post an opening and share its link or print it. People fill in a short form. Hire turns one into a staff file, and everyone’s details are deleted after the time you choose.",
+  "team/hiring.first": "Press “Post an opening” and write what you are looking for."
 }

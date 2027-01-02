@@ -4,6 +4,7 @@ import { channelsModule } from './modules/channels/index.ts'
 import { complianceModule } from './modules/compliance/index.ts'
 import { devicesModule } from './modules/devices/index.ts'
 import { floorModule } from './modules/floor/index.ts'
+import { guestAccountModule } from './modules/guestaccount/index.ts'
 import { guestsModule } from './modules/guests/index.ts'
 import { identityModule } from './modules/identity/index.ts'
 import { inboxModule } from './modules/inbox/index.ts'
@@ -57,4 +58,5 @@ export const modules: AppModule[] = [
   integrationsModule,
   noticesModule,
   publicPageModule,
+  guestAccountModule,
 ]

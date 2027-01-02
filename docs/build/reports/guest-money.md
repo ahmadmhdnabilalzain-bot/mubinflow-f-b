@@ -132,7 +132,7 @@ Faults it found, each now with a small test of its own:
 
 Both were in the back office refund added in section 10.
 
-For the owner of walk-outs: there is no way to correct a walked-out bill (a wrong dish, say). It needs the debt and the credit note to move together.
+A walked-out bill can now be corrected: the credit note and the debt move together (`nightlife.test`, and the random days credit walk-outs too). Open: a debt already collected or written off cannot be corrected.
 
 Not covered: delivery app orders, hotel room charges, catering invoices, foreign cash, chargebacks, loyalty rewards, and re-opened bills are not played. Guests paying from their phones are not played on the two-server day.
 
