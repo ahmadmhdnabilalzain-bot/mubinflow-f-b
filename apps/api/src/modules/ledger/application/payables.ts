@@ -266,6 +266,7 @@ export async function settleCheque(
     .set({
       status: cleared ? 'cleared' : action === 'bounce' ? 'bounced' : 'cancelled',
       clearedOn: cleared ? date : null,
+      claimedVatFils: cleared ? vatFils : null,
     })
     .where('id', '=', id)
     .execute()

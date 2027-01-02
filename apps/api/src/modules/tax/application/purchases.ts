@@ -104,3 +104,22 @@ export async function noteCashPayment(ctx: Ctx, payment: EventPayload<'ledger.su
     await cashPaid(ctx, bill.billId, payment.paymentId, payment.date, bill.amountFils)
   }
 }
+
+/** Used equipment sold: no bill of a guest, but VAT collected all the same. */
+export async function saleFromAsset(ctx: Ctx, sale: EventPayload<'ledger.asset_sold'>) {
+  await ctx.tx
+    .insertInto('tax.otherSale')
+    .values({
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'tax.other_sale', ${sale.assetId}::text)`,
+      companyId: ctx.companyId,
+      sourceId: sale.assetId,
+      number: sale.number,
+      date: sale.date,
+      party: sale.buyerName,
+      emirate: sale.emirate,
+      netFils: sale.netFils,
+      vatFils: sale.vatFils,
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+}

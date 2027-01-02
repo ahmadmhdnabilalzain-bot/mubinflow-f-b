@@ -1380,6 +1380,33 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAsset {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  boughtOn: string
+  costFils: number
+  vatFils: number
+  residualFils: Generated<number>
+  months: number
+  paidFrom: 'bank' | 'petty_cash' | 'cash_safe' | 'owner_capital' | 'owned_before'
+  supplierName: string | null
+  bookedFrom: string
+  status: Generated<'in_use' | 'sold' | 'scrapped'>
+  disposedOn: string | null
+  proceedsFils: number | null
+  proceedsVatFils: number | null
+  saleNumber: string | null
+  buyerName: string | null
+  buyerTrn: string | null
+  buyerAddress: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerBankLine {
   id: string
   companyId: string
@@ -1446,6 +1473,7 @@ export interface LedgerCheque {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  claimedVatFils: number | null
 }
 
 export interface LedgerEntry {
@@ -1468,6 +1496,7 @@ export interface LedgerEntry {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  originalDate: string | null
 }
 
 export interface LedgerExpense {
@@ -1490,6 +1519,22 @@ export interface LedgerExpense {
   rowNode: string | null
 }
 
+export interface LedgerInstalment {
+  id: string
+  companyId: string
+  loanId: string
+  number: number
+  dueDate: string
+  principalFils: number
+  interestFils: number
+  paidOn: string | null
+  entryId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerLine {
   id: string
   companyId: string
@@ -1502,6 +1547,23 @@ export interface LedgerLine {
   partyId: string | null
   debitFils: Generated<number>
   creditFils: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerLoan {
+  id: string
+  companyId: string
+  lender: string
+  takenOn: string
+  principalFils: number
+  rateBp: number
+  months: number
+  firstDue: string
+  method: 'equal_payments' | 'equal_principal'
+  note: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3499,6 +3561,22 @@ export interface TaxNumberSeries {
   rowNode: string | null
 }
 
+export interface TaxOtherSale {
+  id: string
+  companyId: string
+  sourceId: string
+  number: string
+  date: string
+  party: string
+  emirate: string
+  netFils: number
+  vatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxPrintLog {
   id: string
   companyId: string
@@ -3639,13 +3717,16 @@ export interface DB {
   'inbox.thread': InboxThread
   'inbox.visit': InboxVisit
   'ledger.account': LedgerAccount
+  'ledger.asset': LedgerAsset
   'ledger.bankLine': LedgerBankLine
   'ledger.bill': LedgerBill
   'ledger.budget': LedgerBudget
   'ledger.cheque': LedgerCheque
   'ledger.entry': LedgerEntry
   'ledger.expense': LedgerExpense
+  'ledger.instalment': LedgerInstalment
   'ledger.line': LedgerLine
+  'ledger.loan': LedgerLoan
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring
@@ -3762,6 +3843,7 @@ export interface DB {
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries
+  'tax.otherSale': TaxOtherSale
   'tax.printLog': TaxPrintLog
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn

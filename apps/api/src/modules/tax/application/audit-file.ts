@@ -48,6 +48,10 @@ export async function auditFile(
            -c.total_fils, i.number
       from tax.credit_note c join tax.invoice i on i.id = c.invoice_id
      where c.business_day between ${period.from}::date and ${period.to}::date
+    union all
+    select 'asset_sale', number, date, date::timestamptz, party, null, emirate, net_fils, 0, 0, vat_fils,
+           net_fils + vat_fils, null
+      from tax.other_sale where date between ${period.from}::date and ${period.to}::date
     order by date, number`.execute(ctx.tx)
   const purchases = await ctx.tx
     .selectFrom('tax.purchase')

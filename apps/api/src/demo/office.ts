@@ -53,7 +53,7 @@ export class Office {
         ],
       },
     })
-    const year = { branchId, startsOn: `${opening.slice(0, 7)}-01`, asset: false, payments: [] }
+    const year = { branchId, startsOn: `${opening.slice(0, 7)}-01`, payments: [] }
     const quarters = [0, 91, 182, 273].map((later, i) => ({
       date: addDays(opening, later),
       amountFils: 8_400_000,
@@ -76,17 +76,20 @@ export class Office {
         vatFils: 0,
         months: 12,
       },
-      {
-        name: 'Kitchen and furniture',
-        accountId: this.#account('equipment'),
-        totalFils: 44_100_000,
-        vatFils: 2_100_000,
-        months: 60,
-        asset: true,
-      },
     ]) {
       await this.#owner.call(ledgerApi.addRecurring, { body: { ...year, ...cost } })
     }
+    await this.#owner.call(ledgerApi.addAsset, {
+      body: {
+        name: 'Kitchen and furniture',
+        branchId,
+        boughtOn: opening,
+        grossFils: 44_100_000,
+        vatFils: 2_100_000,
+        months: 60,
+        paidFrom: 'bank',
+      },
+    })
   }
 
   /** Every paper the branch needs: most are in order, some run out soon, one has, one is not there yet. */

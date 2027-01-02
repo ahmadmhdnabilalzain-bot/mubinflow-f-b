@@ -400,17 +400,15 @@ describe('money, bank and what is coming', () => {
 describe('equipment', () => {
   it('is paid once and written off month by month, with its VAT claimed once', async () => {
     const company = await registered()
-    const accounts = await company.owner.call(ledgerApi.accounts)
-    await company.owner.call(ledgerApi.addRecurring, {
+    await company.owner.call(ledgerApi.addAsset, {
       body: {
         name: 'Oven',
-        accountId: accounts.find((a) => a.code === '6900')?.id as string,
         branchId: company.branchId,
-        totalFils: 1_260_000,
+        grossFils: 1_260_000,
         vatFils: 60_000,
-        startsOn: '2027-01-01',
+        boughtOn: '2027-01-01',
         months: 60,
-        asset: true,
+        paidFrom: 'bank',
       },
     })
     const books = await balance(company)
@@ -419,8 +417,8 @@ describe('equipment', () => {
     expect(books.of('6350')).toBe(20_000)
     expect(books.of('1500')).toBe(60_000)
     expect(books.of('1100')).toBe(-1_260_000)
-    expect(await company.owner.call(ledgerApi.listRecurring)).toMatchObject([
-      { name: 'Oven', monthlyFils: 20_000, nextPayment: null },
+    expect(await company.owner.call(ledgerApi.listAssets)).toMatchObject([
+      { name: 'Oven', monthlyFils: 20_000, valueFils: 1_180_000, status: 'in_use' },
     ])
   })
 })
