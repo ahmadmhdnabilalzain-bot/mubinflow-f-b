@@ -9,6 +9,7 @@ import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
+import { PausedBanner } from './paused-banner.tsx'
 
 /** Full-screen working screens: till, waiter, kitchen, door. Each page brings its own header. */
 export function PosLayout() {
@@ -28,6 +29,7 @@ function Screen() {
       <ConnectionBanner />
       <ServerStatus />
       <AccountBanner />
+      <PausedBanner />
       <PracticeBanner />
       {has('delivery') && <AppOrdersAlert />}
       <PrintProblems />

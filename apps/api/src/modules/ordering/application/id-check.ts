@@ -54,3 +54,22 @@ export async function answerIdCheck(
   })
   await touched(ctx, orderId)
 }
+
+/**
+ * An ID somebody else already looked at for the people of this order, such as at the door. The compliance log has
+ * that one check; this only keeps the till from asking again, under the name of who looked.
+ */
+export async function carryIdCheck(
+  ctx: Ctx,
+  orderId: string,
+  seen: { age: number; by: string },
+): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  if ((order.idCheckedAge ?? 0) >= seen.age) return
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ idCheckedAge: seen.age, idCheckedBy: seen.by })
+    .where('id', '=', orderId)
+    .execute()
+  await touched(ctx, orderId)
+}

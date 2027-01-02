@@ -63,3 +63,7 @@ Changes apply when a business day starts, never during service, and are announce
 - No card or online payment of the subscription, no reminder by email.
 - With a plan without guests, the till's guest search says it is not included instead of hiding.
 - Catering events that are invoiced without an order are not stopped on a stopped account.
+
+## Reminders
+
+Each morning the cloud notes what an owner should hear about (the account's own warnings: trial ending, invoice due, office work or new orders about to stop), a week ahead and again the day before. Each is noted once. It goes by email and by WhatsApp from the books of whoever sells to that customer, so the seller (or reseller) sets its books sign-in under "Our business", signs in there, and connects email (Purchasing) and WhatsApp (Inbox). Without either, that way is skipped and the banner in the product is what remains. WhatsApp uses the inbox's `staff_alert` text; a text of its own would read better and must be approved by Meta.

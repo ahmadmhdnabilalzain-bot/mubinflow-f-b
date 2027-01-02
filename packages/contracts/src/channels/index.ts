@@ -176,7 +176,9 @@ export const AppMenuItem = z.object({
   /** Null when there is no picture the app may be given. */
   pictureFileId: Id.nullable(),
   allergens: z.array(Allergen),
-  problems: z.array(z.enum(['no_arabic_name', 'no_picture', 'ai_picture', 'no_price'])),
+  problems: z.array(
+    z.enum(['no_arabic_name', 'no_picture', 'ai_picture', 'picture_needs_credit', 'no_price']),
+  ),
   options: z.array(
     z.object({
       optionId: Id,

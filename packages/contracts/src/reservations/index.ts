@@ -117,6 +117,11 @@ export const BookingRules = z.object({
   /** After this many minutes a party that has not come is shown as late. */
   graceMinutes: z.int().min(0).max(120).default(15),
   deposits: z.array(DepositRule).max(10).default([]),
+  /**
+   * Whether VAT is inside a no-show or late-cancellation fee that is kept. The FTA treats such charges of hotels as
+   * taxable; restaurants are not named (docs/research/01, VATP001), so it can be switched off.
+   */
+  feeVat: z.boolean().default(true),
 })
 export type BookingRules = z.infer<typeof BookingRules>
 
@@ -140,8 +145,12 @@ export const Reservation = z.object({
   smoking: z.boolean(),
   marketingConsent: z.boolean(),
   depositFils: z.int(),
+  /** What of the deposit has been received and not given back. */
+  depositPaidFils: z.int().default(0),
   noShowFeeFils: z.int(),
   overbooked: z.boolean(),
+  /** The guest is on the do-not-serve list. */
+  blocked: z.boolean().default(false),
   lateMinutes: z.int().nullable(),
   /** What the waiting guest was told, in minutes. */
   quotedMinutes: z.int().nullable(),
@@ -277,6 +286,8 @@ export const BookingVenue = z.object({
   maxParty: z.int(),
   firstDate: IsoDate,
   lastDate: IsoDate,
+  /** What a party of which size pays, shown before booking. */
+  deposits: z.array(DepositRule),
   brand: GuestBrand,
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
@@ -290,8 +301,15 @@ export const GuestBooking = z.object({
   status: ReservationStatus,
   /** False once it is too close to the time, or the booking is over. */
   canChange: z.boolean(),
+  /** False once a late cancellation would cost: it can then be cancelled here, not moved or made smaller. */
+  canMove: z.boolean(),
   depositFils: z.int(),
+  depositPaidFils: z.int(),
+  /** The deposit can be paid from this page now. */
+  canPay: z.boolean(),
   noShowFeeFils: z.int(),
+  /** Cancelling this long before costs nothing. Null when no fee was agreed. */
+  lateCancelHours: z.int().nullable(),
 })
 export type GuestBooking = z.infer<typeof GuestBooking>
 
@@ -375,6 +393,15 @@ export const reservationsApi = {
     body: ChangeInput,
     response: Reservation,
   }),
+  guestLink: endpoint({
+    method: 'GET',
+    path: '/reservations/:id/link',
+    summary: 'The private page of a booking, to send to the guest so they can pay or change',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ url: z.string() }),
+  }),
   setStatus: endpoint({
     method: 'POST',
     path: '/reservations/:id/status',
@@ -387,6 +414,8 @@ export const reservationsApi = {
       tableIds: z.array(Id).max(10).optional(),
       lateMinutes: z.int().min(5).max(240).optional(),
       reason: z.string().trim().max(200).optional(),
+      /** With cancel or no_show: the restaurant cancelled, or excuses the guest. Nothing is kept. */
+      waiveFee: z.boolean().optional(),
     }),
     response: Reservation,
   }),
@@ -473,6 +502,15 @@ export const reservationsApi = {
     limit: LOOK,
     params: TokenParams,
     response: GuestBooking,
+  }),
+  myDeposit: endpoint({
+    method: 'POST',
+    path: '/reservations/manage/:token/deposit',
+    summary: 'A guest pays the deposit of their booking',
+    access: 'public',
+    limit: WRITE,
+    params: TokenParams,
+    response: z.object({ payUrl: z.string() }),
   }),
   myChange: endpoint({
     method: 'PUT',

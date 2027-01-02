@@ -203,6 +203,8 @@ function Reissue({ detail, onClose }: { detail: InvoiceDetail; onClose: () => vo
     address: before?.address ?? '',
     email: before?.email ?? '',
     emirate: before?.emirate ?? '',
+    licence: before?.tradeLicenceNo ?? '',
+    licence_authority: before?.licenceAuthority ?? '',
   })
   const save = useAction(taxApi.reissueInvoice, {
     refreshes: REFRESH,
@@ -220,6 +222,8 @@ function Reissue({ detail, onClose }: { detail: InvoiceDetail; onClose: () => vo
       email: buyer.email || null,
       // E-invoices cannot be built without it.
       emirate: buyer.emirate || null,
+      tradeLicenceNo: buyer.licence || null,
+      licenceAuthority: buyer.licence_authority || null,
     }
     save.mutate({ params: { id: detail.invoice.id }, body: { buyer: body } })
   }
@@ -258,6 +262,12 @@ function Reissue({ detail, onClose }: { detail: InvoiceDetail; onClose: () => vo
           ]}
         />
         {field('email', { type: 'email', dir: 'ltr' })}
+        {!buyer.trn && (
+          <>
+            {field('licence', { dir: 'ltr', hint: t('buyer.licence_hint') })}
+            {field('licence_authority')}
+          </>
+        )}
       </form>
     </Dialog>
   )

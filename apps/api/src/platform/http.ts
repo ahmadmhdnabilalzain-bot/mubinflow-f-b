@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { type Actor, CLOSED_TO_SUPPORT, can, heldEverywhere, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
-import { json, type Tx, withCompany, withSystem } from './db.ts'
+import { type Database, json, type Tx, withCompany, withSystem } from './db.ts'
 import { AppError, allBranchesNeeded, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
 import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
@@ -330,8 +330,10 @@ export function runAs<T>(
   services: Services,
   who: { companyId: string; branchId?: string | null; actor: Actor },
   work: (ctx: Ctx) => Promise<T>,
+  /** services.side when the caller already holds a connection. */
+  pool: Database = services.db,
 ): Promise<T> {
-  return withCompany(services.db, who.companyId, (tx) =>
+  return withCompany(pool, who.companyId, (tx) =>
     work(
       new Ctx({
         tx,

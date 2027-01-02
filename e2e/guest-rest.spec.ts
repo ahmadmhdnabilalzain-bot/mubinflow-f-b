@@ -319,6 +319,8 @@ test('a kiosk paid at the counter, in Arabic', async ({ page, browser }) => {
   await expectGoodPage(tablet)
   await dialog(tablet).getByRole('button', { name: /^أضف/ }).click()
   await tablet.getByRole('button', { name: /^شاهد طلبك|طلبك/ }).click()
+  // Said before anything is ordered.
+  await expect(dialog(tablet).getByText('الدفع عند الكاونتر. نبدأ التحضير بعد الدفع.')).toBeVisible()
   await look(tablet, 'ar-kiosk-cart')
   await expectGoodPage(tablet)
   await dialog(tablet)

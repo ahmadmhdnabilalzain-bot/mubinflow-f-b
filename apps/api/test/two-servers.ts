@@ -44,11 +44,15 @@ export const linkOf = (t: TestApp) => t.anonymous().call(syncApi.link)
 /** A cloud with one company and its menu, and a fresh venue server with a cable between them. */
 export async function createTwoServers(
   branch: Parameters<TestApp['company']>[0] = {},
-  options: { venueStatusDir?: string } = {},
+  options: {
+    venueStatusDir?: string
+    cloudEnv?: Record<string, string>
+    venueEnv?: Record<string, string>
+  } = {},
 ) {
   const [cloud, venue] = await Promise.all([
-    createTestApp(),
-    createTestApp({ nodeKind: 'venue', statusDir: options.venueStatusDir }),
+    createTestApp({ env: options.cloudEnv }),
+    createTestApp({ nodeKind: 'venue', statusDir: options.venueStatusDir, env: options.venueEnv }),
   ])
   const company = await cloud.company(branch)
   const menu = await seedMenu(cloud, company)

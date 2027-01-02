@@ -1,4 +1,5 @@
 import { nightlifeApi, type ShishaBoard } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNow } from '@/entities/order'
 import { useSession } from '@/entities/session'
@@ -13,6 +14,7 @@ import {
   Dialog,
   EmptyState,
   LinkButton,
+  MoneyField,
   QueryView,
   SelectField,
   TextField,
@@ -103,25 +105,48 @@ function Sessions({ board }: { board: ShishaBoard }) {
                   <Button size="lg" onClick={() => coal.mutate({ params: { id: s.id } }, failed)}>
                     {t('shisha.coal_done')}
                   </Button>
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={() => end.mutate({ params: { id: s.id } }, failed)}
-                  >
-                    {t('shisha.end')}
-                  </Button>
+                  {s.depositFils === 0 ? (
+                    <Button
+                      size="lg"
+                      variant="secondary"
+                      onClick={() => end.mutate({ params: { id: s.id }, body: {} }, failed)}
+                    >
+                      {t('shisha.end')}
+                    </Button>
+                  ) : (
+                    (['return', 'keep'] as const).map((deposit) => (
+                      <Button
+                        key={deposit}
+                        size="lg"
+                        variant="secondary"
+                        onClick={() => end.mutate({ params: { id: s.id }, body: { deposit } }, failed)}
+                      >
+                        {t(`shisha.${deposit}`, { amount: format.money(s.depositFils) })}
+                      </Button>
+                    ))
+                  )}
                 </div>
               </li>
             )
           })}
         </ul>
       )}
-      {starting && <Start flavours={board.flavours} onClose={() => setStarting(false)} />}
+      {starting && (
+        <Start flavours={board.flavours} suggested={board.depositFils} onClose={() => setStarting(false)} />
+      )}
     </div>
   )
 }
 
-function Start({ flavours, onClose }: { flavours: string[]; onClose: () => void }) {
+function Start({
+  flavours,
+  suggested,
+  onClose,
+}: {
+  flavours: string[]
+  suggested: number
+  onClose: () => void
+}) {
   const t = useT('nightlife')
   const errorText = useErrorText('nightlife')
   const toast = useToast()
@@ -129,6 +154,8 @@ function Start({ flavours, onClose }: { flavours: string[]; onClose: () => void 
   const [flavour, setFlavour] = useState(flavours[0] ?? '')
   const [seats, setSeats] = useState('1')
   const [aged, setAged] = useState(false)
+  const [deposit, setDeposit] = useState<number | null>(suggested || null)
+  const [method, setMethod] = useState<'cash' | 'card'>('cash')
   const start = useAction(nightlifeApi.startShisha, { refreshes: REFRESH, onDone: onClose })
   return (
     <Dialog
@@ -142,7 +169,15 @@ function Start({ flavours, onClose }: { flavours: string[]; onClose: () => void 
           disabled={!label.trim() || !flavour.trim() || !Number(seats)}
           onClick={() =>
             start.mutate(
-              { body: { label, flavour, seats: Number(seats), ageChecked: aged } },
+              {
+                body: {
+                  label,
+                  flavour,
+                  seats: Number(seats),
+                  ageChecked: aged,
+                  deposit: deposit ? { paymentId: newId(), amountFils: deposit, method } : null,
+                },
+              },
               { onError: (e) => toast('error', errorText(e)) },
             )
           }
@@ -179,6 +214,18 @@ function Start({ flavours, onClose }: { flavours: string[]; onClose: () => void 
           inputMode="numeric"
           onChange={(e) => setSeats(e.target.value.replace(/\D/g, ''))}
         />
+        <MoneyField label={t('shisha.deposit')} value={deposit} onChange={setDeposit} />
+        {deposit ? (
+          <SelectField
+            label={t('shisha.paid_by')}
+            value={method}
+            onChange={(e) => setMethod(e.target.value as 'cash' | 'card')}
+            options={[
+              { value: 'cash', label: t('shisha.cash') },
+              { value: 'card', label: t('shisha.card') },
+            ]}
+          />
+        ) : null}
         <CheckboxField label={t('shisha.age')} checked={aged} onChange={setAged} />
       </div>
     </Dialog>

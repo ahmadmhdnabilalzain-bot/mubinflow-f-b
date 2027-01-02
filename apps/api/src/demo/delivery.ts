@@ -91,4 +91,6 @@ export async function openDeliveries(venue: DemoVenue, today: string, now: Date)
   clock.moveTo(minutesAfter(now, 1))
   await owner.call(channelsApi.testOrder, { params: { id: talabat } })
   await venue.settle()
+  // Back to now, or what is raised next would be stamped in a minute that never comes.
+  clock.moveTo(now)
 }

@@ -55,7 +55,30 @@ export const LibraryIngredientPlan = z.object({
 })
 export type LibraryIngredientPlan = z.infer<typeof LibraryIngredientPlan>
 
+/** Sizes, choices, extras or things to leave out that the chosen dishes usually have. */
+export const LibraryGroupPlan = z.object({
+  key: z.string(),
+  kind: z.enum(['size', 'choice', 'extra', 'remove']),
+  name: z.string(),
+  nameAr: z.string(),
+  /** Which of the chosen dishes ask it. */
+  dishKeys: z.array(z.string()),
+  /** The venue has it already, so its own prices apply and nothing is asked. */
+  existing: z.boolean(),
+  options: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      nameAr: z.string(),
+      /** Suggested addition to the price, or the venue's own when it has the group. */
+      priceFils: z.int(),
+    }),
+  ),
+})
+export type LibraryGroupPlan = z.infer<typeof LibraryGroupPlan>
+
 export const LibraryPlan = z.object({
+  groups: z.array(LibraryGroupPlan),
   dishes: z.array(LibraryDishDetail),
   /** Every ingredient the recipes use, the ones to ask about first. Empty when the person may not see stock. */
   ingredients: z.array(LibraryIngredientPlan),
@@ -100,6 +123,19 @@ export const LibraryAddition = z.object({
     .max(100),
   recipes: z.boolean(),
   ingredients: z.array(LibraryChoice).max(400),
+  /** Give the dishes their usual sizes, extras and things to leave out. */
+  options: z.boolean().default(true),
+  /** What the person changed. A group not named here is taken as suggested. */
+  groups: z
+    .array(
+      z.object({
+        key: z.string().max(120),
+        include: z.boolean(),
+        prices: z.record(z.string(), PositiveFils.max(10_000_000)).default({}),
+      }),
+    )
+    .max(100)
+    .default([]),
 })
 export type LibraryAddition = z.infer<typeof LibraryAddition>
 
@@ -123,7 +159,39 @@ export const LibraryPrefill = LibraryDishDetail.extend({
 })
 export type LibraryPrefill = z.infer<typeof LibraryPrefill>
 
+const photoCount = 100
+
 export const libraryApi = {
+  preparePhoto: endpoint({
+    method: 'POST',
+    path: '/library/photos/prepare',
+    summary: 'A square, slightly brighter copy of a photo, cropped to the plate',
+    access: 'catalog.manage_menu',
+    body: z.object({ fileId: Id }),
+    response: z.object({ fileId: Id }),
+  }),
+  matchPhotos: endpoint({
+    method: 'POST',
+    path: '/library/photos/match',
+    summary: 'Which item each photo is of, going by its file name',
+    access: 'catalog.manage_menu',
+    body: z.object({ brandId: Id, names: z.array(z.string().max(200)).min(1).max(photoCount) }),
+    response: z.array(z.object({ name: z.string(), itemId: Id.nullable() })),
+  }),
+  applyPhotos: endpoint({
+    method: 'POST',
+    path: '/library/photos/apply',
+    summary: 'Give several items their photo at once',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({
+      photos: z
+        .array(z.object({ itemId: Id, fileId: Id }))
+        .min(1)
+        .max(photoCount),
+    }),
+    response: z.object({ applied: z.int() }),
+  }),
   search: endpoint({
     method: 'GET',
     path: '/library/dishes',

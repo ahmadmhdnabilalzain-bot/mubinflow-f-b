@@ -72,7 +72,9 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
   )
   const closed = await lockedThrough(ctx)
   let { date } = entry
+  let originalDate: string | null = null
   if (closed && date <= closed) {
+    originalDate = date
     if (strict) throw conflict('period_closed', 'The books are closed for this date')
     date = addDays(closed, 1)
   }
@@ -88,6 +90,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
       companyId: ctx.companyId,
       branchId,
       date,
+      originalDate,
       memoKey: entry.memoKey,
       memo: json(entry.memo ?? {}),
       note: entry.note ?? null,
@@ -297,4 +300,34 @@ export async function closePeriod(ctx: Ctx, through: string, today: string): Pro
     .execute()
   await ctx.emit('ledger.period_locked', { through })
   await ctx.audit('ledger.period_closed', { details: { through } })
+}
+
+export interface LateEntry {
+  id: string
+  /** The day it belongs to. */
+  originalDate: string
+  /** The day it is booked on. The same as originalDate when it arrived from a venue that did not know of the closing. */
+  bookedOn: string
+  postedAt: string
+  memoKey: string
+  memo: Record<string, string | number>
+  note: string | null
+  totalFils: number
+}
+
+/**
+ * Everything that belongs to days that were already closed: moved to the first open day, or sent afterwards by a
+ * server in a venue that had been offline and so kept its own date.
+ */
+export async function lateEntries(ctx: Ctx): Promise<LateEntry[]> {
+  const { rows } = await sql<LateEntry>`
+    select e.id, coalesce(e.original_date, e.date)::text as original_date, e.date::text as booked_on,
+           e.posted_at, e.memo_key, e.memo, e.note,
+           (select sum(l.debit_fils) from ledger.line l where l.entry_id = e.id)::bigint as total_fils
+      from ledger.entry e
+     where e.original_date is not null
+        or exists (select 1 from ledger.period_lock p where p.through >= e.date and p.locked_at < e.posted_at)
+     order by e.posted_at desc, e.id desc
+     limit 500`.execute(ctx.tx)
+  return rows.map((r) => ({ ...r, postedAt: new Date(r.postedAt).toISOString() }))
 }

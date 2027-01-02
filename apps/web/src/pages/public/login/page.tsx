@@ -71,7 +71,6 @@ export default function LoginPage() {
           <TextField
             label={t('login.code')}
             hint={t('login.code_hint')}
-            inputMode="numeric"
             autoComplete="one-time-code"
             dir="ltr"
             autoFocus
@@ -88,6 +87,11 @@ export default function LoginPage() {
           {t('login.submit')}
         </Button>
       </form>
+      <p className="mt-4">
+        <Link to="/forgot-password" className="font-medium text-brand underline underline-offset-4">
+          {t('login.forgot')}
+        </Link>
+      </p>
       {!server.data?.isVenueServer && (
         <p className="mt-8 text-ink-soft">
           {t('login.new')}{' '}

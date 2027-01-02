@@ -97,6 +97,7 @@
   "menu.problem.no_arabic_name": "No Arabic name",
   "menu.problem.no_picture": "No picture",
   "menu.problem.ai_picture": "Picture made by AI is not sent",
+  "menu.problem.picture_needs_credit": "This photo needs a credit, which apps cannot show, so it is not sent",
   "menu.problem.no_price": "No price",
   "menu.unmatched": "Names the app sent that match no dish",
   "save": "Save",

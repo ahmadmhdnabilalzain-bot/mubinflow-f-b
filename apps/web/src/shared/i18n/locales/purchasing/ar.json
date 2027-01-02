@@ -309,5 +309,13 @@
   "standing.stop": "إيقاف التكرار",
   "notice.standing_made": "طلب الشراء {number} إلى {supplier} جاهز للإرسال",
   "audit.order_repeats": "جعل طلباً يتكرر",
-  "audit.order_repeat_stopped": "أوقف تكرار طلب"
+  "audit.order_repeat_stopped": "أوقف تكرار طلب",
+  "bills.from_einvoice_title": "فاتورة من فاتورة إلكترونية",
+  "bills.from_einvoice": "من الفاتورة الإلكترونية لـ {name} بمبلغ {total}. راجع كل سطر وحدد غرضه.",
+  "bills.choose_supplier": "اختر المورد (الرقم الضريبي {trn}).",
+  "bills.vat_kind": "ضريبة هذه الفاتورة",
+  "bills.vat_on_bill": "كما هي في الفاتورة",
+  "bills.vat_import": "بضاعة مستوردة: نحن نصرّح بالضريبة",
+  "bills.vat_services": "خدمة من الخارج أو احتساب عكسي: نحن نصرّح بالضريبة",
+  "bills.vat_kind_hint": "أدخل المبالغ دون ضريبة، وتُضاف تلقائياً إلى إقرارك الضريبي."
 }

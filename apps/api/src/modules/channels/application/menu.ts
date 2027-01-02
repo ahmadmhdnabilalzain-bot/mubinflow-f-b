@@ -1,5 +1,12 @@
 /** The menu as one app sees it: our dishes, its prices, and what is left out. */
-import type { AppMenu, AppMenuItem, BodyOf, channelsApi, OrderLineRequest } from '@mubinflow/contracts'
+import {
+  type AppMenu,
+  type AppMenuItem,
+  type BodyOf,
+  type channelsApi,
+  creditToShow,
+  type OrderLineRequest,
+} from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { menuPictures, sellableMenu } from '../../catalog/index.ts'
@@ -51,8 +58,12 @@ export async function buildMenu(ctx: Ctx, app: Account): Promise<BuiltMenu> {
       ((item.type === 'shisha' || item.prepArea === 'shisha') && !serves.shisha)
     const problems: AppMenuItem['problems'] = []
     if (!item.nameAr) problems.push('no_arabic_name')
-    if (!picture) problems.push('no_picture')
+    // A drawing from the dish library is not a photo of the dish. A licensed photo that asks for a credit cannot be
+    // given to an app, which has nowhere to show one.
+    const credit = picture ? creditToShow(picture.origin, picture.credit) : null
+    if (!picture || picture.drawing) problems.push('no_picture')
     else if (picture.origin === 'ai') problems.push('ai_picture')
+    else if (credit) problems.push('picture_needs_credit')
     if (price === 0) problems.push('no_price')
     const options: AppMenuItem['options'] = [
       ...item.groups.flatMap((group) =>
@@ -100,8 +111,9 @@ export async function buildMenu(ctx: Ctx, app: Account): Promise<BuiltMenu> {
         leftOut: setting?.leftOut ?? false,
         notAllowed,
         soldOut: item.soldOut || item.remaining === 0,
-        // A picture made by AI is never given to an app.
-        pictureFileId: picture && picture.origin !== 'ai' ? picture.fileId : null,
+        // Nothing made by AI, drawn by us or owing a credit is given to an app.
+        pictureFileId:
+          picture && !picture.drawing && picture.origin !== 'ai' && !credit ? picture.fileId : null,
         allergens: item.allergens,
         problems,
         options,

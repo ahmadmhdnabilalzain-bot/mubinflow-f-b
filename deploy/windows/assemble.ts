@@ -79,7 +79,7 @@ const PARTS = [
 ]
 
 const leftOut = (file: string) =>
-  /(\.test\.ts|test-support\.ts)$|[\\/](node_modules|test)([\\/]|$)/.test(file)
+  /(\.test\.ts|test-support\.ts|test-authority\.ts)$|[\\/](node_modules|test)([\\/]|$)/.test(file)
 
 export function assembleProgram(target: string): void {
   if (!existsSync(path.join(REPOSITORY, 'apps/web/dist/index.html')))
