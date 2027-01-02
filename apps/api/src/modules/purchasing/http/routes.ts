@@ -7,6 +7,7 @@ import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import * as portal from '../application/portal.ts'
 import { savePreference } from '../application/preferences.ts'
+import { prepPlan, tickPrep } from '../application/prep.ts'
 import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import { receivingBoard } from '../application/receiving.ts'
@@ -28,6 +29,8 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.ingredients, (ctx) => suppliers.buyables(ctx))
 
   implement(api.tonight, (ctx) => tonight(ctx))
+  implement(api.prepPlan, (ctx, { query }) => prepPlan(ctx, query.when))
+  implement(api.tickPrep, (ctx, { params, body }) => tickPrep(ctx, params.ingredientId, body))
   implement(api.requests, (ctx) => requests.listRequests(ctx))
   implement(api.createRequest, (ctx, { body }) => requests.createRequest(ctx, body))
   implement(api.orderRequest, (ctx, { params }) => requests.orderRequest(ctx, params.id))

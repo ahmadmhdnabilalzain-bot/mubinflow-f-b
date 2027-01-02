@@ -1332,5 +1332,16 @@
   "ordering:iftar.state_ready": "കൊണ്ടുപോകാൻ തയ്യാർ",
   "ordering:iftar.state_served": "ടേബിളിൽ",
   "ordering:iftar.serve": "ടേബിളിൽ വെച്ചു",
-  "ordering:iftar.ticket": "മഗ്‌രിബിന് ടേബിളിൽ, {time}"
+  "ordering:iftar.ticket": "മഗ്‌രിബിന് ടേബിളിൽ, {time}",
+  "purchasing:prep.title": "ഡീഫ്രോസ്റ്റ്, തയ്യാറെടുപ്പ്",
+  "purchasing:prep.today": "ഇന്ന്",
+  "purchasing:prep.tomorrow": "നാളെ",
+  "purchasing:prep.booked": "ബുക്ക് ചെയ്ത അതിഥികൾ: {count}",
+  "purchasing:prep.thaw": "ഫ്രീസറിൽ നിന്ന് എടുക്കുക",
+  "purchasing:prep.make": "മുൻകൂട്ടി ഉണ്ടാക്കുക",
+  "purchasing:prep.need": "ദിവസം {need} വേണം; സ്റ്റോക്കിൽ {have}",
+  "purchasing:prep.short": "സ്റ്റോക്ക് പോരാ",
+  "purchasing:prep.done": "ചെയ്തു",
+  "purchasing:prep.done_by": "{name} ചെയ്തു",
+  "purchasing:prep.none": "ഈ ദിവസത്തേക്ക് ഒന്നുമില്ല"
 }

@@ -1332,5 +1332,16 @@
   "ordering:iftar.state_ready": "ले जाने को तैयार",
   "ordering:iftar.state_served": "टेबल पर",
   "ordering:iftar.serve": "टेबल पर रख दिया",
-  "ordering:iftar.ticket": "मग़रिब पर टेबल पर, {time}"
+  "ordering:iftar.ticket": "मग़रिब पर टेबल पर, {time}",
+  "purchasing:prep.title": "पिघलाना और तैयारी",
+  "purchasing:prep.today": "आज",
+  "purchasing:prep.tomorrow": "कल",
+  "purchasing:prep.booked": "बुक मेहमान: {count}",
+  "purchasing:prep.thaw": "फ़्रीज़र से निकालें",
+  "purchasing:prep.make": "पहले से बनाएँ",
+  "purchasing:prep.need": "दिन में {need} लगेगा; स्टॉक में {have}",
+  "purchasing:prep.short": "स्टॉक कम है",
+  "purchasing:prep.done": "हो गया",
+  "purchasing:prep.done_by": "{name} ने किया",
+  "purchasing:prep.none": "इस दिन पिघलाने या बनाने को कुछ नहीं"
 }

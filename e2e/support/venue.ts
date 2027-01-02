@@ -1,3 +1,4 @@
+import { addDays } from '@mubinflow/core'
 import { buildApp } from '../../apps/api/src/app.ts'
 import { SYSTEM_ACTOR } from '../../apps/api/src/platform/actor.ts'
 import { loadConfig } from '../../apps/api/src/platform/config.ts'
@@ -62,6 +63,34 @@ export async function stockVenue(company: { companyId: string; branchId: string 
     const menu = await seedMenu(direct as unknown as Parameters<typeof seedMenu>[0], company as never)
     const tables = await seedTables(direct, company)
     return { menu, tables }
+  } finally {
+    await app.close()
+  }
+}
+
+/** As if what was used just now had also been used a week before: a journey cannot wait for history. */
+export async function useAWeekAgo(company: { companyId: string; branchId: string }, ingredientId: string) {
+  const app = await buildApp(
+    loadConfig({ ...process.env, MF_DATABASE_URL: DATABASE, MF_LOG_LEVEL: 'silent' }),
+  )
+  try {
+    await runAs(app.services, { ...company, actor: SYSTEM_ACTOR }, async (ctx) => {
+      const used = await ctx.tx
+        .selectFrom('stock.movement')
+        .selectAll()
+        .where('ingredientId', '=', ingredientId)
+        .where('kind', '=', 'staff_meal')
+        .executeTakeFirstOrThrow()
+      await ctx.tx
+        .insertInto('stock.movement')
+        .values({
+          ...used,
+          id: ctx.newId(),
+          sourceId: ctx.newId(),
+          businessDay: addDays(used.businessDay, -6),
+        })
+        .execute()
+    })
   } finally {
     await app.close()
   }

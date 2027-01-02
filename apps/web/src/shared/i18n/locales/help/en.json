@@ -292,5 +292,7 @@
   "leftovers.body": "Offer what is left near closing at a lower price. Guests take and pay on their phone and collect it. Nothing is listed after its collection time, and alcohol and shisha are never offered.",
   "leftovers.first": "Switch it on, then offer a dish.",
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
-  "contests.first": "Add a contest and name its prize."
+  "contests.first": "Add a contest and name its prize.",
+  "pos/prep-plan.body": "What the kitchen takes out of the freezer and makes ahead, worked out from the last weeks and from who has booked. Tick each line when it is done.",
+  "pos/prep-plan.first": "Each evening, look at tomorrow."
 }

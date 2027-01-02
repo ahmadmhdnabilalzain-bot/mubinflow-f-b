@@ -977,7 +977,55 @@ export const ReturnableBoard = z.object({
 })
 export type ReturnableBoard = z.infer<typeof ReturnableBoard>
 
+export const ThawPlanWhen = z.enum(['today', 'tomorrow'])
+
+export const ThawPlan = z.object({
+  day: IsoDate,
+  bookedGuests: z.int(),
+  holiday: z.object({ name: z.string(), nameAr: z.string() }).nullable(),
+  ramadan: z.boolean(),
+  lines: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+      /** thaw: from the freezer to the fridge. make: a prepared item to have ready. */
+      task: z.enum(['thaw', 'make']),
+      /** Milli base units. */
+      qty: z.int(),
+      needQty: z.int(),
+      haveQty: z.int(),
+      /** The stock holds less than the day needs. */
+      short: z.boolean(),
+      extraGuests: z.int(),
+      shelfLifeDays: z.int().nullable(),
+      doneBy: z.string().nullable(),
+    }),
+  ),
+})
+export type ThawPlan = z.infer<typeof ThawPlan>
+
 export const purchasingApi = {
+  prepPlan: endpoint({
+    method: 'GET',
+    path: '/purchasing/prep-plan',
+    summary: 'What to thaw and make ahead for today or tomorrow',
+    access: 'stock.waste',
+    scope: 'branch',
+    query: z.object({ when: ThawPlanWhen.default('tomorrow') }),
+    response: ThawPlan,
+  }),
+  tickPrep: endpoint({
+    method: 'PUT',
+    path: '/purchasing/prep-plan/:ingredientId',
+    summary: 'Tick a line of the plan as done, or take the tick off',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: z.object({ ingredientId: Id }),
+    body: z.object({ day: IsoDate, done: z.boolean() }),
+    response: z.object({ ok: z.literal(true) }),
+  }),
   suppliers: endpoint({
     method: 'GET',
     path: '/purchasing/suppliers',

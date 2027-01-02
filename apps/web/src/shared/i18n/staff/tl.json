@@ -1332,5 +1332,16 @@
   "ordering:iftar.state_ready": "Handa nang ihatid",
   "ordering:iftar.state_served": "Nasa mesa",
   "ordering:iftar.serve": "Nailagay sa mesa",
-  "ordering:iftar.ticket": "Nasa mesa sa Maghrib, {time}"
+  "ordering:iftar.ticket": "Nasa mesa sa Maghrib, {time}",
+  "purchasing:prep.title": "Pag-thaw at paghahanda",
+  "purchasing:prep.today": "Ngayon",
+  "purchasing:prep.tomorrow": "Bukas",
+  "purchasing:prep.booked": "Naka-book na bisita: {count}",
+  "purchasing:prep.thaw": "Ilabas sa freezer",
+  "purchasing:prep.make": "Gawin nang maaga",
+  "purchasing:prep.need": "Gagamitin sa araw {need}; nasa stock {have}",
+  "purchasing:prep.short": "Kulang ang stock",
+  "purchasing:prep.done": "Tapos",
+  "purchasing:prep.done_by": "Ginawa ni {name}",
+  "purchasing:prep.none": "Walang i-thaw o gagawin sa araw na ito"
 }

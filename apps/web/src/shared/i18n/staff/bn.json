@@ -1332,5 +1332,16 @@
   "ordering:iftar.state_ready": "নিয়ে যাওয়ার জন্য প্রস্তুত",
   "ordering:iftar.state_served": "টেবিলে",
   "ordering:iftar.serve": "টেবিলে দেওয়া হলো",
-  "ordering:iftar.ticket": "মাগরিবে টেবিলে, {time}"
+  "ordering:iftar.ticket": "মাগরিবে টেবিলে, {time}",
+  "purchasing:prep.title": "বরফ ছাড়ানো ও প্রস্তুতি",
+  "purchasing:prep.today": "আজ",
+  "purchasing:prep.tomorrow": "আগামীকাল",
+  "purchasing:prep.booked": "বুক করা অতিথি: {count}",
+  "purchasing:prep.thaw": "ফ্রিজার থেকে বের করুন",
+  "purchasing:prep.make": "আগে থেকে বানান",
+  "purchasing:prep.need": "দিনে লাগবে {need}; স্টকে {have}",
+  "purchasing:prep.short": "স্টক কম",
+  "purchasing:prep.done": "হয়েছে",
+  "purchasing:prep.done_by": "{name} করেছেন",
+  "purchasing:prep.none": "এই দিনের জন্য কিছু নেই"
 }
