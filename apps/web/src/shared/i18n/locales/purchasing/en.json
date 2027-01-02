@@ -538,5 +538,10 @@
   "notice.supplier_sent": "{supplier} sent something from their page",
   "audit.supplier_link_made": "Made a link for a supplier",
   "audit.supplier_answered": "Answered what a supplier sent",
-  "errors.deposit_recorded": "Containers are recorded for this deposit. Give them back on Returnable containers instead"
+  "errors.deposit_recorded": "Containers are recorded for this deposit. Give them back on Returnable containers instead",
+  "portal.order.approved": "To deliver",
+  "portal.order.sent": "To deliver",
+  "portal.order.partly_received": "Partly delivered",
+  "portal.order.received": "Delivered",
+  "portal.order.cancelled": "Cancelled"
 }
