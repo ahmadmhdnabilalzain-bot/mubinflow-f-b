@@ -566,6 +566,23 @@ export const Feedback = z.object({
   /** Null while it is on its way. */
   replySentAt: IsoDateTime.nullable(),
   replyProblem: z.string().nullable(),
+  /** For a complaint of our own guest: who has it, by when, what it cost and what the guest said afterwards. */
+  complaint: z
+    .object({
+      inChargeId: Id.nullable(),
+      inChargeName: z.string().nullable(),
+      dueAt: IsoDateTime.nullable(),
+      overdue: z.boolean(),
+      otherCostFils: z.int(),
+      askOk: z.boolean(),
+      askedAt: IsoDateTime.nullable(),
+      answer: z.enum(['yes', 'no']).nullable(),
+      answerComment: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
+  /** Whether there is a phone number to ask on afterwards. */
+  canAsk: z.boolean().default(false),
 })
 export type Feedback = z.infer<typeof Feedback>
 
@@ -1092,6 +1109,10 @@ export const guestsApi = {
       note: short(500).min(3),
       /** Credit for the guest's next visit. Needs the right to issue credit. */
       offerFils: z.int().min(100).max(1_000_000).optional(),
+      /** What else it cost, such as food given away. */
+      costFils: z.int().min(0).max(10_000_000).optional(),
+      /** The guest agreed to one message asking whether it was put right. */
+      askOk: z.boolean().optional(),
     }),
     response: Ok,
   }),

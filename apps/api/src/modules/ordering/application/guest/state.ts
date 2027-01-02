@@ -177,6 +177,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
           ? 'paused'
           : blocked,
     callWaiter: data.place === 'table' && settings.callWaiter,
+    callManager: data.place === 'table' && settings.callManager,
     // Only what would work now: asked anew every time, so that switching payment off takes the button away.
     canPayOnline:
       // A venue's own server with its line down cannot reach the payment gateway: no button that would only fail.

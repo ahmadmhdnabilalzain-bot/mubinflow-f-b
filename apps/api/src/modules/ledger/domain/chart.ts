@@ -206,6 +206,7 @@ export const CHART = {
     'Loss or gain on equipment sold or scrapped',
     'ربح أو خسارة بيع أو إتلاف المعدات',
   ),
+  fines: a('6370', 'expense', 'other', 'Fines and penalties', 'الغرامات والمخالفات'),
   loyalty_cost: a('6400', 'expense', 'other', 'Loyalty rewards', 'مكافآت الولاء'),
   given_away: a('6410', 'expense', 'other', 'Credit and gift cards given away', 'أرصدة وبطاقات هدايا مجانية'),
   other_costs: a('6900', 'expense', 'other', 'Other costs', 'مصروفات أخرى'),

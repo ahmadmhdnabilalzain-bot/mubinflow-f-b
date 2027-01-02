@@ -356,6 +356,12 @@ test('the host sends back what cannot be served, and the guest is told', async (
 
   await guest.reload()
   await expect(guest.getByText('No more dough tonight')).toBeVisible()
+  // What the payment company has done, not a promise.
+  await expect(guest.getByTestId('refund')).toContainText('was sent back on', { timeout: 30_000 })
+  await expectGoodPage(guest)
+  await guest.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
+  await guest.reload()
+  await expect(guest.getByTestId('refund')).toContainText('أُعيد مبلغ')
   await guest.close()
 })
 
@@ -580,4 +586,40 @@ test('a guest at the door joins the queue from their phone and sees the table is
   await expect(guest.getByTestId('queue')).toContainText('Your table is ready', { timeout: 20_000 })
   await expectGoodPage(guest)
   await guest.close()
+})
+
+test('a cancel window left open past the last free moment asks again with the new figure', async ({
+  page,
+}) => {
+  const company = await signUp(page)
+  const { branchId } = company
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true }),
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.getByLabel('Name').fill('Salem')
+  await page.getByLabel('Phone').fill('0501230013')
+  await page.getByRole('button', { name: 'Book my table' }).click()
+  // The only table: the time is gone from the list, and the guest must still be told that it is theirs.
+  await expect(page.getByText('Your table is booked')).toBeVisible()
+  await page.getByRole('link', { name: 'Change or cancel' }).click()
+  await page.getByRole('button', { name: 'Cancel booking' }).click()
+  // The server's answer to an old promise, whatever made it old.
+  await page.route('**/reservations/manage/*/cancel', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'cancel_changed', message: 'changed' } }),
+    }),
+  )
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(page.getByRole('dialog')).toContainText('has changed since you opened this')
+  await expectGoodPage(page)
 })

@@ -3,22 +3,30 @@ import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 
 import { announcementsApi } from './announcements.ts'
+import { costsApi } from './costs.ts'
+import { firstDayApi } from './first-day.ts'
+import { handoverApi } from './handover.ts'
 import { helpApi } from './help.ts'
 import { hiringApi } from './hiring.ts'
 import { importApi } from './import.ts'
 import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
 import { lessonsApi } from './lessons.ts'
 import { notesApi } from './notes.ts'
+import { strainApi } from './strain.ts'
 import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
+export * from './costs.ts'
+export * from './first-day.ts'
+export * from './handover.ts'
 export * from './help.ts'
 export * from './hiring.ts'
 export * from './import.ts'
 export * from './jobs.ts'
 export * from './lessons.ts'
 export * from './notes.ts'
+export * from './strain.ts'
 export * from './suggest.ts'
 export * from './training.ts'
 
@@ -826,6 +834,10 @@ export const peopleApi = {
   ...announcementsApi,
   ...lessonsApi,
   ...notesApi,
+  ...handoverApi,
+  ...firstDayApi,
+  ...costsApi,
+  ...strainApi,
   ...helpApi,
   ...hiringApi,
   ...trainingApi,

@@ -21,11 +21,11 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
   const x = useText()
   const [called, setCalled] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
-  const call = async (kind: 'waiter' | 'bill_cash' | 'bill_card') => {
+  const call = async (kind: 'waiter' | 'bill_cash' | 'bill_card' | 'manager') => {
     setError(null)
     try {
       await api.call(kind)
-      setCalled(kind === 'waiter' ? x.t('called.waiter') : x.t('called.bill'))
+      setCalled(x.t(kind === 'waiter' || kind === 'manager' ? `called.${kind}` : 'called.bill'))
     } catch (e) {
       setError(e)
     }
@@ -136,6 +136,11 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
                 {x.t('call.bill_card')}
               </Button>
             </div>
+          )}
+          {canCall && state.callManager && (!state.blocked || state.blocked === 'paused') && (
+            <Button look="quiet" wide onClick={() => call('manager')}>
+              {x.t('call.manager')}
+            </Button>
           )}
         </div>
       )}

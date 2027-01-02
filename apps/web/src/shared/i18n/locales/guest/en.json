@@ -405,5 +405,20 @@
   "charge.municipality_included": "A municipality fee of {percent}% is included in the prices",
   "bill.refunded": "Refunded: {amount}",
   "receipt.refunded": "Refunded",
-  "receipt.credit_note": "Credit note"
+  "receipt.credit_note": "Credit note",
+  "call.manager": "Not happy? Tell the manager quietly",
+  "called.manager": "The manager has been told and will come to you.",
+  "fair.open": "Split fairly",
+  "fair.title": "Fair split",
+  "fair.person": "Person {number}",
+  "fair.remove": "Remove",
+  "fair.drinks": "Drinks alcohol",
+  "fair.child": "Child",
+  "fair.paid": "Paid {amount}",
+  "fair.pay": "Pay {amount}",
+  "fair.add": "Add a person",
+  "fair.confirm": "This is our table",
+  "fair.who_had": "Who had what?",
+  "error.split_changed": "The split was changed. Look at it once more",
+  "error.share_paid": "This share is already paid"
 }
