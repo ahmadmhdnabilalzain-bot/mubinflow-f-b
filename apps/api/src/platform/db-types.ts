@@ -7895,7 +7895,7 @@ export interface UpkeepRun {
   id: string
   companyId: string
   branchId: string | null
-  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate'
+  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate' | 'drill'
   ok: boolean
   at: string
   detail: Generated<string>

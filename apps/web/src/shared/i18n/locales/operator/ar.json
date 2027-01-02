@@ -452,5 +452,14 @@
   "texts.confirm": "صحيح",
   "texts.takeBack": "تراجع",
   "texts.previous": "السابق",
-  "texts.next": "التالي"
+  "texts.next": "التالي",
+  "drills.title": "تمارين الاستعادة",
+  "drills.cloud": "هذه السحابة:",
+  "drills.good": "نجح {when}",
+  "drills.never": "لم ينجح أي تمرين بعد",
+  "drills.failing": "فشل التمرين الأخير",
+  "drills.venues": "خوادم المنشآت",
+  "drills.company": "العميل",
+  "drills.branch": "الفرع",
+  "drills.last": "آخر تمرين ناجح"
 }

@@ -101,3 +101,6 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -f deploy/Dockerfile -t mubinflow:test .
       - run: bash deploy/test.sh mubinflow:test
+      # The hosted cloud, updated while tills sell: with one process, then with two more beside it.
+      - run: bash deploy/hosting/test.sh mubinflow:test
+      - run: bash deploy/hosting/test.sh mubinflow:test 2

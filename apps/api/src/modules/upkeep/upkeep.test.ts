@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { beat } from './application/uptime.ts'
 import { watch } from './application/watch.ts'
+import { drillCheck } from './domain/checks.ts'
 
 const directory = mkdtempSync(path.join(tmpdir(), 'mf-status-'))
 let t: TestApp
@@ -55,6 +56,22 @@ describe('the health of a venue server', () => {
     expect(await levelOf('disk')).toBeDefined()
   })
 
+  it('shows the monthly restore drill, and raises the alarm when one finds a difference', async () => {
+    expect(await levelOf('drill')).toMatchObject({ level: 'warn', code: 'never' })
+    report('drill', true, 'drill-1.txt')
+    expect(await levelOf('drill')).toMatchObject({ level: 'ok', code: 'passed' })
+    t.clock.advance({ minutes: 1 })
+    report('drill', false, 'FAILED: 1 differences')
+    expect(await levelOf('drill')).toMatchObject({ level: 'bad', code: 'failed' })
+    expect(await alerts()).toContain('upkeep.restore_failed')
+    t.clock.advance({ minutes: 1 })
+    report('drill', true, 'drill-2.txt')
+    expect(await levelOf('drill')).toMatchObject({ level: 'ok' })
+    const at = '2027-01-01T00:00:00.000Z'
+    const passed = { last: { ok: true, at, detail: '', sizeBytes: null }, lastOkAt: at }
+    expect(drillCheck(passed, new Date('2027-02-10T00:00:00Z'))).toMatchObject({ level: 'warn', code: 'old' })
+  })
+
   it('tells the owner once a day about a failure, however often it looks', async () => {
     t.clock.advance({ hours: 20 })
     const id = crypto.randomUUID()
@@ -64,7 +81,12 @@ describe('the health of a venue server', () => {
     await look()
     expect((await alerts()).filter((a) => a === 'upkeep.backup_failed')).toHaveLength(1)
     const runs = await t.as(company, (ctx) =>
-      ctx.tx.selectFrom('upkeep.run').select('id').where('ok', '=', false).execute(),
+      ctx.tx
+        .selectFrom('upkeep.run')
+        .select('id')
+        .where('ok', '=', false)
+        .where('kind', '=', 'backup')
+        .execute(),
     )
     expect(runs).toHaveLength(1)
     t.clock.advance({ days: 1 })
