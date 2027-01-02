@@ -128,6 +128,26 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
         />
+        <TextField
+          label={t('guests.review_url')}
+          hint={t('guests.review_url_hint')}
+          type="url"
+          dir="ltr"
+          value={form.reviewUrl ?? ''}
+          onChange={(e) => setForm({ ...form, reviewUrl: e.target.value.trim() || null })}
+        />
+        {form.reviewUrl && (
+          <>
+            <Toggle
+              label={t('guests.review_happy')}
+              checked={form.reviewFor === 'happy'}
+              onChange={(happy) => setForm({ ...form, reviewFor: happy ? 'happy' : 'everyone' })}
+            />
+            {form.reviewFor === 'happy' && (
+              <p className="text-sm text-warn">{t('guests.review_happy_hint')}</p>
+            )}
+          </>
+        )}
         <div>
           <Button type="submit" busy={save.isPending}>
             {t('common:save')}
