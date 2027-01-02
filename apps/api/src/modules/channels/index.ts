@@ -4,6 +4,7 @@ import { venueLink } from '../sync/index.ts'
 import { describeChannelsApprovals } from './application/approval-subjects.ts'
 import { watchCouriers } from './application/couriers.ts'
 import { checkDocuments } from './application/drivers.ts'
+import { forgetOldAppOrders } from './application/retention.ts'
 
 export { ridersOfOrders } from './application/drivers.ts'
 
@@ -30,6 +31,7 @@ export const channelsModule: AppModule = {
   rawRoutes: channelsWebhooks,
   handlers: listeners,
   schedules: [
+    { name: 'channels.retention', every: { day: '03:50' }, each: 'branch', run: forgetOldAppOrders },
     { name: 'channels.watch_orders', every: { minutes: 1 }, each: 'branch', run: watchOrders },
     { name: 'channels.watch_couriers', every: { minutes: 1 }, each: 'branch', run: watchCouriers },
     // Company work: where the apps are answered from.

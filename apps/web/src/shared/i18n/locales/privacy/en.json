@@ -55,5 +55,8 @@
   "usual.marketing.name": "Marketing",
   "usual.marketing.purpose": "Offers to guests who agreed",
   "usual.marketing.data": "Phone, email, consent and its wording",
-  "usual.marketing.kept": "Until consent is withdrawn"
+  "usual.marketing.kept": "Until consent is withdrawn",
+  "orderMonths": "Keep who ordered (months)",
+  "messageMonths": "Keep chats and calls (months)",
+  "staffMonths": "Keep former staff contacts and papers (months)"
 }

@@ -1,6 +1,7 @@
 // Keeps promotion discounts in step with what is on each order.
 
 import { describeOrderingApprovals } from './application/approval-subjects.ts'
+import { forgetOldOrders } from './application/retention.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import { learnBoughtTogether } from './application/together.ts'
 import './application/promotions.ts'
@@ -157,6 +158,7 @@ export const orderingModule: AppModule = {
       run: forgetStatedAllergies,
     },
     { name: 'ordering.learn_together', every: { day: '04:20' }, each: 'branch', run: learnBoughtTogether },
+    { name: 'ordering.retention', every: { day: '03:40' }, each: 'branch', run: forgetOldOrders },
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
     // Training shifts that ran out leave their orders behind.
