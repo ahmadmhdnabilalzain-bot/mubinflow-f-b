@@ -27,11 +27,16 @@ export const codeStillTheirs = (
 }
 
 /** Takes the money for a gift card or for credit, and makes it. Sent again, it answers the same. */
-export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>) {
+export async function sellValue(
+  ctx: Ctx,
+  input: z.output<typeof SellValueInput>,
+  /** The price and uses were set by somebody who may, as for a subscription's plan. */
+  { priced = false }: { priced?: boolean } = {},
+) {
   // Whoever sells a pass says what ten coffees cost, so it takes the right to give credit. Asked before anything
   // is answered, so that asking again is no way round it.
   if (input.kind === 'pass') {
-    await ctx.allow('guests.credit')
+    if (!priced) await ctx.allow('guests.credit')
     if (!input.uses) throw invalid('uses_needed', 'Say how many times it can be used')
     // Every use is worth at least a dirham, so what it covers can always be paid.
     if (input.amountFils < input.uses * 100) {

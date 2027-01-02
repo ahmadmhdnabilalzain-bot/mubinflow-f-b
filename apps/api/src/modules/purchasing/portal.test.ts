@@ -3,6 +3,7 @@ import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contract
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { supplierLink } from './application/portal.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -104,6 +105,35 @@ describe("a supplier's own page", () => {
     await expect(open(token)).rejects.toMatchObject({ status: 404 })
     expect((await sendFile(token, 'bill')).statusCode).toBe(404)
     expect(await company.owner.call(api.supplierLink, { params: { id: mine.id } })).toEqual({ active: null })
+  })
+
+  it('ends when the supplier is switched off, and stays ended', async () => {
+    const save = (status: 'active' | 'archived') =>
+      company.owner.call(api.saveSupplier, { params: { id: mine.id }, body: { name: 'Gulf Foods', status } })
+    await save('archived')
+    await expect(open()).rejects.toMatchObject({ code: 'link_ended' })
+    // A wrong secret still says nothing about it.
+    await expect(open(`${mine.token.split('.')[0]}.nonsense`)).rejects.toMatchObject({ status: 404 })
+    await save('active')
+    await expect(open()).rejects.toMatchObject({ code: 'link_ended' })
+    const { url } = await company.owner.call(api.makeSupplierLink, { params: { id: mine.id } })
+    await expect(open(url.split('/supplier/')[1] ?? '')).resolves.toMatchObject({
+      supplierName: 'Gulf Foods',
+    })
+  })
+
+  it('ends after 90 days without use', async () => {
+    const link = () => t.as(company, (ctx) => supplierLink(ctx, mine.id))
+    t.clock.advance({ days: 89 })
+    await open()
+    // Using it starts the 90 days again.
+    t.clock.advance({ days: 89 })
+    await expect(open()).resolves.toMatchObject({ supplierName: 'Gulf Foods' })
+    expect(await link()).toMatchObject({ active: { ended: false } })
+    t.clock.advance({ days: 91 })
+    await expect(open()).rejects.toMatchObject({ code: 'link_ended' })
+    expect((await sendFile(mine.token, 'bill')).statusCode).toBe(409)
+    expect(await link()).toMatchObject({ active: { ended: true } })
   })
 
   it('takes a confirmation once and tells the restaurant', async () => {

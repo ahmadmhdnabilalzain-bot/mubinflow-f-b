@@ -10,19 +10,21 @@ export function Rate({
 }: {
   /** Still unanswered. The thanks stays after that has changed. */
   ask: boolean
-  onSend: (answer: GuestRating) => Promise<unknown>
+  onSend: (answer: GuestRating) => Promise<{ reviewUrl: string | null }>
 }) {
   const x = useText()
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [done, setDone] = useState(false)
+  const [review, setReview] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const send = async () => {
     setBusy(true)
     setError(null)
     try {
-      await onSend({ rating, ...(comment.trim() ? { comment: comment.trim() } : {}) })
+      const answer = await onSend({ rating, ...(comment.trim() ? { comment: comment.trim() } : {}) })
+      setReview(answer.reviewUrl)
       setDone(true)
     } catch (e) {
       setError(e)
@@ -31,9 +33,14 @@ export function Rate({
   }
   if (done) {
     return (
-      <p role="status" className="rounded-control bg-brand-soft p-3 font-semibold print:hidden">
-        {x.t('rate.thanks')}
-      </p>
+      <div role="status" className="grid gap-2 rounded-control bg-brand-soft p-3 font-semibold print:hidden">
+        <p>{x.t('rate.thanks')}</p>
+        {review && (
+          <a className="underline" href={review} target="_blank" rel="noreferrer">
+            {x.t('rate.public')}
+          </a>
+        )}
+      </div>
     )
   }
   if (!ask) return null

@@ -29,6 +29,7 @@ import { buyingSettings } from './orders.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
 const ORDERS_SHOWN = 30
+const UNUSED_DAYS = 90
 /** Somebody with the link cannot pile up more than this before it is looked at. */
 const MOST_WAITING = 40
 
@@ -66,14 +67,24 @@ export async function revokeSupplierLink(ctx: Ctx, supplierId: string) {
   return { ok: true as const }
 }
 
+/** Ended by itself: its supplier was switched off, or nobody has used it for a long time. */
+const ended = (
+  ctx: { now: Date },
+  link: { createdAt: string; lastUsedAt: string | null; endedAt: string | null },
+) =>
+  link.endedAt !== null ||
+  ctx.now.getTime() - new Date(link.lastUsedAt ?? link.createdAt).getTime() > UNUSED_DAYS * 86_400_000
+
 export async function supplierLink(ctx: Ctx, supplierId: string): Promise<SupplierLink> {
   const row = await ctx.tx
     .selectFrom('purchasing.supplierLink')
-    .select(['createdAt', 'createdByName', 'openedAt'])
+    .select(['createdAt', 'createdByName', 'openedAt', 'lastUsedAt', 'endedAt'])
     .where('supplierId', '=', supplierId)
     .where('revokedAt', 'is', null)
     .executeTakeFirst()
-  return { active: row ?? null }
+  if (!row) return { active: null }
+  const { createdAt, createdByName, openedAt } = row
+  return { active: { createdAt, createdByName, openedAt, ended: ended(ctx, row) } }
 }
 
 interface Holder {
@@ -94,10 +105,17 @@ async function byLink<T>(
           tx
             .selectFrom('purchasing.supplierLink as l')
             .innerJoin('purchasing.supplier as s', 's.id', 'l.supplierId')
-            .select(['l.companyId', 'l.supplierId', 'l.linkHash'])
+            .select([
+              'l.companyId',
+              'l.supplierId',
+              'l.linkHash',
+              'l.createdAt',
+              'l.lastUsedAt',
+              'l.endedAt',
+              's.status',
+            ])
             .where('l.id', '=', id)
             .where('l.revokedAt', 'is', null)
-            .where('s.status', '=', 'active')
             .executeTakeFirst(),
         )
       : undefined
@@ -105,10 +123,22 @@ async function byLink<T>(
   if (!row || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
     throw notFound('Page')
   }
+  // Said only to somebody who holds the right secret.
+  if (row.status !== 'active' || ended({ now: services.clock.now() }, row)) {
+    throw conflict('link_ended', 'This link has ended. Ask the restaurant to send you a new one')
+  }
   const actor = { ...SYSTEM_ACTOR, kind: 'guest' as const, name: 'Supplier' }
-  return runAs(services, { companyId: row.companyId, branchId: null, actor }, (c) =>
-    work(c, { linkId: id, supplierId: row.supplierId }),
-  )
+  return runAs(services, { companyId: row.companyId, branchId: null, actor }, async (c) => {
+    // Written at most once a day: the page is read again and again.
+    const dayAgo = new Date(c.now.getTime() - 86_400_000).toISOString()
+    await c.tx
+      .updateTable('purchasing.supplierLink')
+      .set({ lastUsedAt: c.now.toISOString() })
+      .where('id', '=', id)
+      .where((eb) => eb.or([eb('lastUsedAt', 'is', null), eb('lastUsedAt', '<', dayAgo)]))
+      .execute()
+    return work(c, { linkId: id, supplierId: row.supplierId })
+  })
 }
 
 const ordersOf = (ctx: Ctx, supplierId: string) =>

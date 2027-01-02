@@ -562,5 +562,16 @@
   "card.print_own": "Print their card",
   "loyalty.cashback": "Cashback (% of each bill)",
   "loyalty.owed_cashback": "Owed as cashback",
-  "points.cashback": "Cashback"
+  "points.cashback": "Cashback",
+  "meal.uses_left": "{count} left this month",
+  "meal.status_active": "Paid until {date}",
+  "meal.status_paused": "Paused. No day of it runs out.",
+  "meal.status_ended": "Ended. What is left can be used until {date}.",
+  "meal.pause": "Pause",
+  "meal.resume": "Resume",
+  "meal.end": "End my subscription",
+  "errors.subscription_ended": "This subscription has ended",
+  "errors.subscription_paused": "Resume it before renewing",
+  "errors.subscription_lapsed": "This month is over: renew it first",
+  "errors.renew_early": "It can be renewed in the week before it ends"
 }
