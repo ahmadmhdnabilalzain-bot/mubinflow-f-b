@@ -14,7 +14,7 @@
 | Kiosk with a card machine | No | "Pay by card here" on a tablet that has its own machine. Tried only with the practice machine |
 | Customer display with tip and QR | QR: yes (this branch). Tip: no | Tip: still open |
 | Split by seat on a handheld | Yes: the bill window splits by seat on a phone | Nothing |
-| Offline card slips taken in later | With a server in the venue, cards are recorded without internet. Without one, the till records them after reconnecting, as a card payment with the slip number | Nothing |
+| Offline card slips taken in later | With a server in the venue, cards are recorded without internet. Without one, the till records them after reconnecting, as an ordinary card payment | Nothing |
 | Cash machine or recycler | No | Not built: no public interface looked for yet |
 
 ## Never tried against the real service

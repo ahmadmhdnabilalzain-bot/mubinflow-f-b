@@ -759,5 +759,6 @@
   "tip_prompt.no": "لا، شكراً",
   "report.on_account": "على الحساب، لم يُدفع بعد",
   "errors.ask_staff": "اسأل أحد الموظفين قبل الدفع مرة أخرى",
-  "errors.nothing_to_pay": "لا يوجد مبلغ للدفع"
+  "errors.nothing_to_pay": "لا يوجد مبلغ للدفع",
+  "tip_prompt.thanks": "شكراً لكم"
 }
