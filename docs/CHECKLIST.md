@@ -689,16 +689,15 @@ In order. "Reproduced" means it was run; the others were found by reading the co
 
 ## Screens that promise something that does not exist
 
-| Screen                 | Promise                                                        | Truth                                                                                                 |
-| ---------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Menu item, picture     | "Pick from the dish library (coming soon)"                     | No library on this branch. Fixed on claude/dishes: the button opens the library                       |
-| Till settings          | Card terminal "Connected: the till sends the amount"           | No terminal driver on this branch                                                                     |
-| Stations               | A printer's address "for ticket printing"                      | Nothing prints on this branch                                                                         |
-| Gift cards and passes  | Passes can be issued, "paid for in advance"                    | A pass cannot be used and no payment is taken. Fixed on claude/guest-money                            |
-| Guest campaigns        | Channel "Email"                                                | Nothing sends email                                                                                   |
-| Supplier e-invoices    | "Invoices your suppliers send through the network arrive here" | They arrive and stop; no bill, no stock                                                               |
-| Branch settings        | Status "Paused"                                                | Nothing reads it: the branch keeps selling. Fixed on claude/guest-money: it stops selling and says so |
-| Devices                | Device kind "Door and entry"                                   | No door screen on this branch                                                                         |
-| Branch, venue features | "age checks and alcohol reports"                               | No alcohol report, no age prompt                                                                      |
-| Guest booking page     | "Deposit requested" and a no-show fee                          | No way to pay it; no fee is charged. Fixed on claude/guest-money                                      |
-| Guest code ordering    | "5% VAT is added"                                              | Prices already include VAT                                                                            |
+| Screen                 | Promise                                              | Truth                                                                                                 |
+| ---------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Menu item, picture     | "Pick from the dish library (coming soon)"           | No library on this branch. Fixed on claude/dishes: the button opens the library                       |
+| Till settings          | Card terminal "Connected: the till sends the amount" | No terminal driver on this branch                                                                     |
+| Stations               | A printer's address "for ticket printing"            | Nothing prints on this branch                                                                         |
+| Gift cards and passes  | Passes can be issued, "paid for in advance"          | A pass cannot be used and no payment is taken. Fixed on claude/guest-money                            |
+| Guest campaigns        | Channel "Email"                                      | Nothing sends email                                                                                   |
+| Branch settings        | Status "Paused"                                      | Nothing reads it: the branch keeps selling. Fixed on claude/guest-money: it stops selling and says so |
+| Devices                | Device kind "Door and entry"                         | No door screen on this branch                                                                         |
+| Branch, venue features | "age checks and alcohol reports"                     | No alcohol report, no age prompt                                                                      |
+| Guest booking page     | "Deposit requested" and a no-show fee                | No way to pay it; no fee is charged. Fixed on claude/guest-money                                      |
+| Guest code ordering    | "5% VAT is added"                                    | Prices already include VAT                                                                            |
