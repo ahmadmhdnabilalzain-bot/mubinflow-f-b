@@ -247,5 +247,18 @@
   "audit.card_removed": "Took a sign-in card away",
   "devices.restart": "Restart screen",
   "devices.restarted": "The screen was told to load again.",
-  "audit.screen_restarted": "Restarted a screen"
+  "audit.screen_restarted": "Restarted a screen",
+  "approvals.title": "Approvals",
+  "approvals.intro": "Staff ask here when they need your yes. Each answer counts for one action.",
+  "approvals.none": "Nothing is waiting",
+  "approvals.none_body": "When somebody asks for your approval, it appears here.",
+  "approvals.approve": "Approve",
+  "approvals.refuse": "Refuse",
+  "notice.approval_asked": "{name} asks for your approval.",
+  "audit.approval_given": "Approved from their phone",
+  "audit.approval_refused": "Refused a request",
+  "errors.approval_gone": "This was already answered, or asked too long ago.",
+  "people.report_days": "How far back they may look (days)",
+  "people.report_days_hint": "Leave empty for no limit. Applies to dated lists and reports.",
+  "errors.history_limit": "You cannot look that far back."
 }

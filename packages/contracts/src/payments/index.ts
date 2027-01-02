@@ -641,6 +641,24 @@ export type PayoutInput = z.infer<typeof PayoutInput>
 
 const Range = z.object({ from: IsoDate, to: IsoDate })
 
+export const BankDeposit = z.object({
+  id: Id,
+  businessDay: IsoDate,
+  at: IsoDateTime,
+  amountFils: z.int(),
+  note: z.string(),
+  takenBy: z.string(),
+  slip: z
+    .object({
+      reference: z.string(),
+      fileId: Id.nullable(),
+      confirmedBy: z.string(),
+      confirmedAt: IsoDateTime,
+    })
+    .nullable(),
+})
+export type BankDeposit = z.infer<typeof BankDeposit>
+
 export const paymentsApi = {
   gateway: endpoint({
     method: 'GET',
@@ -958,6 +976,25 @@ export const paymentsApi = {
     scope: 'branch',
     query: Range,
     response: z.array(ShiftSummary),
+  }),
+  bankDeposits: endpoint({
+    method: 'GET',
+    path: '/payments/bank-deposits',
+    summary: 'Cash taken to the bank, and whether its slip has come back',
+    access: 'payments.view',
+    scope: 'branch',
+    query: Range,
+    response: z.array(BankDeposit),
+  }),
+  confirmDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/bank-deposits/:id/confirm',
+    summary: 'The bank has the money: its slip number and picture',
+    access: 'payments.settle',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ reference: z.string().trim().min(1).max(60), slipFileId: Id.nullish() }),
+    response: Ok,
   }),
   shiftReport: endpoint({
     method: 'GET',
