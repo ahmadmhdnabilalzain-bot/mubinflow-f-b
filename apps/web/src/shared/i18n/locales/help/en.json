@@ -256,5 +256,9 @@
   "pos/recipes.body": "How each dish is made and how it should look, for the cooks. Costs are never shown here. An approved recipe is locked until somebody unlocks it.",
   "pos/recipes.first": "Choose a dish.",
   "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
-  "private-events.first": "Add your next inquiry."
+  "private-events.first": "Add your next inquiry.",
+  "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "guide.first": "Press Start here",
+  "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "pos/guide.first": "Press Start here"
 }
