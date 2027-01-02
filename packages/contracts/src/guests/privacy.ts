@@ -13,6 +13,12 @@ export const PrivacySettings = z.object({
   guestMonths: z.int().min(6).max(240).nullable().default(null),
   /** Names, numbers and notes of bookings older than this are removed. */
   bookingMonths: z.int().min(3).max(240).nullable().default(null),
+  /** Who ordered, and where to, is removed from orders older than this. */
+  orderMonths: z.int().min(3).max(240).nullable().default(null),
+  /** What was written in chats and calls older than this is removed. */
+  messageMonths: z.int().min(3).max(240).nullable().default(null),
+  /** Phone, bank account and papers of people who left this long ago. The employee file is kept two years. */
+  staffMonths: z.int().min(24).max(240).nullable().default(null),
   /** Whom to tell of a breach. The federal authority has not published an address to rely on. */
   breachContact: z.string().trim().max(200).default(''),
 })
