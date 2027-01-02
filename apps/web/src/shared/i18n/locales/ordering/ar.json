@@ -897,6 +897,7 @@
   "words.consent_yes": "أوافق",
   "errors.serve_outside_area": "{names}: الترخيص لا يشمل الطاولة {tables}",
   "errors.offer_discount": "هذا من عرض. أعطِ خصمك على الصنف ليحل محله",
+  "errors.bill_code_old": "هذا الرمز قديم. يرجى طلب فاتورة جديدة من فريقنا.",
   "errors.code_unknown": "لا يوجد عرض بهذا الرمز",
   "more.code": "رمز القسيمة",
   "more.code_apply": "استخدم الرمز",

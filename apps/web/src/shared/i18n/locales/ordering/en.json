@@ -881,6 +881,7 @@
   "words.consent_yes": "I agree",
   "errors.serve_outside_area": "{names}: the licence does not cover table {tables}",
   "errors.offer_discount": "This comes from an offer. Give your own discount on the dish to replace it",
+  "errors.bill_code_old": "This code is old. Please ask our staff for a new bill.",
   "errors.code_unknown": "No offer has this code",
   "more.code": "Coupon code",
   "more.code_apply": "Use this code",
