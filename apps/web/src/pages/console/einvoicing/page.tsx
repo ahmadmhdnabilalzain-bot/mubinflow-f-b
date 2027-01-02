@@ -346,23 +346,31 @@ function Missing() {
   const missing = useApi(taxApi.missingEInvoices, { live: ['tax'] })
   if (!missing.data?.length) return null
   return (
-    <section className="grid gap-2 rounded-card border border-line bg-surface p-4">
-      <h2 className="font-semibold">{t('einvoice.missing')}</h2>
-      <p className="text-sm text-ink-soft">{t('einvoice.missing_why')}</p>
+    <section className="grid min-w-0 gap-2 rounded-card border border-line bg-surface p-4">
+      <h2 className="font-semibold">{t('einvoice.no_supplier')}</h2>
+      <p className="text-sm text-ink-soft">{t('einvoice.no_supplier_why')}</p>
       <Table
-        caption={t('einvoice.missing')}
+        caption={t('einvoice.no_supplier')}
         rows={missing.data}
         rowKey={(m) => `${m.supplier}:${m.number}:${m.date}`}
         columns={[
           { key: 'supplier', header: t('einvoice.supplier'), cell: (m) => m.supplier },
-          { key: 'number', header: t('invoices.number'), cell: (m) => <span dir="ltr">{m.number}</span> },
-          { key: 'date', header: t('invoices.date'), optional: true, cell: (m) => format.date(m.date) },
-          { key: 'vat', header: t('invoices.vat'), align: 'end', cell: (m) => format.money(m.vatFils) },
           {
-            key: 'must',
-            header: '',
-            cell: (m) => t(m.certain ? 'einvoice.missing_must' : 'einvoice.missing_may'),
+            key: 'number',
+            header: t('invoices.number'),
+            cell: (m) => (
+              <>
+                <span className="block" dir="ltr">
+                  {m.number}
+                </span>
+                <span className="block text-ink-soft text-sm">
+                  {format.date(m.date)} ·{' '}
+                  {t(m.certain ? 'einvoice.no_supplier_must' : 'einvoice.no_supplier_may')}
+                </span>
+              </>
+            ),
           },
+          { key: 'vat', header: t('invoices.vat'), align: 'end', cell: (m) => format.money(m.vatFils) },
         ]}
       />
     </section>

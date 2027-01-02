@@ -4895,6 +4895,8 @@ export interface PaymentsGiftPage {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  treats: Generated<boolean>
+  treatDays: Generated<number>
 }
 
 export interface PaymentsOwedRefund {
@@ -5123,6 +5125,25 @@ export interface PaymentsTestSession {
   successUrl: string
   cancelUrl: string
   createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsTreat {
+  id: string
+  companyId: string
+  branchId: string
+  buyerName: string
+  friendName: string
+  note: string | null
+  items: Json
+  amountFils: number
+  language: 'en' | 'ar'
+  expiresOn: string
+  paymentId: string | null
+  returnedWhy: 'refused' | 'expired' | null
+  createdAt: string
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -8396,6 +8417,7 @@ export interface DB {
   'payments.shift': PaymentsShift
   'payments.subscriptionSale': PaymentsSubscriptionSale
   'payments.testSession': PaymentsTestSession
+  'payments.treat': PaymentsTreat
   'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance

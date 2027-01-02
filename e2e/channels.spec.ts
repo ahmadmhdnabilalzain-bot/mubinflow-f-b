@@ -362,3 +362,30 @@ test('a complaint about an app order is logged and followed', async ({ page }) =
   await expect(page.getByRole('row', { name: /A100/ })).toContainText('لم تُرسل بعد')
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the profit of each dish on an app is shown, worst first (${lang})`, async ({ page }) => {
+    const title = lang === 'ar' ? 'كل طبق في كل تطبيق' : 'Each dish on each app'
+    const from = lang === 'ar' ? 'العمولة من العقد' : 'commission from the contract'
+    const owner = await kitchen(page)
+    const { branchId } = owner
+    const appId = crypto.randomUUID()
+    await api(page.request, channelsApi.saveApp, { params: { id: appId }, body: appBody, branchId })
+    await api(page.request, channelsApi.testOrder, { params: { id: appId }, branchId })
+    // The practice order arrives by way of the app's own callback.
+    await expect
+      .poll(async () => (await api(page.request, channelsApi.queue, { branchId })).waiting.length)
+      .toBe(1)
+    const [order] = (await api(page.request, channelsApi.queue, { branchId })).waiting
+    const path = { params: { id: order?.id ?? '' }, branchId }
+    await api(page.request, channelsApi.accept, path)
+    await api(page.request, channelsApi.handOver, path)
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/delivery-apps?tab=profit')
+    const dishes = page.getByRole('region', { name: title })
+    // No payout file yet, and each dish says so.
+    await expect(dishes.getByRole('row').nth(1)).toContainText(from)
+    await expectGoodPage(page)
+  })
+}
