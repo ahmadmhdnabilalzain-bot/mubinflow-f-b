@@ -162,5 +162,9 @@
   "my.body": "Your own shifts, hours, leave and payslips are here, with the tasks of today. You can ask to swap or take a shift.",
   "my.first": "Check today’s shift.",
   "safety.body": "Do the food safety checks that are due, record them and report incidents. Missed checks stay visible until done.",
-  "safety.first": "Do what is listed as due now."
+  "safety.first": "Do what is listed as due now.",
+  "head-office.body": "Group your branches, change prices from a date, note franchise visits and see every branch’s stock side by side. Changes made here reach the branches you choose.",
+  "head-office.first": "Add a group of the branches one manager looks after.",
+  "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
+  "pos/my-deliveries.first": "Press Start work."
 }
