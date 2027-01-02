@@ -1,0 +1,86 @@
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { identityApi, type RunKind, upkeepApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { watch } from './application/watch.ts'
+
+const directory = mkdtempSync(path.join(tmpdir(), 'mf-status-'))
+let t: TestApp
+let company: TestCompany
+
+const report = (kind: RunKind, ok: boolean, detail = '', id: string = crypto.randomUUID()) =>
+  appendFileSync(
+    path.join(directory, 'status.jsonl'),
+    `${JSON.stringify({ id, kind, ok, at: t.clock.now().toISOString(), detail })}\n`,
+  )
+const alerts = async () =>
+  (await company.owner.call(identityApi.listNotifications, { query: {} })).items
+    .filter((n) => n.kind.startsWith('upkeep.'))
+    .map((n) => n.kind)
+    .sort()
+const look = async () => {
+  await t.as(company, watch)
+  return (await company.owner.call(upkeepApi.health)).checks
+}
+const levelOf = async (key: string) => (await look()).find((c) => c.key === key)
+
+beforeAll(async () => {
+  t = await createTestApp({ nodeKind: 'venue', statusDir: directory })
+  company = await t.company()
+})
+afterAll(async () => {
+  await t.close()
+  rmSync(directory, { recursive: true, force: true })
+})
+
+describe('the health of a venue server', () => {
+  it('gives a new server a night before it says that no backup was made', async () => {
+    expect(await levelOf('backup')).toMatchObject({ level: 'bad', code: 'never' })
+    expect(await alerts()).toEqual([])
+    t.clock.advance({ hours: 26 })
+    await look()
+    expect(await alerts()).toEqual(['upkeep.backup_old'])
+  })
+
+  it('is content once a backup and its test went through', async () => {
+    report('backup', true, 'mubinflow-1.dump')
+    report('restore_test', true)
+    expect(await levelOf('backup')).toMatchObject({ level: 'ok' })
+    expect(await levelOf('restore_test')).toMatchObject({ level: 'ok' })
+    expect(await levelOf('cloud')).toMatchObject({ level: 'off', code: 'alone' })
+    expect(await levelOf('database')).toMatchObject({ level: 'ok' })
+    expect(await levelOf('disk')).toBeDefined()
+  })
+
+  it('tells the owner once a day about a failure, however often it looks', async () => {
+    t.clock.advance({ hours: 20 })
+    const id = crypto.randomUUID()
+    report('backup', false, 'disk_full', id)
+    report('backup', false, 'disk_full', id)
+    await look()
+    await look()
+    expect((await alerts()).filter((a) => a === 'upkeep.backup_failed')).toHaveLength(1)
+    const runs = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('upkeep.run').select('id').where('ok', '=', false).execute(),
+    )
+    expect(runs).toHaveLength(1)
+    t.clock.advance({ days: 1 })
+    await look()
+    expect((await alerts()).filter((a) => a === 'upkeep.backup_old')).toHaveLength(2)
+  })
+
+  it('takes no notice of a line that is broken or still being written', async () => {
+    appendFileSync(path.join(directory, 'status.jsonl'), '{"id":"nonsense"}\n{"kind":"backup","o')
+    await expect(look()).resolves.toBeDefined()
+  })
+
+  it('is only for who may see it, and each company sees its own', async () => {
+    const waiter = await t.person(company, 'waiter')
+    await expect(waiter.call(upkeepApi.health)).rejects.toMatchObject({ status: 403 })
+    const other = { companyId: crypto.randomUUID() }
+    const rows = await t.as(other, (ctx) => ctx.tx.selectFrom('upkeep.run').select('id').execute())
+    expect(rows).toEqual([])
+  })
+})

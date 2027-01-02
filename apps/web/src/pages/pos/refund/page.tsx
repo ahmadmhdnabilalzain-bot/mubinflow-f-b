@@ -3,7 +3,6 @@ import { newId } from '@mubinflow/core'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import { openCashDrawer } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -75,12 +74,11 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
           }
           onError(error)
         },
-        onSuccess: (result) => {
+        onSuccess: () => {
           setRefundId(newId())
           setPicked({})
           setTerminal(null)
           preview.reset()
-          if (result.cashFils > 0) openCashDrawer()
         },
       },
     )

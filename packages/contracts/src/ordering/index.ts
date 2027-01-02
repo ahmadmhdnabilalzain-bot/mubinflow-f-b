@@ -190,6 +190,8 @@ export const Order = z.object({
   number: z.int(),
   businessDay: IsoDate,
   channel: Channel,
+  /** Opened by somebody practising: nothing is sold, cooked or booked. */
+  practice: z.boolean(),
   status: z.enum(['open', 'closed', 'cancelled']),
   tableIds: z.array(Id),
   tableNames: z.array(z.string()),
@@ -206,6 +208,8 @@ export const Order = z.object({
   openedAt: IsoDateTime,
   closedAt: IsoDateTime.nullable(),
   billAskedAt: IsoDateTime.nullable(),
+  /** A guest's order that goes to the kitchen once it is paid, and is given up after this moment. */
+  payBy: IsoDateTime.nullable(),
   /** Something changed after a bill was printed. */
   changedAfterBill: z.boolean(),
   lines: z.array(OrderLine),
@@ -223,6 +227,7 @@ export const OrderSummary = z.object({
   id: Id,
   number: z.int(),
   channel: Channel,
+  practice: z.boolean(),
   tableIds: z.array(Id),
   covers: z.int().nullable(),
   customerName: z.string().nullable(),
@@ -237,6 +242,7 @@ export const OrderSummary = z.object({
   lastVisitAt: IsoDateTime,
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
+  payBy: IsoDateTime.nullable(),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>
 
@@ -254,6 +260,7 @@ export type SplitInput = z.infer<typeof SplitInput>
 /** What a bill that is not an invoice shows. */
 export const Bill = z.object({
   checkId: Id,
+  practice: z.boolean(),
   orderNumber: z.int(),
   tableNames: z.array(z.string()),
   covers: z.int().nullable(),
@@ -352,6 +359,7 @@ export const Ticket = z.object({
   orderId: Id,
   orderNumber: z.int(),
   channel: Channel,
+  practice: z.boolean(),
   tableNames: z.array(z.string()),
   customerName: z.string().nullable(),
   covers: z.int().nullable(),
@@ -417,7 +425,45 @@ const LineParams = IdParams
 const branch = { scope: 'branch' } as const
 const take = { ...branch, access: 'ordering.take_orders' } as const
 
+export const PracticeStatus = z.object({
+  /** Whether the person asking is practising in this branch. */
+  on: z.boolean(),
+  endsAt: IsoDateTime.nullable(),
+  people: z.array(
+    z.object({ userId: Id, userName: z.string(), startedAt: IsoDateTime, endsAt: IsoDateTime }),
+  ),
+})
+export type PracticeStatus = z.infer<typeof PracticeStatus>
+
 export const orderingApi = {
+  practice: endpoint({
+    method: 'GET',
+    path: '/ordering/practice',
+    summary: 'Who is practising in this branch',
+    access: 'session',
+    scope: 'branch',
+    response: PracticeStatus,
+  }),
+  startPractice: endpoint({
+    method: 'POST',
+    path: '/ordering/practice',
+    summary: 'Start a training shift, for yourself or somebody else',
+    access: 'ordering.practice',
+    // A waiter starts on the shared till and a manager puts in their PIN.
+    approval: true,
+    scope: 'branch',
+    body: z.object({ userId: Id.optional() }),
+    response: PracticeStatus,
+  }),
+  stopPractice: endpoint({
+    method: 'POST',
+    path: '/ordering/practice/stop',
+    summary: 'End a training shift',
+    access: 'session',
+    scope: 'branch',
+    body: z.object({ userId: Id.optional() }),
+    response: PracticeStatus,
+  }),
   board: endpoint({
     method: 'GET',
     path: '/ordering/board',
@@ -757,6 +803,7 @@ export const orderingApi = {
     path: '/ordering/reasons/:id',
     summary: 'Add or change a reason',
     access: 'ordering.setup',
+    wholeCompany: true,
     params: IdParams,
     body: ReasonInput,
     response: Ok,

@@ -25,11 +25,21 @@ States of a server: **waiting** (code not used yet), **copying**, **live** (in c
 - **A row that cannot be stored yet waits** in `sync_waiting` and is tried again. It never holds up the rest.
 - **Events do not travel.** A module that keeps worked-out figures listens to `sync.rows_arrived`.
 - **Tills in the venue use the venue server. Everybody else uses the cloud**, which passes requests for that Branch on. While the venue is away, reads come from the cloud's copy with the header `x-mf-copy`, and changes are refused.
+- **A restored cloud takes its records back** (`restore` in `docs/INSTALL.md`, `recovery.test.ts`). The cloud sets `recover_id` on each venue; the pull answer carries it (an optional field, so older venues are refused with "update" rather than misled); the venue sends all its branch's server holds to `/sync/node/recover`, then copies again. A venue that the backup does not know connects again with a new code and says which branch it holds.
 - **A lost server** is replaced with "The computer is lost or broken". Invoices go on with a new prefix, because nobody knows which numbers the lost server still used. It may deliver sales from before for 30 days, but it gets no data and cannot change people or rights.
 
 ## What a venue server may do
 
-It holds the Company's shared records, so whoever controls that computer can change them, as in any system with a server on site. It cannot reach other Companies, cannot write sales, stock or money of another Branch (those rows are set aside for the owner), and cannot change which server runs a Branch or the Company's status. `hostile-server.test.ts` checks this.
+It holds the Company's shared records, so whoever controls that computer can change them, people and roles included. It cannot
+reach other Companies. The cloud checks what is sent and what is already stored (`splitWrites` in `infrastructure/tables.ts`)
+and sets aside, where the owner sees it:
+
+- rows of another Branch;
+- what only the cloud writes: payment gateway accounts and what a gateway said, and company-wide `'up'` tables such as pay
+  and payroll (a supplier credit against its own bill and cash paid to suppliers are the exceptions);
+- removing or creating a Branch or the Company, and removing a file.
+
+A replaced server may only add rows and change its own Branch's. `hostile-server.test.ts` checks this. See `docs/SECURITY.md`.
 
 ## For other modules
 

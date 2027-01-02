@@ -2,6 +2,7 @@ import type { TextKind } from '@mubinflow/contracts'
 import { fillMessage, normalisePhone, placesIn } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
+import { guestContact } from '../../guests/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { templateValue } from '../domain/texts.ts'
 import { stableId } from '../infrastructure/stable.ts'
@@ -127,6 +128,29 @@ const MINUTE = 60_000
 export const canSendCodes = async (ctx: Ctx): Promise<boolean> => (await connectedChannels(ctx)).sms
 
 /**
+ * For whoever delivers an order: tells the guest it is on its way and where to follow it. Nothing is written where no
+ * channel is connected. Needs a ctx with a branch.
+ */
+export async function sendTrackingLink(
+  ctx: Ctx,
+  input: { phone: string; name: string | null; guestId: string | null; link: string; key: string },
+): Promise<void> {
+  const channels = await connectedChannels(ctx)
+  if (!channels.whatsapp && !channels.sms) return
+  const guest = input.guestId ? await guestContact(ctx, { id: input.guestId }) : null
+  await announce(ctx, {
+    kind: 'driver_on_way',
+    phone: input.phone,
+    name: input.name ?? guest?.name ?? null,
+    guestId: guest?.id ?? null,
+    language: guest?.language ?? 'en',
+    values: { link: input.link },
+    dedupeKey: `driver_on_way:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 180 * MINUTE),
+  })
+}
+
+/**
  * For whoever signs guests in: sends the code. It is kept sealed, so that the inbox never shows it. Needs a ctx with a
  * branch.
  */
@@ -144,6 +168,31 @@ export async function sendSignInCode(
     hidden: '••••••',
     dedupeKey: `code:${input.phone}:${input.code}:${Math.floor(ctx.now.getTime() / (10 * MINUTE))}`,
     expiresAt: new Date(ctx.now.getTime() + 10 * MINUTE),
+  })
+}
+
+/** Whether anything is connected that a message to a guest can leave through. */
+export async function canMessageGuests(ctx: Ctx): Promise<boolean> {
+  // A venue that switched the receipt text off does not offer what would never be sent.
+  if (!(await textOf(ctx, 'receipt')).enabled) return false
+  const channels = await connectedChannels(ctx)
+  return channels.whatsapp || channels.sms
+}
+
+/** The link to a receipt a guest asked for. Needs a ctx with a branch. */
+export async function sendReceiptLink(
+  ctx: Ctx,
+  input: { phone: string; link: string; language: 'en' | 'ar'; key: string },
+): Promise<void> {
+  await announce(ctx, {
+    kind: 'receipt',
+    phone: input.phone,
+    name: null,
+    guestId: null,
+    language: input.language,
+    values: { link: input.link },
+    dedupeKey: `receipt:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
   })
 }
 

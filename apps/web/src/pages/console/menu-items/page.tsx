@@ -1,5 +1,5 @@
 import { catalogApi, type ItemRow } from '@mubinflow/contracts'
-import { FileUp, Plus } from 'lucide-react'
+import { BookImage, FileUp, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Can, useSession } from '@/entities/session'
@@ -12,6 +12,7 @@ import {
   Button,
   EmptyState,
   ExportButton,
+  LinkButton,
   PageHeader,
   QueryView,
   Table,
@@ -41,6 +42,11 @@ export default function MenuItemsPage() {
       {t('items.new')}
     </Button>
   )
+  const library = (
+    <LinkButton to="/menu/library" variant="secondary" icon={<BookImage className="size-4" aria-hidden />}>
+      {t('items.library')}
+    </LinkButton>
+  )
   const importButton = (
     <Button
       variant="secondary"
@@ -58,6 +64,7 @@ export default function MenuItemsPage() {
         actions={
           <>
             <Can permission="catalog.manage_menu">{importButton}</Can>
+            <Can permission="catalog.manage_menu">{library}</Can>
             <ExportButton fileName="menu" columns={itemColumns(lang)} rows={shown} />
             <Can permission="catalog.manage_menu">{newItem}</Can>
           </>
@@ -69,7 +76,14 @@ export default function MenuItemsPage() {
             <EmptyState
               title={t('items.empty')}
               body={t('items.empty_body')}
-              action={<Can permission="catalog.manage_menu">{newItem}</Can>}
+              action={
+                <Can permission="catalog.manage_menu">
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {library}
+                    {newItem}
+                  </div>
+                </Can>
+              }
             />
           ) : (
             <div className="grid gap-4">

@@ -1,8 +1,8 @@
 import { identityApi } from '@mubinflow/contracts'
 import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { rememberDevice } from '@/entities/session'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { rememberDevice, rememberedDevice } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, EmptyState, ErrorState, Loading, PinPad, TextField, useErrorText } from '@/shared/ui'
@@ -12,6 +12,8 @@ export default function DevicePage() {
   const staff = useApi(identityApi.deviceStaff)
   const t = useT('identity')
   if (staff.isPending) return <Loading />
+  // The screen that faces the guest has nobody signing in on it.
+  if (staff.data && rememberedDevice() === 'customer_display') return <Navigate to="/display" replace />
   return (
     <>
       {staff.data ? (

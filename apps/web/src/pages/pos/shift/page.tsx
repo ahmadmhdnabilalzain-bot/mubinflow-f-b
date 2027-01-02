@@ -1,7 +1,6 @@
 import { orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
-import { openCashDrawer } from '@/features/payments/printing.ts'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -186,7 +185,6 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const move = useAction(paymentsApi.drawer, {
     refreshes: REFRESH,
     onDone: () => {
-      openCashDrawer()
       toast('done', t('drawer.done'))
       onClose()
     },

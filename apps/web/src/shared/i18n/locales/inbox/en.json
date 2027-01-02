@@ -119,6 +119,7 @@
   "kind.booking_reminder": "Booking reminder",
   "kind.table_ready": "Table is ready",
   "kind.order_ready": "Order is ready",
+  "kind.driver_on_way": "Order is on its way",
   "kind.missed_call": "Missed your call",
   "kind.sign_in_code": "Sign-in code",
   "kind.campaign": "Offer",
@@ -329,5 +330,6 @@
   "audit.text_changed": "Changed the wording of a message",
   "audit.do_not_call_added": "Added numbers to the do-not-call list",
   "audit.do_not_call_removed": "Took a number off the do-not-call list",
-  "audit.message_retried": "Sent a failed message again"
+  "audit.message_retried": "Sent a failed message again",
+  "kind.receipt": "Receipt"
 }

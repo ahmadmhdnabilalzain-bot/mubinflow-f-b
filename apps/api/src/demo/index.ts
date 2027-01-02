@@ -1,18 +1,26 @@
 import { identityApi } from '@mubinflow/contracts'
-import { addDays, localDate } from '@mubinflow/core'
+import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { buildApp } from '../app.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
+import { StaffDoor } from './attendance.ts'
+import { holdBrunch } from './brunch.ts'
 import { Crew } from './crew.ts'
+import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
+import { takeFromLibrary } from './library.ts'
 import { writeMenu } from './menu.ts'
+import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { writeUpTheWeek } from './reports.ts'
+import { openConsole } from './seller.ts'
+import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { buyingToday } from './supply.ts'
-import { hireTeam, planRota, setUpFloor } from './team.ts'
+import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
@@ -23,7 +31,7 @@ import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 export async function seedDemo(
   config: Config,
   say: (text: string) => void,
-  options: { days?: number; now?: Date; crowd?: number } = {},
+  options: { days?: number; now?: Date; crowd?: number; attendanceDays?: number } = {},
 ): Promise<void> {
   const clock = new StoryClock()
   const app = await buildApp(
@@ -58,17 +66,38 @@ export async function seedDemo(
     const house = { venue, crew, dishes, tills: new Tills(venue, crew) }
     const storeRoom = await StoreRoom.open(house, first, today)
     const office = await Office.open(house, first, today)
+    // Planned before the days are played, so that attendance has a rota to be late against.
+    await planRota(venue, team, today)
+    const door = await StaffDoor.open(venue)
+    const clocked = (day: string) =>
+      daysBetween(day, today) < (options.attendanceDays ?? ATTENDANCE_DAYS)
+        ? door.day(team.clockers, day)
+        : []
     await playDays(
       house,
       guests,
       calendar,
-      (day) => [...house.tills.plan(day), ...storeRoom.plan(day), ...office.plan(day)],
+      (day) => [...house.tills.plan(day), ...storeRoom.plan(day), ...office.plan(day), ...clocked(day)],
       say,
     )
+    await announce(venue, team, door.read)
+    await takeFromLibrary(venue)
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await holdBrunch(venue)
+    await openDeliveries(venue, today, now)
+    await venue.settle()
+    await writeUpTheWeek(venue, today)
+    await holdTonight(venue, now)
+    await venue.settle()
+    await finishSetup(venue)
     await buyingToday(venue, today)
+    await venue.settle()
+    const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
+    if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')
+    const { company } = await new Client(app, { token: restaurant.token }).call(identityApi.me)
+    await openConsole(app, clock, company.id)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

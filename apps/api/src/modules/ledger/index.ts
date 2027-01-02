@@ -8,6 +8,8 @@ import { matchStock } from './application/stock-worth.ts'
 import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
+export { receiveFromCustomer } from './application/receipts.ts'
+export { profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',
   routes: ledgerRoutes,
@@ -30,6 +32,7 @@ export const ledgerModule: AppModule = {
     on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
     on('people.advance_paid', 'ledger.advance', h.onAdvance),
     on('guests.points_changed', 'ledger.points', h.onPoints),
+    on('guests.credit_changed', 'ledger.opening_credit', h.onOpeningCredit),
   ],
   schedules: [
     {

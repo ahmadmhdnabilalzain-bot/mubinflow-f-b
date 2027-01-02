@@ -9,6 +9,7 @@ import { purchasingRoutes } from './http/routes.ts'
 /** The only file other modules may import from purchasing. */
 export { readWaitingBills } from './application/drafts.ts'
 export { deliverOrderEmails } from './application/sending.ts'
+export { listSuppliers, saveSupplier } from './application/suppliers.ts'
 export const purchasingModule: AppModule = {
   name: 'purchasing',
   routes: purchasingRoutes,

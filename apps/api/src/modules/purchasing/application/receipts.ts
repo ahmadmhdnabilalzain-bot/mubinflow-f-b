@@ -4,6 +4,7 @@ import { receivingLimit } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { hasFile, protectFile } from '../../../platform/files.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
@@ -80,6 +81,11 @@ export async function receive(
       valueFils: priceOfPacks(line.priceFils, line.packs),
     }
   })
+  // A delivery note shows what the venue pays its suppliers.
+  // Taken in the cloud for a branch with its own server, the picture may not have reached that server yet.
+  if (input.photoFileId && (await hasFile(ctx, input.photoFileId))) {
+    await protectFile(ctx, input.photoFileId, 'purchasing.view')
+  }
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.receipt')
   for (const [i, line] of lines.entries()) {

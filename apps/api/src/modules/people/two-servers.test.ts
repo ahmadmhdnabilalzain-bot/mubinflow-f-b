@@ -1,4 +1,4 @@
-import { identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { complianceApi, identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
@@ -118,6 +118,73 @@ describe('staff with a server in the venue', () => {
       local.call(peopleApi.openSensitive, { params: { id: waiter.staffId } }),
     ).rejects.toMatchObject({ code: 'cloud_only' })
   })
+
+  it('reads messages without internet, and one reading on two servers stays one', async () => {
+    const { cloud, venue, company } = servers
+    at('2027-01-28T09:00:00Z')
+    const owner = await signInOwner(cloud, company.branchId)
+    const id = newId()
+    await owner.call(peopleApi.publishAnnouncement, {
+      params: { id },
+      body: { texts: [{ lang: 'en', title: 'Eid hours', body: 'We open at 12.' }] },
+    })
+    const signedIn = async (t: TestApp, on: Client, branchId: string) => {
+      const { token } = await on.call(identityApi.pinLogin, { body: { userId: waiter.userId, pin: '2468' } })
+      return new Client(t.app, { token, branchId })
+    }
+    const here = () => signedIn(venue, atVenue, company.branchId)
+    await until('the message to reach the venue', async () => {
+      const mine = await (await here()).call(peopleApi.myAnnouncements)
+      return mine.some((a) => a.id === id)
+    })
+
+    await servers.unplug()
+    at('2027-01-28T10:00:00Z')
+    await (await here()).call(peopleApi.readAnnouncement, { params: { id } })
+    // The same person also presses it at the other branch, which the venue cannot see.
+    await (await signedIn(cloud, atMall, mall)).call(peopleApi.readAnnouncement, { params: { id } })
+    // A message the venue's manager writes while cut off.
+    const local = await signInOwner(venue, company.branchId)
+    const fromVenue = newId()
+    await local.call(peopleApi.publishAnnouncement, {
+      params: { id: fromVenue },
+      body: {
+        texts: [{ lang: 'en', title: 'Grill is down', body: 'No grill today.' }],
+        branchId: company.branchId,
+      },
+    })
+
+    servers.cable.plugIn()
+    await servers.settled()
+    const again = await signInOwner(cloud, company.branchId)
+    await until('both messages and one reading in the cloud', async () => {
+      const list = await again.call(peopleApi.listAnnouncements)
+      return list.some((a) => a.id === fromVenue) && list.find((a) => a.id === id)?.read === 1
+    })
+    await until('one reading in the venue', async () => {
+      const back = await signInOwner(venue, company.branchId)
+      return (await back.call(peopleApi.announcementReaders, { params: { id } })).read.length === 1
+    })
+  }, 30_000)
+
+  it('puts a health card typed in the cloud on the venue’s inspection list, once', async () => {
+    const { cloud, venue, company } = servers
+    at('2027-01-28T11:00:00Z')
+    const owner = await signInOwner(cloud, company.branchId)
+    await owner.call(peopleApi.saveDocument, {
+      params: { id: newId() },
+      body: { staffId: waiter.staffId, kind: 'health_card', expiresOn: '2027-12-31' },
+    })
+    const cards = async (t: TestApp) => {
+      const client = await signInOwner(t, company.branchId)
+      const { items } = await client.call(complianceApi.overview)
+      return items.filter((i) => i.ruleKey === 'health_card')
+    }
+    for (const t of [venue, cloud]) {
+      await until('the card on the list', async () => (await cards(t)).length === 1)
+      expect(await cards(t)).toMatchObject([{ holderName: 'Sara', expiresOn: '2027-12-31' }])
+    }
+  }, 30_000)
 
   it('clocks without internet, and hours that arrive after approval are paid in the next month', async () => {
     const { cloud, venue, company } = servers
