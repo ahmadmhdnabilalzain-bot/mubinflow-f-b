@@ -11,7 +11,6 @@ import {
   signsOf,
 } from '@mubinflow/core'
 import type { ReactNode } from 'react'
-import { fileUrl } from '@/shared/api'
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
@@ -156,13 +155,13 @@ export function Menu({
                           className="min-h-11 w-full text-start"
                           onClick={() => onPick(item)}
                         >
-                          {item.dishNumber && <bdi className="me-1 num">{item.dishNumber}.</bdi>}
+                          {item.dishNumber && <span className="me-1.5">{item.dishNumber}.</span>}
                           {x.name(item)}
                           {both && <Other item={item} />}
                         </button>
                       </th>
                       {grid.rows.get(item.id)?.map((fils, at) => (
-                        <td key={grid.columns[at]?.name} className="px-1 text-end num">
+                        <td key={grid.columns[at]?.name} className="whitespace-nowrap px-1 text-end num">
                           {fils === null ? '' : price(fils)}
                         </td>
                       ))}
@@ -276,7 +275,7 @@ function Dish({
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className={cx('font-semibold', big && 'text-xl')}>
-            {item.dishNumber && <bdi className="me-1 num">{item.dishNumber}.</bdi>}
+            {item.dishNumber && <span className="me-1.5">{item.dishNumber}.</span>}
             {x.name(item)}
             {item.isNew && (
               <span className="ms-2 rounded-full bg-brand-soft px-2 text-xs font-bold">
@@ -339,7 +338,7 @@ function Dish({
               </span>
             )}
             {item.healthyApproved && logo && (
-              <img src={fileUrl(logo, 96)} alt="" className="h-6 self-center" />
+              <img src={`/api/files/${logo}?w=160`} alt="" className="h-6 self-center" />
             )}
             {item.nutriMark && (
               <span className="text-sm text-ink-soft" dir="ltr">
