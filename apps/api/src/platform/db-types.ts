@@ -4690,6 +4690,22 @@ export interface PeopleLeaveRequest {
   rowNode: string | null
 }
 
+export interface PeopleLesson {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string
+  topic: 'entry' | 'offer' | 'allergy'
+  sourceId: string
+  givenBy: string | null
+  givenAt: string
+  readAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleNeed {
   id: string
   companyId: string
@@ -7487,6 +7503,7 @@ export interface DB {
   'people.holidayYear': PeopleHolidayYear
   'people.leaveAdjustment': PeopleLeaveAdjustment
   'people.leaveRequest': PeopleLeaveRequest
+  'people.lesson': PeopleLesson
   'people.need': PeopleNeed
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll

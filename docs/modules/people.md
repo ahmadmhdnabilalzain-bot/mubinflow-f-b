@@ -32,6 +32,7 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - Approving refuses when the split between people changed since the draft, even when the total did not.
 - An open swap shows what it would newly break (the rota's own rules, for both people), added overtime, the shortest rest next to that shift and, with both people's pay, the change in wages. Anything beyond overtime has to be accepted by the manager to approve. The colleague asked sees their own part, without pay. The research holds no legal minimum rest between shifts, so rest is a figure, not a rule.
 - Each person sees on their pay tab how this month's tips and service charge are split, what has been collected, their counted hours and their own part, worked out by the rule payroll uses (`branchPool`). Nobody else's part is shown. Hours that arrive after a month is locked are not in this running figure.
+- A sent line cancelled as "Entered by mistake" brings the person who cancelled it, if they take orders, a three-line lesson on checking an order; not again within seven days or while it is unread. A manager gives the others (offering one thing more, asking about allergies) by hand. A missed upsell is not noticed by itself: nothing records what was or was not offered.
 - A training record is a staff document of kind food training with its course and provider.
 - Health cards and training reach compliance by themselves (`people.certificates_changed`, `certificatesOfBranch`).
 
