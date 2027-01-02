@@ -1352,5 +1352,11 @@
   "people:firstDay.task.practice_order": "പരിശീലന ഓർഡർ തുറന്ന് വിഭവങ്ങൾ ചേർക്കുക",
   "people:firstDay.task.practice_send": "പരിശീലന ഓർഡർ അടുക്കളയിലേക്ക് അയയ്ക്കുക",
   "people:firstDay.task.practice_pay": "പരിശീലന ഓർഡറിന്റെ പണം വാങ്ങുക",
-  "people:errors.first_day_seen": "ഇത് ടില്ലിലോ ഹാജരിലോ ചെയ്യണം, ടിക്ക് ചെയ്യരുത്."
+  "people:errors.first_day_seen": "ഇത് ടില്ലിലോ ഹാജരിലോ ചെയ്യണം, ടിക്ക് ചെയ്യരുത്.",
+  "people:pulse.title": "നിങ്ങളുടെ ഷിഫ്റ്റ് എങ്ങനെയുണ്ടായിരുന്നു?",
+  "people:pulse.noName": "ഒരു പേരും സൂക്ഷിക്കുന്നില്ല. അഞ്ചോ അതിലധികമോ ഉത്തരങ്ങൾ ഉണ്ടെങ്കിൽ മാത്രം ആഴ്ചയുടെ ആകെ മാനേജർ കാണും.",
+  "people:pulse.good": "നല്ലത്",
+  "people:pulse.okay": "സാധാരണം",
+  "people:pulse.hard": "പ്രയാസം",
+  "people:pulse.thanks": "നന്ദി. നിങ്ങളുടെ പേരില്ലാതെ ഉത്തരം രേഖപ്പെടുത്തി."
 }

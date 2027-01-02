@@ -12,6 +12,7 @@ import * as leave from '../application/leave.ts'
 import * as lessons from '../application/lessons.ts'
 import * as staffNotes from '../application/notes.ts'
 import * as payroll from '../application/payroll.ts'
+import * as pulse from '../application/pulse.ts'
 import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
@@ -117,6 +118,8 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.saveStaffCostPrices, (ctx, { body }) => costs.saveCostPrices(ctx, body))
   implement(peopleApi.strain, (ctx) => strain.strainView(ctx))
   implement(peopleApi.saveStrainLimits, (ctx, { body }) => strain.saveStrainLimits(ctx, body))
+  implement(peopleApi.answerPulse, (ctx, { body }) => pulse.answerPulse(ctx, body.answer))
+  implement(peopleApi.pulse, (ctx) => pulse.pulseView(ctx))
   implement(peopleApi.procedures, (ctx) => help.procedures(ctx))
   implement(peopleApi.saveProcedure, (ctx, { params, body }) => help.saveProcedure(ctx, params.id, body))
   implement(peopleApi.findHelp, (ctx, { query }) => help.findHelp(ctx, query.q))

@@ -1352,5 +1352,11 @@
   "people:firstDay.task.practice_order": "अभ्यास अर्डर खोलेर परिकार थप्नुहोस्",
   "people:firstDay.task.practice_send": "अभ्यास अर्डर भान्सामा पठाउनुहोस्",
   "people:firstDay.task.practice_pay": "अभ्यास अर्डरको भुक्तानी लिनुहोस्",
-  "people:errors.first_day_seen": "यो काम टिल वा हाजिरीबाट हुन्छ, टिकले होइन।"
+  "people:errors.first_day_seen": "यो काम टिल वा हाजिरीबाट हुन्छ, टिकले होइन।",
+  "people:pulse.title": "तपाईंको सिफ्ट कस्तो रह्यो?",
+  "people:pulse.noName": "कुनै नाम राखिँदैन। पाँच वा बढी जवाफ आए मात्र म्यानेजरले हप्ताको जम्मा देख्छन्।",
+  "people:pulse.good": "राम्रो",
+  "people:pulse.okay": "ठिकै",
+  "people:pulse.hard": "गाह्रो",
+  "people:pulse.thanks": "धन्यवाद। तपाईंको जवाफ नामबिना दर्ता भयो।"
 }

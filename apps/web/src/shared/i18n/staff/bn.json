@@ -1352,5 +1352,11 @@
   "people:firstDay.task.practice_order": "অনুশীলন অর্ডার খুলে পদ যোগ করুন",
   "people:firstDay.task.practice_send": "অনুশীলন অর্ডার রান্নাঘরে পাঠান",
   "people:firstDay.task.practice_pay": "অনুশীলন অর্ডারের পেমেন্ট নিন",
-  "people:errors.first_day_seen": "এই কাজ টিল বা হাজিরায় হয়, টিক দিয়ে নয়।"
+  "people:errors.first_day_seen": "এই কাজ টিল বা হাজিরায় হয়, টিক দিয়ে নয়।",
+  "people:pulse.title": "আপনার শিফট কেমন ছিল?",
+  "people:pulse.noName": "কোনো নাম রাখা হয় না। ম্যানেজার শুধু সপ্তাহের মোট দেখেন, তাও পাঁচ বা বেশি উত্তর হলে।",
+  "people:pulse.good": "ভালো",
+  "people:pulse.okay": "মোটামুটি",
+  "people:pulse.hard": "কঠিন",
+  "people:pulse.thanks": "ধন্যবাদ। আপনার নাম ছাড়াই উত্তর জমা হয়েছে।"
 }

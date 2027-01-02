@@ -150,7 +150,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | done (claude/x-team): `/team/costs` |
 | E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |
 | E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
-| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | idea |
+| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | done (claude/x-team): on `/my` and `/team/attendance` |
 | E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |
 
 ## Money and decisions

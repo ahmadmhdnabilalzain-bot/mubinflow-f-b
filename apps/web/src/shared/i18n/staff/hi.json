@@ -1352,5 +1352,11 @@
   "people:firstDay.task.practice_order": "अभ्यास ऑर्डर खोलें और डिश जोड़ें",
   "people:firstDay.task.practice_send": "अभ्यास ऑर्डर किचन भेजें",
   "people:firstDay.task.practice_pay": "अभ्यास ऑर्डर का भुगतान लें",
-  "people:errors.first_day_seen": "यह काम टिल या हाज़िरी से होता है, टिक से नहीं।"
+  "people:errors.first_day_seen": "यह काम टिल या हाज़िरी से होता है, टिक से नहीं।",
+  "people:pulse.title": "आपकी शिफ्ट कैसी रही?",
+  "people:pulse.noName": "कोई नाम नहीं रखा जाता। मैनेजर सिर्फ़ हफ़्ते का जोड़ देखता है, वह भी पाँच या ज़्यादा जवाब होने पर।",
+  "people:pulse.good": "अच्छी",
+  "people:pulse.okay": "ठीक-ठाक",
+  "people:pulse.hard": "मुश्किल",
+  "people:pulse.thanks": "धन्यवाद। आपका जवाब बिना नाम के दर्ज हुआ।"
 }

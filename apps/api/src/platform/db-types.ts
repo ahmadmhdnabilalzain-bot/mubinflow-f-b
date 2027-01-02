@@ -5529,6 +5529,18 @@ export interface PeopleProcedure {
   rowNode: string | null
 }
 
+export interface PeoplePulse {
+  id: string
+  companyId: string
+  branchId: string
+  week: string
+  answer: 'good' | 'okay' | 'hard'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeoplePunch {
   id: string
   companyId: string
@@ -8439,6 +8451,7 @@ export interface DB {
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
   'people.procedure': PeopleProcedure
+  'people.pulse': PeoplePulse
   'people.punch': PeoplePunch
   'people.sale': PeopleSale
   'people.shift': PeopleShift

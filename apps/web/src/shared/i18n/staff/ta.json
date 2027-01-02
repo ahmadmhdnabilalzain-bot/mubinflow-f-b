@@ -1352,5 +1352,11 @@
   "people:firstDay.task.practice_order": "பயிற்சி ஆர்டரைத் திறந்து உணவுகளைச் சேர்",
   "people:firstDay.task.practice_send": "பயிற்சி ஆர்டரைச் சமையலறைக்கு அனுப்பு",
   "people:firstDay.task.practice_pay": "பயிற்சி ஆர்டருக்குப் பணம் பெறு",
-  "people:errors.first_day_seen": "இது டில் அல்லது வருகைப் பதிவில் செய்யப்படும், டிக் செய்ய அல்ல."
+  "people:errors.first_day_seen": "இது டில் அல்லது வருகைப் பதிவில் செய்யப்படும், டிக் செய்ய அல்ல.",
+  "people:pulse.title": "உங்கள் ஷிப்ட் எப்படி இருந்தது?",
+  "people:pulse.noName": "பெயர் எதுவும் சேமிக்கப்படாது. ஐந்து அல்லது அதற்கு மேல் பதிலளித்தால் மட்டுமே வாரத்தின் மொத்தத்தை மேலாளர் காண்பார்.",
+  "people:pulse.good": "நன்று",
+  "people:pulse.okay": "சுமார்",
+  "people:pulse.hard": "கடினம்",
+  "people:pulse.thanks": "நன்றி. பெயர் இல்லாமல் உங்கள் பதில் பதிவானது."
 }

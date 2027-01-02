@@ -15,6 +15,7 @@ import { MyLessons } from '@/features/people/lessons'
 import { MyPapers } from '@/features/people/my-papers'
 import { MyTips } from '@/features/people/my-tips'
 import { StaffNotes } from '@/features/people/notes'
+import { PulseTap } from '@/features/people/pulse'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
 import { TakeShiftNote } from '@/features/people/swap-check'
 import { TaskLists } from '@/features/people/task-lists'
@@ -114,6 +115,7 @@ function Today() {
         <ClockPanel />
       </Card>
       <MyFirstDay />
+      <PulseTap />
       <MyContests />
       <MyLessons />
       <MyAnnouncements />

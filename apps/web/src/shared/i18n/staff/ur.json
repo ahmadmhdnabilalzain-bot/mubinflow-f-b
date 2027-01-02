@@ -1352,5 +1352,11 @@
   "people:firstDay.task.practice_order": "مشق کا آرڈر کھولیں اور ڈشیں شامل کریں",
   "people:firstDay.task.practice_send": "مشق کا آرڈر کچن بھیجیں",
   "people:firstDay.task.practice_pay": "مشق کے آرڈر کی ادائیگی لیں",
-  "people:errors.first_day_seen": "یہ کام ٹِل یا حاضری سے ہوتا ہے، ٹِک سے نہیں۔"
+  "people:errors.first_day_seen": "یہ کام ٹِل یا حاضری سے ہوتا ہے، ٹِک سے نہیں۔",
+  "people:pulse.title": "آپ کی شفٹ کیسی رہی؟",
+  "people:pulse.noName": "کوئی نام محفوظ نہیں ہوتا۔ مینیجر صرف ہفتے کا مجموعہ دیکھتا ہے، وہ بھی پانچ یا زیادہ جوابات پر۔",
+  "people:pulse.good": "اچھی",
+  "people:pulse.okay": "درمیانی",
+  "people:pulse.hard": "مشکل",
+  "people:pulse.thanks": "شکریہ۔ آپ کا جواب بغیر نام کے درج ہو گیا۔"
 }
