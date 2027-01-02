@@ -4,6 +4,7 @@ import { costingSettings } from '../application/book.ts'
 import * as counts from '../application/counts.ts'
 import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
+import { portionChoices, portionReport, recordPortionCheck } from '../application/portion-checks.ts'
 import { checkPrice } from '../application/price-check.ts'
 import * as cooks from '../application/recipe-book.ts'
 import * as recipes from '../application/recipes.ts'
@@ -45,6 +46,9 @@ export function stockRoutes(implement: Implement): void {
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
 
   implement(api.counts, (ctx) => counts.listCounts(ctx))
+  implement(api.portionChoices, (ctx) => portionChoices(ctx))
+  implement(api.recordPortionCheck, (ctx, { body }) => recordPortionCheck(ctx, body))
+  implement(api.portionReport, (ctx) => portionReport(ctx))
   implement(api.useToday, (ctx) => useToday(ctx))
   implement(api.startCount, (ctx, { body }) => counts.startCount(ctx, body))
   implement(api.countSheet, (ctx, { params }) => counts.countSheet(ctx, params.id))

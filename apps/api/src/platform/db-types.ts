@@ -6715,6 +6715,25 @@ export interface StockPlace {
   keeps: Generated<'any' | 'pork' | 'alcohol'>
 }
 
+export interface StockPortionCheck {
+  id: string
+  companyId: string
+  branchId: string
+  at: string
+  businessDay: string
+  menuItemId: string
+  ingredientId: string
+  expectedQty: number
+  weighedQty: number
+  cookId: string | null
+  cookName: string | null
+  checkedByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockPrice {
   id: string
   companyId: string
@@ -7660,6 +7679,7 @@ export interface DB {
   'stock.movement': StockMovement
   'stock.pack': StockPack
   'stock.place': StockPlace
+  'stock.portionCheck': StockPortionCheck
   'stock.price': StockPrice
   'stock.priceCorrection': StockPriceCorrection
   'stock.priceNet': StockPriceNet
