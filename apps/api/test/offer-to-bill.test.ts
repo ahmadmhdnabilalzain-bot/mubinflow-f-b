@@ -18,6 +18,7 @@ beforeAll(async () => {
   menu = await seedMenu(t, company)
   tables = await seedTables(t, company)
   waiter = await t.person(company, 'waiter', { name: 'Sara' })
+  await t.as(company, (ctx) => ctx.tx.updateTable('catalog.option').set({ nameAr: 'خيار' }).execute())
   await t.drainEvents()
 })
 afterAll(() => t.close())
@@ -126,5 +127,7 @@ describe('offers reach the bill', () => {
       params: { id: paid.invoiceId as string },
     })
     expect(invoice.totals.totalFils).toBe(after.totals.totalFils)
+    // The milk chosen is on the invoice in both languages.
+    expect(invoice.lines[0]?.options.map((o) => o.nameAr)).toEqual(['خيار'])
   })
 })

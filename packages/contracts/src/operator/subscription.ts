@@ -232,6 +232,8 @@ export const AccountClosure = z.object({
   earliest: IsoDate,
   /** How long what the law wants is kept after leaving. */
   keptYears: z.int(),
+  /** Why nothing may be erased for now, such as a dispute or an audit. Null: no hold. */
+  legalHold: z.string().nullable(),
 })
 export type AccountClosure = z.infer<typeof AccountClosure>
 
@@ -252,6 +254,15 @@ export const leavingApi = {
     ...own,
     wholeCompany: true,
     body: CloseAccountInput,
+    response: Ok,
+  }),
+  holdRecords: endpoint({
+    method: 'PUT',
+    path: '/operator/legal-hold',
+    summary: 'Keep everything while a dispute or an audit runs, or end that',
+    ...own,
+    wholeCompany: true,
+    body: z.object({ reason: z.string().trim().min(3).max(500).nullable() }),
     response: Ok,
   }),
   stay: endpoint({
