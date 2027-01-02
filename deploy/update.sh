@@ -26,7 +26,8 @@ fi
 if ! backup=$(./backup.sh | tail -n 1); then stop 'The backup failed, so nothing was changed.'; fi
 echo "Backup: $backup"
 if [ -f "$new" ]; then
-  new=$(docker load -q -i "$new" | sed -n 's/^Loaded image: //p' | head -1)
+  # A file for a computer without internet also holds the database's and the certificate program's.
+  new=$(docker load -q -i "$new" | sed -n 's/^Loaded image: //p' | grep -Ev '^(postgres|caddy):' | head -1)
   [ -n "$new" ] || stop 'This file holds no program'
 else
   docker pull -q "$new" || docker image inspect "$new" >/dev/null

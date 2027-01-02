@@ -125,7 +125,10 @@ post /payments/shifts '{"drawer":"Front","floatFils":0}' -H "authorization: Bear
 docker compose exec -T db psql -qU mubinflow mubinflow -c "update payments.shift set status = 'closed', closed_at = now()" >/dev/null
 ok 'no update while a till has an open shift'
 docker tag "$image" "$image-next"
-./update.sh "$image-next" --yes >/dev/null 2>update.log || { cat update.log >&2; fail 'update'; }
+# As carried to a computer without internet: one file with the program and the database.
+docker save "$image-next" postgres:16-bookworm -o next.tar
+./update.sh next.tar --yes >/dev/null 2>update.log || { cat update.log >&2; fail 'update'; }
+[ "$(sed -n 's/^MF_IMAGE=//p' .env)" = "$image-next" ] || fail 'took the wrong image out of the file'
 docker image rm "$image-next" >/dev/null 2>&1 || true
 [ -n "$(token)" ] || fail 'sign in after the update'
 ok 'updated, and the data is still there'
