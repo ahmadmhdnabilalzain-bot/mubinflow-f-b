@@ -9,6 +9,7 @@ import * as portal from '../application/portal.ts'
 import { savePreference } from '../application/preferences.ts'
 import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
+import { receivingBoard } from '../application/receiving.ts'
 import * as requests from '../application/requests.ts'
 import * as returnables from '../application/returnables.ts'
 import * as sending from '../application/sending.ts'
@@ -101,7 +102,11 @@ export function purchasingRoutes(implement: Implement): void {
   })
 
   implement(api.receipts, (ctx) => listReceipts(ctx))
-  implement(api.receive, (ctx, { body }) => receive(ctx, body))
+  implement(api.receiving, (ctx) => receivingBoard(ctx))
+  implement(api.receive, async (ctx, { body }) => {
+    const done = await receive(ctx, body)
+    return { ...done, valueFils: ctx.can('purchasing.view') ? done.valueFils : null }
+  })
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))

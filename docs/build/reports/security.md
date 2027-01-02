@@ -43,7 +43,7 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On cbbeb2e1:
+On 8df5624a:
 
 ```
 pnpm lint       Checked 2286 files. No fixes applied.
@@ -51,12 +51,11 @@ pnpm typecheck  no errors
 pnpm db:types   no change to db-types.ts
 npx vitest run  Test Files  375 passed (375), Tests  2813 passed (2813)
 pnpm build      built
-pnpm e2e        298 passed, 5 failed (18.7m)
+pnpm e2e        303 passed (18.8m)
 ```
 
-Four of the five were one missing label, "Delivery apps", in the notice choices; added in 8df5624a. The fifth, rotating a
-table on the floor plan, passed when run alone. After 8df5624a: `apps/web` unit tests 148 of 148, and the identity, insights
-and floor browser files 23 of 23. The whole browser run was not repeated after that.
+An earlier whole run had 5 failures: one missing label (added) and one floor plan test that passed in both runs since.
+`pnpm db:types` was run on the commit before, which differs by two lines of text.
 
 `bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
 (1 low, 1 moderate). `deploy/restore.sh` was changed since (a clean-up on failure) and only syntax-checked. CI does not

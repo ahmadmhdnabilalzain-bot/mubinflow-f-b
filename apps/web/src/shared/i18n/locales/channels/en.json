@@ -115,6 +115,9 @@
   "setup.mode": "How orders arrive",
   "setup.mode.by_hand": "Typed in by staff",
   "setup.mode.test": "Pretend app, for trying it out",
+  "setup.mode.connected": "Arrive by themselves",
+  "setup.through": "Connected through",
+  "setup.webhook": "Address to give them",
   "setup.not_connected": "A direct connection is not available yet: the app has to approve this system as a partner first.",
   "setup.no_route": "This app has no public way to connect.",
   "setup.vat_seller": "Who sells to the guest, under your contract with the app?",
@@ -282,7 +285,7 @@
   "track.gone": "This link does not lead to a delivery",
   "errors.invoice_checked": "This invoice was checked already.",
   "errors.has_driver": "Take the order off its driver first.",
-  "errors.courier_not_here": "The practice courier is not offered on a live system.",
+  "errors.courier_not_here": "This courier is not set up on this system.",
   "errors.courier_price_changed": "The price has changed. Ask again.",
   "errors.courier_has_food": "The rider has the food already.",
   "errors.courier_no_cash": "Take payment first: a courier brings no cash back.",
@@ -400,7 +403,6 @@
   "courier.name": "Name",
   "courier.practice_off": "Practice courier: not usable on a live system",
   "courier.practice": "Practice courier: nobody comes",
-  "courier.only_practice": "Only the practice courier exists. A real company needs an account with it before it can be connected.",
   "courier.none_hint": "Call another company’s rider when your own drivers are busy.",
   "courier.none": "No courier company yet",
   "courier.change": "Change",
@@ -473,5 +475,9 @@
   "ads.take_back": "Take back",
   "errors.already_reversed": "This entry was already taken back.",
   "audit.ad_spend_added": "Advertising recorded",
-  "audit.ad_spend_reversed": "Advertising taken back"
+  "audit.ad_spend_reversed": "Advertising taken back",
+  "courier.through": "Courier company",
+  "courier.practice_company": "Practice courier",
+  "courier.connected": "Connected with your account",
+  "courier.not_here": "Its keys are not on this computer"
 }

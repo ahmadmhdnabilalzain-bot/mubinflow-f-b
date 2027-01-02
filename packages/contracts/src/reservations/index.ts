@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import {
   GuestBrand,
@@ -523,7 +524,12 @@ export const reservationsApi = {
     summary: 'Booking sites connected to this branch',
     access: 'reservations.settings',
     scope: 'branch',
-    response: z.object({ channels: z.array(BookingChannel), practiceAvailable: z.boolean() }),
+    response: z.object({
+      channels: z.array(BookingChannel),
+      practiceAvailable: z.boolean(),
+      /** Booking sites with an interface of their own, and where they stand. */
+      sites: z.array(ConnectorInfo),
+    }),
   }),
   saveChannel: endpoint({
     method: 'PUT',

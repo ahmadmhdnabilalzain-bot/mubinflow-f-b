@@ -452,5 +452,8 @@
   "alerts.guest_cluster_figure": "من الفاتورة رقم",
   "alerts.discount_cluster": "خصومات كثيرة من شخص واحد",
   "alerts.discount_cluster_hint": "عندما يمنح شخص واحد هذا العدد من الخصومات في يوم واحد.",
-  "alerts.discount_cluster_figure": "من الخصم رقم"
+  "alerts.discount_cluster_figure": "من الخصم رقم",
+  "report.empty_voids": "لم يُلغَ شيء في هذه الفترة",
+  "report.empty_discounts": "لا خصومات ولا ضيافة في هذه الفترة",
+  "report.empty_refunds": "لا مبالغ مستردة في هذه الفترة"
 }

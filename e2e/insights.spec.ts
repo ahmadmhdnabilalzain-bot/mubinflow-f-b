@@ -113,7 +113,7 @@ test('an owner reads profit, drinks, forecast and refunds on a phone', async ({ 
   // Only today has been sold, and today teaches nothing until it is over.
   await expect(page.getByText('Nothing to learn from yet')).toBeVisible()
   await page.goto('/reports/refunds')
-  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+  await expect(page.getByText('No refunds in this period')).toBeVisible()
 })
 
 for (const kinds of [
@@ -246,5 +246,21 @@ test('an owner asks in words and opens the report behind the answer', async ({ p
   await page.getByLabel('سؤالك').fill('كم كانت المبيعات اليوم؟')
   await page.getByRole('button', { name: 'اسأل', exact: true }).click()
   await expect(page.getByText('فهمت:')).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('the period stays with the reader, and last month’s profit can be seen', async ({ page }) => {
+  await tradingVenue(page)
+  await page.goto('/reports/days')
+  await page.getByRole('button', { name: 'Last 28 days' }).click()
+  await page.getByLabel('Report', { exact: true }).selectOption('voids')
+  await expect(page.getByRole('button', { name: 'Last 28 days' })).toHaveAttribute('aria-pressed', 'true')
+  // Nothing refunded says so, and does not claim that nothing was sold.
+  await page.getByLabel('Report', { exact: true }).selectOption('refunds')
+  await expect(page.getByText('No refunds in this period')).toBeVisible()
+
+  await page.goto('/money/profit')
+  await page.getByRole('button', { name: 'Last month' }).click()
+  await expect(page.getByTestId('left')).toContainText('last month')
   await expectGoodPage(page)
 })
