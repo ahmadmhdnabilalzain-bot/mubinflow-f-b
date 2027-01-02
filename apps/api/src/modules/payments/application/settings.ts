@@ -6,7 +6,7 @@ import { hasTerminal } from '../../devices/index.ts'
 
 const KEY = 'payments.till'
 
-const STANDARD: TillSettings = { coinFils: 25, explainAboveFils: 100, terminal: 'manual' }
+const STANDARD: TillSettings = { coinFils: 25, explainAboveFils: 100, terminal: 'manual', currencies: [] }
 
 export const tillSettings = (ctx: Ctx) => ctx.setting(KEY, TillSettings, STANDARD)
 

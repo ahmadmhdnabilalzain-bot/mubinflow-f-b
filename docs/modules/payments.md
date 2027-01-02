@@ -17,6 +17,11 @@
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
 - Deposits are money held before a sale, used later as a payment method.
 
+## Foreign cash
+
+- The owner lists currencies and rates per branch (till settings). Foreign notes are a cash payment worth `foreignValueFils` (core): the rate, rounded down to the till's coin. Change is in dirhams.
+- The drawer's expected dirhams leave the notes out. At close each currency is counted blind, valued as it was taken, and moved to the safe, so a missing note shows as a cash difference and the books stay exact.
+
 ## Opening a closed bill again
 
 - `payments.reopen` (manager, or their PIN) and a reason. The invoice gets a credit note for all of it at once. The check goes back to open with its payments still on it, and the order with it; its tables stay free.

@@ -57,6 +57,16 @@ export const TILL_METHODS = [
 export const TillMethod = z.enum(TILL_METHODS)
 export type TillMethod = z.infer<typeof TillMethod>
 
+/** Currencies a till may take as notes. */
+export const Currency = z.enum(['USD', 'EUR', 'GBP', 'SAR', 'OMR', 'KWD', 'BHD', 'QAR', 'INR'])
+export type Currency = z.infer<typeof Currency>
+
+/** rateMicros: what one unit is worth in dirhams, in millionths. The owner sets it. */
+export const CurrencyRate = z.object({ code: Currency, rateMicros: z.int().min(1_000).max(100_000_000) })
+
+/** A sum of foreign notes, in hundredths of the unit. */
+const ForeignSum = z.object({ currency: Currency, minor: z.int().min(0).max(100_000_000) })
+
 export const TillSettings = z.object({
   /** Cash is rounded to this. 25 fils is the smallest coin in everyday use; 1 turns rounding off. */
   coinFils: z.int().min(1).max(100),
@@ -64,6 +74,12 @@ export const TillSettings = z.object({
   explainAboveFils: Fils,
   /** manual: the cashier keys the amount into a stand-alone terminal. connected: the till sends it. */
   terminal: z.enum(['manual', 'connected']),
+  /** None: only dirhams are taken. */
+  currencies: z
+    .array(CurrencyRate)
+    .max(9)
+    .refine((list) => new Set(list.map((c) => c.code)).size === list.length, 'Each currency once')
+    .default([]),
 })
 export type TillSettings = z.infer<typeof TillSettings>
 
@@ -127,6 +143,9 @@ export const MoneyReport = z.object({
     payInFils: z.int(),
     payOutFils: z.int(),
     droppedFils: z.int(),
+    /** Foreign notes taken, at their value: in the drawer, but not among its dirhams. */
+    foreignFils: z.int(),
+    foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
   }),
@@ -147,6 +166,8 @@ export const Till = z.object({
   doubts: z.int(),
   settings: TillSettings,
   onlineEnabled: z.boolean(),
+  /** Foreign notes my open shift has taken, to be counted when it closes. No amounts: counting is blind. */
+  foreignHeld: z.array(Currency),
   /** What the last person left in each drawer, by its name. */
   drawers: z.array(z.object({ drawer: z.string(), leftFils: z.int(), openBy: z.string().nullable() })),
 })
@@ -259,6 +280,8 @@ export const TakePayment = z.object({
   depositId: Id.nullish(),
   /** Room number, account or staff name, card slip number. */
   detail: Note.nullish(),
+  /** Notes of another currency handed over, for a cash payment. Change is given in dirhams. */
+  foreign: ForeignSum.extend({ minor: z.int().min(1).max(100_000_000) }).nullish(),
 })
 export type TakePayment = z.input<typeof TakePayment>
 
@@ -602,8 +625,18 @@ export const paymentsApi = {
     access: 'payments.take',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ notes: z.array(Denomination).min(1).max(20) }),
-    response: z.object({ countedFils: z.int(), differenceFils: z.int(), needsReason: z.boolean() }),
+    body: z.object({
+      notes: z.array(Denomination).min(1).max(20),
+      foreign: z.array(ForeignSum).max(9).default([]),
+    }),
+    response: z.object({
+      /** Dirhams counted. */
+      countedFils: z.int(),
+      /** The foreign notes counted, at their value. */
+      foreignCountedFils: z.int(),
+      differenceFils: z.int(),
+      needsReason: z.boolean(),
+    }),
   }),
   closeShift: endpoint({
     method: 'POST',

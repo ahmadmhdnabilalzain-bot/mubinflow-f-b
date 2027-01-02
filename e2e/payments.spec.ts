@@ -518,3 +518,84 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`dollars are taken at the owner's rate and counted apart (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const words =
+      lang === 'en'
+        ? {
+            add: 'Add a currency',
+            rate: 'Dirhams for 1 US dollar',
+            save: 'Save',
+            saved: 'Saved',
+            open: 'Foreign cash',
+            received: 'Amount handed over',
+            take: /^Take AED/,
+            paid: 'Paid',
+            close: 'Close shift',
+            many: 'How many of',
+            coins: 'Other coins, as an amount',
+            dollars: 'US dollar notes in the drawer',
+            counted: 'I have counted',
+            closed: 'Shift 1 is closed',
+          }
+        : {
+            add: 'أضف عملة',
+            rate: 'كم درهمًا يساوي 1 دولار أمريكي',
+            save: 'حفظ',
+            saved: 'تم الحفظ',
+            open: 'نقد أجنبي',
+            received: 'المبلغ المستلم',
+            take: /^استلم/,
+            paid: 'تم الدفع',
+            close: 'إغلاق الوردية',
+            many: 'عدد فئة',
+            coins: 'قطع أخرى (كمبلغ)',
+            dollars: 'أوراق دولار أمريكي في الدرج',
+            counted: 'انتهيت من العد',
+            closed: 'أُغلقت الوردية 1',
+          }
+    if (lang === 'ar') await useArabic(page)
+
+    await page.goto('/money/till')
+    await page.getByRole('combobox', { name: words.add }).selectOption('USD')
+    await page.getByRole('textbox', { name: words.rate }).fill('3.6725')
+    await expectGoodPage(page)
+    await button(page, words.save).first().click()
+    await expect(page.getByText(words.saved).first()).toBeVisible()
+
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    await page.goto(`/pos/pay/${order.checks[0]?.id}`)
+    await button(page, words.open).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: words.received }).fill('20')
+    await expect(dialog.getByRole('status')).toContainText('28.25')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.take }).click()
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+
+    await page.goto('/pos/shift')
+    await page.getByRole('button', { name: words.close, exact: true }).click()
+    // 200.00 less 28.25 of change: 171.75 in dirhams, and the twenty dollars beside them.
+    for (const note of ['100.00', '50.00', '20.00']) {
+      await page.getByRole('textbox', { name: `${words.many} ${note}`, exact: true }).fill('1')
+    }
+    await page.getByRole('textbox', { name: words.coins }).fill('1.75')
+    await page.getByRole('textbox', { name: words.dollars }).fill('20')
+    await expectGoodPage(page)
+    await button(page, words.counted).click()
+    await button(page, words.close).click()
+    await expect(page.getByRole('heading', { name: words.closed })).toBeVisible()
+    const shifts = await api(page.request, paymentsApi.shifts, {
+      query: { from: '2000-01-01', to: '2100-01-01' },
+      branchId,
+    })
+    expect(shifts[0]?.countedCashFils).toBe(shifts[0]?.expectedCashFils)
+  })
+}

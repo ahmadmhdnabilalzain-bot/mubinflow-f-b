@@ -3162,6 +3162,9 @@ export interface PaymentsPayment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  foreignCurrency: string | null
+  foreignMinor: number | null
+  foreignFils: number | null
 }
 
 export interface PaymentsReceipt {
@@ -3285,6 +3288,7 @@ export interface PaymentsShift {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  foreignCount: NullableJson
 }
 
 export interface PaymentsTestSession {

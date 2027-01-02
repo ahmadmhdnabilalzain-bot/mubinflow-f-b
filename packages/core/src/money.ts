@@ -92,3 +92,12 @@ export function roundToCoin(amount: Fils, coin = 25): { payable: Fils; rounding:
   const payable = Number(roundDiv(BigInt(amount), BigInt(coin))) * coin
   return { payable, rounding: payable - amount }
 }
+
+/**
+ * What foreign notes are worth at the till: hundredths of the unit at a rate in millionths of a dirham, rounded down
+ * to the smallest coin so that change can always be given.
+ */
+export function foreignValueFils(minor: number, rateMicros: number, coinFils: number): Fils {
+  const exact = Math.floor((minor * rateMicros) / 1_000_000)
+  return exact - (exact % coinFils)
+}

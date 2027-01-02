@@ -18,6 +18,7 @@ import {
   closeShift,
   countShift,
   drawers,
+  foreignTaken,
   myShift,
   openShift,
   summaryOf,
@@ -37,6 +38,7 @@ export function paymentsRoutes(implement: Implement): void {
       shift: shift ? summaryOf(shift) : null,
       doubts: Number(await countDoubts(ctx)),
       settings: await tillSettings(ctx),
+      foreignHeld: shift ? (await foreignTaken(ctx, shift.id)).map((x) => x.currency) : [],
       onlineEnabled: !!(await activeAccount(ctx)),
       drawers: await drawers(ctx),
     }
@@ -92,7 +94,7 @@ export function paymentsRoutes(implement: Implement): void {
   })
 
   implement(api.openShift, (ctx, { body }) => openShift(ctx, body))
-  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes))
+  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes, body.foreign))
   implement(api.closeShift, (ctx, { params, body }) => closeShift(ctx, params.id, body))
   implement(api.drawer, async (ctx, { body }) => {
     await useDrawer(ctx, body)
