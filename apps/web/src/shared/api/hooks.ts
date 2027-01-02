@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useApprovalRequest } from './approval.ts'
-import { ApiError, type CallOptions, call, currentBranchId } from './client.ts'
+import { ApiError, type CallOptions, call, currentBranchId, pathOf } from './client.ts'
 import { subscribeLive } from './live.ts'
 import { refreshLive } from './refresh.ts'
 
@@ -65,7 +65,11 @@ export function useAction<E extends Endpoint>(
         const permission =
           error instanceof ApiError && error.code === 'forbidden' ? error.details.permission : null
         if (!endpoint.approval || typeof permission !== 'string') throw error
-        const approvalToken = await requestApproval(permission)
+        const approvalToken = await requestApproval(permission, {
+          method: endpoint.method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+          path: pathOf(endpoint, input.params),
+          body: input.body,
+        })
         if (!approvalToken) throw error
         return call(endpoint, { ...input, approvalToken })
       }

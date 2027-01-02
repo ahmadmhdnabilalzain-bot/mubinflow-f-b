@@ -115,17 +115,31 @@ export async function saveMailAccount(ctx: Ctx, input: MailAccountInput): Promis
     .onConflict((c) => c.column('companyId').doUpdateSet(values))
     .execute()
   const practice = input.provider === 'test'
-  const complete = company
-    ? missingFields(company, heldValues({ ...values, fields: own.fields })).length === 0
-    : false
-  const ready = practice || Boolean(input.fromAddress && complete)
+  const ready = practice || !mailMissing({ ...values, fields: own.fields })
   await ctx.saveSetting(READY_KEY, { ready, practice }, null)
+}
+
+/** Takes the account out. Nothing is sent afterwards until another is typed in. */
+export async function removeMailAccount(ctx: Ctx): Promise<void> {
+  await ctx.lock('mail.account')
+  await ctx.tx.deleteFrom('platform.mailAccount').where('companyId', '=', ctx.companyId).execute()
+  await ctx.saveSetting(READY_KEY, { ready: false, practice: false }, null)
 }
 
 /** Whether email can leave this company. True on a venue server too, which only queues. */
 export async function mailReady(ctx: Ctx): Promise<boolean> {
   const { ready, practice } = await ctx.setting(READY_KEY, Ready, { ready: false, practice: false })
   return ready && (!practice || testMailAvailable(ctx))
+}
+
+/** Whether anything the chosen company needs, or the address to send from, is still empty. */
+export function mailMissing(
+  account: Pick<Account, 'provider' | 'fromAddress' | 'url' | 'sealedToken' | 'fields' | 'secretKeys'>,
+): boolean {
+  if (account.provider === 'test') return false
+  const company = emailCompany(account.provider)
+  if (!company || !account.fromAddress) return true
+  return missingFields(company, heldValues(account)).length > 0
 }
 
 /** What the settings screen may see of the account: never a secret, only which ones are saved. */

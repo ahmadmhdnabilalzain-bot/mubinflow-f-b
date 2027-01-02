@@ -144,5 +144,8 @@
   "venue.store": "Store room",
   "errors.unknown_company": "There is no company of this name.",
   "connector.untried": "Not yet tried with a real account. Send a test and check it arrives.",
-  "connector.kept": "One is saved. Leave empty to keep it."
+  "connector.kept": "One is saved. Leave empty to keep it.",
+  "paper_head.trn": "TRN: {trn}",
+  "paper_head.period": "Period: {from} to {to}",
+  "paper_head.printed": "Printed on {date}"
 }

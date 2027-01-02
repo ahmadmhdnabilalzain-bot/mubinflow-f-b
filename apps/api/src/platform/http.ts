@@ -3,6 +3,7 @@ import { localDate } from '@mubinflow/core'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { type Actor, CLOSED_TO_SUPPORT, can, heldEverywhere, isSupport, reachesBranch } from './actor.ts'
+import { actionHash } from './approval-action.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { type Database, json, type Tx, withCompany, withSystem } from './db.ts'
@@ -114,7 +115,19 @@ async function useApproval(
     .where('permission', '=', permission)
     .where('usedAt', 'is', null)
     .where('expiresAt', '>', now.toISOString())
-    .where((eb) => eb.or([eb('branchId', 'is', null), eb('branchId', 'is not distinct from', branchId)]))
+    // In the branch it was given for, and no other: one with no branch is for work of the whole company.
+    .where('branchId', 'is not distinct from', branchId)
+    // A yes given from a phone is for the request the manager was shown. A PIN typed at this screen names none.
+    .where((eb) =>
+      eb.or([
+        eb('actionHash', 'is', null),
+        eb(
+          'actionHash',
+          '=',
+          actionHash(request.method, (request.url.split('?')[0] ?? '').slice('/api'.length), request.body),
+        ),
+      ]),
+    )
     .returning('approverId')
     .executeTakeFirst()
   return approval?.approverId ?? null
@@ -242,6 +255,14 @@ export function createImplement(
         if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
           throw forbidden(permission)
         const days = actor.data.reportDays
+        if (typeof days === 'number') {
+          // A day can also stand in the address, and the paper of a day is asked for in the body.
+          const today = localDate(services.clock.now())
+          limitHistory(new Set(), (request.params ?? {}) as Record<string, unknown>, days, today)
+          if (endpoint.path === '/payments/report-print') {
+            limitHistory(new Set(), (request.body ?? {}) as Record<string, unknown>, days, today)
+          }
+        }
         if (typeof days === 'number' && endpoint.method === 'GET' && endpoint.query) {
           const shape = (endpoint.query as { shape?: Record<string, unknown> }).shape ?? {}
           request.query = limitHistory(
