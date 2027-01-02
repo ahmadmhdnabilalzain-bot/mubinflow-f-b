@@ -3549,7 +3549,7 @@ export interface NightlifeWalkOutDebt {
   suppliedOn: string
   amountFils: number
   vatFils: number
-  state: Generated<'owed' | 'written_off' | 'collected'>
+  state: Generated<'owed' | 'written_off' | 'collected' | 'corrected'>
   writtenOffOn: string | null
   toldOn: string | null
   createdAt: Generated<string>
