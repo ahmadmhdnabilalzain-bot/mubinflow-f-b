@@ -121,3 +121,48 @@ Failing, and not from this package: `stock/notice-kinds` (`stock.cold_risk` is n
 - Full run on 8b8d6761: typecheck and build pass; vitest 3773 passed, 1 skipped; browser tests 438 passed, 1 failed (`first-sale.spec.ts:94`, timed out waiting for "Add branch"; 3 of 3 passes when run again). `deploy/test.sh` was not run again.
 - Never tried with a real search engine.
 - The four browser tests that failed in the earlier run (ordering, devices, segments) all pass on a clean stage-5 4dd07bb2: 61 of 61 in those three files.
+
+## Fault 261: an old payment page
+
+- A page we serve says the bill is paid or has changed before it takes money; other open pages are closed when the bill closes; money that arrives all the same and finds no room goes back by itself, and the guest is told.
+- Behaviour changed on purpose: eight tests that expected "held for a person" or paid on an overtaken practice page now expect the money to go back, or let it arrive from the company.
+- Found on the way, in stage-5: the online receipt showed text keys in place of its two-language labels (`pages/guest/order/receipt.tsx`). Fixed.
+- A company's own hosted page cannot show "the bill changed"; whether each company really refuses a closed page needs a real account.
+
+## Strict stand-ins
+
+Each stand-in now refuses what its company's public documents or library say it refuses. Rules we only suppose are marked `assumed:` in the file. The shared test runs every driver against: a currency nobody uses, a badly written amount, a refund over what is left after a part, the same payment number opened twice, and an early or repeated callback.
+
+Many documentation sites are blocked by this environment's network, so several rules come from official libraries or search extracts: Stripe, Ziina, Tabby, Tamara, Network International, PayTabs, Telr, Checkout.com, Tap, MyFatoorah, noon, Geidea, Amazon PS, HyperPay, Nomod, Mamo, PayBy.
+
+Two drivers changed: Checkout.com sends a 30-character reference (American Express limit), Paymennt keeps the page time between 15 minutes and 7 days.
+
+### What only a real test account can show
+
+| Company | Open |
+| --- | --- |
+| Stripe | 30 minute to 24 hour page time; minimum when paid out in another currency |
+| Ziina | over-refund and repeated refund number; a refund answered "pending" is booked as given back and could still fail |
+| Tabby | whether a phone alone is enough (name, e-mail, address may be needed); phone format; minimum |
+| Tamara | what capture needs in `shipping_info`; in-store switched on; in-store link may last 15 minutes, ours 31 |
+| Aani (Network) | whether a server may start it; `payerIp`; refunds |
+| Network International | minimum; reference length; leaving out address and e-mail; over-refund answer |
+| Telr | repeated `ivp_cart`; leaving out billing fields; minimum; refund codes |
+| PayTabs | minimum; characters; over-refund answer; query for an unpaid page |
+| Checkout.com | minimum; link and action fields; idempotency key on links |
+| Tap | minimum; page time; customer fields; `hashstring` formula |
+| MyFatoorah | 3-decimal AED; callback address with a query string |
+| Amazon PS | resending an unpaid reference; Arabic in the description |
+| CCAvenue | whether the UAE platform is this API at all; **our return address is longer than the 100 characters one copy of their document allows** |
+| noon | header word `Key` or `Key_Test`; order category; refusal codes |
+| Geidea | whether AED is accepted; **session may last 15 minutes, ours 31**; whether refunds need a signature |
+| HyperPay | required customer fields; `notificationUrl`; webhook body; declined checkout again |
+| Nomod | refund request and answer; minimum; repeated `reference_id` |
+| Mamo | webhook signature and retries; payments under AED 2 and refunds under AED 1 are refused by Mamo |
+| Paymennt | status spellings; repeated `requestId`; over-refund |
+| PayBy | key format; IP list; what a declined card does to the order |
+| Magnati, NEOPAY | not built: no public interface found |
+
+### Seen on the way
+
+`e2e/guest-weight.spec.ts` fails on stage-5 b3e7fd11 itself: the guest page is 94,131 bytes, 88,000 allowed (with this branch 94,197).

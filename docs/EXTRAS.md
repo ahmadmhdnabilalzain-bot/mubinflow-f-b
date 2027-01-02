@@ -50,8 +50,8 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | done: the owner’s home (`/`), "Net profit today" and what it is made of |
 | E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
 | E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
-| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
-| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | idea |
+| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | building (insights): built, waits for merge |
+| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | building (insights): built, waits for merge |
 | E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | done: `/money/month-end`, "Report for a bank" (`/print/bank-report`) |
 
 ## Staff
@@ -111,7 +111,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | idea |
-| E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | idea |
+| E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
 | E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |
 | E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | idea |
 | E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
@@ -135,8 +135,8 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | idea |
 | E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | idea |
 | E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | idea |
-| E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | idea |
-| E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | idea |
+| E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | done (claude/x-stock): `/stock/price-shock` |
+| E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | done (claude/x-stock): top of `/stock/substitutes` |
 | E67 | Energy by hour: electricity, water and gas bills against sales, and what runs while nobody eats | A cost nobody watches | idea |
 | E68 | Repair or replace: each machine's repairs, days out of use and age, with advice | No money into old machines | idea |
 | E69 | Trays and pots that must come home: who has the harees pot, since when, deposit held | Catering stops losing them | idea |
@@ -162,7 +162,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
 | E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
 | E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |
-| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | idea |
+| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | built |
 | E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |

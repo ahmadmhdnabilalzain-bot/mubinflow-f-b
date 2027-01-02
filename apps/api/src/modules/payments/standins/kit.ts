@@ -18,6 +18,8 @@ export interface StandinWorld {
   send: Fetch
   /** For a company reached by a form the guest's browser posts: the browser posting it. */
   submit?(page: PayPage): void
+  /** For a form sent encrypted: the same form with its contents changed, as a faulty driver would have sent them. */
+  altered?(page: PayPage, change: (text: string) => string): PayPage
   /** What the company understood it was asked to take, in fils. */
   askedFils(ref: string): number | null
   /** The guest pays on the company's page. */

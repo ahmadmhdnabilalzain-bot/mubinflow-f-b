@@ -6,6 +6,8 @@ import { runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { testWebhook } from '../infrastructure/test-gateway.ts'
 import { accountOf, webhookSecretOf } from './account.ts'
+import { staleNotice } from './stale-notice.ts'
+import { stalePage } from './surplus.ts'
 import { receiveWebhook } from './webhooks.ts'
 
 const TEXT = {
@@ -36,6 +38,9 @@ async function session(services: Services, ref: string) {
   return row
 }
 
+const stale = (services: Services, row: { id: string; companyId: string }) =>
+  runAs(services, { companyId: row.companyId, actor: SYSTEM_ACTOR }, (ctx) => stalePage(ctx, row.id))
+
 /** The payment page of the built-in practice gateway. */
 export async function testPayPage(services: Services, ref: string): Promise<string> {
   const row = await session(services, ref)
@@ -43,8 +48,10 @@ export async function testPayPage(services: Services, ref: string): Promise<stri
   const t = TEXT[language]
   const button = (action: string, label: string, style: string) =>
     `<button name="action" value="${action}" style="font:inherit;min-height:56px;border-radius:12px;border:1px solid #333;${style}">${label}</button>`
-  const body =
-    row.state === 'pending'
+  const why = row.state === 'paid' ? null : await stale(services, row)
+  const body = why
+    ? staleNotice(language, why, row.cancelUrl)
+    : row.state === 'pending'
       ? `<form method="post" style="display:grid;gap:12px">${button('pay', t.pay, 'background:#1c1c1c;color:#fff')}${button('decline', t.decline, 'background:#fff')}</form>`
       : `<p><a href="${html(row.state === 'paid' ? row.successUrl : row.cancelUrl)}">${t.back}</a></p>`
   return `<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:22rem;margin:3rem auto;padding:0 1rem;text-align:center"><main><h1>${t.title}</h1><p style="font-size:2rem"><bdi>AED ${formatAed(row.amountFils)}</bdi></p><p>${html(row.description)}</p><p>${t.note}</p>${body}</main></body></html>`
@@ -56,6 +63,8 @@ export async function testPayPage(services: Services, ref: string): Promise<stri
  */
 export async function testPay(services: Services, ref: string, action: 'pay' | 'decline'): Promise<string> {
   const row = await session(services, ref)
+  // Pressed on a page that has been overtaken: nothing is taken, and the page says why.
+  if (action === 'pay' && (await stale(services, row))) return `/api/payments/test-pay/${ref}`
   const state = action === 'pay' ? 'paid' : 'failed'
   const work = await runAs(services, { companyId: row.companyId, actor: SYSTEM_ACTOR }, async (ctx) => {
     const changed = await ctx.tx

@@ -1,4 +1,12 @@
-import { identityApi, insightsApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  identityApi,
+  insightsApi,
+  orderingApi,
+  paymentsApi,
+  reservationsApi,
+} from '@mubinflow/contracts'
+import { businessDay } from '@mubinflow/core'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -262,5 +270,60 @@ test('the period stays with the reader, and last month’s profit can be seen', 
   await page.goto('/money/profit')
   await page.getByRole('button', { name: 'Last month' }).click()
   await expect(page.getByTestId('left')).toContainText('last month')
+  await expectGoodPage(page)
+})
+
+test('an owner sees what was not sold, on a phone, in both languages', async ({ page }) => {
+  const company = await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/lost')
+  await expect(page.getByText('Nothing was lost that the system saw')).toBeVisible()
+  await expectGoodPage(page)
+
+  const branchId = company.branchId
+  const party = await api(page.request, reservationsApi.addToWaitlist, {
+    body: { partySize: 4, name: 'Guest', phone: '0501234567' },
+    branchId,
+  })
+  await api(page.request, reservationsApi.setStatus, {
+    params: { id: party.id },
+    body: { action: 'cancel' },
+    branchId,
+  })
+  const pizza = (await api(page.request, catalogApi.availability, { branchId })).items.find(
+    (i) => i.name === 'Margherita',
+  )
+  await api(page.request, catalogApi.setAvailability, {
+    body: { itemId: pizza?.itemId as string, action: 'sold_out' },
+    branchId,
+  })
+  // Written down by background work.
+  await expect
+    .poll(async () => {
+      const day = businessDay(new Date(), 4)
+      return (await api(page.request, insightsApi.lost, { query: { from: day, to: day } })).dishes.length
+    })
+    .toBe(1)
+
+  await page.reload()
+  await expect(page.getByTestId('lost-totals')).toContainText('Parties who left: 1. Guests: 4')
+  await expect(page.getByRole('row', { name: /Margherita/ })).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByTestId('lost-totals')).toContainText('المجموعات التي غادرت: 1')
+  await expectGoodPage(page)
+})
+
+test('an owner tries other hours, other wages and one more branch, in both languages', async ({ page }) => {
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/plans')
+  // Plans start from whole days, so a venue that opened today has nothing to try yet.
+  await expect(page.getByText('Plans need sales from the last four weeks.')).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByText('تحتاج الخطط إلى مبيعات')).toBeVisible()
   await expectGoodPage(page)
 })

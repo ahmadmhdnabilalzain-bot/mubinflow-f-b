@@ -81,7 +81,7 @@ test('the price box reads right in Arabic', async ({ page }) => {
   await useArabic(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/menu/items')
-  await page.getByRole('button', { name: /غيّر سعر كرك/ }).click()
+  await page.getByRole('button', { name: /تغيير سعر كرك/ }).click()
   await expect(page.getByRole('dialog', { name: 'سعر كرك' })).toBeVisible()
   await expectGoodPage(page)
 })
@@ -152,10 +152,10 @@ for (const lang of ['en', 'ar'] as const) {
             says: /Karak tea: replaces AED\s6\.00 planned by/,
           }
         : {
-            open: /غيّر سعر كرك/,
+            open: /تغيير سعر كرك/,
             price: 'السعر الجديد (درهم)',
             day: 'في هذا اليوم',
-            plan: 'خطّط السعر',
+            plan: 'جدولة السعر',
             says: /كرك: يحل محل السعر[^0-9]*6\.00/,
           }
     await page.setViewportSize({ width: 390, height: 844 })

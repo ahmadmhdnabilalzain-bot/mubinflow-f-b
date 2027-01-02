@@ -346,3 +346,36 @@ test('a booking whose answer got lost is not made twice after loading anew', asy
   expect(await booked()).toBe(1)
   await guest.close()
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a venue that wants the mobile shown sends a code before it books (${lang})`, async ({
+    page,
+    browser,
+  }) => {
+    const { branchId } = await venue(page)
+    await api(page.request, reservationsApi.saveRules, {
+      body: BookingRules.parse({ online: true, confirmPhone: 'always' }),
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? { name: 'Name', phone: 'Phone', code: 'Code we sent to your mobile', book: 'Book my table' }
+        : { name: 'الاسم', phone: 'الهاتف', code: 'الرمز المرسل إلى هاتفك المتحرك', book: 'احجز طاولتي' }
+    const guest = await (
+      await browser.newContext({ viewport: { width: 390, height: 844 }, locale: `${lang}-AE` })
+    ).newPage()
+    await guest.goto(`/book/${branchId}`)
+    await pickDay(guest, tomorrow())
+    await guest.getByRole('button', { name: '20:00', exact: true }).click()
+    await guest.getByLabel(words.name).fill('Mariam')
+    await guest.getByLabel(words.phone).fill('0501239999')
+    const sent = guest.waitForResponse((r) => r.url().endsWith('/phone-code'))
+    await guest.getByRole('button', { name: words.book }).click()
+    const { testCode } = (await (await sent).json()) as { testCode: string }
+    await expectGoodPage(guest)
+    await guest.getByLabel(words.code).fill(testCode)
+    await guest.getByRole('button', { name: words.book }).click()
+    await expect(guest.getByRole('status')).toBeVisible()
+    expect((await day(page, branchId, tomorrow())).reservations).toHaveLength(1)
+  })
+}

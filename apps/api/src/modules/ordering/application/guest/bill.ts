@@ -196,5 +196,5 @@ export async function checkOpenedBillPayment(ctx: Ctx, paymentId: string) {
     .where('id', '=', payment.checkId ?? orderId)
     .executeTakeFirst()
   if (!ours) throw notFound('Payment')
-  return { state: payment.state }
+  return { state: payment.state, ...(payment.returned ? { returned: true } : {}) }
 }

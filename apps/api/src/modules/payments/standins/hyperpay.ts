@@ -16,6 +16,10 @@ interface Payment {
   refunded: number
 }
 
+/** The platform's formats for an amount and a currency (OPPWA API reference). */
+const AMOUNT = /^[0-9]{1,10}(\.[0-9]{2})?$/
+const CURRENCY = /^[A-Z]{3}$/
+
 /** A notification as the platform sends it: the whole body encrypted, IV and tag in headers, all hex. */
 export function notification(message: unknown, key = values.webhookSecret) {
   const iv = randomBytes(12)
@@ -55,8 +59,18 @@ const standin: Standin = {
       if (headers.authorization !== `Bearer ${values.secretKey}`) return result('800.900.300', 401)
       const form = new URLSearchParams(method === 'POST' ? body : url.search)
       if (form.get('entityId') !== values.entityId) return result('200.300.404', 400)
+      if (method === 'POST') {
+        const currency = form.get('currency') ?? ''
+        const badAmount = !AMOUNT.test(form.get('amount') ?? '') || Number(form.get('amount')) <= 0
+        if (badAmount || !CURRENCY.test(currency)) return result('200.300.404', 400)
+        // assumed: the Entity ID takes dirhams only. Which currencies a channel takes is set up by HyperPay.
+        if (currency !== 'AED') return result('600.200.500', 400)
+      }
       if (url.pathname === '/v1/checkouts' && method === 'POST') {
         const ref = String(form.get('merchantTransactionId'))
+        // 8 to 255 characters (OPPWA reference as Peach Payments publishes it). Not held to on a refund here.
+        if (ref.length < 8 || ref.length > 255) return result('200.300.404', 400)
+        if (form.get('paymentType') !== 'DB') return result('200.300.404', 400)
         const checkoutId = `CHK${++number}.uat01-vm-tx01`
         payments.set(ref, {
           ref,

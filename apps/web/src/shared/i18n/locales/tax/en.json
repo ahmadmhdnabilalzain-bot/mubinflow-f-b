@@ -170,7 +170,8 @@
   "einvoice.check_provider": "Provider appointed",
   "einvoice.check_enabled": "Sending switched on",
   "einvoice.done": "Done",
-  "einvoice.missing": "VAT claimed without the supplier’s e-invoice",
+  "einvoice.missing": "Missing",
+  "einvoice.no_supplier": "VAT claimed without the supplier’s e-invoice",
   "einvoice.test_provider": "This installation uses a test provider. Nothing reaches the tax authority until a real provider is connected.",
   "einvoice.settings": "Your details",
   "einvoice.enabled": "Send company invoices",
@@ -401,7 +402,7 @@
   "vat.find_einvoices_not_sent": "E-invoices that have not been delivered: {count}.",
   "notice.vat_health": "The VAT check found things to put right: {count}",
   "errors.walk_out_closed": "This walk-out’s debt is already paid or written off. The bill stays as it is.",
-  "errors.walk_out_at_venue": "Correct this bill at the venue’s own computer.",
+  "errors.walk_out_at_venue": "Correct this bill on the branch’s own computer.",
   "records.title": "Keeping the records",
   "records.until": "For VAT, keep this period’s records until {date}.",
   "records.corporate": "Corporate tax asks for 7 years. Nothing here deletes invoices or the books.",
@@ -415,7 +416,7 @@
   "fees.paid_to": "Paid to: {authority}",
   "fees.free_food": "Free food this year: {value}. Above the limit: {excess}, fee on it: {fee}. Added by you, not in the totals.",
   "fees.free_food_ask": "Free food this year: {value}. Enter the limit on Charges to work out the fee on what is above it.",
-  "einvoice.missing_why": "Ask these suppliers for the e-invoice: without it the VAT may be refused.",
-  "einvoice.missing_must": "Had to be sent",
-  "einvoice.missing_may": "Large suppliers only, so far"
+  "einvoice.no_supplier_why": "Ask these suppliers for the e-invoice: without it the VAT may be refused.",
+  "einvoice.no_supplier_must": "Had to be sent",
+  "einvoice.no_supplier_may": "Large suppliers only, so far"
 }

@@ -9,7 +9,7 @@ export async function houseItems(ctx: Ctx) {
     [
       { sku: 'night-entry', name: 'Entry', nameAr: 'رسم الدخول' },
       { sku: 'night-shortfall', name: 'Minimum spend top-up', nameAr: 'استكمال الحد الأدنى' },
-      { sku: 'night-kept-deposit', name: 'Deposit kept', nameAr: 'تأمين محتجز' },
+      { sku: 'night-kept-deposit', name: 'Deposit kept', nameAr: 'عربون محتجز' },
     ],
   )
   return {

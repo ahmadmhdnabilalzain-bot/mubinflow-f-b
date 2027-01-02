@@ -29,7 +29,7 @@ export default function GuestCardsPage() {
             <div className="grid gap-6 sm:grid-cols-2">
               {(
                 [
-                  [link.joinUrl, 'card.join', 'كن من زبائننا الدائمين', 'Become a regular'],
+                  [link.joinUrl, 'card.join', 'كن من ضيوفنا الدائمين', 'Become a regular'],
                   [link.rateUrl, 'card.rate', 'كيف كانت زيارتكم؟', 'How was your visit?'],
                 ] as const
               ).map(([url, key, ar, en]) => (

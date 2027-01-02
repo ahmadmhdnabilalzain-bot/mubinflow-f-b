@@ -4,7 +4,7 @@ import type { PermissionDefs } from '../shared/permission.ts'
 export const nightlifePermissions = {
   'nightlife.door': {
     en: 'Work the door: check guests in and out, refuse and take cover charges',
-    ar: 'العمل على الباب: تسجيل دخول وخروج الضيوف ورفضهم وتحصيل رسوم الدخول',
+    ar: 'العمل على الباب: تسجيل دخول الضيوف وخروجهم ورفض الدخول وتحصيل رسوم الدخول',
     roles: ['manager', 'cashier', 'waiter'],
   },
   'nightlife.floor': {

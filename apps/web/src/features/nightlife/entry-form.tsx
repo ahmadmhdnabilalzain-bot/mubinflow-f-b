@@ -25,6 +25,7 @@ export function EntryForm({ event, onClose }: { event: NightEvent; onClose: () =
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }))
   const add = useAction(nightlifeApi.addEntry, {
     refreshes: [nightlifeApi.entries, nightlifeApi.doorBoard],
+    once: true,
     onDone: () => {
       toast('done', t('entry.added'))
       onClose()

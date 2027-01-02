@@ -1,5 +1,6 @@
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import * as h from './application/handlers.ts'
+import { noteAvailability } from './application/outages.ts'
 import { sendScheduledReports } from './application/schedules.ts'
 import * as signals from './application/signals.ts'
 import { summariseAtClosing } from './application/summary.ts'
@@ -26,6 +27,7 @@ export const insightsModule: AppModule = {
     on('payments.shift_closed', 'insights.drawer_count', signals.noteDrawerCount),
     on('purchasing.bill_posted', 'insights.price_watch', signals.watchPrices),
     on('stock.low', 'insights.low_stock', signals.noteLowStock),
+    on('catalog.availability_changed', 'insights.outage', noteAvailability),
     onArrival(
       [
         'tax.invoice',

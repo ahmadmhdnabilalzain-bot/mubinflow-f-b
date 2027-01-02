@@ -4,6 +4,7 @@ import { createTestApp, type TestApp } from './harness.ts'
 import { check } from './money-day/checks.ts'
 import { playDays } from './money-day/day.ts'
 import { busyEvening } from './money-day/evening.ts'
+import { payLaterWorld } from './money-day/online.ts'
 import { random } from './money-day/random.ts'
 import { openVenue } from './money-day/venue.ts'
 
@@ -21,16 +22,21 @@ describe('a busy evening with a bad network', () => {
   /** What was lost in all the evenings together. */
   const lost = new Set<string>()
   // An app to each evening: they are played on the same dates, and would share its limits on public addresses.
+  let world: ReturnType<typeof payLaterWorld>
   beforeEach(async () => {
     t = await createTestApp()
+    world = payLaterWorld()
   })
-  afterEach(() => t.close())
+  afterEach(async () => {
+    world.restore()
+    await t.close()
+  })
 
   it.each(seeds)(
     'agrees everywhere, seed %i',
     async (seed) => {
       const rng = random(seed)
-      const venue = await openVenue(t, rng)
+      const venue = await openVenue(t, rng, world)
       const evening = await busyEvening(venue, rng)
       try {
         const tally = await playDays(venue, rng, 24)

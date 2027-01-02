@@ -1,5 +1,6 @@
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { noteAlcoholSales } from './application/alcohol.ts'
+import { incidentForReturn } from './application/incidents.ts'
 import { dailyReminders, followBranches, refreshList, warnMissedChecks } from './application/reminders.ts'
 import { setUpCompliance } from './application/setup.ts'
 import { followStaffCertificatesHere } from './application/staff-certificates.ts'
@@ -58,6 +59,9 @@ export const complianceModule: AppModule = {
     ),
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),
+    ),
+    on('ordering.dish_returned', 'compliance.incident_for_return', (ctx, payload, event) =>
+      incidentForReturn(ctx, payload, event.occurredAt),
     ),
     on('ordering.guest_attached', 'compliance.note_guest', (ctx, e) => noteGuest(ctx, e.orderId, e.guestId)),
     onArrival(

@@ -309,6 +309,28 @@ export type ReportScheduleInput = z.infer<typeof ReportScheduleInput>
 export const ReportSchedule = ReportScheduleInput.extend({ id: Id })
 export type ReportSchedule = z.infer<typeof ReportSchedule>
 
+export const LostSales = z.object({
+  /** Dishes that were off sale, the costliest first. */
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      minutesOut: z.int(),
+      /** Milli portions it usually sells in that time. */
+      qty: z.int(),
+      /** Before VAT. Null when no earlier week can be compared. */
+      fils: z.int().nullable(),
+    }),
+  ),
+  /** Cancelled after the kitchen had kept them past their time. */
+  kitchen: z.object({ lines: z.int(), fils: z.int() }),
+  /** Parties that waited for a table and left. Null value when no guest spend is known. */
+  tables: z.object({ parties: z.int(), guests: z.int(), fils: z.int().nullable() }),
+  totalFils: z.int(),
+})
+export type LostSales = z.infer<typeof LostSales>
+
 export const DemandDish = z.object({
   menuItemId: Id,
   name: z.string(),
@@ -392,6 +414,56 @@ export const MarginWhatIfQuery = z.object({
   priceId: Id.optional(),
   priceBp: ChangeBp.optional(),
 })
+
+export const VenuePlanQuery = z.object({
+  /** The branch the plans are about. Left out: the first the person may see. */
+  branchId: Id.optional(),
+  /** The hour it would open, in the UAE. */
+  opensAt: z.coerce.number().int().min(0).max(23).optional(),
+  wageBp: z.coerce.number().int().min(-5_000).max(10_000).optional(),
+  /** A new branch as large as this share of the chosen one. */
+  sizeBp: z.coerce.number().int().min(1_000).max(30_000).optional(),
+  /** Its rent and other costs for four weeks. Left out: the same share of the chosen branch's. */
+  otherFils: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
+  setUpFils: z.coerce.number().int().min(0).max(10_000_000_000).optional(),
+})
+export type VenuePlanQuery = z.infer<typeof VenuePlanQuery>
+
+const PlanWeeks = z.object({
+  salesFils: z.int(),
+  foodFils: z.int(),
+  staffFils: z.int(),
+  otherFils: z.int(),
+  leftFils: z.int(),
+})
+
+export const VenuePlan = z.object({
+  branchId: Id,
+  from: z.iso.date(),
+  to: z.iso.date(),
+  tradingDays: z.int(),
+  /** Four weeks from the books. */
+  weeks: PlanWeeks,
+  /** Null when nothing was sold: then no hour is known. */
+  opensAt: z.int().nullable(),
+  closesAt: z.int().nullable(),
+  hours: z
+    .object({
+      opensAt: z.int(),
+      changeFils: z.int().nullable(),
+      salesChangeFils: z.int().nullable(),
+      staffChangeFils: z.int(),
+      breakEvenPerDayFils: z.int().nullable(),
+      /** actual: what those hours sold. branch: from a branch already open then. unknown: nothing says. */
+      from: z.enum(['actual', 'branch', 'unknown']),
+    })
+    .nullable(),
+  wages: z
+    .object({ costFils: z.int(), moreSalesFils: z.int().nullable(), priceBp: z.int().nullable() })
+    .nullable(),
+  newBranch: PlanWeeks.extend({ paybackMonths: z.int().nullable() }).nullable(),
+})
+export type VenuePlan = z.infer<typeof VenuePlan>
 
 const Choice = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
 
@@ -724,6 +796,22 @@ export const insightsApi = {
     access: 'stock.view_cost',
     query: MarginWhatIfQuery,
     response: WhatIfResult,
+  }),
+  lost: endpoint({
+    method: 'GET',
+    path: '/insights/lost',
+    summary: 'What was not sold because a dish was out, the kitchen too slow or no table was free',
+    access: 'insights.view',
+    query: BranchQuery.extend({ from: z.iso.date(), to: z.iso.date() }),
+    response: LostSales,
+  }),
+  plan: endpoint({
+    method: 'GET',
+    path: '/insights/plan',
+    summary: 'Other opening hours, other wages or one more branch, tried against the last four weeks',
+    access: 'ledger.view',
+    query: VenuePlanQuery,
+    response: VenuePlan,
   }),
   branchCauses: endpoint({
     method: 'GET',

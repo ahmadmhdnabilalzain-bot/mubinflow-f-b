@@ -1,10 +1,7 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { devicesApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
-import { Bridge, pair } from '../apps/bridge/src/bridge.ts'
 import { type FakePrinter, fakePrinter, readPage } from '../apps/bridge/test/fake-printer.ts'
+import { bridgeFor } from './support/bridge.ts'
 import {
   api,
   expect,
@@ -22,14 +19,6 @@ const PHONE = { width: 390, height: 844 }
 async function venue(page: Page) {
   const company = await signUp(page)
   return { company, ...(await stockVenue(company)) }
-}
-
-/** The real bridge program, connected with a code as a person would do it. */
-async function bridgeFor(server: string, code: string) {
-  const { token } = await pair(server, code)
-  const bridge = new Bridge({ server, token, dir: mkdtempSync(path.join(tmpdir(), 'mf-e2e-bridge-')) })
-  bridge.start()
-  return bridge
 }
 
 /** A printer and a bridge set up through the API, for journeys that are not about setting them up. */
