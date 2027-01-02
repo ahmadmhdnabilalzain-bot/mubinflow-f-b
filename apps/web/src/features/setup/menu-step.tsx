@@ -1,4 +1,6 @@
 import { type SetupStatus, setupApi } from '@mubinflow/contracts'
+import { Link } from 'react-router'
+import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -17,8 +19,26 @@ export function MenuStep({ sample, refresh }: { sample: SetupStatus['sample']; r
   const publish = useAction(setupApi.publishSample, { onDone: refresh })
   const drop = useAction(setupApi.undoImport, { onDone: refresh })
 
+  const { branch } = useSession()
+  const leftOut = [
+    branch.venueTypes.some((v) => ['bar', 'lounge', 'nightclub'].includes(v)) &&
+      !branch.alcoholLicensed &&
+      'menu.no_alcohol',
+    branch.venueTypes.some((v) => ['shisha', 'lounge'].includes(v)) &&
+      !branch.shishaLicensed &&
+      'menu.no_shisha',
+  ].filter((key): key is string => Boolean(key))
   return (
     <div className="grid gap-4">
+      {!sample &&
+        leftOut.map((key) => (
+          <p key={key} className="text-warn">
+            {t(key)}{' '}
+            <Link to="/settings/company" className="font-semibold underline">
+              {t('menu.licence_where')}
+            </Link>
+          </p>
+        ))}
       {!sample?.published && (
         <QueryView query={dishes}>
           {(data) => (
