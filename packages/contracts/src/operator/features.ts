@@ -81,6 +81,13 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/pay-suppliers', 'accounting'],
   ['money/profit', 'accounting'],
   ['delivery', 'delivery'],
+  ['nights', 'nightlife'],
+  ['settings/nightlife', 'nightlife'],
+  ['pos/door', 'nightlife'],
+  ['pos/bar', 'nightlife'],
+  ['pos/vip', 'nightlife'],
+  ['pos/shisha', 'nightlife'],
+  ['pos/cloakroom', 'nightlife'],
   ['nightlife', 'nightlife'],
 ]
 
