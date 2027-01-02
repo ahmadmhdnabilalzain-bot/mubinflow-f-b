@@ -2,6 +2,7 @@ import type { GuestBill } from '@mubinflow/contracts'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
+import { ChargeRows } from './charge-rows.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Note, Problem } from './ui.tsx'
 
@@ -86,6 +87,14 @@ export function BillPage({ token }: { token: string }) {
             <span className="num">{x.money(line.amountFils)}</span>
           </li>
         ))}
+        <li>
+          <dl className="grid gap-1">
+            <ChargeRows
+              linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)}
+              totals={bill.totals}
+            />
+          </dl>
+        </li>
         <li className="mt-1 flex justify-between gap-3 border-t border-line pt-2 text-lg font-bold">
           <span>{x.t('bill.total')}</span>
           <span className="num">{x.money(bill.totals.totalFils)}</span>

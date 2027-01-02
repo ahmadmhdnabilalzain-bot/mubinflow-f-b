@@ -47,6 +47,9 @@ describe('support access', () => {
     expect(me.user.name).toMatch(/^MubinFlow support: support/)
     expect(me.company.id).toBe(company.companyId)
     await expect(inside.call(purchasingApi.suppliers)).resolves.toEqual([])
+    // With the customer's permission support sees how the server and its hardware are doing.
+    await expect(inside.call(contracts.upkeepApi.health)).resolves.toHaveProperty('checks')
+    await expect(inside.call(contracts.upkeepApi.supportBundle)).resolves.toHaveProperty('madeAt')
     // Nor the private link of a guest's booking, which would still open after support has left.
     await expect(
       inside.call(contracts.reservationsApi.guestLink, { params: { id: crypto.randomUUID() } }),
@@ -84,7 +87,11 @@ describe('support access', () => {
     expect(upload.statusCode).toBe(403)
 
     const seen = await company.owner.call(supportAccessApi.supportAccess)
-    expect(seen.views.map((v) => v.path)).toEqual(['/purchasing/suppliers'])
+    expect(seen.views.map((v) => v.path).sort()).toEqual([
+      '/purchasing/suppliers',
+      '/upkeep/health',
+      '/upkeep/support-bundle',
+    ])
     expect(seen.views[0]?.staffName).toMatch(/support/)
     expect(seen.grants.find((g) => g.id === grant.id)).toMatchObject({ active: true, reason: 'Printer' })
   })

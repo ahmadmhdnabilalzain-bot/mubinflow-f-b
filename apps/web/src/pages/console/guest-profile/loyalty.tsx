@@ -35,6 +35,9 @@ export function Loyalty({ guest }: { guest: GuestProfile }) {
               value={state.points}
               note={format.money(state.pointsValueFils)}
             />
+            {state.cashbackFils > 0 && (
+              <Stat label={t('points.cashback')} value={format.money(state.cashbackFils)} />
+            )}
             {state.tier && <Stat label={t('points.tier')} value={localName(state.tier)} />}
             {state.stamps.map((s) => (
               <Stat

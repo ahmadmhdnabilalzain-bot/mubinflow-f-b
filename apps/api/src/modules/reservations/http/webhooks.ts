@@ -51,7 +51,8 @@ export function reservationsWebhooks(app: FastifyInstance, services: Services): 
       })
       try {
         const input: unknown = JSON.parse(body)
-        return await asChannel(services, channel, (ctx) => perform(ctx, channel, operation, input))
+        const signature = header(request.headers['x-mf-signature'])
+        return await perform(services, channel, operation, input, signature)
       } catch (error) {
         if (error instanceof SyntaxError || error instanceof ZodError) {
           throw new AppError(400, 'channel_message', 'The message could not be read')

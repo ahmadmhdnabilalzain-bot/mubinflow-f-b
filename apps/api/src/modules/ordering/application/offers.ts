@@ -7,6 +7,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { addDiscount } from './discounts.ts'
 import { tableIdsOf } from './shared.ts'
+import { guestBase } from './web-address.ts'
 
 const KEY = 'ordering.offer'
 const NONE: OfferSettings = {
@@ -39,7 +40,7 @@ export async function saveOffer(ctx: Ctx, input: OfferSettings): Promise<OfferSe
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')
 
-const shopUrl = (ctx: Ctx) => `${ctx.services.guestUrl()}/order/${ctx.branch}`
+const shopUrl = async (ctx: Ctx) => `${await guestBase(ctx)}/order/${ctx.branch}`
 
 /** A changed offer is a new one, which a guest who took the last may take again. */
 const offerKey = (ctx: Ctx, offer: OfferSettings) =>
@@ -86,7 +87,7 @@ export async function issueOffer(ctx: Ctx, payload: EventPayload<'ordering.lines
     expiresOn,
     textEn: offer.textEn,
     textAr: offer.textAr,
-    shopUrl: shopUrl(ctx),
+    shopUrl: await shopUrl(ctx),
   })
 }
 
@@ -111,7 +112,7 @@ export async function offerSlip(ctx: Ctx, orderId: string): Promise<OfferSlip> {
     expiresOn: row.expiresOn,
     textEn,
     textAr,
-    shopUrl: shopUrl(ctx),
+    shopUrl: await shopUrl(ctx),
   }
 }
 

@@ -21,6 +21,7 @@ import {
   saveGuestSettings,
 } from '../application/guest/staff.ts'
 import { guestState } from '../application/guest/state.ts'
+import { pauseGuests } from '../application/guest/visit.ts'
 import { usableCode } from '../application/offers.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
 import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
@@ -56,6 +57,7 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.saveSettings, (ctx, { body }) => saveGuestSettings(ctx, body))
   implement(api.getShop, shopState)
   implement(api.saveShop, (ctx, { body }) => saveShop(ctx, body))
+  implement(api.pauseGuests, (ctx, { body }) => pauseGuests(ctx, body.place, body.paused))
   implement(api.pauseShop, (ctx, { body }) => pauseShop(ctx, body.paused))
   implement(api.slowShop, (ctx, { body }) => slowShop(ctx, body.busy))
   implement.public(phoneOrderApi.bill, (ctx, { params }) => billByLink(ctx, params.token))

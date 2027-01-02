@@ -159,5 +159,8 @@
   "broke.write.why": "Keep this sheet away from the computer. Anybody with the recovery key can read your backups.",
   "broke.write.key": "Recovery key:",
   "broke.write.drive": "Where the copy is kept:",
-  "broke.write.help": "Who to call, and their number:"
+  "broke.write.help": "Who to call, and their number:",
+  "bundle": "File for support",
+  "uptime.title": "Running in the last 30 days",
+  "uptime.note": "Measured by the server itself since {since}. Minutes not running: {minutes}. A cut internet line in front of it is not seen here."
 }

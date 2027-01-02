@@ -38,6 +38,7 @@ export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
     hasPassword: u.passwordHash !== null,
     hasPin: u.pinHash !== null,
     hasTwoStep: u.totpSecret !== null,
+    reportDays: u.reportDays,
     roles: roles
       .filter((r) => r.userId === u.id)
       .map((r) => ({
@@ -150,6 +151,7 @@ const columns = (input: UserInput) => ({
   phone: input.phone ?? null,
   language: input.language,
   status: input.status,
+  ...(input.reportDays === undefined ? {} : { reportDays: input.reportDays }),
 })
 
 const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -249,6 +251,19 @@ export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promis
   })
   await ctx.live('identity', { id, branchId: null })
   return getUser(ctx, id)
+}
+
+/**
+ * Somebody who can do more than the person asking stays out of their reach: whoever could give them a card or reset
+ * their sign-in could then act as them.
+ */
+export async function requireMayTakeOver(ctx: Ctx, userId: string): Promise<User> {
+  const person = await getUser(ctx, userId)
+  if (person.roles.some((r) => r.builtinRole === 'owner') && !ctx.can('identity.manage_company')) {
+    throw invalid('owner_only', 'Only an owner can change an owner')
+  }
+  await requireWithin(ctx, person.roles)
+  return person
 }
 
 export async function listRoles(ctx: Ctx) {

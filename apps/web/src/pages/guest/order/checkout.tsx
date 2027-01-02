@@ -47,9 +47,12 @@ function useFulfilment(shop: GuestShopInfo | null) {
   })
   const [later, setLater] = useState('')
   const [point, setPoint] = useState<GuestFulfilment['location']>(null)
-  const fee = kind === 'delivery' ? (shop?.zones.find((z) => z.name === zone)?.feeFils ?? 0) : 0
+  const area = kind === 'delivery' ? shop?.zones.find((z) => z.name === zone) : undefined
+  const fee = area?.feeFils ?? 0
+  const leadMinutes = (shop?.leadMinutes ?? 0) + (area?.extraMinutes ?? 0)
   return {
     kind,
+    leadMinutes,
     setKind,
     zone,
     setZone,
@@ -304,13 +307,13 @@ export function Cart({
               {x.t('way.when')}
               <input
                 type="datetime-local"
-                min={localNow(shop.leadMinutes)}
+                min={localNow(fulfilment.leadMinutes)}
                 value={fulfilment.later}
                 onChange={(e) => fulfilment.setLater(e.target.value)}
                 className="min-h-12 rounded-control border border-line bg-surface px-2 text-base"
               />
               <span className="font-normal text-ink-soft">
-                {x.t('way.when_hint', { count: shop.leadMinutes })}
+                {x.t('way.when_hint', { count: fulfilment.leadMinutes })}
               </span>
             </label>
           </>

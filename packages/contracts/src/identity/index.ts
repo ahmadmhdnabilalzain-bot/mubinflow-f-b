@@ -168,6 +168,8 @@ export const User = z.object({
   hasPassword: z.boolean(),
   hasPin: z.boolean(),
   hasTwoStep: z.boolean(),
+  /** How far back this person may look. Null: no limit. */
+  reportDays: z.int().nullable(),
   roles: z.array(RoleRef),
 })
 export type User = z.infer<typeof User>
@@ -182,11 +184,18 @@ export const UserInput = z.object({
   /** Leave out to keep the current one. */
   password: Password.optional(),
   pin: Pin.optional(),
+  /** Days back in dated lists and reports. Null: no limit. Left out: unchanged. */
+  reportDays: z.int().min(1).max(3650).nullable().optional(),
 })
 export type UserInput = z.infer<typeof UserInput>
 
 export const Role = z.object({ id: Id, name: z.string(), permissions: z.array(z.string()) })
 export const RoleInput = z.object({ name: Name, permissions: z.array(PermissionKey) })
+
+/** What a reader types, or the serial number a card answers with. */
+export const CardCode = z.string().trim().min(4).max(64)
+export const SignInCard = z.object({ id: Id, label: z.string(), addedAt: IsoDateTime })
+export type SignInCard = z.infer<typeof SignInCard>
 
 export const DeviceKind = z.enum(['till', 'waiter', 'kitchen', 'customer_display', 'door', 'bridge'])
 export const Device = z.object({
@@ -258,6 +267,15 @@ export const BrandInput = z.object({
     .nullish(),
 })
 export type BrandInput = z.infer<typeof BrandInput>
+
+export const ApprovalRequestRow = z.object({
+  id: Id,
+  permission: z.string(),
+  what: z.string().nullable(),
+  requestedName: z.string(),
+  askedAt: IsoDateTime,
+})
+export type ApprovalRequestRow = z.infer<typeof ApprovalRequestRow>
 
 export const identityApi = {
   signUp: endpoint({
@@ -412,6 +430,15 @@ export const identityApi = {
     body: z.object({ userId: Id, pin: Pin }),
     response: SignedIn,
   }),
+  cardLogin: endpoint({
+    method: 'POST',
+    path: '/identity/device/card',
+    summary: 'Sign in on a paired device with a card or wristband',
+    access: 'device',
+    secret: true,
+    body: z.object({ code: CardCode }),
+    response: SignedIn,
+  }),
   approve: endpoint({
     method: 'POST',
     path: '/identity/approvals',
@@ -420,6 +447,49 @@ export const identityApi = {
     secret: true,
     body: z.object({ pin: Pin, permission: PermissionKey, branchId: Id.nullish() }),
     response: z.object({ approvalToken: z.string(), approverName: z.string() }),
+  }),
+
+  askApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests',
+    summary: 'Ask a manager to approve one action from their own phone',
+    access: 'session',
+    limit: { max: 30, minutes: 10 },
+    body: z.object({
+      permission: PermissionKey,
+      branchId: Id.nullish(),
+      what: z.string().trim().max(120).nullish(),
+    }),
+    response: z.object({ id: Id, expiresAt: IsoDateTime }),
+  }),
+  waitingApprovals: endpoint({
+    method: 'GET',
+    path: '/identity/approval-requests',
+    summary: 'Questions waiting that this person can answer',
+    access: 'session',
+    response: z.array(ApprovalRequestRow),
+  }),
+  decideApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/decide',
+    summary: 'Approve or refuse what somebody asked',
+    access: 'session',
+    params: IdParams,
+    body: z.object({ approve: z.boolean() }),
+    response: Ok,
+  }),
+  collectApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/collect',
+    summary: 'The answer to a question, and the approval when it is yes',
+    access: 'session',
+    secret: true,
+    params: IdParams,
+    response: z.object({
+      state: z.enum(['waiting', 'approved', 'refused', 'gone']),
+      approvalToken: z.string().nullable(),
+      approverName: z.string().nullable(),
+    }),
   }),
 
   legalEntities: endpoint({
@@ -523,6 +593,41 @@ export const identityApi = {
     params: IdParams,
     body: UserInput,
     response: User,
+  }),
+  restartScreen: endpoint({
+    method: 'POST',
+    path: '/identity/devices/:id/restart',
+    summary: 'Have a screen load itself afresh',
+    access: 'identity.manage_devices',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  listCards: endpoint({
+    method: 'GET',
+    path: '/identity/users/:id/cards',
+    summary: 'The cards and wristbands of a person',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: z.array(SignInCard),
+  }),
+  addCard: endpoint({
+    method: 'POST',
+    path: '/identity/users/:id/cards',
+    summary: 'Give a person a card or wristband to sign in with',
+    access: 'identity.manage_users',
+    secret: true,
+    params: IdParams,
+    body: z.object({ code: CardCode, label: Name }),
+    response: SignInCard,
+  }),
+  removeCard: endpoint({
+    method: 'DELETE',
+    path: '/identity/cards/:id',
+    summary: 'Take a card or wristband away',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: Ok,
   }),
   resetTwoStep: endpoint({
     method: 'POST',

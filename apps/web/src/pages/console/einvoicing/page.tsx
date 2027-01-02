@@ -12,6 +12,7 @@ import {
   ExportButton,
   LinkButton,
   PageHeader,
+  PrintButton,
   QueryView,
   SelectField,
   Table,
@@ -27,7 +28,7 @@ export default function EInvoicingPage() {
   const [tab, setTab] = useState('ready')
   return (
     <>
-      <PageHeader title={t('einvoice.title')} intro={t('einvoice.intro')} />
+      <PageHeader title={t('einvoice.title')} intro={t('einvoice.intro')} actions={<PrintButton />} />
       <Tabs
         value={tab}
         onChange={setTab}

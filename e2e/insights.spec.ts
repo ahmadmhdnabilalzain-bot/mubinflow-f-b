@@ -115,6 +115,9 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
     'dishes',
     'prep',
     'what_if',
+    'custom',
+    'prime',
+    'actions',
     'summaries',
   ]) {
     await page.goto(`/reports/${kind}`)
@@ -216,5 +219,27 @@ test('two branches are not compared before each has traded a week', async ({ pag
   await useArabic(page)
   await page.reload()
   await expect(page.getByText('البيانات لا تكفي بعد')).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('an owner asks in words and opens the report behind the answer', async ({ page }) => {
+  await tradingVenue(page)
+  await page.goto('/reports/ask')
+  await page.getByLabel('Your question').fill('How much were sales today?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'I understood:' })).toContainText('AED')
+  await expectGoodPage(page)
+  await page.getByLabel('Your question').fill('Is the fridge broken?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByText('I do not know that one yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Sales yesterday' }).click()
+  await page.getByRole('link', { name: 'Open the report' }).click()
+  await expect(page).toHaveURL(/reports\/days\?from=/)
+
+  await useArabic(page)
+  await page.goto('/reports/ask')
+  await page.getByLabel('سؤالك').fill('كم كانت المبيعات اليوم؟')
+  await page.getByRole('button', { name: 'اسأل', exact: true }).click()
+  await expect(page.getByText('فهمت:')).toBeVisible()
   await expectGoodPage(page)
 })

@@ -557,5 +557,10 @@
   "feedback.offered": "Offered: {amount}",
   "errors.offer_needs_guest": "No guest is on this feedback to give it to",
   "errors.offer_made": "Something was already offered for this visit",
-  "segment.blocked": "Do not serve"
+  "segment.blocked": "Do not serve",
+  "card.own": "Card code",
+  "card.print_own": "Print their card",
+  "loyalty.cashback": "Cashback (% of each bill)",
+  "loyalty.owed_cashback": "Owed as cashback",
+  "points.cashback": "Cashback"
 }

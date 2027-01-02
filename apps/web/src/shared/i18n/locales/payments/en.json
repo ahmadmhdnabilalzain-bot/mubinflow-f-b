@@ -535,5 +535,17 @@
   "receipt_value.not_invoice": "This is not a tax invoice",
   "cards.print": "Print receipt",
   "pay.no_cash": "Cards only here. No cash.",
-  "errors.cashless_here": "This branch takes no cash"
+  "errors.cashless_here": "This branch takes no cash",
+  "counter.buzzer": "Buzzer number",
+  "deposits_bank.title": "Cash taken to the bank",
+  "deposits_bank.waiting": "Waiting for the slip",
+  "deposits_bank.confirmed": "At the bank",
+  "deposits_bank.confirm": "Confirm with the slip",
+  "deposits_bank.confirm_title": "{amount} taken to the bank",
+  "deposits_bank.number": "Number on the bank slip",
+  "deposits_bank.photo": "Picture of the slip (if you have it)",
+  "deposits_bank.slip_of": "Slip {number}, confirmed by {name}",
+  "deposits_bank.see_slip": "See the slip",
+  "audit.deposit_confirmed": "Confirmed a bank deposit",
+  "errors.deposit_confirmed": "This deposit is already confirmed."
 }

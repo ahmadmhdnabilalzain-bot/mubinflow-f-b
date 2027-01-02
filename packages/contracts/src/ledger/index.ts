@@ -469,6 +469,8 @@ export const AccountStatement = z.object({
     legalNameAr: z.string().nullable(),
     trn: z.string().nullable(),
   }),
+  /** The companies to choose between. Empty while the business is one company. */
+  companies: z.array(z.object({ id: Id, name: z.string() })),
   from: IsoDate,
   to: IsoDate,
   openingFils: z.int(),
@@ -504,6 +506,27 @@ export const OpeningChargeInput = z.object({
   date: IsoDate,
   amountFils: z.int().positive(),
 })
+
+export const VatPaymentInput = z.object({
+  /** The last day of the filed return's period. */
+  periodTo: IsoDate,
+  /** Left out for the company itself. */
+  entityId: Id.optional(),
+  date: IsoDate,
+  /** Paid to the tax office; below zero: given back. */
+  amountFils: z.int(),
+  /** The VAT the return claimed back, which comes off what was claimed. */
+  claimedFils: z.int(),
+})
+export type VatPaymentInput = z.infer<typeof VatPaymentInput>
+
+export const VatPayment = z.object({
+  entityId: Id.nullable(),
+  periodTo: IsoDate,
+  date: IsoDate,
+  amountFils: z.int(),
+})
+export type VatPayment = z.infer<typeof VatPayment>
 
 export const LOAN_METHODS = ['equal_payments', 'equal_principal'] as const
 
@@ -1055,6 +1078,24 @@ export const ledgerApi = {
     params: IdParams,
     response: AssetSale,
   }),
+  vatPayments: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/vat-payments',
+    summary: 'Which filed returns have been paid or refunded',
+    access: 'ledger.view',
+    response: z.array(VatPayment),
+  }),
+  recordVatPayment: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/vat-payments',
+    summary: 'Record that the VAT of a return was paid or given back',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: VatPaymentInput,
+    response: Ok,
+  }),
   listLoans: endpoint({
     only: 'cloud',
     method: 'GET',
@@ -1146,7 +1187,8 @@ export const ledgerApi = {
     summary: 'Statement of one account',
     access: 'ledger.receivables',
     params: IdParams,
-    query: z.object({ from: IsoDate.optional(), to: IsoDate.optional() }),
+    // Each company that sells has a statement of its own: left out, it is the first one's.
+    query: z.object({ from: IsoDate.optional(), to: IsoDate.optional(), entityId: Id.optional() }),
     response: AccountStatement,
   }),
   receiveFromAccount: endpoint({

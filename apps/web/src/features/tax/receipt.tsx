@@ -1,4 +1,5 @@
 import { type ReceiptDocument, taxApi } from '@mubinflow/contracts'
+import { unitPriceSold } from '@mubinflow/core'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ReceiptPrinterButton } from '@/features/devices/receipt-button'
@@ -214,7 +215,7 @@ export function Receipt({
               {!narrow && (
                 <>
                   <td className="py-1 text-end num">{line.qty / 1000}</td>
-                  <td className="py-1 text-end num">{aed(line.unitPriceFils)}</td>
+                  <td className="py-1 text-end num">{aed(unitPriceSold(line))}</td>
                   <td className="py-1 text-end num">
                     <bdi>
                       {line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · {aed(line.vatFils)}

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
-import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
+import { Buyer, InvoiceTotals, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
 
@@ -242,6 +242,7 @@ export const PayView = z.object({
   /** Over AED 10,000 a company's address is needed first: no money can be taken until it is given. */
   buyerAddressMissing: z.boolean(),
   totalFils: z.int(),
+  totals: InvoiceTotals,
   openFils: z.int(),
   /** Being paid right now by a card or a guest's phone. */
   reservedFils: z.int(),
@@ -260,7 +261,14 @@ export const PayView = z.object({
   loyalty: z
     .object({
       points: z.int(),
-      rewards: z.array(z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() })),
+      rewards: z.array(
+        z.object({
+          rewardId: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          amountFils: z.int().nullable(),
+        }),
+      ),
       applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),
@@ -633,6 +641,24 @@ export type PayoutInput = z.infer<typeof PayoutInput>
 
 const Range = z.object({ from: IsoDate, to: IsoDate })
 
+export const BankDeposit = z.object({
+  id: Id,
+  businessDay: IsoDate,
+  at: IsoDateTime,
+  amountFils: z.int(),
+  note: z.string(),
+  takenBy: z.string(),
+  slip: z
+    .object({
+      reference: z.string(),
+      fileId: Id.nullable(),
+      confirmedBy: z.string(),
+      confirmedAt: IsoDateTime,
+    })
+    .nullable(),
+})
+export type BankDeposit = z.infer<typeof BankDeposit>
+
 export const paymentsApi = {
   gateway: endpoint({
     method: 'GET',
@@ -950,6 +976,25 @@ export const paymentsApi = {
     scope: 'branch',
     query: Range,
     response: z.array(ShiftSummary),
+  }),
+  bankDeposits: endpoint({
+    method: 'GET',
+    path: '/payments/bank-deposits',
+    summary: 'Cash taken to the bank, and whether its slip has come back',
+    access: 'payments.view',
+    scope: 'branch',
+    query: Range,
+    response: z.array(BankDeposit),
+  }),
+  confirmDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/bank-deposits/:id/confirm',
+    summary: 'The bank has the money: its slip number and picture',
+    access: 'payments.settle',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ reference: z.string().trim().min(1).max(60), slipFileId: Id.nullish() }),
+    response: Ok,
   }),
   shiftReport: endpoint({
     method: 'GET',

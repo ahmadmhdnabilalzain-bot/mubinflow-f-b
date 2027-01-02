@@ -2,6 +2,7 @@ import type { GuestReceipt } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
+import { ChargeRows } from './charge-rows.tsx'
 import { Rate } from './rate.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
@@ -18,11 +19,6 @@ export function Receipt({ token }: { token: string }) {
   if (error) return <Problem>{problemText(x, error)}</Problem>
   if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals } = receipt
-  const sums: [string, number][] = [
-    [x.t('bill.discount'), -totals.discountFils],
-    [x.t('bill.service'), totals.serviceChargeFils],
-    [x.t('bill.municipality'), totals.municipalityFeeFils],
-  ]
   const row = (label: string, value: number, strong = false) => (
     <div key={label} className={strong ? 'flex justify-between text-lg font-bold' : 'flex justify-between'}>
       <dt>{label}</dt>
@@ -57,7 +53,7 @@ export function Receipt({ token }: { token: string }) {
         ))}
       </ul>
       <dl className="grid gap-1">
-        {sums.filter(([, v]) => v !== 0).map(([label, v]) => row(label, v))}
+        <ChargeRows linesFils={receipt.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
         {row(x.t('bill.total'), totals.totalFils, true)}
         {receipt.kind !== 'receipt' && row(x.t('bill.vat_of_it'), totals.vatFils)}
         {receipt.payments.map((p, i) =>

@@ -18,6 +18,7 @@ import {
   Table,
   TextField,
 } from '@/shared/ui'
+import { BankDeposits } from './deposits.tsx'
 
 const weekAgo = () => localDate(new Date(Date.now() - 6 * 86_400_000))
 const differenceOf = (s: ShiftSummary) =>
@@ -126,6 +127,7 @@ export default function ShiftsPage() {
           )
         }
       </QueryView>
+      <BankDeposits from={from} to={to} />
       {shift && <ShiftDialog shift={shift} onClose={() => setShift(null)} />}
       {day && <DayDialog day={day} onClose={() => setDay(null)} />}
     </>

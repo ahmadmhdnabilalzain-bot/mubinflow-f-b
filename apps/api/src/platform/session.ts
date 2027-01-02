@@ -1,6 +1,13 @@
 import { type BuiltinRole, PERMISSION_KEYS, type Permission, permissionsOf } from '@mubinflow/contracts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { type Actor, HIDDEN_FROM_SUPPORT, PASSWORD_ONLY, runsTheOffice, TWO_STEP_SETTING } from './actor.ts'
+import {
+  type Actor,
+  CARD_GIVES,
+  HIDDEN_FROM_SUPPORT,
+  PASSWORD_ONLY,
+  runsTheOffice,
+  TWO_STEP_SETTING,
+} from './actor.ts'
 import { hashToken, newToken } from './crypto.ts'
 import { type Database, json, type Tx, withSystem } from './db.ts'
 import { relayedSession } from './relay.ts'
@@ -195,7 +202,7 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
   const user = await tx
     .selectFrom('identity.appUser as u')
     .innerJoin('identity.company as c', 'c.id', 'u.companyId')
-    .select(['u.name', 'u.sessionEpoch', 'u.totpSecret', 'u.companyId', 'c.status'])
+    .select(['u.name', 'u.sessionEpoch', 'u.totpSecret', 'u.companyId', 'u.reportDays', 'c.status'])
     .where('u.id', '=', session.subjectId)
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
@@ -203,15 +210,25 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
   if (!user || user.status === 'closed') return null
   if (Number(session.data.epoch ?? 0) < user.sessionEpoch) return null
   let granted = await permissionsOfUser(tx, session.subjectId)
-  // A session with a device was opened with a PIN.
+  // A session with a device was opened with a PIN, or with a card, which gives less.
   if (deviceId) {
-    const floor = (set: ReadonlySet<Permission>) => new Set([...set].filter((p) => !PASSWORD_ONLY.has(p)))
+    const card = session.data.card === true
+    const floor = (set: ReadonlySet<Permission>) =>
+      new Set([...set].filter((p) => !PASSWORD_ONLY.has(p) && (!card || CARD_GIVES.has(p))))
     granted = {
       everywhere: floor(granted.everywhere),
       byBranch: new Map([...granted.byBranch].map(([id, set]) => [id, floor(set)])),
     }
   }
-  const person = { ...base, kind: 'user' as const, name: user.name, homeBranchId: device?.branchId ?? null }
+  // Whoever looks after the company is never shut out of its past.
+  const limited = user.reportDays !== null && !granted.everywhere.has('identity.manage_company')
+  const person = {
+    ...base,
+    data: limited ? { ...base.data, reportDays: user.reportDays } : base.data,
+    kind: 'user' as const,
+    name: user.name,
+    homeBranchId: device?.branchId ?? null,
+  }
   // Until it is set up, the session can do what any signed-in person can: enough to set it up.
   if (
     !deviceId &&
