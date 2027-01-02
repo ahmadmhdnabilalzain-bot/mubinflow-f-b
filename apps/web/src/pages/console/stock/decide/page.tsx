@@ -150,7 +150,7 @@ function Double({ double }: { double: Decisions['doubles'][number] }) {
           busy={join.isPending}
           onClick={() => join.mutate({ body: { keepId: first.id, otherId: other.id } })}
         >
-          {t('decide.join_into_one')}
+          {t('decide.join_into_single')}
         </Button>
       ))}
       <Problem error={join.error} />
@@ -205,7 +205,7 @@ function JoinAny() {
           busy={join.isPending}
           onClick={() => join.mutate({ body: { keepId, otherId } })}
         >
-          {t('decide.join_into_one')}
+          {t('decide.join_into_single')}
         </Button>
         <Problem error={join.error} />
       </div>

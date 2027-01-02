@@ -187,6 +187,7 @@ describe('a booking site', () => {
     const host = await t.person(company, 'host')
     await expect(host.call(api.channels)).rejects.toMatchObject({ status: 403 })
     const listed = await company.owner.call(api.channels)
+    expect(listed.sites).toEqual([expect.objectContaining({ id: 'reserve_with_google', partnerOnly: true })])
     expect(JSON.stringify(listed)).not.toContain(secret)
   })
 })

@@ -666,6 +666,7 @@
   "errors.vat_paid_already": "The payment of this return is already recorded.",
   "accounts.paid_to": "Paid to",
   "audit.cost_paid": "paid a cost from the bank",
+  "memo.consignment_used": "Consignment goods used and not yet billed",
   "profit.last_month": "Last month",
   "profit.answer_last_month": "Left over last month",
   "profit.lost_last_month": "Lost last month",

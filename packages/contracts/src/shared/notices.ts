@@ -202,6 +202,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A table is waiting for its bill',
     ar: 'طاولة تنتظر فاتورتها',
   },
+  'ordering.guest_allergy': {
+    permission: 'ordering.take_orders',
+    en: 'A guest told of an allergy',
+    ar: 'ضيف أبلغ عن حساسية',
+  },
+  'ordering.guest_allergy_served': {
+    permission: 'ordering.take_orders',
+    en: 'A guest told of an allergy after food was served',
+    ar: 'ضيف أبلغ عن حساسية بعد تقديم الطعام',
+  },
   'ordering.guest_seated': {
     permission: 'ordering.take_orders',
     en: 'A guest opened a table',

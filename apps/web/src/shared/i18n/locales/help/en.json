@@ -260,5 +260,9 @@
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
   "settings/connections.first": "Open the first one that needs attention.",
   "settings/ai.body": "Choose what reads pictures and translates, and with which key. Each use costs money, so you set a monthly limit.",
-  "settings/ai.first": "Add a key and set the limit"
+  "settings/ai.first": "Add a key and set the limit",
+  "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "guide.first": "Press Start here",
+  "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "pos/guide.first": "Press Start here"
 }

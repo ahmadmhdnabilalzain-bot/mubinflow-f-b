@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { channelsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -19,6 +20,8 @@ let t: TestApp
 let company: TestCompany
 let menu: SeededMenu
 let app: { id: string; secret: string }
+
+const failsWith = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })
 
 beforeAll(async () => {
   t = await createTestApp()
@@ -131,5 +134,62 @@ describe('a complaint outside a statement', () => {
     ])
     const other = await t.company()
     expect(await other.owner.call(channelsApi.complaints, {})).toEqual([])
+  })
+})
+
+describe('connecting an app through a middleman', () => {
+  const keys = {
+    clientId: 'client',
+    clientSecret: 'secret-token',
+    accountId: 'acc1',
+    locationId: 'loc1',
+    webhookSecret: 'hook-secret',
+  }
+  const save = (id: string, changes: Record<string, unknown>) =>
+    company.owner.call(channelsApi.saveApp, {
+      params: { id },
+      body: appInput({ mode: 'connected', name: 'Deliverect', ...changes }),
+    })
+
+  it('asks for everything, keeps the secrets sealed and takes in a signed order', async () => {
+    const id = newId()
+    await failsWith(save(id, {}), 'app_not_ready')
+    await failsWith(save(id, { connector: 'talabat' }), 'app_not_ready')
+    await failsWith(save(id, { connector: 'deliverect', fields: { clientId: 'x' } }), 'connection_incomplete')
+    await save(id, { connector: 'deliverect', fields: keys })
+    const listed = await company.owner.call(channelsApi.apps)
+    const saved = listed.apps.find((a) => a.id === id)
+    expect(saved).toMatchObject({
+      connector: 'deliverect',
+      values: { environment: 'production', locationId: 'loc1' },
+      saved: ['clientSecret', 'webhookSecret'],
+      webhookPath: `/api/channels/webhook/${id}`,
+    })
+    expect(listed.companies.map((c) => c.id)).toContain('deliverect')
+    const rows = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('channels.appConnection').selectAll().execute(),
+    )
+    expect(JSON.stringify([listed, rows])).not.toContain('secret-token')
+    // Secrets left empty stay.
+    await save(id, { connector: 'deliverect', fields: {} })
+
+    const body = JSON.stringify({
+      _id: 'D1',
+      channelOrderDisplayId: 'TB-1',
+      items: [{ plu: menu.items.margherita, name: 'Margherita', quantity: 1, price: 4500 }],
+    })
+    const call = (secret: string) =>
+      t.app.http.inject({
+        method: 'POST',
+        url: `/api/channels/webhook/${id}`,
+        headers: {
+          'content-type': 'application/json',
+          'x-deliverect-signature': createHmac('sha256', secret).update(body).digest('hex'),
+        },
+        payload: body,
+      })
+    expect((await call('wrong')).statusCode).toBe(401)
+    expect((await call('hook-secret')).statusCode).toBe(200)
+    expect((await queue()).waiting).toEqual([expect.objectContaining({ code: 'TB-1', totalFils: 4_500 })])
   })
 })
