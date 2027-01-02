@@ -230,4 +230,44 @@ describe('customers who pay later', () => {
     expect((await one(company, accountId))?.owedFils).toBe(6_500)
     expect(await balanceOf(company, '1230')).toBe(6_500)
   })
+
+  it('asks for exactly what is owed after a refund and then a bounced cheque', async () => {
+    const company = await registered()
+    const accountId = await account(company)
+    const paymentId = id()
+    await charge(company, accountId, 10_000, paymentId)
+    await receive(company, accountId, 6_000, {
+      method: 'cheque',
+      reference: '000900',
+      chequeDate: '2027-01-20',
+    })
+    await t.as(company, (ctx) =>
+      ctx.emit('payments.refunded', {
+        refundId: id(),
+        reason: 'Part not served',
+        paymentId,
+        purpose: 'check',
+        referenceId: id(),
+        method: 'house_account',
+        amountFils: 7_000,
+        tipFils: 0,
+        guestId: null,
+        staffId: null,
+        shiftId: null,
+        businessDay: '2027-01-01',
+      }),
+    )
+    await t.drainEvents()
+    const [cheque] = await company.owner.call(ledgerApi.listCheques)
+    await company.owner.call(ledgerApi.settleCheque, {
+      params: { id: cheque?.id as string, action: 'bounce' },
+      body: { date: '2027-01-01' },
+    })
+    const statement = await company.owner.call(ledgerApi.accountStatement, { params: { id: accountId } })
+    expect(statement.closingFils).toBe(3_000)
+    expect(statement.open.map((o) => o.openFils)).toEqual([3_000])
+    // The 1,000 left over is used by an older invoice entered later, not asked for.
+    await receive(company, accountId, 3_000)
+    expect((await one(company, accountId))?.owedFils).toBe(0)
+  })
 })

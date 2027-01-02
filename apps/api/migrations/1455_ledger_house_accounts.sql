@@ -68,11 +68,12 @@ create table ledger.allocation (
   source_id uuid not null,
   kind text not null check (kind in ('receipt', 'refund', 'returned')),
   date date not null,
-  amount_fils bigint not null,
-  unique (company_id, source_id, charge_id, kind)
+  amount_fils bigint not null
 );
 select platform.register_table('ledger.allocation', 'up', true);
 create index on ledger.allocation (company_id, account_id);
+-- A receipt pays an invoice once and is returned once. A refund may come back to the same invoice after a bounce.
+create unique index on ledger.allocation (company_id, source_id, charge_id, kind) where kind <> 'refund';
 
 create table ledger.reminder (
   id uuid primary key,

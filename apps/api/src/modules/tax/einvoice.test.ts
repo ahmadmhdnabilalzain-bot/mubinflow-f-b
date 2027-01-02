@@ -119,6 +119,16 @@ describe('what an e-invoice must have', () => {
   })
 })
 
+describe('what is paid', () => {
+  it('does not count a bill put on an account as paid', () => {
+    const onAccount = source()
+    for (const p of onAccount.invoice.payments) p.method = 'house_account'
+    const { totals, dueDate } = buildEInvoice(onAccount)
+    expect(totals).toMatchObject({ paidFils: 0, dueFils: totals.inclusiveFils })
+    expect(dueDate).toBe('2027-01-01')
+  })
+})
+
 describe('the XML', () => {
   it('escapes names and leaves no element empty', () => {
     const xml = toUbl(buildEInvoice(source()))

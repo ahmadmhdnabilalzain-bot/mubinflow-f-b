@@ -6,6 +6,7 @@ create table tax.other_sale (
   number text not null,
   date date not null,
   party text not null,
+  party_trn text,
   emirate text not null,
   net_fils bigint not null,
   vat_fils bigint not null,

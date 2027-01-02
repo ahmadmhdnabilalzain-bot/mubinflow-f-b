@@ -346,8 +346,6 @@ async function allocateRefunds(ctx: Ctx, accountId: string): Promise<void> {
           date: refund.date,
           amountFils: fils,
         })
-        // The same refund pays the same invoice once, also when a bounced cheque reopened it.
-        .onConflict((c) => c.doNothing())
         .execute()
       left -= fils
     }
@@ -401,6 +399,7 @@ export async function addOpeningCharge(
       { accountId: ids.opening, fils: -input.amountFils },
     ],
   })
+  await allocateRefunds(ctx, accountId)
   await refreshOwed(ctx, accountId)
 }
 
@@ -539,6 +538,8 @@ export async function returnReceipt(
       )
       .execute()
   }
+  // A reopened invoice may now take up money a refund had left over.
+  if (await runsCompanyWork(ctx)) await allocateRefunds(ctx, accountId)
   await refreshOwed(ctx, accountId)
 }
 

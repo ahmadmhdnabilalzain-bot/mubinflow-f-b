@@ -123,6 +123,7 @@ export async function saleFromAsset(ctx: Ctx, sale: EventPayload<'ledger.asset_s
       number: sale.number,
       date: sale.date,
       party: sale.buyerName,
+      partyTrn: sale.buyerTrn,
       emirate: sale.emirate,
       netFils: sale.netFils,
       vatFils: sale.vatFils,

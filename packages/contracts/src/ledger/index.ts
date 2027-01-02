@@ -1114,7 +1114,9 @@ export const ledgerApi = {
     method: 'GET',
     path: '/ledger/house-account-choices',
     summary: 'Accounts a till can put a bill on, with what each may still take',
-    access: 'session',
+    // Whoever takes payments: putting a bill on one still needs its own permission or a manager's PIN.
+    access: 'payments.take',
+    scope: 'branch',
     response: z.array(
       z.object({
         id: Id,

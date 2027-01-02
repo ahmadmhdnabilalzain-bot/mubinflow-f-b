@@ -29,7 +29,6 @@
 - A late sale for closed days is booked on its own date when the venue did not know of the closing.
 
 **Open**
-- Selling equipment with a date before months already written off does not take those months back.
 - Loans have a fixed rate. A changed rate: repay and enter it again.
 - A bounced supplier or account cheque has no bank fee field; record it as an expense.
 - A receipt in advance, more than is owed, is refused.

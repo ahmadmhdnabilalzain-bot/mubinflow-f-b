@@ -89,7 +89,7 @@ async function supplies(ctx: Ctx, from: string, to: string): Promise<FafSupply[]
     ...rows.flatMap((d) => supplyRows({ ...d, lines: d.lines ?? [] })),
     ...others.map((o) => ({
       customer: o.party,
-      trn: null,
+      trn: o.partyTrn,
       date: o.date,
       number: o.number,
       transaction: o.number,

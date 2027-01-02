@@ -102,6 +102,24 @@ describe('equipment sold or thrown away', () => {
     expect((await balance(company))('1710')).toBe(0)
   })
 
+  it('books back the wear of the months after a sale that is recorded late', async () => {
+    const company = await registered()
+    await company.owner.call(ledgerApi.addAsset, { body: oven(company) })
+    await later(company, '2027-04-02T08:00:00Z')
+    await daily(company, '2027-04-02')
+    const [asset] = await company.owner.call(ledgerApi.listAssets)
+    await company.owner.call(ledgerApi.disposeAsset, {
+      params: { id: asset?.id as string },
+      body: { kind: 'scrap', date: '2027-01-31' },
+    })
+    const of = await balance(company)
+    // Only January's 20,000 stays as wear.
+    expect(of('6350')).toBe(20_000)
+    expect(of('6360')).toBe(1_180_000)
+    expect(of('1710')).toBe(0)
+    expect(of('1700')).toBe(0)
+  })
+
   it('throws away, and takes equipment that was owned already without paying for it again', async () => {
     const company = await registered()
     await later(company, '2027-01-20T08:00:00Z')

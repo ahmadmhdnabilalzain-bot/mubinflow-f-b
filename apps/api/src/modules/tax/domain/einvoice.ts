@@ -99,6 +99,7 @@ export interface EInvoiceSource {
 
 /** Codes for the payment means list UNCL4461. */
 const MEANS: Record<string, string> = { cash: '10', card: '48', online: '68', bank_transfer: '30' }
+const UNPAID: readonly string[] = ['house_account', 'room_charge']
 /** Sent to a buyer who is not on the UAE e-invoicing system. */
 const NOT_ON_SYSTEM = '9900000098'
 
@@ -162,7 +163,10 @@ export function buildEInvoice(source: EInvoiceSource): EInvoiceData {
   const chargesFils = charges.reduce((s, c) => s + c.amountFils, 0)
   const exclusiveFils = linesFils + chargesFils
   const inclusiveFils = exclusiveFils + totals.vatFils
-  const paidFils = credit ? 0 : invoice.payments.reduce((s, p) => s + p.amountFils, 0)
+  // A bill put on an account or a room is still to be paid.
+  const paidFils = credit
+    ? 0
+    : invoice.payments.filter((p) => !UNPAID.includes(p.method)).reduce((s, p) => s + p.amountFils, 0)
   const means = invoice.payments.find((p) => MEANS[p.method])?.method
   // A transfer is named only with the account it goes to.
   const code = means === 'bank_transfer' && !settings.iban ? undefined : means && MEANS[means]

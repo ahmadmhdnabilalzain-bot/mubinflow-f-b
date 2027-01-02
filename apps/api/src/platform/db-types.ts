@@ -3651,6 +3651,7 @@ export interface TaxOtherSale {
   number: string
   date: string
   party: string
+  partyTrn: string | null
   emirate: string
   netFils: number
   vatFils: number

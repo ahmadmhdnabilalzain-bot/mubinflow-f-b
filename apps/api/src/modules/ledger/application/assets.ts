@@ -178,6 +178,38 @@ async function lockedAsset(ctx: Ctx, id: string): Promise<Row> {
 }
 
 /**
+ * A sale or scrapping may be recorded late. The wear of the months after it left is booked back, month by month, so that
+ * no later month carries a cost for equipment that was gone.
+ */
+async function takeBackWear(ctx: Ctx, asset: Row, lastMonth: string): Promise<void> {
+  const ids = await accountIds(ctx)
+  for (const { month, fils } of depreciationPlan(asset)) {
+    if (month <= lastMonth || month < asset.bookedFrom) continue
+    const booked = await ctx.tx
+      .selectFrom('ledger.entry')
+      .select('id')
+      .where('sourceType', '=', 'depreciation')
+      .where('sourceKey', '=', `${asset.id}:${month}`)
+      .executeTakeFirst()
+    if (!booked) continue
+    const range = monthRange(month)
+    await writeEntry(ctx, {
+      sourceType: 'depreciation_back',
+      sourceKey: `${asset.id}:${month}`,
+      date: range.from,
+      memoKey: 'depreciation_back',
+      memo: { name: asset.name },
+      branchId: asset.branchId,
+      spread: range,
+      lines: [
+        { accountId: ids.accumulated_depreciation, fils, partyId: asset.id },
+        { accountId: ids.depreciation, fils: -fils },
+      ],
+    })
+  }
+}
+
+/**
  * Takes an asset out of the books: its cost and what was written off go, money from a sale comes in, and the
  * difference is a loss or a gain.
  */
@@ -189,6 +221,7 @@ export async function disposeAsset(ctx: Ctx, id: string, input: DisposalInput): 
   if (input.date > today) throw invalid('future_date', 'The date is in the future')
   if (input.date < asset.boughtOn) throw invalid('before_bought', 'That is before it was bought')
   const ids = await accountIds(ctx)
+  await takeBackWear(ctx, asset, monthOf(input.date))
   const used = (await usedUp(ctx, [id])).get(id) ?? 0
   const sale = input.kind === 'sell' ? input : null
   const price = sale?.priceFils ?? 0
@@ -249,6 +282,7 @@ export async function disposeAsset(ctx: Ctx, id: string, input: DisposalInput): 
       number: saleNumber,
       date: input.date,
       buyerName: sale.buyerName,
+      buyerTrn: sale.buyerTrn ?? null,
       netFils: price - vatFils,
       vatFils,
       emirate: (await getBranch(ctx, asset.branchId)).emirate,

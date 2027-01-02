@@ -638,5 +638,6 @@
   "month.late_intro": "تخص أياماً مقفلة، وتُحتسب في اليوم المبيّن أنه سُجّلت فيه.",
   "month.belongs": "تخص يوم",
   "month.booked": "سُجّلت في",
-  "accounts.copy_failed": "تعذّر نسخ النص."
+  "accounts.copy_failed": "تعذّر نسخ النص.",
+  "memo.depreciation_back": "{name}: عكس إهلاك"
 }

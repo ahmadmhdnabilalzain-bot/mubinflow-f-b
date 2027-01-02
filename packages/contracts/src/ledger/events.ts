@@ -30,6 +30,7 @@ export const ledgerEvents = {
     number: z.string(),
     date: IsoDate,
     buyerName: z.string(),
+    buyerTrn: z.string().nullable(),
     netFils: z.int(),
     vatFils: z.int(),
     emirate: z.string(),
