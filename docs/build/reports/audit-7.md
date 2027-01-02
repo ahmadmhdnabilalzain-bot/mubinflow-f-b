@@ -113,3 +113,51 @@ Set-up (company, menu, tables, stock, booking rules) was done by API/fixtures; s
 
 ---
 
+
+---
+
+## Try M: guest cancel, no-show, gift cards and points (code 1edabd45, own copy, practice payment company)
+Booking rule used: deposit AED 33.33 a guest, kept AED 19.99 a guest, 24 h; order ahead free until 24 h; party of 3 = paid 99.99, kept 59.97, back 40.02.
+
+### Faults, most serious first
+
+1. MONEY. "Bring back" after a no-show keeps the fee and then promises it to the guest (reservations/payments; not small)
+ Steps: guest pays 99.99 online. Host (/host) > booking > No-show > "keep the fee". Open it again > "Bring back". Open guest's page > Cancel booking > confirm.
+ Happened: at No-show 40.02 is refunded and 59.97 invoiced. Bring back asks nothing; invoice stands, money stays kept. Guest page then says "Deposit requested AED 99.99 / Pay deposit AED 40.02"; cancel dialog says "The AED 59.97 you paid comes back to you". After confirming: nothing refunded, no credit note, no bell; page says "Kept from your deposit: AED 59.97". Staff card says "Deposit paid AED 59.97".
+ Guest who turns up after all (Bring back > Seat, 2 dishes): pay screen AED 90.00, no deposit offered. Guest pays 59.97 + 90.00.
+ Expected: Bring back gives the fee back to the deposit (credit note), or says plainly it stays and never promises it.
+ Remedy that does work but nothing points to it: Money > Invoices > fee invoice > Refund; then the pay screen offers "Deposit held AED 59.97" (tried). The till's Paid bills search does not find fee invoices (B1-000006).
+ Files: reservations/application/booking.ts (restore), public.ts cancellation(), payments/application/booking-money.ts.
+
+2. MONEY. Guest promised all back, confirms after the limit, fee is kept (reservations; smallish)
+ Steps: booking starts tomorrow 20:00. At 19:59 open guest page > Cancel booking: "The AED 99.99 you paid comes back to you". Confirm at 20:00:03.
+ Happened: 59.97 kept and invoiced, 40.02 back. No new question. A page left open longer does the same.
+ Expected: refuse and show the new figures. File: pages/guest/booking/page.tsx, reservations/application/public.ts myCancel.
+
+3. MONEY. Guest cancels in time with food paid ahead: "is sent back to you" is not true (same root as the known venue-cancel item; check the fix covers the guest's own cancel)
+ Steps: pay 99.99, order ahead 92.00, cancel 2 days before. Dialog: "The AED 92.00 you paid for food and drinks is sent back to you".
+ Happened: 99.99 refunded; 92.00 only credit note B1-CN-000001 and a line under Money > Payments "To give back". No bell, no task; booking marked ahead_refund done; account 1240 stays -92.00 until pressed. Still unsent 16 min later.
+
+4. MONEY. No-show can be recorded before the booking time, even days ahead (reservations; small)
+ Steps: booking 9 Jan 20:00, on 2 Jan: /host?date=2027-01-09 > No-show > keep the fee.
+ Happened: accepted; 59.97 kept and invoiced, 40.02 refunded, table freed; no word that the time has not come. With fault 1 it cannot be cleanly undone.
+
+5. MONEY. Refund of a sale paid by a gift card that has since expired goes onto the dead card (payments; warning is small)
+ Steps: card with expiry, spend 45.00, let it expire (date moved in my database), /pos/sales > Refund > "Give back AED 45.00".
+ Happened: "AED 45.00 given back"; card reads "Left on it: AED 0.00", so the guest got nothing. No warning. The till never says "expired", and "Sold lately" still shows "AED 200.00 left" with "Give back".
+
+6. Host fee-choice dialog is silent when the send fails (small: show act.error in that dialog)
+ Steps: No-show on a booking with a fee, drop the request, press "keep the fee": nothing at all happens. Answer lost instead: dialog stays, now reads "Paid: AED 59.97 ... AED 0.00 goes back", no message. reservation-dialog.tsx (error is rendered only in the main panel, line 209).
+
+### Checked and right, to the fil
+- Early cancel 99.99 back; late cancel 59.97 kept + 40.02 back (EN, AR); fee invoice VAT 2.86, net 57.11; ledger 1210/2300/2200/4040 agree; 2300 nil after each.
+- Late cancel with order ahead: dialog (AR) said 92.00 not returned, 59.97 kept, 40.02 back; so it was.
+- Lost answer / repeat on guest cancel and no-show: one refund, one invoice. Reservation report counts the brought-back party as seated.
+- Gift card: sale with lost answer then pressed again = one 200.00 sale, code shown. Lost answer + reload on a 130.00 sale = one sale. Two tills, 135.00 each on a 200.00 card: one paid, other "There is not enough left on it" (its dialog still shows "Left on it: AED 200.00"). Part spend 45.00 with lost answer = once. Refund puts 135.00 back. Give back of 130.00 with lost answer, pressed again = once.
+- Points: 90 earned; reward on two tills: one got it, other "Not enough points or stamps". Refunds: 205 = 90+205-90 = 115; then 0 after the second refund (lost answer included). 
+
+### Small
+- After cancelling, the guest page does not say what is sent back (40.02, 99.99); only "Kept from your deposit".
+
+### Not played
+Points expiry (ledger is append-only, no clock moved); cashback, stamps, passes, store credit; gift card bought online; a card refunded to the guest by a card terminal; partial refunds and tips; cash/till-paid deposits; minimum-spend and event-night rules; venue-side cancel; a venue server with sync; phone-size staff screens; Arabic on till screens.
