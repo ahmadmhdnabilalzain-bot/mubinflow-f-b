@@ -114,7 +114,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
 | E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | done (claude/x-guest): dollars at the peg, other rates typed with source and date |
 | E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | built |
-| E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
+| E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | done (claude/x-guest): `/lost`; staff ask from their own WhatsApp or phone |
 
 ## Regulars
 

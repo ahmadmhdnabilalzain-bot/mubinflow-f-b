@@ -17,9 +17,9 @@ import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
 import { least, quickLine } from './choices.ts'
-import { NOTHING, verdict, type Wants } from './filter.ts'
+import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
-import { GuideChoice, GuideContext, useGuideChoice } from './guide.tsx'
+import { GuideChoice, GuideProvider } from './guide.tsx'
 import { Known } from './known.tsx'
 import { Large, largeAgain } from './large.tsx'
 import { type LegalPage, SellerFooter } from './legal.tsx'
@@ -35,13 +35,12 @@ import {
   ItemSheet,
   KioskPay,
   Legal,
+  MenuAloud,
   Pay,
   PayLinkPage,
   Rate,
-  ReadAloud,
   Receipt,
 } from './screens.tsx'
-import { spoken } from './spoken.ts'
 import {
   firstLanguage,
   hasTexts,
@@ -422,7 +421,6 @@ function Visit({
     }
   }, [cart, number, state.taken, state.payBy])
 
-  const guide = useGuideChoice(menu.guide)
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
@@ -474,7 +472,7 @@ function Visit({
   }
 
   return (
-    <GuideContext.Provider value={guide.amount}>
+    <GuideProvider rates={menu.guide}>
       {/* One column that may be narrower than what is in it, so that the row of sections scrolls and not the page. */}
       <div className={cx('grid grid-cols-1 gap-2', low && 'pt-[40vh]')}>
         {kiosk && (
@@ -624,8 +622,8 @@ function Visit({
             ) : (
               <>
                 <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
-                <ReadAloud label={x.t('read.menu')} texts={() => menuAloud(x, menu, wants)} />
-                {menu.guide && <GuideChoice rates={menu.guide} rate={guide.rate} choose={guide.choose} />}
+                <MenuAloud menu={menu} wants={wants} />
+                <GuideChoice />
                 <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
               </>
             )}
@@ -695,7 +693,7 @@ function Visit({
         )}
         {sheet === 'pay' && <Pay state={state} onClose={() => setSheet(null)} />}
       </div>
-    </GuideContext.Provider>
+    </GuideProvider>
   )
 }
 
@@ -800,16 +798,4 @@ function PaymentReturn({ onPaid }: { onPaid: () => Promise<void> }) {
       )}
     </div>
   )
-}
-
-/** The menu as it is on the screen, section by section: what was left off it is not read either. */
-function menuAloud(x: ReturnType<typeof useText>, menu: GuestMenu, wants: Wants): string[] {
-  const items = new Map(menu.items.map((i) => [i.id, i]))
-  return menu.sections.flatMap((section) => [
-    x.name(section),
-    ...section.itemIds.flatMap((id) => {
-      const item = items.get(id)
-      return item && verdict(item, items, wants) !== 'hide' ? [spoken(x, item, items)] : []
-    }),
-  ])
 }

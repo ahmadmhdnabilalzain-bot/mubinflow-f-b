@@ -330,5 +330,7 @@
   "money/sale-folder.body": "A folder for a buyer or a franchise partner, with three years of figures, your licences and contracts. Once sealed it never changes, and you see who opened what.",
   "money/sale-folder.first": "Make a folder and add your lease",
   "reports/compare.body": "Your average bill, food cost, discounts and cancellations beside similar venues. Only companies that agreed take part, and nothing is shown with fewer than ten others.",
-  "reports/compare.first": "Read what is shared and take part"
+  "reports/compare.first": "Read what is shared and take part",
+  "lost.body": "What guests left behind, kept with a photo, the place and the time. For something at a table you see who sat there and can ask them from your own WhatsApp. Close the record when it is given back.",
+  "lost.first": "Write down the next thing somebody forgets."
 }
