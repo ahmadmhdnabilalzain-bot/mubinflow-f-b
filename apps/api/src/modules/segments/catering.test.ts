@@ -1,4 +1,4 @@
-import { cateringApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import { cateringApi, insightsApi, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { books, giveTrn } from '../../../test/payments-fixture.ts'
@@ -73,6 +73,17 @@ describe('a catering event from inquiry to books', () => {
     const leftover = total - (two.quotes[0]?.depositFils ?? 0) - 333_333
     const done = await pay(eventId, leftover)
     expect(done.invoices.map((i) => i.kind)).toEqual(['deposit', 'progress', 'final'])
+
+    // Paid in three parts, the guests still come once, and no part of the payment is a best seller.
+    await t.drainEvents()
+    const day = '2027-01-01'
+    const days = await co.owner.call(insightsApi.report, {
+      params: { report: 'days' },
+      query: { from: day, to: day },
+    })
+    expect(days.totals[days.columns.findIndex((c) => c.key === 'covers')]).toBe(80)
+    const home = await co.owner.call(insightsApi.home, { query: {} })
+    expect([...home.best.food, ...home.best.drinks]).toEqual([])
     expect(done.invoices.reduce((s, i) => s + i.totalFils, 0)).toBe(total)
     expect(done.paidFils).toBe(total)
 
