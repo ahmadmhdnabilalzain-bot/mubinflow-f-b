@@ -38,6 +38,8 @@ for (const arabic of [false, true]) {
         chat: 'تحدث معنا',
         booked: 'حجزوا',
         yours: 'حجوزاتك',
+        peanuts: 'الفول السوداني',
+        saveAllergies: 'حفظ حساسياتي',
         download: 'تنزيل بياناتي',
         account: 'حسابي',
         name: 'اسمك',
@@ -56,6 +58,8 @@ for (const arabic of [false, true]) {
         chat: 'Chat with us',
         booked: 'Booked',
         yours: 'Your bookings',
+        peanuts: 'Peanuts',
+        saveAllergies: 'Save my allergies',
         download: 'Download my data',
         account: 'My account',
         name: 'Your name',
@@ -160,6 +164,11 @@ for (const arabic of [false, true]) {
     await expect(guest.locator(`a[href="/book/manage/${booked.token}"]`)).toBeVisible()
     await expectGoodPage(guest)
     await look(guest, `page-account-${arabic ? 'ar' : 'en'}`)
+    await guest.getByRole('button', { name: words.peanuts }).click()
+    await guest.getByRole('checkbox').check()
+    await guest.getByRole('button', { name: words.saveAllergies }).click()
+    await expect(guest.getByRole('status')).toBeVisible()
+    await expectGoodPage(guest)
     const file = guest.waitForEvent('download')
     await guest.getByRole('button', { name: words.download }).click()
     expect((await file).suggestedFilename()).toBe('my-data.json')

@@ -1,15 +1,17 @@
-import type { GuestAccount } from '@mubinflow/contracts'
+import type { Allergen, GuestAccount } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { AppError, conflict } from '../../../platform/errors.ts'
+import { AppError, conflict, invalid } from '../../../platform/errors.ts'
 import {
   eraseGuest,
   exportPerson,
   guestContact,
+  guestForOrder,
   listValue,
   loyaltyFor,
   profileIds,
   renameGuest,
+  setAllergies,
 } from '../../guests/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { receiptToken } from '../../ordering/index.ts'
@@ -56,6 +58,7 @@ export async function readAccount(ctx: Ctx, token: string): Promise<GuestAccount
     name: guest.name,
     phone,
     language: guest.language,
+    allergies: ((await guestForOrder(ctx, guest.id))?.allergies ?? []).map((a) => a.allergen as Allergen),
     loyalty: await loyaltyFor(ctx, guest.id),
     bookings,
     receipts,
@@ -118,5 +121,24 @@ export async function eraseData(ctx: Ctx, token: string): Promise<{ ok: true }> 
   for (const table of ['guestaccount.session', 'guestaccount.code'] as const) {
     await ctx.tx.deleteFrom(table).where('phoneHash', '=', hash).execute()
   }
+  return { ok: true }
+}
+
+export async function saveAllergies(
+  ctx: Ctx,
+  input: { session: string; allergies: Allergen[]; consent: boolean },
+): Promise<{ ok: true }> {
+  const { guest } = await signedIn(ctx, input.session)
+  if (input.allergies.length > 0 && !input.consent) {
+    throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept')
+  }
+  // What staff noted beside an allergy stays with it.
+  const notes = new Map((await guestForOrder(ctx, guest.id))?.allergies.map((a) => [a.allergen, a.note]))
+  await setAllergies(ctx, guest.id, {
+    allergies: input.allergies.map((allergen) => ({ allergen, note: notes.get(allergen) })),
+    // Nothing to keep means nothing agreed to.
+    consent: input.allergies.length > 0,
+    source: 'account',
+  })
   return { ok: true }
 }

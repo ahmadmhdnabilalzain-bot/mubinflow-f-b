@@ -1,12 +1,13 @@
-import { type GuestAccount, guestAccountApi } from '@mubinflow/contracts'
+import { type Allergen, CONSENT_WORDING, type GuestAccount, guestAccountApi } from '@mubinflow/contracts'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { accountSession, keepAccountSession, useGuestDetails } from '@/entities/guest-visit'
+import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { GuestShell } from '@/features/reservations/guest-shell'
 import { useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Card, Loading, TextField, useErrorText } from '@/shared/ui'
+import { Button, Card, CheckboxField, Loading, TextField, useErrorText } from '@/shared/ui'
 
 export default function MyAccountPage() {
   const t = useT('guestaccount')
@@ -129,6 +130,7 @@ function Account({ slug, session, onSignedOut }: { slug: string; session: string
   return (
     <div className="grid gap-4">
       <Details slug={slug} session={session} account={read.data} />
+      <Allergies slug={slug} session={session} saved={read.data.allergies} />
       <Bookings bookings={read.data.bookings} />
       <Points loyalty={read.data.loyalty} />
       <Receipts receipts={read.data.receipts} />
@@ -219,6 +221,40 @@ function Details({ slug, session, account }: { slug: string; session: string; ac
         {save.isSuccess && <p role="status">{t('saved')}</p>}
         <Button type="submit" busy={save.isPending} className="justify-self-start">
           {t('save')}
+        </Button>
+      </form>
+    </Card>
+  )
+}
+
+function Allergies({ slug, session, saved }: { slug: string; session: string; saved: Allergen[] }) {
+  const t = useT('guestaccount')
+  const { lang } = useI18n()
+  const errorText = useErrorText('guestaccount')
+  const [allergies, setAllergies] = useState(saved)
+  const [consent, setConsent] = useState(saved.length > 0)
+  const save = useAction(guestAccountApi.allergies, {})
+  return (
+    <Card title={t('allergies')}>
+      <form
+        className="grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ params: { slug }, body: { session, allergies, consent } })
+        }}
+      >
+        <AllergyChips legend={t('allergies_ask')} value={allergies} onChange={setAllergies} />
+        {allergies.length > 0 && (
+          <CheckboxField label={CONSENT_WORDING.allergy[lang]} checked={consent} onChange={setConsent} />
+        )}
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        {save.isSuccess && <p role="status">{t('saved')}</p>}
+        <Button type="submit" busy={save.isPending} className="justify-self-start">
+          {t('save_allergies')}
         </Button>
       </form>
     </Card>

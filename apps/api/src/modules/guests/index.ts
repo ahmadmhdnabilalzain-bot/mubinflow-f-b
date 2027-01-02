@@ -31,7 +31,7 @@ export {
   redeem,
 } from './application/loyalty.ts'
 export { eraseGuest, exportPerson } from './application/privacy.ts'
-export { findOrCreateGuest } from './application/profiles.ts'
+export { findOrCreateGuest, setAllergies } from './application/profiles.ts'
 export { joinPath } from './application/public.ts'
 export { lookupGuests } from './application/queries.ts'
 export {
