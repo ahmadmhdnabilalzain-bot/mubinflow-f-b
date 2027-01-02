@@ -100,7 +100,13 @@ key=$(sed -n 's/^MF_SECRET_KEY=//p' .env)
 docker compose down -v >/dev/null 2>&1
 rm -f .env
 docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups
-./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install on the new computer'
+# The new computer has no internet: one file holds the program and the database, and nothing may be downloaded.
+docker save "$image" postgres:16-bookworm -o image.tar
+docker image rm "$image" postgres:16-bookworm >/dev/null || fail 'could not empty the computer of its programs'
+docker image inspect postgres:16-bookworm >/dev/null 2>&1 && fail 'the database program is still there'
+MF_PULL=never ./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install without internet'
+rm image.tar
+ok 'installs without internet from the one file'
 ./recover.sh "$work/usb" "$(printf 'a%.0s' $(seq 64))" >/dev/null 2>&1 && fail 'took a wrong recovery key'
 ./recover.sh "$work/usb" "$key" >/dev/null 2>recover.log || { cat recover.log >&2; fail 'recover'; }
 session=$(token)

@@ -103,7 +103,8 @@ fi
 mkdir -p "$backup_dir/status" 2>/dev/null || true
 
 say 'Starting...'
-if ! docker compose up -d --quiet-pull; then
+# MF_PULL=never: this computer has no internet, and everything it needs came in image.tar.
+if ! docker compose up -d --quiet-pull --pull "${MF_PULL:-missing}"; then
   docker compose logs --tail 20 migrate app >&2
   stop 'It did not start. The lines above say why.'
 fi

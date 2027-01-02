@@ -27,7 +27,7 @@ The installer carries its own Node and PostgreSQL. It makes a scheduled task `Mu
 
 Needs 64-bit Linux and [Docker](https://docs.docker.com/engine/install/).
 
-1. Build the program once: `docker build -f deploy/Dockerfile -t mubinflow .` For computers without internet, save it together with the database: `docker pull postgres:16-bookworm && docker save mubinflow postgres:16-bookworm -o image.tar` (add `caddy:2` for `--domain`).
+1. Build the program once: `docker build -f deploy/Dockerfile -t mubinflow .` For computers without internet, save it together with the database: `docker pull postgres:16-bookworm && docker save mubinflow postgres:16-bookworm -o image.tar` (add `caddy:2` for `--domain`). On the computer, `MF_PULL=never ./install.sh` makes sure nothing is looked for outside.
 2. Copy the folder `deploy` (and `image.tar`, if used) to the computer.
 3. Run `./install.sh` with any of: `--cloud`, `--domain`, `--copy /mnt/usb`, `--https-name … --https-token …`, `--backups`, `--address`, `--port`. It writes `.env` with new secrets, starts everything and says which address to open.
 4. **Keep a copy of `.env` away from the computer.** Its `MF_SECRET_KEY` is the recovery key: without it nobody can read the allergies, bank details and two-step sign-in in a backup, or open the copy.
