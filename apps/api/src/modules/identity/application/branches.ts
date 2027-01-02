@@ -48,6 +48,7 @@ export async function updateBranch(ctx: Ctx, id: string, input: BranchInput): Pr
     .executeTakeFirst()
   if (!row) throw notFound('Branch')
   await ctx.audit('identity.branch_updated', { entity: 'branch', entityId: id, details: { ...input } })
+  await ctx.emit('identity.branch_updated', { branchId: id })
   await ctx.live('identity', { id, branchId: null })
   return toBranch(row)
 }

@@ -53,6 +53,18 @@ describe('the list of licences', () => {
     expect((await c.owner.call(complianceApi.plans)).filter((p) => p.kind === 'pest')).toHaveLength(1)
   })
 
+  it('asks for other papers as soon as the branch may serve something else', async () => {
+    const c = await fresh()
+    expect((await overview(c)).items.map((i) => i.ruleKey)).not.toContain('alcohol_licence_dxb')
+    const branch = (await c.owner.call(identityApi.me)).branches[0]
+    await c.owner.call(identityApi.updateBranch, {
+      params: { id: c.branchId },
+      body: { ...(branch as NonNullable<typeof branch>), alcoholLicensed: true },
+    })
+    await t.drainEvents()
+    expect(await itemOf(c, 'alcohol_licence_dxb')).toMatchObject({ state: 'missing' })
+  })
+
   it('follows the answers and keeps the history of what no longer applies', async () => {
     const c = await fresh()
     await c.owner.call(complianceApi.saveAnswers, { body: { answers: { outdoor_seating: true } } })
