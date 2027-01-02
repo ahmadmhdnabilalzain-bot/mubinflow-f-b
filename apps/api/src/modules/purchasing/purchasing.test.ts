@@ -141,6 +141,65 @@ describe('a bill above the ordered price', () => {
   })
 })
 
+describe('standing orders', () => {
+  /** 06:30 in Dubai on the given day of January 2027. The 4th is a Monday. */
+  async function morning(day: number) {
+    t.clock.set(`2027-01-${String(day).padStart(2, '0')}T02:30:00Z`)
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
+  }
+  const orderCount = async () => (await company.owner.call(api.orders)).length
+
+  it('makes the same order again on the chosen days, once, at the price of the day', async () => {
+    t.clock.set('2027-01-01T08:00:00Z')
+    const first = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    await company.owner.call(api.repeatOrder, { params: { id: first.id }, body: { weekdays: [1, 4] } })
+    await company.owner.call(api.repeatOrder, { params: { id: first.id }, body: { weekdays: [1] } })
+    expect(await company.owner.call(api.standingOrders)).toMatchObject([
+      {
+        supplierName: 'Emirates Poultry',
+        weekdays: [1],
+        lines: [{ ingredientName: 'Chicken', packs: 2_000 }],
+      },
+    ])
+    t.clock.advance({ minutes: 1 })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 19_000 },
+    })
+    await morning(3)
+    expect(await orderCount()).toBe(1)
+    await morning(4)
+    await morning(4)
+    const orders = await company.owner.call(api.orders)
+    expect(orders).toHaveLength(2)
+    expect(orders[0]).toMatchObject({ status: 'approved', totalFils: 38_000, expectedOn: '2027-01-06' })
+    const [standing] = await company.owner.call(api.standingOrders)
+    await company.owner.call(api.stopStandingOrder, { params: { id: standing?.id ?? '' } })
+    await morning(11)
+    expect(await orderCount()).toBe(2)
+    t.clock.set('2027-01-01T08:00:00Z')
+  })
+
+  it('waits for a manager when it is above the approval amount, and needs the right to order', async () => {
+    t.clock.set('2027-01-01T08:00:00Z')
+    const first = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    const cook = await t.person(company, 'kitchen')
+    await expect(
+      cook.call(api.repeatOrder, { params: { id: first.id }, body: { weekdays: [1] } }),
+    ).rejects.toMatchObject({ status: 403 })
+    await company.owner.call(api.repeatOrder, { params: { id: first.id }, body: { weekdays: [1] } })
+    await company.owner.call(api.saveSettings, { body: { approvalAboveFils: 10_000 } })
+    await morning(4)
+    expect((await company.owner.call(api.orders))[0]).toMatchObject({ status: 'awaiting_approval' })
+    t.clock.set('2027-01-01T08:00:00Z')
+  })
+})
+
 describe('receiving', () => {
   it('lets a short order be closed, so that the rest is suggested again', async () => {
     await company.owner.call(stockApi.saveLevel, {
@@ -163,6 +222,37 @@ describe('receiving', () => {
     const whileOpen = await packs()
     await company.owner.call(api.moveOrder, { params: { id: order.id }, body: { action: 'close' } })
     expect(await packs()).toBeGreaterThan(whileOpen)
+  })
+
+  it('links what came instead to the line that was ordered', async () => {
+    const thighs = await newIngredient({
+      name: 'Chicken thigh',
+      category: 'poultry',
+      baseUnit: 'g',
+      storage: 'chilled',
+    })
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 1_000 })] },
+    })
+    const orderLineId = order.lines[0]?.id
+    const deliver = (ingredientId: string) =>
+      company.owner.call(api.receive, {
+        body: {
+          supplierId: supplier,
+          orderId: order.id,
+          lines: [received({ ingredientId, orderLineId, packs: 1_000 })],
+        },
+      })
+    // Cups are counted in pieces: they cannot stand in for something bought by weight.
+    await expect(deliver(cups)).rejects.toMatchObject({ code: 'substitute_unit' })
+    await deliver(thighs)
+    const [after] = await company.owner.call(api.orders)
+    expect(after).toMatchObject({
+      status: 'received',
+      lines: [{ ingredientName: 'Chicken', substitutes: [{ name: 'Chicken thigh', qty: 10_000_000 }] }],
+    })
+    const [receipt] = await company.owner.call(api.receipts)
+    expect(receipt?.lines).toMatchObject([{ ingredientName: 'Chicken thigh', insteadOf: 'Chicken' }])
   })
 
   it('asks why goods past their date were taken', async () => {
