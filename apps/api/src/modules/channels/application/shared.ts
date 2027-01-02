@@ -8,7 +8,8 @@ import { followsCloud } from '../../../platform/responsibility.ts'
 export type AppRow = Selectable<DB['channels.app']>
 export type AppOrderRow = Selectable<DB['channels.appOrder']>
 
-export interface Account extends Omit<AppRow, 'rules' | 'terms' | 'pricing' | 'app' | 'appCompany' | 'vatSeller'> {
+export interface Account
+  extends Omit<AppRow, 'rules' | 'terms' | 'pricing' | 'app' | 'appCompany' | 'vatSeller'> {
   app: DeliveryAppKey
   vatSeller: 'restaurant' | 'app'
   appCompany: { name: string; trn: string; address: string } | null

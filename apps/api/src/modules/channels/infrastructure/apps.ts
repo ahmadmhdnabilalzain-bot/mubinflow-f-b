@@ -60,11 +60,17 @@ export interface Reply {
   content: Record<string, unknown>
 }
 
-export type SendResult = { ok: true } | { ok: false; error: string; /** The app has cancelled the order. */ gone?: boolean }
+export type SendResult =
+  { ok: true } | { ok: false; error: string /** The app has cancelled the order. */; gone?: boolean }
 
 export interface DeliveryApp {
   /** The messages in a call from the app. Null when the signature is not the app's. Throws when it cannot be read. */
-  read(headers: Record<string, string | string[] | undefined>, body: Buffer, secret: string, now: Date): AppMessage[] | null
+  read(
+    headers: Record<string, string | string[] | undefined>,
+    body: Buffer,
+    secret: string,
+    now: Date,
+  ): AppMessage[] | null
   send(reply: Reply): Promise<SendResult>
 }
 
@@ -130,7 +136,14 @@ const DeliverooEvent = z.object({
             quantity: z.int().min(1),
             unit_price: Money,
             modifiers: z
-              .array(z.object({ pos_item_id: z.string().default(''), name: z.string(), quantity: z.int().min(1), unit_price: Money }))
+              .array(
+                z.object({
+                  pos_item_id: z.string().default(''),
+                  name: z.string(),
+                  quantity: z.int().min(1),
+                  unit_price: Money,
+                }),
+              )
               .default([]),
           }),
         )
@@ -158,7 +171,12 @@ export const deliveroo: DeliveryApp = {
       name: i.name,
       qty: i.quantity,
       unitFils: i.unit_price.fractional,
-      options: i.modifiers.map((m) => ({ sku: m.pos_item_id, name: m.name, qty: m.quantity, priceFils: m.unit_price.fractional })),
+      options: i.modifiers.map((m) => ({
+        sku: m.pos_item_id,
+        name: m.name,
+        qty: m.quantity,
+        priceFils: m.unit_price.fractional,
+      })),
     }))
     return [
       AppMessage.parse({
@@ -169,7 +187,10 @@ export const deliveroo: DeliveryApp = {
         lines,
         totalFils:
           order.total_price?.fractional ??
-          lines.reduce((s, l) => s + l.qty * (l.unitFils + l.options.reduce((o, x) => o + x.qty * x.priceFils, 0)), 0),
+          lines.reduce(
+            (s, l) => s + l.qty * (l.unitFils + l.options.reduce((o, x) => o + x.qty * x.priceFils, 0)),
+            0,
+          ),
         note: order.notes ?? null,
       }),
     ]

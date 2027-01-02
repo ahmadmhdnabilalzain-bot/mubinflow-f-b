@@ -130,11 +130,15 @@ export function lineFor(
   const priceOf = (id: string) => entry.options.find((o) => o.optionId === id)?.priceFils ?? 0
   const pickedFrom = (ids: readonly string[], min: number, usual: readonly string[]) => {
     const picked = optionIds.filter((id) => ids.includes(id))
-    return picked.length >= min ? picked : [...picked, ...usual.filter((id) => !picked.includes(id))].slice(0, Math.max(min, picked.length))
+    return picked.length >= min
+      ? picked
+      : [...picked, ...usual.filter((id) => !picked.includes(id))].slice(0, Math.max(min, picked.length))
   }
   for (const group of item.groups) {
     const all = group.options.map((o) => o.id)
-    const usual = [...group.options].sort((a, b) => Number(b.isDefault) - Number(a.isDefault)).map((o) => o.id)
+    const usual = [...group.options]
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+      .map((o) => o.id)
     for (const id of pickedFrom(all, group.min, usual)) {
       options.push({ optionId: id, qty: 1 })
       extra += priceOf(id)
@@ -169,7 +173,11 @@ export async function menuView(ctx: Ctx, appId: string): Promise<AppMenu> {
     .where('menuItemId', 'is', null)
     .orderBy('externalName')
     .execute()
-  const seen = await ctx.tx.selectFrom('channels.appSeen').select('menuSentAt').where('appId', '=', appId).executeTakeFirst()
+  const seen = await ctx.tx
+    .selectFrom('channels.appSeen')
+    .select('menuSentAt')
+    .where('appId', '=', appId)
+    .executeTakeFirst()
   return {
     items: items.map(({ item: _item, ...rest }) => rest),
     unmatched: unmatched.map((u) => ({ externalId: u.externalId, name: u.externalName })),
@@ -198,7 +206,9 @@ export async function setMenuItem(
       leftOut: body.leftOut,
       priceFils: body.priceFils,
     })
-    .onConflict((c) => c.columns(['appId', 'menuItemId']).doUpdateSet({ leftOut: body.leftOut, priceFils: body.priceFils }))
+    .onConflict((c) =>
+      c.columns(['appId', 'menuItemId']).doUpdateSet({ leftOut: body.leftOut, priceFils: body.priceFils }),
+    )
     .execute()
   await ctx.audit('channels.item_changed', {
     entity: 'delivery_app',
@@ -224,7 +234,12 @@ export async function sendMenu(ctx: Ctx, appId: string): Promise<void> {
       picture: i.pictureFileId ? `${site}/api/files/${i.pictureFileId}` : null,
       allergens: i.allergens,
       soldOut: i.soldOut,
-      options: i.options.map((o) => ({ sku: o.optionId, group: o.group, name: o.name, priceFils: o.priceFils })),
+      options: i.options.map((o) => ({
+        sku: o.optionId,
+        group: o.group,
+        name: o.name,
+        priceFils: o.priceFils,
+      })),
     })),
   }
   await queueReply(ctx, app, 'menu', ctx.now.toISOString(), content)
@@ -239,6 +254,9 @@ export async function sendMenu(ctx: Ctx, appId: string): Promise<void> {
     })
     .onConflict((c) => c.column('id').doUpdateSet({ menuSentAt: ctx.now.toISOString() }))
     .execute()
-  await ctx.audit('channels.menu_sent', { entity: 'delivery_app', entityId: appId, details: { app: app.name, items: content.items.length } })
+  await ctx.audit('channels.menu_sent', {
+    entity: 'delivery_app',
+    entityId: appId,
+    details: { app: app.name, items: content.items.length },
+  })
 }
-

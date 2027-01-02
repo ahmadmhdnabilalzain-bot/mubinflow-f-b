@@ -103,14 +103,7 @@ export const AppKind = z.object({
   missing: z.enum(['partner_approval', 'no_public_route']).nullable(),
 })
 
-export const AppOrderState = z.enum([
-  'waiting',
-  'accepted',
-  'ready',
-  'handed_over',
-  'rejected',
-  'cancelled',
-])
+export const AppOrderState = z.enum(['waiting', 'accepted', 'ready', 'handed_over', 'rejected', 'cancelled'])
 export type AppOrderState = z.infer<typeof AppOrderState>
 
 export const AppOrderProblem = z.enum([
@@ -455,7 +448,11 @@ export const channelsApi = {
     summary: 'The delivery apps of this branch',
     ...branch,
     access: 'channels.work_orders',
-    response: z.object({ apps: z.array(DeliveryAppAccount), kinds: z.array(AppKind), testAllowed: z.boolean() }),
+    response: z.object({
+      apps: z.array(DeliveryAppAccount),
+      kinds: z.array(AppKind),
+      testAllowed: z.boolean(),
+    }),
   }),
   saveApp: endpoint({
     method: 'PUT',

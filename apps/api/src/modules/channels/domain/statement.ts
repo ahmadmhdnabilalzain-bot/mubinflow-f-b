@@ -65,7 +65,10 @@ export interface OurOrder {
   cancelled: boolean
 }
 
-export function expectedCommission(terms: AppTerms, order: Pick<OurOrder, 'totalFils' | 'discountFils'>): Fils {
+export function expectedCommission(
+  terms: AppTerms,
+  order: Pick<OurOrder, 'totalFils' | 'discountFils'>,
+): Fils {
   const base = order.totalFils + (terms.commissionOn === 'full_price' ? order.discountFils : 0)
   return order.totalFils === 0 ? 0 : applyRate(base, terms.commissionBp) + terms.feePerOrderFils
 }
@@ -99,14 +102,19 @@ export interface Comparison {
 
 const vatOn = (fils: Fils) => applyRate(fils, VAT_RATE_BP)
 
-function compareOrder(row: Row, order: OurOrder, terms: AppTerms): { line: MatchedLine; findings: Finding[] } {
+function compareOrder(
+  row: Row,
+  order: OurOrder,
+  terms: AppTerms,
+): { line: MatchedLine; findings: Finding[] } {
   const about = { ref: order.code, orderId: order.id, day: order.day }
   const expected = expectedCommission(terms, order)
   const overCommission = row.commissionFils - expected
   const feeFils = overCommission > TOLERANCE_FILS ? expected : row.commissionFils
   const dueVat = vatOn(feeFils)
   const overVat = row.commissionVatFils - dueVat
-  const feeVatFils = Math.abs(overVat) > TOLERANCE_FILS ? Math.min(row.commissionVatFils, dueVat) : row.commissionVatFils
+  const feeVatFils =
+    Math.abs(overVat) > TOLERANCE_FILS ? Math.min(row.commissionVatFils, dueVat) : row.commissionVatFils
   const line = { ref: order.code, orderId: order.id, netFils: row.netFils, feeFils, feeVatFils }
   /** What stays owed once this line is booked. Every finding is a part of it, and they add up to it. */
   const owed = order.totalFils - order.settledFils - row.netFils - feeFils - feeVatFils
@@ -164,7 +172,14 @@ export function compare(
     if (!before) merged.set(key, { ...row })
     else {
       before.grossFils = before.grossFils === null ? row.grossFils : before.grossFils + (row.grossFils ?? 0)
-      for (const field of ['netFils', 'commissionFils', 'commissionVatFils', 'promotionFils', 'refundFils', 'otherFeesFils'] as const) {
+      for (const field of [
+        'netFils',
+        'commissionFils',
+        'commissionVatFils',
+        'promotionFils',
+        'refundFils',
+        'otherFeesFils',
+      ] as const) {
         before[field] += row[field]
       }
     }

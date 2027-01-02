@@ -94,11 +94,19 @@ const toDifference = (row: DifferenceRow, reversible: Set<string>): Difference =
   actualFils: row.actualFils,
   claimFils: row.claimFils,
   state: row.state as Difference['state'],
-  canReverse: row.state === 'open' && row.kind === 'refund' && row.appOrderId !== null && reversible.has(row.appOrderId),
+  canReverse:
+    row.state === 'open' &&
+    row.kind === 'refund' &&
+    row.appOrderId !== null &&
+    reversible.has(row.appOrderId),
 })
 
 export async function statement(ctx: Ctx, id: string): Promise<StatementDetail> {
-  const row = await ctx.tx.selectFrom('channels.statement').selectAll().where('id', '=', id).executeTakeFirst()
+  const row = await ctx.tx
+    .selectFrom('channels.statement')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst()
   if (!row) throw notFound('Statement')
   const differences = await ctx.tx
     .selectFrom('channels.difference')
@@ -110,12 +118,21 @@ export async function statement(ctx: Ctx, id: string): Promise<StatementDetail> 
     .execute()
   const ids = differences.map((d) => d.appOrderId).filter((d): d is string => d !== null)
   const orders = ids.length
-    ? await ctx.tx.selectFrom('channels.appOrder').select(['id', 'invoiceId', 'totalFils']).where('id', 'in', ids).execute()
+    ? await ctx.tx
+        .selectFrom('channels.appOrder')
+        .select(['id', 'invoiceId', 'totalFils'])
+        .where('id', 'in', ids)
+        .execute()
     : []
   // A credit note for the whole sale only makes sense when the whole sale was refunded.
   const reversible = new Set(
     orders
-      .filter((o) => o.invoiceId && differences.some((d) => d.appOrderId === o.id && d.claimFils >= o.totalFils))
+      .filter(
+        (o) =>
+          row.bookedAt &&
+          o.invoiceId &&
+          differences.some((d) => d.appOrderId === o.id && d.claimFils >= o.totalFils),
+      )
       .map((o) => o.id),
   )
   return {
@@ -142,7 +159,12 @@ async function settled(ctx: Ctx, orderIds: string[]): Promise<Map<string, number
   return sums
 }
 
-async function ourOrders(ctx: Ctx, app: Account, codes: string[], period: { from: string | null; to: string | null }) {
+async function ourOrders(
+  ctx: Ctx,
+  app: Account,
+  codes: string[],
+  period: { from: string | null; to: string | null },
+) {
   const rows = await ctx.tx
     .selectFrom('channels.appOrder')
     .selectAll()
@@ -152,12 +174,18 @@ async function ourOrders(ctx: Ctx, app: Account, codes: string[], period: { from
       eb.or([
         eb('code', 'in', codes),
         eb('ref', 'in', codes),
-        eb.and([eb('businessDay', '>=', period.from ?? '9999-01-01'), eb('businessDay', '<=', period.to ?? '0001-01-01')]),
+        eb.and([
+          eb('businessDay', '>=', period.from ?? '9999-01-01'),
+          eb('businessDay', '<=', period.to ?? '0001-01-01'),
+        ]),
       ]),
     )
     .orderBy('placedAt')
     .execute()
-  const cleared = await settled(ctx, rows.map((r) => r.id))
+  const cleared = await settled(
+    ctx,
+    rows.map((r) => r.id),
+  )
   return rows.map((row): OurOrder => {
     const cancelled = row.state === 'cancelled'
     return {
@@ -188,7 +216,10 @@ export async function readStatement(
     throw invalid('statement_amount', 'An amount in the file could not be read')
   }
   if (rows.length === 0) throw invalid('statement_empty', 'There is nothing in the file')
-  const days = rows.map((r) => r.day).filter((d): d is string => d !== null).sort()
+  const days = rows
+    .map((r) => r.day)
+    .filter((d): d is string => d !== null)
+    .sort()
   const period = { from: days[0] ?? null, to: days.at(-1) ?? null }
   const net = rows.reduce((s, r) => s + r.netFils, 0)
 
@@ -202,7 +233,12 @@ export async function readStatement(
     .executeTakeFirst()
   if (same) throw conflict('statement_exists', 'This statement was already read')
 
-  const orders = await ourOrders(ctx, app, [...new Set(rows.map((r) => r.ref).filter(Boolean))].map(orderCode), period)
+  const orders = await ourOrders(
+    ctx,
+    app,
+    [...new Set(rows.map((r) => r.ref).filter(Boolean))].map(orderCode),
+    period,
+  )
   const result = compare(rows, orders, app.terms, period)
   const id = ctx.newId()
   const fees = result.lines.reduce((s, l) => s + l.feeFils, 0)
@@ -269,7 +305,11 @@ export async function readStatement(
       })
       .execute()
   }
-  await ctx.tx.updateTable('channels.app').set({ statementColumns: json(input.columns) }).where('id', '=', app.id).execute()
+  await ctx.tx
+    .updateTable('channels.app')
+    .set({ statementColumns: json(input.columns) })
+    .where('id', '=', app.id)
+    .execute()
   await ctx.audit('channels.statement_read', {
     entity: 'statement',
     entityId: id,
@@ -280,7 +320,12 @@ export async function readStatement(
 }
 
 const lockStatement = async (ctx: Ctx, id: string) => {
-  const row = await ctx.tx.selectFrom('channels.statement').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()
+  const row = await ctx.tx
+    .selectFrom('channels.statement')
+    .selectAll()
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
   if (!row) throw notFound('Statement')
   return row
 }
@@ -289,7 +334,11 @@ export async function removeStatement(ctx: Ctx, id: string): Promise<void> {
   const row = await lockStatement(ctx, id)
   if (row.bookedAt) throw conflict('statement_booked', 'This statement is already in the books')
   await ctx.tx.deleteFrom('channels.statement').where('id', '=', id).execute()
-  await ctx.audit('channels.statement_removed', { entity: 'statement', entityId: id, details: { fileName: row.fileName } })
+  await ctx.audit('channels.statement_removed', {
+    entity: 'statement',
+    entityId: id,
+    details: { fileName: row.fileName },
+  })
   await ctx.live('channels')
 }
 
@@ -297,7 +346,12 @@ export async function removeStatement(ctx: Ctx, id: string): Promise<void> {
 async function paymentIds(ctx: Ctx, appId: string, orderIds: (string | null)[]): Promise<string[]> {
   const ids = orderIds.filter((i): i is string => i !== null)
   const found = ids.length
-    ? await ctx.tx.selectFrom('channels.appOrder').select('paymentId').where('id', 'in', ids).where('invoiceId', 'is not', null).execute()
+    ? await ctx.tx
+        .selectFrom('channels.appOrder')
+        .select('paymentId')
+        .where('id', 'in', ids)
+        .where('invoiceId', 'is not', null)
+        .execute()
     : []
   if (found.length > 0) return found.map((f) => f.paymentId)
   const any = await ctx.tx
@@ -314,7 +368,11 @@ async function paymentIds(ctx: Ctx, appId: string, orderIds: (string | null)[]):
 export async function bookStatement(ctx: Ctx, id: string): Promise<StatementDetail> {
   const row = await lockStatement(ctx, id)
   if (row.bookedAt) throw conflict('statement_booked', 'This statement is already in the books')
-  const lines = await ctx.tx.selectFrom('channels.statementLine').selectAll().where('statementId', '=', id).execute()
+  const lines = await ctx.tx
+    .selectFrom('channels.statementLine')
+    .selectAll()
+    .where('statementId', '=', id)
+    .execute()
   const net = row.receivedFils === null ? Number(row.netFils) : Number(row.receivedFils)
   const fee = lines.reduce((s, l) => s + l.feeFils, 0)
   const feeVat = lines.reduce((s, l) => s + l.feeVatFils, 0)
@@ -326,7 +384,11 @@ export async function bookStatement(ctx: Ctx, id: string): Promise<StatementDeta
     feeFils: fee,
     feeVatFils: feeVat,
     netFils: net,
-    paymentIds: await paymentIds(ctx, row.appId, lines.map((l) => l.appOrderId)),
+    paymentIds: await paymentIds(
+      ctx,
+      row.appId,
+      lines.map((l) => l.appOrderId),
+    ),
   })
   await ctx.tx
     .updateTable('channels.statement')
@@ -337,7 +399,11 @@ export async function bookStatement(ctx: Ctx, id: string): Promise<StatementDeta
   const orderIds = lines.map((l) => l.appOrderId).filter((i): i is string => i !== null)
   if (orderIds.length > 0) {
     const cleared = await settled(ctx, orderIds)
-    const orders = await ctx.tx.selectFrom('channels.appOrder').select(['id', 'totalFils']).where('id', 'in', orderIds).execute()
+    const orders = await ctx.tx
+      .selectFrom('channels.appOrder')
+      .select(['id', 'totalFils'])
+      .where('id', 'in', orderIds)
+      .execute()
     const paidUp = orders.filter((o) => (cleared.get(o.id) ?? 0) >= o.totalFils - 2).map((o) => o.id)
     if (paidUp.length > 0) {
       await ctx.tx
@@ -349,13 +415,22 @@ export async function bookStatement(ctx: Ctx, id: string): Promise<StatementDeta
         .execute()
     }
   }
-  await ctx.audit('channels.statement_booked', { entity: 'statement', entityId: id, details: { netFils: net, feeFils: fee } })
+  await ctx.audit('channels.statement_booked', {
+    entity: 'statement',
+    entityId: id,
+    details: { netFils: net, feeFils: fee },
+  })
   await ctx.live('channels')
   return statement(ctx, id)
 }
 
 async function openDifference(ctx: Ctx, id: string) {
-  const row = await ctx.tx.selectFrom('channels.difference').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()
+  const row = await ctx.tx
+    .selectFrom('channels.difference')
+    .selectAll()
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
   if (!row) throw notFound('Difference')
   if (row.state !== 'open') throw conflict('difference_done', 'This was already dealt with')
   const statement = await lockStatement(ctx, row.statementId)
@@ -397,25 +472,44 @@ export async function acceptDifference(ctx: Ctx, id: string): Promise<void> {
       .execute()
   }
   await ctx.tx.updateTable('channels.difference').set({ state: 'accepted' }).where('id', '=', id).execute()
-  await ctx.audit('channels.difference_accepted', { entity: 'statement', entityId: paid.id, details: { kind: row.kind, ref: row.ref, fils: amount } })
+  await ctx.audit('channels.difference_accepted', {
+    entity: 'statement',
+    entityId: paid.id,
+    details: { kind: row.kind, ref: row.ref, fils: amount },
+  })
   await ctx.live('channels')
 }
 
 /** The whole order was refunded to the guest: the sale is reversed with a credit note. */
 export async function reverseSale(ctx: Ctx, id: string): Promise<void> {
-  const row = await ctx.tx.selectFrom('channels.difference').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()
+  const row = await ctx.tx
+    .selectFrom('channels.difference')
+    .selectAll()
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
   if (!row?.appOrderId) throw notFound('Difference')
-  if (row.state !== 'open' || row.kind !== 'refund') throw conflict('difference_done', 'This was already dealt with')
+  if (row.state !== 'open' || row.kind !== 'refund')
+    throw conflict('difference_done', 'This was already dealt with')
   const paid = await lockStatement(ctx, row.statementId)
   if (!paid.bookedAt) throw conflict('statement_not_booked', 'Enter the statement into the books first')
-  const order = (await ctx.tx.selectFrom('channels.appOrder').selectAll().where('id', '=', row.appOrderId).executeTakeFirst()) as
-    | AppOrderRow
-    | undefined
+  const order = (await ctx.tx
+    .selectFrom('channels.appOrder')
+    .selectAll()
+    .where('id', '=', row.appOrderId)
+    .executeTakeFirst()) as AppOrderRow | undefined
   if (!order?.invoiceId || order.branchId !== ctx.branch) throw notFound('Order')
   const app = await account(ctx, order.appId)
-  if (row.claimFils < order.totalFils) throw conflict('refund_partly', 'Only part of this order was refunded. Accept it as a cost instead')
+  if (row.claimFils < order.totalFils)
+    throw conflict('refund_partly', 'Only part of this order was refunded. Accept it as a cost instead')
   const note = await issueCreditNote(ctx, { invoiceId: order.invoiceId, reason: `Refunded by ${app.name}` })
   await refunded(ctx, order, app, note.totals.totalFils, note.id)
+  // No longer a sale: not in the profit figures, and not expected on a later statement.
+  await ctx.tx
+    .updateTable('channels.appOrder')
+    .set({ state: 'cancelled', reason: 'refunded', closedAt: ctx.now.toISOString() })
+    .where('id', '=', order.id)
+    .execute()
   await ctx.tx
     .updateTable('channels.difference')
     .set({ state: 'reversed' })
@@ -423,7 +517,11 @@ export async function reverseSale(ctx: Ctx, id: string): Promise<void> {
     .where('appOrderId', '=', order.id)
     .where('state', '=', 'open')
     .execute()
-  await ctx.audit('channels.sale_reversed', { entity: 'app_order', entityId: order.id, details: { app: app.name, code: order.code } })
+  await ctx.audit('channels.sale_reversed', {
+    entity: 'app_order',
+    entityId: order.id,
+    details: { app: app.name, code: order.code },
+  })
   await ctx.live('channels')
 }
 
@@ -439,10 +537,15 @@ export async function profit(ctx: Ctx, query: { from: string; to: string }): Pro
   const apps = (await ctx.tx.selectFrom('channels.app').selectAll().orderBy('name').execute()).map(toAccount)
   const ids = rows.map((r) => r.id)
   const lines = ids.length
-    ? await ctx.tx.selectFrom('channels.statementLine').select(['appOrderId', 'feeFils']).where('appOrderId', 'in', ids).execute()
+    ? await ctx.tx
+        .selectFrom('channels.statementLine')
+        .select(['appOrderId', 'feeFils'])
+        .where('appOrderId', 'in', ids)
+        .execute()
     : []
   const booked = new Map<string, number>()
-  for (const l of lines) booked.set(l.appOrderId as string, (booked.get(l.appOrderId as string) ?? 0) + l.feeFils)
+  for (const l of lines)
+    booked.set(l.appOrderId as string, (booked.get(l.appOrderId as string) ?? 0) + l.feeFils)
   const out: ProfitRow[] = []
   for (const app of apps) {
     const own = rows.filter((r) => r.appId === app.id)
@@ -464,7 +567,10 @@ export async function profit(ctx: Ctx, query: { from: string; to: string }): Pro
       total.discountFils += row.discountFils
       // What the statement showed, and until then what the contract says.
       total.commissionFils += booked.get(row.id) ?? expectedCommission(app.terms, row)
-      const cost = await expectedCost(ctx.inBranch(row.branchId), row.sold as Parameters<typeof expectedCost>[1])
+      const cost = await expectedCost(
+        ctx.inBranch(row.branchId),
+        row.sold as Parameters<typeof expectedCost>[1],
+      )
       total.foodFils += cost.costFils
       total.costIncomplete ||= cost.lines.some((l) => l.incomplete)
     }

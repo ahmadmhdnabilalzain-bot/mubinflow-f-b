@@ -73,7 +73,8 @@ const find = (ctx: Ctx, id: string) =>
 
 /** An order of this branch, held until the transaction ends. */
 async function lockOrder(ctx: Ctx, id: string): Promise<{ row: AppOrderRow; app: Account }> {
-  if (!(await runsThisBranch(ctx))) throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
+  if (!(await runsThisBranch(ctx)))
+    throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   const first = await find(ctx, id)
   if (!first || first.branchId !== ctx.branch) throw notFound('Order')
   await lockCode(ctx, first.appId, first.code)
@@ -85,7 +86,12 @@ async function lockOrder(ctx: Ctx, id: string): Promise<{ row: AppOrderRow; app:
 const lockCode = (ctx: Ctx, appId: string, code: string) => ctx.lock(`channels.code:${appId}:${code}`)
 
 async function change(ctx: Ctx, id: string, values: Record<string, unknown>): Promise<AppOrderRow> {
-  return ctx.tx.updateTable('channels.appOrder').set(values).where('id', '=', id).returningAll().executeTakeFirstOrThrow()
+  return ctx.tx
+    .updateTable('channels.appOrder')
+    .set(values)
+    .where('id', '=', id)
+    .returningAll()
+    .executeTakeFirstOrThrow()
 }
 
 export async function viewOf(ctx: Ctx, id: string): Promise<{ order: AppOrder }> {
@@ -317,8 +323,15 @@ async function create(
 }
 
 async function storeState(ctx: Ctx, appId: string) {
-  const row = await ctx.tx.selectFrom('channels.store').select(['state', 'busyMinutes']).where('appId', '=', appId).executeTakeFirst()
-  return { state: (row?.state ?? 'open') as 'open' | 'busy' | 'closed', busyMinutes: row?.busyMinutes ?? null }
+  const row = await ctx.tx
+    .selectFrom('channels.store')
+    .select(['state', 'busyMinutes'])
+    .where('appId', '=', appId)
+    .executeTakeFirst()
+  return {
+    state: (row?.state ?? 'open') as 'open' | 'busy' | 'closed',
+    busyMinutes: row?.busyMinutes ?? null,
+  }
 }
 
 /** A new order: straight to the kitchen when the rules allow it, otherwise somebody is called. */
@@ -371,7 +384,8 @@ async function sendToKitchen(ctx: Ctx, app: Account, row: AppOrderRow): Promise<
   const menu = await buildMenu(ctx, app)
   const lines = linesOf(row).map((line) => {
     const built = line.menuItemId ? lineFor(menu, line.menuItemId, line.optionIds) : null
-    if (!built) throw conflict('app_unknown_item', `Say which dish "${line.name}" is first`, { name: line.name })
+    if (!built)
+      throw conflict('app_unknown_item', `Say which dish "${line.name}" is first`, { name: line.name })
     return {
       ...built.request,
       qty: line.qty * 1_000,
@@ -424,7 +438,11 @@ export async function reject(ctx: Ctx, id: string, reason: string): Promise<{ or
   if (row.state !== 'waiting') throw conflict('app_order_answered', 'Somebody already answered this order')
   const updated = await change(ctx, id, { state: 'rejected', reason, closedAt: ctx.now.toISOString() })
   await queueReply(ctx, app, 'reject', id, { reason }, row.ref)
-  await ctx.audit('channels.rejected', { entity: 'app_order', entityId: id, details: { app: app.name, code: row.code, reason } })
+  await ctx.audit('channels.rejected', {
+    entity: 'app_order',
+    entityId: id,
+    details: { app: app.name, code: row.code, reason },
+  })
   await touched(ctx)
   return { order: toView(updated, app) }
 }
@@ -496,7 +514,11 @@ export async function handOver(ctx: Ctx, id: string): Promise<{ order: AppOrder 
 
 /** The kitchen bumped a ticket: when it was the last one of an app order, the order is ready. */
 export async function onLinesReady(ctx: Ctx, orderId: string): Promise<void> {
-  const found = await ctx.tx.selectFrom('channels.appOrder').select('id').where('orderId', '=', orderId).executeTakeFirst()
+  const found = await ctx.tx
+    .selectFrom('channels.appOrder')
+    .select('id')
+    .where('orderId', '=', orderId)
+    .executeTakeFirst()
   if (!found) return
   if (!(await orderProgress(ctx, orderId))?.ready) return
   const { row, app } = await lockOrder(ctx, found.id)
@@ -505,7 +527,11 @@ export async function onLinesReady(ctx: Ctx, orderId: string): Promise<void> {
 
 /** The till cancelled the order itself: the app must hear of it. */
 export async function onOrderCancelled(ctx: Ctx, orderId: string): Promise<void> {
-  const row = await ctx.tx.selectFrom('channels.appOrder').selectAll().where('orderId', '=', orderId).executeTakeFirst()
+  const row = await ctx.tx
+    .selectFrom('channels.appOrder')
+    .selectAll()
+    .where('orderId', '=', orderId)
+    .executeTakeFirst()
   if (!row || row.state !== 'accepted') return
   const app = await account(ctx, row.appId)
   await change(ctx, row.id, { state: 'cancelled', reason: 'staff', closedAt: ctx.now.toISOString() })
@@ -534,10 +560,18 @@ export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?:
     if (progress?.status === 'open') {
       // The state is set first, so that hearing of the cancellation changes nothing more.
       await change(ctx, id, { state: 'cancelled' })
-      await cancelOrder(ctx, row.orderId, { reason: `Cancelled by ${app.name}`, made: madeSaid ?? progress.started })
+      await cancelOrder(ctx, row.orderId, {
+        reason: `Cancelled by ${app.name}`,
+        made: madeSaid ?? progress.started,
+      })
     }
   }
-  await change(ctx, id, { state: 'cancelled', reason: 'app', closedAt: ctx.now.toISOString(), ...(creditNoteId ? { totalFils: 0 } : {}) })
+  await change(ctx, id, {
+    state: 'cancelled',
+    reason: 'app',
+    closedAt: ctx.now.toISOString(),
+    ...(creditNoteId ? { totalFils: 0 } : {}),
+  })
   await ctx.notify({
     kind: 'channels.cancelled',
     severity: 'warning',
@@ -584,18 +618,28 @@ export async function cancelTyped(ctx: Ctx, id: string, made: boolean): Promise<
 }
 
 /** An order read off the app's own tablet. It is accepted there already, so it goes straight to the kitchen. */
-export async function typeOrder(ctx: Ctx, input: z.output<typeof TypedOrderInput>): Promise<{ order: AppOrder }> {
-  if (!(await runsThisBranch(ctx))) throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
+export async function typeOrder(
+  ctx: Ctx,
+  input: z.output<typeof TypedOrderInput>,
+): Promise<{ order: AppOrder }> {
+  if (!(await runsThisBranch(ctx)))
+    throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   const app = await account(ctx, input.appId)
   const code = orderCode(input.code)
   if (!code) throw invalid('app_code', 'Type the order number from the tablet')
   await lockCode(ctx, app.id, code)
-  const known = await lately(ctx, app.id, code).where('state', 'not in', ['rejected', 'cancelled']).executeTakeFirst()
+  const known = await lately(ctx, app.id, code)
+    .where('state', 'not in', ['rejected', 'cancelled'])
+    .executeTakeFirst()
   if (known) {
-    throw conflict('app_order_exists', `Order ${code} is already here as number ${known.orderNumber ?? '?'}`, {
-      code,
-      number: known.orderNumber,
-    })
+    throw conflict(
+      'app_order_exists',
+      `Order ${code} is already here as number ${known.orderNumber ?? '?'}`,
+      {
+        code,
+        number: known.orderNumber,
+      },
+    )
   }
   const menu: BuiltMenu = await buildMenu(ctx, app)
   const lines = input.lines.map((line): Stored => {
@@ -650,7 +694,11 @@ export async function typeOrder(ctx: Ctx, input: z.output<typeof TypedOrderInput
 // The queue
 
 export async function queue<D>(ctx: Ctx, describe: (app: Account) => Promise<D>) {
-  const apps = await ctx.tx.selectFrom('channels.app').selectAll().where('branchId', '=', ctx.branch).execute()
+  const apps = await ctx.tx
+    .selectFrom('channels.app')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .execute()
   const byId = new Map(apps.map((a) => [a.id, toAccount(a)]))
   const branch = await getBranch(ctx, ctx.branch)
   const since = addDays(businessDay(ctx.now, branch.closingHour), -1)
@@ -658,7 +706,9 @@ export async function queue<D>(ctx: Ctx, describe: (app: Account) => Promise<D>)
     .selectFrom('channels.appOrder')
     .selectAll()
     .where('branchId', '=', ctx.branch)
-    .where((eb) => eb.or([eb('state', 'in', ['waiting', 'accepted', 'ready']), eb('businessDay', '>', since)]))
+    .where((eb) =>
+      eb.or([eb('state', 'in', ['waiting', 'accepted', 'ready']), eb('businessDay', '>', since)]),
+    )
     .orderBy('placedAt')
     .orderBy('id')
     .execute()
@@ -669,7 +719,10 @@ export async function queue<D>(ctx: Ctx, describe: (app: Account) => Promise<D>)
   return {
     waiting: views.filter((v) => v.state === 'waiting'),
     active: views.filter((v) => v.state === 'accepted' || v.state === 'ready'),
-    recent: views.filter((v) => !['waiting', 'accepted', 'ready'].includes(v.state)).reverse().slice(0, 50),
+    recent: views
+      .filter((v) => !['waiting', 'accepted', 'ready'].includes(v.state))
+      .reverse()
+      .slice(0, 50),
     apps: await Promise.all([...byId.values()].filter((a) => !a.archivedAt).map(describe)),
     cutOff: byId.size > 0 && (await cutOff(ctx)),
   }
@@ -678,7 +731,12 @@ export async function queue<D>(ctx: Ctx, describe: (app: Account) => Promise<D>)
 // Names an app uses
 
 /** Says which dish an app's item is, and reads the waiting orders that had it again. */
-export async function matchItem(ctx: Ctx, appId: string, externalId: string, menuItemId: string): Promise<void> {
+export async function matchItem(
+  ctx: Ctx,
+  appId: string,
+  externalId: string,
+  menuItemId: string,
+): Promise<void> {
   const app = await account(ctx, appId)
   const menu = await buildMenu(ctx, app)
   const dish = onApp(menu.items).find((i) => i.menuItemId === menuItemId)
@@ -718,6 +776,10 @@ export async function matchItem(ctx: Ctx, appId: string, externalId: string, men
       await change(ctx, row.id, { lines: json(lines), problems: [...new Set([...problems, ...kept])] })
     }
   }
-  await ctx.audit('channels.item_matched', { entity: 'delivery_app', entityId: appId, details: { app: app.name, name: dish.name, externalId } })
+  await ctx.audit('channels.item_matched', {
+    entity: 'delivery_app',
+    entityId: appId,
+    details: { app: app.name, name: dish.name, externalId },
+  })
   await touched(ctx)
 }

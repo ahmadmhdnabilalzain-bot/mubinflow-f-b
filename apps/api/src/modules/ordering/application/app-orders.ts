@@ -95,7 +95,12 @@ export async function placeAppOrder(ctx: Ctx, input: AppOrderInput): Promise<App
   const state = await loadState(ctx, order)
   const check = state.checks.find((c) => c.row.rest)
   if (!check) throw new Error('An app order without a check')
-  return { orderId: order.id, orderNumber: order.number, checkId: check.row.id, totalFils: check.totals.totalFils }
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    checkId: check.row.id,
+    totalFils: check.totals.totalFils,
+  }
 }
 
 export interface OrderProgress {
@@ -113,7 +118,11 @@ export async function orderProgress(ctx: Ctx, orderId: string): Promise<OrderPro
     .where('id', '=', orderId)
     .executeTakeFirst()
   if (!order) return null
-  const tickets = await ctx.tx.selectFrom('ordering.ticket').select('state').where('orderId', '=', orderId).execute()
+  const tickets = await ctx.tx
+    .selectFrom('ordering.ticket')
+    .select('state')
+    .where('orderId', '=', orderId)
+    .execute()
   return {
     status: order.status as OrderProgress['status'],
     started: tickets.some((t) => t.state !== 'new' && t.state !== 'held'),

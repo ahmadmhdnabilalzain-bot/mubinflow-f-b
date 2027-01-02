@@ -3,9 +3,9 @@ import type { AppInput, DeliveryAppAccount, StoreState } from '@mubinflow/contra
 import { APP_KEYS } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
+import { newToken } from '../../../platform/crypto.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { newToken } from '../../../platform/crypto.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { connectionOf, MISSING, signTest, testAllowed } from '../infrastructure/apps.ts'
 import { buildMenu, onApp } from './menu.ts'
@@ -14,7 +14,11 @@ import { queueReply } from './replies.ts'
 import { type Account, account, branchAccounts, cutOff, stableId, toAccount } from './shared.ts'
 
 export async function describe(ctx: Ctx, app: Account): Promise<DeliveryAppAccount> {
-  const store = await ctx.tx.selectFrom('channels.store').select(['state', 'busyMinutes']).where('appId', '=', app.id).executeTakeFirst()
+  const store = await ctx.tx
+    .selectFrom('channels.store')
+    .select(['state', 'busyMinutes'])
+    .where('appId', '=', app.id)
+    .executeTakeFirst()
   const problem = await ctx.tx
     .selectFrom('channels.reply')
     .select('lastError')
@@ -43,7 +47,12 @@ export async function describe(ctx: Ctx, app: Account): Promise<DeliveryAppAccou
 }
 
 export async function listApps(ctx: Ctx) {
-  const rows = await ctx.tx.selectFrom('channels.app').selectAll().where('branchId', '=', ctx.branch).orderBy('name').execute()
+  const rows = await ctx.tx
+    .selectFrom('channels.app')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .orderBy('name')
+    .execute()
   return {
     apps: await Promise.all(rows.map((row) => describe(ctx, toAccount(row)))),
     kinds: APP_KEYS.map((app) => ({ app, missing: MISSING[app] })),
@@ -52,7 +61,12 @@ export async function listApps(ctx: Ctx) {
 }
 
 export async function saveApp(ctx: Ctx, id: string, input: z.output<typeof AppInput>): Promise<void> {
-  const existing = await ctx.tx.selectFrom('channels.app').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()
+  const existing = await ctx.tx
+    .selectFrom('channels.app')
+    .selectAll()
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
   if (existing && existing.branchId !== ctx.branch) throw notFound('Delivery app')
   if (input.mode === 'test' && !testAllowed(ctx.services.config)) {
     throw invalid('app_test_live', 'The pretend app is not for a live system')
@@ -89,7 +103,11 @@ export async function saveApp(ctx: Ctx, id: string, input: z.output<typeof AppIn
       .execute()
   }
   if (existing && input.mode === 'test' && !existing.secretSealed) {
-    await ctx.tx.updateTable('channels.app').set({ secretSealed: await ctx.seal(newToken()) }).where('id', '=', id).execute()
+    await ctx.tx
+      .updateTable('channels.app')
+      .set({ secretSealed: await ctx.seal(newToken()) })
+      .where('id', '=', id)
+      .execute()
   }
   await ctx.audit('channels.app_saved', {
     entity: 'delivery_app',
@@ -102,7 +120,11 @@ export async function saveApp(ctx: Ctx, id: string, input: z.output<typeof AppIn
 export async function newSecret(ctx: Ctx, id: string): Promise<{ secret: string }> {
   await account(ctx, id)
   const secret = newToken()
-  await ctx.tx.updateTable('channels.app').set({ secretSealed: await ctx.seal(secret) }).where('id', '=', id).execute()
+  await ctx.tx
+    .updateTable('channels.app')
+    .set({ secretSealed: await ctx.seal(secret) })
+    .where('id', '=', id)
+    .execute()
   await ctx.audit('channels.secret_changed', { entity: 'delivery_app', entityId: id })
   return { secret }
 }
@@ -114,16 +136,27 @@ export async function setStore(
   busyMinutes: number | null,
 ): Promise<void> {
   const app = await account(ctx, appId)
-  if (!(await runsThisBranch(ctx))) throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
+  if (!(await runsThisBranch(ctx)))
+    throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   await ctx.lock(`channels.store:${appId}`)
   const values = { state, busyMinutes: state === 'busy' ? (busyMinutes ?? 20) : null }
   await ctx.tx
     .insertInto('channels.store')
-    .values({ id: await stableId(ctx, 'store', appId), companyId: ctx.companyId, branchId: app.branchId, appId, ...values })
+    .values({
+      id: await stableId(ctx, 'store', appId),
+      companyId: ctx.companyId,
+      branchId: app.branchId,
+      appId,
+      ...values,
+    })
     .onConflict((c) => c.column('id').doUpdateSet(values))
     .execute()
   await queueReply(ctx, app, 'store', ctx.now.toISOString(), values)
-  await ctx.audit('channels.store_changed', { entity: 'delivery_app', entityId: appId, details: { app: app.name, state } })
+  await ctx.audit('channels.store_changed', {
+    entity: 'delivery_app',
+    entityId: appId,
+    details: { app: app.name, state },
+  })
   await ctx.live('channels')
 }
 
@@ -147,7 +180,11 @@ export async function tellAvailability(ctx: Ctx): Promise<void> {
     if (!connectionOf(ctx.services.config, app.mode as 'test')) continue
     await ctx.lock(`channels.availability:${app.id}`)
     const id = await stableId(ctx, 'seen', app.id)
-    const seen = await ctx.tx.selectFrom('channels.appSeen').select('soldOut').where('id', '=', id).executeTakeFirst()
+    const seen = await ctx.tx
+      .selectFrom('channels.appSeen')
+      .select('soldOut')
+      .where('id', '=', id)
+      .executeTakeFirst()
     const now = await soldOutNow(ctx, app)
     const before = (seen?.soldOut ?? []) as string[]
     if (JSON.stringify(before) === JSON.stringify(now)) continue
@@ -169,21 +206,38 @@ export async function watchLine(ctx: Ctx): Promise<void> {
   for (const app of await branchAccounts(ctx)) {
     if (!connectionOf(ctx.services.config, app.mode as 'test') || app.rules.whenCutOff !== 'refuse') continue
     const id = await stableId(ctx, 'seen', app.id)
-    const seen = await ctx.tx.selectFrom('channels.appSeen').select('cutOffAt').where('id', '=', id).forUpdate().executeTakeFirst()
+    const seen = await ctx.tx
+      .selectFrom('channels.appSeen')
+      .select('cutOffAt')
+      .where('id', '=', id)
+      .forUpdate()
+      .executeTakeFirst()
     const closed = seen?.cutOffAt ?? null
     if (lost === (closed !== null)) continue
     const at = ctx.now.toISOString()
-    const store = await ctx.tx.selectFrom('channels.store').select(['state', 'busyMinutes']).where('appId', '=', app.id).executeTakeFirst()
+    const store = await ctx.tx
+      .selectFrom('channels.store')
+      .select(['state', 'busyMinutes'])
+      .where('appId', '=', app.id)
+      .executeTakeFirst()
     await queueReply(
       ctx,
       app,
       'store',
       at,
-      lost ? { state: 'closed', busyMinutes: null } : { state: store?.state ?? 'open', busyMinutes: store?.busyMinutes ?? null },
+      lost
+        ? { state: 'closed', busyMinutes: null }
+        : { state: store?.state ?? 'open', busyMinutes: store?.busyMinutes ?? null },
     )
     await ctx.tx
       .insertInto('channels.appSeen')
-      .values({ id, companyId: ctx.companyId, branchId: app.branchId, appId: app.id, cutOffAt: lost ? at : null })
+      .values({
+        id,
+        companyId: ctx.companyId,
+        branchId: app.branchId,
+        appId: app.id,
+        cutOffAt: lost ? at : null,
+      })
       .onConflict((c) => c.column('id').doUpdateSet({ cutOffAt: lost ? at : null }))
       .execute()
     if (lost) {
@@ -203,7 +257,8 @@ export async function watchLine(ctx: Ctx): Promise<void> {
 /** The pretend app sends an order, signed as a real call would be. */
 export async function testOrder(ctx: Ctx, appId: string): Promise<void> {
   const app = await account(ctx, appId)
-  if (app.mode !== 'test' || !testAllowed(ctx.services.config)) throw invalid('app_not_test', 'Only the pretend app can do this')
+  if (app.mode !== 'test' || !testAllowed(ctx.services.config))
+    throw invalid('app_not_test', 'Only the pretend app can do this')
   const { items } = await buildMenu(ctx, app)
   const dishes = onApp(items).filter((i) => !i.soldOut && i.item.comboSteps.length === 0)
   const first = dishes[0]
@@ -236,7 +291,11 @@ export async function testOrder(ctx: Ctx, appId: string): Promise<void> {
     totalFils: lines.reduce((s, l) => s + l.unitFils + l.options.reduce((o, x) => o + x.priceFils, 0), 0),
     customerName: 'Test guest',
   })
-  const row = await ctx.tx.selectFrom('channels.app').select('secretSealed').where('id', '=', appId).executeTakeFirstOrThrow()
+  const row = await ctx.tx
+    .selectFrom('channels.app')
+    .select('secretSealed')
+    .where('id', '=', appId)
+    .executeTakeFirstOrThrow()
   const [secret = ''] = await ctx.unseal([row.secretSealed as string])
   const connection = connectionOf(ctx.services.config, 'test')
   const messages = connection?.read(signTest(secret, body, ctx.now), Buffer.from(body), secret, ctx.now) ?? []

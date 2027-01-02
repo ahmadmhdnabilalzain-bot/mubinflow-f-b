@@ -22,7 +22,12 @@ const send = (ctx: Ctx, appId: string) =>
 async function afterSync(ctx: Ctx, { table, ids }: { table: string; ids: string[] }): Promise<void> {
   if (table === 'channels.inbound') {
     // A venue gets what the apps sent.
-    const rows = await ctx.tx.selectFrom('channels.inbound').select(['appId', 'ref', 'branchId']).distinct().where('id', 'in', ids).execute()
+    const rows = await ctx.tx
+      .selectFrom('channels.inbound')
+      .select(['appId', 'ref', 'branchId'])
+      .distinct()
+      .where('id', 'in', ids)
+      .execute()
     for (const row of rows) {
       const here = ctx.inBranch(row.branchId)
       if (!(await runsThisBranch(here))) continue
@@ -31,7 +36,12 @@ async function afterSync(ctx: Ctx, { table, ids }: { table: string; ids: string[
     }
   } else if (table === 'channels.reply') {
     // The cloud gets what a venue wants an app to hear.
-    const rows = await ctx.tx.selectFrom('channels.reply').select(['appId', 'branchId']).distinct().where('id', 'in', ids).execute()
+    const rows = await ctx.tx
+      .selectFrom('channels.reply')
+      .select(['appId', 'branchId'])
+      .distinct()
+      .where('id', 'in', ids)
+      .execute()
     for (const row of rows) await send(ctx.inBranch(row.branchId), row.appId)
   } else if (table === 'catalog.availability' || table === 'catalog.stock_block') {
     if (await runsCompanyWork(ctx)) await tellAvailability(ctx.inBranch(ctx.branch))
@@ -54,12 +64,21 @@ export const listeners = [
 
 /** Once a minute where the replies are sent: retry, notice what ran out without an event, watch the line. */
 export async function everyMinuteCloud(ctx: Ctx): Promise<void> {
-  const apps = await ctx.tx.selectFrom('channels.app').select(['branchId', 'id']).where('archivedAt', 'is', null).execute()
+  const apps = await ctx.tx
+    .selectFrom('channels.app')
+    .select(['branchId', 'id'])
+    .where('archivedAt', 'is', null)
+    .execute()
   for (const branchId of new Set(apps.map((a) => a.branchId))) {
     const here = ctx.inBranch(branchId)
     await watchLine(here)
     await tellAvailability(here)
   }
-  const waiting = await ctx.tx.selectFrom('channels.reply').select(['appId', 'branchId']).distinct().where('sentAt', 'is', null).execute()
+  const waiting = await ctx.tx
+    .selectFrom('channels.reply')
+    .select(['appId', 'branchId'])
+    .distinct()
+    .where('sentAt', 'is', null)
+    .execute()
   for (const row of waiting) await send(ctx.inBranch(row.branchId), row.appId)
 }

@@ -15,7 +15,9 @@ import { connectionOf } from '../infrastructure/apps.ts'
 
 export function channelsWebhooks(app: FastifyInstance, services: Services): void {
   app.removeAllContentTypeParsers()
-  app.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: 256 * 1024 }, (_request, body, done) => done(null, body))
+  app.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: 256 * 1024 }, (_request, body, done) =>
+    done(null, body),
+  )
   app.post(
     '/channels/webhook/:appId',
     { config: { rateLimit: { max: 600, timeWindow: 60_000 } } },
@@ -23,13 +25,22 @@ export function channelsWebhooks(app: FastifyInstance, services: Services): void
       const { appId } = request.params as { appId: string }
       const row = z.uuid().safeParse(appId).success
         ? await withSystem(services.db, (tx) =>
-            tx.selectFrom('channels.app').selectAll().where('id', '=', appId).where('archivedAt', 'is', null).executeTakeFirst(),
+            tx
+              .selectFrom('channels.app')
+              .selectAll()
+              .where('id', '=', appId)
+              .where('archivedAt', 'is', null)
+              .executeTakeFirst(),
           )
         : undefined
       const connection = row && connectionOf(services.config, row.mode as 'test')
       if (!row?.secretSealed || !connection) throw notFound('Delivery app')
       const as = { companyId: row.companyId, branchId: row.branchId, actor: SYSTEM_ACTOR }
-      const secret = await runAs(services, as, async (ctx) => (await ctx.unseal([row.secretSealed as string]))[0] as string)
+      const secret = await runAs(
+        services,
+        as,
+        async (ctx) => (await ctx.unseal([row.secretSealed as string]))[0] as string,
+      )
       let messages: ReturnType<typeof connection.read>
       try {
         const body = Buffer.isBuffer(request.body) ? request.body : Buffer.from('')
