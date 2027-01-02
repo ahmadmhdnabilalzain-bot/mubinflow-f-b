@@ -43,3 +43,11 @@
 - Without a TRN no VAT is claimed: `application/vat.ts` is the one place, and every booking of money going out asks it.
 - Writing an entry and closing a period share a lock, so nothing lands in closed days while they are being closed.
 - The photo of a bill is protected: only people who may record expenses can open it.
+
+## Speed
+
+- Balances come from `ledger.month_total` (what each account moved each month, per branch the amount counts for) plus
+  the lines of the part months at the ends. A trigger fills it when a transaction commits; `balances()` asks for the
+  pending ones first. `select ledger.recount_months()` works it out again.
+- Profit figures are read as one sum per day and kind; costs that cover a month are read one by one, as before.
+- Queries over lines and entries name the company, or PostgreSQL does not use their indexes (`docs/PERFORMANCE.md`).

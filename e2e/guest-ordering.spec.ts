@@ -105,7 +105,8 @@ test('two phones and a waiter at one table', async ({ page, browser }) => {
   await expect(calls).toContainText('Table T1 calls a waiter')
   await expectGoodPage(page)
   await calls.getByRole('button', { name: 'Done' }).click()
-  await expect(calls).toHaveCount(0)
+  // The box itself stays: it also holds the button that pauses orders from the tables.
+  await expect(calls.getByText('calls a waiter')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

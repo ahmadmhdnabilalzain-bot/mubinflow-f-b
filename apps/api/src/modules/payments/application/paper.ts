@@ -1,4 +1,4 @@
-import type { MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
+import type { DayReport, MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
 import { formatAed } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
@@ -71,6 +71,25 @@ function rowsOf(report: MoneyReport): Row[] {
   ]
 }
 
+/** The same warnings as on the screen, above the figures. */
+const warningsOf = (report: DayReport): Row[] => [
+  ...report.openDrawers.map((d): Row => {
+    const day = d.businessDay.split('-').reverse().join('/')
+    return {
+      type: 'heading',
+      ...named('report.still_open', { drawer: d.drawer, name: d.userName, date: day }),
+    }
+  }),
+  ...(report.cashInOtherDaysFils
+    ? [
+        {
+          type: 'heading' as const,
+          ...named('report.other_days', { amount: `AED ${formatAed(report.cashInOtherDaysFils)}` }),
+        },
+      ]
+    : []),
+]
+
 const shiftTitle = (shift: ShiftSummary) => {
   const kind = words(shift.status === 'closed' ? 'shifts.z_report' : 'shift.x_report')
   const number = named('shift.number', { number: shift.number })
@@ -91,7 +110,7 @@ export async function printMoneyReport(
     return printReport(ctx, {
       report: {
         title: { en: `${title.en} · ${of.day}`, ar: `${title.ar} · ${of.day}` },
-        rows: rowsOf(report).slice(0, 300),
+        rows: [...warningsOf(report), ...rowsOf(report)].slice(0, 300),
       },
     })
   }
