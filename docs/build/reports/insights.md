@@ -1,5 +1,56 @@
 # Report: dashboards, reports and alerts (`insights`)
 
+## Second round (alerts that reach people, scheduled reports, holiday comparison)
+
+**Branch:** `claude/insights`. Code ends at the commit before this report. Merged in: `claude/stage-3` (`17978dd`) and `claude/supply-rest` (`b77b285`), the latter because its mail sender had to move to a shared place.
+
+**Not all green: one test fails**, from the meeting of two other branches (first item under "For the lead").
+
+**What a user can now do**
+- Choose, for each kind of alert, how it reaches them: in the app, on the phone or computer even when closed (Web Push), by email, by WhatsApp or text; and set quiet hours that urgent alerts ignore. Under their account, with how to do it on an iPhone.
+- Get the closing summary by email with its figures. The morning low-stock list goes the same ways, with the names by email.
+- Have any report sent each day, week or month to chosen people, as Excel by email with a link that needs signing in. Each receives only what they could open.
+- Compare a period with the same public holiday last year.
+
+**Proof**
+
+```
+pnpm lint        Checked 1219 files. No fixes applied.                (final code)
+pnpm typecheck   no errors
+pnpm db:types    no diff                                              (at 3afc815)
+npx vitest run   Test Files 1 failed | 124 passed (125)
+                 Tests      1 failed | 1083 passed (1084)             (at 3afc815; later commits touch no code it runs)
+pnpm e2e         105 passed (7.0m)                                    (at d5f3e01)
+pnpm audit       1 low, 1 moderate
+bash deploy/test.sh mubinflow:test   All good                         (final code)
+```
+
+CI does not run on this branch.
+
+**Not done**
+- Web Push was never tried against a real push service or an iPhone; the email service and WhatsApp only with the practice senders. No browser test presses "Turn on alerts": headless Chromium has no push service.
+- WhatsApp and text carry the kind of alert and a link, not figures. The WhatsApp text `staff_alert` needs Meta's approval.
+- The 2026 holiday dates come from news reports, disagree in places, and are marked as estimates.
+- No custom report builder.
+
+**Changes outside the module**
+- Platform: `notices/` (module `notices`, migration 0040), `mail/` (sender moved from purchasing, account moved from `purchasing.mail_account` by migration 2402), `Ctx.notify` takes `away` and `fileId` and emits `identity.notification_raised`.
+- Purchasing uses the shared account; its screens and API are unchanged.
+- Inbox: text `staff_alert`; exports `canAlertStaff`, `sendStaffAlert`.
+- Identity: the alert list leaves out kinds a person muted. People: exports `holidaysOf`. `uae-rules`: 2026 holidays.
+- `contracts/shared/notices.ts`: every kind of alert with its short titles. **A new `notify()` kind needs a line there.**
+- Account page, `public/sw.js`, one line in `stock/application/ingredients.ts` (email wording of the low list).
+- Browser test harness: each test owner signs up from their own address (`playwright.config.ts` sets `MF_PROXIES=1`), because the suite passed the 100-per-hour sign-up limit.
+- `.dockerignore`: `apps/bridge/package.json`. **Without it `stage-3` cannot build its image**, so its packaging check would fail.
+
+**For the lead**
+1. `apps/api/test/security/every-endpoint.test.ts`, "keeps secrets as fingerprints or encrypted": `purchasing.order_send.link_key` (supply-rest) is stored plain and the security branch does not list it. Its owner should hash it or list it with a reason. I changed neither.
+2. The partial cancellation fault below was for `claude/ordering-faults`; I have not re-checked it.
+
+---
+
+## First round
+
 ## 1. Branch and commit
 
 `claude/insights`. Code and the merge of `claude/stage-2` (`01e52dd`) are at `8ac26a7`; the commit after it changes only this report.
