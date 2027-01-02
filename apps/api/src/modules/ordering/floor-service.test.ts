@@ -202,7 +202,11 @@ describe('long stays (7.2.12)', () => {
 describe('open price (7.1.6)', () => {
   it('charges what was typed at the till, and refuses a dish without it', async () => {
     await t.as(company, (ctx) =>
-      ctx.tx.updateTable('catalog.item').set({ soldBy: 'open' }).where('id', '=', menu.items.mojito).execute(),
+      ctx.tx
+        .updateTable('catalog.item')
+        .set({ soldBy: 'open' })
+        .where('id', '=', menu.items.mojito)
+        .execute(),
     )
     await t.as(company, (ctx) =>
       ctx.tx
