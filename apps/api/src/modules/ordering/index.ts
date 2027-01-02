@@ -27,7 +27,7 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
-export { lateTickets, openOrders } from './application/export.ts'
+export { coversByDay, lateTickets, openOrders } from './application/export.ts'
 export {
   type LastOrder,
   lastOrder,
@@ -36,6 +36,7 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { receiptToken } from './application/guest/receipt.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { carryIdCheck } from './application/id-check.ts'
 export {

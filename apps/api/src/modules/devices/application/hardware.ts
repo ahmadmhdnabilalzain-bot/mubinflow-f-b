@@ -86,13 +86,10 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
     ((input.connection === 'usb' || input.connection === 'serial') && !PORT.test(input.address)) ||
     (input.connection === 'system' && !PRINTER_NAME.test(input.address))
   if (unfit) throw invalid('device_address', 'Choose a port or a printer of the venue computer')
-  // A practice terminal approves payments that nobody made.
+  // A practice terminal approves payments that nobody made, and a practice printer's pages exist only on screen.
   const practice = input.connection === 'test' || (input.kind === 'terminal' && input.provider === 'test')
-  if (practice && input.kind !== 'printer' && ctx.services.config.env === 'production') {
+  if (practice && ctx.services.config.env === 'production') {
     throw invalid('test_device', 'Practice devices only work on a practice server')
-  }
-  if (input.connection === 'test' && input.kind === 'printer') {
-    throw invalid('printer_address', 'A printer needs a real connection')
   }
   if (input.kind === 'terminal' && !input.provider)
     throw invalid('provider_needed', 'Choose the card terminal')

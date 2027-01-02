@@ -646,5 +646,13 @@
   "memo.depreciation_back": "{name}: عكس إهلاك",
   "memo.asset_credited": "{name}: إشعار دائن من المورد",
   "assets.status_returned": "أُعيدت للمورد",
-  "memo.bad_debt": "شطب فاتورة غير مدفوعة"
+  "memo.bad_debt": "شطب فاتورة غير مدفوعة",
+  "pay.by_age": "الفواتير المفتوحة حسب مدة التأخير",
+  "pay.age_of": "العمر",
+  "pay.age.not_due": "لم يحن موعدها",
+  "pay.age.up_to_30": "متأخرة من 1 إلى 30 يومًا",
+  "pay.age.up_to_60": "متأخرة من 31 إلى 60 يومًا",
+  "pay.age.up_to_90": "متأخرة من 61 إلى 90 يومًا",
+  "pay.age.over_90": "متأخرة أكثر من 90 يومًا",
+  "notice.bills_due": "فواتير موردين للسداد: {count} (المتأخرة: {overdue})، {amount} درهم"
 }

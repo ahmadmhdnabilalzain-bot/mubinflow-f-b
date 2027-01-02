@@ -103,3 +103,17 @@ export async function bookedParties(ctx: Ctx, from: string, to: string) {
     .where('status', 'in', ['booked', 'arrived', 'seated'])
     .execute()
 }
+
+/** Guests booked in this branch by business day, past days included. Cancellations and no-shows are left out. */
+export async function guestsByDay(ctx: Ctx, from: string, to: string): Promise<Map<string, number>> {
+  const rows = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select((eb) => ['businessDay', eb.fn.sum<string>('partySize').as('guests')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', from)
+    .where('businessDay', '<=', to)
+    .where('status', 'in', ['booked', 'arrived', 'seated', 'left'])
+    .groupBy('businessDay')
+    .execute()
+  return new Map(rows.map((r) => [r.businessDay, Number(r.guests)]))
+}

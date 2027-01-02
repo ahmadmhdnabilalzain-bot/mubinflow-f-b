@@ -409,7 +409,6 @@
   "vip.charge_ask": "Add {amount} to the bill?",
   "vip.charge_note": "It goes down if the table orders more, until the bill is paid.",
   "vip.charge_add": "Add to the bill",
-  "errors.practice_no_nightlife": "Not in practise mode. End practising first.",
   "report.unpaid_cover": "Cover not paid",
   "report.unpaid_people": "{count} people inside",
   "unpaid.title": "Cover not paid: {amount}",

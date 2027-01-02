@@ -6,6 +6,7 @@ import { listTables } from '../../floor/index.ts'
 import { openOrder, orderView } from '../../ordering/index.ts'
 import { openDeposits, takeDeposit } from '../../payments/index.ts'
 import { minimumSpend, remainingSpend, shortfallPrice } from '../domain/rules.ts'
+import { knownPromoter } from './door.ts'
 import { viewEvents } from './events.ts'
 import { creditOnOrder, topUpLines } from './follow.ts'
 import { guestPhone } from './privacy.ts'
@@ -137,6 +138,7 @@ export async function saveTablePrices(
 export async function bookTable(ctx: Ctx, input: z.output<typeof VipBookingInput>): Promise<string> {
   const event = await eventRow(ctx, input.eventId)
   if (event.status === 'cancelled') throw conflict('event_cancelled', 'This night was called off')
+  await knownPromoter(ctx, input.promoterId)
   await ctx.lock(`nightlife.table:${input.eventId}:${input.tableId}`)
   const price = await ctx.tx
     .selectFrom('nightlife.tablePrice')

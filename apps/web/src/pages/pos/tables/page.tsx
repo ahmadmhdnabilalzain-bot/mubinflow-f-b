@@ -8,6 +8,7 @@ import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { usePractising } from '@/features/ordering/practice-banner.tsx'
+import { UnsentNote } from '@/features/ordering/unsent.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -218,6 +219,7 @@ function Tile({
             </span>
           )}
           {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
+          <UnsentNote unsent={order.unsent} className="flex items-center gap-1 text-sm font-semibold" />
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />

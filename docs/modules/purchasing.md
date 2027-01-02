@@ -36,3 +36,11 @@
 - The real email sender and the WhatsApp template were never tried against a real service. Delivery reports of email services are not read.
 - Reading bills was never tried against the real Claude API: it is tested with a stand-in that answers in its shape.
 - Two servers can add a supplier with the same name while apart. Both are kept.
+
+**Reading without a service.** With no reading service set up, a PDF is read on our own server from its text layer (`infrastructure/pdf-text.ts`, `domain/bill-text.ts`; no new package), and a photo or scan opens with an empty form beside it. The parser only copies what is printed and checks lines by quantity × price; what it cannot tell stays empty. It handles compressed and packed files, fonts with their own character tables and Arabic; not locked files or unusual compression. A reading service (`BillReader`) is the same interface and takes over once a company enters its own key.
+
+**Comparing suppliers** (`/purchasing/prices`): each supplier's newest price list entry per ingredient, per kilogram, litre or piece; of a supplier's packs the cheapest counts.
+
+**Tonight's order** (`/purchasing/tonight`, rule in `domain/tonight.ts`). Goods must last from tomorrow to the day before the delivery after this one, by the supplier's notice and delivery days. Each day is the average of the same weekday in the last four weeks with history (sales, preparation, waste, staff meals), raised in proportion when more guests are booked than usual for that weekday (per guest served at tables). The reorder level is kept as a floor. A supplier's minimum is reached by adding packs of what runs out soonest, never past its shelf life; otherwise the gap is shown. Not used: public holidays, Ramadan, weather, catering events.
+
+**Purchase requests** (`/purchasing/requests`, `purchasing.request`: kitchen, store keeper, manager). A list of things and quantities, no prices. A buyer turns it into one order per cheapest supplier in whole packs, or says no with a reason. The orders carry the request's note; approval limits apply as usual.

@@ -1,5 +1,5 @@
 import { type CostingMethodInput, CostingSettings } from '@mubinflow/contracts'
-import { costFromBills, type UnitCostMicro, unitCostFrom } from '@mubinflow/core'
+import { costFromBills, localDate, type UnitCostMicro, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { type Book, type IngredientFacts, type Recipe, unitCosts } from '../domain/recipes.ts'
@@ -10,9 +10,21 @@ export const DEFAULT_SETTINGS: CostingSettings = {
   method: { kind: 'average_of_last', bills: 3, weighting: 'weighted' },
   targetCostBp: 3_000,
   alertRiseBp: 500,
+  billRiseBp: 1_000,
 }
 
 export const costingSettings = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, CostingSettings, DEFAULT_SETTINGS)
+
+/** Not called off: neither this row nor a later one for the same day says so. */
+export const standing = sql<boolean>`(not stock.recipe_version.withdrawn and not exists (
+  select 1 from stock.recipe_version w
+  where w.kind = stock.recipe_version.kind and w.target_id = stock.recipe_version.target_id and w.withdrawn
+    and w.effective_from = stock.recipe_version.effective_from and w.version > stock.recipe_version.version))`
+
+/** A recipe version that has started to apply. The latest to start is the recipe; one set for later waits. */
+export const inForce = (ctx: Ctx) =>
+  sql<boolean>`(stock.recipe_version.effective_from is null
+    or stock.recipe_version.effective_from <= ${localDate(ctx.now)}) and ${standing}`
 
 export interface LoadedBook extends Book {
   ingredients: Map<
@@ -38,8 +50,10 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
     .selectFrom('stock.recipeVersion')
     .distinctOn(['kind', 'targetId'])
     .select(['kind', 'targetId', 'version', 'outputQty', 'scaleBp', 'method', 'lines'])
+    .where(inForce(ctx))
     .orderBy('kind')
     .orderBy('targetId')
+    .orderBy('effectiveFrom', (order) => order.desc().nullsLast())
     .orderBy('version', 'desc')
     .orderBy('id', 'desc')
     .execute()
