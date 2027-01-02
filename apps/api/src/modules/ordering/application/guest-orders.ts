@@ -43,6 +43,8 @@ export interface GuestOrderInput {
   forThisVisit?: readonly Allergen[] | undefined
   /** The kitchen gets it only once it is paid, which has to happen by this moment. */
   payBy?: string | undefined
+  /** Prices set by the venue for this order only, by menu item: leftovers. */
+  fixedPrices?: ReadonlyMap<string, number> | undefined
   /** Ordered ahead: alcohol and shisha are paid now and made only once staff have seen the ID at the table. */
   idAtTable?: boolean | undefined
 }
@@ -139,6 +141,14 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     ...(input.allergic ? { alsoAllergic: input.allergic } : {}),
     ...(input.avoids ? { alsoAvoids: input.avoids } : {}),
   })
+  if (input.fixedPrices) {
+    priced.lines = priced.lines.map((l) => {
+      const price = input.fixedPrices?.get(l.menuItemId as string)
+      return price === undefined
+        ? l
+        : { ...l, unitPriceFils: price, grossFils: (price * (l.qty as number)) / 1000, priceSet: true }
+    })
+  }
   const by = input.signedAs ?? priced.guest?.name ?? input.customerName ?? 'Guest'
   const note = input.note?.trim().slice(0, 300)
   // Before they are written on the order: one that is there already is not this guest's to take away.

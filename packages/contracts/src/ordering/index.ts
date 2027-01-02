@@ -1309,3 +1309,4 @@ export const orderingApi = {
     response: OrderHistoryDetail,
   }),
 }
+export * from './surplus.ts'

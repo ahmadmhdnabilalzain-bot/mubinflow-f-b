@@ -4160,6 +4160,35 @@ export interface OrderingStation {
   rowNode: string | null
 }
 
+export interface OrderingSurplus {
+  id: string
+  companyId: string
+  branchId: string
+  menuItemId: string
+  priceFils: number
+  portions: number
+  collectUntil: string
+  useBy: string
+  createdAt: Generated<string>
+  closedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingSurplusOrder {
+  id: string
+  companyId: string
+  branchId: string
+  surplusId: string
+  orderId: string
+  qty: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingTicket {
   id: string
   companyId: string
@@ -7820,6 +7849,8 @@ export interface DB {
   'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
+  'ordering.surplus': OrderingSurplus
+  'ordering.surplusOrder': OrderingSurplusOrder
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'ordering.training': OrderingTraining
