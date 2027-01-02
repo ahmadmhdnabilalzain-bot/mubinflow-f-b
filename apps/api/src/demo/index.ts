@@ -19,12 +19,12 @@ import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { addPrinters } from './printers.ts'
 import { withoutWaiting } from './quick.ts'
-import { loseSomeSales, writeUpTheWeek } from './reports.ts'
+import { loseSomeSales, noteDecisions, writeUpTheWeek } from './reports.ts'
 import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { buyingToday } from './supply.ts'
-import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor } from './team.ts'
+import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor, teamLife } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
@@ -86,6 +86,7 @@ export async function seedDemo(
       say,
     )
     await announce(venue, team, door.read)
+    await teamLife(venue, team, today, (person) => door.signedIn(person))
     await takeFromLibrary(venue)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
@@ -94,6 +95,7 @@ export async function seedDemo(
     await venue.settle()
     await writeUpTheWeek(venue, today)
     await loseSomeSales(venue, today, dishes)
+    await noteDecisions(venue, today, dishes)
     // Before the clock goes back to now: what it set off is due a minute later.
     await venue.settle()
     // Only from here on, so that the weeks behind do not fill the print queue.

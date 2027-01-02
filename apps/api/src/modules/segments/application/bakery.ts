@@ -3,17 +3,19 @@ import {
   type CakeOrder,
   type CakeOrderInput,
   Markdown,
+  type PreOrder,
   type ProductionRow,
   ScaleKind,
 } from '@mubinflow/contracts'
+import { formatAed, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
-import { archivePriceRule, itemIndex, savePriceRule } from '../../catalog/index.ts'
-import { placeStaffOrder } from '../../ordering/index.ts'
+import { archivePriceRule, resolveLines, savePriceRule } from '../../catalog/index.ts'
+import { placeStaffOrder, preOrders } from '../../ordering/index.ts'
 import { takeDeposit } from '../../payments/index.ts'
 import { lineAmount, productionList } from '../domain/bakery.ts'
 import { scaleFor } from '../infrastructure/scale.ts'
@@ -38,6 +40,12 @@ const COLUMNS = [
 const select = (ctx: Ctx) =>
   ctx.tx.selectFrom('segments.cakeOrder').select(COLUMNS).where('branchId', '=', ctx.branch)
 
+const estimateOf = (prices: ReadonlyMap<string, number>, lines: readonly CakeLine[]): number =>
+  lines.reduce((sum, l) => {
+    const extras = (l.options ?? []).reduce((s, o) => s + o.priceFils * o.qty, 0)
+    return sum + lineAmount((prices.get(l.menuItemId) ?? 0) + extras, l.qty, l.byWeight)
+  }, 0)
+
 async function views(
   ctx: Ctx,
   rows: Awaited<ReturnType<ReturnType<typeof select>['execute']>>,
@@ -49,10 +57,7 @@ async function views(
       ...r,
       status: r.status as CakeOrder['status'],
       lines,
-      estimateFils: lines.reduce(
-        (s, l) => s + lineAmount(prices.get(l.menuItemId) ?? 0, l.qty, l.byWeight),
-        0,
-      ),
+      estimateFils: estimateOf(prices, lines),
     }
   })
 }
@@ -74,22 +79,26 @@ async function one(ctx: Ctx, id: string): Promise<CakeOrder> {
   return view
 }
 
+/** What was asked for, with the menu's own questions answered: an order it cannot ring up is not taken. */
 async function menuLines(
   ctx: Ctx,
-  wanted: readonly { menuItemId: string; qty: number }[],
+  wanted: readonly { menuItemId: string; qty: number; options: { optionId: string; qty: number }[] }[],
 ): Promise<CakeLine[]> {
-  const index = new Map((await itemIndex(ctx)).map((i) => [i.id, i]))
-  return wanted.map((w) => {
-    const item = index.get(w.menuItemId)
-    if (item?.status !== 'active') throw notFound('Menu item')
-    return {
-      menuItemId: item.id,
-      name: item.name,
-      nameAr: item.nameAr,
-      qty: w.qty,
-      byWeight: item.soldBy === 'weight',
-    }
-  })
+  const resolved = await resolveLines(ctx, { channel: 'counter', lines: [...wanted] })
+  return resolved.map((line, i) => ({
+    menuItemId: line.item.id,
+    name: line.item.name,
+    nameAr: line.item.nameAr,
+    qty: wanted[i]?.qty ?? 0,
+    byWeight: line.item.soldBy === 'weight',
+    options: line.options.map((o) => ({
+      optionId: o.optionId,
+      name: o.name,
+      nameAr: o.nameAr,
+      qty: o.qty,
+      priceFils: o.priceFils,
+    })),
+  }))
 }
 
 export async function takeCakeOrder(ctx: Ctx, id: string, input: z.output<typeof CakeOrderInput>) {
@@ -97,20 +106,27 @@ export async function takeCakeOrder(ctx: Ctx, id: string, input: z.output<typeof
   await ctx.lock(`segments.cake:${id}`)
   const before = await ctx.tx
     .selectFrom('segments.cakeOrder')
-    .select(['status', 'branchId', 'depositPaymentId'])
+    .select(['status', 'branchId', 'depositPaymentId', 'orderId'])
     .where('id', '=', id)
     .forUpdate()
     .executeTakeFirst()
   if (before && before.branchId !== ctx.branch) throw notFound('Order')
-  if (before && before.status !== 'ordered')
+  // One that is made can still have its choices put right, until its bill is open.
+  if (before && (before.orderId || !['ordered', 'ready'].includes(before.status)))
     throw conflict('order_made', 'This order is already made or closed')
   if (!before && input.dueDay < (await tradingDay(ctx))) throw invalid('day_past', 'This day is over')
+  const lines = await menuLines(ctx, input.lines)
+  if (input.deposit && input.deposit.paymentId !== before?.depositPaymentId) {
+    if (input.deposit.amountFils > estimateOf(await counterPrices(ctx), lines)) {
+      throw invalid('deposit_over_price', 'The deposit is more than the order costs')
+    }
+  }
   const values = {
     dueDay: input.dueDay,
     dueTime: input.dueTime || null,
     name: input.name,
     phone: input.phone || null,
-    lines: json(await menuLines(ctx, input.lines)),
+    lines: json(lines),
     designNote: input.designNote || null,
     photoFileId: input.photoFileId ?? null,
   }
@@ -187,6 +203,16 @@ export async function setCakeStatus(ctx: Ctx, id: string, input: { status: 'read
   }
   await ctx.tx.updateTable('segments.cakeOrder').set({ status: input.status }).where('id', '=', id).execute()
   await ctx.audit(`segments.cake_${input.status}`, { entity: 'cake_order', entityId: id })
+  if (input.status === 'cancelled' && row.depositFils > 0) {
+    await ctx.notify({
+      kind: 'segments.deposit_owed',
+      severity: 'warning',
+      params: { number: row.number, name: row.name, amount: formatAed(row.depositFils) },
+      link: '/pos/deposits',
+      permission: 'payments.refund',
+      dedupeKey: `segments.deposit_owed:${id}`,
+    })
+  }
   await ctx.live('segments', { id })
   return { ok: true as const }
 }
@@ -204,7 +230,13 @@ export async function collect(ctx: Ctx, id: string): Promise<{ checkId: string }
     channel: 'counter',
     customerName: row.name,
     phone: row.phone,
-    lines: lines.map((l) => ({ menuItemId: l.menuItemId, qty: l.qty })),
+    lines: lines.map((l) => ({
+      menuItemId: l.menuItemId,
+      qty: l.qty,
+      options: (l.options ?? []).map((o) => ({ optionId: o.optionId, qty: o.qty })),
+    })),
+    // It was made from the list: paying for it asks nothing of the kitchen.
+    made: true,
   })
   const checkId = order.checks[0]?.id
   if (!checkId) throw new Error('The order has no check')
@@ -217,6 +249,22 @@ export async function collect(ctx: Ctx, id: string): Promise<{ checkId: string }
   return { checkId }
 }
 
+/** Which of the bakery's own orders a bill belongs to, so that the bill offers its deposit. */
+export async function cakesOfOrder(ctx: Ctx, orderId: string): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('segments.cakeOrder')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', orderId)
+    .execute()
+  return rows.map((r) => r.id)
+}
+
+export async function onlineOrders(ctx: Ctx): Promise<PreOrder[]> {
+  await requireVenue(ctx, BAKERY)
+  return preOrders(ctx, await tradingDay(ctx))
+}
+
 export async function production(ctx: Ctx, day: string): Promise<ProductionRow[]> {
   await requireVenue(ctx, BAKERY)
   const rows = await select(ctx)
@@ -224,13 +272,15 @@ export async function production(ctx: Ctx, day: string): Promise<ProductionRow[]
     .where('status', '=', 'ordered')
     .orderBy(sql`number`)
     .execute()
-  return productionList(
-    rows.map((r) => ({
+  const online = (await preOrders(ctx, day)).filter((o) => localDate(new Date(o.dueAt)) === day)
+  return productionList([
+    ...rows.map((r) => ({
       orderNumber: r.number,
       note: r.designNote,
       lines: r.lines as unknown as CakeLine[],
     })),
-  )
+    ...online.map((o) => ({ orderNumber: o.number, note: o.note, online: true, lines: o.lines })),
+  ])
 }
 
 export async function weighAndSell(ctx: Ctx, input: { lines: { menuItemId: string; qty: number }[] }) {

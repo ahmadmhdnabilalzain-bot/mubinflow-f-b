@@ -10,5 +10,6 @@ export const WITHOUT_THE_PERSON = {
   venueNote: null,
   notes: null,
   allergies: [] as string[],
+  needs: [] as string[],
   marketingConsent: false,
 }

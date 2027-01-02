@@ -1,4 +1,5 @@
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
+import { workOutComparison } from './application/comparison.ts'
 import * as h from './application/handlers.ts'
 import { noteAvailability } from './application/outages.ts'
 import { tellOfMissingDays } from './application/reach.ts'
@@ -57,6 +58,8 @@ export const insightsModule: AppModule = {
       each: 'company',
       run: sendScheduledReports,
     },
+    // Figures of all companies are compared in the cloud, where all of them are.
+    { name: 'insights.comparison', every: { day: '04:30' }, each: 'company', run: workOutComparison },
     { name: 'insights.summary', every: { hour: true }, each: 'branch', run: summariseAtClosing },
     // Only the cloud sees that a venue has gone quiet.
     { name: 'insights.missing_days', every: { hour: true }, each: 'company', run: tellOfMissingDays },

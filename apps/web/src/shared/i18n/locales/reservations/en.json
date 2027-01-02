@@ -46,6 +46,17 @@
   "occasion.business": "Business",
   "occasion.other": "Other celebration",
   "high_chairs": "High chairs",
+  "needs.title": "Anything you need?",
+  "needs.step_free": "Step-free, room for a wheelchair",
+  "needs.quiet": "A quiet corner",
+  "needs.prayer_room": "Prayer room",
+  "guest.needs_hint": "Tell us once: we keep it with your booking and fill it in next time.",
+  "guest.prayer_room": "Prayer room: {where}",
+  "guest.noted": "We have noted: {list}",
+  "rules.prayer_room": "Where is the prayer room?",
+  "rules.prayer_room_hint": "For example: first floor, beside the lifts. Leave empty if there is none.",
+  "rules.part.prayerRoom": "the prayer room",
+  "notice.needs_table": "{name} needs a step-free table at {at} and none is free. Please move a party.",
   "seating": "Where to sit",
   "seating.any": "No preference",
   "seating.indoor": "Inside",
@@ -595,5 +606,6 @@
   "notice.request": "{name} asks for a table. Confirm or decline it.",
   "ahead.add": "Add {name}",
   "ahead.note": "Note for {name}",
-  "ahead.at_the_table": "Ask at the table"
+  "ahead.at_the_table": "Ask at the table",
+  "allergy_keep": "Ask the guest: may we keep this for next visits? They said yes."
 }

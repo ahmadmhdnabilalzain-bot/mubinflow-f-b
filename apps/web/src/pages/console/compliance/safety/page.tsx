@@ -14,9 +14,12 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { CameraTab, ContractorTab, IllnessTab, RatingCard } from '@/features/compliance/books-tabs'
 import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialog'
 import { dubaiToday, FileLinks, FilePicker, useDegrees, useText } from '@/features/compliance/common'
 import { TemperatureChart } from '@/features/compliance/fridge-chart'
+import { HaccpTab } from '@/features/compliance/haccp-tab'
+import { SortingTab } from '@/features/compliance/sorting-tab'
 import { useAction, useApi } from '@/shared/api'
 import { fileUrl } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
@@ -30,6 +33,7 @@ import {
   Dialog,
   EmptyState,
   ExportButton,
+  MoneyField,
   PageHeader,
   PrintButton,
   QueryView,
@@ -50,6 +54,12 @@ export default function SafetyRecordsPage() {
   const chemicals = can('compliance.record')
     ? [{ key: 'chemicals', label: t('chemicals.tab'), content: <ChemicalsTab /> }]
     : []
+  const emirate = useSession().branch.emirate
+  const health = can('compliance.manage')
+    ? [{ key: 'illness', label: t('illness.tab'), content: <IllnessTab /> }]
+    : []
+  // Dubai’s camera programme and Abu Dhabi’s rating are asked of nobody else.
+  const cameras = emirate === 'DXB' ? [{ key: 'camera', label: t('camera.tab'), content: <CameraTab /> }] : []
   return (
     <>
       <PageHeader
@@ -73,7 +83,21 @@ export default function SafetyRecordsPage() {
           { key: 'records', label: t('records.tab'), content: <RecordsTab /> },
           { key: 'equipment', label: t('equipment.tab'), content: <EquipmentTab /> },
           { key: 'plans', label: t('plans.tab'), content: <PlansTab /> },
+          { key: 'haccp', label: t('haccp.tab'), content: <HaccpTab /> },
+          {
+            key: 'contractors',
+            label: t('contractors.tab'),
+            content: (
+              <div className="grid gap-4">
+                {emirate === 'AUH' && <RatingCard />}
+                <ContractorTab />
+              </div>
+            ),
+          },
           { key: 'oil', label: t('oil.tab'), content: <OilTab /> },
+          ...health,
+          ...cameras,
+          { key: 'sorting', label: t('sorting.tab'), content: <SortingTab /> },
           ...chemicals,
         ]}
       />
@@ -137,6 +161,10 @@ function RecordsTab() {
             { header: t('records.person'), value: (e) => e.userName },
             { header: t('records.device'), value: (e) => e.deviceName ?? '' },
             { header: t('records.correction'), value: (e) => e.correctionReason ?? '' },
+            {
+              header: t('records.place'),
+              value: (e) => (e.position ? `${e.position.lat.toFixed(5)}, ${e.position.lng.toFixed(5)}` : ''),
+            },
           ]}
         />
         <PrintButton />
@@ -305,6 +333,11 @@ function EquipmentTab() {
               onOpen={(e) => setOpenId(e.id)}
               columns={[
                 { key: 'name', header: t('equipment.name'), cell: (e) => e.name },
+                {
+                  key: 'advice',
+                  header: t('equipment.advice'),
+                  cell: (e) => <AdviceBadge advice={e.advice} />,
+                },
                 { key: 'kind', header: t('equipment.kind'), cell: (e) => t(`equipment.kinds.${e.kind}`) },
                 {
                   key: 'last',
@@ -339,6 +372,43 @@ function EquipmentTab() {
   )
 }
 
+/** Red is for losses: money going into a machine that should be replaced. */
+function AdviceBadge({ advice }: { advice: Equipment['advice'] }) {
+  const t = useT('compliance')
+  const tone = { keep: 'good', watch: 'warn', replace: 'danger' } as const
+  return <Badge tone={tone[advice]}>{t(`equipment.advise.${advice}`)}</Badge>
+}
+
+/** Keep, watch or replace, and the figures it rests on. */
+function RepairOrReplace({ equipment }: { equipment: Equipment }) {
+  const t = useT('compliance')
+  const format = useFormat()
+  return (
+    <section aria-label={t('equipment.advice')} className="grid gap-1 rounded-card border border-line p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('equipment.advice')}</h3>
+        <AdviceBadge advice={equipment.advice} />
+      </div>
+      <p>
+        {t('equipment.year_figures', {
+          repairs: equipment.repairs,
+          cost: format.money(equipment.repairCostFils),
+          days: equipment.daysOut,
+        })}
+      </p>
+      {equipment.reasons.map((r) => (
+        <p key={r} className="text-sm">
+          {t(`equipment.reason.${r}`)}
+        </p>
+      ))}
+      {(!equipment.boughtOn || !equipment.newPriceFils || !equipment.lifeYears) && (
+        <p className="text-sm text-ink-soft">{t('equipment.add_facts')}</p>
+      )}
+      <p className="text-sm text-ink-soft">{t('equipment.rule')}</p>
+    </section>
+  )
+}
+
 function EquipmentDialog({ equipment, onClose }: { equipment: Equipment | null; onClose: () => void }) {
   const t = useT('compliance')
   const errorText = useErrorText('compliance')
@@ -350,6 +420,9 @@ function EquipmentDialog({ equipment, onClose }: { equipment: Equipment | null; 
     serial: equipment?.serial ?? '',
     serviceEveryMonths: equipment?.serviceEveryMonths ?? null,
     active: equipment?.active ?? true,
+    boughtOn: equipment?.boughtOn ?? null,
+    newPriceFils: equipment?.newPriceFils ?? null,
+    lifeYears: equipment?.lifeYears ?? null,
   })
   const save = useAction(complianceApi.saveEquipment, {
     refreshes: [complianceApi.equipment, complianceApi.today, complianceApi.plans],
@@ -391,6 +464,24 @@ function EquipmentDialog({ equipment, onClose }: { equipment: Equipment | null; 
           label={t('equipment.service_every')}
           {...form.register('serviceEveryMonths', { setValueAs: (v) => (v ? Number(v) : null) })}
         />
+        <TextField
+          type="date"
+          label={t('equipment.bought_on')}
+          max={dubaiToday()}
+          {...form.register('boughtOn', { setValueAs: (v) => v || null })}
+        />
+        <MoneyField
+          label={t('equipment.new_price')}
+          value={form.watch('newPriceFils') ?? null}
+          onChange={(v) => form.setValue('newPriceFils', v)}
+        />
+        <TextField
+          type="number"
+          min={1}
+          max={50}
+          label={t('equipment.life_years')}
+          {...form.register('lifeYears', { setValueAs: (v) => (v ? Number(v) : null) })}
+        />
         {equipment && (
           <Toggle
             label={t('equipment.in_use')}
@@ -428,11 +519,15 @@ function EquipmentPanel({
   const [onDate, setOnDate] = useState(() => dubaiToday())
   const [note, setNote] = useState('')
   const [fileIds, setFileIds] = useState<string[]>([])
+  const [costFils, setCost] = useState<number | null>(null)
+  const [daysOut, setDaysOut] = useState('')
   const add = useAction(complianceApi.addEquipmentEvent, {
     refreshes: [complianceApi.equipmentDetail, complianceApi.equipment],
     onDone: () => {
       setNote('')
       setFileIds([])
+      setCost(null)
+      setDaysOut('')
     },
   })
   return (
@@ -450,6 +545,7 @@ function EquipmentPanel({
                 </Button>
               )}
             </div>
+            <RepairOrReplace equipment={data} />
             {data.readings.length > 0 ? (
               <TemperatureChart
                 readings={data.readings}
@@ -467,6 +563,16 @@ function EquipmentPanel({
                     {t(`equipment.event.${e.kind}`)} · {format.date(e.onDate)}
                   </p>
                   <p className="text-sm">{[e.note, e.recordedByName].filter(Boolean).join(' · ')}</p>
+                  {(e.costFils !== null || e.daysOut !== null) && (
+                    <p className="text-sm">
+                      {[
+                        e.costFils === null ? null : format.money(e.costFils),
+                        e.daysOut === null ? null : t('equipment.days_out_count', { days: e.daysOut }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                   <FileLinks ids={e.fileIds} />
                 </div>
               ))}
@@ -476,7 +582,17 @@ function EquipmentPanel({
                 className="grid gap-3 rounded-card border border-line p-4"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  add.mutate({ params: { id }, body: { kind, onDate, note, fileIds } })
+                  add.mutate({
+                    params: { id },
+                    body: {
+                      kind,
+                      onDate,
+                      note,
+                      fileIds,
+                      costFils: kind === 'note' ? null : costFils,
+                      daysOut: kind === 'note' || !daysOut ? null : Number(daysOut),
+                    },
+                  })
                 }}
               >
                 <SelectField
@@ -492,6 +608,18 @@ function EquipmentPanel({
                   max={dubaiToday()}
                   onChange={(e) => setOnDate(e.target.value)}
                 />
+                {kind !== 'note' && (
+                  <>
+                    <MoneyField label={t('equipment.cost')} value={costFils} onChange={setCost} />
+                    <TextField
+                      label={t('equipment.days_out')}
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={daysOut}
+                      onChange={(e) => setDaysOut(e.target.value.replace(/\D/g, ''))}
+                    />
+                  </>
+                )}
                 <TextArea label={t('check.note')} value={note} onChange={(e) => setNote(e.target.value)} />
                 <FilePicker label={t('files.add')} value={fileIds} onChange={setFileIds} />
                 {add.error && (
@@ -562,6 +690,34 @@ function ThawRule() {
   )
 }
 
+function PositionRule() {
+  const t = useT('compliance')
+  const errorText = useErrorText('compliance')
+  const { can } = useSession()
+  const rule = useApi(complianceApi.positionRule)
+  const save = useAction(complianceApi.savePositionRule, {
+    refreshes: [complianceApi.positionRule, complianceApi.today],
+  })
+  if (!rule.data || !can('compliance.manage')) return null
+  return (
+    <Card title={t('position.title')}>
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('position.hint')}</p>
+        <Toggle
+          label={t('position.record')}
+          checked={rule.data.record}
+          onChange={(record) => save.mutate({ body: { record } })}
+        />
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function PlansTab() {
   const t = useT('compliance')
   const text = useText()
@@ -587,6 +743,7 @@ function PlansTab() {
   return (
     <div className="grid gap-6">
       <ThawRule />
+      <PositionRule />
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('plans.schedule')}</h2>

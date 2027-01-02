@@ -1,6 +1,6 @@
 import {
   APP_KEYS,
-  type AppInput,
+  AppInput,
   type ConnectorInfo,
   channelsApi,
   type DeliveryAppAccount,
@@ -170,6 +170,9 @@ function AppDialog({
   const [markup, setMarkup] = useState(percent(from.pricing.markupBp))
   const [round, setRound] = useState(String(from.pricing.roundToFils))
   const [archived, setArchived] = useState(app?.archived ?? false)
+  /** The fields that stop it being saved, by their place in what is sent. */
+  const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set())
+  const flag = (path: string) => (wrong.has(path) ? t('setup.check_field') : undefined)
   const save = useAction(channelsApi.saveApp, {
     refreshes: [channelsApi.apps, channelsApi.queue],
     onDone: () => {
@@ -189,26 +192,23 @@ function AppDialog({
     />
   )
   const submit = () => {
-    if (!vatSeller) return
-    save.mutate(
-      {
-        params: { id },
-        body: {
-          app: kind,
-          name,
-          mode,
-          ...(mode === 'connected' ? { connector, fields } : {}),
-          storeRef,
-          vatSeller,
-          appCompany: vatSeller === 'app' ? company : null,
-          rules,
-          terms: { commissionBp: basisPoints(commission), commissionOn, feePerOrderFils: fee ?? 0 },
-          pricing: { markupBp: basisPoints(markup), roundToFils: Number(round) || 1 },
-          archived,
-        },
-      },
-      { onError: (e) => toast('error', errorText(e)) },
-    )
+    const body = {
+      app: kind,
+      name,
+      mode,
+      ...(mode === 'connected' ? { connector, fields } : {}),
+      storeRef,
+      vatSeller: vatSeller || undefined,
+      appCompany: vatSeller === 'app' ? company : null,
+      rules,
+      terms: { commissionBp: basisPoints(commission), commissionOn, feePerOrderFils: fee ?? 0 },
+      pricing: { markupBp: basisPoints(markup), roundToFils: Number(round) || 1 },
+      archived,
+    }
+    const checked = AppInput.safeParse(body)
+    setWrong(new Set(checked.success ? [] : checked.error.issues.map((issue) => issue.path.join('.'))))
+    if (!checked.success) return
+    save.mutate({ params: { id }, body: checked.data }, { onError: (e) => toast('error', errorText(e)) })
   }
   return (
     <Dialog
@@ -218,7 +218,7 @@ function AppDialog({
       title={app ? t('setup.edit', { name: app.name }) : t('add_app')}
       footer={
         <Button
-          disabled={!name.trim() || !vatSeller || (mode === 'connected' && Boolean(through?.partnerOnly))}
+          disabled={mode === 'connected' && Boolean(through?.partnerOnly)}
           busy={save.isPending}
           onClick={submit}
         >
@@ -237,7 +237,12 @@ function AppDialog({
           }}
           options={APP_KEYS.map((key) => ({ value: key, label: NAMES[key] || t('setup.other_app') }))}
         />
-        <TextField label={t('setup.name')} value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField
+          label={t('setup.name')}
+          value={name}
+          error={flag('name')}
+          onChange={(e) => setName(e.target.value)}
+        />
         <SelectField
           label={t('setup.mode')}
           hint={
@@ -298,6 +303,7 @@ function AppDialog({
           className="sm:col-span-2"
           label={t('setup.vat_seller')}
           hint={t('setup.vat_seller_hint')}
+          error={flag('vatSeller')}
           value={vatSeller}
           onChange={(e) => setVatSeller(e.target.value as 'restaurant' | 'app')}
           placeholder="—"
@@ -310,11 +316,13 @@ function AppDialog({
           <>
             <TextField
               label={t('setup.company_name')}
+              error={flag('appCompany.name')}
               value={company.name}
               onChange={(e) => setCompany({ ...company, name: e.target.value })}
             />
             <TextField
               label={t('setup.company_trn')}
+              error={flag('appCompany.trn')}
               value={company.trn}
               dir="ltr"
               onChange={(e) => setCompany({ ...company, trn: e.target.value })}
@@ -322,6 +330,7 @@ function AppDialog({
             <TextField
               className="sm:col-span-2"
               label={t('setup.company_address')}
+              error={flag('appCompany.address')}
               value={company.address}
               onChange={(e) => setCompany({ ...company, address: e.target.value })}
             />

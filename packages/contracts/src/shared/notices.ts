@@ -406,6 +406,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   },
   'compliance.fine_due': { permission: 'compliance.manage', en: 'A fine is due', ar: 'موعد غرامة يقترب' },
   'compliance.fine_late': { permission: 'compliance.manage', en: 'A fine is late', ar: 'غرامة تأخر سدادها' },
+  'nightlife.last_call': {
+    permission: 'nightlife.floor',
+    en: 'Time to call last orders',
+    ar: 'حان وقت الطلب الأخير',
+  },
   'nightlife.coal': { permission: 'nightlife.floor', en: 'Shisha needs coal', ar: 'الشيشة تحتاج فحماً' },
   'nightlife.session_over': {
     permission: 'nightlife.floor',
@@ -426,6 +431,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'nightlife.floor',
     en: 'Take held money on the card terminal',
     ar: 'اسحب المبلغ المحجوز من جهاز البطاقات',
+  },
+  'nightlife.car_stays': {
+    permission: 'nightlife.door',
+    en: 'A guest leaves their car here tonight',
+    ar: 'ضيف يترك سيارته هنا الليلة',
   },
   'nightlife.car_asked': {
     permission: 'nightlife.door',

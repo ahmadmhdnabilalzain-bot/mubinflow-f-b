@@ -50,11 +50,11 @@ export function channelsRoutes(implement: Implement): void {
 
   implement(api.queue, (ctx) => orders.queue(ctx, (app) => setup.describe(ctx, app)))
   implement(api.typeOrder, (ctx, { body }) => orders.typeOrder(ctx, body))
-  implement(api.accept, (ctx, { params }) => orders.accept(ctx, params.id))
+  implement(api.accept, (ctx, { params, body }) => orders.accept(ctx, params.id, body))
   implement(api.reject, (ctx, { params, body }) => orders.reject(ctx, params.id, body.reason))
   implement(api.ready, (ctx, { params }) => orders.ready(ctx, params.id))
   implement(api.handOver, (ctx, { params }) => orders.handOver(ctx, params.id))
-  implement(api.cancel, (ctx, { params, body }) => orders.cancelTyped(ctx, params.id, body.made))
+  implement(api.cancel, (ctx, { params, body }) => orders.cancelTyped(ctx, params.id, body))
 
   implement(api.accounts, (ctx) => payouts.accounts(ctx))
   implement(api.statements, (ctx) => payouts.statements(ctx))
@@ -150,6 +150,10 @@ export function channelsRoutes(implement: Implement): void {
   implement(api.handInCash, (ctx, { params, body }) => drivers.handInCash(ctx, params.id, body))
   implement(api.saveDriver, async (ctx, { params, body }) => {
     await drivers.saveDriver(ctx, params.id, body)
+    return done
+  })
+  implement(api.kitCheck, async (ctx, { params }) => {
+    await drivers.kitCheck(ctx, params.id)
     return done
   })
   implement(api.driverRules, (ctx) => drivers.driverRules(ctx))

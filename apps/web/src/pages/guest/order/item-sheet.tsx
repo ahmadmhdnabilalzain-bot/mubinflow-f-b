@@ -13,7 +13,11 @@ import {
   type Steps,
   times,
 } from './choices.ts'
+import { useGuide } from './guide.tsx'
 import { picture } from './menu.tsx'
+import { ReadAloud } from './read-aloud.tsx'
+import { hasUsualSpice, rememberSpice, withSpice } from './spice.ts'
+import { spoken } from './spoken.ts'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
 
@@ -104,6 +108,36 @@ function Choices({
   })
 }
 
+/** How much comes, and the venue's photo with a hand or a fork beside it. */
+function Portion({ item }: { item: GuestItem }) {
+  const x = useText()
+  const said = [
+    item.portionGrams && x.t('portion.grams', { grams: item.portionGrams }),
+    item.pieces && x.t('portion.pieces', { count: item.pieces }),
+    item.serves && x.t('portion.serves', { count: item.serves }),
+  ].filter(Boolean)
+  return (
+    <>
+      {said.length > 0 && (
+        <p className="font-medium" data-testid="portion">
+          {said.join(' · ')}
+        </p>
+      )}
+      {item.sizePhotoFileId && (
+        <figure className="grid gap-1">
+          <img
+            src={picture(item.sizePhotoFileId, 640)}
+            alt={x.t('portion.photo')}
+            loading="lazy"
+            className="aspect-video w-full rounded-control object-cover"
+          />
+          <figcaption className="text-sm text-ink-soft">{x.t('portion.photo')}</figcaption>
+        </figure>
+      )}
+    </>
+  )
+}
+
 export function ItemSheet({
   menu,
   item,
@@ -123,8 +157,11 @@ export function ItemSheet({
   onClose: () => void
 }) {
   const x = useText()
+  const approx = useGuide()
   const items = new Map(menu.items.map((i) => [i.id, i]))
-  const [picked, setPicked] = useState<Picked>(() => (line ? pickedFrom(item, line.options) : defaults(item)))
+  const [picked, setPicked] = useState<Picked>(() =>
+    line ? pickedFrom(item, line.options) : withSpice(item, defaults(item)),
+  )
   const least = fewest(item)
   const [qty, setQty] = useState(line ? line.qty / 1000 : least)
   const [note, setNote] = useState(line?.note ?? '')
@@ -139,7 +176,7 @@ export function ItemSheet({
         })
         if (line) return [[s.id, chosen]]
         const only = s.choices.length === 1 ? items.get(s.choices[0]?.itemId ?? '') : undefined
-        return only ? [[s.id, [{ itemId: only.id, picked: defaults(only) }]]] : []
+        return only ? [[s.id, [{ itemId: only.id, picked: withSpice(only, defaults(only)) }]]] : []
       }),
     ),
   )
@@ -154,7 +191,7 @@ export function ItemSheet({
   const pick = (step: { id: string; max: number }, dish: GuestItem) => {
     const now = steps[step.id] ?? []
     const without = now.filter((c) => c.itemId !== dish.id)
-    const added = { itemId: dish.id, picked: defaults(dish) }
+    const added = { itemId: dish.id, picked: withSpice(dish, defaults(dish)) }
     const next =
       step.max === 1
         ? [added]
@@ -197,6 +234,11 @@ export function ItemSheet({
       footer={
         orderable ? (
           <div className="grid gap-2">
+            {approx(unitPrice(menu, input) * qty) && (
+              <p className="text-center text-sm text-ink-soft" data-testid="guide-amount">
+                <bdi className="num">{approx(unitPrice(menu, input) * qty)}</bdi> · {x.t('guide.short')}
+              </p>
+            )}
             {conflicts.length > 0 && (
               <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
                 <input
@@ -213,7 +255,15 @@ export function ItemSheet({
             <Button
               wide
               disabled={!ready}
-              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+              onClick={() => {
+                rememberSpice(item, picked)
+                for (const c of choices) {
+                  const dish = items.get(c.menuItemId)
+                  const chosen = steps[c.stepId]?.find((s) => s.itemId === c.menuItemId)
+                  if (dish && chosen) rememberSpice(dish, chosen.picked)
+                }
+                onAdd(agreed ? { ...input, confirmAllergy: true } : input)
+              }}
             >
               {x.t(line ? 'save_line' : 'add', { amount: x.money(unitPrice(menu, input) * qty) })}
             </Button>
@@ -244,6 +294,8 @@ export function ItemSheet({
           </figure>
         )}
         {description && <p>{description}</p>}
+        <ReadAloud label={x.t('read.dish')} texts={() => [spoken(x, item, items)]} />
+        <Portion item={item} />
         {(item.substituteAllergens?.length ?? 0) > 0 && (
           <p role="note" className="rounded-card border border-line p-3 font-semibold text-warn">
             {x.t('substitute_contains', {
@@ -266,6 +318,7 @@ export function ItemSheet({
         {orderable && (
           <>
             <Choices item={item} picked={picked} onChange={setPicked} />
+            {hasUsualSpice(item) && <p className="text-sm text-ink-soft">{x.t('spice.usual')}</p>}
             {item.comboSteps.map((step) => {
               const chosen = steps[step.id] ?? []
               return (

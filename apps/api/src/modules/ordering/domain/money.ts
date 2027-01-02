@@ -22,6 +22,8 @@ export interface PricedLine {
   id: string
   qty: number
   grossFils: Fils
+  /** The dish takes no discounts. Only giving it away altogether still can. */
+  noDiscounts?: boolean
 }
 
 const rate = (amount: Fils, bp: number) => Number(roundDiv(BigInt(amount) * BigInt(bp), 10_000n))
@@ -44,10 +46,8 @@ export function openShares(
   taken: readonly Share[] = [],
 ): Share[] {
   const left = lines.map((line) => {
-    const own = lineDiscount(
-      line.grossFils,
-      discounts.find((d) => d.lineId === line.id),
-    )
+    const rule = discounts.find((d) => d.lineId === line.id)
+    const own = line.noDiscounts && rule?.kind !== 'free' ? 0 : lineDiscount(line.grossFils, rule)
     const before = taken.filter((t) => t.lineId === line.id)
     const grossFils = line.grossFils - sum(before.map((t) => t.grossFils))
     const discountFils = own - sum(before.map((t) => t.discountFils))
@@ -57,10 +57,12 @@ export function openShares(
       grossFils,
       discountFils,
       after: Math.max(0, grossFils - discountFils),
+      spared: !!line.noDiscounts,
     }
   })
   const whole = discounts.find((d) => d.lineId === null)
-  const afters = left.map((l) => l.after)
+  // A discount on the whole order passes over the dishes that take none.
+  const afters = left.map((l) => (l.spared && whole?.kind !== 'free' ? 0 : l.after))
   let onOrder = afters.map(() => 0)
   if (whole?.kind === 'percent') onOrder = afters.map((a) => rate(a, Math.min(whole.value, 10_000)))
   else if (whole?.kind === 'free') onOrder = afters
@@ -69,7 +71,7 @@ export function openShares(
     onOrder = allocate(Math.max(0, Math.min(whole.value - used, sum(afters))), afters)
   }
   return left
-    .map(({ after, ...l }, i) => {
+    .map(({ after, spared: _, ...l }, i) => {
       const orderDiscountFils = onOrder[i] ?? 0
       return { ...l, orderDiscountFils, amountFils: after - orderDiscountFils }
     })

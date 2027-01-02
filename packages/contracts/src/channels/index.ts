@@ -124,6 +124,10 @@ export const AppOrderProblem = z.enum([
   'came_late',
   'cancelled_after_handover',
   'cannot_cook',
+  /** A note speaks of an allergy: a person reads it before anything is cooked. */
+  'allergy',
+  /** Our own driver is to take it, and the app sent no address. */
+  'no_address',
 ])
 export type AppOrderProblem = z.infer<typeof AppOrderProblem>
 
@@ -313,6 +317,7 @@ export const DifferenceKind = z.enum([
   'net_differs',
   'cancelled_charged',
   'paid_twice',
+  'listed_twice',
   'bank_differs',
 ])
 export type DifferenceKind = z.infer<typeof DifferenceKind>
@@ -423,6 +428,7 @@ export const AdSpendInput = z.object({
 export const DRIVER_DOCUMENTS = [
   'licence',
   'rider_permit',
+  'rider_certificate',
   'registration',
   'insurance',
   'visa',
@@ -444,6 +450,10 @@ export const DriverInput = z.object({
   payPerHourFils: z.int().min(0).max(100_000).default(0),
   /** The day the rider agreed, this summer, to ride between 12:30 and 15:00. Empty: they did not. */
   middayConsentOn: IsoDate.nullish(),
+  /** The rider register. */
+  birthDate: IsoDate.nullish(),
+  vehicle: z.enum(['motorcycle', 'car', 'bicycle']).default('motorcycle'),
+  vehicleYear: z.int().min(1980).max(2100).nullish(),
 })
 export type DriverInput = z.input<typeof DriverInput>
 
@@ -468,7 +478,9 @@ export const Driver = z.object({
   expired: z.array(DriverDocument),
   expiringSoon: z.array(DriverDocument),
   /** Why no order may be given to this driver. */
-  blocked: z.enum(['licence', 'registration', 'permit_missing', 'permit_expired']).nullable(),
+  blocked: z
+    .enum(['licence', 'registration', 'permit_missing', 'permit_expired', 'vehicle_permit'])
+    .nullable(),
   /** Deliveries under way. */
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
@@ -479,8 +491,24 @@ export const Driver = z.object({
   payPerHourFils: z.int(),
   onDutySince: IsoDateTime.nullable(),
   middayConsentOn: IsoDate.nullable(),
+  birthDate: IsoDate.nullable(),
+  vehicle: z.enum(['motorcycle', 'car', 'bicycle']),
+  vehicleYear: z.int().nullable(),
+  /** What in the register does not fit the local rider guideline. A warning: nobody is stopped. */
+  warnings: z.array(z.enum(['rider_age', 'vehicle_age', 'no_certificate'])),
+  /** Uniform, no backpack, no passenger and the vehicle system were not confirmed today. */
+  kitCheckDue: z.boolean(),
 })
 export type Driver = z.infer<typeof Driver>
+
+/** Each is confirmed by looking, before the rider goes out. */
+export const KitCheckInput = z.object({
+  uniform: z.literal(true),
+  noBackpack: z.literal(true),
+  noPassenger: z.literal(true),
+  vehicleSystem: z.literal(true),
+})
+export type KitCheckInput = z.infer<typeof KitCheckInput>
 
 export const DeliveryState = z.enum(['waiting', 'assigned', 'out', 'delivered', 'failed'])
 export type DeliveryState = z.infer<typeof DeliveryState>
@@ -652,6 +680,8 @@ export const DeliveryBoard = z.object({
   proofRequired: z.boolean(),
   deliveries: z.array(Delivery),
   drivers: z.array(Driver),
+  /** Road rules for delivery riders in this emirate today. */
+  roadNotices: z.array(z.enum(['fast_lane', 'fast_roads'])),
   /** The driver the person looking is, when they are one. */
   me: Id.nullable(),
 })
@@ -816,6 +846,12 @@ export const channelsApi = {
     summary: 'Accept an order and send it to the kitchen',
     ...work,
     params: IdParams,
+    body: z
+      .object({
+        allergyRead: z.boolean().default(false),
+        address: z.string().trim().min(5).max(300).optional(),
+      })
+      .default({ allergyRead: false }),
     response: OrderResult,
   }),
   reject: endpoint({
@@ -850,7 +886,8 @@ export const channelsApi = {
     ...work,
     approval: true,
     params: IdParams,
-    body: z.object({ made: z.boolean() }),
+    /** The reason is needed once the sale is written: taking it back is a refund. */
+    body: z.object({ made: z.boolean(), reason: z.string().trim().min(2).max(200).optional() }),
     response: OrderResult,
   }),
 
@@ -1189,6 +1226,16 @@ export const channelsApi = {
     ...manage,
     params: IdParams,
     body: DriverInput,
+    response: Ok,
+  }),
+  kitCheck: endpoint({
+    method: 'POST',
+    path: '/channels/drivers/:id/kit-check',
+    summary: 'Confirm a rider’s uniform and that they carry no backpack or passenger',
+    access: 'channels.dispatch',
+    scope: 'branch',
+    params: IdParams,
+    body: KitCheckInput,
     response: Ok,
   }),
   driverRules: endpoint({

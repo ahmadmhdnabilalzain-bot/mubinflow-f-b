@@ -24,6 +24,7 @@ import {
   isStricter,
   legalLimits,
   limitsFor,
+  RECEIVING_CHECKS_A_DAY,
   RECHECK_MINUTES,
   THAWING,
   timesProblem,
@@ -36,6 +37,7 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { slotStatus, slotsOn } from '../domain/calendar.ts'
+import { adviseMachine } from '../domain/equipment-life.ts'
 import { judge, missingAnswer, type Problem, RECHECKED, timerMinutes } from '../domain/judge.ts'
 import { checkFiles, currentBranch, own, PENALTY_PARAMS, type Text, today } from './shared.ts'
 
@@ -56,6 +58,30 @@ async function ownLimits(ctx: Ctx, branchId: string): Promise<z.output<typeof Ow
     .where('branchId', '=', branchId)
     .executeTakeFirst()
   return row ? OwnLimits.parse(row.value) : {}
+}
+
+const POSITION_KEY = 'compliance.record_position'
+const PositionRule = z.object({ record: z.boolean() })
+
+export async function recordsPosition(ctx: Ctx, branchId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('key', '=', POSITION_KEY)
+    .where('branchId', '=', branchId)
+    .executeTakeFirst()
+  return row ? PositionRule.parse(row.value).record : false
+}
+
+export async function positionRule(ctx: Ctx) {
+  return { record: await recordsPosition(ctx, ctx.branch) }
+}
+
+export async function savePositionRule(ctx: Ctx, body: z.output<typeof PositionRule>) {
+  await ctx.saveSetting(POSITION_KEY, body, ctx.branch)
+  await ctx.audit('compliance.position_changed', { entity: 'branch', entityId: ctx.branch, details: body })
+  await ctx.live('compliance.checks')
+  return { ok: true as const }
 }
 
 const THAW_KEY = 'compliance.thawing'
@@ -292,6 +318,19 @@ export async function checkHealth(ctx: Ctx, branch: Branch) {
   }
 }
 
+/** Delivery checks recorded today against what the authority expects, where it expects a number. */
+async function receivingToday(ctx: Ctx, branch: Branch, day: string): Promise<Today['receiving']> {
+  const rule = RECEIVING_CHECKS_A_DAY
+  if (!rule.emirates.includes(branch.emirate) || rule.validFrom > day) return null
+  const logs = await logsOf(ctx, branch.id)
+    .where('kind', '=', 'delivery')
+    .where('businessDay', '=', day)
+    .where('correctsId', 'is', null)
+    .execute()
+  // A meal that reached a guest too late is filed as a delivery too, and is not goods coming in.
+  return { done: logs.filter((l) => l.problem !== 'too_long').length, expected: rule.count }
+}
+
 export async function todayView(ctx: Ctx): Promise<Today> {
   const branch = await currentBranch(ctx)
   const state = await dayState(ctx, branch)
@@ -306,6 +345,8 @@ export async function todayView(ctx: Ctx): Promise<Today> {
   return {
     ...state,
     equipment,
+    recordPosition: await recordsPosition(ctx, branch.id),
+    receiving: await receivingToday(ctx, branch, state.businessDay),
     kinds: Object.fromEntries(
       CHECK_KINDS.map((kind) => [kind, { name: CHECK_RULES[kind].name, reads: CHECK_RULES[kind].reads }]),
     ),
@@ -471,6 +512,12 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
     }
   }
 
+  if (kind === 'dispatch' && storage !== 'hot' && storage !== 'chilled') {
+    throw invalid('storage_needed', 'Say if the food is kept hot or cold')
+  }
+  // Kept only where the branch asks for it: a person's whereabouts are not collected otherwise.
+  const position = input.position && (await recordsPosition(ctx, branch.id)) ? input.position : null
+
   const reading = {
     kind,
     tempTenthC: input.tempTenthC,
@@ -518,6 +565,7 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
         ...(storage ? { storage } : {}),
         ...(method ? { method } : {}),
         ...(input.freshBatch ? { freshBatch: true } : {}),
+        ...(position ? { position } : {}),
         ...(input.passed === null || input.passed === undefined ? {} : { passed: input.passed }),
         limits,
       }),
@@ -618,6 +666,7 @@ function toEntry(
     correctionReason: log.correctionReason,
     recheckOf: log.recheckOf,
     followsId: log.followsId,
+    position: (log.data as { position?: CheckEntry['position'] }).position ?? null,
   }
 }
 
@@ -670,6 +719,12 @@ export async function records(
 
 // ----- Equipment -----
 
+/** Whole months from one date to another. */
+const monthsBetween = (from: string, to: string) =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+  (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) -
+  (to.slice(8) < from.slice(8) ? 1 : 0)
+
 export async function listEquipment(ctx: Ctx, onlyId?: string): Promise<Equipment[]> {
   let query = ctx.tx
     .selectFrom('compliance.equipment')
@@ -680,13 +735,18 @@ export async function listEquipment(ctx: Ctx, onlyId?: string): Promise<Equipmen
   const rows = await query.execute()
   if (rows.length === 0) return []
   const ids = rows.map((r) => r.id)
-  const services = await ctx.tx
+  const events = await ctx.tx
     .selectFrom('compliance.equipmentEvent')
-    .select(['equipmentId', 'onDate'])
+    .select(['equipmentId', 'kind', 'onDate', 'costFils', 'daysOut'])
     .where('equipmentId', 'in', ids)
-    .where('kind', '=', 'service')
     .orderBy('onDate')
     .execute()
+  const services = events.filter((e) => e.kind === 'service')
+  const yearAgo = addDays(today(ctx), -365)
+  const ofYear = Map.groupBy(
+    events.filter((e) => e.onDate >= yearAgo),
+    (e) => e.equipmentId,
+  )
   const readings = await ctx.tx
     .selectFrom('compliance.safetyLog')
     .distinctOn('equipmentId')
@@ -705,7 +765,20 @@ export async function listEquipment(ctx: Ctx, onlyId?: string): Promise<Equipmen
       date.setUTCMonth(date.getUTCMonth() + r.serviceEveryMonths)
       serviceDueOn = date.toISOString().slice(0, 10)
     }
+    const year = ofYear.get(r.id) ?? []
+    const facts = {
+      newPriceFils: r.newPriceFils === null ? null : Number(r.newPriceFils),
+      lifeYears: r.lifeYears,
+      repairs: year.filter((e) => e.kind === 'repair').length,
+      repairCostFils: year
+        .filter((e) => e.kind === 'repair')
+        .reduce((sum, e) => sum + Number(e.costFils ?? 0), 0),
+      daysOut: year.reduce((sum, e) => sum + (e.daysOut ?? 0), 0),
+    }
     return {
+      ...facts,
+      ...adviseMachine({ ...facts, ageMonths: r.boughtOn ? monthsBetween(r.boughtOn, today(ctx)) : null }),
+      boughtOn: r.boughtOn,
       id: r.id,
       kind: r.kind,
       name: r.name,
@@ -753,6 +826,8 @@ export async function equipmentDetail(ctx: Ctx, id: string, days: number) {
       note: e.note,
       fileIds: e.fileIds,
       recordedByName: e.recordedByName,
+      costFils: e.costFils === null ? null : Number(e.costFils),
+      daysOut: e.daysOut,
     })),
   }
 }
@@ -785,6 +860,12 @@ export async function saveEquipment(ctx: Ctx, id: string, input: EquipmentInput)
     serial: input.serial || null,
     serviceEveryMonths: input.serviceEveryMonths ?? null,
     active: input.active ?? true,
+    boughtOn: input.boughtOn ?? null,
+    newPriceFils: input.newPriceFils ?? null,
+    lifeYears: input.lifeYears ?? null,
+  }
+  if (values.boughtOn && values.boughtOn > today(ctx)) {
+    throw invalid('date_in_future', 'The date cannot be in the future')
   }
   await ctx.tx
     .insertInto('compliance.equipment')
@@ -847,6 +928,8 @@ export async function addEquipmentEvent(
       onDate: body.onDate,
       note: body.note || null,
       fileIds: body.fileIds,
+      costFils: body.costFils ?? null,
+      daysOut: body.daysOut ?? null,
       recordedByName: ctx.actor.name,
       recordedAt: ctx.now.toISOString(),
     })
@@ -854,7 +937,7 @@ export async function addEquipmentEvent(
   await ctx.audit('compliance.equipment_serviced', {
     entity: 'equipment',
     entityId: id,
-    details: { kind: body.kind, onDate: body.onDate },
+    details: { kind: body.kind, onDate: body.onDate, costFils: body.costFils ?? 0 },
   })
   await ctx.live('compliance.checks')
   return { ok: true as const }

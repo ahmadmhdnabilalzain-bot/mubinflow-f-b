@@ -1,4 +1,5 @@
 import type { Endpoint, ResponseOf } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import {
   keepPreviousData,
   type QueryKey,
@@ -9,7 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { sendingDone, sendingKey } from '../lib/sending-key.ts'
+import { keepUnanswered, sendingDone, sendingKey, takeUnanswered } from '../lib/sending-key.ts'
 import { useApprovalRequest } from './approval.ts'
 import { ApiError, type CallOptions, call, currentBranchId, pathOf } from './client.ts'
 import { subscribeLive } from './live.ts'
@@ -62,20 +63,32 @@ export function useAction<E extends Endpoint>(
      * after a lost answer adds nothing. `{ id }` names a field of the body that is made anew for each tap.
      */
     once?: true | { id: string }
+    /**
+     * With `once`, for what is counted by the tap, such as a drink poured or a person let in: a tap while the last
+     * one is still on its way is another one. Only after a lost answer does the next tap repeat it.
+     */
+    perTap?: boolean
   } = {},
 ): UseMutationResult<ResponseOf<E>, ApiError, CallOptions<E>> {
   const client = useQueryClient()
   const requestApproval = useApprovalRequest()
   return useMutation<ResponseOf<E>, ApiError, CallOptions<E>>({
     mutationFn: async (given) => {
-      const { input, sending } = options.once ? keyed(endpoint, given, options.once) : { input: given }
+      const { input, sending } = options.once
+        ? keyed(endpoint, given, options.once, options.perTap ?? false)
+        : { input: given }
       const answered = <T>(result: T) => {
-        if (sending) sendingDone(sending)
+        if (sending && !options.perTap) sendingDone(sending)
         return result
       }
       try {
         return answered(await call(endpoint, input))
       } catch (error) {
+        // A refusal is an answer; no answer, or a broken one, may have been done all the same.
+        const unanswered = !(error instanceof ApiError) || error.status === 0 || error.status >= 500
+        if (options.perTap && sending && unanswered) {
+          keepUnanswered(sending, input.requestKey as string)
+        }
         const permission =
           error instanceof ApiError && error.code === 'forbidden' ? error.details.permission : null
         if (!endpoint.approval || typeof permission !== 'string') throw error
@@ -97,12 +110,17 @@ export function useAction<E extends Endpoint>(
   })
 }
 
-function keyed<E extends Endpoint>(endpoint: E, given: CallOptions<E>, once: true | { id: string }) {
+function keyed<E extends Endpoint>(
+  endpoint: E,
+  given: CallOptions<E>,
+  once: true | { id: string },
+  perTap: boolean,
+) {
   const field = once === true ? null : once.id
   const body = given.body as Record<string, unknown> | undefined
   const said = field ? { ...body, [field]: undefined } : body
   const sending = `${endpoint.method} ${pathOf(endpoint, given.params)} ${JSON.stringify(said ?? null)}`
-  const requestKey = sendingKey(sending, null)
+  const requestKey = perTap ? (takeUnanswered(sending) ?? newId()) : sendingKey(sending, null)
   const input = field
     ? { ...given, requestKey, body: { ...body, [field]: requestKey } }
     : { ...given, requestKey }

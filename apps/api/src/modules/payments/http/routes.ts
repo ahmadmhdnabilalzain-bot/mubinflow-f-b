@@ -236,7 +236,7 @@ export function paymentsRoutes(register: Implement): void {
     payLinkPage(ctx, params.token, query.payment),
   )
   implement.public(api.publicPayLinkPay, (ctx, { params, body }) =>
-    startLinkPayment(ctx, params.token, body.language),
+    startLinkPayment(ctx, params.token, body.language, body),
   )
   implement(api.addCardTip, async (ctx, { params, body }) => {
     await addCardTip(ctx, params.id, body)
