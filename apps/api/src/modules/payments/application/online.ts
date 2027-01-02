@@ -1,4 +1,5 @@
 import type { OnlinePaymentState } from '@mubinflow/contracts'
+import { normalisePhone } from '@mubinflow/core'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
@@ -11,6 +12,7 @@ import {
   type GatewayStatus,
   GatewayUnreachable,
 } from '../infrastructure/gateway.ts'
+import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
@@ -42,6 +44,8 @@ export interface OnlinePaymentRequest {
   language: 'en' | 'ar'
   /** Another company that is on beside the card one, such as pay later. */
   provider?: string
+  /** The guest's mobile number, for the companies that ask for it. */
+  phone?: string
 }
 
 export interface OnlinePaymentStatus {
@@ -65,6 +69,7 @@ async function samePage(
   amountFils: number,
   tipFils: number,
   checkId: string | null,
+  provider: string,
 ): Promise<{ paymentId: string; payUrl: string } | null> {
   if (!reference) return null
   const before = await ctx.tx
@@ -78,7 +83,7 @@ async function samePage(
     .executeTakeFirst()
   if (!before?.payUrl) return null
   const page = { paymentId: before.id, payUrl: before.payUrl }
-  const same = before.amountFils === amountFils && before.tipFils === tipFils
+  const same = before.amountFils === amountFils && before.tipFils === tipFils && before.provider === provider
   if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) return page
   // Only the server in charge may close a page: closing it can find the money and write it down. Elsewhere it may
   // have been paid already, so no second page is offered until that server has said.
@@ -117,6 +122,11 @@ export async function startOnlinePayment(
   const account = input.provider ? await accountOf(ctx, input.provider) : await activeAccount(ctx)
   if (!account?.active) throw invalid('online_payments_off', 'Online payment is not set up')
   const gateway = await gatewayFor(ctx, account)
+  const company = companyNamed(account.provider)
+  const phone = input.phone ? normalisePhone(input.phone) : null
+  if (company?.asksPhone && !phone?.startsWith('+971')) {
+    throw invalid('phone_needed', 'Give your UAE mobile number')
+  }
   const reference = input.reference ?? null
 
   let guestId: string | null = null
@@ -132,7 +142,7 @@ export async function startOnlinePayment(
     assertInvoiceable(check)
 
     // The same person pressing Pay again.
-    const open = await samePage(ctx, reference, amountFils, tipFils, input.checkId)
+    const open = await samePage(ctx, reference, amountFils, tipFils, input.checkId, account.provider)
     if (open) return open
 
     const free = check.openFils - (await reservedFils(ctx, input.checkId))
@@ -153,7 +163,7 @@ export async function startOnlinePayment(
     if (input.checkId) throw invalid('check_not_wanted', 'Only a payment for a bill names one')
     // The same person pressing Pay again gets the same page.
     if (purpose === 'deposit' || purpose === 'gift_card') {
-      const open = await samePage(ctx, reference, amountFils, tipFils, null)
+      const open = await samePage(ctx, reference, amountFils, tipFils, null, account.provider)
       if (open) return open
     }
   }
@@ -175,10 +185,15 @@ export async function startOnlinePayment(
       notifyUrl: `${ctx.services.guestUrl()}${webhookPath(account.id)}`,
       language,
       expiresAt,
+      ...(phone ? { phone } : {}),
     })
   } catch (error) {
     if (!(error instanceof GatewayUnreachable || error instanceof GatewayRefused)) throw error
     ctx.services.log.warn({ error: error.message }, 'The payment gateway did not open a payment')
+    // A way of paying later may say no to this guest or this amount: that is not an outage.
+    if (error instanceof GatewayRefused && company && company.kind !== 'card') {
+      throw new AppError(422, 'way_refused', 'This way of paying was not accepted. Choose another')
+    }
     throw new AppError(502, 'gateway_unreachable', 'The payment company did not answer. Try again')
   }
   // A page the guest's browser has to post or draw is shown from an address of ours.

@@ -629,5 +629,12 @@
   "errors.unknown_company": "This payment company is not known.",
   "errors.bad_choice": "Choose one of the choices offered.",
   "errors.refund_not_repeatable": "Look in your account with the payment company whether the money went back. If it did, record it as given back.",
-  "card.ask": "Ask the card machine"
+  "card.ask": "Ask the card machine",
+  "errors.phone_needed": "Give a UAE mobile number",
+  "errors.way_refused": "This way of paying was not accepted. Choose another",
+  "settings.beside": "Pay later and bank payments",
+  "settings.beside_intro": "Offered to the guest beside the card, on the page the code on their bill opens.",
+  "settings.switch_off": "Switch off",
+  "settings.on": "On",
+  "settings.off_done": "Switched off"
 }

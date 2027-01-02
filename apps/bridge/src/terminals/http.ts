@@ -1,4 +1,5 @@
 import { NotPrinted } from '../printer.ts'
+import type { Result } from '../types.ts'
 
 /** No answer, or one nobody can read: what happened is not known. */
 export class NoAnswer extends Error {}
@@ -56,3 +57,24 @@ export async function askJson(
   }
   return body as Record<string, unknown>
 }
+
+/**
+ * Asks until the other side says how a payment ended: ask() gives null while it does not know yet. A question that
+ * gets no answer is asked again. At the end of the tries nothing is concluded: a person looks.
+ */
+export async function untilKnown(
+  sleep: (ms: number) => Promise<void>,
+  tries: number,
+  ask: () => Promise<Result | null>,
+): Promise<Result> {
+  for (let i = 0; i < tries; i++) {
+    const known = await ask().catch(() => null)
+    if (known) return known
+    if (i < tries - 1) await sleep(2_000)
+  }
+  return { result: 'unsure', error: 'no_answer' }
+}
+
+/** Fils as the decimal number of dirhams that most services want. */
+export const dirhams = (fils: number) => Number((fils / 100).toFixed(2))
+export const filsOf = (amount: number) => Math.round(amount * 100)

@@ -36,6 +36,29 @@
 - One account of each `kind` can be on: one `card` and one `pay_later`. `startOnlinePayment` takes `provider` to use the other one.
 - Adding a company: the driver file, a stand-in in `standins/<id>.ts`, then `contract.test.ts` runs it without further changes.
 
+## The code on a bill
+
+- The till's payment screen, the waiter's bill window, the customer screen and the printed bill show a QR code for one bill (one check). `GET /ordering/checks/:id/pay-qr` gives its address; `ordering/application/pay-qr.ts`.
+- It opens MubinFlow's guest page for that bill, not the payment company directly, so the guest always sees what is open now. From there the venue's own company takes the money through the gateway port, so it works with every company.
+- The guest may pay all or a share (1/2, 1/3, 1/4) and add a tip. When the money is confirmed the till closes the bill by itself, and prints the receipt where a receipt printer is set to print by itself.
+
+| Case | What happens |
+| --- | --- |
+| Bill grew after the code was shown | The page shows the new total. A payment page already open with the old amount counts as a part |
+| Bill became smaller, or was paid meanwhile | The money is written down and listed under payments in doubt for a person to settle |
+| Two people pay the same bill | Money being paid is held for 15 minutes; the second is told what is left. Staff can stop a held payment |
+| Code from yesterday | Works for 24 hours, then says it is old. A paid bill says it is paid |
+| Bill split or joined after printing | The code says to ask the staff for the new bill |
+| Practice bill, or no company connected | No code |
+
+## Tabby, Tamara and Aani
+
+Drivers in `infrastructure/gateways/`, beside one card company (kinds `pay_later` and `bank`). The venue switches each on under Money, Till settings, with its own account; the guest picks one on the page of a bill's code and gives a mobile number.
+
+- Tabby: a checkout session, captured in full once authorised. Tamara: its in-store session, authorised then captured. Neither company's notices are signed as a whole, so none is read: every payment is asked about.
+- Aani: Al Etihad Payments gives merchants no interface, so it goes through Network International (request to pay to the guest's number). There is no Aani code to scan yet: the server call for one was not found.
+- None was tried with a real account. Each file says what is not confirmed.
+
 ## Foreign cash
 
 - The owner lists currencies and rates per branch (till settings). Foreign notes are a cash payment worth `foreignValueFils` (core): the rate, rounded down to the till's coin. Change is in dirhams.
@@ -70,6 +93,10 @@
 - Money is taken only by the server in charge of the branch.
 
 ## Open
+
+- A venue with its own server: the code points at that server's guest address, so the guest's phone must reach it.
+- The till that showed a code is not remembered: the receipt prints at the branch's default printer.
+- Pay later and Aani are offered only on the page of a bill's code, not on table or web ordering.
 
 - No driver has been tried against its real company. Try each with a test account before a restaurant uses it. What each could not confirm is at the top of its file and in `docs/build/reports/pay-online.md`.
 - A company that only accepts a refund and finishes it later is recorded as given back when it accepts.
