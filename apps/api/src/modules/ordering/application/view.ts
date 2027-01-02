@@ -36,7 +36,7 @@ async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, Kit
   return new Map([...states].map(([id, list]) => [id, lineState(list)]))
 }
 
-function checkView(state: OrderState, check: OrderState['checks'][number]): Check {
+function checkView(state: OrderState, check: OrderState['checks'][number], unsure: Check['unsure']): Check {
   return {
     id: check.row.id,
     number: check.row.number,
@@ -51,6 +51,7 @@ function checkView(state: OrderState, check: OrderState['checks'][number]): Chec
     billPrints: check.row.billPrints,
     invoiceId: check.row.invoiceId,
     invoiceNumber: check.row.invoiceNumber,
+    unsure,
   }
 }
 
@@ -171,7 +172,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
       givenBy: d.givenBy,
       approvedBy: d.approvedByName,
     })),
-    checks: checks.map((c) => checkView(state, c)),
+    checks: checks.map((c) => checkView(state, c, unsure.get(c.row.id) ?? [])),
     totals,
     paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
     paidFils: checks.reduce((s, c) => s + c.paidFils, 0),
