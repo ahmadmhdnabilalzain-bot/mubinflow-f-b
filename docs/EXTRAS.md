@@ -145,10 +145,10 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | idea |
-| E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | idea |
-| E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | idea |
-| E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | idea |
+| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | done (claude/x-team): `/my` and `/team/first-day` |
+| E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | done (claude/x-team): on `/team/attendance` |
+| E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | done (claude/x-team): `/team/costs` |
+| E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |
 | E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
 | E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | idea |
 | E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |

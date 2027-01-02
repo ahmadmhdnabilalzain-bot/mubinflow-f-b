@@ -190,60 +190,60 @@ reads this table and fails on a word from **Not**, unless the English text says 
 `:` excuses a whole module).
 Where **Write** carries a shadda (ّ), the word is written with it. Digits are 0-9, as on UAE receipts.
 
-| English                                   | Write             | Not                  | Unless English says                          |
-| ----------------------------------------- | ----------------- | -------------------- | -------------------------------------------- |
-| Company                                   | الشركة            |                      |                                              |
-| Brand                                     | العلامة التجارية   | ماركة                |                                              |
-| Branch                                    | الفرع             | منفذ                 | outlet, port                                 |
-| Venue Server                              | خادم الفرع        |                      |                                              |
-| Guest                                     | الضيف             | زبون، زبائن          |                                              |
-| Customer (account or Operator's customer) | العميل            | عميل، عملاء           | customer, client, account                    |
-| Order                                     | الطلب             | أوردر                |                                              |
-| Check (what a table owes)                 | الحساب            |                      |                                              |
-| Tax Invoice                               | الفاتورة الضريبية |                      |                                              |
-| Credit Note                               | الإشعار الدائن     |                      |                                              |
-| Kitchen Ticket                            | طلب المطبخ        | تذكرة، تذاكر         | nightlife:, ticketed, event, admission, pass |
-| Station                                   | المحطة            |                      |                                              |
-| Waiter                                    | النادل            | جرسون، كابتن         |                                              |
-| Till                                      | جهاز البيع        |                      |                                              |
-| Shift                                     | الوردية           | مناوبة، مناوبات      |                                              |
-| Menu Item                                 | الصنف             | منتج                 | product, plastic, banned                     |
-| Modifier                                  | الخيار            |                      |                                              |
-| Recipe                                    | الوصفة            |                      |                                              |
-| Ingredient                                | المكوّن            |                      |                                              |
-| Supplier                                  | المورّد            |                      |                                              |
-| Discount                                  | الخصم             | تخفيض، تخفيضات       | happy hour                                   |
-| Refund                                    | الاسترداد          | استرجاع              |                                              |
-| Void                                      | الإلغاء            |                      |                                              |
-| Deposit                                   | العربون           | وديعة                |                                              |
-| Staff                                     | الموظفون          | طاقم                 |                                              |
-| Booking                                   | الحجز             |                      |                                              |
-| Delivery to a guest                       | التوصيل           | دليفري               |                                              |
-| Phone                                     | الهاتف            | تليفون، موبايل، جوال | truck, mobile                                |
-| Password                                  | كلمة المرور       | كلمة السر            |                                              |
-| Email                                     | البريد الإلكتروني  | إيميل                |                                              |
-| Supplier Bill                             | فاتورة المورّد     |                      |                                              |
-| Receipt (the guest's copy)                | الإيصال            |                      |                                              |
-| Till drawer                               | درج النقد         |                      |                                              |
-| Cash                                      | النقد             |                      |                                              |
-| Tip                                       | الإكرامية          |                      |                                              |
-| PIN                                       | الرمز السري       |                      |                                              |
-| Menu                                      | قائمة الطعام      |                      |                                              |
-| Takeaway                                  | سفري              |                      |                                              |
-| Driver                                    | السائق            |                      |                                              |
-| Delivery app                              | تطبيق التوصيل     |                      |                                              |
-| Card machine                              | جهاز البطاقات     |                      |                                              |
-| Computer                                  | الكمبيوتر         |                      |                                              |
-| Tablet                                    | الجهاز اللوحي     |                      |                                              |
-| Floor plan                                | مخطط الصالة       |                      |                                              |
-| Stock count                               | الجرد             |                      |                                              |
-| Waste                                     | الهدر             |                      |                                              |
-| Purchase order                            | أمر الشراء        |                      |                                              |
-| Store room                                | المخزن            |                      |                                              |
-| Gift card                                 | بطاقة هدية        |                      |                                              |
-| Plan (subscription)                       | الباقة            |                      |                                              |
-| Manager                                   | المدير            |                      |                                              |
-| Sign in                                   | تسجيل الدخول      |                      |                                              |
+| English                                   | Write             | Not                  | Unless English says                                  |
+| ----------------------------------------- | ----------------- | -------------------- | ---------------------------------------------------- |
+| Company                                   | الشركة            |                      |                                                      |
+| Brand                                     | العلامة التجارية   | ماركة                |                                                      |
+| Branch                                    | الفرع             | منفذ                 | outlet, port                                         |
+| Venue Server                              | خادم الفرع        |                      |                                                      |
+| Guest                                     | الضيف             | زبون، زبائن          |                                                      |
+| Customer (account or Operator's customer) | العميل            | عميل، عملاء           | customer, client, account                            |
+| Order                                     | الطلب             | أوردر                |                                                      |
+| Check (what a table owes)                 | الحساب            |                      |                                                      |
+| Tax Invoice                               | الفاتورة الضريبية |                      |                                                      |
+| Credit Note                               | الإشعار الدائن     |                      |                                                      |
+| Kitchen Ticket                            | طلب المطبخ        | تذكرة، تذاكر         | nightlife:, ticketed, event, admission, pass, flight |
+| Station                                   | المحطة            |                      |                                                      |
+| Waiter                                    | النادل            | جرسون، كابتن         |                                                      |
+| Till                                      | جهاز البيع        |                      |                                                      |
+| Shift                                     | الوردية           | مناوبة، مناوبات      |                                                      |
+| Menu Item                                 | الصنف             | منتج                 | product, plastic, banned                             |
+| Modifier                                  | الخيار            |                      |                                                      |
+| Recipe                                    | الوصفة            |                      |                                                      |
+| Ingredient                                | المكوّن            |                      |                                                      |
+| Supplier                                  | المورّد            |                      |                                                      |
+| Discount                                  | الخصم             | تخفيض، تخفيضات       | happy hour                                           |
+| Refund                                    | الاسترداد          | استرجاع              |                                                      |
+| Void                                      | الإلغاء            |                      |                                                      |
+| Deposit                                   | العربون           | وديعة                |                                                      |
+| Staff                                     | الموظفون          | طاقم                 |                                                      |
+| Booking                                   | الحجز             |                      |                                                      |
+| Delivery to a guest                       | التوصيل           | دليفري               |                                                      |
+| Phone                                     | الهاتف            | تليفون، موبايل، جوال | truck, mobile                                        |
+| Password                                  | كلمة المرور       | كلمة السر            |                                                      |
+| Email                                     | البريد الإلكتروني  | إيميل                |                                                      |
+| Supplier Bill                             | فاتورة المورّد     |                      |                                                      |
+| Receipt (the guest's copy)                | الإيصال            |                      |                                                      |
+| Till drawer                               | درج النقد         |                      |                                                      |
+| Cash                                      | النقد             |                      |                                                      |
+| Tip                                       | الإكرامية          |                      |                                                      |
+| PIN                                       | الرمز السري       |                      |                                                      |
+| Menu                                      | قائمة الطعام      |                      |                                                      |
+| Takeaway                                  | سفري              |                      |                                                      |
+| Driver                                    | السائق            |                      |                                                      |
+| Delivery app                              | تطبيق التوصيل     |                      |                                                      |
+| Card machine                              | جهاز البطاقات     |                      |                                                      |
+| Computer                                  | الكمبيوتر         |                      |                                                      |
+| Tablet                                    | الجهاز اللوحي     |                      |                                                      |
+| Floor plan                                | مخطط الصالة       |                      |                                                      |
+| Stock count                               | الجرد             |                      |                                                      |
+| Waste                                     | الهدر             |                      |                                                      |
+| Purchase order                            | أمر الشراء        |                      |                                                      |
+| Store room                                | المخزن            |                      |                                                      |
+| Gift card                                 | بطاقة هدية        |                      |                                                      |
+| Plan (subscription)                       | الباقة            |                      |                                                      |
+| Manager                                   | المدير            |                      |                                                      |
+| Sign in                                   | تسجيل الدخول      |                      |                                                      |
 
 ## How both languages are written
 

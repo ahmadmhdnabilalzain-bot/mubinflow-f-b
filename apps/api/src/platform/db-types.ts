@@ -5324,6 +5324,79 @@ export interface PeopleDocument {
   provider: string | null
 }
 
+export interface PeopleFirstDay {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string
+  startedBy: string
+  startedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleFirstDaySignoff {
+  id: string
+  companyId: string
+  branchId: string
+  firstDayId: string
+  byUserId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleFirstDayTick {
+  id: string
+  companyId: string
+  branchId: string
+  firstDayId: string
+  task: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleHandover {
+  id: string
+  companyId: string
+  branchId: string
+  day: string
+  fromUserId: string
+  fromName: string
+  broke: string | null
+  ranOut: string | null
+  unhappy: string | null
+  other: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleHandoverSignature {
+  id: string
+  companyId: string
+  branchId: string
+  handoverId: string
+  userId: string
+  userName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleHolidayYear {
   id: string
   companyId: string
@@ -8479,6 +8552,11 @@ export interface DB {
   'people.checklistItem': PeopleChecklistItem
   'people.correction': PeopleCorrection
   'people.document': PeopleDocument
+  'people.firstDay': PeopleFirstDay
+  'people.firstDaySignoff': PeopleFirstDaySignoff
+  'people.firstDayTick': PeopleFirstDayTick
+  'people.handover': PeopleHandover
+  'people.handoverSignature': PeopleHandoverSignature
   'people.holidayYear': PeopleHolidayYear
   'people.leaveAdjustment': PeopleLeaveAdjustment
   'people.leaveRequest': PeopleLeaveRequest
