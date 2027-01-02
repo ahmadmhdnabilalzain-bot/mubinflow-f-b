@@ -87,7 +87,6 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   const admit = useAction(nightlifeApi.admit, {
     refreshes: REFRESH,
     once: { id: 'admissionId' },
-    perTap: true,
     onDone: (r) => {
       settle()
       toast('done', t('door.admitted', { inside: r.inside }))
@@ -97,7 +96,6 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   const leave = useAction(nightlifeApi.exit, {
     refreshes: REFRESH,
     once: { id: 'exitId' },
-    perTap: true,
     onDone: () => {
       settle()
       reset()
