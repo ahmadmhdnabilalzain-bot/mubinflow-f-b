@@ -3,6 +3,7 @@ import type { Fils } from '@mubinflow/core'
 import { Copy, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { OccasionRules } from '@/features/reservations/occasion-tasks'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import {
@@ -110,6 +111,13 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
               {t('rules.copy')}
             </Button>
           </div>
+          <OccasionRules value={rules.occasionTasks} onChange={(occasionTasks) => set({ occasionTasks })} />
+          <Toggle
+            label={t('rules.tell_free')}
+            hint={t('rules.tell_free_hint')}
+            checked={rules.tellWhenFree}
+            onChange={(tellWhenFree) => set({ tellWhenFree })}
+          />
           <Toggle
             label={t('rules.waitlist')}
             hint={t('rules.waitlist_hint')}

@@ -133,6 +133,20 @@ export const listeners: EventHandler[] = [
     const soon = new Date(Date.parse(event.occurredAt) + 30 * MINUTE)
     await tell(ctx, r, 'table_ready', `table_ready:${r.reservationId}:${event.id}`, soon)
   }),
+  on('reservations.table_free', 'inbox.table_free', async (ctx, e) => {
+    const expiresAt = new Date(e.at)
+    if (expiresAt.getTime() <= ctx.now.getTime()) return
+    await announce(ctx, {
+      kind: 'table_free',
+      phone: e.phone,
+      name: e.name,
+      guestId: null,
+      language: e.language,
+      values: { ...whenFor(e.at, e.language), people: String(e.partySize), link: e.link },
+      dedupeKey: `table_free:${e.wantedId}`,
+      expiresAt,
+    })
+  }),
   on('reservations.arrived', 'inbox.note_arrival', async (ctx, r) => {
     await note(ctx, r, 'arrived')
   }),

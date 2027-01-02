@@ -1,4 +1,4 @@
-import { guestOrderingApi as api, phoneOrderApi, webAddressApi } from '@mubinflow/contracts'
+import { guestOrderingApi as api, phoneOrderApi, surplusApi, webAddressApi } from '@mubinflow/contracts'
 import { consumerNotice } from '../../../platform/consumer.ts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
@@ -36,6 +36,15 @@ import { guestState } from '../application/guest/state.ts'
 import { pauseGuests } from '../application/guest/visit.ts'
 import { usableCode } from '../application/offers.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
+import {
+  addSurplus,
+  closeSurplus,
+  guestSurplus,
+  saveSurplusSettings,
+  surplusBoard,
+  surplusStatus,
+  takeSurplus,
+} from '../application/surplus.ts'
 import { noteCardsPrinted, tableCards } from '../application/table-cards.ts'
 import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
 
@@ -43,6 +52,15 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
   implement.public(api.shopInfo, (ctx, { params, query }) => shopInfo(ctx, params.branchId, query.brand))
   implement.public(api.shopStart, (ctx, { params, query }) => shopStart(ctx, params.branchId, query.key))
+  implement.public(surplusApi.guestView, (ctx, { params }) => guestSurplus(ctx, params.branchId))
+  implement.public(surplusApi.guestOrder, (ctx, { params, body }) => takeSurplus(ctx, params.branchId, body))
+  implement.public(surplusApi.guestStatus, (ctx, { params }) =>
+    surplusStatus(ctx, params.branchId, params.orderId),
+  )
+  implement(surplusApi.board, (ctx) => surplusBoard(ctx))
+  implement(surplusApi.saveSettings, (ctx, { body }) => saveSurplusSettings(ctx, body))
+  implement(surplusApi.add, (ctx, { body }) => addSurplus(ctx, body))
+  implement(surplusApi.close, (ctx, { params }) => closeSurplus(ctx, params.id))
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
   implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
   implement(api.rate, (ctx, { body }) => rateVisit(ctx, body))

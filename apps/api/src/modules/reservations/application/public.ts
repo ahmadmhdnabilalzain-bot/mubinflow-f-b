@@ -27,6 +27,7 @@ import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { addToWaitlist, availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
+import { offeredOccasions, tellOccasion } from './occasion.ts'
 import {
   ageNeeded,
   guestPlan,
@@ -38,6 +39,7 @@ import {
   releaseHold,
 } from './plan.ts'
 import { loadRules } from './rules.ts'
+import { fullTimes, want } from './wanted.ts'
 
 const MINUTE = 60_000
 /** More than this many parties waiting and a phone is told to speak to the host. */
@@ -108,6 +110,8 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       extras: await bookingExtras(c, rules),
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
+      occasions: await offeredOccasions(c),
+      tellWhenFree: rules.online && rules.tellWhenFree,
       waitlist: await waitlistOpen(c),
       whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
       name: brand?.name ?? branch.name,
@@ -144,6 +148,25 @@ export async function freeTimes(ctx: Ctx, date: string, party: number, ignore?: 
   const earliest = ctx.now.getTime() + rules.noticeMinutes * MINUTE
   const slots = await availability(ctx, { date, partySize: party, ignore, holdKey })
   return slots.filter((s) => s.free && Date.parse(s.at) >= earliest).map(({ time, at }) => ({ time, at }))
+}
+
+export async function onlineFull(
+  ctx: PublicCtx,
+  branchId: string,
+  query: QueryOf<typeof reservationsApi.onlineFull>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  return inBranch(ctx, companyId, branchId, (c) => fullTimes(c, query.date, query.partySize))
+}
+
+export async function onlineWant(
+  ctx: PublicCtx,
+  branchId: string,
+  input: BodyOf<typeof reservationsApi.onlineWant>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  const phone = normalisePhone(input.phone) ?? input.phone
+  return inBranch(ctx, companyId, branchId, (c) => want(c, { ...input, phone }))
 }
 
 export async function onlineCalendar(
@@ -449,6 +472,7 @@ export async function onlineBook(
     }
     await releaseHold(c, holdKey)
     const row = await getRow(c, made.id)
+    await tellOccasion(c, row)
     return { token: token(row), booking: await guestView(c, row) }
   })
 }

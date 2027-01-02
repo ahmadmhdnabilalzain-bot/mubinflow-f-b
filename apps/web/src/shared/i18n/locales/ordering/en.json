@@ -958,5 +958,15 @@
   "menu.per_100g": "/ 100 g",
   "menu.per_person": "per person",
   "sheet.at_least": "At least {min}",
-  "sheet.per_100g": "{price} per 100 g"
+  "sheet.per_100g": "{price} per 100 g",
+  "errors.surplus_item": "This cannot be offered as a leftover.",
+  "errors.surplus_price": "The price must be lower than on the menu.",
+  "errors.surplus_time": "Choose a collection time still to come.",
+  "errors.surplus_use_by": "It must be collected before its use-by time.",
+  "errors.surplus_gone": "Somebody was quicker: not that many are left.",
+  "errors.surplus_twice": "Choose each dish once.",
+  "errors.surplus_unpaid": "Pay for what you already chose first.",
+  "audit.surplus_offered": "Offered a leftover",
+  "audit.surplus_closed": "Withdrew a leftover offer",
+  "audit.surplus_switched": "Switched leftovers on or off"
 }

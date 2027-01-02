@@ -982,5 +982,15 @@
   "menu.per_100g": "/ 100 غ",
   "menu.per_person": "للشخص",
   "sheet.at_least": "الحد الأدنى: {min}",
-  "sheet.per_100g": "{price} لكل 100 غرام"
+  "sheet.per_100g": "{price} لكل 100 غرام",
+  "errors.surplus_item": "لا يمكن عرض هذا ضمن الفائض.",
+  "errors.surplus_price": "يجب أن يكون السعر أقل من سعر القائمة.",
+  "errors.surplus_time": "اختر وقت استلام لم يأتِ بعد.",
+  "errors.surplus_use_by": "يجب استلامه قبل انتهاء صلاحيته.",
+  "errors.surplus_gone": "سبقك غيرك: لم يبقَ هذا العدد.",
+  "errors.surplus_twice": "اختر كل طبق مرة واحدة.",
+  "errors.surplus_unpaid": "ادفع ثمن ما اخترته أولًا.",
+  "audit.surplus_offered": "عرض طبقًا من الفائض",
+  "audit.surplus_closed": "سحب عرض فائض",
+  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه"
 }

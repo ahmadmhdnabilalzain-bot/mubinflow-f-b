@@ -1451,6 +1451,9 @@ export interface FloorArea {
   licensed: Generated<boolean>
   room: DefaultedJson
   roomVersion: Generated<number>
+  sunFrom: string | null
+  sunTo: string | null
+  noise: 'quiet' | 'lively' | 'loud' | null
 }
 
 export interface FloorDiningTable {
@@ -4316,6 +4319,35 @@ export interface OrderingStation {
   rowNode: string | null
 }
 
+export interface OrderingSurplus {
+  id: string
+  companyId: string
+  branchId: string
+  menuItemId: string
+  priceFils: number
+  portions: number
+  collectUntil: string
+  useBy: string
+  createdAt: Generated<string>
+  closedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingSurplusOrder {
+  id: string
+  companyId: string
+  branchId: string
+  surplusId: string
+  orderId: string
+  qty: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingTicket {
   id: string
   companyId: string
@@ -6378,6 +6410,7 @@ export interface ReservationsReservation {
   aheadFils: Generated<number>
   aheadRule: NullableJson
   aheadRefund: 'due' | 'done' | null
+  occasionDone: Generated<string[]>
 }
 
 export interface ReservationsRules {
@@ -6385,6 +6418,23 @@ export interface ReservationsRules {
   companyId: string
   branchId: string
   rules: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ReservationsWanted {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  wantedTime: string
+  partySize: number
+  name: string
+  phone: string
+  language: 'en' | 'ar'
+  toldAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8014,6 +8064,8 @@ export interface DB {
   'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
+  'ordering.surplus': OrderingSurplus
+  'ordering.surplusOrder': OrderingSurplusOrder
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'ordering.training': OrderingTraining
@@ -8141,6 +8193,7 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'reservations.wanted': ReservationsWanted
   'segments.bag': SegmentsBag
   'segments.beachPage': SegmentsBeachPage
   'segments.branchGroup': SegmentsBranchGroup
