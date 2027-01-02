@@ -53,7 +53,8 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | installer | 7.23.1 (Safari), 7.24.16, 7.24.1, 7.24.10 |
 | accounts-rest | Payments and VAT with several legal companies; a month of such a group |
 | guest-money | Random venue days from a seed: every figure of money agrees everywhere |
-| guest-rest | Why three tests with two servers fail now and then |
+| guest-rest | Cause of the three unsteady two-server tests; then the guest's own account with one sign-in |
+| venue-booking (new) | Layout editor with pictures, choosing the table on it, minimum spend paid online |
 | speed | Load on today's code: 30 branches, a year of data |
 | audit | Four people who never saw the system: waiter, guest, accountant, bar owner |
 | security | Guests who are staff earn nothing; review of what joins |
