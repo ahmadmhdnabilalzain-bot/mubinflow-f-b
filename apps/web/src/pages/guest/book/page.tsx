@@ -60,6 +60,14 @@ export default function BookPage() {
             {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
           </bdi>
         </p>
+        {v.waitlist && (
+          <Link
+            to={`/book/${branchId}/wait`}
+            className="mb-4 inline-flex min-h-12 w-full items-center justify-center rounded-control border border-brand font-medium"
+          >
+            {t('queue.now')}
+          </Link>
+        )}
         {v.online ? (
           <BookForm branchId={branchId} venue={v} />
         ) : (

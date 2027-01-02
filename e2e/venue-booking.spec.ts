@@ -355,3 +355,41 @@ test('the host sends back what cannot be served, and the guest is told', async (
   await expect(guest.getByText('No more dough tonight')).toBeVisible()
   await guest.close()
 })
+
+test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
+  page,
+  browser,
+}) => {
+  const { branchId } = await venue(page)
+  const { rules } = await api(page.request, reservationsApi.getRules, { branchId })
+  // Open all day, so that the queue is open whenever this runs.
+  await api(page.request, reservationsApi.saveRules, {
+    body: {
+      ...rules,
+      waitlistOnline: true,
+      periods: [{ name: 'All day', nameAr: '', days: [], from: '05:00', to: '04:30', stayMinutes: null }],
+    },
+    branchId,
+  })
+  await page.goto('/settings/bookings')
+  await expect(page.getByTestId('queue-code')).toContainText(`/book/${branchId}/wait`)
+  await page.getByRole('link', { name: 'Print the door sign' }).click()
+  await expect(page.getByTestId('queue-sheet')).toContainText('Scan to join the queue')
+  await expect(page.getByTestId('queue-sheet')).toContainText('امسح الرمز')
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}/wait`)
+  await guest.getByLabel('Name').fill('Dana')
+  await guest.getByLabel('Phone').fill('0501230005')
+  await expectGoodPage(guest)
+  await guest.getByRole('button', { name: 'Put me on the list' }).click()
+  await expect(guest.getByTestId('queue')).toContainText('You are next')
+  const [waiting] = (await api(page.request, reservationsApi.day, { branchId })).reservations
+  await api(page.request, reservationsApi.setStatus, {
+    params: { id: waiting?.id ?? '' },
+    body: { action: 'ready' },
+    branchId,
+  })
+  await expect(guest.getByTestId('queue')).toContainText('Your table is ready', { timeout: 20_000 })
+  await expectGoodPage(guest)
+  await guest.close()
+})

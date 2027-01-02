@@ -3,6 +3,10 @@
 **Floor** (`modules/floor`): areas, tables, waiter sections and the QR card of each table.
 **Reservations** (`modules/reservations`): bookings by phone, online and by walk-in, the waiting list, the host's day, booking rules and the report.
 
+## Joining the queue from a phone
+
+Off until the venue switches it on (settings, bookings). The settings page then shows a code for the door (`/book/<branch>/wait`); the public page links to it while the queue is open: from half an hour before the first arrival to the last, on the venue's own hours. A guest gives name, mobile, party size and allergies, and watches how many parties are before them on the booking page until the host presses "ready". Leaving is free. One place per number and day; somebody else's place is never handed to whoever types their number. Over 60 waiting, the phone is told to ask the host. Nothing is sent by message: the guest's page asks again every 15 seconds, and the host's existing "table ready" message still works.
+
 ## How it works
 
 - One change to the bookings of a branch at a time: every use case takes `lockBook` first. So two people cannot both take the last table.

@@ -127,6 +127,8 @@ export const BookingRules = z.object({
   /** How long a table is kept for a guest who is deciding or paying. */
   holdMinutes: z.int().min(3).max(60).default(10),
   spend: z.array(SpendRule).max(100).default([]),
+  /** Guests at the door put themselves on the waiting list from their own phone. */
+  waitlistOnline: z.boolean().default(false),
   /** A number guests may write to. The booking page then has a button that opens WhatsApp; booking never needs it. */
   whatsapp: z.union([z.literal(''), Phone]).default(''),
   /** A booked guest orders and pays food and drinks before coming. */
@@ -419,6 +421,8 @@ export const BookingVenue = z.object({
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
   pricedByTable: z.boolean().default(false),
+  /** The waiting list can be joined from a phone now. */
+  waitlist: z.boolean().default(false),
   /** Digits only, with the country code. */
   whatsapp: z.string().nullable().default(null),
 })
@@ -452,6 +456,9 @@ export const GuestBooking = z.object({
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
+  /** For a party on the waiting list: how many wait before it, and the minutes it was told. */
+  waitAhead: z.int().nullable().default(null),
+  waitMinutes: z.int().nullable().default(null),
   /** Of what was paid, what cancelling now would keep and what would come back. */
   cancelKeptFils: z.int().default(0),
   cancelBackFils: z.int().default(0),
@@ -990,6 +997,24 @@ export const reservationsApi = {
     params: TokenParams,
     body: z.object({ readyAt: IsoDateTime }),
     response: OrderAhead,
+  }),
+  onlineWait: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId/wait',
+    summary: 'A guest joins the waiting list from their own phone',
+    access: 'public',
+    limit: WRITE,
+    secret: true,
+    params: BranchParams,
+    body: z.object({
+      partySize: Party,
+      name: Name,
+      phone: Phone,
+      language: Language,
+      allergies: z.array(Allergen).default([]),
+      requestKey: z.uuid(),
+    }),
+    response: z.object({ token: z.string(), booking: GuestBooking }),
   }),
   myCancel: endpoint({
     method: 'POST',

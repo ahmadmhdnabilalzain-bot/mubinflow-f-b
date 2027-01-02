@@ -15,7 +15,7 @@ import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } fr
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
-import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
+import { addToWaitlist, availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import {
   ageNeeded,
@@ -30,6 +30,8 @@ import {
 import { loadRules } from './rules.ts'
 
 const MINUTE = 60_000
+/** More than this many parties waiting and a phone is told to speak to the host. */
+const MOST_WAITING = 60
 /** Upcoming bookings one phone number can hold in a branch through the page. */
 const MAX_PER_PHONE = 3
 /** Bookings one number can make in a day through the page, cancelled ones too: each one sends it messages. */
@@ -95,6 +97,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
     return {
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
+      waitlist: await waitlistOpen(c),
       whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
       name: brand?.name ?? branch.name,
       nameAr: brand?.nameAr ?? null,
@@ -209,6 +212,8 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     depositPaidFils: paid,
     canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    waitAhead: row.status === 'waiting' ? await waitingBefore(ctx, row) : null,
+    waitMinutes: row.status === 'waiting' ? row.quotedMinutes : null,
     ...(row.status === 'booked'
       ? cancellation(row, paid, ctx.now)
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
@@ -262,6 +267,94 @@ export async function limitPerPhone(ctx: Ctx, phone: string, source: 'web' | 'pa
   if (Number(upcoming) >= MAX_PER_PHONE || Number(today) >= MAX_MADE_PER_DAY) {
     throw invalid('online_closed', 'We cannot take this booking online. Please call us')
   }
+}
+
+/** The queue is open while the venue takes parties today: from half an hour before the first arrival to the last. */
+async function waitlistOpen(ctx: Ctx): Promise<boolean> {
+  const rules = await loadRules(ctx)
+  if (!rules.online || !rules.waitlistOnline || (await getBranch(ctx)).status !== 'active') return false
+  const now = ctx.now.getTime()
+  const slots = slotsOn(rules, await today(ctx))
+  const first = slots[0]
+  const last = slots.at(-1)
+  return !!first && !!last && now >= first.at - 30 * MINUTE && now <= last.at
+}
+
+export async function onlineWait(
+  ctx: PublicCtx,
+  branchId: string,
+  input: BodyOf<typeof reservationsApi.onlineWait>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  return inBranch(ctx, companyId, branchId, async (c) => {
+    await lockBook(c)
+    const { requestKey, ...details } = input
+    const phone = normalisePhone(input.phone) ?? input.phone
+    const day = await today(c)
+    // Tapped twice, or scanned again at the door: the same place in the queue.
+    const before = await c.tx
+      .selectFrom('reservations.reservation')
+      .selectAll()
+      .where('branchId', '=', branchId)
+      .where((eb) =>
+        eb.or([
+          eb('requestKey', '=', requestKey),
+          eb.and([
+            eb('phone', '=', phone),
+            eb('businessDay', '=', day),
+            eb('status', 'in', ['waiting', 'ready']),
+          ]),
+        ]),
+      )
+      .executeTakeFirst()
+    // Somebody else's place is never handed to whoever types their number.
+    if (before && before.requestKey !== requestKey) {
+      throw conflict('already_waiting', 'This number is on the list already. Ask the host')
+    }
+    if (before) return { token: token(before), booking: await guestView(c, before) }
+    if (!(await waitlistOpen(c))) {
+      throw invalid('waitlist_closed', 'The waiting list is not open now. Please ask the host')
+    }
+    const { count } = await c.tx
+      .selectFrom('reservations.reservation')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('branchId', '=', branchId)
+      .where('businessDay', '=', day)
+      .where('status', '=', 'waiting')
+      .executeTakeFirstOrThrow()
+    if (Number(count) >= MOST_WAITING) {
+      throw conflict('waitlist_full', 'The waiting list is full. Please ask the host')
+    }
+    const made = await addToWaitlist(c, {
+      ...details,
+      phone,
+      highChairs: 0,
+      seating: 'any',
+      smoking: false,
+      marketingConsent: false,
+    })
+    await c.tx.updateTable('reservations.reservation').set({ requestKey }).where('id', '=', made.id).execute()
+    const row = await getRow(c, made.id)
+    return { token: token(row), booking: await guestView(c, row) }
+  })
+}
+
+/** How many parties of today wait before this one. */
+async function waitingBefore(ctx: Ctx, row: Row): Promise<number> {
+  const { count } = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '=', row.businessDay)
+    .where('status', '=', 'waiting')
+    .where((eb) =>
+      eb.or([
+        eb('createdAt', '<', row.createdAt),
+        eb.and([eb('createdAt', '=', row.createdAt), eb('id', '<', row.id)]),
+      ]),
+    )
+    .executeTakeFirstOrThrow()
+  return Number(count)
 }
 
 export async function onlineBook(
@@ -498,7 +591,8 @@ export async function myOrderTime(
 export async function myCancel(ctx: PublicCtx, token: string) {
   return onMine(ctx, token, async (c, row) => {
     if (row.status !== 'cancelled') {
-      await mustBeChangeable(c, row)
+      // Leaving the queue is always free.
+      if (row.status !== 'waiting' && row.status !== 'ready') await mustBeChangeable(c, row)
       await setStatus(c, row.id, { action: 'cancel' })
     }
     return guestView(c, await getRow(c, row.id))
