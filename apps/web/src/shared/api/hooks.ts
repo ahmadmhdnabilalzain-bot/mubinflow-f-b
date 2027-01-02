@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { sendingDone, sendingKey } from '../lib/sending-key.ts'
 import { useApprovalRequest } from './approval.ts'
 import { ApiError, type CallOptions, call, currentBranchId, pathOf } from './client.ts'
 import { subscribeLive } from './live.ts'
@@ -53,14 +54,27 @@ export function useApi<E extends Endpoint>(
  */
 export function useAction<E extends Endpoint>(
   endpoint: E,
-  options: { refreshes?: Endpoint[]; onDone?: (result: ResponseOf<E>) => void } = {},
+  options: {
+    refreshes?: Endpoint[]
+    onDone?: (result: ResponseOf<E>) => void
+    /**
+     * For actions that add something each time: the same content keeps its key until it is answered, so a second tap
+     * after a lost answer adds nothing. `{ id }` names a field of the body that is made anew for each tap.
+     */
+    once?: true | { id: string }
+  } = {},
 ): UseMutationResult<ResponseOf<E>, ApiError, CallOptions<E>> {
   const client = useQueryClient()
   const requestApproval = useApprovalRequest()
   return useMutation<ResponseOf<E>, ApiError, CallOptions<E>>({
-    mutationFn: async (input) => {
+    mutationFn: async (given) => {
+      const { input, sending } = options.once ? keyed(endpoint, given, options.once) : { input: given }
+      const answered = <T>(result: T) => {
+        if (sending) sendingDone(sending)
+        return result
+      }
       try {
-        return await call(endpoint, input)
+        return answered(await call(endpoint, input))
       } catch (error) {
         const permission =
           error instanceof ApiError && error.code === 'forbidden' ? error.details.permission : null
@@ -71,7 +85,7 @@ export function useAction<E extends Endpoint>(
           body: input.body,
         })
         if (!approvalToken) throw error
-        return call(endpoint, { ...input, approvalToken })
+        return answered(await call(endpoint, { ...input, approvalToken }))
       }
     },
     onSuccess: async (result) => {
@@ -81,6 +95,18 @@ export function useAction<E extends Endpoint>(
       )
     },
   })
+}
+
+function keyed<E extends Endpoint>(endpoint: E, given: CallOptions<E>, once: true | { id: string }) {
+  const field = once === true ? null : once.id
+  const body = given.body as Record<string, unknown> | undefined
+  const said = field ? { ...body, [field]: undefined } : body
+  const sending = `${endpoint.method} ${pathOf(endpoint, given.params)} ${JSON.stringify(said ?? null)}`
+  const requestKey = sendingKey(sending, null)
+  const input = field
+    ? { ...given, requestKey, body: { ...body, [field]: requestKey } }
+    : { ...given, requestKey }
+  return { input: input as CallOptions<E>, sending }
 }
 
 /** Refreshes reads when the server announces a change to one of the topics. */

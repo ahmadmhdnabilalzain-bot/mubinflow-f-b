@@ -1,4 +1,4 @@
-import { giftPublicApi, paymentsApi } from '@mubinflow/contracts'
+import { giftPublicApi, paymentsApi, treatsApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
@@ -57,6 +57,15 @@ import {
 } from '../application/shift.ts'
 import { renewSubscription, subscribe } from '../application/subscriptions.ts'
 import { addCardTip, cardTips } from '../application/tips.ts'
+import {
+  buyTreat,
+  refuseTreat,
+  saveTreatSettings,
+  treatBought,
+  treatGift,
+  treatPage,
+  treatSettings,
+} from '../application/treats.ts'
 import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(register: Implement): void {
@@ -146,6 +155,13 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.giveOwed, (ctx, { params, body }) => giveOwed(ctx, params.id, body))
   implement(api.findValueSales, (ctx, { body }) => findValueSales(ctx, body.phone))
   implement(api.showCode, (ctx, { params, body }) => showCode(ctx, params.id, body.phone))
+  implement(treatsApi.settings, (ctx) => treatSettings(ctx))
+  implement(treatsApi.save, (ctx, { body }) => saveTreatSettings(ctx, body))
+  implement.public(treatsApi.page, (ctx, { params }) => treatPage(ctx, params.branchId))
+  implement.public(treatsApi.buy, (ctx, { params, body }) => buyTreat(ctx, params.branchId, body))
+  implement.public(treatsApi.bought, (ctx, { params }) => treatBought(ctx, params.branchId, params.id))
+  implement.public(treatsApi.gift, (ctx, { params }) => treatGift(ctx, params.branchId, params.token))
+  implement.public(treatsApi.refuse, (ctx, { params }) => refuseTreat(ctx, params.branchId, params.token))
   implement(api.giftPage, (ctx) => giftPageSettings(ctx))
   implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
   implement.public(giftPublicApi.wallet, (ctx, { params }) => giftWallet(ctx, params.branchId, params.id))

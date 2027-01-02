@@ -26,6 +26,9 @@ export { setVenueDns, type VenueDns } from './application/venue-certificates.ts'
 export const venueLink = async (services: Services, inside?: Ctx): Promise<CloudLink> =>
   (await lineOf.get(services)?.about(inside)) ?? NOT_LINKED
 
+/** A venue's own server whose line to the cloud is down. Reads nothing: guests' phones ask all the time. */
+export const lineIsDown = (services: Services): boolean => lineOf.get(services)?.online === false
+
 /** Each running server has its own connections. */
 const connectionsOf = new WeakMap<Services, VenueConnections>()
 const lineOf = new WeakMap<Services, CloudLine>()
