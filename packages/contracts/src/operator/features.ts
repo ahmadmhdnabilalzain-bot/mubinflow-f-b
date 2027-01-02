@@ -199,6 +199,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'operator/plans',
   'operator/resellers',
   'operator/team',
+  'operator/texts',
   'orders',
   'orders/:id',
   'pickup',
