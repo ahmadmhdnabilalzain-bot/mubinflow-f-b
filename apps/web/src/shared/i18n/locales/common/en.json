@@ -162,5 +162,6 @@
   "wallet.apple": "Add to Apple Wallet",
   "wallet.google": "Add to Google Wallet",
   "wallet.practice": "Practice card: no phone accepts it yet.",
+  "errors.tabs_tonight": "Tabs are still open tonight. Tick the box to close the drawer all the same",
   "already_saved_then": "What you changed since is not saved. Check what is there before saving more."
 }

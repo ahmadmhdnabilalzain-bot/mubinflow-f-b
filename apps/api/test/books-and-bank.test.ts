@@ -50,7 +50,7 @@ it('says that a cancelled expense was matched to the statement, and opens the ma
   const listed = await owner.call(ledgerApi.listExpenses, { query: {} })
   expect(listed.find((e) => e.id === expense.id)?.bankMatched).toBe(true)
   await expect(owner.call(ledgerApi.cancelExpense, { params: { id: expense.id } })).rejects.toMatchObject({
-    code: 'expense_matched',
+    code: 'entry_matched',
   })
   await owner.call(ledgerApi.cancelExpense, { params: { id: expense.id }, body: { unmatch: true } })
   expect((await owner.call(ledgerApi.bank)).lines[0]?.matched).toBe(false)
@@ -123,4 +123,39 @@ it('points to the payout that still has to be recorded when money comes in that 
       [-100, false],
     ]),
   )
+})
+
+it('treats reversing a matched entry from the journal as openly as cancelling the expense', async () => {
+  const { owner, spend } = await ready()
+  const expense = await spend(22_200)
+  await owner.call(ledgerApi.importBank, {
+    body: { rows: [{ date: '2027-01-01', description: 'Cleaner', amountFils: -22_200 }] },
+  })
+  const line = (await owner.call(ledgerApi.bank)).lines[0]
+  const target = line?.suggestions[0]?.id ?? ''
+  const match = () =>
+    owner.call(ledgerApi.matchBankLine, {
+      params: { id: line?.id ?? '' },
+      body: { kind: 'entry', targetId: target },
+    })
+  await match()
+  const entry = (await owner.call(ledgerApi.journal)).items.find((e) => e.sourceType === 'expense')
+  expect(entry?.bankMatched).toBe(true)
+  const reverse = (unmatch?: boolean) =>
+    owner.call(ledgerApi.reverseEntry, {
+      params: { id: entry?.id ?? '' },
+      body: { date: '2027-01-01', ...(unmatch ? { unmatch } : {}) },
+    })
+  await expect(reverse()).rejects.toMatchObject({ code: 'entry_matched' })
+  await reverse(true)
+  // The expense is cancelled with it, the line is free again, and the cancelled entry is offered to nobody.
+  expect(
+    (await owner.call(ledgerApi.listExpenses, { query: {} })).find((e) => e.id === expense.id),
+  ).toMatchObject({
+    cancelled: true,
+  })
+  const after = await owner.call(ledgerApi.bank)
+  expect(after.lines[0]).toMatchObject({ matched: false, suggestions: [] })
+  expect(after.notOnStatement).toEqual([])
+  await expect(match()).rejects.toMatchObject({ code: 'already_reversed' })
 })

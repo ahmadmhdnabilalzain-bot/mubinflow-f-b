@@ -646,7 +646,7 @@ describe('bar tabs', () => {
     await expect(
       waiter.call(nightlifeApi.walkOut, { params: { id: c.tab.id }, body: {} }),
     ).rejects.toMatchObject({ status: 403 })
-    expect(await c.walkOut()).toEqual({ capturedFils: 30_000, outstandingFils: 50_000 })
+    expect(await c.walkOut()).toMatchObject({ capturedFils: 30_000, outstandingFils: 50_000 })
     const order = await c.order()
     expect(order).toMatchObject({ status: 'closed', openFils: 0, discounts: [] })
     expect(order.totals).toMatchObject({ totalFils: 80_000, vatFils: VAT })

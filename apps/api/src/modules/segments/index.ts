@@ -2,6 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { leaveOffGuestMenus } from '../ordering/index.ts'
 import { guardTillMethod } from '../payments/index.ts'
 import { setBookedDishes } from '../purchasing/index.ts'
+import { describeSegmentsApprovals } from './application/approval-subjects.ts'
 import { onBookingRefund, spotItemIds } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
@@ -25,6 +26,8 @@ guardTillMethod(assertTakesCash)
 export { spotItemIds } from './application/beach.ts'
 export { type EventDish, eventDishes, eventValues } from './application/demand.ts'
 export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
+
+describeSegmentsApprovals()
 
 export const segmentsModule: AppModule = {
   name: 'segments',

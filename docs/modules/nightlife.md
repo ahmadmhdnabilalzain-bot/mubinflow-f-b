@@ -29,6 +29,11 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **A drink token** is one drink: a line of one, priced up to the Night settings limit (AED 100 to start), never a package. Bottles go through a manager's comp and its money limit.
 - **A cover with drink credit needs a wristband number** at the door: the credit is found by it.
 
+- **Online tickets** (`/tickets/<branch>`): a published ticketed night can have kinds of ticket with a price and places. A buyer's places are held for 35 minutes on an ordinary bill with a pay-by time, and come back if unpaid. The door code is worked out from the ticket (nothing that opens the door is stored) and typed or scanned into the door's search box. Giving the whole price back on the invoice voids the ticket. A branch with its own server cannot sell online, as with other online payments.
+- **Minimum spend at the till:** no money is taken for a table short of its minimum until the difference is charged or a manager lets it go with a reason. Bookings with a minimum are held to the same.
+- **Given away:** comps, tokens, staff discounts and prices brought down count against one nightly limit per person who allowed them.
+- **Closing:** card holds typed by hand show as unconfirmed, with notices saying what to take or release. Tabs from last night are settled, carried over or written off before a drawer closes. At night venues, money taken after closing into last night's open shift belongs to that night.
+
 ## Decisions
 
 - Entry age comes from `doorAge` in uae-rules: 21 everywhere. Ras Al Khaimah's reported 18 only when the owner ticks it.
@@ -44,5 +49,6 @@ All tables are `'up'` with a branch. The door, bar, tables, cloakroom and shisha
 
 - No card hold through a payment company. `setCardHold` is the place for a connected terminal.
 - A debt collected after it was written off has no screen; the accountant books it.
-- No bottle presentation, no printed tickets or tokens, no online ticket sales.
+- No bottle presentation, no printed tickets or tokens.
+- Online tickets: a guest cannot cancel by themselves, and nothing is sent to their phone (the page with the code is what they keep). A called-off night's tickets are refunded one by one from their invoices.
 - No age prompt when alcohol is added on the order screen.

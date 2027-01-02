@@ -225,3 +225,11 @@ Regression tests: `apps/api/test/two-servers.test.ts` (3, all fail with the old 
 More stock-only runs on the old code with the same delays failed 2 of 36, 4 of 42 and 2 of 42. The inbox failure never showed by itself; its cause rests on the delay above.
 
 On `claude/stage-5` 16abf469: lint and typecheck clean, `vitest run` 461 files, 3559 tests passed. The loops ran on e093ff78. Build, browser tests and the deploy test were not run again: the only product change is the time `pull` writes down. GitHub CI has not run and nothing is on `main`.
+
+## The public link, first version (2 January 2027)
+
+**A user can now:** publish one page per branch at `/v/<name>` (Settings, Public page), in English and Arabic, and put a separate link on Instagram, Google and print. A guest chooses dine in, delivery or pick-up, sees only what the venue offers, can chat or call, and finds the bookings made in their browser. The owner sees visits and choices per link.
+
+**Proof** on `a6381fb1`: lint and typecheck clean; `vitest run` 3672 passed, 1 skipped, 1 failed; build ok; browser tests `publicpage every-page help reservations guest-ordering` 37 passed. The failure is `statement-budget.test.ts` (sending an order takes 91 statements, 87 allowed), which `claude/stage-5` edcfafa6 fails the same way on its own.
+
+**Not done:** sign-in by code and the guest's account (past visits, orders, points, data download and deletion), own web address opening this page, link preview and search data, gift cards, tickets, waiting list and event requests on the page, counting bookings (`booked`), the full browser suite and the deploy test. Nothing is on `main`.
