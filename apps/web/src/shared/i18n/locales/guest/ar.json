@@ -419,5 +419,7 @@
   "add_dish": "أضف {name}",
   "edit_dish": "عدّل {name}",
   "edit": "تعديل",
-  "save_line": "حفظ · {amount}"
+  "save_line": "حفظ · {amount}",
+  "children.open": "قائمة الأطفال",
+  "children.all": "القائمة كاملة"
 }

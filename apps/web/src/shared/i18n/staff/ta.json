@@ -2395,5 +2395,19 @@
   "stock:weigh.under": "செய்முறையைவிட {qty} குறைவு",
   "ordering:arrivals.ticket": "புதிய டிக்கெட்: {names}",
   "ordering:arrivals.call": "ஒரு மேசை அழைக்கிறது",
-  "ordering:arrivals.ready": "உணவு தயார்: {names}"
+  "ordering:arrivals.ready": "உணவு தயார்: {names}",
+  "purchasing:prep.title": "உருக்குதல் மற்றும் தயாரிப்பு",
+  "purchasing:prep.today": "இன்று",
+  "purchasing:prep.tomorrow": "நாளை",
+  "purchasing:prep.booked": "முன்பதிவு விருந்தினர்: {count}",
+  "purchasing:prep.thaw": "ஃப்ரீசரிலிருந்து எடுக்கவும்",
+  "purchasing:prep.make": "முன்கூட்டியே செய்யவும்",
+  "purchasing:prep.need": "நாளுக்கு {need} தேவை; இருப்பு {have}",
+  "purchasing:prep.short": "இருப்பு போதாது",
+  "purchasing:prep.done": "முடிந்தது",
+  "purchasing:prep.done_by": "{name} செய்தார்",
+  "purchasing:prep.none": "இந்த நாளுக்கு எதுவும் இல்லை",
+  "ordering:kds.plate": "சரியான தட்டு",
+  "ordering:kds.plate_photo": "தயாரான தட்டின் படம் {number}",
+  "ordering:kds.children": "முதலில் குழந்தைகள்"
 }

@@ -126,6 +126,7 @@ export interface CatalogItem {
   minQty: Generated<number>
   perPerson: Generated<boolean>
   marketPrice: Generated<boolean>
+  forChildren: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -4815,6 +4816,7 @@ export interface OrderingTicket {
   startedAt: string | null
   again: Generated<boolean>
   startedById: string | null
+  forChildren: Generated<boolean>
 }
 
 export interface OrderingTicketLine {
@@ -6611,6 +6613,20 @@ export interface PurchasingPreference {
   rowNode: string | null
 }
 
+export interface PurchasingPrepTick {
+  id: string
+  companyId: string
+  branchId: string
+  day: string
+  ingredientId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPrice {
   id: string
   companyId: string
@@ -7958,6 +7974,20 @@ export interface StockRecipePhoto {
   rowNode: string | null
 }
 
+export interface StockRecipeSteps {
+  id: string
+  companyId: string
+  menuItemId: string
+  language: string
+  text: string
+  source: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockRecipeVersion {
   id: string
   companyId: string
@@ -8850,6 +8880,7 @@ export interface DB {
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.preference': PurchasingPreference
+  'purchasing.prepTick': PurchasingPrepTick
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.rebate': PurchasingRebate
@@ -8929,6 +8960,7 @@ export interface DB {
   'stock.priceNet': StockPriceNet
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
+  'stock.recipeSteps': StockRecipeSteps
   'stock.recipeVersion': StockRecipeVersion
   'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine

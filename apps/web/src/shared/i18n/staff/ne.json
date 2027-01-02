@@ -2395,5 +2395,19 @@
   "stock:weigh.under": "रेसिपीभन्दा {qty} कम",
   "ordering:arrivals.ticket": "नयाँ टिकट: {names}",
   "ordering:arrivals.call": "एउटा टेबलले बोलाउँदैछ",
-  "ordering:arrivals.ready": "खाना तयार: {names}"
+  "ordering:arrivals.ready": "खाना तयार: {names}",
+  "purchasing:prep.title": "पगाल्ने र तयारी",
+  "purchasing:prep.today": "आज",
+  "purchasing:prep.tomorrow": "भोलि",
+  "purchasing:prep.booked": "बुक भएका पाहुना: {count}",
+  "purchasing:prep.thaw": "फ्रिजरबाट निकाल्नुहोस्",
+  "purchasing:prep.make": "पहिले नै बनाउनुहोस्",
+  "purchasing:prep.need": "दिनमा {need} लाग्छ; स्टकमा {have}",
+  "purchasing:prep.short": "स्टक पुग्दैन",
+  "purchasing:prep.done": "भयो",
+  "purchasing:prep.done_by": "{name} ले गर्यो",
+  "purchasing:prep.none": "यस दिनका लागि केही छैन",
+  "ordering:kds.plate": "सही प्लेट",
+  "ordering:kds.plate_photo": "तयार प्लेटको फोटो {number}",
+  "ordering:kds.children": "पहिले बालबालिका"
 }

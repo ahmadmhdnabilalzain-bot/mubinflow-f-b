@@ -140,6 +140,7 @@ export const SellableItem = z.object({
   tags: z.array(FoodTag),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  forChildren: z.boolean().optional(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
   prepMinutes: z.int().nullable(),

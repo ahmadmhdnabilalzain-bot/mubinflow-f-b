@@ -923,5 +923,6 @@
   "waiting.confirm_two": "تأكيد صنفين وإضافتهما إلى القائمة",
   "waiting.confirm_few": "تأكيد {count} أصناف وإضافتها إلى القائمة",
   "waiting.confirm_many": "تأكيد {count} صنفاً وإضافتها إلى القائمة",
-  "waiting.confirm_other": "تأكيد {count} صنف وإضافتها إلى القائمة"
+  "waiting.confirm_other": "تأكيد {count} صنف وإضافتها إلى القائمة",
+  "field.for_children": "طبق للأطفال"
 }

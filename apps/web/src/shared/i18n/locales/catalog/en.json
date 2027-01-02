@@ -917,5 +917,6 @@
   "waiting.confirm_two": "Confirm {count} dishes and put them on the menu",
   "waiting.confirm_few": "Confirm {count} dishes and put them on the menu",
   "waiting.confirm_many": "Confirm {count} dishes and put them on the menu",
-  "waiting.confirm_other": "Confirm {count} dishes and put them on the menu"
+  "waiting.confirm_other": "Confirm {count} dishes and put them on the menu",
+  "field.for_children": "A children’s dish"
 }

@@ -15,6 +15,7 @@ import {
   paged,
 } from '../shared/fields.ts'
 import { Allergen, ItemType, PrepArea } from '../shared/food.ts'
+import { CookLanguage } from '../stock/index.ts'
 import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.ts'
 import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 
@@ -483,6 +484,10 @@ export const OrderingSettings = z.object({
   popularThisHour: z.boolean().default(false),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
+  /** Dishes marked for children are cooked first, on a ticket of their own. */
+  childrenFirst: z.boolean().default(true),
+  /** The other food sent with them to the same table reaches the kitchen this much later. 0: no wait. */
+  childrenHeadStartMinutes: z.int().min(0).max(20).default(5),
   /** The kitchen screen opens a recipe card for each dish. */
   recipeCards: z.boolean().default(false),
   /** The kitchen screen says when to start each dish of a ticket, so that they are ready together. */
@@ -555,6 +560,8 @@ export const Ticket = z.object({
   /** When a pre-order is wanted. */
   dueAt: IsoDateTime.nullable(),
   rush: z.boolean(),
+  /** A child's food: made first. */
+  forChildren: z.boolean().default(false),
   /** To be on the table as the fast is broken. */
   atMaghrib: z.boolean().default(false),
   /** Cooked a second time because it came back. */
@@ -591,6 +598,10 @@ export const RecipeCard = z.object({
   leaveOut: z.array(z.string()),
   note: z.string().nullable(),
   allergens: z.array(Allergen),
+  /** Photos of how the plate should look when it leaves the kitchen. */
+  platePhotoIds: z.array(Id),
+  /** The language of the steps shown, when somebody wrote them in the cook's. Null: as the recipe has them. */
+  stepsLanguage: CookLanguage.nullable(),
   /** Empty when nobody has written a recipe. */
   ingredients: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
@@ -1216,6 +1227,8 @@ export const orderingApi = {
     ...branch,
     access: 'ordering.run_kitchen',
     params: IdParams,
+    /** The language the cook reads: steps written in it are given instead of the recipe's own. */
+    query: z.object({ language: CookLanguage.optional() }),
     response: RecipeCard,
   }),
   bumpTicket: endpoint({

@@ -94,6 +94,8 @@ const itemShape = {
   tags: z.array(FoodTag).max(40),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  /** On the children's picture menu, and cooked first. Left out keeps what was there. */
+  forChildren: z.boolean().optional(),
   minAge: z.int().min(1).max(99).nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
   /** How the figure was worked out. */

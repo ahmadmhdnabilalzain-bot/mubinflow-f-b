@@ -2395,5 +2395,19 @@
   "stock:weigh.under": "রেসিপির চেয়ে {qty} কম",
   "ordering:arrivals.ticket": "নতুন টিকিট: {names}",
   "ordering:arrivals.call": "একটি টেবিল ডাকছে",
-  "ordering:arrivals.ready": "খাবার তৈরি: {names}"
+  "ordering:arrivals.ready": "খাবার তৈরি: {names}",
+  "purchasing:prep.title": "বরফ ছাড়ানো ও প্রস্তুতি",
+  "purchasing:prep.today": "আজ",
+  "purchasing:prep.tomorrow": "আগামীকাল",
+  "purchasing:prep.booked": "বুক করা অতিথি: {count}",
+  "purchasing:prep.thaw": "ফ্রিজার থেকে বের করুন",
+  "purchasing:prep.make": "আগে থেকে বানান",
+  "purchasing:prep.need": "দিনে লাগবে {need}; স্টকে {have}",
+  "purchasing:prep.short": "স্টক কম",
+  "purchasing:prep.done": "হয়েছে",
+  "purchasing:prep.done_by": "{name} করেছেন",
+  "purchasing:prep.none": "এই দিনের জন্য কিছু নেই",
+  "ordering:kds.plate": "সঠিক প্লেট",
+  "ordering:kds.plate_photo": "তৈরি প্লেটের ছবি {number}",
+  "ordering:kds.children": "আগে শিশু"
 }

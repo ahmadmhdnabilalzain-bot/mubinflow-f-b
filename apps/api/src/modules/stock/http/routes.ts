@@ -35,6 +35,9 @@ export function stockRoutes(implement: Implement): void {
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
   implement(api.recipeBook, (ctx) => cooks.recipeBook(ctx))
   implement(api.recipeBookPage, (ctx, { params }) => cooks.recipeBookPage(ctx, params.id))
+  implement(api.saveRecipeSteps, (ctx, { params, body }) =>
+    cooks.saveRecipeSteps(ctx, params.id, params.language, body.text),
+  )
   implement(api.approveRecipe, (ctx, { params, body }) => cooks.approveRecipe(ctx, params.id, body.approved))
   implement(api.addRecipePhoto, (ctx, { params, body }) => cooks.addRecipePhoto(ctx, params.id, body.fileId))
   implement(api.removeRecipePhoto, (ctx, { params }) => cooks.removeRecipePhoto(ctx, params.id))

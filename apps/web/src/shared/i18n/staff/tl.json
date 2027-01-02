@@ -2395,5 +2395,19 @@
   "stock:weigh.under": "{qty} na kulang sa recipe",
   "ordering:arrivals.ticket": "Bagong ticket: {names}",
   "ordering:arrivals.call": "May tumatawag na mesa",
-  "ordering:arrivals.ready": "Handa na ang pagkain: {names}"
+  "ordering:arrivals.ready": "Handa na ang pagkain: {names}",
+  "purchasing:prep.title": "Pag-thaw at paghahanda",
+  "purchasing:prep.today": "Ngayon",
+  "purchasing:prep.tomorrow": "Bukas",
+  "purchasing:prep.booked": "Naka-book na bisita: {count}",
+  "purchasing:prep.thaw": "Ilabas sa freezer",
+  "purchasing:prep.make": "Gawin nang maaga",
+  "purchasing:prep.need": "Gagamitin sa araw {need}; nasa stock {have}",
+  "purchasing:prep.short": "Kulang ang stock",
+  "purchasing:prep.done": "Tapos",
+  "purchasing:prep.done_by": "Ginawa ni {name}",
+  "purchasing:prep.none": "Walang i-thaw o gagawin sa araw na ito",
+  "ordering:kds.plate": "Tamang plato",
+  "ordering:kds.plate_photo": "Larawan {number} ng tapos na plato",
+  "ordering:kds.children": "Unahin ang bata"
 }

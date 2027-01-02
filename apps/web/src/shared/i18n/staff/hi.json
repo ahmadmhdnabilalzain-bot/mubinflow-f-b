@@ -2395,5 +2395,19 @@
   "stock:weigh.under": "रेसिपी से {qty} कम",
   "ordering:arrivals.ticket": "नया टिकट: {names}",
   "ordering:arrivals.call": "एक टेबल बुला रही है",
-  "ordering:arrivals.ready": "खाना तैयार: {names}"
+  "ordering:arrivals.ready": "खाना तैयार: {names}",
+  "purchasing:prep.title": "पिघलाना और तैयारी",
+  "purchasing:prep.today": "आज",
+  "purchasing:prep.tomorrow": "कल",
+  "purchasing:prep.booked": "बुक मेहमान: {count}",
+  "purchasing:prep.thaw": "फ़्रीज़र से निकालें",
+  "purchasing:prep.make": "पहले से बनाएँ",
+  "purchasing:prep.need": "दिन में {need} लगेगा; स्टॉक में {have}",
+  "purchasing:prep.short": "स्टॉक कम है",
+  "purchasing:prep.done": "हो गया",
+  "purchasing:prep.done_by": "{name} ने किया",
+  "purchasing:prep.none": "इस दिन पिघलाने या बनाने को कुछ नहीं",
+  "ordering:kds.plate": "सही प्लेट",
+  "ordering:kds.plate_photo": "तैयार प्लेट की फ़ोटो {number}",
+  "ordering:kds.children": "पहले बच्चे"
 }

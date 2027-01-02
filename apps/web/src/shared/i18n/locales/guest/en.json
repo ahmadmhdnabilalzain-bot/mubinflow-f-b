@@ -415,5 +415,7 @@
   "add_dish": "Add {name}",
   "edit_dish": "Edit {name}",
   "edit": "Edit",
-  "save_line": "Save · {amount}"
+  "save_line": "Save · {amount}",
+  "children.open": "Children’s menu",
+  "children.all": "The whole menu"
 }
