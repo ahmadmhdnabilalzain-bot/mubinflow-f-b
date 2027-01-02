@@ -250,6 +250,7 @@
   "pay.remove_reward": "Remove reward: {name}",
   "pay.paid": "Paid",
   "pay.change": "Change",
+  "hand.done": "Handed over",
   "pay.next": "Next sale",
   "pay.receipt": "Print receipt",
   "pay.back": "Back to the till",
