@@ -167,7 +167,8 @@ export function OrderScreen({
     const next = { ...changed, confirmAllergy: found.length > 0, sawAllergens: found }
     const apply = () => {
       if (lastLine.qty > 1_000) {
-        const one = { ...next, key: newId(), qty: 1_000 }
+        // Other extras are priced afresh: held to the price without them, the till would say a price changed.
+        const one = { ...next, key: newId(), qty: 1_000, told: undefined }
         basket.setLines((all) => [
           ...all.map((l) => (l.key === lastLine.key ? { ...l, qty: l.qty - 1_000 } : l)),
           one,
