@@ -4512,6 +4512,7 @@ export interface SegmentsEvent {
   goodsLineIds: Generated<string[]>
   otherCostFils: Generated<number>
   acceptedBy: string | null
+  emirate: string | null
 }
 
 export interface SegmentsEventInvoice {
@@ -4549,6 +4550,7 @@ export interface SegmentsEventItem {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  nameAr: string | null
 }
 
 export interface SegmentsFranchise {
@@ -4715,7 +4717,7 @@ export interface SegmentsRoomPosting {
   amountFils: number
   businessDay: string
   at: string
-  state: 'waiting' | 'sent' | 'failed' | 'by_hand'
+  state: 'waiting' | 'sent' | 'failed' | 'by_hand' | 'dropped'
   reference: string | null
   problem: string | null
   createdAt: Generated<string>
@@ -4758,6 +4760,7 @@ export interface SegmentsSpotBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  returnedFils: Generated<number>
 }
 
 export interface SegmentsSupplyItem {

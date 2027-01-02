@@ -566,5 +566,9 @@
   "client.state.replaced": "There is a newer quotation. Ask us for its link.",
   "client.state.expired": "This quotation has expired. Ask us for a new one.",
   "client.state.closed": "This quotation is closed.",
-  "errors.billed_to_hotel": "This is billed to the hotel, not the room"
+  "errors.billed_to_hotel": "This is billed to the hotel, not the room",
+  "errors.charge_refunded": "This was given back and is not sent",
+  "hotel.state.dropped": "Given back, not sent",
+  "catering.emirate": "Client’s emirate",
+  "room.tip": "Tip (if the guest adds one)"
 }

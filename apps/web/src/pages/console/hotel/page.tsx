@@ -31,7 +31,13 @@ import {
   useToast,
 } from '@/shared/ui'
 
-const TONES = { waiting: 'info', sent: 'good', failed: 'danger', by_hand: 'warn' } as const
+const TONES = {
+  waiting: 'info',
+  sent: 'good',
+  failed: 'danger',
+  by_hand: 'warn',
+  dropped: 'neutral',
+} as const
 
 export default function HotelPage() {
   const t = useT('segments')
@@ -65,7 +71,10 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
   const again = (id: string, byHand: boolean) =>
     retry.mutate({ params: { id }, body: { byHand } }, { onError: (e) => toast('error', errorText(e)) })
   if (rows.length === 0) return <EmptyState title={t('hotel.none')} body={t('hotel.none_body')} />
-  const sum = rows.reduce((s, r) => s + (r.kind === 'reversal' ? -r.amountFils : r.amountFils), 0)
+  // The hotel owes only what it took or is still to be given.
+  const sum = rows
+    .filter((r) => r.state !== 'failed' && r.state !== 'dropped')
+    .reduce((s, r) => s + (r.kind === 'reversal' ? -r.amountFils : r.amountFils), 0)
   return (
     <div className="grid gap-3">
       <p className="font-semibold">{t('hotel.total', { amount: format.money(sum) })}</p>
