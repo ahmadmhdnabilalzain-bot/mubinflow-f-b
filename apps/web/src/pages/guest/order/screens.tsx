@@ -8,6 +8,15 @@ const files = {
   bill: () => import('./bill.tsx'),
   checkout: () => import('./checkout.tsx'),
   item: () => import('./item-sheet.tsx'),
+  rate: () => import('./rate.tsx'),
+}
+/** Opened by a link or on a kiosk only: nobody reading the menu waits for these, or needs them behind it. */
+const elsewhere = {
+  receipt: () => import('./receipt.tsx'),
+  billPage: () => import('./bill-page.tsx'),
+  payLink: () => import('./pay-link.tsx'),
+  legal: () => import('./legal-page.tsx'),
+  kioskPay: () => import('./kiosk-pay.tsx'),
   fair: () => import('./fair-sheet.tsx'),
 }
 
@@ -35,7 +44,14 @@ export const Bill = later(async () => (await files.bill()).Bill)
 export const Pay = later(async () => (await files.bill()).Pay)
 export const Cart = later(async () => (await files.checkout()).Cart)
 export const ItemSheet = later(async () => (await files.item()).ItemSheet)
-export const FairSheet = later(async () => (await files.fair()).FairSheet)
+export const FairSheet = later(async () => (await elsewhere.fair()).FairSheet)
+
+export const Rate = later(async () => (await files.rate()).Rate)
+export const Receipt = later(async () => (await elsewhere.receipt()).Receipt)
+export const BillPage = later(async () => (await elsewhere.billPage()).BillPage)
+export const PayLinkPage = later(async () => (await elsewhere.payLink()).PayLinkPage)
+export const Legal = later(async () => (await elsewhere.legal()).Legal)
+export const KioskPay = later(async () => (await elsewhere.kioskPay()).KioskPay)
 
 export const fetchScreens = () => {
   for (const load of Object.values(files)) patiently<unknown>(load)
