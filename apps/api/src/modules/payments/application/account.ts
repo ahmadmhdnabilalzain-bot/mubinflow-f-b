@@ -72,19 +72,16 @@ const described = (company: GatewayCompany): GatewaySettings['companies'][number
   id: company.id,
   name: company.name,
   kind: company.kind,
+  ...(company.asksPhone ? { asksPhone: true } : {}),
   fields: company.fields.filter((field) => !field.generated).map(({ generated: _, ...field }) => field),
   can: company.can,
   confirmed: company.confirmed,
 })
 
-export async function gatewaySettings(ctx: Ctx): Promise<GatewaySettings> {
-  const account = await activeAccount(ctx)
-  const company = account ? companyNamed(account.provider) : undefined
+/** What a screen may see of the fields stored for one account. */
+function storedOf(account: AccountRow, company: GatewayCompany | undefined) {
   const shown = company?.fields.filter((field) => !field.generated) ?? []
   return {
-    provider: account?.provider ?? null,
-    testMode: account?.testMode ?? false,
-    keyHint: account?.keyHint ?? null,
     values: Object.fromEntries(
       shown.flatMap((field) => {
         const value = field.secret ? null : storedValue(account, field)
@@ -92,6 +89,40 @@ export async function gatewaySettings(ctx: Ctx): Promise<GatewaySettings> {
       }),
     ),
     saved: shown.filter((field) => field.secret && storedValue(account, field)).map((field) => field.key),
+  }
+}
+
+/** The ways to pay that are on beside cards, and have what they need to work. */
+export async function otherWays(ctx: Ctx): Promise<GatewayCompany[]> {
+  const active = await rows(ctx).where('active', '=', true).execute()
+  return active.flatMap((account) => {
+    const company = companyNamed(account.provider)
+    if (!company || company.kind === 'card' || !offered(ctx, company)) return []
+    return company.fields.some((f) => f.need === 'pay' && !storedValue(account, f)) ? [] : [company]
+  })
+}
+
+export async function gatewaySettings(ctx: Ctx): Promise<GatewaySettings> {
+  const account = await activeAccount(ctx)
+  const company = account ? companyNamed(account.provider) : undefined
+  const beside = (await rows(ctx).where('active', '=', true).execute()).flatMap((other) => {
+    const its = companyNamed(other.provider)
+    if (!its || its.kind === 'card') return []
+    return [
+      {
+        provider: other.provider,
+        testMode: other.testMode,
+        ...storedOf(other, its),
+        missing: missingOf(ctx, other, its),
+      },
+    ]
+  })
+  return {
+    provider: account?.provider ?? null,
+    testMode: account?.testMode ?? false,
+    keyHint: account?.keyHint ?? null,
+    ...(account ? storedOf(account, company) : { values: {}, saved: [] }),
+    beside,
     webhookUrl:
       account && company?.can.news === 'webhook'
         ? `${ctx.services.guestUrl()}${webhookPath(account.id)}`
@@ -114,9 +145,20 @@ export async function saveGateway(ctx: Ctx, input: z.output<typeof GatewayInput>
     throw invalid('test_gateway_off', 'The practice gateway is not available on a live system')
   }
   await ctx.lock('payments.gateway')
+  if (company && input.off) {
+    await ctx.tx
+      .updateTable('payments.gateway')
+      .set({ active: false })
+      .where('companyId', '=', ctx.companyId)
+      .where('provider', '=', company.id)
+      .execute()
+    await ctx.audit('payments.gateway_saved', { details: { provider, off: true } })
+    return gatewaySettings(ctx)
+  }
   // Turning one on turns off the others of its kind. Turning online payment off turns off all.
+  // One card company at a time; the ways beside cards stand next to each other.
   const replaced = (await rows(ctx).where('active', '=', true).execute()).filter(
-    (other) => !company || companyNamed(other.provider)?.kind === company.kind,
+    (other) => !company || (company.kind === 'card' && companyNamed(other.provider)?.kind === 'card'),
   )
   if (replaced.length) {
     await ctx.tx

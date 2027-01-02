@@ -15,6 +15,7 @@
   "errors.check_not_wanted": "Only a bill payment names a bill.",
   "errors.gateway_unreachable": "The payment company did not answer. Try again.",
   "errors.bad_signature": "The signature is not right.",
+  "audit.buyer_looked_up": "Gift card purchases looked up by phone number",
   "audit.gateway_saved": "Online payment account saved",
   "audit.online_started": "Online payment started",
   "audit.online_paid": "Online payment received",
@@ -628,5 +629,12 @@
   "errors.unknown_company": "This payment company is not known.",
   "errors.bad_choice": "Choose one of the choices offered.",
   "errors.refund_not_repeatable": "Look in your account with the payment company whether the money went back. If it did, record it as given back.",
-  "card.ask": "Ask the card machine"
+  "card.ask": "Ask the card machine",
+  "errors.phone_needed": "Give a UAE mobile number",
+  "errors.way_refused": "This way of paying was not accepted. Choose another",
+  "settings.beside": "Pay later and bank payments",
+  "settings.beside_intro": "Offered to the guest beside the card, on the page the code on their bill opens.",
+  "settings.switch_off": "Switch off",
+  "settings.on": "On",
+  "settings.off_done": "Switched off"
 }

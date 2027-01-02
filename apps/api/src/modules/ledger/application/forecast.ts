@@ -24,6 +24,15 @@ export async function saveLedgerSettings(ctx: Ctx, input: LedgerSettings): Promi
   return input
 }
 
+/** The VAT period, chosen where the return is made: a company files it whether or not it keeps its books here. */
+export async function saveFilingPeriod(
+  ctx: Ctx,
+  period: Pick<LedgerSettings, 'vatPeriodMonths' | 'vatFirstMonth'>,
+): Promise<void> {
+  await ctx.saveSetting('ledger.settings', { ...(await ledgerSettings(ctx)), ...period }, null)
+  await ctx.audit('ledger.settings_changed', { details: { ...period } })
+}
+
 /** How far back the usual pattern is taken from. */
 const HISTORY_DAYS = 56
 

@@ -400,3 +400,31 @@ test('a first-time guest states an allergy, and the kitchen is told', async ({ p
   expect(errors).toEqual([])
   expect(company.branchId).toBeTruthy()
 })
+
+test('an extra can be taken twice on the guest’s phone', async ({ page, browser }) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await dish(guest, 'Margherita').click()
+  await dialog(guest)
+    .getByRole('button', { name: /^Extra cheese/ })
+    .click()
+  await dialog(guest).getByRole('button', { name: 'One more Extra cheese' }).click()
+  // The menu allows two of it, and no more.
+  await expect(dialog(guest).getByRole('button', { name: 'One more Extra cheese' })).toBeDisabled()
+  await expectGoodPage(guest)
+  await expect(dialog(guest).getByRole('button', { name: 'Add · AED 59.00' })).toBeVisible()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await expect(dialog(guest)).toContainText('2× Extra cheese')
+  await dialog(guest)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  expect(order.lines[0]?.options.find((o) => o.name === 'Extra cheese')?.qty).toBe(2)
+})

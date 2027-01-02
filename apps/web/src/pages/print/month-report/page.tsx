@@ -4,6 +4,7 @@ import { Statement } from '@/features/ledger/statements'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, PrintButton } from '@/shared/ui'
+import { PaperHead } from '@/widgets/paper-head'
 
 const lastDay = (month: string) => {
   const [y, m] = month.split('-').map(Number) as [number, number]
@@ -30,6 +31,7 @@ export default function MonthReportPage() {
         </Button>
         <PrintButton />
       </div>
+      <PaperHead period={{ from, to }} />
       <h1 className="mb-1 text-xl font-bold">{t('month.report_title')}</h1>
       <p className="mb-5">{t('month.report_period', { from: format.date(from), to: format.date(to) })}</p>
       {(['pl', 'balance', 'trial', 'flow'] as const).map((kind) => (

@@ -141,5 +141,8 @@
   "approval.gone": "Nobody answered in time.",
   "errors.history_limit": "You cannot look that far back.",
   "errors.nothing_owed": "Nothing is owed that has not been invoiced.",
-  "venue.store": "Store room"
+  "venue.store": "Store room",
+  "paper_head.trn": "TRN: {trn}",
+  "paper_head.period": "Period: {from} to {to}",
+  "paper_head.printed": "Printed on {date}"
 }

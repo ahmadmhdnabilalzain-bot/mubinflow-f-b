@@ -1,16 +1,11 @@
 import { NotPrinted } from './printer.ts'
 import { testTerminal } from './terminals/makers/test.ts'
 import { makerNamed } from './terminals/registry.ts'
-import type { MachineSetup, Terminal } from './terminals/types.ts'
+import type { MachineSetup, Terminal, TerminalDeps } from './terminals/types.ts'
 import type { Result } from './types.ts'
 
 export type { Terminal } from './terminals/types.ts'
 export { testTerminal }
-
-const deps = {
-  fetch,
-  sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-}
 
 /**
  * What N-Genius (Network International) calls the state of a payment, as its online API documents it. Their terminal's
@@ -49,17 +44,31 @@ const unknown = (provider: string | null): Terminal => {
   return { sale: refuse, cancel: refuse, inquire: refuse }
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 const known = new Map<string, Terminal>()
 
 /** The driver for one machine as the server describes it. `test` is the practice machine, which remembers. */
-export function terminalFor(provider: string | null, setup: MachineSetup, test: Terminal): Terminal {
+export function terminalFor(
+  provider: string | null,
+  setup: MachineSetup,
+  test: Terminal,
+  /** Where this bridge keeps what it must remember, and its server. */
+  here?: { notes: TerminalDeps['notes']; server: string },
+): Terminal {
   if (provider === 'test') return test
   const maker = provider ? makerNamed(provider) : undefined
   if (!maker) return unknown(provider)
-  const key = JSON.stringify([provider, setup])
+  const key = JSON.stringify([provider, setup, here?.server])
   const before = known.get(key)
   if (before) return before
-  const made = maker.connect(setup, deps)
+  const forgetful = new Map<string, string>()
+  const made = maker.connect(setup, {
+    fetch,
+    sleep,
+    notes: here?.notes ?? { get: (k) => forgetful.get(k), set: (k, v) => void forgetful.set(k, v) },
+    server: here?.server ?? '',
+  })
   known.set(key, made)
   return made
 }

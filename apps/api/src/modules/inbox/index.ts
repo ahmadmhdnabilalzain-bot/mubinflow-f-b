@@ -20,6 +20,7 @@ import {
 import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 
 /** The only file other modules may import from inbox. */
+export { checkWhatsApp, type WhatsAppCheck } from './application/check.ts'
 export { deliverOutbox } from './application/delivery.ts'
 export {
   canAlertStaff,
@@ -35,6 +36,7 @@ export {
   sendSupplierMessage,
   sendTrackingLink,
 } from './application/outbox.ts'
+export { listAccounts, listLines, removeAccount, removeLine } from './application/settings.ts'
 
 addHealthCheck(messageHealth)
 

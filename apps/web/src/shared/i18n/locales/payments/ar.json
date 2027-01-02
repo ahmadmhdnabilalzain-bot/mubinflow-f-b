@@ -15,6 +15,7 @@
   "errors.check_not_wanted": "لا يُحدَّد رقم فاتورة إلا لدفع الفواتير.",
   "errors.gateway_unreachable": "لم ترد شركة الدفع. حاول مرة أخرى.",
   "errors.bad_signature": "التوقيع غير صحيح.",
+  "audit.buyer_looked_up": "جرى البحث عن مشتريات البطاقات برقم الهاتف",
   "audit.gateway_saved": "حُفظ حساب الدفع الإلكتروني",
   "audit.online_started": "بدأ دفع إلكتروني",
   "audit.online_paid": "استُلم دفع إلكتروني",
@@ -628,5 +629,12 @@
   "errors.unknown_company": "شركة الدفع هذه غير معروفة.",
   "errors.bad_choice": "اختر أحد الخيارات المعروضة.",
   "errors.refund_not_repeatable": "تحقق في حسابك لدى شركة الدفع هل رجع المبلغ. إذا رجع فسجّله كمبلغ مُعاد.",
-  "card.ask": "اسأل جهاز البطاقات"
+  "card.ask": "اسأل جهاز البطاقات",
+  "errors.phone_needed": "أدخل رقم جوال إماراتي",
+  "errors.way_refused": "لم تُقبل طريقة الدفع هذه. اختر طريقة أخرى",
+  "settings.beside": "الدفع بالتقسيط والدفع البنكي",
+  "settings.beside_intro": "تظهر للضيف إلى جانب البطاقة في الصفحة التي يفتحها رمز الفاتورة.",
+  "settings.switch_off": "إيقاف",
+  "settings.on": "مفعّل",
+  "settings.off_done": "تم الإيقاف"
 }
