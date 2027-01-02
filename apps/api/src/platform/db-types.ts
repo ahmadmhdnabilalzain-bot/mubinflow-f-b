@@ -4057,6 +4057,7 @@ export interface PaymentsRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  roundingFils: Generated<number>
 }
 
 export interface PaymentsReopenedInvoice {
@@ -6214,6 +6215,29 @@ export interface StockPrice {
   rowNode: string | null
 }
 
+export interface StockRecipeApproval {
+  id: string
+  companyId: string
+  menuItemId: string
+  approvedBy: string
+  approvedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockRecipePhoto {
+  id: string
+  companyId: string
+  menuItemId: string
+  fileId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockRecipeVersion {
   id: string
   companyId: string
@@ -7025,6 +7049,8 @@ export interface DB {
   'stock.pack': StockPack
   'stock.place': StockPlace
   'stock.price': StockPrice
+  'stock.recipeApproval': StockRecipeApproval
+  'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid

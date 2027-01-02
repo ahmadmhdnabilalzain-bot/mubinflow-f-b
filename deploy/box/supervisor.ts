@@ -9,6 +9,7 @@ import { backupNow, nightly } from './backup.ts'
 import { OwnBridge } from './bridge.ts'
 import { type CertificateSetup, ensureCertificate, setupFor, useCloudCertificate } from './certificates.ts'
 import { createCluster, replaceDatabase, startCluster, stopCluster } from './database.ts'
+import { diskEncrypted } from './disk.ts'
 import { fetchNewer } from './download.ts'
 import { type Front, openFront } from './front.ts'
 import { linkPackages } from './release.ts'
@@ -78,6 +79,8 @@ export async function startSupervisor(
   }
   const release = currentRelease(s)
   if (!release) throw new Error('No version is installed. Run "setup" first.')
+  // The app inherits it, and its health page warns where the drive is not protected.
+  process.env.MF_DISK_ENCRYPTED ||= await diskEncrypted(s.home)
   const app = new AppProcess(s)
   const bridge = new OwnBridge(s)
   const front = await openFront({ target: s.appPort, httpPort: s.httpPort, httpsPort: s.httpsPort })

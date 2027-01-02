@@ -24,6 +24,7 @@ export type StatusLine = z.infer<typeof StatusLine>
 export const HealthKey = z.enum([
   'database',
   'disk',
+  'disk_encryption',
   'clock',
   'backup',
   'restore_test',

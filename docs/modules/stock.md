@@ -43,3 +43,8 @@
 **Recipe changes on a day.** A version carries `effective_from`; the recipe is the latest one to have started (company day, UAE date). A scheduled change is called off by a later row marked `withdrawn`, since versions are only added. Costs of past sales are already frozen and never change.
 
 **Substitutes** (`/stock/substitutes`). A rule says what may replace an ingredient, at which ratio, in which recipes; a cook turns it on per branch. While on, sales, waste, staff meals, preparation and jobs use it (stored recipes are unchanged). The dishes' allergens are the menu's plus everything the dish is then made of, set in `catalog` in the same transaction; they are only added, and no option can take them out. Orders not yet made get them too (`stock.substitutes_changed`), and the kitchen screen, the till's and the guest's dish sheets say so. A venue server and the cloud each apply it once the rows reach them. Not covered: printed menus and cards, and dish costs on the recipes page show the usual recipe.
+
+## Recipe book
+
+`/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.
+
