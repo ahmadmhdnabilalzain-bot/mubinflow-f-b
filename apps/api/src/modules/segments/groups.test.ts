@@ -158,5 +158,12 @@ describe('a franchise', () => {
         body: { brandId: menu.brandId, name: 'New', channels: [], branchIds: null, schedule: null },
       }),
     ).resolves.toBeTruthy()
+    // A menu belongs to the brand: no manager of a single branch changes it.
+    const elsewhere = await t.person(co, 'manager', { branchId: co.branchId })
+    await expect(
+      elsewhere.call(catalogApi.createMenu, {
+        body: { brandId: menu.brandId, name: 'Own', channels: [], branchIds: null, schedule: null },
+      }),
+    ).rejects.toMatchObject({ code: 'forbidden' })
   })
 })
