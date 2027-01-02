@@ -1000,5 +1000,7 @@
   "iftar.typed_count": "Days typed in: {count}. A typed time wins over the worked-out one.",
   "iftar.worked": "Worked out: {time}",
   "iftar.official_on": "Official Maghrib on {date}",
-  "iftar.save": "Apply to iftar"
+  "iftar.save": "Apply to iftar",
+  "kds.plate": "The right plate",
+  "kds.plate_photo": "Photo {number} of the finished plate"
 }

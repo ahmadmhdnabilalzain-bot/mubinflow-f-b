@@ -1343,5 +1343,7 @@
   "purchasing:prep.short": "Kulang ang stock",
   "purchasing:prep.done": "Tapos",
   "purchasing:prep.done_by": "Ginawa ni {name}",
-  "purchasing:prep.none": "Walang i-thaw o gagawin sa araw na ito"
+  "purchasing:prep.none": "Walang i-thaw o gagawin sa araw na ito",
+  "ordering:kds.plate": "Tamang plato",
+  "ordering:kds.plate_photo": "Larawan {number} ng tapos na plato"
 }

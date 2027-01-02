@@ -631,5 +631,11 @@
   "missing.cheaper": "أرخص بنسبة {percent}",
   "missing.unmarked": "لا توجد مسببات حساسية مسجلة عليه. تحقق من ملصقه قبل استخدامه.",
   "missing.cost": "{dish}: تكلفة تحضيره {after} بدلًا من {before}",
-  "missing.use": "استخدم هذا بدلًا منه"
+  "missing.use": "استخدم هذا بدلًا منه",
+  "book.languages": "الخطوات بلغات الطهاة",
+  "book.languages_hint": "خطوة في كل سطر. يرى كل طاهٍ الخطوات بلغة شاشته، وخطوات الوصفة الأصلية إن لم تُكتب بلغته.",
+  "book.language": "اللغة",
+  "book.steps_in": "الخطوات بلغة {language}",
+  "book.save_steps": "احفظ هذه الخطوات",
+  "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد"
 }

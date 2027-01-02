@@ -1024,5 +1024,7 @@
   "iftar.typed_count": "الأيام المدخلة: {count}. الوقت المدخل هو المعتمد بدل المحسوب.",
   "iftar.worked": "المحسوب: {time}",
   "iftar.official_on": "المغرب الرسمي يوم {date}",
-  "iftar.save": "حفظ إعدادات الإفطار"
+  "iftar.save": "حفظ إعدادات الإفطار",
+  "kds.plate": "الطبق الصحيح",
+  "kds.plate_photo": "صورة {number} للطبق الجاهز"
 }

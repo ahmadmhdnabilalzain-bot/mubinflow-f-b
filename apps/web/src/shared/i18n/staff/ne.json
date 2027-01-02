@@ -1343,5 +1343,7 @@
   "purchasing:prep.short": "स्टक पुग्दैन",
   "purchasing:prep.done": "भयो",
   "purchasing:prep.done_by": "{name} ले गर्यो",
-  "purchasing:prep.none": "यस दिनका लागि केही छैन"
+  "purchasing:prep.none": "यस दिनका लागि केही छैन",
+  "ordering:kds.plate": "सही प्लेट",
+  "ordering:kds.plate_photo": "तयार प्लेटको फोटो {number}"
 }

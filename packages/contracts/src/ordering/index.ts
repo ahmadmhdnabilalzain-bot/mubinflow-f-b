@@ -15,6 +15,7 @@ import {
   paged,
 } from '../shared/fields.ts'
 import { Allergen, ItemType, PrepArea } from '../shared/food.ts'
+import { CookLanguage } from '../stock/index.ts'
 import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.ts'
 import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 
@@ -583,6 +584,10 @@ export const RecipeCard = z.object({
   leaveOut: z.array(z.string()),
   note: z.string().nullable(),
   allergens: z.array(Allergen),
+  /** Photos of how the plate should look when it leaves the kitchen. */
+  platePhotoIds: z.array(Id),
+  /** The language of the steps shown, when somebody wrote them in the cook's. Null: as the recipe has them. */
+  stepsLanguage: CookLanguage.nullable(),
   /** Empty when nobody has written a recipe. */
   ingredients: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
@@ -1208,6 +1213,8 @@ export const orderingApi = {
     ...branch,
     access: 'ordering.run_kitchen',
     params: IdParams,
+    /** The language the cook reads: steps written in it are given instead of the recipe's own. */
+    query: z.object({ language: CookLanguage.optional() }),
     response: RecipeCard,
   }),
   bumpTicket: endpoint({

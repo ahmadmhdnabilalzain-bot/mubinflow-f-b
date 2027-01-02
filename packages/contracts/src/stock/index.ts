@@ -828,7 +828,13 @@ export const BookEntry = z.object({
   approved: z.boolean(),
 })
 export type BookEntry = z.infer<typeof BookEntry>
+/** The languages kitchen staff read their screens in. */
+export const CookLanguage = z.enum(['en', 'ar', 'hi', 'ur', 'bn', 'tl', 'ml', 'ne', 'ta'])
+export type CookLanguage = z.infer<typeof CookLanguage>
+
 export const BookPage = BookEntry.extend({
+  /** The steps written again for cooks who read another language. stale: the recipe changed since. */
+  translations: z.array(z.object({ language: CookLanguage, text: z.string(), stale: z.boolean() })),
   ingredients: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
   ),
@@ -840,6 +846,15 @@ export const BookPage = BookEntry.extend({
 export type BookPage = z.infer<typeof BookPage>
 
 export const stockApi = {
+  saveRecipeSteps: endpoint({
+    method: 'PUT',
+    path: '/stock/recipe-book/:id/steps/:language',
+    summary: 'Write the steps of a dish in a cook’s language, one step a line. Empty takes them away',
+    access: 'stock.recipes',
+    params: z.object({ id: Id, language: CookLanguage }),
+    body: z.object({ text: z.string().trim().max(4000) }),
+    response: BookPage,
+  }),
   recipeBook: endpoint({
     method: 'GET',
     path: '/stock/recipe-book',

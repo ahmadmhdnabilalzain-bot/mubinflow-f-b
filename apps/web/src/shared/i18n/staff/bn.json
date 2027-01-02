@@ -1343,5 +1343,7 @@
   "purchasing:prep.short": "স্টক কম",
   "purchasing:prep.done": "হয়েছে",
   "purchasing:prep.done_by": "{name} করেছেন",
-  "purchasing:prep.none": "এই দিনের জন্য কিছু নেই"
+  "purchasing:prep.none": "এই দিনের জন্য কিছু নেই",
+  "ordering:kds.plate": "সঠিক প্লেট",
+  "ordering:kds.plate_photo": "তৈরি প্লেটের ছবি {number}"
 }

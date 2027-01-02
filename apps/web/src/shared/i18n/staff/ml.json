@@ -1343,5 +1343,7 @@
   "purchasing:prep.short": "സ്റ്റോക്ക് പോരാ",
   "purchasing:prep.done": "ചെയ്തു",
   "purchasing:prep.done_by": "{name} ചെയ്തു",
-  "purchasing:prep.none": "ഈ ദിവസത്തേക്ക് ഒന്നുമില്ല"
+  "purchasing:prep.none": "ഈ ദിവസത്തേക്ക് ഒന്നുമില്ല",
+  "ordering:kds.plate": "ശരിയായ പ്ലേറ്റ്",
+  "ordering:kds.plate_photo": "തയ്യാറായ പ്ലേറ്റിന്റെ ഫോട്ടോ {number}"
 }
