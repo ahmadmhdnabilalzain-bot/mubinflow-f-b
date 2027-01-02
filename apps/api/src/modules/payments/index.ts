@@ -16,8 +16,8 @@ export {
 /** The only file other modules may import from payments. */
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
-export { openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
-export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
+export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export { type BillRefund, billRefundsFor, openDrawers, paymentsOfDays } from './application/export.ts'
 export {
   type AccountPayment,
   payFromAccount,

@@ -19,6 +19,26 @@
 - Gift cards, paid credit and passes are sold at `/pos/gift-cards`. A card sent again shows its code only to whoever sold it, for ten minutes: the code is worked out from the payment's number and the company's key.
 - A pass is used on a bill with its own button: covered units are billed at what those uses cost when bought, and paid with method `pass` (booked with the gift cards).
 - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
+- Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
+- A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
+
+## Foreign cash
+
+- The owner lists currencies and rates per branch (till settings). Foreign notes are a cash payment worth `foreignValueFils` (core): the rate, rounded down to the till's coin. Change is in dirhams.
+- The drawer's expected dirhams leave the notes out. At close each currency is counted blind, valued as it was taken, and moved to the safe, so a missing note shows as a cash difference and the books stay exact.
+
+## Chargebacks
+
+- Recorded in the cloud against a card or online payment (`payments.chargebacks`, manager or accountant), for no more than is left of it. The case collects the slip number, the invoice and the order's history; photos or PDFs are added and never removed.
+- Books (`payments.chargeback` event): money taken is held in "Money taken back by card companies, disputed"; won returns it to the bank; lost makes it a loss. The fee is an expense. The sale and its VAT stand: whether a lost one allows bad-debt VAT relief is for the tax agent.
+- Money under an open or lost case is not offered for refund. Rows travel both ways, so a venue server knows too.
+
+## Opening a closed bill again
+
+- `payments.reopen` (manager, or their PIN) and a reason. The invoice gets a credit note for all of it at once. The check goes back to open with its payments still on it, and the order with it; its tables stay free.
+- While open it can be changed like any unpaid bill. More to pay is paid as usual. Paid too much: `give-back` returns it the way it came, newest payment first, and writes a row of less than nothing on the check. Nothing owed either way: `settle`.
+- Closing issues an invoice with `replacesInvoiceId`. It moves no money: the ledger books none from it, reports and tips count only payments marked `fresh`.
+- Refused for delivery app bills, after a refund, and while another part of the table's bill is unpaid.
 
 ## For other modules
 

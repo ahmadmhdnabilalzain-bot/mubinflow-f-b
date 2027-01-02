@@ -4,6 +4,7 @@ import { Client, type TestApp } from '../../../test/harness.ts'
 import { payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { sendDueReminders } from './application/reminders.ts'
+import { signCall } from './domain/channel-signature.ts'
 import { manageLink } from './index.ts'
 
 const TOMORROW = '2027-01-02'
@@ -189,5 +190,43 @@ describe('a deposit paid while the venue is cut off', () => {
       return mine.depositPaidFils === 10_000
     })
     expect(before).toBe(1)
+  }, 60_000)
+})
+
+describe('a booking site and a venue with its own server', () => {
+  it('books through the cloud, and the host at the venue sees where it came from', async () => {
+    const { cloud, venue, company } = servers
+    await servers.settled()
+    const channelId = crypto.randomUUID()
+    const { secret } = await company.owner.call(api.saveChannel, {
+      params: { id: channelId },
+      body: { name: 'Table Finder', kind: 'partner', enabled: true },
+    })
+    await servers.settled()
+    const body = JSON.stringify({
+      ref: 'TF-9',
+      date: '2027-01-12',
+      time: '19:00',
+      partySize: 2,
+      name: 'From outside',
+      phone: '0507777777',
+    })
+    const call = (t: TestApp) =>
+      t.app.http.inject({
+        method: 'POST',
+        url: `/api/reservations/channel/${channelId}/book`,
+        headers: {
+          'content-type': 'application/json',
+          ...signCall(secret ?? '', 'book', body, t.clock.now()),
+        },
+        payload: body,
+      })
+    // Guests and partners reach the cloud only.
+    expect((await call(venue)).statusCode).toBe(404)
+    expect((await call(cloud)).statusCode).toBe(200)
+    await until('the venue to have the booking', async () => {
+      const day = await host.call(api.day, { query: { date: '2027-01-12' } })
+      return day.reservations.some((r) => r.channelName === 'Table Finder')
+    })
   }, 60_000)
 })

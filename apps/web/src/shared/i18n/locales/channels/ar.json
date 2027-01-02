@@ -343,6 +343,7 @@
   "audit.cash_handed": "استلم نقداً من سائق",
   "audit.driver_saved": "حفظ بيانات سائق",
   "setup.other_app": "تطبيق آخر",
+  "errors.pack_check": "راجع الكيس قبل تسليمه.",
   "nav.my_deliveries": "توصيلاتي",
   "mine.title": "توصيلاتي",
   "mine.not_a_driver": "اسمك غير مرتبط بسائق. اطلب من المدير ربطه.",

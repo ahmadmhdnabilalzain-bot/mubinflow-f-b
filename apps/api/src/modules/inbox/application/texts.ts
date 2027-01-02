@@ -33,7 +33,8 @@ export async function saveText(ctx: Ctx, kind: TextKind, input: Omit<MessageText
     const places = unknown.map((p) => `{${p}}`).join(' ')
     throw invalid('unknown_place', `This text cannot use ${places}`, { places })
   }
-  if (kind === 'sign_in_code' && !(input.bodyEn.includes('{code}') && input.bodyAr.includes('{code}'))) {
+  const carriesCode = kind === 'sign_in_code' || kind === 'gift_card'
+  if (carriesCode && !(input.bodyEn.includes('{code}') && input.bodyAr.includes('{code}'))) {
     throw invalid('code_missing', 'Both texts need {code}')
   }
   await ctx.tx

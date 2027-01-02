@@ -13,7 +13,7 @@ import { listMenus } from '../../catalog/index.ts'
 import { storedAnswers } from '../../compliance/index.ts'
 import { countPeripherals } from '../../devices/index.ts'
 import { listTables } from '../../floor/index.ts'
-import { getBranch, getCompany, listDevices, listUsers, markSetupComplete } from '../../identity/index.ts'
+import { entityAt, getBranch, listDevices, listUsers, markSetupComplete } from '../../identity/index.ts'
 import { readNightSettings } from '../../nightlife/index.ts'
 import { hasPractisedSale, listStations, practiceStatus } from '../../ordering/index.ts'
 import { listSuppliers } from '../../purchasing/index.ts'
@@ -72,7 +72,6 @@ export async function setMark(ctx: Ctx, key: string, value: 'skipped' | 'done' |
 /** What there is of each thing, read from the module that owns it. */
 async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count: number | null }>> {
   const branch = await getBranch(ctx, ctx.branch)
-  const company = await getCompany(ctx)
   const tables = (await listTables(ctx)).length
   const stations = (await listStations(ctx)).length
   const dishes = (await listMenus(ctx))
@@ -99,9 +98,10 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
       .executeTakeFirst()) !== undefined
   const answered = (await storedAnswers(ctx, ctx.branch))?.answered ?? false
   const counted = (count: number) => ({ done: count > 0, count })
+  const entity = await entityAt(ctx, branch.id)
   return {
     business: {
-      done: Boolean((branch.tradeLicenceNo || company.tradeLicenceNo) && branch.address),
+      done: Boolean((branch.tradeLicenceNo || entity.tradeLicenceNo) && branch.address),
       count: null,
     },
     // Hours and extras are confirmed by a person: an empty answer is an answer too.

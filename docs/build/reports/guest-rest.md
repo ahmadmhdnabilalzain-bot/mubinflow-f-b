@@ -66,7 +66,7 @@ Pictures of the kiosk, pay sheet, receipt, calls banner, shop and table cards we
 
 # Second round, on claude/stage-3
 
-Asked for by the lead: seven items. Six are done; **receipt by email is not**.
+Asked for by the lead: seven items. Six were done then; receipt by email followed once the shared sender was joined (see the end).
 
 ## What a user can now do
 
@@ -96,7 +96,6 @@ GitHub CI has not run on this branch.
 
 ## Not done
 
-- **Receipt by email.** The shared sender (`platform/mail`) is on `claude/insights` only. I merged that branch, and one test failed: the security test that lists columns holding secrets does not list `purchasing.order_send.link_key`. Saying whether that column may stay as it is belongs to purchasing and security, so I undid the merge. `claude/stage-4` at `cf3a721` fails the same test. Once the column is settled and the sender is on an integration branch, this is a small job.
 - Never tried against a real service: Meta (WhatsApp ordering), SMS, payment companies, a real domain and certificate. No map company: the owner draws on a plain grid and no address is looked up.
 - Links the system sends (receipts, bills) use the system's address, not the restaurant's own.
 - A branch with its own server answers "the same again" with the shop link only.
@@ -119,16 +118,21 @@ GitHub CI has not run on this branch.
 
 **Two faults met while joining, fixed.** The practise guard dropped `implement.public`, so the API did not start on stage-4. A pre-order showed its wanted time twice on the order screen (the phone panel repeated the header).
 
-**Not green.** Lint, types and the build pass. 5 of 1974 unit and database tests and 8 of 159 browser tests fail; the same ones fail on `claude/stage-4` at f1cf67a with only the practise guard fixed.
+**Receipt by email, done.** With an email account connected, a guest can have the receipt link emailed from its page, in English or Arabic; 3 sendings per receipt, phone and email together. The request waits sealed in `ordering.receipt_email` (migration 2157), so one taken on a venue server is sent by the server that holds the account; address and link are cleared once tried. Tests: `test/receipt-by-email.test.ts`, the last case of `ordering/two-servers.test.ts`, both journeys of `e2e/guest-rest.spec.ts`. No real email service was tried.
 
-| Failing | What it says |
-| --- | --- |
-| `test/security/every-endpoint.test.ts` | `segments.quote_send.link_key` is a secret kept unsealed and not listed |
-| `operator/plan-lists.test.ts` (2) | new segments and notices endpoints, and pages `pos/brands`, `quote`, `beach-book`, are in no list of `features.ts` |
-| `demo/demo.test.ts` | 6 events left undone |
-| `test/practice-evening.test.ts` | `id_check: Check the ID first` |
-| `e2e/guests.spec.ts` (3) | the join page does not show its form; a guest screen scrolls sideways |
-| `e2e/reservations.spec.ts` (3) | the guest booking page has no heading |
-| `e2e/channels.spec.ts`, `e2e/purchasing.spec.ts` | the guest's tracking page and the supplier's page do not show their content |
+**Failures met on stage-4 earlier tonight** (API not starting, unlisted link key, plan lists, public pages crashing, and others) are fixed on stage-4 as of `1da2071b`.
 
-The install test in containers was not run again.
+## Proof
+
+On the latest merge of `claude/stage-4` (`1da2071b`):
+
+```
+pnpm lint        Checked 1862 files. No fixes applied.
+pnpm typecheck   passed
+vitest run       Test Files  254 passed (254)
+                      Tests  2283 passed (2283)
+pnpm build       passed
+pnpm e2e         195 passed (11.2m)
+```
+
+The browser run was made before the last change, which only puts two export lines in order; the rest ran after it. The install test in containers was not run again, and GitHub CI has not run on this branch. Nothing is merged to `main`.

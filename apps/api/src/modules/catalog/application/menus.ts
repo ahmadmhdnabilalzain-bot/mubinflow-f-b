@@ -15,6 +15,7 @@ import { invalid, notFound } from '../../../platform/errors.ts'
 import { listBrands } from '../../identity/index.ts'
 import { keepingLiveMenusLawful, problemsOf } from './checks.ts'
 import { assertBranches, blankToNull, lockMenus, menuChanged } from './shared.ts'
+import { keepVersion } from './versions.ts'
 
 type SectionName = { name: string; nameAr?: string | null | undefined }
 
@@ -222,7 +223,10 @@ export async function publishMenu(ctx: Ctx, id: string) {
   if (errors.length > 0) {
     throw invalid('menu_not_ready', 'Fix what is listed before publishing', { problems: errors })
   }
+  // Whoever may change menus but not publish them asks somebody who may.
+  await ctx.allow('catalog.publish_menu')
   await ctx.tx.updateTable('catalog.menu').set({ status: 'live' }).where('id', '=', id).execute()
+  await keepVersion(ctx, id)
   await ctx.emit('catalog.menu_published', { menuIds: [id] })
   await ctx.audit('catalog.menu_published', { entity: 'menu', entityId: id, details: { name: menu.name } })
   await menuChanged(ctx, id)

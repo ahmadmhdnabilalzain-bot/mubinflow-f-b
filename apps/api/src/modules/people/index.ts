@@ -12,6 +12,7 @@ import { peopleRoutes } from './http/routes.ts'
 export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'
 export { addPay, listStaff, saveStaff } from './application/staff.ts'
+export { suggest as suggestedShifts } from './application/suggest.ts'
 export {
   type BranchCertificates,
   certificatesOfBranch,

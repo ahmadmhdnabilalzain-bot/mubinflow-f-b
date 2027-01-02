@@ -91,7 +91,8 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
       | 'guests.habit'
       | 'guests.slip'
       | 'guests.invoiceFact'
-      | 'guests.campaignMessage',
+      | 'guests.campaignMessage'
+      | 'guests.appSubscription',
   ) => ctx.tx.deleteFrom(table).where('guestId', 'in', ids).execute()
   for (const table of [
     'guests.phone',
@@ -100,6 +101,7 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     'guests.slip',
     'guests.invoiceFact',
     'guests.campaignMessage',
+    'guests.appSubscription',
   ] as const) {
     await remove(table)
   }
@@ -318,6 +320,11 @@ export async function mergeGuests(ctx: Ctx, input: { fromId: string; intoId: str
     .execute()
   await ctx.tx
     .updateTable('guests.expected')
+    .set({ guestId: into.id })
+    .where('guestId', '=', from.id)
+    .execute()
+  await ctx.tx
+    .updateTable('guests.appSubscription')
     .set({ guestId: into.id })
     .where('guestId', '=', from.id)
     .execute()

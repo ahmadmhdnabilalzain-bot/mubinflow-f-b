@@ -47,6 +47,16 @@ export async function sales(
     .selectFrom('payments.receipt')
     .select(['id', 'checkId', 'number', 'totalFils', 'at'])
     .where('branchId', '=', ctx.branch)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('payments.reopenedInvoice as o')
+            .select('o.id')
+            .whereRef('o.id', '=', 'payments.receipt.id'),
+        ),
+      ),
+    )
     .orderBy('at', 'desc')
     .orderBy('id', 'desc')
     .limit(page.limit + 1)

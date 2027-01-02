@@ -22,7 +22,13 @@ import {
 } from '../application/einvoicing.ts'
 import { feeSettings, saveFeeSettings } from '../application/fee-settings.ts'
 import { feeStatement } from '../application/fee-statement.ts'
+import {
+  intercompanyDocument,
+  intercompanyState,
+  saveIntercompanyAnswer,
+} from '../application/intercompany.ts'
 import { reissueInvoice } from '../application/reissue.ts'
+import { saveTaxGroup, taxGroup } from '../application/scope.ts'
 import { fileVatReturn, listVatReturns, vatReturn } from '../application/vat-return.ts'
 
 /** Returns of the whole company are not for someone who may only see one branch. */
@@ -50,9 +56,29 @@ export function taxRoutes(implement: Implement): void {
     wholeCompany(ctx, 'tax.view')
     return vatReturn(ctx, query)
   })
-  implement(taxApi.listVatReturns, (ctx) => {
+  implement(taxApi.listVatReturns, (ctx, { query }) => {
     wholeCompany(ctx, 'tax.view')
-    return listVatReturns(ctx)
+    return listVatReturns(ctx, query.entityId)
+  })
+  implement(taxApi.taxGroup, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return taxGroup(ctx)
+  })
+  implement(taxApi.saveTaxGroup, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.file_returns')
+    return saveTaxGroup(ctx, body)
+  })
+  implement(taxApi.intercompany, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return intercompanyState(ctx)
+  })
+  implement(taxApi.saveIntercompany, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.file_returns')
+    return saveIntercompanyAnswer(ctx, body.answer)
+  })
+  implement(taxApi.intercompanyDocument, (ctx, { params }) => {
+    wholeCompany(ctx, 'tax.view')
+    return intercompanyDocument(ctx, params.id)
   })
   implement(taxApi.fileVatReturn, (ctx, { body }) => {
     wholeCompany(ctx, 'tax.file_returns')
