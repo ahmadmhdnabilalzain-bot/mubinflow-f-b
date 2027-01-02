@@ -15,6 +15,12 @@ a fault seen in several venues has one number.
   were also found separately by a second venue. Sections V1 to V3 state the repeat in the steps, not on every line.
 - No drive-thru car order was taken through to payment. No real printer, card terminal or delivery app exists here.
 
+## Replays
+
+A fault is marked "gone" or "still there" in the tables below, with the commit of `claude/stage-5` it was replayed on.
+273, 276, the pay-venue six and the bakery corrections had not joined at fc271147. One code on the card terminal is still
+accepted on several separate bar tabs.
+
 ## Money and guest harm
 
 How bad: **M** money or money figures, **G** guest harmed (food not made, made twice, or charged wrongly), **L** law.
@@ -39,9 +45,9 @@ How bad: **M** money or money figures, **G** guest harmed (food not made, made t
 | 314 | M | Double press on "Close shift" closes it and opens a new shift | V3 |
 | 315 | G | Tomorrow's booking can be seated tonight, with no way back | V3 |
 | 316 | G | Waiter's "Send" offline shows nothing; a reload then drops the order | V3, V2 |
-| 317 | M | Twin bar tabs from a double press on "Open tab" record one card hold twice | V4 |
-| 318 | M | Closing the empty twin tells staff to release the hold the real tab relies on | V4 |
-| 319 | M | Refund list shows no prices: a happy-hour and a full-price drink look the same | V4 |
+| 317 | M | Twin bar tabs from a double press on "Open tab" record one card hold twice — **gone** (fc271147) | V4 |
+| 318 | M | Closing the empty twin tells staff to release the hold the real tab relies on — **gone** (fc271147): no twin tab is made | V4 |
+| 319 | M | Refund list shows no prices: a happy-hour and a full-price drink look the same — **still there** (fc271147, no correction joined) | V4 |
 | 320 | M | Card refund asks the manager PIN again after the terminal paid out; closing it records nothing | V1, V3, V7 |
 | 321 | M | Back button leaves the manager PIN box up; the refund is then made with no "hand over the cash" screen | V2 |
 | 322 | M | A drawer counted over or short shows on Home as "Rent and running costs" (over: listed as a cost, added to profit) | V1, V4 |
@@ -82,7 +88,7 @@ Steps are in the venue section named.
 | 335 | "Split by percent" reads 12.5 as 125 | V1 |
 | 336 | A refund is missing from the guest's order page and receipt | V1 |
 | 337 | Paid bills rows carry no order number, plate, name or dishes | V1 |
-| 338 | Excel dish import leaves every row out without saying how to get through | V1 |
+| 338 | Excel dish import leaves every row out without saying how to get through — **still there** (fc271147, no correction joined) | V1 |
 | 340 | A shift closes with unpaid bills and says nothing | V2, V5 |
 | 342 | Host is offered "Take it at the till" and is refused; cashier has no link to Reservations | V3 |
 | 343 | PIN host on a paired screen lands on an empty page | V3 |
@@ -111,10 +117,10 @@ Steps are in the venue section named.
 | 366 | Profit says "making money" with food cost 0.00 and no recipes | V2, V1 |
 | 367 | Refund preview lists one payment method on three lines | V2 |
 | 368 | A different statement with the same day and paid total is refused as "already read" | V6 |
-| 370 | Double press makes two cloakroom tickets for one coat | V8 |
-| 371 | Double press makes two valet cars with one plate | V8 |
+| 370 | Double press makes two cloakroom tickets for one coat — **still there, changed** (fc271147): a second press 100-250 ms later makes an extra blank ticket | V8 |
+| 371 | Double press makes two valet cars with one plate — **gone** (fc271147) | V8 |
 | 372 | "Ask a manager on their phone" from a venue server never reaches a manager away from the venue | V9 |
-| 373 | The double-spent gift card notice shows braces and no amount | V9 |
+| 373 | The double-spent gift card notice shows braces and no amount — text corrected in fc271147 (read, not replayed); the notice still names no amount | V9 |
 
 Numbers 334, 339 and 341 are not used.
 
