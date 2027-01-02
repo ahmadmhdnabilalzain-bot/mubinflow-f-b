@@ -119,3 +119,20 @@ need it.
 **Proof on `b4c2d06e`:** lint, typecheck, build clean; vitest 2782 of 2782; e2e 292 of 296, all four for one missing
 text that newer `claude/stage-5` adds (they pass after merging it, `4fb402f8`). Image and `deploy/test.sh` were last run
 on `8f950f39`: "All good".
+
+## Connections (the owner's addition)
+
+**Done.** `/settings/connections` and a guide step gather payment company, card terminal, printers, WhatsApp, SMS, phone
+system, delivery apps, e-mail sender, e-invoice provider and image service: state, what it is for, who usually has the
+keys, steps, who saved it and when, disconnect with what stops. "Check connection" really asks Meta (number, and message
+templates with their state when the business account ID is given), sends a test message for e-mail, and a test page for
+printers and terminals. `docs/CONNECT.md` is the question list for a new customer.
+
+**Not done.** Payment companies have no check yet and their names are shown as stored: the registry on
+`claude/pay-online` is not in the base; its declarations and `check()` are to be read once it is. SMS has nothing
+harmless to ask. Templates are submitted in Meta's own manager, not from here. No provider for e-invoices or pictures
+can be connected by a venue. Nothing was tried against a real service.
+
+**Proof on `c3f0bd7d`:** lint, typecheck, `db:types`, build clean; vitest 2847 of 2850; e2e 312 of 312; image built;
+`deploy/test.sh` "All good". The three failures are `money-days.test.ts` seeds 7, 10 and 11, which fail the same way on
+`claude/stage-5` alone (`02f53024`).
