@@ -152,6 +152,8 @@ export const ItemRow = z.object({
   id: Id,
   status: z.enum(['active', 'archived']),
   sectionNames: z.array(z.string()),
+  /** The same places in Arabic, in the same order, with the English where there is no Arabic. */
+  sectionNamesAr: z.array(z.string()),
 })
 export type ItemRow = z.infer<typeof ItemRow>
 

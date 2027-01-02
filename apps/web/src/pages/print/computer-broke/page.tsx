@@ -33,7 +33,7 @@ export default function ComputerBrokePage() {
       </div>
       <h1 className="text-2xl font-semibold">{t('broke.title')}</h1>
       <p className="mt-1 text-ink-soft">
-        {me.company.name} · {localName(branch)}
+        {localName({ name: me.company.name, nameAr: me.company.legalNameAr })} · {localName(branch)}
       </p>
       <p className="mt-3">{t('broke.calm')}</p>
 

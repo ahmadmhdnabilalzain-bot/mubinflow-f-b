@@ -150,7 +150,7 @@ export default function MenuItemsPage() {
                     header: t('items.sections'),
                     optional: true,
                     cell: (i) =>
-                      i.sectionNames.join(', ') || (
+                      (lang === 'ar' ? i.sectionNamesAr.join('، ') : i.sectionNames.join(', ')) || (
                         <span className="text-ink-soft">{t('items.no_menu')}</span>
                       ),
                   },

@@ -28,6 +28,12 @@ import {
 
 export type ItemValues = z.output<typeof ItemInput>
 
+/** Each section once, in both languages. */
+function sectionNamesOf(placements: readonly { name: string; nameAr: string | null }[]) {
+  const once = [...new Map(placements.map((p) => [p.name, p.nameAr || p.name]))]
+  return { sectionNames: once.map(([name]) => name), sectionNamesAr: once.map(([, nameAr]) => nameAr) }
+}
+
 /** Items with their picture and the sections they are in. Without ids: every item of the company. */
 export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemRow[]> {
   const { tx } = ctx
@@ -43,7 +49,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     .selectFrom('catalog.sectionItem as p')
     .innerJoin('catalog.section as s', 's.id', 'p.sectionId')
     .innerJoin('catalog.menu as m', 'm.id', 's.menuId')
-    .select(['p.itemId', 's.name'])
+    .select(['p.itemId', 's.name', 's.nameAr'])
     .where('m.status', '!=', 'archived')
     .orderBy('m.position')
     .orderBy('s.position')
@@ -81,7 +87,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     sku: row.sku,
     notInBranches: row.notInBranches,
     status: row.status,
-    sectionNames: [...new Set((sectionsOf.get(row.id) ?? []).map((p) => p.name))],
+    ...sectionNamesOf(sectionsOf.get(row.id) ?? []),
   }))
 }
 
@@ -130,7 +136,7 @@ export async function getItem(ctx: Ctx, id: string): Promise<ItemDetail> {
     .where('m.status', '!=', 'archived')
     .orderBy('m.position')
     .execute()
-  const { sectionNames: _, ...item } = row
+  const { sectionNames: _, sectionNamesAr: __, ...item } = row
   return {
     ...item,
     version,
