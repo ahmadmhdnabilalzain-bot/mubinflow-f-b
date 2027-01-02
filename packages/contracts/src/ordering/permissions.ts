@@ -27,6 +27,11 @@ export const orderingPermissions = {
     ar: 'منح أي خصم، بما في ذلك مجانًا',
     roles: [],
   },
+  'ordering.change_price': {
+    en: 'Change the price of a dish on a bill',
+    ar: 'تغيير سعر طبق في الفاتورة',
+    roles: ['manager'],
+  },
   'ordering.run_kitchen': {
     en: 'Work the kitchen and bar screens',
     ar: 'العمل على شاشات المطبخ والبار',

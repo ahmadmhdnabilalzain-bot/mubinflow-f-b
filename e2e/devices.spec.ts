@@ -304,7 +304,7 @@ test('cash at the counter prints the receipt and opens the drawer', async ({ pag
   await expect.poll(drawerKicks).toBe(1)
 
   await page.getByRole('button', { name: 'Print receipt', exact: true }).click()
-  await expect(page.getByText('Sent to the receipt printer')).toBeVisible()
+  await expect(page.getByText('Sent to the receipt printer', { exact: true })).toBeVisible()
   bridge.stop()
   printer.close()
 })

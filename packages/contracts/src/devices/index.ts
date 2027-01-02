@@ -188,6 +188,8 @@ export type DisplayLine = z.infer<typeof DisplayLine>
 /** What the customer screen beside a till shows. */
 export const DisplaySnapshot = z.object({
   mode: z.enum(['idle', 'order', 'pay', 'thanks']),
+  /** Set by the server while the cashier is practising: nothing on the screen is to be paid. */
+  practice: z.boolean().optional(),
   lines: z.array(DisplayLine).max(200).default([]),
   totalFils: Fils.default(0),
 })

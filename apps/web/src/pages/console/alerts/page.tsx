@@ -1,6 +1,8 @@
 import { type AlertKind, type AlertRule, insightsApi } from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
 import { useState } from 'react'
+import { useVenueLink } from '@/entities/server'
+import { Schedules } from '@/features/insights/schedules'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -28,6 +30,8 @@ const FIGURE: Partial<Record<AlertKind, 'money' | 'number' | 'percent'>> = {
 export default function AlertsPage() {
   const t = useT('insights')
   const query = useApi(insightsApi.alertSettings)
+  // Scheduled reports are made and sent in the cloud.
+  const venue = useVenueLink()
   return (
     <>
       <PageHeader title={t('alerts.title')} intro={t('alerts.intro')} />
@@ -40,6 +44,7 @@ export default function AlertsPage() {
           </ul>
         )}
       </QueryView>
+      {venue ? null : <Schedules />}
       <Rebuild />
     </>
   )

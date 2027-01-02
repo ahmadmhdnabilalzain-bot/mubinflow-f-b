@@ -4,6 +4,8 @@ import { remindCoal } from './application/shisha.ts'
 import { nightlifeRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from nightlife. */
+export { saveSettings as saveNightSettings } from './application/settings.ts'
+export { readSettings as readNightSettings } from './application/shared.ts'
 export { type CardHold, setCardHold } from './infrastructure/card-hold.ts'
 
 export const nightlifeModule: AppModule = {

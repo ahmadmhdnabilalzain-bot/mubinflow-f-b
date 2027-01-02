@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BusinessStep } from '@/features/setup/business-step.tsx'
 import { ChargesStep } from '@/features/setup/charges-step.tsx'
+import { HoursStep } from '@/features/setup/hours-step.tsx'
 import { MenuStep } from '@/features/setup/menu-step.tsx'
 import { StepCard } from '@/features/setup/step-card.tsx'
 import { KitchenStep, TablesStep } from '@/features/setup/tables-step.tsx'
 import { TeamStep } from '@/features/setup/team-step.tsx'
+import { ExtrasStep, NightStep, TillsStep } from '@/features/setup/venue-steps.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -22,13 +24,16 @@ import {
 } from '@/shared/ui'
 
 const LINKS: Partial<Record<StepKey, { to: string; label: string }[]>> = {
-  tills: [{ to: '/settings/devices', label: 'tills.connect' }],
   licences: [{ to: '/compliance/licences', label: 'licences.open' }],
   stock: [
     { to: '/setup/imports', label: 'stock.import' },
     { to: '/purchasing/suppliers', label: 'stock.suppliers' },
   ],
-  practice: [{ to: '/pos/practice', label: 'practice.open' }],
+  tables: [{ to: '/settings/guest-ordering', label: 'codes.settings' }],
+  practice: [
+    { to: '/pos/practice', label: 'practice.open' },
+    { to: '/pos/counter', label: 'practice.counter' },
+  ],
 }
 
 /** Shows the tick at once and takes it back if it could not be saved. */
@@ -114,6 +119,12 @@ export default function SetupPage() {
                     onMark={(value) => mark(step.key, value)}
                   >
                     {step.key === 'business' && <BusinessStep />}
+                    {step.key === 'hours' && <HoursStep onSaved={() => mark('hours', 'done')} />}
+                    {step.key === 'extras' && (
+                      <ExtrasStep done={step.state === 'done'} onDone={() => mark('extras', 'done')} />
+                    )}
+                    {step.key === 'night' && <NightStep done={step.state === 'done'} refresh={refresh} />}
+                    {step.key === 'tills' && <TillsStep />}
                     {step.key === 'charges' && (
                       <ChargesStep done={step.state === 'done'} onConfirm={() => mark('charges', 'done')} />
                     )}

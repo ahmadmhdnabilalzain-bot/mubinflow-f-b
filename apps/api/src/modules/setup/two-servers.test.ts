@@ -1,4 +1,12 @@
-import { identityApi, orderingApi, purchasingApi, setupApi, stockApi, taxApi } from '@mubinflow/contracts'
+import {
+  identityApi,
+  orderingApi,
+  paymentsApi,
+  purchasingApi,
+  setupApi,
+  stockApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
@@ -36,9 +44,15 @@ describe('setting up and practising at a venue without internet', () => {
     await venue.call(setupApi.markStep, { params: { key: 'charges' }, body: { mark: 'done' } })
     await venue.call(orderingApi.startPractice, { body: {} })
     const order = await venue.call(orderingApi.openOrder, { body: { channel: 'counter' } })
-    await venue.call(orderingApi.addLines, {
+    const full = await venue.call(orderingApi.addLines, {
       params: { id: order.id },
       body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    })
+    const checkId = full.checks[0]?.id ?? ''
+    const due = (await venue.call(paymentsApi.check, { params: { id: checkId } })).cashDueFils
+    await venue.call(paymentsApi.pay, {
+      params: { id: checkId },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: due },
     })
     await venue.call(orderingApi.stopPractice, { body: {} })
 

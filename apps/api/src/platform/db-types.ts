@@ -1803,6 +1803,21 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsReportSchedule {
+  id: string
+  companyId: string
+  report: string
+  forBranchId: string | null
+  compare: Generated<string>
+  every: 'day' | 'week' | 'month'
+  userIds: string[]
+  lastSent: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsSale {
   id: string
   companyId: string
@@ -2775,9 +2790,12 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  idCheckedAge: number | null
+  idCheckedBy: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
+  trainingId: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -2847,6 +2865,7 @@ export interface OrderingOrderLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clientKey: string | null
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
 }
@@ -2862,6 +2881,7 @@ export interface OrderingOrderTable {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clearedAt: string | null
 }
 
 export interface OrderingReason {
@@ -2942,6 +2962,8 @@ export interface OrderingTicket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allergySeen: Generated<string[]>
+  allergySeenBy: string | null
 }
 
 export interface OrderingTicketLine {
@@ -2977,6 +2999,9 @@ export interface OrderingTraining {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  screenId: string | null
+  screenName: string | null
+  live: Generated<boolean>
 }
 
 export interface OrderingVisitRating {
@@ -3777,11 +3802,69 @@ export interface PlatformJobRun {
   rowNode: string | null
 }
 
+export interface PlatformMailAccount {
+  id: string
+  companyId: string
+  provider: 'http' | 'test'
+  url: Generated<string>
+  fromAddress: Generated<string>
+  fromName: Generated<string>
+  sealedToken: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformNode {
   id: Generated<string>
   kind: Generated<'cloud' | 'venue'>
   companyId: string | null
   singleton: Generated<boolean>
+}
+
+export interface PlatformNoticeDelivery {
+  id: string
+  companyId: string
+  notificationId: string
+  userId: string
+  channel: 'push' | 'email' | 'whatsapp'
+  status: Generated<'queued' | 'sending' | 'sent' | 'failed' | 'skipped'>
+  notBefore: string
+  attempts: Generated<number>
+  problem: string | null
+  claimedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformNoticePreference {
+  id: string
+  companyId: string
+  userId: string
+  kind: string
+  inApp: boolean
+  push: boolean
+  email: boolean
+  whatsapp: boolean
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformNoticeQuiet {
+  id: string
+  companyId: string
+  userId: string
+  quietFrom: string | null
+  quietTo: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PlatformNotification {
@@ -3810,6 +3893,26 @@ export interface PlatformNotificationRead {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface PlatformPushSubscription {
+  id: string
+  companyId: string
+  userId: string
+  endpoint: string
+  p256dh: string
+  auth: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformServerKey {
+  name: string
+  publicKey: string
+  sealedPrivateKey: string
+  createdAt: Generated<string>
 }
 
 export interface PlatformSession {
@@ -4011,20 +4114,6 @@ export interface PurchasingLineAlias {
   rowNode: string | null
 }
 
-export interface PurchasingMailAccount {
-  id: string
-  companyId: string
-  provider: 'http' | 'test'
-  url: Generated<string>
-  fromAddress: Generated<string>
-  fromName: Generated<string>
-  sealedToken: string | null
-  createdAt: Generated<string>
-  updatedAt: Generated<string>
-  rowVersion: Generated<number>
-  rowNode: string | null
-}
-
 export interface PurchasingOrder {
   id: string
   companyId: string
@@ -4068,10 +4157,10 @@ export interface PurchasingOrderSend {
   channel: 'email' | 'whatsapp'
   recipient: string
   subject: Generated<string>
-  body: string
+  sealedBody: string | null
   status: 'queued' | 'sending' | 'sent' | 'failed'
   problem: string | null
-  linkKey: string
+  linkHash: string
   messageId: string | null
   claimedAt: string | null
   sentBy: string | null
@@ -4161,6 +4250,22 @@ export interface PurchasingReceiptLine {
   refusedPacks: Generated<number>
   refuseReason: string | null
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingStandingOrder {
+  id: string
+  companyId: string
+  branchId: string
+  supplierId: string
+  weekdays: number[]
+  lines: Json
+  note: string | null
+  active: Generated<boolean>
+  lastMadeOn: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4288,6 +4393,18 @@ export interface SegmentsBag {
   rowNode: string | null
 }
 
+export interface SegmentsBeachPage {
+  id: string
+  companyId: string
+  branchId: string
+  online: Generated<boolean>
+  passItemIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsBuffetSitting {
   id: string
   companyId: string
@@ -4391,6 +4508,10 @@ export interface SegmentsEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  goodsTakenAt: string | null
+  goodsLineIds: Generated<string[]>
+  otherCostFils: Generated<number>
+  acceptedBy: string | null
 }
 
 export interface SegmentsEventInvoice {
@@ -4474,6 +4595,7 @@ export interface SegmentsInternalOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  transferId: string | null
 }
 
 export interface SegmentsMealAccount {
@@ -4497,7 +4619,7 @@ export interface SegmentsMealMovement {
   accountId: string | null
   payer: string | null
   takenAtBranchId: string
-  kind: 'top_up' | 'meal' | 'refund' | 'bill_paid'
+  kind: 'top_up' | 'meal' | 'refund' | 'bill_paid' | 'given_back'
   amountFils: number
   paymentId: string
   checkId: string | null
@@ -4552,6 +4674,27 @@ export interface SegmentsQuote {
   note: string | null
   createdAt: string
   createdBy: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsQuoteSend {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  version: number
+  channel: 'email' | 'whatsapp'
+  recipient: string
+  language: 'en' | 'ar'
+  linkKey: string
+  status: Generated<'queued' | 'sent' | 'failed'>
+  problem: string | null
+  messageId: string | null
+  at: string
+  sentBy: string
+  createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -4627,6 +4770,8 @@ export interface SegmentsSupplyItem {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  ingredientId: string | null
+  unitQty: number | null
 }
 
 export interface SetupImportChange {
@@ -5371,6 +5516,7 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
@@ -5488,9 +5634,15 @@ export interface DB {
   'platform.file': PlatformFile
   'platform.idempotency': PlatformIdempotency
   'platform.jobRun': PlatformJobRun
+  'platform.mailAccount': PlatformMailAccount
   'platform.node': PlatformNode
+  'platform.noticeDelivery': PlatformNoticeDelivery
+  'platform.noticePreference': PlatformNoticePreference
+  'platform.noticeQuiet': PlatformNoticeQuiet
   'platform.notification': PlatformNotification
   'platform.notificationRead': PlatformNotificationRead
+  'platform.pushSubscription': PlatformPushSubscription
+  'platform.serverKey': PlatformServerKey
   'platform.session': PlatformSession
   'platform.setting': PlatformSetting
   'platform.syncConflict': PlatformSyncConflict
@@ -5505,7 +5657,6 @@ export interface DB {
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
   'purchasing.lineAlias': PurchasingLineAlias
-  'purchasing.mailAccount': PurchasingMailAccount
   'purchasing.order': PurchasingOrder
   'purchasing.orderLine': PurchasingOrderLine
   'purchasing.orderSend': PurchasingOrderSend
@@ -5514,12 +5665,14 @@ export interface DB {
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
+  'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
   'segments.bag': SegmentsBag
+  'segments.beachPage': SegmentsBeachPage
   'segments.buffetSitting': SegmentsBuffetSitting
   'segments.cakeOrder': SegmentsCakeOrder
   'segments.calibration': SegmentsCalibration
@@ -5535,6 +5688,7 @@ export interface DB {
   'segments.package': SegmentsPackage
   'segments.popup': SegmentsPopup
   'segments.quote': SegmentsQuote
+  'segments.quoteSend': SegmentsQuoteSend
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking

@@ -26,6 +26,7 @@ import {
   quoteTotal,
   standing,
 } from '../domain/catering.ts'
+import { canSend, markAccepted, sendsOf } from './quote-send.ts'
 import { CATERING, requireVenue, tradingDay } from './venue.ts'
 
 type EventRow = Selectable<DB['segments.event']>
@@ -58,7 +59,17 @@ async function views(ctx: Ctx, rows: readonly EventRow[]): Promise<CateringEvent
     .select(['eventId', 'totalFils', 'creditedFils'])
     .where('eventId', 'in', ids)
     .execute()
-  return rows.map(({ companyId: _c, branchId: _b, createdAt: _at, ...e }) => {
+  return rows.map((row) => {
+    const {
+      companyId: _c,
+      branchId: _b,
+      createdAt: _at,
+      goodsTakenAt: _g,
+      goodsLineIds: _l,
+      otherCostFils: _o,
+      acceptedBy: _a,
+      ...e
+    } = row
     const own = quotes.filter((q) => q.eventId === e.id)
     const quote = own.find((q) => q.version === e.acceptedVersion) ?? own.at(-1)
     return {
@@ -131,6 +142,9 @@ export async function eventDetail(ctx: Ctx, id: string): Promise<CateringDetail>
     quotes: quotes.map(quoteView),
     plan: plan as CateringDetail['plan'],
     invoices: invoices as CateringDetail['invoices'],
+    sends: await sendsOf(ctx, id),
+    canSend: await canSend(ctx),
+    acceptedBy: row.acceptedBy,
   }
 }
 
@@ -259,17 +273,12 @@ export async function acceptQuote(
   if (quote.validUntil && quote.validUntil < (await tradingDay(ctx)) && !input.confirmExpired) {
     throw conflict('quote_expired', 'This quotation is no longer valid', { validUntil: quote.validUntil })
   }
-  await ctx.tx
-    .updateTable('segments.event')
-    .set({ status: 'accepted', acceptedVersion: input.version, guests: quote.guests })
-    .where('id', '=', eventId)
-    .execute()
-  await ctx.audit('segments.quote_accepted', {
-    entity: 'catering_event',
-    entityId: eventId,
-    details: { version: input.version, confirmExpired: input.confirmExpired },
-  })
-  await ctx.live('segments', { id: eventId })
+  await markAccepted(
+    ctx,
+    eventId,
+    { version: input.version, guests: quote.guests },
+    { confirmExpired: input.confirmExpired },
+  )
   return eventDetail(ctx, eventId)
 }
 
@@ -287,6 +296,10 @@ export async function setEventStatus(ctx: Ctx, eventId: string, input: { status:
   // A done event keeps what is still owed on its page. A cancelled one gives the money back first, at the till.
   if (input.status === 'cancelled' && (view?.paidFils ?? 0) > 0) {
     throw conflict('refund_first', 'Money was taken for this event. Give it back before cancelling')
+  }
+  // Goods that went out are gone: such an event took place, it is not called off.
+  if (input.status === 'cancelled' && event.goodsTakenAt) {
+    throw conflict('goods_taken', 'The goods for this event have left stock')
   }
   await ctx.tx.updateTable('segments.event').set({ status: input.status }).where('id', '=', eventId).execute()
   await ctx.audit(`segments.event_${input.status}`, { entity: 'catering_event', entityId: eventId })
