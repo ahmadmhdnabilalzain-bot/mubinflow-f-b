@@ -2,7 +2,7 @@
  * A company with its branches, menu, tables, staff and screens, made through the same endpoints the screens use. Only
  * the menu and the tables are written straight into the database: a hundred dishes one by one would tell nothing.
  */
-import { floorApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import { type Endpoint, floorApi, identityApi, paymentsApi, type ResponseOf } from '@mubinflow/contracts'
 import { buildApp } from '../../apps/api/src/app.ts'
 import { SYSTEM_ACTOR } from '../../apps/api/src/platform/actor.ts'
 import { loadConfig } from '../../apps/api/src/platform/config.ts'
@@ -20,10 +20,53 @@ export interface Screen {
 
 export interface Branch {
   id: string
+  staff: Staff[]
   screens: Screen[]
   /** Tables waiters open orders on, and tables with a code that guests scan. */
   tables: string[]
   guestTables: { id: string; code: string }[]
+}
+
+/** Somebody with a PIN, who signs in on a screen of their own. */
+export interface Staff {
+  userId: string
+  job: Job
+  pin: string
+}
+
+/** Somebody talking to a server: inside this program while setting up, or over the network to a running one. */
+export interface Talk {
+  call<E extends Endpoint>(endpoint: E, options?: { body?: unknown }): Promise<ResponseOf<E>>
+}
+
+/** Gives each person a screen of their own, signed in, and opens the till's shift. */
+export async function pairScreens(
+  talk: (who: { token?: string; deviceToken?: string; branchId: string }) => Talk,
+  ownerToken: string,
+  branchId: string,
+  staff: Staff[],
+): Promise<Screen[]> {
+  const office = talk({ token: ownerToken, branchId })
+  const screens: Screen[] = []
+  for (const [n, { userId, job, pin }] of staff.entries()) {
+    const { pairingCode } = await office.call(identityApi.createDevice, {
+      body: { name: `${job} ${n + 1}`, kind: DEVICE[job] },
+    })
+    const { deviceToken } = await talk({ branchId }).call(identityApi.pairDevice, {
+      body: { code: pairingCode },
+    })
+    const { token } = (await talk({ deviceToken, branchId }).call(identityApi.pinLogin, {
+      body: { userId, pin },
+    })) as { token: string }
+    screens.push({ job, token, deviceToken })
+  }
+  const till = screens.find((s) => s.job === 'till')
+  if (till) {
+    await talk({ ...till, branchId }).call(paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 50_000 },
+    })
+  }
+  return screens
 }
 
 export interface Dish {
@@ -33,6 +76,7 @@ export interface Dish {
 
 export interface Company {
   companyId: string
+  email: string
   ownerToken: string
   branches: Branch[]
   dishes: Dish[]
@@ -55,13 +99,15 @@ const ROLE = {
 } as const
 const DEVICE = { till: 'till', waiter: 'waiter', kitchen: 'kitchen', host: 'door', manager: 'till' } as const
 
+export const OWNER_PASSWORD = 'correct horse battery'
+
 const EXTRA_SECTIONS = ['Starters', 'Salads', 'Grill', 'Mains', 'Rice', 'Breads', 'Desserts', 'Juices']
 const DISHES_PER_SECTION = 14
 
 export async function setUp(
   databaseUrl: string,
   dataDir: string,
-  size: { branches: number; screens: number; tables: number; guestTables: number },
+  size: { branches: number; screens: number; tables: number; guestTables: number; pair: boolean },
   say: (text: string) => void,
 ): Promise<Company> {
   const app = await buildApp(
@@ -75,12 +121,13 @@ export async function setUp(
   )
   try {
     await app.http.ready()
+    const email = `load-${Date.now()}@example.com`
     const signedUp = await new Client(app).call(identityApi.signUp, {
       body: {
         companyName: 'Load Kitchen',
         ownerName: 'Huda',
-        email: `load-${Date.now()}@example.com`,
-        password: 'correct horse battery',
+        email,
+        password: OWNER_PASSWORD,
         branch: { name: 'Branch 1', emirate: 'DXB', venueTypes: ['restaurant'] },
       },
     })
@@ -194,7 +241,7 @@ export async function setUp(
         return { id, code: url.split('/t/')[1] ?? '' }
       })
 
-      const screens: Screen[] = []
+      const staff: Staff[] = []
       for (let n = 0; n < size.screens; n++) {
         const job = SCREENS[n % SCREENS.length] as Job
         const pin = String(1_000 + n * 7 + 1)
@@ -205,29 +252,18 @@ export async function setUp(
             roles: [{ branchId, builtinRole: ROLE[job], roleId: null }],
           },
         })
-        const { pairingCode } = await office.call(identityApi.createDevice, {
-          body: { name: `${job} ${n + 1}`, kind: DEVICE[job] },
-        })
-        const { deviceToken } = await new Client(app).call(identityApi.pairDevice, {
-          body: { code: pairingCode },
-        })
-        const { token } = await new Client(app, { deviceToken }).call(identityApi.pinLogin, {
-          body: { userId: user.id, pin },
-        })
-        screens.push({ job, token, deviceToken })
+        staff.push({ userId: user.id, job, pin })
       }
-      const till = screens.find((s) => s.job === 'till')
-      if (till) {
-        await new Client(app, { ...till, branchId }).call(paymentsApi.openShift, {
-          body: { drawer: 'Till 1', floatFils: 50_000 },
-        })
-      }
-      branches.push({ id: branchId, screens, tables: ids.slice(0, size.tables), guestTables })
+      // A venue server pairs its own screens, once it is connected.
+      const screens = size.pair
+        ? await pairScreens((who) => new Client(app, who), signedUp.token, branchId, staff)
+        : []
+      branches.push({ id: branchId, staff, screens, tables: ids.slice(0, size.tables), guestTables })
       if ((b + 1) % 5 === 0) say(`  ${b + 1} branches set up`)
     }
     // Everything the setting up announced is dealt with before the evening starts.
     while ((await app.worker.deliverNext()) !== 'idle');
-    return { companyId, ownerToken: signedUp.token, branches, dishes }
+    return { companyId, email, ownerToken: signedUp.token, branches, dishes }
   } finally {
     await app.close()
   }

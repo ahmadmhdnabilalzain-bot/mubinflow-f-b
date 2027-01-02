@@ -55,15 +55,24 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
       (a) => [a.ingredientId, a.unitCostMicro],
     ),
   )
-  // Goods that arrived but have no bill yet are costed at the delivery price.
+  // Goods that arrived but have no bill yet are costed at the delivery price. The last delivery is looked up for each
+  // ingredient by itself, through the index: there are far more movements than ingredients.
   const delivered = await ctx.tx
-    .selectFrom('stock.movement')
-    .distinctOn('ingredientId')
-    .select(['ingredientId', 'qty', 'valueMicro'])
-    .where('kind', '=', 'receipt')
-    .where('valueMicro', '>', 0)
-    .orderBy('ingredientId')
-    .orderBy('at', 'desc')
+    .selectFrom('stock.ingredient as i')
+    .innerJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom('stock.movement as m')
+          .select(['m.qty', 'm.valueMicro'])
+          .whereRef('m.ingredientId', '=', 'i.id')
+          .where('m.kind', '=', 'receipt')
+          .where('m.valueMicro', '>', 0)
+          .orderBy('m.at', 'desc')
+          .limit(1)
+          .as('last'),
+      (join) => join.onTrue(),
+    )
+    .select(['i.id as ingredientId', 'last.qty', 'last.valueMicro'])
     .execute()
   const fromDelivery = new Map(
     delivered.map((d) => [d.ingredientId, unitCostFrom(Math.round(d.valueMicro / 10_000), d.qty)]),

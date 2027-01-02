@@ -1508,6 +1508,20 @@ export interface LedgerLine {
   rowNode: string | null
 }
 
+export interface LedgerMonthTotal {
+  id: string
+  companyId: string
+  accountId: string
+  forBranchId: string | null
+  month: string
+  debitFils: number
+  creditFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerPayment {
   id: string
   companyId: string
@@ -3646,6 +3660,7 @@ export interface DB {
   'ledger.entry': LedgerEntry
   'ledger.expense': LedgerExpense
   'ledger.line': LedgerLine
+  'ledger.monthTotal': LedgerMonthTotal
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring

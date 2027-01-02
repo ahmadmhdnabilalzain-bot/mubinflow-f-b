@@ -65,6 +65,7 @@ const company = await setUp(
     screens: Number(values.screens),
     tables: Number(values.tables),
     guestTables: Number(values['guest-tables']),
+    pair: true,
   },
   say,
 )

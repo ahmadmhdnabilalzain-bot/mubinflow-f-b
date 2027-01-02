@@ -10,7 +10,7 @@ import type { Services } from './services.ts'
 
 const MAX_ATTEMPTS = 12
 /** Deliveries running side by side. Each takes one database connection while it works. */
-const DELIVERIES_AT_ONCE = 4
+const DELIVERIES_AT_ONCE = 3
 
 /** Delivers events to handlers and runs scheduled jobs. Safe to run on several servers at once. */
 export class Worker {
