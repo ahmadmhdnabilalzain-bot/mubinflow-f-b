@@ -47,6 +47,7 @@ export {
   type AppOrderPlaced,
   type DeliveryOrder,
   deliveryOrders,
+  dropAppOrder,
   handOverFood,
   type OrderProgress,
   orderProgress,

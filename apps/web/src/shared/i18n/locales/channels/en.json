@@ -538,5 +538,15 @@
   "rider.confirm": "Confirm the check",
   "road.fast_lane": "Delivery motorcycles may not ride in the fast lanes in Dubai. Promise delivery times that can be kept without them.",
   "road.fast_roads": "Delivery motorcycles may not use roads of 120 km/h and above in Abu Dhabi. Promise delivery times that allow for the longer way.",
-  "audit.rider_kit_checked": "Checked a rider’s uniform and bags"
+  "audit.rider_kit_checked": "Checked a rider’s uniform and bags",
+  "diff.listed_twice": "Listed twice in this file: counted once",
+  "cancel_why": "Why is the sale taken back?",
+  "errors.reason_needed": "Say why the sale is taken back",
+  "allergy_read": "I have read the allergy and the kitchen can make this safely",
+  "problem.allergy": "Speaks of an allergy: read it before accepting",
+  "errors.allergy_unread": "Read what is said about an allergy first",
+  "audit.allergy_read": "Read an allergy before accepting an app order",
+  "problem.no_address": "Our driver takes it, but there is no address",
+  "errors.address_needed": "Type the address from the app first",
+  "setup.check_field": "Fill this in correctly"
 }

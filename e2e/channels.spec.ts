@@ -42,8 +42,9 @@ test('an app is set up, its order is answered and cooked, and another is typed i
   await page.getByRole('button', { name: 'Add an app' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('How orders arrive').selectOption('test')
-  // Who sells to the guest is never filled in for anybody.
-  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+  // Who sells to the guest is never filled in for anybody, and saving without it says which field.
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByText('Fill this in correctly')).toBeVisible()
   await dialog.getByLabel('Who sells to the guest').selectOption('restaurant')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('button', { name: 'Send a test order' }).click()
@@ -135,7 +136,7 @@ test('a payout statement is read, matched, and entered into the books', async ({
   await expectGoodPage(page)
 
   await page.getByRole('tab', { name: 'Profit' }).click()
-  await expect(page.getByRole('row', { name: /Talabat/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Talabat/ }).first()).toBeVisible()
   const ads = page.getByTestId('ads')
   await ads.getByLabel('Amount').fill('150')
   await ads.getByRole('button', { name: 'Add' }).click()
@@ -389,3 +390,84 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a wrong number is marked on its field, and typing with no line says so (${lang})`, async ({
+    page,
+    context,
+  }) => {
+    const owner = await kitchen(page)
+    await addApp(page, owner.branchId)
+    if (lang === 'ar') await useArabic(page)
+    const w =
+      lang === 'en'
+        ? {
+            add: 'Add an app',
+            seller: 'Who sells to the guest, under your contract with the app?',
+            trn: 'App company TRN',
+            save: 'Save',
+            wrong: 'Fill this in correctly',
+            type: 'Type in an order',
+            code: 'Order number on the tablet',
+            send: /Send to kitchen/,
+            offline: 'No connection to the server',
+          }
+        : {
+            add: 'إضافة تطبيق',
+            seller: 'من هو البائع للضيف حسب عقدك مع التطبيق؟',
+            trn: 'الرقم الضريبي لشركة التطبيق',
+            save: 'حفظ',
+            wrong: 'أكمل هذا الحقل بشكل صحيح',
+            type: 'إدخال طلب',
+            code: 'رقم الطلب على الجهاز اللوحي',
+            send: /إرسال إلى المطبخ/,
+            offline: /لا يوجد اتصال|تعذّر الاتصال|لا اتصال/,
+          }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/delivery-apps?tab=setup')
+    await page.getByRole('button', { name: w.add }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(w.seller).selectOption('app')
+    await dialog.getByLabel(w.trn).fill('123')
+    await dialog.getByRole('button', { name: w.save }).click()
+    await expect(dialog.getByText(w.wrong).first()).toBeVisible()
+    await expectGoodPage(page)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/delivery-apps')
+    await page.getByRole('button', { name: w.type }).click()
+    await dialog.getByLabel(w.code).fill('9001')
+    await dialog
+      .getByRole('button', { name: lang === 'en' ? /Margherita/ : /مارغريتا|Margherita|بيتزا/ })
+      .first()
+      .click()
+    await context.setOffline(true)
+    await dialog.getByRole('button', { name: w.send }).click()
+    await expect(page.getByText(w.offline).first()).toBeVisible()
+    await context.setOffline(false)
+  })
+}
+
+test('a cashier of one branch is not offered the VAT return, which is the whole company’s', async ({
+  page,
+  browser,
+}) => {
+  const owner = await kitchen(page)
+  const email = `cashier${Date.now()}@example.com`
+  const password = 'correct horse battery'
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Sam',
+      email,
+      password,
+      roles: [{ branchId: owner.branchId, builtinRole: 'cashier', roleId: null }],
+    },
+  })
+  const till = await (await browser.newContext()).newPage()
+  await api(till.request, identityApi.login, { body: { email, password } })
+  await till.goto('/')
+  await till.getByRole('button', { name: 'Money' }).click()
+  // The invoices are theirs to look at; the return is not.
+  await expect(till.locator('a[href^="/money/"]').first()).toBeVisible()
+  await expect(till.locator('a[href="/money/vat"]')).toHaveCount(0)
+})
