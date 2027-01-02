@@ -157,6 +157,15 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
       )}
     >
       <CutMarks />
+      {/* The brand's colour, as a band: the words and the code stay black on white, so any phone reads them. */}
+      {brand?.color && (
+        <span
+          data-brand-band
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-[2.5mm] [print-color-adjust:exact]"
+          style={{ backgroundColor: brand.color }}
+        />
+      )}
       <div className={cx('grid justify-items-center gap-[1mm]', small && 'order-2 flex-1')}>
         {brand?.logoFileId && (
           <img
@@ -175,11 +184,11 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
         )}
         <p className={cx('font-semibold', small ? 'text-[10pt]' : 'text-[13pt]')}>
           <span lang="en" dir="ltr">
-            {fill(en['card.table'], card.name)}
+            {fill(en[`card.${card.kind}`], card.name)}
           </span>
           {' · '}
           <span lang="ar" dir="rtl">
-            {fill(ar['card.table'], card.name)}
+            {fill(ar[`card.${card.kind}`], card.name)}
           </span>
         </p>
         {small && <Say />}

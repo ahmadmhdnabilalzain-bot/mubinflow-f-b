@@ -155,6 +155,8 @@ const MENUS: Record<VenueType, Section[]> = {
   hotel_outlet: [STARTERS, MAINS, SWEETS, SOFT, COFFEE, ALCOHOL],
   beach_club: [BAR_BITES, FAST, MOCKTAILS, SOFT, ALCOHOL],
   canteen: [MAINS, BAKES, SOFT],
+  // Nothing is sold from a store room.
+  store: [],
 }
 
 /** The dishes for a venue, without what its licences do not allow. */

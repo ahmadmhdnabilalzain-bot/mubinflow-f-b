@@ -281,6 +281,9 @@ export interface CatalogPromotion {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  since: string | null
+  endedAt: string | null
+  replacedBy: string | null
 }
 
 export interface CatalogPromotionUse {
@@ -380,6 +383,23 @@ export interface CatalogUpsell {
   rowNode: string | null
 }
 
+export interface ChannelsAdSpend {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  day: string
+  amountFils: number
+  note: string
+  reverses: string | null
+  enteredBy: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsApp {
   id: string
   companyId: string
@@ -464,6 +484,24 @@ export interface ChannelsCashHanded {
   orderIds: string[]
   takenBy: string | null
   takenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsComplaint {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  code: string
+  what: string
+  amountFils: number
+  fileId: string | null
+  state: 'open' | 'sent' | 'won' | 'lost'
+  loggedBy: string
+  loggedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1529,6 +1567,21 @@ export interface GuestsLoyaltyEntry {
   rowNode: string | null
 }
 
+export interface GuestsMealPlan {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  priceFils: number
+  uses: number
+  menuItemIds: string[]
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsPhone {
   id: string
   companyId: string
@@ -1614,6 +1667,23 @@ export interface GuestsSlip {
   actionAt: string | null
   actionBy: string | null
   returnedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSubscription {
+  id: string
+  companyId: string
+  planId: string
+  guestId: string
+  accountId: string
+  token: string
+  status: Generated<'active' | 'paused' | 'ended'>
+  periodStart: string
+  periodEnd: string
+  daysLeft: number | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4143,6 +4213,17 @@ export interface PaymentsShift {
   foreignCount: NullableJson
 }
 
+export interface PaymentsSubscriptionSale {
+  id: string
+  companyId: string
+  branchId: string
+  subscriptionId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsTestSession {
   id: string
   companyId: string
@@ -5617,6 +5698,9 @@ export interface SegmentsEvent {
   otherCostFils: Generated<number>
   acceptedBy: string | null
   emirate: string | null
+  atVenue: Generated<boolean>
+  areaId: string | null
+  endTime: string | null
 }
 
 export interface SegmentsEventInvoice {
@@ -6771,10 +6855,12 @@ export interface DB {
   'catalog.stockBlock': CatalogStockBlock
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
+  'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded
+  'channels.complaint': ChannelsComplaint
   'channels.courier': ChannelsCourier
   'channels.courierInvoice': ChannelsCourierInvoice
   'channels.courierJob': ChannelsCourierJob
@@ -6834,12 +6920,14 @@ export interface DB {
   'guests.joinRequest': GuestsJoinRequest
   'guests.loyaltyBalance': GuestsLoyaltyBalance
   'guests.loyaltyEntry': GuestsLoyaltyEntry
+  'guests.mealPlan': GuestsMealPlan
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.redemption': GuestsRedemption
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
+  'guests.subscription': GuestsSubscription
   'guests.valueAccount': GuestsValueAccount
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
@@ -6986,6 +7074,7 @@ export interface DB {
   'payments.settlement': PaymentsSettlement
   'payments.settlementItem': PaymentsSettlementItem
   'payments.shift': PaymentsShift
+  'payments.subscriptionSale': PaymentsSubscriptionSale
   'payments.testSession': PaymentsTestSession
   'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment

@@ -105,7 +105,11 @@ async function hadTheirFood(ctx: Ctx, invoiceId: string): Promise<boolean> {
   return check ? visitOver(ctx, check.orderId) : true
 }
 
-export function rateReceipt(ctx: PublicCtx, token: string, answer: Answer): Promise<{ ok: true }> {
+export function rateReceipt(
+  ctx: PublicCtx,
+  token: string,
+  answer: Answer,
+): Promise<{ ok: true; reviewUrl: string | null }> {
   return withReceipt(ctx, token, async (inside, invoiceId) => {
     if (!(await hadTheirFood(inside, invoiceId))) {
       throw conflict('not_rated_yet', 'Tell us once you have had your food')
