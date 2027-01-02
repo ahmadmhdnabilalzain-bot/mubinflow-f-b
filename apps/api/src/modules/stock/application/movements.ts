@@ -1,5 +1,5 @@
 import type { MovementKind } from '@mubinflow/contracts'
-import { businessDay, costOf, readableQty, type UnitCostMicro } from '@mubinflow/core'
+import { businessDay, costOf, type UnitCostMicro } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
@@ -217,28 +217,12 @@ export async function alertCrossings(
   }
 }
 
+/** Other modules hear of it at once. People get one message for the whole branch in the morning (`alertLow`). */
 export async function announceLow(ctx: Ctx, ingredientId: string, now: number, reorderQty: number) {
   const ingredient = await ctx.tx
     .selectFrom('stock.ingredient')
-    .select(['name', 'nameAr', 'baseUnit'])
+    .select('name')
     .where('id', '=', ingredientId)
     .executeTakeFirstOrThrow()
   await ctx.emit('stock.low', { ingredientId, name: ingredient.name, onHandQty: now, reorderQty })
-  const text = (qty: number) => {
-    const { value, unit } = readableQty(qty, ingredient.baseUnit as 'g' | 'ml' | 'pc')
-    return `${Math.round(value * 1_000) / 1_000} ${unit === 'pc' ? '×' : unit}`
-  }
-  await ctx.notify({
-    kind: 'stock.low',
-    severity: 'warning',
-    params: {
-      name: ingredient.name,
-      nameAr: ingredient.nameAr ?? ingredient.name,
-      onHand: text(now),
-      level: text(reorderQty),
-    },
-    link: `/stock?item=${ingredientId}`,
-    permission: 'stock.manage',
-    dedupeKey: `stock.low:${ctx.branch}:${ingredientId}:${ctx.now.toISOString()}`,
-  })
 }

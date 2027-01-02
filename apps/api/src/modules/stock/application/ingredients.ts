@@ -7,7 +7,7 @@ import {
   type StockImportRow,
   type StockRow,
 } from '@mubinflow/contracts'
-import { addDays, baseUnitOf, costOf, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
+import { addDays, baseUnitOf, costOf, localDate, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -182,6 +182,33 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
   }, 0)
 }
 
+const NAMED = 5
+
+/**
+ * Once each morning, when there is still time to order: one message for the branch with everything under its level.
+ * Names the ones that have run out first, then the ones furthest under.
+ */
+export async function alertLow(ctx: Ctx): Promise<void> {
+  const low = (await stockList(ctx)).filter((s) => s.status === 'active' && s.low)
+  if (low.length === 0) return
+  const left = (s: StockRow) => Math.max(0, s.onHandQty - s.blockedQty) / (s.reorderQty || 1)
+  low.sort((a, b) => left(a) - left(b) || a.name.localeCompare(b.name))
+  const more = low.length > NAMED ? ` +${low.length - NAMED}` : ''
+  const first = low.slice(0, NAMED)
+  await ctx.notify({
+    kind: 'stock.low_list',
+    severity: 'warning',
+    params: {
+      count: low.length,
+      names: first.map((s) => s.name).join(', ') + more,
+      namesAr: first.map((s) => s.nameAr ?? s.name).join('، ') + more,
+    },
+    link: '/stock?show=low',
+    permission: 'stock.manage',
+    dedupeKey: `stock.low_list:${ctx.branch}:${localDate(ctx.now)}`,
+  })
+}
+
 /** Menu items whose own recipe leads to this ingredient. */
 function dishesUsing(book: LoadedBook, ingredientId: string): string[] {
   const out: string[] = []
@@ -314,7 +341,7 @@ export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<
     })
     .onConflict((c) => c.columns(['branchId', 'ingredientId']).doUpdateSet(values))
     .execute()
-  // Raising the level above what is there is a crossing too: the owner should hear about it now.
+  // Raising the level above what is there is a crossing too.
   const { qty: now } = await usable(ctx, ingredientId, await blockedStock(ctx))
   const was = old?.reorderQty ?? null
   if (input.reorderQty !== null && now < input.reorderQty && (was === null || now >= was)) {

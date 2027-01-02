@@ -350,7 +350,7 @@
   "errors.transfer_lines": "Say how much of at least one item.",
   "validation.Choose one thing": "Choose one thing.",
   "validation.Say why it was wasted": "Say why it was wasted.",
-  "notice.low": "{name} is low: {onHand} left (level {level})",
+  "notice.low_list": "Low on stock ({count}): {names}",
   "notice.dish_cost_up": "{name} now costs AED {after} to make (was AED {before})",
   "notice.expiring": "{name} expires on {date}",
   "notice.count_ready": "{by} finished a stock count for approval",

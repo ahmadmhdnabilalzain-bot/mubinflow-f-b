@@ -350,7 +350,7 @@
   "errors.transfer_lines": "حدد كمية صنف واحد على الأقل.",
   "validation.Choose one thing": "اختر صنفاً واحداً.",
   "validation.Say why it was wasted": "اذكر سبب الهدر.",
-  "notice.low": "{nameAr} أوشك على النفاد: بقي {onHand} (الحد {level})",
+  "notice.low_list": "مخزون أوشك على النفاد ({count}): {namesAr}",
   "notice.dish_cost_up": "أصبحت تكلفة {nameAr} {after} درهم (كانت {before} درهم)",
   "notice.expiring": "تنتهي صلاحية {nameAr} في {date}",
   "notice.count_ready": "أنهى {by} جرداً للمخزون بانتظار الاعتماد",

@@ -231,7 +231,38 @@ describe('selling takes ingredients out of stock', () => {
       (await events(w.company, 'stock.replenished')).some((e) => String(e.ingredientId) === w.beef),
     ).toBe(true)
     const alerts = await w.company.owner.call(identityApi.listNotifications, { query: {} })
-    expect(alerts.items.filter((n) => n.kind === 'stock.low')).toHaveLength(1)
+    expect(alerts.items.filter((n) => n.kind.startsWith('stock.low'))).toEqual([])
+  })
+
+  it('tells the branch once each morning, in one message, everything that has to be ordered', async () => {
+    const level = (id: string, reorderQty: number) =>
+      w.company.owner.call(api.saveLevel, { params: { id }, body: { reorderQty } })
+    await level(w.beef, 20_000_000)
+    await level(w.cheese, 30_000_000)
+    const lowList = async () =>
+      (await w.company.owner.call(identityApi.listNotifications, { query: {} })).items.filter((n) =>
+        n.kind.startsWith('stock.low'),
+      )
+    // 08:00, before the message goes out.
+    t.clock.set('2027-01-02T04:00:00Z')
+    await t.app.worker.runDueSchedules()
+    expect(await lowList()).toEqual([])
+    t.clock.set('2027-01-02T05:30:00Z')
+    await t.app.worker.runDueSchedules()
+    await t.app.worker.runDueSchedules()
+    expect(await lowList()).toMatchObject([
+      { kind: 'stock.low_list', params: { count: 2 }, link: '/stock?show=low' },
+    ])
+    expect(
+      String((await lowList())[0]?.params.names)
+        .split(', ')
+        .sort(),
+    ).toEqual(['Beef mince', 'Mozzarella'])
+    // The next morning it is said again, as long as it is still low.
+    t.clock.set('2027-01-03T05:30:00Z')
+    await t.app.worker.runDueSchedules()
+    expect(await lowList()).toHaveLength(2)
+    t.clock.set('2027-01-01T08:00:00Z')
   })
 
   it('leaves a café without recipes completely alone', async () => {

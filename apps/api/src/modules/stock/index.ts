@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { alertLow } from './application/ingredients.ts'
 import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
 import {
   alertExpiring,
@@ -36,5 +37,9 @@ export const stockModule: AppModule = {
     on('sync.rows_arrived', 'stock.settle_transfers', (ctx, event) => onTransfersArrived(ctx, event)),
   ],
   // Each branch on its own, so a venue warns its kitchen also when the line is down.
-  schedules: [{ name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring }],
+  schedules: [
+    { name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring },
+    // One list, early enough to order the same day.
+    { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },
+  ],
 }

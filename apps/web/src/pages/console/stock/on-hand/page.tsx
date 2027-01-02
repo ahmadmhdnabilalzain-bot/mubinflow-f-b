@@ -40,7 +40,7 @@ export default function StockPage() {
   const format = useFormat()
   const { can } = useSession()
   const [search, setSearch] = useSearchParams()
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(search.get('show') ?? 'all')
   const [text, setText] = useState('')
   const [dialog, setDialog] = useState<'add' | 'import' | 'places' | null>(null)
   const stock = useApi(stockApi.list, { live: ['stock'] })
