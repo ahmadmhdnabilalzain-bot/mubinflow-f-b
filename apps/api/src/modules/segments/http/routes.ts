@@ -1,6 +1,7 @@
-import { hotelApi } from '@mubinflow/contracts'
+import { cateringApi, hotelApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import * as beach from '../application/beach.ts'
+import * as catering from '../application/catering.ts'
 import * as hotel from '../application/hotel.ts'
 
 export function segmentsRoutes(implement: Implement): void {
@@ -18,5 +19,22 @@ export function segmentsRoutes(implement: Implement): void {
   implement(hotelApi.book, (ctx, { params, body }) => beach.bookSpot(ctx, params.id, body))
   implement(hotelApi.setBookingStatus, (ctx, { params, body }) =>
     beach.setBookingStatus(ctx, params.id, body),
+  )
+
+  implement(cateringApi.events, (ctx, { query }) => catering.listEvents(ctx, query.which))
+  implement(cateringApi.event, (ctx, { params }) => catering.eventDetail(ctx, params.id))
+  implement(cateringApi.saveEvent, (ctx, { params, body }) => catering.saveEvent(ctx, params.id, body))
+  implement(cateringApi.addQuote, (ctx, { params, body }) => catering.addQuote(ctx, params.id, body))
+  implement(cateringApi.accept, (ctx, { params, body }) => catering.acceptQuote(ctx, params.id, body))
+  implement(cateringApi.setStatus, (ctx, { params, body }) => catering.setEventStatus(ctx, params.id, body))
+  implement(cateringApi.takePayment, (ctx, { params, body }) =>
+    catering.takeEventPayment(ctx, params.id, body),
+  )
+  implement(cateringApi.planFromQuote, (ctx, { params }) => catering.planFromQuote(ctx, params.id))
+  implement(cateringApi.saveItem, (ctx, { params, body }) =>
+    catering.savePlanItem(ctx, params.eventId, params.id, body),
+  )
+  implement(cateringApi.removeItem, (ctx, { params }) =>
+    catering.removePlanItem(ctx, params.eventId, params.id),
   )
 }

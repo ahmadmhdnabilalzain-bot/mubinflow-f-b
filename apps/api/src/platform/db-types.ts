@@ -3023,6 +3023,66 @@ export interface ReservationsRules {
   rowNode: string | null
 }
 
+export interface SegmentsEvent {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  status: Generated<'inquiry' | 'quoted' | 'accepted' | 'done' | 'cancelled'>
+  title: string
+  clientName: string
+  phone: string | null
+  email: string | null
+  trn: string | null
+  address: string | null
+  day: string
+  startTime: string | null
+  place: string | null
+  guests: number
+  note: string | null
+  acceptedVersion: number | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsEventInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  kind: 'deposit' | 'progress' | 'final'
+  invoiceId: string
+  invoiceNumber: string
+  totalFils: number
+  creditedFils: Generated<number>
+  method: string
+  shares: Json
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsEventItem {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  kind: 'pick' | 'hire'
+  name: string
+  qty: number
+  supplier: string | null
+  done: Generated<boolean>
+  position: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsPackage {
   id: string
   companyId: string
@@ -3033,6 +3093,25 @@ export interface SegmentsPackage {
   perPersonFils: number
   active: Generated<boolean>
   createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsQuote {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  version: number
+  guests: number
+  lines: Json
+  depositBp: number
+  totalFils: number
+  validUntil: string | null
+  note: string | null
+  createdAt: string
+  createdBy: string
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -3808,7 +3887,11 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'segments.event': SegmentsEvent
+  'segments.eventInvoice': SegmentsEventInvoice
+  'segments.eventItem': SegmentsEventItem
   'segments.package': SegmentsPackage
+  'segments.quote': SegmentsQuote
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking
