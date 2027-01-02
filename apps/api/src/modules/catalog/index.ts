@@ -21,6 +21,7 @@ export {
   resolveLines,
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
+export { setStockAllergens } from './application/stock-allergens.ts'
 export { type LineRequest, lineAmount } from './domain/selection.ts'
 
 export const catalogModule: AppModule = {

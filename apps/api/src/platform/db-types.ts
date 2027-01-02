@@ -226,6 +226,18 @@ export interface CatalogSectionItem {
   rowNode: string | null
 }
 
+export interface CatalogStockAllergen {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  allergens: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogStockBlock {
   id: string
   companyId: string
@@ -5506,6 +5518,35 @@ export interface StockSaleVoid {
   rowNode: string | null
 }
 
+export interface StockSubstitute {
+  id: string
+  companyId: string
+  ingredientId: string
+  substituteId: string
+  ratioBp: number
+  targets: Generated<string[]>
+  note: string | null
+  archived: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockSubstitution {
+  id: string
+  companyId: string
+  branchId: string
+  substituteRuleId: string
+  startedAt: string
+  startedByName: string | null
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockTransfer {
   id: string
   companyId: string
@@ -5851,6 +5892,7 @@ export interface DB {
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
+  'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
@@ -6163,6 +6205,8 @@ export interface DB {
   'stock.recipeVersion': StockRecipeVersion
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid
+  'stock.substitute': StockSubstitute
+  'stock.substitution': StockSubstitution
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
   'stock.transferRefusal': StockTransferRefusal

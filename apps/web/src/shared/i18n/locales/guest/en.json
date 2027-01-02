@@ -261,5 +261,6 @@
   "kiosk.counter": "You pay at the counter.",
   "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid.",
   "photos": "Photos",
-  "photo_by": "Photo: {credit}"
+  "photo_by": "Photo: {credit}",
+  "substitute_contains": "Made with a substitute today. It also contains: {list}"
 }

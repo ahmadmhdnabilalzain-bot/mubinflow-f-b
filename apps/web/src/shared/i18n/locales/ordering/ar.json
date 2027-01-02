@@ -704,5 +704,6 @@
   "handover.here_badge": "السيارة هنا",
   "handover.here": "وصلت السيارة",
   "handover.drive_thru": "خدمة السيارات",
-  "handover.curbside": "استلام من السيارة"
+  "handover.curbside": "استلام من السيارة",
+  "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}"
 }

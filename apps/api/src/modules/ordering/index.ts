@@ -4,6 +4,7 @@ import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
+import { onSubstitutesChanged } from './application/substitutes.ts'
 import { alertWaitingTables } from './application/waiting.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
@@ -71,6 +72,9 @@ export const orderingModule: AppModule = {
   handlers: [
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
+    on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
+      onSubstitutesChanged(ctx, e),
+    ),
     on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),
     on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
