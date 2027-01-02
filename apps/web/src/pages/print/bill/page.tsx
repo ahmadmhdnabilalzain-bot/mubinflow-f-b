@@ -78,6 +78,7 @@ function Sheet({ bill }: { bill: Bill }) {
         {t('bill.not_invoice')}
         {bill.copy && ` · ${t('bill.copy')}`}
       </h1>
+      {bill.replaces && <p className="text-center font-bold">{t('bill.replaces')}</p>}
       <p className="flex flex-wrap justify-between gap-2">
         <span>
           #{bill.orderNumber}

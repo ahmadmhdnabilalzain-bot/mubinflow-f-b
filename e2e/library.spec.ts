@@ -57,7 +57,9 @@ test('an owner takes dishes from the library, prices them and gets a menu with r
   await expect(page.getByText('3 dishes added')).toBeVisible()
   await expect(page.getByText('3 starter recipes saved')).toBeVisible()
   await page.getByRole('link', { name: 'Open the menu' }).click()
-  await expect(page.getByRole('link', { name: 'Margherita pizza' })).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Main dishes' }).getByRole('link', { name: 'Margherita pizza' }),
+  ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Hot drinks' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled()
 
@@ -104,7 +106,8 @@ test('a dish being typed in can be filled from the library, keeping its price', 
   await expect(page.getByRole('heading', { name: 'Chicken shawarma plate' })).toBeVisible()
   const [item] = await api(page.request, catalogApi.listItems)
   expect(item).toMatchObject({ allergensConfirmed: false, priceFils: 3_900 })
-  expect(item?.picture).not.toBeNull()
+  // The library has no photo of it yet, and nothing is drawn instead.
+  expect(item?.picture).toBeNull()
 })
 
 /** A plain picture as a camera would send it, made in the browser. */

@@ -24,7 +24,7 @@
   "name.anthropic": "Anthropic",
   "name.gemini": "Google Gemini",
   "name.openai": "OpenAI",
-  "name.fal": "fal.ai (صور)",
+  "name.fal": "Fal (صور)",
   "purpose.menu_read": "قوائم قُرئت",
   "purpose.bill_read": "فواتير قُرئت",
   "purpose.menu_translate": "ترجمات",
@@ -42,5 +42,6 @@
   "errors.refused": "امتنع النموذج عن قراءة هذا",
   "errors.too_long": "المحتوى كثير دفعة واحدة. أرسله على أجزاء",
   "errors.nothing_read": "لم يُعثر على أطباق. جرّب صورة أوضح",
-  "errors.failed": "لم ينجح الأمر. حاول مجدداً"
+  "errors.failed": "لم ينجح الأمر. حاول مجدداً",
+  "purpose.note_translate": "ملاحظات مترجمة"
 }

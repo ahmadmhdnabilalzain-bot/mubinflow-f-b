@@ -30,10 +30,10 @@ export async function askModel(
   const record = (usage: Parameters<typeof recordUse>[3]) =>
     runAs(services, as, (ctx) => recordUse(ctx, grant as AiGrant, purpose, usage))
   try {
-    const answer =
-      services.config.ai.practice && request.practice
-        ? { json: request.practice(), usage: { inputTokens: 0, outputTokens: 0 } }
-        : await providers[grant.provider as TextProvider](request, grant, fetcher)
+    // Where practice is on, nothing is ever sent: a kind without a made-up answer simply gets none.
+    const answer = services.config.ai.practice
+      ? { json: request.practice?.() ?? null, usage: { inputTokens: 0, outputTokens: 0 } }
+      : await providers[grant.provider as TextProvider](request, grant, fetcher)
     await record(answer.usage)
     return answer.json
   } catch (error) {
@@ -47,6 +47,35 @@ export interface AiJob {
   prepare: (ctx: Ctx, input: never) => Promise<AiRequest>
   /** Makes something of the answer. Throws AiError when it is not what was asked for. */
   finish: (ctx: Ctx, input: never, answer: unknown) => Promise<unknown>
+}
+
+type Work = (services: Services, who: Who, input: never) => Promise<unknown>
+const works = new Map<string, Work>()
+/**
+ * Queued work that calls a model its own way, such as pictures: it opens its own transactions, grants and records,
+ * and makes every call outside them.
+ */
+export const aiWorkKind = (kind: string, work: Work) => {
+  works.set(kind, work)
+}
+
+export async function queueAiWork(ctx: Ctx, kind: string, input: unknown): Promise<{ id: string }> {
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('platform.aiJob')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
+      branchId: ctx.branchId,
+      kind,
+      input: json(input),
+      status: 'waiting',
+      madeBy: ctx.actor.name,
+    })
+    .execute()
+  await ctx.live('ai', { id, branchId: null })
+  return { id }
 }
 
 const kinds = new Map<string, AiJob>()
@@ -82,6 +111,18 @@ export async function aiJobState(ctx: Ctx, id: string) {
     .select(['id', 'kind', 'status', 'problem', 'result', 'input', 'createdAt', 'usedAt'])
     .where('id', '=', id)
     .executeTakeFirst()
+}
+
+/** The latest askings of one kind, newest first. */
+export async function recentAiJobs(ctx: Ctx, kind: string) {
+  return ctx.tx
+    .selectFrom('platform.aiJob')
+    .select(['id', 'status', 'problem', 'input'])
+    .where('kind', '=', kind)
+    .orderBy('createdAt', 'desc')
+    .orderBy('id', 'desc')
+    .limit(200)
+    .execute()
 }
 
 /** Marks the result as taken in. False when somebody has done that already. */
@@ -145,10 +186,15 @@ async function runNext(services: Services): Promise<boolean> {
     })
   const kind = kinds.get(job.kind)
   try {
-    if (!kind) throw new AiError('unknown_job')
-    const request = await runAs(services, as, (ctx) => kind.prepare(ctx, job.input as never))
-    const answer = await askModel(services, job, job.kind, request)
-    const result = await runAs(services, as, (ctx) => kind.finish(ctx, job.input as never, answer))
+    const work = works.get(job.kind)
+    let result: unknown
+    if (work) result = await work(services, job, job.input as never)
+    else {
+      if (!kind) throw new AiError('unknown_job')
+      const request = await runAs(services, as, (ctx) => kind.prepare(ctx, job.input as never))
+      const answer = await askModel(services, job, job.kind, request)
+      result = await runAs(services, as, (ctx) => kind.finish(ctx, job.input as never, answer))
+    }
     await done({ status: 'done', result })
   } catch (error) {
     // Only the code is kept: an error may carry what was sent.

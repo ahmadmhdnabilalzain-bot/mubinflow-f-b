@@ -1,9 +1,10 @@
-import { localDate } from '@mubinflow/core'
 import { useSession } from '@/entities/session'
 import { useLocalName, useT } from '@/shared/i18n'
+import { DAY, MONTH, useFormat } from '@/shared/i18n/format'
+import { tradingDay } from '@/shared/lib/trading-day.ts'
 import { SelectField } from '@/shared/ui'
 
-export const todayDate = () => localDate(new Date())
+export { tradingDay as todayDate }
 
 /** The branches a figure can be looked at for. "All branches" only for people who may see all of them. */
 export function BranchFilter({
@@ -42,6 +43,18 @@ export function useStartBranch(permission = 'ledger.view'): string {
 /** What an entry was, in the person's words. */
 export function useMemoText() {
   const t = useT('ledger')
-  return (entry: { memoKey: string; memo: Record<string, string | number>; note?: string | null }) =>
-    [t(`memo.${entry.memoKey}`, entry.memo), entry.note].filter(Boolean).join(' · ')
+  const format = useFormat()
+  return (entry: { memoKey: string; memo: Record<string, string | number>; note?: string | null }) => {
+    const words = Object.entries(entry.memo).map(([key, value]) => [
+      key,
+      typeof value !== 'string'
+        ? value
+        : MONTH.test(value)
+          ? format.month(value)
+          : DAY.test(value)
+            ? format.date(value)
+            : value,
+    ])
+    return [t(`memo.${entry.memoKey}`, Object.fromEntries(words)), entry.note].filter(Boolean).join(' · ')
+  }
 }

@@ -3,6 +3,7 @@ import {
   taxApi,
   type VatBox,
   type VatDocument,
+  type VatHealth,
   type VatPeriod,
   type VatReturn,
 } from '@mubinflow/contracts'
@@ -19,8 +20,10 @@ import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
   Button,
+  Card,
   Dialog,
   ExportButton,
+  LinkButton,
   MoneyField,
   PageHeader,
   PrintButton,
@@ -105,6 +108,7 @@ function Period({ filing }: { filing: VatPeriod }) {
         />
         <EntitySelect value={chosen ?? ''} onChange={setEntityId} />
       </div>
+      <Health />
       <QueryView query={query}>{(data) => <Return data={data} />}</QueryView>
       {several && (
         <div className="mt-6 grid gap-4" data-no-print>
@@ -114,6 +118,50 @@ function Period({ filing }: { filing: VatPeriod }) {
       )}
     </>
   )
+}
+
+/** What an auditor would ask about, while it can still be put right. */
+function Health() {
+  const t = useT('tax')
+  const format = useFormat()
+  const health = useApi(taxApi.vatHealth, { live: ['tax', 'ledger'] })
+  const findings = health.data?.findings ?? []
+  if (!health.data) return null
+  return (
+    <div className="mb-4" data-no-print>
+      <Card title={t('vat.health')}>
+        {findings.length === 0 ? (
+          <p className="text-ink-soft">{t('vat.health_fine', { date: format.date(health.data.from) })}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {findings.map((f) => (
+              <li key={f.code} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  {t(`vat.find_${f.code}`, {
+                    count: f.count,
+                    amount: format.money(f.vatFils),
+                    date: f.date ? format.date(f.date) : '',
+                  })}
+                </span>
+                {WHERE[f.code] && (
+                  <LinkButton variant="quiet" size="sm" to={WHERE[f.code] as string}>
+                    {t('vat.health_open')}
+                  </LinkButton>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+const WHERE: Partial<Record<VatHealth['findings'][number]['code'], string>> = {
+  supplier_without_trn: '/purchasing/suppliers',
+  expense_without_paper: '/money/expenses',
+  cash_over_limit: '/money/expenses',
+  einvoices_not_sent: '/money/e-invoicing',
 }
 
 /** The money of a filed return: recorded once, so that the books stop showing the VAT as owed. */

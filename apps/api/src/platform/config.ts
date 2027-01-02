@@ -63,12 +63,16 @@ const Env = z.object({
   MF_AI_FAL_KEY: z.string().optional(),
   /** The model each provider is asked for unless a company names another, as {"gemini":"model-name"}. */
   MF_AI_MODELS: z.string().optional(),
+  /** The same for pictures, as {"gemini":"image-model-name"}. */
+  MF_AI_IMAGE_MODELS: z.string().optional(),
   /** What each model costs in US dollars, as {"model-name":{"input":1,"output":5,"image":0.04}} per million tokens. */
   MF_AI_PRICES: z.string().optional(),
   /** The most one company may spend in a month on the seller's keys. */
   MF_AI_SELLER_LIMIT_FILS: z.coerce.number().int().min(0).optional(),
   /** For browser tests and demos: answers are made up here and nothing is sent. Ignored in production. */
   MF_AI_PRACTICE: z.enum(['0', '1']).default('0'),
+  /** A file that stands for every picture where practice is on. */
+  MF_AI_PRACTICE_PICTURE: z.string().optional(),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -100,9 +104,11 @@ export interface Config {
   ai: {
     keys: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
     models: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
+    imageModels: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
     prices: Record<string, { input: number; output: number; image?: number | undefined }>
     sellerLimitFils: number | null
     practice: boolean
+    practicePicture: string | null
   }
   licencePublicKey: string | null
 }
@@ -166,9 +172,11 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
         ).filter(([, key]) => key),
       ),
       models: AiModels.parse(JSON.parse(env.MF_AI_MODELS ?? '{}')),
+      imageModels: AiModels.parse(JSON.parse(env.MF_AI_IMAGE_MODELS ?? '{}')),
       prices: AiPrices.parse(JSON.parse(env.MF_AI_PRICES ?? '{}')),
       sellerLimitFils: env.MF_AI_SELLER_LIMIT_FILS ?? null,
       practice: env.MF_AI_PRACTICE === '1' && env.NODE_ENV !== 'production',
+      practicePicture: env.MF_AI_PRACTICE_PICTURE || null,
     },
     licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,
   }

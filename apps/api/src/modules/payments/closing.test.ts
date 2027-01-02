@@ -131,3 +131,21 @@ describe('a pass that is sold', () => {
     expect(journal.items.map((e) => e.memoKey)).not.toContain('payment_gift_card')
   })
 })
+
+describe('the day report while a drawer is still open', () => {
+  it('says how much of what is expected has not been counted yet', async () => {
+    await openShift()
+    const { due } = await sell()
+    await closeShift(0, 20_000 + due)
+    await openShift()
+    const day = await manager.call(paymentsApi.dayReport, { params: { day: TODAY } })
+    expect(day.cash).toMatchObject({
+      expectedFils: 20_000 + due + 20_000,
+      stillOpenFils: 20_000,
+      countedFils: null,
+    })
+    await closeShift(0, 20_000)
+    const closed = await manager.call(paymentsApi.dayReport, { params: { day: TODAY } })
+    expect(closed.cash.stillOpenFils).toBe(0)
+  })
+})

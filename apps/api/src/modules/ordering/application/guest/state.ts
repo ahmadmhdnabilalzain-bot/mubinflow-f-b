@@ -3,6 +3,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
+import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { venueLink } from '../../../sync/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
@@ -12,6 +13,7 @@ import { CHANNEL_OF } from './menu.ts'
 import { guestTaste } from './past.ts'
 import { notRatedYet, visitNames, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
+import { takenKeys } from './resend.ts'
 import { shopSettings } from './shop.ts'
 import {
   blockedBy,
@@ -173,8 +175,10 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
           ? 'paused'
           : blocked,
     callWaiter: data.place === 'table' && settings.callWaiter,
+    // Only what would work now: asked anew every time, so that switching payment off takes the button away.
     canPayOnline:
       !(await cutOff(ctx)) &&
+      (await onlinePaymentsOn(ctx)) &&
       (data.place === 'table'
         ? paysByPhone(mode)
         : data.place === 'shop' && (payBy !== null || (await shopSettings(ctx)).onlinePayment)),
@@ -211,6 +215,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       visit?.orderId != null &&
       (await visitOver(ctx, visit.orderId)) &&
       (await notRatedYet(ctx, await visitNames(ctx, visit))),
+    taken: visit ? await takenKeys(ctx, visit) : [],
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

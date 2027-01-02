@@ -6,6 +6,7 @@ import { AppError, notFound } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
+import type { CardSeen } from '../infrastructure/card.ts'
 import {
   BadSignature,
   type Callback,
@@ -42,6 +43,8 @@ async function store(ctx: Ctx, account: AccountRow, news: GatewayNews): Promise<
       state: news.state,
       amountFils: news.amountFils,
       currency: news.currency ?? null,
+      cardScheme: news.card?.scheme ?? null,
+      cardArea: news.card?.area ?? null,
       receivedAt: own.now.toISOString(),
     })
     .onConflict((c) => c.doNothing())
@@ -52,8 +55,25 @@ async function store(ctx: Ctx, account: AccountRow, news: GatewayNews): Promise<
   if (await runsThisBranch(own)) await applyNews(own, attempt.id, news)
 }
 
+/** What was proven stays as it is; only the card is added. Without an answer the money is booked without it. */
+async function withCard(gateway: PaymentGateway, news: GatewayNews): Promise<GatewayNews> {
+  try {
+    const { card } = await gateway.status(news.ref)
+    return card ? { ...news, card } : news
+  } catch (error) {
+    if (!(error instanceof GatewayUnreachable || error instanceof GatewayRefused)) throw error
+    return news
+  }
+}
+
 /** The news in a callback: what it proves by itself, or what the company answers when asked because of it. */
-async function newsIn(gateway: PaymentGateway, message: Callback, now: Date): Promise<GatewayNews | null> {
+async function newsIn(
+  gateway: PaymentGateway,
+  message: Callback,
+  now: Date,
+  ours: (ref: string) => Promise<boolean>,
+  cardOnlyWhenAsked: boolean,
+): Promise<GatewayNews | null> {
   let read: ReturnType<PaymentGateway['readCallback']>
   try {
     read = gateway.readCallback(message, now)
@@ -61,7 +81,12 @@ async function newsIn(gateway: PaymentGateway, message: Callback, now: Date): Pr
     if (!(error instanceof BadSignature || error instanceof SyntaxError)) throw error
     throw new AppError(401, 'bad_signature', 'The signature is not right')
   }
-  if (!read || !('askAgain' in read)) return read
+  if (!read || !('askAgain' in read)) {
+    const lacks = cardOnlyWhenAsked && read?.state === 'paid' && !read.card && (await ours(read.ref))
+    return read && lacks ? withCard(gateway, read) : read
+  }
+  // Anybody can send such a message: the company is only asked about a payment we started with it.
+  if (!(await ours(read.ref))) throw notFound('Payment')
   try {
     const status = await gateway.status(read.ref)
     return { ...status, ref: read.ref, eventId: `${read.ref}:${status.state}` }
@@ -83,7 +108,22 @@ export async function receiveWebhook(
   )
   if (!account) throw notFound('Payment account')
   await runAs(services, { companyId: account.companyId, actor: SYSTEM_ACTOR }, async (ctx) => {
-    const news = await newsIn(await gatewayFor(ctx, account), message, ctx.now)
+    const ours = async (ref: string) =>
+      !!(await ctx.tx
+        .selectFrom('payments.attempt')
+        .select('id')
+        .where('companyId', '=', ctx.companyId)
+        .where('provider', '=', account.provider)
+        .where('providerRef', '=', ref)
+        .where('kind', '=', 'charge')
+        .executeTakeFirst())
+    const news = await newsIn(
+      await gatewayFor(ctx, account),
+      message,
+      ctx.now,
+      ours,
+      companyNamed(account.provider)?.cardOnlyWhenAsked ?? false,
+    )
     if (news) await store(ctx, account, news)
   })
   return companyNamed(account.provider)?.callbackAnswer ?? { ok: true }
@@ -94,7 +134,7 @@ export async function newsArrived(ctx: Ctx, table: string, ids: readonly string[
   if (table !== 'payments.gateway_event' || ids.length === 0) return
   const events = await ctx.tx
     .selectFrom('payments.gatewayEvent')
-    .select(['attemptId', 'branchId', 'state', 'amountFils', 'currency'])
+    .select(['attemptId', 'branchId', 'state', 'amountFils', 'currency', 'cardScheme', 'cardArea'])
     .where('id', 'in', [...ids])
     .orderBy('receivedAt')
     .execute()
@@ -105,6 +145,9 @@ export async function newsArrived(ctx: Ctx, table: string, ids: readonly string[
       state: event.state as GatewayNews['state'],
       amountFils: event.amountFils,
       currency: event.currency,
+      ...(event.cardScheme || event.cardArea
+        ? { card: { scheme: event.cardScheme, area: event.cardArea } as CardSeen }
+        : {}),
     })
   }
 }

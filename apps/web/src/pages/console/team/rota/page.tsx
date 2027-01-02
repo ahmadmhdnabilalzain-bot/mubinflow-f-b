@@ -24,6 +24,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { today, useDuration } from '@/features/people/common'
 import { SuggestionDialog } from '@/features/people/rota-suggestion'
+import { SwapCheckLines } from '@/features/people/swap-check'
 import { useShiftMove } from '@/features/people/use-shift-move'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
@@ -155,7 +156,7 @@ export default function RotaPage() {
           ) : (
             <div className="grid gap-5">
               <Money data={data} />
-              <Swaps swaps={data.swaps} />
+              <Swaps swaps={data.swaps} staff={data.staff} />
               <div className="grid gap-2">
                 <p className="text-sm text-ink-soft print:hidden">{t('rota.moveHint')}</p>
                 <Grid data={data} onEdit={setEditing} />
@@ -366,24 +367,30 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                             </button>
                           </div>
                         ))}
-                        {moving.held && !moving.held.dragging && (
+                        {/*
+                          While a shift is held by a tap, "Put here" takes the place of "+" at the same size. Nothing may
+                          move under the finger: the tap's click comes after the shift is picked up, and would land on
+                          whatever had slid there, such as a shift that then opens instead.
+                        */}
+                        {moving.held && !moving.held.dragging ? (
                           <button
                             type="button"
-                            className="min-h-11 w-full rounded-control border border-brand bg-surface text-sm font-medium text-brand print:hidden"
+                            className="h-11 w-full rounded-control border border-brand bg-surface text-sm font-medium text-brand print:hidden"
                             aria-label={t('rota.moveHereFor', { name, day: format.date(date) })}
                             onClick={() => moving.putDown({ row, column })}
                           >
                             {t('rota.moveHere')}
                           </button>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={t('rota.add', { name, day: format.date(date) })}
+                            onClick={() => onEdit(blank(staffId, date))}
+                            className="grid h-11 w-full place-items-center rounded-control border border-dashed border-line text-ink-soft hover:bg-sunken print:hidden"
+                          >
+                            <Plus className="size-4" aria-hidden />
+                          </button>
                         )}
-                        <button
-                          type="button"
-                          aria-label={t('rota.add', { name, day: format.date(date) })}
-                          onClick={() => onEdit(blank(staffId, date))}
-                          className="grid h-8 w-full place-items-center rounded-control border border-dashed border-line text-ink-soft hover:bg-sunken print:hidden"
-                        >
-                          <Plus className="size-4" aria-hidden />
-                        </button>
                       </div>
                     </td>
                   )
@@ -463,7 +470,7 @@ function Warnings({ data }: { data: RotaWeek }) {
   )
 }
 
-function Swaps({ swaps }: { swaps: Swap[] }) {
+function Swaps({ swaps, staff }: { swaps: Swap[]; staff: RotaWeek['staff'] }) {
   const t = useT('people')
   const localName = useLocalName()
   const format = useFormat()
@@ -489,10 +496,17 @@ function Swaps({ swaps }: { swaps: Swap[] }) {
                 <Button
                   size="sm"
                   onClick={() =>
-                    decide.mutate({ params: { id: swap.id }, body: { approve: true } }, { onError: fail })
+                    decide.mutate(
+                      // The warnings are on this line, so pressing it is the manager's answer to them.
+                      {
+                        params: { id: swap.id },
+                        body: { approve: true, acceptWarnings: Boolean(swap.check?.needsAccept) },
+                      },
+                      { onError: fail },
+                    )
                   }
                 >
-                  {t('rota.approve')}
+                  {t(swap.check?.needsAccept ? 'swap.approveAnyway' : 'rota.approve')}
                 </Button>
               )}
               <Button
@@ -504,6 +518,15 @@ function Swaps({ swaps }: { swaps: Swap[] }) {
               >
                 {t('rota.refuse')}
               </Button>
+              {swap.check && (
+                <SwapCheckLines
+                  check={swap.check}
+                  name={(id) => {
+                    const person = staff.find((s) => s.id === id)
+                    return person ? localName(person) : ''
+                  }}
+                />
+              )}
             </li>
           )
         })}

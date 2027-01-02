@@ -361,6 +361,8 @@ export const GuestState = z.object({
   notPaid: z.boolean(),
   /** The visit is paid for and has not been rated: ask how it was. */
   canRate: z.boolean(),
+  /** Basket lines of this phone that have reached the venue. */
+  taken: z.array(z.object({ key: Id, qty: z.int() })),
   /** Invoices paid from this phone or at this table during this visit. */
   receipts: z.array(z.object({ number: z.string(), token: z.string(), totalFils: z.int() })),
 })
@@ -369,6 +371,8 @@ export type GuestState = z.infer<typeof GuestState>
 const ShortText = (max: number) => z.string().trim().max(max)
 
 export const GuestLineInput = z.object({
+  /** The line of the basket on the phone. Sending it again is then known and taken once. */
+  key: Id.optional(),
   menuItemId: Id,
   /** Whole portions only, so thousandths. */
   qty: z.int().min(1_000).max(20_000).multipleOf(1_000),
@@ -430,6 +434,21 @@ export const GuestOrderSend = z
     path: ['allergyConsent'],
   })
 export type GuestOrderSend = z.input<typeof GuestOrderSend>
+
+/** Said after ordering. It reaches the order, the kitchen and the waiters at once. */
+export const GuestAllergiesSend = z.object({
+  allergies: z.array(Allergen).min(1).max(14),
+  /** They agreed that we use this. */
+  allergyConsent: z.literal(true),
+})
+
+export const GuestAllergiesTold = z.object({
+  /** Whether there was an order for it to reach. Without one it goes with the next one. */
+  told: z.boolean(),
+  /** Dishes already with them that hold it. */
+  served: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+})
+export type GuestAllergiesTold = z.infer<typeof GuestAllergiesTold>
 
 export const GuestSent = z.object({
   orderNumber: z.int(),
@@ -549,6 +568,15 @@ export const guestOrderingApi = {
     limit: { max: 20, minutes: 10 },
     body: GuestOrderSend,
     response: GuestSent,
+  }),
+  allergies: endpoint({
+    method: 'POST',
+    path: '/guest/allergies',
+    summary: 'Say an allergy after ordering',
+    ...guest,
+    limit: { max: 30, minutes: 10 },
+    body: GuestAllergiesSend,
+    response: GuestAllergiesTold,
   }),
   checkOffer: endpoint({
     method: 'POST',

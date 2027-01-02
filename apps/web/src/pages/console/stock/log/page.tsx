@@ -102,13 +102,19 @@ export default function LogPage() {
                 { key: 'qty', header: t('log.amount'), align: 'end', cell: (e) => <bdi>{amount(e)}</bdi> },
                 { key: 'by', header: t('count.by'), optional: true, cell: (e) => e.by },
                 { key: 'at', header: t('log.when'), optional: true, cell: (e) => format.dateTime(e.at) },
-                {
-                  key: 'value',
-                  header: t('list.value'),
-                  align: 'end',
-                  optional: true,
-                  cell: (e) => (e.valueFils === null ? '' : format.money(e.valueFils)),
-                },
+                // Somebody who may not see costs gets no column of blanks.
+                ...(entries.some((e) => e.valueFils !== null)
+                  ? [
+                      {
+                        key: 'value',
+                        header: t('list.value'),
+                        align: 'end' as const,
+                        optional: true,
+                        cell: (e: (typeof entries)[number]) =>
+                          e.valueFils === null ? '' : format.money(e.valueFils),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )

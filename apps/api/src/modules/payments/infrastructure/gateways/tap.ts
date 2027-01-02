@@ -1,3 +1,4 @@
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   callGateway,
@@ -30,6 +31,8 @@ import {
  */
 
 interface Charge {
+  card?: { brand?: string; scheme?: string }
+  reference?: { order?: string }
   id?: string
   status?: string
   amount?: number
@@ -42,11 +45,15 @@ const FAILED = ['ABANDONED', 'CANCELLED', 'FAILED', 'DECLINED', 'RESTRICTED', 'V
 const REFUND_DONE = ['REFUNDED', 'PENDING', 'ACCEPTED', 'INITIATED', 'IN_PROGRESS', 'SUCCEEDED']
 const REFUND_FAILED = ['FAILED', 'DECLINED', 'RESTRICTED', 'REJECTED', 'CANCELLED']
 
-const statusOf = (charge: Charge): GatewayStatus => ({
+const moneyOf = (charge: Charge): GatewayStatus => ({
   state: charge.status === 'CAPTURED' ? 'paid' : FAILED.includes(charge.status ?? '') ? 'failed' : 'pending',
   amountFils: typeof charge.amount === 'number' ? Math.round(charge.amount * 100) : null,
   ...(charge.currency ? { currency: charge.currency.toUpperCase() } : {}),
+  ...(charge.reference?.order ? { reference: charge.reference.order } : {}),
 })
+
+/** "scheme" names the local network of a card that has two, such as mada beside Visa. No issuing country is shown. */
+const statusOf = (charge: Charge) => paidWith(moneyOf(charge), charge.card?.scheme || charge.card?.brand)
 
 export function tapGateway(account: GatewayAccount, send: Fetch, now: Date): PaymentGateway {
   const { secretKey = '' } = account.values
@@ -121,6 +128,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: 'sk_(test|live)_\\w+',
       label: { en: 'Secret API key', ar: 'المفتاح السري (Secret key)' },
       hint: {
         en: 'Tap dashboard: API credentials. sk_test_ for testing, sk_live_ for real payments',
@@ -146,6 +154,7 @@ const company: GatewayCompany = {
     'https://github.com/Tap-Payments/Tap-WooCommerce-V2, Tap-WooCommerce-V1, Plugin-WooCommerce-All-in-one and Plugin-Magento (charges, refunds, lang_code), read 2027-01-02',
     'Packagist tappay/laravel-tap-payment, community library (expiry, idempotent, statuses), read 2027-01-02',
     'Search extracts of https://developers.tap.company (charge and refund statuses, idempotency), read 2027-01-02',
+    'card.scheme and card.brand of a charge: developers.tap.company/docs/merchant-initiated-transaction, search excerpts, and the Card type of @tap-payments/node 0.1.4, seen 2027-01-02',
   ],
   connect: (account, { send, now }) => tapGateway(account, send, now),
 }

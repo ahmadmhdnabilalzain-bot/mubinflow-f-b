@@ -29,6 +29,7 @@ import {
 } from '../application/intercompany.ts'
 import { reissueInvoice } from '../application/reissue.ts'
 import { saveTaxGroup, taxGroup } from '../application/scope.ts'
+import { vatHealth } from '../application/vat-health.ts'
 import { saveVatPeriod, vatPeriod } from '../application/vat-period.ts'
 import { fileVatReturn, listVatReturns, vatReturn } from '../application/vat-return.ts'
 
@@ -60,6 +61,10 @@ export function taxRoutes(implement: Implement): void {
   implement(taxApi.saveVatPeriod, (ctx, { body }) => {
     wholeCompany(ctx, 'tax.file_returns')
     return saveVatPeriod(ctx, body)
+  })
+  implement(taxApi.vatHealth, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return vatHealth(ctx)
   })
   implement(taxApi.vatReturn, (ctx, { query }) => {
     wholeCompany(ctx, 'tax.view')

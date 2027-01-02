@@ -80,3 +80,29 @@ describe('what to order tonight', () => {
     expect(planOrder([item('fresh', { shelfLifeDays: 2 })], 5_000).shortOfMinimumFils).toBe(3_000)
   })
 })
+
+describe('events and seasons', () => {
+  const day = { usualQty: 1_000, extraQty: 0, extraGuests: 0, weeks: 4 }
+  const wanted = (extra: object) => ({
+    ingredientId: 'rice',
+    haveQty: 2_000,
+    onOrderQty: 0,
+    keepQty: 0,
+    shelfLifeDays: null,
+    packQty: 1_000,
+    priceFils: 100,
+    days: [
+      { ...day, ...extra },
+      { ...day, ...extra },
+    ],
+  })
+
+  it('orders what booked events take on top, and less where a season takes less', () => {
+    expect(planOrder([wanted({})], 0).lines).toHaveLength(0)
+    expect(planOrder([wanted({ eventQty: 500 })], 0).lines[0]).toMatchObject({
+      eventQty: 1_000,
+      packs: 1_000,
+    })
+    expect(planOrder([wanted({ eventQty: 500, seasonQty: -500 })], 0).lines).toHaveLength(0)
+  })
+})

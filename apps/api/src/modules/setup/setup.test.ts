@@ -14,6 +14,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { books, giveTrn } from '../../../test/payments-fixture.ts'
+import { feeProfile, issueInvoice } from '../tax/index.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -28,6 +29,49 @@ const undo = (company: TestCompany, runId: string | null) =>
   company.owner.call(setupApi.undoImport, { params: { id: runId as string } })
 const step = (status: { steps: { key: string; state: string; count: number | null }[] }, key: string) =>
   status.steps.find((s) => s.key === key)
+
+/** One paid bill of one dish, the way ordering hands it to tax. */
+async function sell(
+  ctx: Parameters<typeof issueInvoice>[0],
+  branchId: string,
+  name: string,
+  nameAr: string,
+  count: number,
+  fils: number,
+  method: 'cash' | 'card',
+) {
+  await issueInvoice(ctx, {
+    checkId: ctx.newId(),
+    orderId: null,
+    orderNumber: null,
+    channel: 'waiter',
+    guestId: null,
+    staffId: null,
+    tableName: null,
+    covers: 1,
+    buyer: null,
+    feeProfile: await feeProfile(ctx.inBranch(branchId), { channel: 'waiter' }),
+    lines: [
+      {
+        lineId: ctx.newId(),
+        menuItemId: null,
+        name,
+        nameAr,
+        type: 'food',
+        qty: count * 1000,
+        soldBy: 'portion',
+        unitPriceFils: fils,
+        options: [],
+        grossFils: fils * count,
+        discountFils: 0,
+        amountFils: fils * count,
+        vatCategory: 'S',
+        chargeable: true,
+      },
+    ],
+    payments: [{ paymentId: ctx.newId(), method, amountFils: fils * count, tipFils: 0 }],
+  })
+}
 
 const FLOUR = { name: 'Flour', unit: 'kg', openingQty: '10', openingPrice: '4', reorderLevel: '2' }
 
@@ -408,5 +452,54 @@ describe('beside the old till', () => {
     ).rejects.toMatchObject({ code: 'day_in_future' })
     await company.owner.call(setupApi.saveOldTill, { params: { day }, body: { amountFils: null } })
     expect((await company.owner.call(setupApi.oldTill))[0]?.oldFils).toBeNull()
+  })
+
+  it('shows every difference of a day, and remembers which dish an old name is', async () => {
+    const company = await t.company()
+    await t.as(company, (ctx) => sell(ctx, company.branchId, 'Karak tea', 'شاي كرك', 2, 300, 'cash'))
+    await t.as(company, (ctx) => sell(ctx, company.branchId, 'Hummus', 'حمص', 1, 2000, 'card'))
+    const day = '2027-01-01'
+    const compare = () => company.owner.call(setupApi.compareOldTill, { params: { day } })
+    expect(await compare()).toMatchObject({ hasItems: false, items: [], invoices: 2 })
+
+    await company.owner.call(setupApi.saveOldTill, {
+      params: { day },
+      body: {
+        amountFils: 3_100,
+        cashFils: 900,
+        cardFils: 2_000,
+        items: [
+          { name: 'Chai', qtyMilli: 3000, amountFils: 900 },
+          { name: 'حمص', qtyMilli: 1000, amountFils: 2000 },
+        ],
+      },
+    })
+    const first = await compare()
+    expect(first.items.map((i) => [i.name, i.oldQtyMilli, i.newQtyMilli, i.differs])).toEqual([
+      ['Chai', 3000, 0, true],
+      ['Karak tea', 0, 2000, true],
+      ['Hummus', 1000, 1000, false],
+    ])
+    expect(first.payments).toEqual([
+      { method: 'cash', oldFils: 900, newFils: 600 },
+      { method: 'card', oldFils: 2000, newFils: 2000 },
+    ])
+
+    await company.owner.call(setupApi.pairOldTillName, { body: { oldName: 'Chai', name: 'Karak tea' } })
+    const paired = await compare()
+    expect(paired.items[0]).toMatchObject({ name: 'Karak tea', oldNames: ['Chai'], oldQtyMilli: 3000 })
+    expect(paired.items).toHaveLength(2)
+
+    // A typed total changes nothing else that was brought in.
+    await company.owner.call(setupApi.saveOldTill, { params: { day }, body: { amountFils: 3_200 } })
+    expect(await compare()).toMatchObject({ hasItems: true, day: { oldFils: 3_200 } })
+    await company.owner.call(setupApi.pairOldTillName, { body: { oldName: 'Chai', name: null } })
+    expect((await compare()).items).toHaveLength(3)
+
+    const other = await t.company()
+    expect(await other.owner.call(setupApi.compareOldTill, { params: { day } })).toMatchObject({
+      hasItems: false,
+      invoices: 0,
+    })
   })
 })

@@ -7,7 +7,6 @@ import {
   type LibraryDish,
   type LibraryGroup,
   matchIngredient,
-  pictureOf,
 } from '@mubinflow/dish-library'
 import { SERVING } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
@@ -20,6 +19,7 @@ import { dishOf, ownIngredients } from './dishes.ts'
 import { type Licences, licencesOf, requireLicence, withoutLicence } from './licences.ts'
 import { ensureGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
+import { libraryPhoto } from './shared.ts'
 
 type Addition = z.output<typeof LibraryAddition>
 
@@ -94,7 +94,7 @@ async function itemValues(
   groupIds: string[],
 ) {
   const facts = factsOf(dish)
-  const picture = pictureOf(dish)
+  const picture = libraryPhoto(ctx.services.config.dataDir, dish)
   const allergens = wanted.allergens ?? facts.allergens
   return ItemInput.parse({
     brandId: input.brandId,
@@ -107,7 +107,11 @@ async function itemValues(
     priceFils: wanted.priceFils,
     vatCategory: 'S',
     prepArea: dish.prepArea,
-    picture: { fileId: await pictureFile(ctx, picture), origin: picture.kind, credit: picture.credit },
+    picture: picture && {
+      fileId: await pictureFile(ctx, picture),
+      origin: picture.kind,
+      credit: picture.credit,
+    },
     allergens,
     allergensConfirmed: input.confirmed,
     diets: dietsAllowed(facts.diets, allergens),

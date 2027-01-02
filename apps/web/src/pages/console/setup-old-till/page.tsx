@@ -9,6 +9,7 @@ import {
   Button,
   Dialog,
   ExportButton,
+  LinkButton,
   MoneyField,
   PageHeader,
   QueryView,
@@ -48,6 +49,19 @@ export default function OldTillPage() {
           />
         }
       />
+      <ol className="mb-5 grid max-w-3xl list-decimal gap-1 ps-5">
+        <li>
+          <Link className="underline" to="/setup/imports">
+            {t('oldtill.night_files')}
+          </Link>
+        </li>
+        <li>{t('oldtill.night_day')}</li>
+        <li>
+          <Link className="underline" to="/setup">
+            {t('oldtill.night_switch')}
+          </Link>
+        </li>
+      </ol>
       <QueryView query={days}>
         {(rows) => (
           <Table
@@ -117,6 +131,9 @@ function DayDialog({ day, onClose }: { day: OldTillDay; onClose: () => void }) {
       }
     >
       <MoneyField label={t('oldtill.total')} value={amount} onChange={setAmount} autoFocus />
+      <LinkButton to={`/setup/old-till/${day.businessDay}`} variant="secondary">
+        {t('oldtill.every')}
+      </LinkButton>
     </Dialog>
   )
 }

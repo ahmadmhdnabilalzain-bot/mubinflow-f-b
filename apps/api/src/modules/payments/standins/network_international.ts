@@ -30,6 +30,7 @@ const standin: Standin = {
             {
               state: o.state,
               amount: money,
+              ...(taken ? { paymentMethod: { name: 'VISA' } } : {}),
               _embedded: taken
                 ? {
                     'cnp:capture': [

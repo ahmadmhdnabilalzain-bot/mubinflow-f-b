@@ -7,8 +7,10 @@ import {
   IdParams,
   IsoDate,
   IsoDateTime,
+  inEitherLanguage,
   Language,
   Name,
+  NameInEitherLanguage,
   Ok,
   OptionalText,
   Page,
@@ -79,34 +81,36 @@ export const Branch = z.object({
 })
 export type Branch = z.infer<typeof Branch>
 
-export const BranchInput = z
-  .object({
-    name: Name,
-    nameAr: OptionalText,
-    emirate: Emirate,
-    zone: z.string().trim().min(1).max(40).default('mainland'),
-    area: OptionalText,
-    address: OptionalText,
-    addressAr: OptionalText,
-    phone: OptionalText,
-    email: z.email().nullish(),
-    tradeLicenceNo: OptionalText,
-    venueTypes: z.array(VenueType).min(1),
-    insideHotel: z.boolean().default(false),
-    alcoholLicensed: z.boolean().default(false),
-    shishaLicensed: z.boolean().default(false),
-    seats: z.int().min(0).max(20_000).nullish(),
-    closingHour: z.int().min(0).max(23).default(5),
-    status: z.enum(['active', 'paused', 'closed']).default('active'),
-  })
-  .refine((b) => !(b.emirate === 'SHJ' && b.alcoholLicensed), {
-    path: ['alcoholLicensed'],
-    message: 'Alcohol cannot be sold in Sharjah',
-  })
-  .refine((b) => !(b.emirate === 'SHJ' && b.shishaLicensed), {
-    path: ['shishaLicensed'],
-    message: 'Shisha cannot be served in Sharjah',
-  })
+export const BranchInput = inEitherLanguage(
+  z
+    .object({
+      name: NameInEitherLanguage,
+      nameAr: OptionalText,
+      emirate: Emirate,
+      zone: z.string().trim().min(1).max(40).default('mainland'),
+      area: OptionalText,
+      address: OptionalText,
+      addressAr: OptionalText,
+      phone: OptionalText,
+      email: z.email().nullish(),
+      tradeLicenceNo: OptionalText,
+      venueTypes: z.array(VenueType).min(1),
+      insideHotel: z.boolean().default(false),
+      alcoholLicensed: z.boolean().default(false),
+      shishaLicensed: z.boolean().default(false),
+      seats: z.int().min(0).max(20_000).nullish(),
+      closingHour: z.int().min(0).max(23).default(5),
+      status: z.enum(['active', 'paused', 'closed']).default('active'),
+    })
+    .refine((b) => !(b.emirate === 'SHJ' && b.alcoholLicensed), {
+      path: ['alcoholLicensed'],
+      message: 'Alcohol cannot be sold in Sharjah',
+    })
+    .refine((b) => !(b.emirate === 'SHJ' && b.shishaLicensed), {
+      path: ['shishaLicensed'],
+      message: 'Shisha cannot be served in Sharjah',
+    }),
+)
 export type BranchInput = z.infer<typeof BranchInput>
 
 export const Brand = z.object({
@@ -197,7 +201,15 @@ export const CardCode = z.string().trim().min(4).max(64)
 export const SignInCard = z.object({ id: Id, label: z.string(), addedAt: IsoDateTime })
 export type SignInCard = z.infer<typeof SignInCard>
 
-export const DeviceKind = z.enum(['till', 'waiter', 'kitchen', 'customer_display', 'door', 'bridge'])
+export const DeviceKind = z.enum([
+  'till',
+  'waiter',
+  'kitchen',
+  'customer_display',
+  'door',
+  'bridge',
+  'menu_board',
+])
 export const Device = z.object({
   id: Id,
   branchId: Id,
@@ -273,6 +285,10 @@ export const ApprovalRequestRow = z.object({
   permission: z.string(),
   what: z.string().nullable(),
   requestedName: z.string(),
+  /** The dish or order it is about, where there is one. */
+  subject: z
+    .object({ name: z.string(), nameAr: z.string().nullable(), amountFils: z.int().nullable() })
+    .nullable(),
   /** Taken from the request itself, not from words of the one who asks. */
   figures: z.object({
     amountFils: z.int().optional(),

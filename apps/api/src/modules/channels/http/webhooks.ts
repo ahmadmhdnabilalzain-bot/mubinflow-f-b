@@ -9,9 +9,10 @@ import { withSystem } from '../../../platform/db.ts'
 import { AppError, notFound } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
+import { connectionFor } from '../application/connections.ts'
 import { takeIn } from '../application/orders.ts'
 import { toAccount } from '../application/shared.ts'
-import { connectionOf } from '../infrastructure/apps.ts'
+import type { AppMessage } from '../infrastructure/apps.ts'
 
 export function channelsWebhooks(app: FastifyInstance, services: Services): void {
   app.removeAllContentTypeParsers()
@@ -33,15 +34,15 @@ export function channelsWebhooks(app: FastifyInstance, services: Services): void
               .executeTakeFirst(),
           )
         : undefined
-      const connection = row && connectionOf(services.config, row.mode as 'test')
-      if (!row?.secretSealed || !connection) throw notFound('Delivery app')
+      if (!row) throw notFound('Delivery app')
       const as = { companyId: row.companyId, branchId: row.branchId, actor: SYSTEM_ACTOR }
-      const secret = await runAs(
-        services,
-        as,
-        async (ctx) => (await ctx.unseal([row.secretSealed as string]))[0] as string,
-      )
-      let messages: ReturnType<typeof connection.read>
+      const { connection, secret } = await runAs(services, as, async (ctx) => ({
+        connection: await connectionFor(ctx, row),
+        secret: (await ctx.unseal(row.secretSealed ? [row.secretSealed] : []))[0] ?? '',
+      }))
+      // The test app signs with the account's own secret, which it must have; a real one brings its own.
+      if (!connection || (row.mode === 'test' && !secret)) throw notFound('Delivery app')
+      let messages: AppMessage[] | null
       try {
         const body = Buffer.isBuffer(request.body) ? request.body : Buffer.from('')
         messages = connection.read(request.headers, body, secret, services.clock.now())

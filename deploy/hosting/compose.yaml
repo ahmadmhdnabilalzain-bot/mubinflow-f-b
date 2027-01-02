@@ -1,0 +1,44 @@
+# What a cloud server adds to ../compose.yaml. In .env: COMPOSE_FILE=compose.yaml:hosting/compose.yaml
+# See docs/HOSTING.md.
+services:
+  # The front door asks both programs and uses the one that answers, so that one can be replaced behind it.
+  https:
+    volumes: !override
+      - ./hosting/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+
+  # A second copy of the program, up only while a new version goes in (update.sh).
+  app2:
+    extends: { file: compose.yaml, service: app }
+    profiles: [rolling]
+    ports: !reset []
+
+  # Backups to object storage in the same country, where MF_S3_ENDPOINT is set.
+  ship:
+    image: ${MF_IMAGE:-mubinflow}
+    profiles: [ship]
+    # The backup folder is closed to all but root.
+    user: root
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    command: [node, deploy/box/ship.ts]
+    healthcheck:
+      disable: true
+    environment:
+      MF_S3_ENDPOINT: ${MF_S3_ENDPOINT:-}
+      MF_S3_REGION: ${MF_S3_REGION:-}
+      MF_S3_BUCKET: ${MF_S3_BUCKET:-}
+      MF_S3_ACCESS_KEY: ${MF_S3_ACCESS_KEY:-}
+      MF_S3_SECRET_KEY: ${MF_S3_SECRET_KEY:-}
+      MF_S3_PREFIX: ${MF_S3_PREFIX:-}
+      MF_STATUS_DIR: /status
+    volumes:
+      - ${MF_BACKUP_DIR:-./backups}:/backups:ro
+      - ${MF_BACKUP_DIR:-./backups}/status:/status
+    logging:
+      driver: local
+      options: { max-size: 20m, max-file: "5" }

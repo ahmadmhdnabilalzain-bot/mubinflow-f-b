@@ -24,6 +24,7 @@ const standin: Standin = {
       status: c.status,
       amount: c.amount / 100,
       currency: 'AED',
+      ...(c.status === 'CAPTURED' ? { card: { brand: 'VISA', scheme: 'VISA' } } : {}),
       transaction: { url: `https://sandbox.payments.tap.company/${c.id}` },
     })
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {

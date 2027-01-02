@@ -2,6 +2,7 @@ import { aiApi } from '@mubinflow/contracts'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { AI_ENV, switchOn } from '../../../test/ai-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { imageQuote, recordUse, releaseHold, reserveImages, sellerImageGrant } from './account.ts'
 import { askModel, setAiFetch } from './ask.ts'
 import { type Reply, standIn } from './stand-in.ts'
 import type { AiRequest } from './types.ts'
@@ -111,5 +112,66 @@ describe('keys and the limit', () => {
   it('is the owner’s to set up', async () => {
     const manager = await t.person(company, 'manager', { name: 'Omar' })
     await expect(manager.call(aiApi.state)).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('pictures', () => {
+  // A picture costs 0.04 dollars: 14.69 fils.
+  const quote = () => t.as(company, (ctx) => imageQuote(ctx, 'fal'))
+  const reserve = (count: number) => t.as(company, (ctx) => reserveImages(ctx, 'fal', count))
+
+  beforeEach(() => switchOn(company.owner, { monthlyLimitFils: 100 }))
+
+  it('says the price and what is left before anything is spent', async () => {
+    const q = await quote()
+    expect(q).toMatchObject({ problem: null, model: 'fal-test', keySource: 'seller', limitFils: 100 })
+    expect(q.pricePerImageFils).toBeCloseTo(14.69)
+    expect(q.leftFils).toBe(100)
+  })
+
+  it('refuses a batch that would pass the limit, also when two ask at once', async () => {
+    await expect(reserve(7)).rejects.toMatchObject({ code: 'ai_limit_reached' })
+    const both = await Promise.allSettled([reserve(4), reserve(4)])
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+  })
+
+  it('counts only pictures that came back and frees the rest', async () => {
+    const { grant, holdId } = await reserve(6)
+    expect(grant).toMatchObject({ keySource: 'seller', model: 'fal-test' })
+    await t.as(company, (ctx) =>
+      recordUse(ctx, grant, 'picture.make', { inputTokens: 0, outputTokens: 0, images: 2 }, holdId),
+    )
+    // Still set aside: the four not made yet.
+    expect((await quote()).usedFils).toBeCloseTo(6 * 14.69)
+    await t.as(company, (ctx) => releaseHold(ctx, holdId))
+    expect((await quote()).usedFils).toBeCloseTo(2 * 14.69)
+  })
+
+  it('forgets a hold nobody released', async () => {
+    await reserve(6)
+    t.clock.advance({ hours: 1 })
+    expect((await quote()).usedFils).toBe(0)
+  })
+
+  it('gives the seller’s scripts the seller’s key without a company', () => {
+    const { ai } = t.app.services.config
+    expect(sellerImageGrant(ai, 'fal')).toMatchObject({ apiKey: 'stand-in-fal', keySource: 'seller' })
+    expect(sellerImageGrant(ai, 'openai')).toBeNull()
+  })
+})
+
+describe('the seller’s key with no ceiling set', () => {
+  it('is still held to the usual limit, whatever a new company writes in its own settings', async () => {
+    const config = t.app.services.config.ai as { sellerLimitFils: number | null }
+    const before = config.sellerLimitFils
+    config.sellerLimitFils = null
+    try {
+      await switchOn(company.owner, { monthlyLimitFils: 100_000_000 })
+      await expect(t.as(company, (ctx) => imageQuote(ctx, 'openai'))).resolves.toMatchObject({
+        limitFils: 5_000,
+      })
+    } finally {
+      config.sellerLimitFils = before
+    }
   })
 })

@@ -1,8 +1,10 @@
 import type { BookingRules } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { followsCloud } from '../../../platform/responsibility.ts'
 import { getFloorPlan } from '../../floor/index.ts'
 import { getBranch } from '../../identity/index.ts'
+import { bookingMoney } from '../../payments/index.ts'
 import {
   type Busy,
   minutesOf,
@@ -39,10 +41,60 @@ export async function minutesFor(ctx: Ctx, rules: BookingRules, date: string, ti
 export interface Holding extends Busy {
   reservationId: string | null
   party: number
+  /** Held for a guest who is still deciding: nobody sits there. */
+  hold?: boolean
 }
 
-/** Who holds which table, from `from` to `to`: reservations, seated parties and open orders. */
-export async function holdings(ctx: Ctx, from: number, to: number, ignore?: string): Promise<Holding[]> {
+/**
+ * A booking made on the page that was not paid in time. Only the cloud, where online money arrives, may say so: a venue
+ * server keeps the table until it hears that the booking was let go.
+ */
+async function lapsed(ctx: Ctx, rows: Row[]): Promise<Set<string>> {
+  const due = rows.filter((r) => r.status === 'booked' && r.payBy && Date.parse(r.payBy) <= ctx.now.getTime())
+  if (due.length === 0 || (await followsCloud(ctx.services, ctx.tx))) return new Set()
+  const paid = await bookingMoney(
+    ctx,
+    due.map((r) => r.id),
+  )
+  return new Set(due.filter((r) => (paid.get(r.id) ?? 0) < Number(r.depositFils)).map((r) => r.id))
+}
+
+/** The tables held for a moment by pages on which a guest is still deciding. */
+async function heldNow(ctx: Ctx, from: number, to: number, holdKey?: string): Promise<Holding[]> {
+  const rows = await ctx.tx
+    .selectFrom('reservations.hold')
+    .select(['tableIds', 'startsAt', 'durationMinutes', 'partySize', 'key'])
+    .where('branchId', '=', ctx.branch)
+    .where('expiresAt', '>', ctx.now.toISOString())
+    .where('startsAt', '>', new Date(from - 24 * 60 * MINUTE).toISOString())
+    .where('startsAt', '<', new Date(to + 24 * 60 * MINUTE).toISOString())
+    .execute()
+  return rows
+    .filter((r) => r.key !== holdKey)
+    .map((r) => {
+      const start = Date.parse(r.startsAt)
+      return {
+        tableIds: r.tableIds,
+        start,
+        end: start + r.durationMinutes * MINUTE,
+        reservationId: null,
+        party: r.partySize,
+        hold: true,
+      }
+    })
+}
+
+/**
+ * Who holds which table, from `from` to `to`: reservations, seated parties, open orders and the holds of guests who
+ * are deciding. `holdKey` is the asker's own hold, which does not stand in their way.
+ */
+export async function holdings(
+  ctx: Ctx,
+  from: number,
+  to: number,
+  ignore?: string,
+  holdKey?: string,
+): Promise<Holding[]> {
   const rows = await ctx.tx
     .selectFrom('reservations.reservation')
     .selectAll()
@@ -52,9 +104,11 @@ export async function holdings(ctx: Ctx, from: number, to: number, ignore?: stri
     .where('startsAt', '<', new Date(to + 24 * 60 * MINUTE).toISOString())
     .execute()
   const now = ctx.now.getTime()
+  const gone = await lapsed(ctx, rows)
   const list: Holding[] = rows
-    .filter((r) => r.id !== ignore)
+    .filter((r) => r.id !== ignore && !gone.has(r.id))
     .map((r) => ({ ...span(r, now), reservationId: r.id }))
+  list.push(...(await heldNow(ctx, from, to, holdKey)))
 
   const orders = await ctx.tx
     .selectFrom('reservations.occupancy')

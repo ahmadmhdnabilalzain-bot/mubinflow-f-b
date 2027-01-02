@@ -8,16 +8,24 @@ import type {
   TranslationSettings,
 } from '@mubinflow/contracts'
 import { TranslationSettings as Settings } from '@mubinflow/contracts'
+import { believable } from '@mubinflow/core'
 import { sql } from 'kysely'
+import { aiProblem, grantFor } from '../../../platform/ai/account.ts'
+import { aiJobKind, aiJobState, queueAiJob } from '../../../platform/ai/ask.ts'
+import { AiError } from '../../../platform/ai/types.ts'
 import type { Ctx } from '../../../platform/context.ts'
-import { invalid } from '../../../platform/errors.ts'
+import { invalid, notFound } from '../../../platform/errors.ts'
+import { TRANSLATION_SCHEMA, TranslationAnswer, translationInstructions } from '../domain/translation-ask.ts'
 import { translator } from '../infrastructure/translator.ts'
 
 const KEY = 'catalog.languages'
 const readLanguages = (ctx: Ctx) => ctx.setting(KEY, Settings, { languages: [] })
 
 export async function translationSettings(ctx: Ctx) {
-  return { ...(await readLanguages(ctx)), canDraft: translator(ctx.services) !== null }
+  return {
+    ...(await readLanguages(ctx)),
+    canDraft: translator(ctx.services) !== null || (await aiProblem(ctx)) === null,
+  }
 }
 
 export async function saveTranslationSettings(ctx: Ctx, input: TranslationSettings) {
@@ -154,11 +162,81 @@ export async function saveTranslations(ctx: Ctx, input: BodyOf<typeof catalogApi
   return { ok: true as const }
 }
 
-export async function draftTranslations(ctx: Ctx, lang: MenuLanguage) {
-  const service = translator(ctx.services)
-  if (!service) throw invalid('no_translator', 'No translating service is connected')
+const KIND = 'menu.translate'
+/** As many texts as one answer holds with room to spare. The rest wait for the next press. */
+const PER_ASKING = 150
+type Wanted = { lang: MenuLanguage; rows: Input[] }
+
+const wantedRows = async (ctx: Ctx, lang: MenuLanguage) =>
   // Only what has nothing usable: a person's own words are never written over.
-  const wanted = (await translations(ctx, lang)).filter((r) => r.status === 'missing' || r.status === 'stale')
+  (await translations(ctx, lang)).filter((r) => r.status === 'missing' || r.status === 'stale')
+
+const plain = (value: string, most: number) =>
+  value
+    .replace(/[\p{Cc}]/gu, ' ')
+    .trim()
+    .slice(0, most)
+
+aiJobKind(KIND, {
+  prepare: async (_ctx, { lang, rows }: Wanted) => ({
+    instructions: translationInstructions(lang),
+    text: JSON.stringify(
+      rows.map((r, n) => ({ n, kind: r.kind, name: r.name, description: r.description ?? '' })),
+    ),
+    schema: TRANSLATION_SCHEMA,
+    practice: () => ({
+      rows: rows.map((r, n) => ({
+        n,
+        name: `[${lang}] ${r.name}`,
+        description: r.description ? `[${lang}] ${r.description}` : '',
+      })),
+    }),
+  }),
+  finish: async (ctx, { lang, rows }: Wanted, answer) => {
+    const read = TranslationAnswer.safeParse(answer)
+    if (!read.success) throw new AiError('no_answer')
+    await ctx.lock(`catalog.translations:${lang}`)
+    // A text that was changed, or translated by somebody, while the model was at work is left alone.
+    const still = new Map((await wantedRows(ctx, lang)).map((r) => [`${r.kind}:${r.id}`, r]))
+    const made = new Map<number, Input>()
+    for (const said of read.data.rows) {
+      const asked = rows[said.n]
+      const now = asked && still.get(`${asked.kind}:${asked.id}`)
+      if (!asked || now?.name !== asked.name || (now.description ?? '') !== (asked.description ?? ''))
+        continue
+      const name = plain(said.name, 200)
+      const description = asked.description ? plain(said.description, 1_000) : ''
+      if (!name || !believable(asked.name, name)) continue
+      if (asked.description && !believable(asked.description, description)) continue
+      made.set(said.n, { kind: asked.kind, id: asked.id, name, description: description || null })
+    }
+    const drafted = await keep(ctx, lang, 'machine', [...made.values()])
+    if (drafted === 0) throw new AiError('no_answer')
+    await ctx.audit('catalog.translations_drafted', { details: { lang, count: drafted } })
+    return { drafted, refused: rows.length - drafted }
+  },
+})
+
+/**
+ * Drafts what is missing. With the company's model this is queued, because no call is made inside a transaction;
+ * without one, the translating service or its practice stand-in answers at once.
+ */
+export async function draftTranslations(ctx: Ctx, lang: MenuLanguage) {
+  const wanted = await wantedRows(ctx, lang)
+  const problem = await aiProblem(ctx)
+  if (problem === null && wanted.length > 0) {
+    const rows = wanted
+      .slice(0, PER_ASKING)
+      .map((r) => ({ kind: r.kind, id: r.id, name: r.name, description: r.description }))
+    const job = await queueAiJob(ctx, KIND, { lang, rows } satisfies Wanted)
+    return { drafted: 0, jobId: job.id }
+  }
+  const service = translator(ctx.services)
+  if (!service) {
+    // A model that is set up but cannot be asked says why.
+    if (problem && problem !== 'ai_off') await grantFor(ctx)
+    throw invalid('no_translator', 'No translating service is connected')
+  }
   const batch = wanted.slice(0, 500)
   const texts = batch.flatMap((r) => [r.name, ...(r.description ? [r.description] : [])])
   const made = await service.translate(texts, lang)
@@ -172,6 +250,18 @@ export async function draftTranslations(ctx: Ctx, lang: MenuLanguage) {
   const drafted = await keep(ctx, lang, 'machine', rows)
   await ctx.audit('catalog.translations_drafted', { details: { lang, count: drafted } })
   return { drafted }
+}
+
+export async function translationJob(ctx: Ctx, id: string) {
+  const job = await aiJobState(ctx, id)
+  if (!job || job.kind !== KIND) throw notFound('Drafting')
+  const result = job.result as { drafted: number; refused: number } | null
+  return {
+    status: job.status as 'waiting' | 'working' | 'done' | 'failed',
+    problem: job.problem,
+    drafted: result?.drafted ?? 0,
+    refused: result?.refused ?? 0,
+  }
 }
 
 /** A person approves what they read: the name they saw must still be the one kept. */

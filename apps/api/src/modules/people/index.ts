@@ -1,7 +1,9 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { lessonForMistake } from './application/lessons.ts'
 import {
   noteAddedTip,
   noteCreditNote,
+  noteReturnedTip,
   noteSale,
   remindExpiringDocuments,
   remindOpenTasks,
@@ -9,6 +11,7 @@ import {
 } from './application/reminders.ts'
 import { peopleRoutes } from './http/routes.ts'
 
+export { type StaffToday, staffToday } from './application/attendance.ts'
 /** The only file other modules may import from people. */
 export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'
@@ -26,6 +29,8 @@ export const peopleModule: AppModule = {
     on('tax.invoice_issued', 'people.note_sale', noteSale),
     on('tax.credit_note_issued', 'people.note_credit_note', noteCreditNote),
     on('payments.captured', 'people.note_added_tip', noteAddedTip),
+    on('payments.refunded', 'people.note_returned_tip', noteReturnedTip),
+    on('ordering.line_voided', 'people.lesson_after_mistake', lessonForMistake),
   ],
   schedules: [
     {

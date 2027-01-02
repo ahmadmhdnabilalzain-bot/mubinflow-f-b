@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { formatAed, parseAed } from '@mubinflow/core'
+import { paidWith } from '../card.ts'
 import {
   BadSignature,
   callGateway,
@@ -50,12 +51,14 @@ export const telrCheck = (authKey: string, form: URLSearchParams) =>
     .digest('hex')
 
 interface Order {
+  cartid?: string
   ref?: string
   url?: string
   amount?: string | number
   currency?: string
   status?: { code?: number | string }
   transaction?: { ref?: string; status?: string }
+  card?: { type?: string; country?: string }
 }
 
 /** Null when it is not an amount we can read without guessing. */
@@ -77,7 +80,14 @@ function statusOf(order: Order): GatewayStatus {
   else if (code === 3 && (transaction === undefined || transaction === 'A') && amountFils !== null) {
     state = 'paid'
   }
-  return { state, amountFils, ...(order.currency ? { currency: order.currency } : {}) }
+  const status: GatewayStatus = {
+    state,
+    amountFils,
+    ...(order.currency ? { currency: order.currency } : {}),
+    ...(order.cartid ? { reference: order.cartid } : {}),
+  }
+  // "type" may say credit or debit beside the scheme.
+  return paidWith(status, order.card?.type?.replace(/\b(credit|debit)\b/gi, ''), order.card?.country)
 }
 
 const xml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -195,6 +205,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'storeId',
+      shape: '\\d+',
       label: { en: 'Store ID', ar: 'رقم المتجر (Store ID)' },
       hint: {
         en: 'Telr Merchant Administration System: Integrations, Hosted Payment Page',
@@ -240,6 +251,7 @@ const company: GatewayCompany = {
     'https://github.com/Telr-PG/telr-plugin-woocommerce (commit 35d128b), read 2027-01-02',
     'https://github.com/Telr-PG/telr-plugin-odoo17 (commit 34a4f3a), read 2027-01-02',
     'https://github.com/activemerchant/active_merchant telr.rb (commit a0214be), read 2027-01-02',
+    'card.type and card.country of the check answer: WC plugin check_order (commit 35d128b above), seen 2027-01-02',
   ],
   connect: ({ values, testMode }, { send }) =>
     telrGateway(values.storeId ?? '', values.secretKey ?? '', testMode, send, values.remoteKey),

@@ -349,5 +349,15 @@
   "vat.every_month": "Every month",
   "vat.every_quarter3": "Every 3 months, from March",
   "vat.every_quarter2": "Every 3 months, from February",
-  "vat.every_quarter1": "Every 3 months, from January"
+  "vat.every_quarter1": "Every 3 months, from January",
+  "vat.health": "VAT check",
+  "vat.health_fine": "Nothing to put right in what is dated from {date}.",
+  "vat.health_open": "Open",
+  "vat.find_return_due": "The return must be filed and paid by {date}. VAT: {amount}.",
+  "vat.find_supplier_without_trn": "Supplier bills claim VAT without the supplier’s tax number: {count}, VAT {amount}.",
+  "vat.find_expense_without_paper": "Expenses claim VAT without a picture of the tax invoice: {count}, VAT {amount}.",
+  "vat.find_cash_over_limit": "Purchases paid in cash above the limit, so their VAT is left out: {count}.",
+  "vat.find_late_documents": "Documents from periods already filed, in this return: {count}, VAT {amount}.",
+  "vat.find_einvoices_not_sent": "E-invoices that have not been delivered: {count}.",
+  "notice.vat_health": "The VAT check found things to put right: {count}"
 }

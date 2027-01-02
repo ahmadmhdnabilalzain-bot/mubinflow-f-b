@@ -1,3 +1,4 @@
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   callGateway,
@@ -29,6 +30,7 @@ import {
  */
 
 interface Link {
+  reference?: string
   id?: string
   status?: string
   payment_id?: string
@@ -42,6 +44,7 @@ interface Payment {
   amount?: number
   currency?: string
   balances?: { total_captured?: number }
+  source?: { scheme?: string; issuer_country?: string }
 }
 
 interface Action {
@@ -95,11 +98,13 @@ export function checkoutComGateway(account: GatewayAccount, send: Fetch, now: Da
     const currency = (taken ? payment?.currency : undefined) ?? found.currency
     // A declined card leaves the link open for another try: only a link that ran out has failed.
     const failed = found.status === 'Expired' && (!payment || OVER.includes(payment.status ?? ''))
-    return {
+    const answer: GatewayStatus = {
       state: taken ? 'paid' : failed ? 'failed' : 'pending',
       amountFils: typeof amount === 'number' ? amount : null,
       ...(currency ? { currency } : {}),
+      ...(found.reference ? { reference: found.reference } : {}),
     }
+    return paidWith(answer, payment?.source?.scheme, payment?.source?.issuer_country)
   }
 
   return {
@@ -162,6 +167,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: 'sk_[\\w*#$=]+',
       label: { en: 'Secret key', ar: 'المفتاح السري' },
       hint: {
         en: 'Checkout.com dashboard: Developers, Keys. It starts with sk_',
@@ -208,6 +214,7 @@ const company: GatewayCompany = {
     'npm checkout-sdk-node 5.11.1 (base addresses and account prefix), read 2027-01-02',
     'https://github.com/checkout/checkout-magento2-plugin (master: payment statuses and balances), read 2027-01-02',
     'Search extracts of https://www.checkout.com/docs (payment link statuses, idempotency), read 2027-01-02',
+    'source.scheme and source.issuer_country of a payment: search extracts of www.checkout.com/docs (get payment details, card metadata), seen 2027-01-02',
   ],
   connect: (account, { send, now }) => checkoutComGateway(account, send, now),
 }

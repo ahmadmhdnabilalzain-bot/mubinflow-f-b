@@ -30,6 +30,9 @@ import { changeBp, useReportText } from './format.ts'
 
 import { usePrinting } from './printing.ts'
 
+/** A row of the report by day is named by its date. */
+const isDay = (name: string | null) => /^\d{4}-\d{2}-\d{2}$/.test(name ?? '')
+
 /** A screen shows this many rows. Excel, CSV and paper have them all. */
 const SHOWN = 500
 /** Reports whose rows follow an order worth a picture, with the column drawn. */
@@ -121,6 +124,10 @@ function Report({
   const chartAt = report.columns.findIndex((c) => c.key === charted)
 
   if (report.rows.length === 0) {
+    // No cancelled item or refund is good news, and says nothing about sales.
+    if (kind === 'voids' || kind === 'discounts' || kind === 'refunds') {
+      return <EmptyState title={t(`report.empty_${kind}`)} />
+    }
     return (
       <EmptyState
         title={t('report.empty')}
@@ -133,7 +140,9 @@ function Report({
   const sheet = [
     {
       header: heading ?? t(`report.${kind}`),
-      value: (row: InsightReport['rows'][number]) => text.rowName(kind, row),
+      // Days go into the sheet as dates, not as the words the screen shows.
+      kind: report.rows.every((r) => isDay(r.name)) ? ('date' as const) : ('text' as const),
+      value: (row: InsightReport['rows'][number]) => (isDay(row.name) ? row.name : text.rowName(kind, row)),
     },
     ...report.columns.map((column, i) => ({
       header:
@@ -143,9 +152,11 @@ function Report({
       kind:
         column.kind === 'money'
           ? ('money' as const)
-          : column.kind === 'text' || column.kind === 'time'
-            ? ('text' as const)
-            : ('number' as const),
+          : column.kind === 'time'
+            ? ('datetime' as const)
+            : column.kind === 'text'
+              ? ('text' as const)
+              : ('number' as const),
       value: (row: InsightReport['rows'][number]) => text.raw(column, row.values[i] ?? null),
     })),
   ]

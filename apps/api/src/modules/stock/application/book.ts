@@ -41,7 +41,12 @@ export interface LoadedBook extends Book {
 const key = (kind: string, id: string) => `${kind}:${id}`
 
 /** Everything needed to work out quantities and costs: ingredients, current recipes and what was paid. */
-export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<LoadedBook> {
+export async function loadBook(
+  ctx: Ctx,
+  method?: CostingMethodInput,
+  /** Without prices when only quantities are wanted: it is read often. */
+  options: { prices: boolean } = { prices: true },
+): Promise<LoadedBook> {
   const used = method ?? (await costingSettings(ctx)).method
   const ingredients = await ctx.tx
     .selectFrom('stock.ingredient')
@@ -59,7 +64,9 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
     .orderBy('id', 'desc')
     .execute()
   // The newest twelve bills of each ingredient are as far back as any method looks.
-  const prices = await sql<{ ingredientId: string; date: string; netFils: number; qty: number }>`
+  const prices = !options.prices
+    ? { rows: [] }
+    : await sql<{ ingredientId: string; date: string; netFils: number; qty: number }>`
     select ingredient_id, date, net_fils, qty from (
       select ingredient_id, date, net_fils, qty, created_at, line_key,
              row_number() over (partition by ingredient_id order by date desc, created_at desc, line_key desc) as n
@@ -78,23 +85,25 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
   )
   // Goods that arrived but have no bill yet are costed at the delivery price. The last delivery is looked up for each
   // ingredient by itself, through the index: there are far more movements than ingredients.
-  const delivered = await ctx.tx
-    .selectFrom('stock.ingredient as i')
-    .innerJoinLateral(
-      (eb) =>
-        eb
-          .selectFrom('stock.movement as m')
-          .select(['m.qty', 'm.valueMicro'])
-          .whereRef('m.ingredientId', '=', 'i.id')
-          .where('m.kind', '=', 'receipt')
-          .where('m.valueMicro', '>', 0)
-          .orderBy('m.at', 'desc')
-          .limit(1)
-          .as('last'),
-      (join) => join.onTrue(),
-    )
-    .select(['i.id as ingredientId', 'last.qty', 'last.valueMicro'])
-    .execute()
+  const delivered = !options.prices
+    ? []
+    : await ctx.tx
+        .selectFrom('stock.ingredient as i')
+        .innerJoinLateral(
+          (eb) =>
+            eb
+              .selectFrom('stock.movement as m')
+              .select(['m.qty', 'm.valueMicro'])
+              .whereRef('m.ingredientId', '=', 'i.id')
+              .where('m.kind', '=', 'receipt')
+              .where('m.valueMicro', '>', 0)
+              .orderBy('m.at', 'desc')
+              .limit(1)
+              .as('last'),
+          (join) => join.onTrue(),
+        )
+        .select(['i.id as ingredientId', 'last.qty', 'last.valueMicro'])
+        .execute()
   const fromDelivery = new Map(
     delivered.map((d) => [d.ingredientId, unitCostFrom(Math.round(d.valueMicro / 10_000), d.qty)]),
   )

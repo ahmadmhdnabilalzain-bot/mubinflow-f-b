@@ -1,7 +1,7 @@
 {
   "title": "حالة النظام",
   "intro": "هل الخادم بخير، وهل سجلاتكم في أمان؟ ما يحتاج إلى تدخلكم يظهر في الأعلى.",
-  "again": "افحص مرة أخرى",
+  "again": "إعادة الفحص",
   "summary.fine": "كل شيء على ما يرام.",
   "summary.look_zero": "لا أمور تحتاج إلى انتباهكم.",
   "summary.look_one": "أمر واحد يحتاج إلى انتباهكم.",
@@ -215,6 +215,22 @@
   "health.disk_encryption.on": "القرص الذي يحفظ قاعدة البيانات مشفّر.",
   "health.disk_encryption.off": "القرص الذي يحفظ قاعدة البيانات غير مشفّر.",
   "health.disk_encryption.unknown": "لا يُعرف ما إذا كان القرص الذي يحفظ قاعدة البيانات مشفّراً.",
-  "advice.disk_encryption.off": "من يأخذ هذا الحاسوب يستطيع قراءة كل شيء. فعّل BitLocker في Windows، أو تشفير وحدة التخزين لدى المستضيف.",
-  "advice.disk_encryption.unknown": "في Windows فعّل BitLocker. ولدى المستضيف فعّل تشفير وحدة التخزين ثم اضبط MF_DISK_ENCRYPTED=yes. راجع دليل التثبيت."
+  "advice.disk_encryption.off": "من يأخذ هذا الكمبيوتر يستطيع قراءة كل شيء. فعّلوا BitLocker في Windows، أو تشفير وحدة التخزين لدى المستضيف.",
+  "advice.disk_encryption.unknown": "في Windows فعّلوا BitLocker. ولدى المستضيف فعّلوا تشفير وحدة التخزين ثم اضبطوا MF_DISK_ENCRYPTED=yes. راجعوا دليل التثبيت.",
+  "help.title": "طلب من الدعم الفني",
+  "help.ask.restart_screen": "يطلب {who} إعادة تشغيل الشاشة {name}.",
+  "help.ask.test_print": "يطلب {who} طباعة صفحة تجريبية على {name}.",
+  "help.allow": "سماح",
+  "help.refuse": "ليس الآن",
+  "help.support_title": "اطلب من المطعم",
+  "help.support_body": "يجب أن يسمح أحد هناك على شاشته خلال خمس دقائق.",
+  "help.do.restart_screen": "إعادة تشغيل الشاشة {name}",
+  "help.do.test_print": "طباعة صفحة تجريبية على {name}",
+  "help.send": "طلب",
+  "help.asked": "أُرسل الطلب إلى المطعم.",
+  "audit.help_asked": "طلب الدعم الفني إعادة تشغيل شاشة أو طباعة صفحة تجريبية",
+  "audit.help_allowed": "سُمح بما طلبه الدعم الفني",
+  "audit.help_refused": "رُفض ما طلبه الدعم الفني",
+  "errors.support_only": "هذا الطلب للدعم الفني فقط.",
+  "errors.help_gone": "انتهى هذا الطلب."
 }

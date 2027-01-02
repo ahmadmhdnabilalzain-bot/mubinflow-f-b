@@ -1,9 +1,14 @@
 import { randomBytes } from 'node:crypto'
+import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
+import { runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import type { Callback, PayPage } from '../infrastructure/gateway.ts'
-import { withParam } from './online.ts'
+import { companyNamed } from '../infrastructure/registry.ts'
+import { sameSignature } from '../infrastructure/signature.ts'
+import { linkKey } from './address-key.ts'
+import { returnPath, withParam } from './online.ts'
 import { receiveWebhook } from './webhooks.ts'
 
 const html = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -13,7 +18,14 @@ const TEXT = {
   ar: { title: 'الدفع', go: 'متابعة إلى الدفع' },
 }
 
-async function attempt(services: Services, id: string) {
+/** An address of the company itself, or of its test side. */
+const ofCompany = (provider: string, address: string) => {
+  const company = companyNamed(provider)
+  const own = company ? Object.values(company.addresses).filter(Boolean) : []
+  return own.some((known) => new URL(known).origin === new URL(address).origin)
+}
+
+async function attempt(services: Services, id: string, key: string) {
   const row = await withSystem(services.db, (tx) =>
     tx
       .selectFrom('payments.attempt')
@@ -24,6 +36,17 @@ async function attempt(services: Services, id: string) {
   )
   const stored = row?.payPage as { back: string; page?: PayPage } | null | undefined
   if (!row || !stored) throw notFound('Payment')
+  const expected = await runAs(services, { companyId: row.companyId, actor: SYSTEM_ACTOR }, (ctx) =>
+    linkKey(ctx, id),
+  )
+  if (!sameSignature(key, expected)) throw notFound('Payment')
+  // A venue's server writes these rows and they sync here, so nothing in them is drawn or followed unchecked.
+  const page = stored.page
+  const target = page && (page.kind === 'post' ? page.action : page.script)
+  if (target && !ofCompany(row.provider, target)) throw notFound('Payment')
+  if (!stored.back.startsWith(`${services.guestUrl()}/`) || stored.back.startsWith('//')) {
+    throw notFound('Payment')
+  }
   return { ...row, ...stored }
 }
 
@@ -34,8 +57,9 @@ async function attempt(services: Services, id: string) {
 export async function payPage(
   services: Services,
   id: string,
+  key: string,
 ): Promise<{ html: string; securityPolicy: string }> {
-  const row = await attempt(services, id)
+  const row = await attempt(services, id, key)
   if (!row.page || row.state !== 'waiting') throw notFound('Payment')
   const language = row.language === 'ar' ? 'ar' : 'en'
   const t = TEXT[language]
@@ -47,7 +71,7 @@ export async function payPage(
       ? `<form id="pay" method="post" action="${html(page.action)}">${Object.entries(page.fields)
           .map(([name, value]) => `<input type="hidden" name="${html(name)}" value="${html(value)}">`)
           .join('')}${button}</form><script nonce="${nonce}">document.getElementById('pay').submit()</script>`
-      : `<form class="paymentWidgets" action="/api/payments/return/${id}" data-brands="${html(page.brands)}"></form><script nonce="${nonce}" src="${html(page.script)}"></script>`
+      : `<form class="paymentWidgets" action="${returnPath(id, key)}" data-brands="${html(page.brands)}"></form><script nonce="${nonce}" src="${html(page.script)}"></script>`
   const from = page.kind === 'widget' ? new URL(page.script).origin : ''
   return {
     html: `<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;text-align:center">${body}</body></html>`,
@@ -64,8 +88,13 @@ export async function payPage(
  * The guest's browser is back. What it brings is not believed: a company that posts proof with it is read like a
  * webhook, and the page the guest lands on asks the company.
  */
-export async function returnedGuest(services: Services, id: string, message: Callback): Promise<string> {
-  const row = await attempt(services, id)
+export async function returnedGuest(
+  services: Services,
+  id: string,
+  key: string,
+  message: Callback,
+): Promise<string> {
+  const row = await attempt(services, id, key)
   if (message.rawBody) {
     const account = await withSystem(services.db, (tx) =>
       tx

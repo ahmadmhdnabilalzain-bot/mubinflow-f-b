@@ -6,6 +6,8 @@ import {
   type StatusAction,
 } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -46,6 +48,7 @@ export function ReservationDialog({
   const tables = useApi(floorApi.listTables)
   const act = useAction(reservationsApi.setStatus, { refreshes })
   const names = r.tableIds.map((id) => tables.data?.find((x) => x.id === id)?.name ?? '').join(', ')
+  const [message, setMessage] = useState('')
   const picked = [...tableIds].sort().join() !== [...r.tableIds].sort().join()
   const move = useAction(reservationsApi.change, {
     refreshes,
@@ -90,6 +93,15 @@ export function ReservationDialog({
       <Dialog open onClose={() => setEnding(null)} title={t(`action.${ending}`)}>
         <div className="grid gap-3">
           <p>{t('fee_choice', { amount: format.money(r.noShowFeeFils) })}</p>
+          {r.depositPaidFils > 0 && (
+            <p>
+              {t('fee_money', {
+                paid: format.money(r.depositPaidFils),
+                kept: format.money(Math.min(r.noShowFeeFils, r.depositPaidFils)),
+                back: format.money(Math.max(0, r.depositPaidFils - r.noShowFeeFils)),
+              })}
+            </p>
+          )}
           <Button size="lg" variant="danger" disabled={act.isPending} onClick={() => run(ending)}>
             {t('fee_keep')}
           </Button>
@@ -124,6 +136,11 @@ export function ReservationDialog({
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <Fact label={t('party')} value={t('guests', { count: r.partySize })} />
           <Fact label={t('tables')} value={names || t('no_table')} />
+          {r.chosenByGuest && <Fact label={t('chosen_by_guest')} value={t('common:yes')} />}
+          {r.minSpendFils > 0 && <Fact label={t('min_spend')} value={format.money(r.minSpendFils)} />}
+          {r.aheadFils > 0 && <Fact label={t('ahead.paid_label')} value={format.money(r.aheadFils)} />}
+          {r.payBy && <Fact label={t('pay_by')} value={format.time(r.payBy)} />}
+          {r.email && <Fact label={t('guest.email')} value={r.email} />}
           {r.phone && (
             <>
               <dt className="text-ink-soft">{t('phone')}</dt>
@@ -140,11 +157,9 @@ export function ReservationDialog({
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
           {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
           {r.notes && <Fact label={t('notes')} value={r.notes} />}
-          {r.depositFils > 0 && (
-            <>
-              <Fact label={t('deposit')} value={format.money(r.depositFils)} />
-              <Fact label={t('deposit_paid')} value={format.money(r.depositPaidFils)} />
-            </>
+          {r.depositFils > 0 && <Fact label={t('deposit')} value={format.money(r.depositFils)} />}
+          {(r.depositFils > 0 || r.depositPaidFils > 0) && (
+            <Fact label={t('deposit_paid')} value={format.money(r.depositPaidFils)} />
           )}
           {r.noShowFeeFils > 0 && <Fact label={t('no_show_fee')} value={format.money(r.noShowFeeFils)} />}
           {r.overbooked && <Fact label={t('overbooked')} value={t('common:yes')} />}
@@ -161,13 +176,26 @@ export function ReservationDialog({
               options={tables.data.map((x) => ({ value: x.id, label: x.name }))}
             />
             {picked && r.status !== 'waiting' && (
-              <Button
-                variant="secondary"
-                busy={move.isPending}
-                onClick={() => move.mutate({ params: { id: r.id }, body: { tableIds } })}
-              >
-                {t('move_here')}
-              </Button>
+              <>
+                <TextField
+                  label={t('message_to_guest')}
+                  maxLength={300}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  busy={move.isPending}
+                  onClick={() =>
+                    move.mutate({
+                      params: { id: r.id },
+                      body: { tableIds, ...(message.trim() ? { message: message.trim() } : {}) },
+                    })
+                  }
+                >
+                  {t('move_here')}
+                </Button>
+              </>
             )}
           </div>
         )}
@@ -199,6 +227,7 @@ export function ReservationDialog({
 function AskForDeposit({ reservation: r }: { reservation: Reservation }) {
   const t = useT('reservations')
   const toast = useToast()
+  const { can } = useSession()
   const link = useApi(reservationsApi.guestLink, { params: { id: r.id } })
   const till = `/pos/deposits?reservation=${r.id}&name=${encodeURIComponent(r.name)}`
   return (
@@ -219,6 +248,11 @@ function AskForDeposit({ reservation: r }: { reservation: Reservation }) {
             {link.data.url}
           </p>
         </>
+      )}
+      {can('payments.take') && (
+        <PayLinkButton
+          target={{ purpose: 'deposit', referenceId: r.id, amountFils: r.depositFils - r.depositPaidFils }}
+        />
       )}
       <LinkButton to={till} size="lg" variant="secondary">
         {t('deposit_at_till')}
@@ -247,6 +281,7 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
   const [notes, setNotes] = useState(r.notes ?? '')
   const [allergies, setAllergies] = useState(r.allergies)
   const [problem, setProblem] = useState<string>()
+  const [message, setMessage] = useState('')
   const save = useAction(reservationsApi.change, { refreshes, onDone: onClose })
   const force = useAction(reservationsApi.overbook, { refreshes, onDone: onClose })
   const movable = r.status === 'booked'
@@ -257,6 +292,7 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
       phone: phone.trim() || null,
       notes: notes || null,
       allergies,
+      ...(message.trim() ? { message: message.trim() } : {}),
       ...(movable && (day !== r.businessDay || time !== clock(r.at)) ? { date: day, time } : {}),
     })
     setProblem(body.success ? undefined : t('check.phone'))
@@ -320,6 +356,12 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
         />
         <AllergyChips legend={t('allergies')} value={allergies} onChange={setAllergies} />
         <TextArea label={t('notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <TextField
+          label={t('message_to_guest')}
+          maxLength={300}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
         {(problem || save.error || force.error) && (
           <p role="alert" className="text-danger">
             {problem ?? errorText(force.error ?? save.error)}

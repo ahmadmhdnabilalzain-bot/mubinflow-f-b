@@ -7,6 +7,7 @@ import { loadBook } from './book.ts'
 import { ingredientIndex, listPlaces, recentUse, requirePlace } from './ingredients.ts'
 import { mergedInto } from './merged.ts'
 import { defaultPlace, lockStock, type Move, onHand, post, today } from './movements.ts'
+import { levelsChanged } from './portions.ts'
 
 const DAILY_ITEMS = 8
 
@@ -55,6 +56,32 @@ async function lockCount(ctx: Ctx, id: string): Promise<string> {
     .executeTakeFirst()
   if (!row) throw notFound('Count')
   return row.status
+}
+
+const TONIGHT_ITEMS = 20
+
+/**
+ * What to count before service: first what may not last the night (less on the books than a usual day takes, or less
+ * than nothing), then what a day's use is worth most. Things nobody uses are left for the full count.
+ */
+async function mattersTonight(
+  ctx: Ctx,
+  lines: readonly { ingredientId: string }[],
+  held: readonly { ingredientId: string; qty: string }[],
+): Promise<ReadonlySet<string>> {
+  const onHandOf = new Map<string, number>()
+  for (const h of held) onHandOf.set(h.ingredientId, (onHandOf.get(h.ingredientId) ?? 0) + Number(h.qty))
+  const use = await recentUse(ctx)
+  const book = await loadBook(ctx)
+  const rank = [...new Set(lines.map((l) => l.ingredientId))].flatMap((id) => {
+    const used = use.get(id)
+    const daily = used && used.days > 0 ? used.qty / used.days : 0
+    const have = onHandOf.get(id) ?? 0
+    if (daily === 0 && have >= 0) return []
+    return { id, short: have < daily, worth: costOf(Math.round(daily), book.unit(id).cost) }
+  })
+  rank.sort((a, b) => Number(b.short) - Number(a.short) || b.worth - a.worth)
+  return new Set(rank.slice(0, TONIGHT_ITEMS).map((r) => r.id))
 }
 
 export async function startCount(
@@ -121,6 +148,10 @@ export async function startCount(
         .sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? '') || worth(b) - worth(a))
         .slice(0, DAILY_ITEMS),
     )
+    lines = lines.filter((l) => chosen.has(l.ingredientId))
+  }
+  if (input.kind === 'tonight') {
+    const chosen = await mattersTonight(ctx, lines, held)
     lines = lines.filter((l) => chosen.has(l.ingredientId))
   }
   if (lines.length === 0) throw invalid('nothing_to_count', 'Add ingredients first, then count them')
@@ -382,6 +413,11 @@ export async function closeCount(ctx: Ctx, id: string, action: 'approve' | 'reop
       await ctx.emit('stock.value_changed', { sourceId: id, kind: 'count', valueFils, businessDay: day })
     }
     await ctx.tx.updateTable('stock.count').set({ status: 'approved' }).where('id', '=', id).execute()
+    // Also where the count agreed with the books: what was said against stock is settled.
+    await levelsChanged(
+      ctx,
+      lines.map((l) => l.ingredientId),
+    )
     await ctx.audit('stock.counted', {
       entity: 'count',
       entityId: id,

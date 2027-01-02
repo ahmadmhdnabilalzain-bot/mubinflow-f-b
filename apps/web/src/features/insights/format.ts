@@ -1,4 +1,5 @@
 import type { InsightColumn, InsightRow } from '@mubinflow/contracts'
+import { useReasonName } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 
@@ -11,6 +12,7 @@ export function useReportText() {
   const t = useT('insights')
   const format = useFormat()
   const localName = useLocalName()
+  const reasonName = useReasonName()
 
   const title = (key: string) => t(`col.${key}`)
   const code = (value: string) => t(`code.${value}`)
@@ -29,6 +31,7 @@ export function useReportText() {
     if (value === null || value === '') return '–'
     if (typeof value === 'string') {
       if (column.key === 'made' || column.key === 'after_bill') return code(value)
+      if (column.key === 'reason') return reasonName(value)
       return column.kind === 'time' ? format.dateTime(value) : value
     }
     if (column.kind === 'money') return format.amount(value)
@@ -39,7 +42,8 @@ export function useReportText() {
   /** For spreadsheets: numbers stay numbers, money in dirhams. */
   const raw = (column: InsightColumn, value: number | string | null): string | number | null => {
     if (value === null || value === '') return null
-    if (typeof value === 'string') return cell(column, value)
+    // A moment stays as the server sent it, so that the file gets a real date.
+    if (typeof value === 'string') return column.kind === 'time' ? value : cell(column, value)
     if (column.kind === 'money') return value
     if (column.kind === 'percent') return value / 100
     if (column.kind === 'qty') return value / 1000

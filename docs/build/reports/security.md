@@ -2,13 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, holding `claude/stage-5` up to its commit before "Handover: who builds the connectors" and the ten or
-so joins just before that one, which are not in it. The code was last changed in 8df5624a; the commit after it changes only
-this report.
+`claude/security`, with `claude/round-5` (the frozen release) joined in. The code was last changed in 97e17756; the commit
+after it changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 60 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 74 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
@@ -43,29 +42,26 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On cbbeb2e1:
+The release gate, on 71d51106:
 
 ```
-pnpm lint       Checked 2286 files. No fixes applied.
+pnpm lint       Checked 2579 files. No fixes applied.
 pnpm typecheck  no errors
 pnpm db:types   no change to db-types.ts
-npx vitest run  Test Files  375 passed (375), Tests  2813 passed (2813)
+npx vitest run  Test Files  442 passed (442), Tests  3478 passed (3478)
 pnpm build      built
-pnpm e2e        298 passed, 5 failed (18.7m)
+pnpm e2e        353 passed, 2 failed (21.5m)
 ```
 
-Four of the five were one missing label, "Delivery apps", in the notice choices; added in 8df5624a. The fifth, rotating a
-table on the floor plan, passed when run alone. After 8df5624a: `apps/web` unit tests 148 of 148, and the identity, insights
-and floor browser files 23 of 23. The whole browser run was not repeated after that.
+The two failures were journeys that still typed a date into the booking page, which now has a calendar. Changed in 97e17756
+(browser tests only), after which `e2e/pay-links.spec.ts` and `e2e/reservations.spec.ts` ran 14 of 14. The whole
+browser run was not repeated after that.
 
-`bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
-(1 low, 1 moderate). `deploy/restore.sh` was changed since (a clean-up on failure) and only syntax-checked. CI does not
-run on this branch.
+Attacked for the gate: payment callbacks and return addresses, payment links, card machines, booking holds and minimums,
+the AI settings. Rows 61 to 74 of the table came out of it. No real payment company, card machine or model was tried.
 
-After the review of stage 4, on the lead's orders: the public API with scoped keys, webhooks and a sandbox (7.24.11,
-`docs/modules/integrations.md`), and reviews of what stage 5 brought (rows 37 to 60 of the table). A partner's signed
-change counts once. A manager's yes from their own screen now holds for one request. There is a one-page incident guide,
-also as a page in the product (Settings).
+`bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` was changed since and only
+syntax-checked. CI does not run on this branch.
 
 ## 4. Not done
 

@@ -9,6 +9,13 @@ export type TableKind = z.infer<typeof TableKind>
 export const TableShape = z.enum(['square', 'round', 'rectangle'])
 export type TableShape = z.infer<typeof TableShape>
 
+/**
+ * What a guest can look for when picking a table. "phone_only" tables are not sold on the booking page: the page says
+ * to call.
+ */
+export const TableFeature = z.enum(['accessible', 'view', 'bar', 'phone_only'])
+export type TableFeature = z.infer<typeof TableFeature>
+
 export const FloorTable = z.object({
   id: Id,
   branchId: Id,
@@ -22,6 +29,7 @@ export const FloorTable = z.object({
   smoking: z.boolean(),
   /** Can be pushed together with these. */
   combinesWith: z.array(Id),
+  features: z.array(TableFeature).default([]),
 })
 export type FloorTable = z.infer<typeof FloorTable>
 
@@ -39,6 +47,54 @@ export type Placement = z.infer<typeof Placement>
 export const PlanTable = FloorTable.extend({ outdoor: z.boolean(), ...Placement.shape })
 export type PlanTable = z.infer<typeof PlanTable>
 
+/** Things in the room that are not tables. Data only: one component on the screens draws them. */
+export const RoomElementKind = z.enum([
+  'wall',
+  'window',
+  'door',
+  'bar',
+  'stage',
+  'pool',
+  'stairs',
+  'toilets',
+  'plant',
+])
+export type RoomElementKind = z.infer<typeof RoomElementKind>
+
+const Cm = z.int().min(0).max(5000)
+const Side = z.int().min(10).max(5000)
+
+export const RoomElement = z.object({
+  id: Id,
+  kind: RoomElementKind,
+  x: Cm,
+  y: Cm,
+  width: Side,
+  height: Side,
+  rotation: z.int().min(0).max(359),
+})
+export type RoomElement = z.infer<typeof RoomElement>
+
+/** A drawing or photo of the floor laid under the plan, to trace. Only staff see it. */
+export const RoomBackdrop = z.object({
+  fileId: Id,
+  x: Cm,
+  y: Cm,
+  width: Side,
+  height: Side,
+  opacity: z.int().min(10).max(100),
+})
+export type RoomBackdrop = z.infer<typeof RoomBackdrop>
+
+/** The real room of one area, in centimetres. Left at null, the plan is as large as what stands on it. */
+export const Room = z.object({
+  width: z.int().min(200).max(5000).nullable().default(null),
+  height: z.int().min(200).max(5000).nullable().default(null),
+  elements: z.array(RoomElement).max(600).default([]),
+  backdrop: RoomBackdrop.nullable().default(null),
+})
+export type Room = z.infer<typeof Room>
+
 export const FloorArea = z.object({
   id: Id,
   name: z.string(),
@@ -47,6 +103,9 @@ export const FloorArea = z.object({
   outdoor: z.boolean(),
   position: z.int(),
   licensed: z.boolean(),
+  room: Room,
+  /** Goes up with each change of the room, so that two people do not overwrite each other. */
+  roomVersion: z.int(),
 })
 export type FloorArea = z.infer<typeof FloorArea>
 
@@ -87,6 +146,7 @@ export const TableInput = z
     minSeats: Seats,
     kind: TableKind,
     combinesWith: z.array(Id).max(20),
+    features: z.array(TableFeature).max(4).default([]),
   })
   .refine((t) => t.minSeats <= t.seats, { path: ['minSeats'], message: 'Not more than the seats' })
 export type TableInput = z.infer<typeof TableInput>
@@ -102,6 +162,42 @@ export const QrCard = z.object({
   url: z.string(),
 })
 export type QrCard = z.infer<typeof QrCard>
+
+export const PictureSubject = z.enum(['venue', 'area', 'table'])
+export type PictureSubject = z.infer<typeof PictureSubject>
+
+const Alt = z.string().trim().min(3).max(200)
+
+export const VenuePicture = z.object({
+  id: Id,
+  subject: PictureSubject,
+  subjectId: Id,
+  fileId: Id,
+  altEn: z.string(),
+  altAr: z.string(),
+  position: z.int(),
+  /** What is seen from the table, not the table itself. */
+  view: z.boolean(),
+  /** "made": an illustration by an image model, and said to be one wherever it shows. */
+  source: z.enum(['photo', 'made']),
+  status: z.enum(['approved', 'waiting']),
+})
+export type VenuePicture = z.infer<typeof VenuePicture>
+
+export const AddPictureInput = z.object({
+  subject: PictureSubject,
+  /** The area or table. Left out for the venue itself. */
+  subjectId: Id.optional(),
+  fileId: Id,
+  altEn: Alt,
+  altAr: Alt,
+  view: z.boolean().default(false),
+  /** People can be recognised on it. */
+  showsPeople: z.boolean(),
+  /** They agreed to being shown. Needed when people can be recognised. */
+  consent: z.boolean().default(false),
+})
+export type AddPictureInput = z.infer<typeof AddPictureInput>
 
 export const SHIFTS = ['morning', 'afternoon', 'evening'] as const
 export const FloorShift = z.enum(SHIFTS)
@@ -194,6 +290,88 @@ export const floorApi = {
     }),
     response: Ok,
   }),
+  saveRoom: endpoint({
+    method: 'PUT',
+    path: '/floor/areas/:id/room',
+    summary: 'Save the size of a room, what stands in it and the drawing laid under it',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ room: Room, version: z.int() }),
+    response: z.object({ version: z.int() }),
+  }),
+  copyTable: endpoint({
+    method: 'POST',
+    path: '/floor/tables/:id/copy',
+    summary: 'Add a table like this one beside it',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: PlanTable,
+  }),
+  pictures: endpoint({
+    method: 'GET',
+    path: '/floor/pictures',
+    summary: 'Pictures of the venue, its areas and tables',
+    access: 'floor.manage',
+    scope: 'branch',
+    response: z.object({ pictures: z.array(VenuePicture), canMake: z.boolean() }),
+  }),
+  addPicture: endpoint({
+    method: 'POST',
+    path: '/floor/pictures',
+    summary: 'Add a photo of the venue, an area or a table',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: AddPictureInput,
+    response: VenuePicture,
+  }),
+  savePicture: endpoint({
+    method: 'PUT',
+    path: '/floor/pictures/:id',
+    summary: 'Change what a picture is said to show',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ altEn: Alt, altAr: Alt, view: z.boolean() }),
+    response: VenuePicture,
+  }),
+  sortPictures: endpoint({
+    method: 'PUT',
+    path: '/floor/pictures/order',
+    summary: 'Put the pictures of one subject in order',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: z.object({ ids: z.array(Id).min(1).max(100) }),
+    response: Ok,
+  }),
+  removePicture: endpoint({
+    method: 'DELETE',
+    path: '/floor/pictures/:id',
+    summary: 'Take a picture away',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  makeAreaPicture: endpoint({
+    method: 'POST',
+    path: '/floor/areas/:id/made-picture',
+    summary: 'Have an image model make an illustration of an area from its photos and plan',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: VenuePicture,
+  }),
+  approvePicture: endpoint({
+    method: 'POST',
+    path: '/floor/pictures/:id/approve',
+    summary: 'Show a made picture to guests, after looking at it',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: VenuePicture,
+  }),
   removeTable: endpoint({
     method: 'DELETE',
     path: '/floor/tables/:id',
@@ -218,6 +396,8 @@ export const floorApi = {
     access: 'floor.manage',
     scope: 'branch',
     params: IdParams,
+    /** endVisits: phones that scanned the old card can do nothing more. A bill stays for the next scan. */
+    body: z.object({ endVisits: z.boolean().default(true) }).default({ endVisits: true }),
     response: QrCard,
   }),
   getSections: endpoint({

@@ -6,7 +6,8 @@ import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { BarcodeEntry } from '@/features/stock/barcode'
 import { useCountOutbox } from '@/features/stock/count-outbox'
-import { QtyField, useUnits } from '@/features/stock/units'
+import { parseQty, QtyField, useUnits } from '@/features/stock/units.tsx'
+import { VoiceButton } from '@/features/stock/voice-button.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -71,7 +72,14 @@ function Start({ list, onOpen }: { list: Count[]; onOpen: (id: string) => void }
         </Button>
       ) : (
         <div className="grid gap-3">
-          <Button size="lg" busy={start.isPending} onClick={() => start.mutate({ body: { kind: 'daily' } })}>
+          <Button
+            size="lg"
+            busy={start.isPending}
+            onClick={() => start.mutate({ body: { kind: 'tonight' } })}
+          >
+            {t('count.tonight')}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => start.mutate({ body: { kind: 'daily' } })}>
             {t('count.daily')}
           </Button>
           <Button size="lg" variant="secondary" onClick={() => start.mutate({ body: { kind: 'full' } })}>
@@ -384,18 +392,32 @@ function Shelf({ line, onEntered }: { line: CountLine; onEntered: (qty: number |
           </span>
         )}
       </div>
-      <QtyField
-        large
-        hideLabel
-        label={name(line)}
-        value={value}
-        start={line.bottleQty ? 'bottle' : ''}
-        units={units(line)}
-        onChange={setValue}
-        onDone={() => {
-          if (value !== line.countedQty) onEntered(value)
-        }}
-      />
+      <div className="flex items-center gap-2">
+        <QtyField
+          large
+          hideLabel
+          className="flex-1"
+          label={name(line)}
+          value={value}
+          start={line.bottleQty ? 'bottle' : ''}
+          units={units(line)}
+          onChange={setValue}
+          onDone={() => {
+            if (value !== line.countedQty) onEntered(value)
+          }}
+        />
+        <VoiceButton
+          name={name(line)}
+          onHeard={(said) => {
+            // In the unit counted in first: bottles where there are bottles.
+            const unit = units(line).find((u) => u.key === 'bottle') ?? units(line)[0]
+            const qty = unit ? parseQty(said, unit.qty) : null
+            if (qty === null) return
+            setValue(qty)
+            onEntered(qty)
+          }}
+        />
+      </div>
       {addWeighed && (
         <div className="flex items-end gap-2">
           <TextField

@@ -49,7 +49,10 @@ export function ReportsPage() {
         <SelectField
           label={t('reports.choose')}
           value={current}
-          onChange={(e) => navigate(`/reports/${e.target.value}`)}
+          // The address as it is now: a period chosen a moment ago may not have been drawn yet.
+          onChange={(e) =>
+            navigate({ pathname: `/reports/${e.target.value}`, search: window.location.search })
+          }
           options={Object.entries(GROUPS).flatMap(([group, keys]) =>
             keys
               .filter((key) => !hidden(key))

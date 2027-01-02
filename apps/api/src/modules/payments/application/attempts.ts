@@ -2,6 +2,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { receiptAfterPayment } from '../../devices/index.ts'
+import type { CardSeen } from '../infrastructure/card.ts'
 import { makeGiftCard } from './gift-online.ts'
 import { bookMoney, type Money, type Purpose, payCheck } from './money.ts'
 
@@ -50,6 +51,9 @@ export async function finish(
 
 export const moneyOf = (attempt: AttemptRow): Money => ({
   paymentId: attempt.id,
+  ...(attempt.cardScheme || attempt.cardArea
+    ? { card: { scheme: attempt.cardScheme, area: attempt.cardArea } as CardSeen }
+    : {}),
   purpose: attempt.purpose as Purpose,
   method: attempt.method as 'card' | 'online',
   amountFils: attempt.amountFils,
@@ -61,7 +65,22 @@ export const moneyOf = (attempt: AttemptRow): Money => ({
   shiftId: attempt.shiftId,
   provider: attempt.provider,
   providerRef: attempt.providerRef,
+  ...(attempt.linkId ? { linkId: attempt.linkId } : {}),
+  // Shown beside the payment for ever: the card machine did not confirm it.
+  ...(attempt.handReason ? { detail: `unconfirmed: ${attempt.handReason}` } : {}),
 })
+
+/** Writes down which card it was, before the money is booked with it. */
+export async function noteCard(
+  ctx: Ctx,
+  attempt: AttemptRow,
+  card: CardSeen | undefined,
+): Promise<AttemptRow> {
+  if (!card) return attempt
+  const values = { cardScheme: card.scheme, cardArea: card.area }
+  await ctx.tx.updateTable('payments.attempt').set(values).where('id', '=', attempt.id).execute()
+  return { ...attempt, ...values }
+}
 
 /** Books what the gateway or the terminal confirmed. The money is real, even when the bill no longer wants it. */
 export async function received(ctx: Ctx, attempt: AttemptRow): Promise<void> {

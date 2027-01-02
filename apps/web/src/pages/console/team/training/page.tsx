@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { StaffFilesInCloud, today } from '@/features/people/common'
+import { TeamLessons } from '@/features/people/lessons'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -111,6 +112,7 @@ export default function TrainingPage() {
           ) : (
             <div className="grid gap-5">
               <InCharge data={data} />
+              {can('people.manage_tasks') && <TeamLessons staff={data.staff} />}
               <Table
                 caption={t('training.title')}
                 rows={data.staff}

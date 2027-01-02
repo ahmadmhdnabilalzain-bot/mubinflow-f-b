@@ -1,4 +1,5 @@
 /** Reads a supplier's bill from a picture, a PDF or text. What it returns is a draft for a person to check, never a fact. */
+import { z } from 'zod'
 import { parseBillRows } from '../domain/bill-text.ts'
 import type { ReadBill, ReadLine } from '../domain/reading.ts'
 import { pdfRows } from './pdf-text.ts'
@@ -35,7 +36,7 @@ const object = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 })
 
-const SCHEMA = object({
+export const BILL_SCHEMA = object({
   is_bill: { type: 'boolean' },
   supplier_name: text,
   supplier_trn: text,
@@ -56,7 +57,7 @@ const SCHEMA = object({
   },
 })
 
-const INSTRUCTIONS = `You read bills that suppliers send to a restaurant in the United Arab Emirates. They are in English, Arabic or both.
+export const BILL_INSTRUCTIONS = `You read bills that suppliers send to a restaurant in the United Arab Emirates. They are in English, Arabic or both.
 Copy what is printed. Never work out, round or guess a value that is not printed: use null.
 invoice_date is written as YYYY-MM-DD. Amounts are in dirhams without thousands separators. net_amount of a line is without VAT.
 One entry in lines for each thing bought, with its description as printed. Leave out subtotals, totals and VAT summary rows.
@@ -73,22 +74,52 @@ function content({ data, mime }: BillDocument) {
   throw new ReadError('file_type')
 }
 
-interface Answer {
-  is_bill: boolean
-  supplier_name: string | null
-  supplier_trn: string | null
-  invoice_number: string | null
-  invoice_date: string | null
-  net_total: number | null
-  vat_total: number | null
-  grand_total: number | null
-  lines: {
-    description: string
-    quantity: number | null
-    unit: string | null
-    net_amount: number | null
-    vat_amount: number | null
-  }[]
+const said = z.string().max(2_000).nullable().catch(null)
+const number_ = z.number().nullable().catch(null)
+const Answer = z.object({
+  is_bill: z.boolean(),
+  supplier_name: said,
+  supplier_trn: said,
+  invoice_number: said,
+  invoice_date: said,
+  net_total: number_,
+  vat_total: number_,
+  grand_total: number_,
+  lines: z
+    .array(
+      z.object({
+        description: z.string().max(2_000),
+        quantity: number_,
+        unit: said,
+        net_amount: number_,
+        vat_amount: number_,
+      }),
+    )
+    .max(500),
+})
+
+/** What a model answered, held to the shape of a bill. Anything else it says is dropped. */
+export function billFromAnswer(json: unknown): ReadBill {
+  const checked = Answer.safeParse(json)
+  if (!checked.success) throw new ReadError('no_answer')
+  const answer = checked.data
+  if (!answer.is_bill) throw new ReadError('not_a_bill')
+  return {
+    supplierName: answer.supplier_name,
+    supplierTrn: answer.supplier_trn,
+    number: answer.invoice_number,
+    date: answer.invoice_date,
+    netAed: answer.net_total,
+    vatAed: answer.vat_total,
+    totalAed: answer.grand_total,
+    lines: answer.lines.map((l) => ({
+      text: l.description,
+      quantity: l.quantity,
+      unit: l.unit,
+      netAed: l.net_amount,
+      vatAed: l.vat_amount,
+    })),
+  }
 }
 
 /**
@@ -111,8 +142,8 @@ export function claudeReader(apiKey: string, fetcher: typeof fetch = fetch): Bil
           model: CLAUDE_MODEL,
           max_tokens: 16_000,
           fallbacks: 'default',
-          output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-          system: INSTRUCTIONS,
+          output_config: { effort: 'medium', format: { type: 'json_schema', schema: BILL_SCHEMA } },
+          system: BILL_INSTRUCTIONS,
           messages: [
             { role: 'user', content: [content(document), { type: 'text', text: 'Read this bill.' }] },
           ],
@@ -127,29 +158,13 @@ export function claudeReader(apiKey: string, fetcher: typeof fetch = fetch): Bil
         throw new ReadError(response.status === 401 ? 'wrong_key' : `provider_${response.status}`)
       }
       if (data.stop_reason !== 'end_turn') throw new ReadError(data.stop_reason ?? 'no_answer')
-      let answer: Answer
+      let answer: unknown
       try {
-        answer = JSON.parse(data.content?.find((b) => b.type === 'text')?.text ?? '') as Answer
+        answer = JSON.parse(data.content?.find((b) => b.type === 'text')?.text ?? '')
       } catch {
         throw new ReadError('no_answer')
       }
-      if (!answer.is_bill) throw new ReadError('not_a_bill')
-      return {
-        supplierName: answer.supplier_name,
-        supplierTrn: answer.supplier_trn,
-        number: answer.invoice_number,
-        date: answer.invoice_date,
-        netAed: answer.net_total,
-        vatAed: answer.vat_total,
-        totalAed: answer.grand_total,
-        lines: answer.lines.map((l) => ({
-          text: l.description,
-          quantity: l.quantity,
-          unit: l.unit,
-          netAed: l.net_amount,
-          vatAed: l.vat_amount,
-        })),
-      }
+      return billFromAnswer(answer)
     },
   }
 }
@@ -218,4 +233,26 @@ export const practiceReader: BillReader = {
  */
 export const fileReader: BillReader = {
   read: async ({ data, mime }) => parseBillRows(mime === 'application/pdf' ? pdfRows(data) : []),
+}
+
+/** What the practice model says it read: the same example bill, in the shape a model answers in. */
+export const practiceBillAnswer = () => {
+  const bill = parsePractice(SAMPLE)
+  return {
+    is_bill: true,
+    supplier_name: bill.supplierName,
+    supplier_trn: bill.supplierTrn,
+    invoice_number: bill.number,
+    invoice_date: bill.date,
+    net_total: bill.netAed,
+    vat_total: bill.vatAed,
+    grand_total: bill.totalAed,
+    lines: bill.lines.map((l) => ({
+      description: l.text,
+      quantity: l.quantity,
+      unit: l.unit,
+      net_amount: l.netAed,
+      vat_amount: l.vatAed,
+    })),
+  }
 }

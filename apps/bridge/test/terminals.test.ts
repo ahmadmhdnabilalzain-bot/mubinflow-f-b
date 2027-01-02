@@ -53,6 +53,12 @@ describe.each(makers.filter((m) => !m.practice).map((m) => [m.id, m] as const))(
     expect(maker.can.refund).toBe(Boolean(fresh().terminal.refund))
   })
 
+  // Tap's answer for a machine has no confirmed field for the card.
+  it.runIf(id !== 'tap')('names the card that paid', async () => {
+    const said = await fresh().terminal.sale(REFERENCE, 11_900)
+    expect(said.card).toEqual({ brand: 'visa', country: id === 'adyen' ? '784' : 'AE' })
+  })
+
   it('charges once and says approved, with what is needed to find the payment again', async () => {
     const { stand, terminal } = fresh()
     const said = await terminal.sale(REFERENCE, 11_900)
@@ -113,5 +119,20 @@ describe.each(makers.filter((m) => !m.practice).map((m) => [m.id, m] as const))(
     await expect(terminal.refund('refund-1', sale.slip ?? '', 500)).resolves.toMatchObject({
       result: 'approved',
     })
+  })
+})
+
+describe('tap, asked a second time after a lost answer', () => {
+  it('does not call it refused when the second try is turned away: the first may have arrived', async () => {
+    const maker = makers.find((m) => m.id === 'tap') as TerminalMaker
+    let calls = 0
+    const send = (async () => {
+      calls += 1
+      if (calls === 1) throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } })
+      return new Response('{}', { status: 400 })
+    }) as unknown as typeof fetch
+    const stand = standIns.get('tap')?.() as StandIn
+    const terminal = setUp(maker, { ...stand, fetch: send }).terminal
+    await expect(terminal.sale(REFERENCE, 11_900)).resolves.toMatchObject({ result: 'unsure' })
   })
 })

@@ -1,4 +1,6 @@
 // Keeps promotion discounts in step with what is on each order.
+import { describeApprovals } from '../identity/index.ts'
+import { approvalSubject } from './application/approval-subjects.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
@@ -21,7 +23,16 @@ import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
-/** The only file other modules may import from ordering. */
+export {
+  type AheadOrderInput,
+  aheadMenu,
+  aheadOrder,
+  moveAheadOrder,
+  payAheadOrder,
+  placeAheadOrder,
+  tellAheadAllergies,
+  withdrawAheadOrder,
+} from './application/ahead.ts'
 export {
   type AppOrderInput,
   type AppOrderPlaced,
@@ -37,6 +48,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  guardSplit,
   type PaymentOptions,
   type PaymentResult,
 } from './application/checks.ts'
@@ -56,6 +68,7 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { linkToken, withLink } from './application/guest/links.ts'
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
@@ -69,13 +82,21 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { removeLine, setPrice } from './application/lines.ts'
-
+export {
+  addSettleGuard,
+  assertMaySettle,
+  type Gift,
+  type GiftWatcher,
+  onGiveAway,
+} from './application/money-rules.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
+/** The only file other modules may import from ordering. */
+export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
 export { branchOfHost, ownAddressPage } from './application/web-address.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
@@ -84,6 +105,8 @@ export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
 export { leaveOffGuestMenus } from './infrastructure/guest-exclusions.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
+
+describeApprovals(approvalSubject)
 
 export const orderingModule: AppModule = {
   name: 'ordering',

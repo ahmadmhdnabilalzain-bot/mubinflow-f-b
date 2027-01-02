@@ -1,154 +1,126 @@
-import { bakeryApi, catalogApi, SCALES, type SellableItem } from '@mubinflow/contracts'
+import { type PortionCheckChoices, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { useSession } from '@/entities/session'
-import { TillHeader } from '@/features/payments/till-header.tsx'
-import { CountField } from '@/features/segments/common.tsx'
-import { useQuantity } from '@/features/segments/quantity.ts'
+import { ScaleButton } from '@/features/devices/scale-button.tsx'
+import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { cx } from '@/shared/lib/cx'
-import { Button, EmptyState, QueryView, SelectField, useErrorText, useToast } from '@/shared/ui'
+import { Button, EmptyState, QueryView, SelectField, TextField, useErrorText } from '@/shared/ui'
 
-interface Line {
-  key: string
-  item: SellableItem
-  grams: number
-}
-
+/** A plate on the scale at the pass: which dish, what is weighed, who cooked, and the figure. */
 export default function WeighPage() {
-  const t = useT('segments')
-  const name = useLocalName()
-  const format = useFormat()
-  const quantity = useQuantity()
-  const toast = useToast()
-  const errorText = useErrorText('segments')
-  const navigate = useNavigate()
-  const may = useSession().can('segments.setup')
-  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
-  const scale = useApi(bakeryApi.scale, { every: 1_500 })
-  const saveScale = useAction(bakeryApi.saveScale, { refreshes: [bakeryApi.scale] })
-  const sell = useAction(bakeryApi.weighAndSell)
-  const [picked, setPicked] = useState<SellableItem | null>(null)
-  const [typed, setTyped] = useState<number | null>(null)
-  const [basket, setBasket] = useState<Line[]>([])
-  const grams = typed ?? scale.data?.grams ?? null
-  const price = (item: SellableItem, g: number) => Math.round(((item.priceFils ?? 0) * g) / 1_000)
-  const add = () => {
-    if (!picked || !grams) return
-    setBasket((all) => [...all, { key: newId(), item: picked, grams }])
-    setPicked(null)
-    setTyped(null)
-  }
-  const pay = () =>
-    sell.mutate(
-      { body: { lines: basket.map((l) => ({ menuItemId: l.item.id, qty: l.grams * 1_000 })) } },
-      { onSuccess: (r) => navigate(`/pos/pay/${r.checkId}`), onError: (e) => toast('error', errorText(e)) },
-    )
+  const t = useT('stock')
+  const choices = useApi(stockApi.portionChoices)
   return (
     <div className="flex h-full flex-col">
-      <TillHeader title={t('weigh.title')} />
-      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[1fr_24rem]">
-        <QueryView query={menu}>
-          {(data) => {
-            const items = data.items.filter((i) => i.soldBy === 'weight')
-            return items.length === 0 ? (
-              <EmptyState title={t('weigh.none')} body={t('weigh.none_body')} />
-            ) : (
-              <ul className="grid content-start gap-2 [grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))]">
-                {items.map((i) => (
-                  <li key={i.id}>
-                    <button
-                      type="button"
-                      aria-pressed={picked?.id === i.id}
-                      disabled={i.soldOut}
-                      onClick={() => setPicked(i)}
-                      className={cx(
-                        'grid min-h-24 w-full content-center gap-1 rounded-card border-2 p-3 text-start disabled:opacity-40',
-                        picked?.id === i.id ? 'border-brand bg-brand-soft' : 'border-line bg-surface',
-                      )}
-                    >
-                      <span className="text-lg font-semibold">{name(i)}</span>
-                      <span className="text-ink-soft">
-                        {t('weigh.per_kilo', { amount: format.money(i.priceFils ?? 0) })}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )
-          }}
-        </QueryView>
-        <section className="grid content-start gap-3">
-          {picked && (
-            <div className="grid gap-3 rounded-card border border-line bg-surface p-4">
-              <p className="text-lg font-semibold">{name(picked)}</p>
-              <CountField
-                size="lg"
-                label={t('weigh.grams')}
-                hint={
-                  scale.data?.grams != null && typed === null
-                    ? t('weigh.from_scale', { count: scale.data.grams })
-                    : undefined
-                }
-                value={typed}
-                onChange={setTyped}
-              />
-              <p className="text-3xl font-bold num" role="status">
-                {grams ? format.money(price(picked, grams)) : ''}
-              </p>
-              <Button size="lg" disabled={!grams} onClick={add}>
-                {t('weigh.add')}
-              </Button>
-            </div>
-          )}
-          {basket.length > 0 && (
-            <div className="grid gap-2 rounded-card border border-line bg-surface p-4">
-              <ul>
-                {basket.map((l, i) => (
-                  <li key={l.key} className="flex items-center justify-between gap-2">
-                    <span>
-                      {quantity({ qty: l.grams * 1_000, byWeight: true })} · {name(l.item)}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="num">{format.money(price(l.item, l.grams))}</span>
-                      <Button
-                        size="lg"
-                        variant="quiet"
-                        onClick={() => setBasket((all) => all.filter((_, j) => j !== i))}
-                      >
-                        {t('catering.remove_line')}
-                      </Button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Button size="lg" busy={sell.isPending} onClick={pay}>
-                {t('weigh.take_payment')}
-              </Button>
-            </div>
-          )}
-          {may && scale.data && (
-            <SelectField
-              label={t('weigh.scale')}
-              hint={t('weigh.scale_hint')}
-              value={scale.data.kind}
-              onChange={(e) =>
-                saveScale.mutate(
-                  { body: { kind: e.target.value as 'none' } },
-                  { onError: (err) => toast('error', errorText(err)) },
-                )
-              }
-              options={SCALES.filter((k) => k !== 'test' || scale.data.testAvailable).map((k) => ({
-                value: k,
-                label: t(`weigh.scale.${k}`),
-              }))}
-            />
-          )}
-        </section>
+      <PosHeader title={t('weigh.title')} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid max-w-xl gap-4 p-4">
+          <p className="text-ink-soft">{t('weigh.intro')}</p>
+          <QueryView query={choices}>
+            {(data) =>
+              data.dishes.length === 0 ? (
+                <EmptyState title={t('weigh.empty')} body={t('weigh.empty_body')} />
+              ) : (
+                <Weigh choices={data} />
+              )
+            }
+          </QueryView>
+        </div>
       </div>
     </div>
+  )
+}
+
+function Weigh({ choices }: { choices: PortionCheckChoices }) {
+  const t = useT('stock')
+  const name = useLocalName()
+  const format = useFormat()
+  const errorText = useErrorText('stock')
+  const [dishId, setDish] = useState(choices.dishes[0]?.menuItemId ?? '')
+  const [ingredientId, setIngredient] = useState('')
+  const [cookId, setCook] = useState('')
+  const [grams, setGrams] = useState('')
+  const dish = choices.dishes.find((d) => d.menuItemId === dishId)
+  const ingredient = dish?.ingredients.find((i) => i.ingredientId === ingredientId) ?? dish?.ingredients[0]
+  const save = useAction(stockApi.recordPortionCheck, {
+    refreshes: [stockApi.portionReport],
+    onDone: () => setGrams(''),
+  })
+  const said = save.data
+  return (
+    <form
+      noValidate
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!ingredient || grams === '') return
+        save.mutate({
+          body: {
+            id: newId(),
+            menuItemId: dishId,
+            ingredientId: ingredient.ingredientId,
+            weighedQty: Math.round(Number(grams) * 1_000),
+            cookId: cookId || null,
+          },
+        })
+      }}
+    >
+      <SelectField
+        label={t('weigh.dish')}
+        value={dishId}
+        onChange={(e) => {
+          setDish(e.target.value)
+          setIngredient('')
+          save.reset()
+        }}
+        options={choices.dishes.map((d) => ({ value: d.menuItemId, label: name(d) }))}
+      />
+      <SelectField
+        label={t('weigh.ingredient')}
+        value={ingredient?.ingredientId ?? ''}
+        hint={ingredient ? t('weigh.recipe', { qty: format.qty(ingredient.qty, 'g') }) : undefined}
+        onChange={(e) => setIngredient(e.target.value)}
+        options={(dish?.ingredients ?? []).map((i) => ({ value: i.ingredientId, label: name(i) }))}
+      />
+      <SelectField
+        label={t('weigh.cook')}
+        value={cookId}
+        onChange={(e) => setCook(e.target.value)}
+        options={[
+          { value: '', label: t('weigh.nobody') },
+          ...choices.cooks.map((c) => ({ value: c.id, label: c.name })),
+        ]}
+      />
+      <div className="flex items-end gap-2">
+        <TextField
+          className="flex-1"
+          label={t('weigh.grams')}
+          inputMode="decimal"
+          dir="ltr"
+          value={grams}
+          onChange={(e) => setGrams(e.target.value.replace(/[^\d.]/g, ''))}
+        />
+        <ScaleButton onWeight={(weighed) => setGrams(String(weighed))} />
+      </div>
+      {save.error && (
+        <p role="alert" className="text-danger">
+          {errorText(save.error)}
+        </p>
+      )}
+      <Button type="submit" size="lg" busy={save.isPending} disabled={grams === ''}>
+        {t('weigh.save')}
+      </Button>
+      {said && (
+        <p role="status" className="text-lg font-medium">
+          {said.overQty === 0
+            ? t('weigh.exact')
+            : t(said.overQty > 0 ? 'weigh.over' : 'weigh.under', {
+                qty: format.qty(Math.abs(said.overQty), 'g'),
+              })}
+        </p>
+      )}
+    </form>
   )
 }

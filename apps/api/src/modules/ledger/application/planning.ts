@@ -3,14 +3,17 @@ import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { corporateTax } from '../domain/corporate-tax.ts'
 import { type ExportLine, exportCsv } from '../domain/export.ts'
-import { monthRange } from '../domain/periods.ts'
+import { financialYear, monthRange } from '../domain/periods.ts'
 import { within } from './accounts.ts'
+import { ledgerSettings } from './forecast.ts'
 import { balances, profitNowFigures } from './reports.ts'
 
 export async function corporateTaxPaper(ctx: Ctx, year: number, addBackFils: number): Promise<CorporateTax> {
   within(ctx, 'ledger.view', null)
+  // The tax year is the company's financial year that ends in the asked calendar year.
+  const month = String((await ledgerSettings(ctx)).yearEndMonth ?? 12).padStart(2, '0')
   const income = async (y: number) =>
-    (await balances(ctx, { from: `${y}-01-01`, to: `${y}-12-31` })).filter(
+    (await balances(ctx, financialYear(`${y}-${month}-01`, Number(month)))).filter(
       (b) => b.type === 'income' || b.type === 'expense',
     )
   const revenue = (list: Awaited<ReturnType<typeof income>>) =>

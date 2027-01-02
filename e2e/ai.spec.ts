@@ -1,5 +1,6 @@
-import { catalogApi } from '@mubinflow/contracts'
+import { aiApi, catalogApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
 
 const photo = {
   name: 'menu.png',
@@ -47,4 +48,42 @@ test('a photographed menu is read, checked dish by dish and added', async ({ pag
   await expect(page.getByRole('heading', { name: 'القراءة من صورة أو ملف PDF' })).toBeVisible()
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/menu-reading-ar.png', fullPage: true })
+})
+
+test('a language model drafts the menu languages, which wait to be approved', async ({ page }) => {
+  const company = await signUp(page)
+  await stockVenue(company)
+  await api(page.request, aiApi.save, {
+    body: { provider: 'anthropic', keySource: 'seller', models: {}, monthlyLimitFils: 5_000 },
+  })
+  await page.goto('/menu/translations')
+  await page.getByRole('button', { name: 'Draft what is missing' }).click()
+  await expect(page.getByText(/texts drafted\. Read and approve them/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByLabel('Translation of Latte')).toHaveValue('[ru] Latte')
+  const rows = await api(page.request, catalogApi.translations, { query: { lang: 'ru' } })
+  expect(rows.every((r) => r.status === 'draft')).toBe(true)
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/menu-translations-model.png' })
+})
+
+test('a note between staff is read in the reader’s own language, with the original beside it', async ({
+  page,
+}) => {
+  await signUp(page)
+  await api(page.request, aiApi.save, {
+    body: { provider: 'anthropic', keySource: 'seller', models: {}, monthlyLimitFils: 5_000 },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('button', { name: 'Write a note' }).click()
+  await page.getByLabel('Write a note').fill('No onions today')
+  await page.getByRole('button', { name: 'Send note' }).click()
+  await expect(page.getByTestId('staff-note')).toContainText('No onions today')
+
+  await page.getByRole('combobox').first().selectOption('hi')
+  await page.getByRole('button', { name: 'मेरी भाषा में' }).click()
+  await expect(page.getByTestId('staff-note')).toContainText('[hi] No onions today', { timeout: 20_000 })
+  await expect(page.getByTestId('staff-note')).toContainText('मशीन से अनुवाद')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/staff-note.png', fullPage: true })
 })
