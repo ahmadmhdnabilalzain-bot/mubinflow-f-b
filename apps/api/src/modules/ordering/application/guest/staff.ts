@@ -109,6 +109,7 @@ export async function callStaff(
     dedupeKey: `ordering.guest_call:${id}`,
   })
   await ctx.live('ordering', { id })
+  await ctx.live('ordering.calls', { id })
   return { ok: true }
 }
 
@@ -171,6 +172,7 @@ export async function answerCall(ctx: Ctx, id: string): Promise<{ ok: true }> {
     .executeTakeFirst()
   if (!done) throw notFound('Call')
   await ctx.live('ordering', { id })
+  await ctx.live('ordering.calls', { id })
   return { ok: true }
 }
 
@@ -186,5 +188,6 @@ export async function saveGuestSettings(ctx: Ctx, settings: GuestSettings): Prom
     details: { tableCheck: settings.tableCheck, mode: settings.defaultMode },
   })
   await ctx.live('ordering')
+  await ctx.live('ordering.calls')
   return { ok: true }
 }
