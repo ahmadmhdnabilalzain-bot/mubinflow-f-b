@@ -1313,6 +1313,8 @@ export const paymentsApi = {
       foreignCountedFils: z.int(),
       differenceFils: z.int(),
       needsReason: z.boolean(),
+      /** Who may take the drawer over: people who take money in this branch. */
+      mayTakeOver: z.array(z.object({ id: Id, name: z.string() })),
     }),
   }),
   closeShift: endpoint({

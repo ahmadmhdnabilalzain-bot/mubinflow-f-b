@@ -852,5 +852,8 @@
   "deposit.use_other_title": "استخدام عربون طرف آخر؟",
   "deposit.use_other": "استُلم هذا العربون من {name} وليس لهذه الفاتورة. استخدمه هنا فقط إذا كان صاحبه يدفع هذه الفاتورة.",
   "deposit.use_it": "استخدم عربونه",
-  "deposit.none_found": "لا يوجد عربون بهذا الاسم"
+  "deposit.none_found": "لا يوجد عربون بهذا الاسم",
+  "shift.unpaid": "حسابات لم تُدفع بعد",
+  "shift.unpaid_seen": "اطّلعت عليها",
+  "errors.cannot_take_over": "هذا الشخص لا يستلم أموالاً في هذا الفرع."
 }

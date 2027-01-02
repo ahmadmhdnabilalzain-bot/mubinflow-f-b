@@ -852,5 +852,8 @@
   "deposit.use_other_title": "Use another party’s deposit?",
   "deposit.use_other": "This deposit was taken for {name}, not for this bill. Use it here only if they are paying this bill.",
   "deposit.use_it": "Use their deposit",
-  "deposit.none_found": "No deposit under that name"
+  "deposit.none_found": "No deposit under that name",
+  "shift.unpaid": "Bills still unpaid",
+  "shift.unpaid_seen": "I have seen them",
+  "errors.cannot_take_over": "This person takes no money in this branch."
 }

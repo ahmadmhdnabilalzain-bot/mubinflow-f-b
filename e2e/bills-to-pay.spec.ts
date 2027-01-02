@@ -59,3 +59,50 @@ for (const language of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+const CLOSE = {
+  en: {
+    close: 'Close shift',
+    count: 'I have counted',
+    unpaid: 'Bills still unpaid',
+    seen: 'I have seen them',
+  },
+  ar: { close: 'إغلاق الوردية', count: 'انتهيت من العد', unpaid: 'حسابات لم تُدفع بعد', seen: 'اطّلعت عليها' },
+} satisfies Record<'en' | 'ar', Record<string, string>>
+
+for (const language of ['en', 'ar'] as const) {
+  test(`a shift is not closed over unpaid bills without a word (${language})`, async ({ page }) => {
+    const words = CLOSE[language]
+    const company = await signUp(page)
+    const { menu, tables } = await stockVenue(company)
+    const branchId = company.branchId
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const opened = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T4 ?? ''] },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: opened.id },
+      body: { lines: [{ menuItemId: menu.items.margherita ?? '', qty: 1_000 }], send: true },
+      branchId,
+    })
+    if (language === 'ar') await useArabic(page)
+    await page.goto('/pos/shift')
+    await page.getByRole('button', { name: words.close }).click()
+    await page.getByRole('button', { name: words.count }).click()
+    const warning = page.getByRole('alert').filter({ hasText: words.unpaid })
+    await expect(warning).toContainText('T4')
+    await expect(warning).toContainText('45.00')
+    const close = page.getByRole('button', { name: words.close })
+    await expect(close).toBeDisabled()
+    await expectGoodPage(page)
+    await page.getByLabel(words.seen).check()
+    // The drawer was counted as empty, so a reason is asked for first.
+    await page.getByRole('textbox').first().fill('Counting test')
+    await close.click()
+    await expect.poll(async () => (await api(page.request, paymentsApi.till, { branchId })).shift).toBeNull()
+  })
+}
