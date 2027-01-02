@@ -86,15 +86,19 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
       detail: p.detail,
     })),
     pending,
-    deposits,
-    credit,
-    loyalty: loyalty && {
-      points: loyalty.points,
-      rewards: loyalty.rewards
-        .filter((r) => r.available)
-        .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
-      applied: await appliedReward(ctx, checkId),
-    },
+    // Nothing of a guest's is offered on a practice bill: it is all real.
+    deposits: check.practice ? [] : deposits,
+    credit: check.practice ? [] : credit,
+    loyalty:
+      check.practice || !loyalty
+        ? null
+        : {
+            points: loyalty.points,
+            rewards: loyalty.rewards
+              .filter((r) => r.available)
+              .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
+            applied: await appliedReward(ctx, checkId),
+          },
     invoiceId: check.invoiceId,
     invoiceNumber: check.invoiceNumber,
   }

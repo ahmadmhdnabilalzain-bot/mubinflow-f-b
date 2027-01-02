@@ -85,7 +85,7 @@ describe('the guide', () => {
 describe('imports', () => {
   it('names each problem by row, changes nothing when only checking, and takes the good rows', async () => {
     const company = await t.company()
-    const rows = [
+    const rows: Rows = [
       FLOUR,
       { name: '', unit: 'kg' },
       { name: 'Oil', unit: 'barrel' },

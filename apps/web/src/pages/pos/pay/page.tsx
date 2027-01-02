@@ -51,7 +51,8 @@ export default function PayPage() {
                 view={data}
                 coinFils={till.data?.settings.coinFils ?? 25}
                 connected={till.data?.settings.terminal === 'connected'}
-                hasShift={till.data?.shift !== null}
+                // Practice money goes into no drawer, so no shift is needed for it.
+                hasShift={data.practice || till.data?.shift !== null}
                 done={done}
                 onDone={setDone}
               />

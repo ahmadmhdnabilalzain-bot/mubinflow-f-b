@@ -10,6 +10,7 @@ import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
@@ -67,6 +68,8 @@ export async function seedDemo(
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await venue.settle()
+    await finishSetup(venue)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {
