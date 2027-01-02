@@ -1972,6 +1972,61 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAllocation {
+  id: string
+  companyId: string
+  accountId: string
+  chargeId: string
+  sourceId: string
+  kind: 'receipt' | 'refund' | 'returned'
+  date: string
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerAsset {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  boughtOn: string
+  costFils: number
+  vatFils: number
+  residualFils: Generated<number>
+  months: number
+  paidFrom: 'bank' | 'petty_cash' | 'cash_safe' | 'owner_capital' | 'owned_before' | 'supplier_bill'
+  supplierName: string | null
+  bookedFrom: string
+  status: Generated<'in_use' | 'sold' | 'scrapped' | 'returned'>
+  disposedOn: string | null
+  proceedsFils: number | null
+  proceedsVatFils: number | null
+  saleNumber: string | null
+  buyerName: string | null
+  buyerTrn: string | null
+  buyerAddress: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerAssetCredit {
+  id: string
+  companyId: string
+  branchId: string | null
+  assetId: string
+  creditId: string
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerBankLine {
   id: string
   companyId: string
@@ -2002,6 +2057,8 @@ export interface LedgerBill {
   rowVersion: Generated<number>
   rowNode: string | null
   supplierNameAr: string | null
+  rcVatFils: Generated<number>
+  rcRecoverableFils: Generated<number>
 }
 
 export interface LedgerBudget {
@@ -2012,6 +2069,25 @@ export interface LedgerBudget {
   grp: 'sales' | 'food' | 'staff' | 'other'
   amountFils: number
   createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerCharge {
+  id: string
+  companyId: string
+  branchId: string | null
+  accountId: string
+  sourceType: 'sale' | 'refund' | 'opening' | 'till'
+  sourceId: string
+  paymentId: string | null
+  number: string
+  invoiceNumber: string | null
+  date: string
+  dueDate: string
+  amountFils: number
+  createdAt: string
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -2038,6 +2114,8 @@ export interface LedgerCheque {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  claimedVatFils: number | null
+  houseAccountId: string | null
 }
 
 export interface LedgerEntry {
@@ -2060,6 +2138,7 @@ export interface LedgerEntry {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  originalDate: string | null
 }
 
 export interface LedgerExpense {
@@ -2082,6 +2161,43 @@ export interface LedgerExpense {
   rowNode: string | null
 }
 
+export interface LedgerHouseAccount {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  trn: string | null
+  address: string | null
+  contactName: string | null
+  phone: string | null
+  email: string | null
+  limitFils: number | null
+  termsDays: Generated<number>
+  blocked: Generated<boolean>
+  owedFils: Generated<number>
+  counted: DefaultedJson
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerInstalment {
+  id: string
+  companyId: string
+  loanId: string
+  number: number
+  dueDate: string
+  principalFils: number
+  interestFils: number
+  paidOn: string | null
+  entryId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerLine {
   id: string
   companyId: string
@@ -2094,6 +2210,23 @@ export interface LedgerLine {
   partyId: string | null
   debitFils: Generated<number>
   creditFils: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerLoan {
+  id: string
+  companyId: string
+  lender: string
+  takenOn: string
+  principalFils: number
+  rateBp: number
+  months: number
+  firstDue: string
+  method: 'equal_payments' | 'equal_principal'
+  note: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2142,6 +2275,20 @@ export interface LedgerPeriodLock {
   rowNode: string | null
 }
 
+export interface LedgerReceipt {
+  id: string
+  companyId: string
+  accountId: string
+  date: string
+  method: 'bank' | 'cash' | 'cheque'
+  reference: string | null
+  amountFils: number
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerRecurring {
   id: string
   companyId: string
@@ -2155,6 +2302,19 @@ export interface LedgerRecurring {
   payMonthly: boolean
   asset: Generated<boolean>
   stoppedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerReminder {
+  id: string
+  companyId: string
+  accountId: string
+  sentAt: string
+  sentBy: string
+  overdueFils: number
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4070,6 +4230,7 @@ export interface PurchasingBill {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reverseCharge: 'goods_import' | 'services' | null
 }
 
 export interface PurchasingBillDraft {
@@ -5382,6 +5543,23 @@ export interface TaxNumberSeries {
   rowNode: string | null
 }
 
+export interface TaxOtherSale {
+  id: string
+  companyId: string
+  sourceId: string
+  number: string
+  date: string
+  party: string
+  partyTrn: string | null
+  emirate: string
+  netFils: number
+  vatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxPrintLog {
   id: string
   companyId: string
@@ -5399,7 +5577,7 @@ export interface TaxPurchase {
   id: string
   companyId: string
   branchId: string | null
-  sourceType: 'bill' | 'supplier_credit' | 'expense'
+  sourceType: 'bill' | 'supplier_credit' | 'expense' | 'settlement'
   sourceId: string
   number: string
   date: string
@@ -5411,6 +5589,11 @@ export interface TaxPurchase {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  supplierTrn: string | null
+  lines: NullableJson
+  reverseCharge: 'goods_import' | 'services' | null
+  rcVatFils: Generated<number>
+  rcRecoverableFils: Generated<number>
 }
 
 export interface TaxVatReturn {
@@ -5569,17 +5752,26 @@ export interface DB {
   'insights.tender': InsightsTender
   'insights.void': InsightsVoid
   'ledger.account': LedgerAccount
+  'ledger.allocation': LedgerAllocation
+  'ledger.asset': LedgerAsset
+  'ledger.assetCredit': LedgerAssetCredit
   'ledger.bankLine': LedgerBankLine
   'ledger.bill': LedgerBill
   'ledger.budget': LedgerBudget
+  'ledger.charge': LedgerCharge
   'ledger.cheque': LedgerCheque
   'ledger.entry': LedgerEntry
   'ledger.expense': LedgerExpense
+  'ledger.houseAccount': LedgerHouseAccount
+  'ledger.instalment': LedgerInstalment
   'ledger.line': LedgerLine
+  'ledger.loan': LedgerLoan
   'ledger.monthTotal': LedgerMonthTotal
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
+  'ledger.receipt': LedgerReceipt
   'ledger.recurring': LedgerRecurring
+  'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
@@ -5773,6 +5965,7 @@ export interface DB {
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries
+  'tax.otherSale': TaxOtherSale
   'tax.printLog': TaxPrintLog
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn

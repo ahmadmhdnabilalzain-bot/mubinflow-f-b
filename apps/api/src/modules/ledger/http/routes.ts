@@ -1,11 +1,23 @@
 import { ledgerApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
+import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
 import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
 import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
-import { closePeriod, getLock, journal, postManual, reverse } from '../application/journal.ts'
+import {
+  accountStatement,
+  addOpeningCharge,
+  houseAccountChoices,
+  listHouseAccounts,
+  receiveFromAccount,
+  recordReminder,
+  saveHouseAccount,
+} from '../application/house-accounts.ts'
+import { closePeriod, getLock, journal, lateEntries, postManual, reverse } from '../application/journal.ts'
+import { addLoan, listLoans, payInstalment, settleLoan } from '../application/loans.ts'
 import { moneyBalances, transfer } from '../application/money.ts'
+import { monthEnd } from '../application/month-end.ts'
 import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
 import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
@@ -105,4 +117,53 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.exportJournal, (ctx, { query }) => exportJournal(ctx, query))
+
+  implement(ledgerApi.listAssets, (ctx) => listAssets(ctx))
+  implement(ledgerApi.addAsset, async (ctx, { body }) => {
+    await addAsset(ctx, body)
+    return ok
+  })
+  implement(ledgerApi.disposeAsset, async (ctx, { params, body }) => {
+    await disposeAsset(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.assetSale, (ctx, { params }) => assetSale(ctx, params.id))
+  implement(ledgerApi.listLoans, (ctx) => listLoans(ctx))
+  implement(ledgerApi.addLoan, async (ctx, { body }) => {
+    await addLoan(ctx, body)
+    return ok
+  })
+  implement(ledgerApi.payInstalment, async (ctx, { params, body }) => {
+    await payInstalment(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.settleLoan, async (ctx, { params, body }) => {
+    await settleLoan(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.lateEntries, (ctx) => {
+    within(ctx, 'ledger.view', null)
+    return lateEntries(ctx)
+  })
+
+  implement(ledgerApi.houseAccounts, (ctx) => listHouseAccounts(ctx))
+  implement(ledgerApi.houseAccountChoices, (ctx) => houseAccountChoices(ctx))
+  implement(ledgerApi.saveHouseAccount, async (ctx, { params, body }) => {
+    await saveHouseAccount(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.accountStatement, (ctx, { params, query }) => accountStatement(ctx, params.id, query))
+  implement(ledgerApi.receiveFromAccount, async (ctx, { params, body }) => {
+    await receiveFromAccount(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.addOpeningCharge, async (ctx, { params, body }) => {
+    await addOpeningCharge(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.recordReminder, async (ctx, { params }) => {
+    await recordReminder(ctx, params.id)
+    return ok
+  })
+  implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
 }
