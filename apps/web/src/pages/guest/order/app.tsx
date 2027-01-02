@@ -13,6 +13,7 @@ import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
+import { Usual } from './usual.tsx'
 
 type Route =
   | { place: 'table'; code: string }
@@ -288,6 +289,19 @@ function Visit({
       )}
       {!kiosk && state.canRate && <Rate onSend={(answer) => api.rate(answer).then(refresh)} />}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
+
+      {canOrder && tab === 'menu' && state.known && (
+        <Usual
+          menu={menu}
+          known={state.known}
+          onPick={setPicked}
+          onRepeat={(lines) => {
+            setCart([...here, ...lines.map((input) => ({ key: newId(), input }))])
+            setSent(null)
+            setSheet('cart')
+          }}
+        />
+      )}
 
       {!kiosk && (
         <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">

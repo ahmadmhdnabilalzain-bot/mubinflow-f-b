@@ -665,6 +665,37 @@ describe('a known guest', () => {
   })
 })
 
+describe('a known guest and their usual', () => {
+  const recognise = async (who: Awaited<ReturnType<typeof phone>>) => {
+    const sent = await who.call(api.phoneCode, { body: { phone: '0505123456', language: 'en' } })
+    await who.call(api.phoneVerify, { body: { code: sent.testCode ?? '', name: 'Layla', language: 'en' } })
+  }
+
+  it('is what their own phone ordered, not what the whole table had', async () => {
+    const first = await phone()
+    await recognise(first)
+    expect((await state(first)).known).toMatchObject({ usual: null, liked: [] })
+    await send(first, [latte({ qty: 2_000 })])
+    const friend = await phone()
+    await send(friend, [pizza()])
+    await payAll('T1')
+
+    t.clock.advance({ days: 1 })
+    const again = await phone('T2')
+    await recognise(again)
+    const known = (await state(again)).known
+    expect(known?.usual).toMatchObject({
+      kind: 'last',
+      lines: [
+        { menuItemId: menu.items.latte, qty: 2_000, options: [{ optionId: menu.options['Full fat'] }] },
+      ],
+    })
+    // Sent again just as it was, and the allergy check is the server's.
+    await send(again, known?.usual?.lines ?? [])
+    expect((await orderOf('T2')).lines.map((l) => l.name)).toEqual(['Latte'])
+  })
+})
+
 describe('the limits hold', () => {
   it('counts by the token that signs in, whatever cookie comes with it', async () => {
     const guest = await phone()

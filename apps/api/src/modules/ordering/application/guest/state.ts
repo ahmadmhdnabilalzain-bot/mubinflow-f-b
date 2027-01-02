@@ -7,6 +7,7 @@ import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
+import { guestTaste } from './past.ts'
 import { notRatedYet } from './rating.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
@@ -152,6 +153,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
           name: known.name,
           allergies: known.allergies.map((a) => a.allergen as Allergen),
           avoids: known.avoids,
+          ...(await guestTaste(ctx, known.id)),
         }
       : null,
     canKnow: (await guestCodeSender(ctx)) !== null,

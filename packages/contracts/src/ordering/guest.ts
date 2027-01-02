@@ -223,6 +223,22 @@ export const GuestCharges = z.object({
 })
 export type GuestCharges = z.infer<typeof GuestCharges>
 
+const GuestPick = z.object({ optionId: Id, qty: z.int() })
+
+/** What a known guest usually has, ready to be put in the basket again. Allergies are checked when it is sent. */
+export const GuestUsual = z.object({
+  kind: z.enum(['usual', 'last']),
+  lines: z.array(
+    z.object({
+      menuItemId: Id,
+      qty: z.int(),
+      options: z.array(GuestPick),
+      choices: z.array(z.object({ stepId: Id, menuItemId: Id, options: z.array(GuestPick) })),
+    }),
+  ),
+})
+export type GuestUsual = z.infer<typeof GuestUsual>
+
 export const GuestState = z.object({
   /** over: the bill was paid or the time ran out. The code has to be scanned again to order. */
   visit: z.enum(['open', 'over']),
@@ -233,7 +249,16 @@ export const GuestState = z.object({
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
   /** Set once the phone number was confirmed by code. */
-  known: z.object({ name: z.string(), allergies: z.array(Allergen), avoids: z.array(z.string()) }).nullable(),
+  known: z
+    .object({
+      name: z.string(),
+      allergies: z.array(Allergen),
+      avoids: z.array(z.string()),
+      usual: GuestUsual.nullable(),
+      /** Other dishes they have had more than once. */
+      liked: z.array(Id),
+    })
+    .nullable(),
   canKnow: z.boolean(),
   charges: GuestCharges,
   order: GuestOrder.nullable(),
