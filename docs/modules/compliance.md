@@ -10,6 +10,7 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 | A branch's own list, made from its record and a few questions | `application/setup.ts`, `items.ts`, page Licences and permits |
 | Checks, equipment, schedules, limits, chemicals | `application/checks.ts`, pages Food safety and `/safety` on a tablet |
 | Batches, tracing, recalls | `application/trace.ts`, page Traceability |
+| HACCP plan, visits, illness, cameras, rating | `application/haccp.ts`, `records-book.ts` |
 | Incidents, inspection visits, inspection mode | `incidents.ts`, `visits.ts`, `inspection.ts` |
 | May the branch serve now, ID checks | `application/serving.ts` |
 
@@ -49,7 +50,19 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - Ramadan is applied only once the branch has typed the dates and hours of that year's circular (page Alcohol and shisha).
 - The alcohol sales report is filled from the tax events, so it starts with the first sale after this version. "In stock" is now, not the end of the period. A set menu counts only when the item itself is marked as containing alcohol.
 
+## Food safety system
+
+- HACCP plan (`application/haccp.ts`, tab on Safety records): steps with hazards the owner judges. It is signed off only when every hazard has likelihood, severity and control, and every critical point a limit, monitoring and action. Each signature keeps the plan as it was.
+- Contractor visits, illness reports (sealed, `compliance.manage` only, never deleted), camera flags (Dubai, warns at 3 a day unless changed) and the Zadna rating with its sign (`application/records-book.ts`).
+- A blocked lot reminds daily until "Authority informed" is recorded.
+- A branch can save the tablet's position with each check. It is off until switched on.
+- Food sent out for delivery has its own check, and another company's riders are held to the same 30 minutes.
+- Menu rules and the pork station are in catalog and ordering: calorie evidence, children's healthy share, recipe approval (cleared by a recipe change), Nutri-Mark.
+
 ## Open
+
+- Zadna level names, FoodWatch's record layout, the MoHAP sodium, sugar and fat figures and the camera programme's own flags: not available.
+- The inspection page does not yet gather the HACCP plan, visits or camera flags. They print from their tabs.
 
 - Temperature sensors. Readings are typed.
 - Rota warnings for a certified person in charge (Dubai), the food safety in-charge (RAK) and two managers with GHP (Sharjah) are not built: they belong to the rota.
