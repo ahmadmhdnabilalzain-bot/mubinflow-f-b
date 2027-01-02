@@ -40,7 +40,8 @@ async function signOrder(ctx: Ctx, orderId: string, by: string, note: string | u
   await ctx.tx
     .updateTable('ordering.guestOrder')
     .set({
-      note: note ? [order.note, `${by}: ${note}`].filter(Boolean).join('\n') : order.note,
+      // The newest are kept if a long evening fills the field the waiter can edit.
+      note: note ? [order.note, `${by}: ${note}`].filter(Boolean).join('\n').slice(-4000) : order.note,
       signedBy: by === 'Guest' ? order.signedBy : [...new Set([...order.signedBy, by])],
     })
     .where('id', '=', orderId)
