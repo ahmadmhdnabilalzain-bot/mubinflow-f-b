@@ -755,5 +755,6 @@
   "tip_prompt.ask": "اسأل الضيف",
   "tip_prompt.title": "اعرض هذا على الضيف",
   "tip_prompt.question": "شكراً لزيارتكم. هل تودّون ترك إكرامية لفريقنا؟",
-  "tip_prompt.no": "لا، شكراً"
+  "tip_prompt.no": "لا، شكراً",
+  "report.on_account": "على الحساب، لم يُدفع بعد"
 }
