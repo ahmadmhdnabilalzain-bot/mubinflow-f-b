@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { built, contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
+import { hasUsualSpice, rememberSpice, withSpice } from './spice.ts'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
 
@@ -139,7 +140,7 @@ export function ItemSheet({
 }) {
   const x = useText()
   const items = new Map(menu.items.map((i) => [i.id, i]))
-  const [picked, setPicked] = useState<Picked>(() => defaults(item))
+  const [picked, setPicked] = useState<Picked>(() => withSpice(item, defaults(item)))
   const least = item.soldBy === 'portion' ? (item.minQty ?? 1) : 1
   const [qty, setQty] = useState(least)
   const [note, setNote] = useState('')
@@ -150,7 +151,7 @@ export function ItemSheet({
     Object.fromEntries(
       item.comboSteps.flatMap((s) => {
         const only = s.choices.length === 1 ? items.get(s.choices[0]?.itemId ?? '') : undefined
-        return only ? [[s.id, [{ itemId: only.id, picked: defaults(only) }]]] : []
+        return only ? [[s.id, [{ itemId: only.id, picked: withSpice(only, defaults(only)) }]]] : []
       }),
     ),
   )
@@ -165,7 +166,7 @@ export function ItemSheet({
   const pick = (step: { id: string; max: number }, dish: GuestItem) => {
     const now = steps[step.id] ?? []
     const without = now.filter((c) => c.itemId !== dish.id)
-    const added = { itemId: dish.id, picked: defaults(dish) }
+    const added = { itemId: dish.id, picked: withSpice(dish, defaults(dish)) }
     const next =
       step.max === 1
         ? [added]
@@ -224,7 +225,15 @@ export function ItemSheet({
             <Button
               wide
               disabled={!ready}
-              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+              onClick={() => {
+                rememberSpice(item, picked)
+                for (const c of choices) {
+                  const dish = items.get(c.menuItemId)
+                  const chosen = steps[c.stepId]?.find((s) => s.itemId === c.menuItemId)
+                  if (dish && chosen) rememberSpice(dish, chosen.picked)
+                }
+                onAdd(agreed ? { ...input, confirmAllergy: true } : input)
+              }}
             >
               {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
             </Button>
@@ -277,6 +286,7 @@ export function ItemSheet({
         {orderable && (
           <>
             <Choices item={item} picked={picked} onChange={setPicked} />
+            {hasUsualSpice(item) && <p className="text-sm text-ink-soft">{x.t('spice.usual')}</p>}
             {item.comboSteps.map((step) => {
               const chosen = steps[step.id] ?? []
               return (

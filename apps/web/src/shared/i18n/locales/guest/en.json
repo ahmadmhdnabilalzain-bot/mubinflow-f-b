@@ -108,6 +108,7 @@
   "bill.paid": "Paid",
   "bill.open": "Left to pay",
   "bill.receipt": "Receipt {number}",
+  "spice.usual": "Your usual heat is picked. Change it if you like.",
   "call.waiter": "Call a waiter",
   "call.manager": "Not happy? Tell the manager quietly",
   "called.manager": "The manager has been told and will come to you.",

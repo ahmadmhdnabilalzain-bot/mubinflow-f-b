@@ -206,6 +206,7 @@ export interface CatalogOptionGroup {
   rowNode: string | null
   status: Generated<'active' | 'archived'>
   allergensChecked: Generated<boolean>
+  spice: Generated<boolean>
 }
 
 export interface CatalogOrderCode {

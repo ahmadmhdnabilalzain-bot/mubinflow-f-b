@@ -79,6 +79,8 @@ const group = <T extends z.ZodType>(option: T) =>
     max: z.int(),
     /** Somebody has checked the allergens of these choices. */
     allergensChecked: z.boolean().default(false),
+    /** Asks how hot, lowest first. A guest's phone remembers the answer. */
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 

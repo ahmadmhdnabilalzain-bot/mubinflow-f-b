@@ -176,6 +176,7 @@ async function loadItems(
       'g.minChoices',
       'g.maxChoices',
       'g.allergensChecked',
+      'g.spice',
     ])
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
@@ -198,7 +199,7 @@ async function loadItems(
       ? []
       : await tx
           .selectFrom('catalog.optionGroup')
-          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked'])
+          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked', 'spice'])
           .where('id', 'in', followIds)
           .where('status', '=', 'active')
           .execute()
@@ -255,6 +256,7 @@ async function loadItems(
     min: g.minChoices,
     max: g.maxChoices,
     allergensChecked: g.allergensChecked,
+    spice: g.spice,
   })
   const followUpOf = new Map(
     followGroups.map((g) => [

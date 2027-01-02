@@ -151,3 +151,83 @@ test('a guest tells what they need once, and it is on the booking and filled in 
   await expectGoodPage(guest.page)
   expect(guest.errors).toEqual([])
 })
+
+test('a guest’s spice level is remembered for the next dish and reaches the kitchen', async ({
+  page,
+  browser,
+}) => {
+  const { company, menu, tables, address } = await venue(page)
+  const id = crypto.randomUUID()
+  const option = (name: string, nameAr: string, isDefault = false) => ({
+    id: crypto.randomUUID(),
+    name,
+    nameAr,
+    priceFils: 0,
+    isDefault,
+    maxQty: 1,
+    addsAllergens: [],
+    removesAllergens: [],
+    removesTag: null,
+    calories: null,
+  })
+  await api(page.request, catalogApi.saveGroup, {
+    branchId: company.branchId,
+    params: { id },
+    body: {
+      kind: 'choice',
+      name: 'How spicy?',
+      nameAr: 'ما درجة الحدّة؟',
+      min: 1,
+      max: 1,
+      options: [option('Mild', 'خفيف', true), option('Medium', 'متوسط'), option('Hot', 'حار')],
+    },
+  })
+  for (const itemId of [menu.items.margherita, menu.items.latte]) {
+    const detail = await api(page.request, catalogApi.getItem, {
+      branchId: company.branchId,
+      params: { id: itemId },
+    })
+    await api(page.request, catalogApi.updateItem, {
+      branchId: company.branchId,
+      params: { id: itemId },
+      body: { ...detail, groupIds: [...detail.groupIds, id] } as never,
+    })
+  }
+  // The owner says which question asks how hot.
+  await page.goto('/menu/options')
+  await page.getByRole('button', { name: /^How spicy/ }).click()
+  await page.getByLabel('This asks how spicy').check()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save group' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const guest = await phone(browser)
+  const chip = (on: Page, name: string) => dialog(on).getByRole('button', { name, exact: true })
+  await guest.page.goto(address(tables.T1))
+  await dish(guest.page, 'Margherita').click()
+  await expect(chip(guest.page, 'Mild')).toHaveAttribute('aria-pressed', 'true')
+  await chip(guest.page, 'Hot').click()
+  await dialog(guest.page).getByRole('button', { name: /^Add/ }).click()
+  await dish(guest.page, 'Latte').click()
+  await expect(chip(guest.page, 'Hot')).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    dialog(guest.page).getByText('Your usual heat is picked. Change it if you like.'),
+  ).toBeVisible()
+  await expectGoodPage(guest.page)
+  await dialog(guest.page).getByRole('button', { name: 'Close' }).click()
+  await guest.page.getByRole('button', { name: /^See your order/ }).click()
+  await dialog(guest.page)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.page.getByText(/Order \d+ is with the kitchen/)).toBeVisible()
+  await page.goto('/pos/kitchen')
+  await expect(page.getByText(/Hot/).first()).toBeVisible()
+
+  const arabic = await phone(browser, true)
+  await arabic.page.addInitScript(() => localStorage.setItem('mf.guest.spice', '1'))
+  await arabic.page.goto(address(tables.T2))
+  await dish(arabic.page, 'مارغريتا').click()
+  await expect(chip(arabic.page, 'متوسط')).toHaveAttribute('aria-pressed', 'true')
+  await expectGoodPage(arabic.page)
+  expect([...guest.errors, ...arabic.errors]).toEqual([])
+})

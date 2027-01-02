@@ -193,6 +193,7 @@ const guestGroup = <T extends z.ZodType>(option: T) =>
     nameAr: z.string().nullable(),
     min: z.int(),
     max: z.int(),
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 

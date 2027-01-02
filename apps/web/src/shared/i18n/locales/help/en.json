@@ -17,7 +17,7 @@
   "menu/items.first": "Add a dish, pick from the dish library or import your list from Excel.",
   "menu/library.body": "Well-known dishes and drinks come ready with English and Arabic names, allergens, calories, a picture and a starter recipe. You choose what you sell and set your own prices. Check allergens against your own recipe.",
   "menu/library.first": "Tick the dishes you sell, then set their prices.",
-  "menu/options.body": "These are the questions asked when a dish is ordered, such as size, milk or extra cheese. A group is made once and used on as many dishes as you like. An option can add to the price, and its calories and allergens change the dish as the guest builds it.",
+  "menu/options.body": "These are the questions asked when a dish is ordered, such as size, milk or extra cheese. A group is made once and used on as many dishes as you like. An option can add to the price, and its calories and allergens change the dish as the guest builds it. Mark a choice as \"how spicy\" and guests’ phones remember the answer.",
   "menu/options.first": "Create a group, then attach it to the dishes that need it.",
   "menu/prices.body": "Set happy hours and special prices, a different price for one branch or for delivery, and change many prices at once. Every price change is kept in the history.",
   "menu/prices.first": "Create an offer, or use the change-many-prices tool.",

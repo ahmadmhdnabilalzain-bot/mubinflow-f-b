@@ -74,6 +74,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
           nameAr: g.nameAr,
           min: g.min,
           max: g.max,
+          spice: g.spice,
           options: g.options.map(({ removesTag: _tag, ...option }) => option),
         })),
         comboSteps: i.comboSteps.map((s) => ({

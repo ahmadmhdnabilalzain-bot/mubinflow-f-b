@@ -516,6 +516,20 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
       ],
     },
     {
+      on: ['Mixed Grill'],
+      kind: 'choice' as const,
+      name: 'How spicy?',
+      nameAr: 'ما درجة الحدّة؟',
+      min: 1,
+      max: 1,
+      spice: true,
+      options: [
+        option('Mild', 'خفيف', 0, { isDefault: true }),
+        option('Medium spicy', 'متوسط الحدّة'),
+        option('Hot', 'حار'),
+      ],
+    },
+    {
       on: ['Flat White', 'Spanish Latte'],
       kind: 'choice' as const,
       name: 'Milk',

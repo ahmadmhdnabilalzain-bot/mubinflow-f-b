@@ -104,7 +104,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E41 | Build it as you like: take an ingredient off or swap it with one tap, and price, calories and allergens change at once | Fewer wrong dishes | done (claude/x-guest): on the guest’s phone; option calories typed under Menu, Options |
 | E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | idea |
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
-| E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
+| E44 | My spice level, remembered and told to the kitchen | Fewer returns | done (claude/x-guest): on the guest’s phone, for choice groups marked “asks how spicy” |
 | E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
 | E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
