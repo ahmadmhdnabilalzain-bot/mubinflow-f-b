@@ -616,5 +616,8 @@
   "assistant.approve_two": "Approve and send to {count}",
   "assistant.approve_few": "Approve and send to {count}",
   "assistant.approve_many": "Approve and send to {count}",
-  "assistant.approve_other": "Approve and send to {count}"
+  "assistant.approve_other": "Approve and send to {count}",
+  "errors.pause_too_short": "A pause lasts at least {days} days",
+  "errors.pause_same_day": "It went on today: it can pause again tomorrow",
+  "errors.pause_limit": "It has paused as often as it can this year"
 }

@@ -9,6 +9,7 @@ import { newId } from '@mubinflow/core'
 import { MessageCircle } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { rememberBooking, useGuestDetails } from '@/entities/guest-visit'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { BookingCalendar } from '@/features/reservations/calendar'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
@@ -89,7 +90,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [party, setParty] = useState(Math.max(venue.minParty, Math.min(2, venue.maxParty)))
   const [date, setDate] = useState(venue.firstDate)
   const [time, setTime] = useState('')
-  const [form, setForm] = useState({ name: '', phone: '' })
+  // A guest this browser knows does not type their name and mobile again.
+  const known = useGuestDetails()
+  const [form, setForm] = useState({ name: known?.name ?? '', phone: known?.phone ?? '' })
   const [consent, setConsent] = useState(false)
   const [oldEnough, setOldEnough] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
@@ -104,6 +107,8 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   })
   const book = useAction(reservationsApi.onlineBook, {
     refreshes: [reservationsApi.onlineTimes, reservationsApi.onlinePlan, reservationsApi.onlineDays],
+    // So that the guest's own page lists it, and the next booking is filled in.
+    onDone: ({ token }) => rememberBooking(branchId, token, form),
   })
   /** Another day, time or party: the table picked for the old one is let be. */
   const changed = () => {

@@ -259,6 +259,9 @@
   "pay.check_card": "التحقق من البطاقة",
   "pay.on_card": "الرصيد المتبقي: {amount}",
   "pay.deposit_of_booking": "عربون حجز",
+  "pay.deposit_held": "العربون المحتجز",
+  "pay.deposit_then_left": "يبقى بعده",
+  "pay.use_deposit": "استلام {amount} من العربون",
   "pay.detail.room_charge": "رقم الغرفة واسم الضيف",
   "pay.detail.staff_meal": "اسم الموظف",
   "pay.detail.bank_transfer": "مرجع التحويل",
@@ -760,5 +763,12 @@
   "report.on_account": "على الحساب، لم يُدفع بعد",
   "errors.ask_staff": "اسأل أحد الموظفين قبل الدفع مرة أخرى",
   "errors.nothing_to_pay": "لا يوجد مبلغ للدفع",
-  "tip_prompt.thanks": "شكراً لكم"
+  "tip_prompt.thanks": "شكراً لكم",
+  "errors.pause_too_short": "أقل مدة للإيقاف المؤقت {days} أيام",
+  "errors.pause_same_day": "استؤنف اليوم، ويمكن إيقافه مؤقتاً من جديد غداً",
+  "errors.pause_limit": "بلغ الحد المسموح لمرات الإيقاف المؤقت هذا العام",
+  "meal.save_rules": "حفظ القواعد",
+  "meal.pause_rules": "قواعد الإيقاف المؤقت",
+  "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
+  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
 }

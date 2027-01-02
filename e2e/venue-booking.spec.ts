@@ -257,6 +257,10 @@ test('booking needs only a name and a mobile, each table says its facts, and Wha
   await page.getByLabel('Phone').fill('0501230002')
   await page.getByRole('button', { name: 'Book my table' }).click()
   await expect(page.getByText('Your table is booked')).toBeVisible()
+  // This browser knows the guest now.
+  await page.goto(`/book/${branchId}`)
+  await expect(page.getByLabel('Name')).toHaveValue('Noor')
+  await expect(page.getByLabel('Phone')).toHaveValue('0501230002')
 })
 
 test('a booked guest orders ahead, pays, and the kitchen holds it for the time', async ({
@@ -307,4 +311,47 @@ test('a booked guest orders ahead, pays, and the kitchen holds it for the time',
   await page.goto(`/host?date=${tomorrow()}`)
   await page.locator('[data-reservation="Hana"]').getByText('Hana').click()
   await expect(page.getByRole('dialog')).toContainText(/Paid ahead\s*AED/)
+})
+
+test('the host sends back what cannot be served, and the guest is told', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const { branchId } = company
+  await stockVenue(company)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true, orderAhead: true }),
+    branchId,
+  })
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Rami')
+  await guest.getByLabel('Phone').fill('0501230004')
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await guest.getByRole('link', { name: 'Change or cancel' }).click()
+  await guest.getByRole('button', { name: 'Order food and drinks' }).click()
+  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Regular' }).click()
+  await guest.getByText('I have read this and agree').click()
+  await guest.getByRole('button', { name: /^Pay AED/ }).click()
+  await guest.getByRole('button', { name: /^Pay/ }).click()
+  await expect(guest.getByTestId('ahead-paid')).toContainText('Margherita')
+
+  await page.goto(`/host?date=${tomorrow()}`)
+  await page.locator('[data-reservation="Rami"]').getByText('Rami').click()
+  const dialog = page.getByRole('dialog')
+  const food = dialog.getByRole('region', { name: 'Order ahead' })
+  await food.getByText('1 × Margherita').click()
+  await food.getByLabel('Say to the guest (optional)').fill('No more dough tonight')
+  await food.getByRole('button', { name: 'We cannot serve these: send the money back' }).click()
+  await expect(page.getByText('The money is on its way back').first()).toBeVisible()
+  await expect(food.getByText('1 × Margherita')).toHaveCount(0)
+
+  await guest.reload()
+  await expect(guest.getByText('No more dough tonight')).toBeVisible()
+  await guest.close()
 })

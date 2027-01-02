@@ -927,5 +927,9 @@
   "menu.per_100g": "/ 100 g",
   "menu.per_person": "per person",
   "sheet.at_least": "At least {min}",
-  "sheet.per_100g": "{price} per 100 g"
+  "sheet.per_100g": "{price} per 100 g",
+  "cards.pay_off": "Paying by phone is chosen, but online payment is off: phones do not offer it.",
+  "cards.print": "Print cards",
+  "cards.outdated": "Print the cards of these tables again: {tables}. What they say is no longer true.",
+  "cards.title": "Table cards"
 }

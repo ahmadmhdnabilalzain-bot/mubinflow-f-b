@@ -83,6 +83,8 @@ export function MenuPane({
               onPick(first)
               setSearch('')
             } else if (!needle) onDone?.()
+            // Nothing matches: what is typed or scanned next takes its place instead of joining it.
+            else e.currentTarget.select()
           }}
           onChange={(e) => setSearch(e.target.value)}
           data-scans

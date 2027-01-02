@@ -121,3 +121,48 @@ describe('a happy hour that leaves some dishes out', () => {
     expect(price(menu.items.lunch)).toBe(5_900)
   })
 })
+
+const rule = (id: string, more: object) =>
+  company.owner.call(catalogApi.savePriceRule, {
+    params: { id: `00000000-0000-7000-8000-0000000000${id}` },
+    body: {
+      name: `Rule ${id}`,
+      nameAr: null,
+      itemIds: [],
+      sectionIds: [],
+      itemTypes: [],
+      branchIds: null,
+      channels: [],
+      schedule: null,
+      kind: 'percent_off',
+      value: 1_500,
+      priority: 5,
+      ...more,
+    } as never,
+  })
+
+describe('a percentage on the other kinds of price', () => {
+  it('comes off a market price of the day, which no fixed price rule replaces', async () => {
+    const id = menu.items.margherita
+    await company.owner.call(catalogApi.setDayPrice, { body: { itemId: id, priceFils: 8_000 } })
+    await rule('a1', { itemIds: [id], kind: 'fixed', value: 100, priority: 9 })
+    await rule('a2', { itemIds: [id] })
+    expect(await guestItem(id)).toMatchObject({ priceFils: 6_800, usualPriceFils: 8_000, priced: true })
+    const sold = await order([{ menuItemId: id, qty: 1_000, options: [] }])
+    expect(sold.lines[0]?.unitPriceFils).toBe(6_800)
+  })
+
+  it('comes off a price per 100 g, and off a price per person', async () => {
+    const steak = menu.items.steak
+    const latte = menu.items.latte
+    await rule('a3', { itemIds: [steak, latte] })
+    // AED 32.00 per 100 g less 15% is AED 27.20; 250 g then cost by that figure.
+    expect(await guestItem(steak)).toMatchObject({ priceUnit: '100g', priceFils: 27_200 })
+    const weighed = await order([{ menuItemId: steak, qty: 250_000, options: [] }])
+    expect(weighed.lines[0]?.unitPriceFils).toBe(27_200)
+    expect(await guestItem(latte)).toMatchObject({ perPerson: true, minQty: 2, usualPriceFils: 2_000 })
+    const two = await order([{ menuItemId: latte, qty: 2_000, options: [] }])
+    expect(two.lines[0]?.unitPriceFils).toBe((await guestItem(latte))?.priceFils)
+    expect(two.lines[0]?.unitPriceFils).toBeLessThan(2_000)
+  })
+})

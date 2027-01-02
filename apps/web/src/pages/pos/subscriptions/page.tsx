@@ -29,7 +29,8 @@ import {
 } from '@/shared/ui'
 
 type Method = 'cash' | 'card' | 'bank_transfer'
-type Open = { what: 'new' } | { what: 'plan' } | { what: 'renew' | 'link'; row: GuestSubscription }
+type Open =
+  { what: 'new' } | { what: 'plan' } | { what: 'rules' } | { what: 'renew' | 'link'; row: GuestSubscription }
 
 const refreshes = [guestsApi.subscriptions, guestsApi.mealPlans, paymentsApi.till]
 
@@ -55,6 +56,11 @@ export default function SubscriptionsPage() {
             {can('guests.credit') && (
               <Button size="lg" variant="secondary" onClick={() => setOpen({ what: 'plan' })}>
                 {t('meal.add_plan')}
+              </Button>
+            )}
+            {can('guests.credit') && (
+              <Button size="lg" variant="quiet" onClick={() => setOpen({ what: 'rules' })}>
+                {t('meal.pause_rules')}
               </Button>
             )}
             <Button size="lg" onClick={() => setOpen({ what: 'new' })}>
@@ -121,6 +127,7 @@ export default function SubscriptionsPage() {
       {open?.what === 'new' && <Sell onClose={close} />}
       {open?.what === 'renew' && <Renew row={open.row} onClose={close} />}
       {open?.what === 'plan' && <PlanForm onClose={close} />}
+      {open?.what === 'rules' && <PauseRulesForm onClose={close} />}
       {open?.what === 'link' && <Link row={open.row} onClose={close} />}
     </div>
   )
@@ -306,6 +313,54 @@ function PlanForm({ onClose }: { onClose: () => void }) {
           value={items}
           onChange={setItems}
           options={(menu.data?.items ?? []).map((i) => ({ value: i.id, label: name(i) }))}
+        />
+      </div>
+    </Dialog>
+  )
+}
+
+function PauseRulesForm({ onClose }: { onClose: () => void }) {
+  const t = useT('payments')
+  const failed = useFailed()
+  const saved = useApi(guestsApi.pauseRules)
+  const [typed, setTyped] = useState<{ minDays?: string; perYear?: string }>({})
+  const save = useAction(guestsApi.savePauseRules, { refreshes: [guestsApi.pauseRules], onDone: onClose })
+  const minDays = typed.minDays ?? String(saved.data?.minDays ?? '')
+  const perYear = typed.perYear ?? String(saved.data?.perYear ?? '')
+  const digits = (text: string) => text.replace(/\D/g, '').slice(0, 2)
+  return (
+    <Dialog
+      open
+      size="sm"
+      onClose={onClose}
+      title={t('meal.pause_rules')}
+      footer={
+        <Button
+          size="lg"
+          busy={save.isPending}
+          disabled={!minDays || !perYear}
+          onClick={() =>
+            save.mutate({ body: { minDays: Number(minDays), perYear: Number(perYear) } }, failed)
+          }
+        >
+          {t('meal.save_rules')}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        <TextField
+          label={t('meal.pause_min_days')}
+          value={minDays}
+          dir="ltr"
+          inputMode="numeric"
+          onChange={(e) => setTyped({ ...typed, minDays: digits(e.target.value) })}
+        />
+        <TextField
+          label={t('meal.pause_per_year')}
+          value={perYear}
+          dir="ltr"
+          inputMode="numeric"
+          onChange={(e) => setTyped({ ...typed, perYear: digits(e.target.value) })}
         />
       </div>
     </Dialog>

@@ -276,19 +276,22 @@ async function loadItems(
   )
   const built = rows.map((row) => {
     const type = row.type as ItemType
-    // A market price is what was set for today: offers and channel prices do not reach it.
-    const now = row.marketPrice
-      ? { priceFils: today.get(row.id) ?? 0, rule: null }
-      : priceNow(
-          {
-            id: row.id,
-            type,
-            priceFils: row.priceFils,
-            sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
-          },
-          rules,
-          where,
-        )
+    // A market price is the price of the day: a happy hour or a percentage comes off it like off any other. A rule
+    // that names a figure of its own does not replace it, and a price nobody has set has nothing to take off.
+    const usual = row.marketPrice ? today.get(row.id) : row.priceFils
+    const now =
+      usual === undefined
+        ? { priceFils: 0, rule: null }
+        : priceNow(
+            {
+              id: row.id,
+              type,
+              priceFils: usual,
+              sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+            },
+            row.marketPrice ? rules.filter((r) => r.kind !== 'fixed') : rules,
+            where,
+          )
     return {
       id: row.id,
       brandId: row.brandId,
@@ -299,7 +302,7 @@ async function loadItems(
       type,
       soldBy: row.soldBy as SellableItem['soldBy'],
       priceFils: now.priceFils,
-      usualPriceFils: !row.marketPrice && now.priceFils < row.priceFils ? row.priceFils : null,
+      usualPriceFils: usual !== undefined && now.priceFils < usual ? usual : null,
       priceUnit: row.priceUnit as 'kg' | '100g',
       minQty: row.minQty,
       perPerson: row.perPerson,

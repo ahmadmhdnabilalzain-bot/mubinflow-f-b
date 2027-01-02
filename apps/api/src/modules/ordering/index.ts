@@ -23,9 +23,15 @@ import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 export {
+  type AheadAllows,
   type AheadOrderInput,
+  ageOfChoice,
+  aheadIdSeen,
   aheadMenu,
   aheadOrder,
+  aheadTiming,
+  aheadWaitsForId,
+  dropAheadLines,
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
@@ -53,6 +59,7 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { payOrderBy } from './application/expiry.ts'
 export {
   coversByDay,
   type ExportedOrder,

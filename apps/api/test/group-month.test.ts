@@ -223,6 +223,9 @@ describe('a month of two companies', () => {
       const after = await books(entityId ?? dubai.companyId)
       expect([after.of('2200'), after.of('1500'), after.balanced]).toEqual([0, 0, true])
     }
+    await dubai.owner.call(ledgerApi.answerAccruals, {
+      body: { month: '2027-01', branchId: null, items: [] },
+    })
     const { steps } = await dubai.owner.call(ledgerApi.monthEnd, { query: { month: '2027-01' } })
     const open = steps.filter((s) => !s.done).map((s) => s.key)
     expect(open.filter((k) => k !== 'over' && k !== 'bank_imported')).toEqual([])

@@ -1892,6 +1892,18 @@ export interface GuestsSubscription {
   rowNode: string | null
 }
 
+export interface GuestsSubscriptionPause {
+  id: string
+  companyId: string
+  subscriptionId: string
+  pausedOn: string
+  resumedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsValueAccount {
   id: string
   companyId: string
@@ -3251,6 +3263,7 @@ export interface NightlifeEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  online: Generated<boolean>
 }
 
 export interface NightlifeListEntry {
@@ -3271,6 +3284,8 @@ export interface NightlifeListEntry {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  tierId: string | null
+  requestId: string | null
 }
 
 export interface NightlifeLostItem {
@@ -3386,6 +3401,22 @@ export interface NightlifeTablePrice {
   tableId: string
   minSpendFils: number
   perPerson: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTicketTier {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  name: string
+  nameAr: string | null
+  priceFils: number
+  places: number
+  position: Generated<number>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6034,6 +6065,7 @@ export interface ReservationsReservation {
   aheadOrderId: string | null
   aheadFils: Generated<number>
   aheadRule: NullableJson
+  aheadRefund: 'due' | 'done' | null
 }
 
 export interface ReservationsRules {
@@ -7509,6 +7541,7 @@ export interface DB {
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
   'guests.subscription': GuestsSubscription
+  'guests.subscriptionPause': GuestsSubscriptionPause
   'guests.valueAccount': GuestsValueAccount
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
@@ -7597,6 +7630,7 @@ export interface DB {
   'nightlife.shishaSession': NightlifeShishaSession
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.ticketTier': NightlifeTicketTier
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport

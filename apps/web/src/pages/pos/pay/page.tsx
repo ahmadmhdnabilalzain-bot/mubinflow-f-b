@@ -14,12 +14,14 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { OrderTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
+import { HeldDeposit } from '@/features/payments/held-deposit.tsx'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { usePaymentNumber } from '@/features/payments/payment-number.ts'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
@@ -205,6 +207,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
           <span className="num">{format.money(done.changeFils)}</span>
         </p>
       )}
+      <OrderTerminalTasks orderId={view.orderId} />
       <p className="text-ink-soft">
         {format.money(view.totalFils)}
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
@@ -377,6 +380,8 @@ function Take({
   const busy = pay.isPending || card.isPending || send.isPending
   // What a guest is likely to hand over: the amount, or the next whole number of each note.
   const quick = [...new Set([cashDue, ...NOTES.map((n) => Math.ceil(cashDue / n) * n)])].slice(0, 5)
+  // The booking's or the guest's own: a deposit named at the till for somebody else stays behind its button.
+  const held = view.deposits.find((d) => d.matches && d.leftFils > 0)
   // Given free in full, or by a reward: there is no money to take, only an invoice to issue.
   const nothingToPay = view.totalFils === 0
   const nothingFree = view.freeFils === 0
@@ -481,6 +486,16 @@ function Take({
         <p className="rounded-card border border-line bg-surface p-4">{t('pay.all_held')}</p>
       ) : (
         <div className="grid content-start gap-4">
+          {held && (
+            <HeldDeposit
+              deposit={held}
+              openFils={view.openFils}
+              partFils={part}
+              tipFils={tipFils}
+              busy={pay.isPending}
+              onTake={(amountFils) => take({ method: 'deposit', amountFils, depositId: held.id })}
+            />
+          )}
           <fieldset className="grid gap-2">
             <legend className={cx(heading, 'mb-2')}>{t('pay.how_much')}</legend>
             <div className="flex flex-wrap items-end gap-2">
@@ -554,7 +569,7 @@ function Take({
                       <Button
                         key={received}
                         // Enter takes the exact amount: a sale by keyboard ends without the mouse.
-                        autoFocus={received === cashDue}
+                        autoFocus={!held && received === cashDue}
                         size="lg"
                         variant={received === cashDue ? 'primary' : 'secondary'}
                         disabled={busy || part <= 0}

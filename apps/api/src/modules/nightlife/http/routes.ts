@@ -1,4 +1,4 @@
-import { nightlifeApi } from '@mubinflow/contracts'
+import { nightlifeApi, ticketsApi, ticketsPublicApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as cloak from '../application/cloakroom.ts'
@@ -13,6 +13,9 @@ import { nightReport } from '../application/report.ts'
 import { saveSettings, settingsView } from '../application/settings.ts'
 import * as shisha from '../application/shisha.ts'
 import * as tabs from '../application/tabs.ts'
+import { findTicket } from '../application/ticket-code.ts'
+import * as sale from '../application/ticket-sale.ts'
+import * as online from '../application/tickets-online.ts'
 import * as vip from '../application/vip.ts'
 import { carryDoorId } from '../application/wristband.ts'
 
@@ -26,6 +29,17 @@ export function nightlifeRoutes(register: Implement): void {
     await work
     return ok
   }
+
+  implement(ticketsApi.sale, (ctx, { params }) => sale.ticketSale(ctx, params.id))
+  implement(ticketsApi.saveSale, (ctx, { params, body }) => done(sale.saveTicketSale(ctx, params.id, body)))
+  implement(ticketsApi.find, (ctx, { params, query }) => findTicket(ctx, params.id, query.code))
+  register.public(ticketsPublicApi.page, (ctx, { params }) => online.ticketPage(ctx, params.branchId))
+  register.public(ticketsPublicApi.buy, (ctx, { params, body }) =>
+    online.buyTickets(ctx, params.branchId, body),
+  )
+  register.public(ticketsPublicApi.status, (ctx, { params }) =>
+    online.ticketStatus(ctx, params.branchId, params.id),
+  )
 
   implement(api.settings, (ctx) => settingsView(ctx))
   implement(api.saveSettings, (ctx, { body }) => done(saveSettings(ctx, body)))
@@ -71,11 +85,12 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.addDrink, (ctx, { params, body }) => done(tabs.addDrink(ctx, params.id, body.menuItemId)))
   implement(api.repeatRound, (ctx, { params }) => done(tabs.repeatRound(ctx, params.id)))
   implement(api.topUpHold, (ctx, { params, body }) => done(tabs.holdCard(ctx, params.id, body)))
-  implement(api.releaseHold, (ctx, { params }) => done(tabs.releaseByHand(ctx, params.id)))
+  implement(api.releaseHold, (ctx, { params }) => tabs.releaseByHand(ctx, params.id))
   implement(api.keepTab, (ctx, { params, body }) => done(closing.keepTab(ctx, params.id, body.reason)))
-  implement(api.writeOffTab, (ctx, { params, body }) =>
-    done(closing.writeOffTab(ctx, params.id, body.reason)),
-  )
+  implement(api.closeTab, (ctx, { params }) => closing.closeTab(ctx, params.id))
+  implement(api.tillOpenTabs, (ctx) => closing.tillOpenTabs(ctx))
+  implement(api.terminalTasks, (ctx, { params }) => tabs.terminalTasks(ctx, params.id))
+  implement(api.writeOffTab, (ctx, { params, body }) => closing.writeOffTab(ctx, params.id, body.reason))
   implement(api.walkOut, (ctx, { params, body }) => tabs.walkOut(ctx, params.id, body.approvalCode || null))
   implement(api.collectDebt, (ctx, { params, body }) => done(tabs.collectDebt(ctx, params.id, body)))
   implement(api.vatRelief, (ctx) => reliefList(ctx))

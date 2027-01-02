@@ -648,6 +648,14 @@ export const MySubscription = z.object({
 })
 export type MySubscription = z.infer<typeof MySubscription>
 
+export const PauseRules = z.object({
+  /** A pause lasts at least this many days before it can be taken up again. */
+  minDays: z.int().min(0).max(90),
+  /** Pauses of one subscription in twelve months. */
+  perYear: z.int().min(0).max(52),
+})
+export type PauseRules = z.infer<typeof PauseRules>
+
 export const guestsApi = {
   list: endpoint({
     method: 'GET',
@@ -1182,6 +1190,22 @@ export const guestsApi = {
     wholeCompany: true,
     params: IdParams,
     body: MealPlanInput,
+    response: Ok,
+  }),
+  pauseRules: endpoint({
+    method: 'GET',
+    path: '/guests/pause-rules',
+    summary: 'How short and how often a subscription may pause',
+    access: 'payments.take',
+    response: PauseRules,
+  }),
+  savePauseRules: endpoint({
+    method: 'PUT',
+    path: '/guests/pause-rules',
+    summary: 'Change how short and how often a subscription may pause',
+    access: 'guests.credit',
+    wholeCompany: true,
+    body: PauseRules,
     response: Ok,
   }),
   subscriptions: endpoint({
