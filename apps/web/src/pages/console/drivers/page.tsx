@@ -225,7 +225,8 @@ function People({ drivers }: { drivers: Driver[] }) {
       {t('drivers.add')}
     </Button>
   ) : undefined
-  const what = (list: Driver['expired']) => list.map((d) => t(`document.${d}`)).join('، ')
+  const comma = useT('ordering')('list_comma')
+  const what = (list: Driver['expired']) => list.map((d) => t(`document.${d}`)).join(comma)
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">

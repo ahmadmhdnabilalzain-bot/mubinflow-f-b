@@ -301,7 +301,7 @@ export function Promotions({ onOpen }: { onOpen: ((p: PromotionRow) => void) | u
               { key: 'name', header: t('field.name_plain'), cell: localName },
               {
                 key: 'what',
-                header: t('offers.what'),
+                header: t('offers.kind'),
                 cell: (p) =>
                   `${t(`promo.kind.${p.kind}`)}${p.code ? ` · ${p.code}` : ''}${p.amountOff ? ` · ${format.money(p.amountOff)}` : ''}`,
               },
