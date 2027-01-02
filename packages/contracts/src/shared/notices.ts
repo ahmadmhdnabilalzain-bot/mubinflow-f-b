@@ -70,6 +70,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A fridge reads too warm, stock at risk',
     ar: 'ثلاجة أدفأ من اللازم والمخزون معرّض للتلف',
   },
+  'purchasing.price_differs': {
+    permission: 'purchasing.approve_order',
+    en: 'Delivered at a price unlike the order',
+    ar: 'وصل التوريد بسعر يخالف الطلب',
+  },
   'stock.count_ready': {
     permission: 'stock.approve_count',
     en: 'A stock count to approve',

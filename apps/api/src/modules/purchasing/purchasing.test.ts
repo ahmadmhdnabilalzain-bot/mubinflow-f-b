@@ -1042,3 +1042,40 @@ describe('a purchase order sent again after its answer was lost', () => {
     expect(await company.owner.call(api.orders)).toHaveLength(1)
   })
 })
+
+describe('a delivery at a price unlike the order', () => {
+  const told = () =>
+    t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select('params')
+        .where('kind', '=', 'purchasing.price_differs')
+        .execute(),
+    )
+  const arrive = async (priceFils: number, packs = 1_000) => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 1_000, priceFils: 9_250 })] },
+    })
+    const [sent] = order.lines
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        lines: [received({ packs, priceFils, orderLineId: sent?.id })],
+      },
+    })
+  }
+
+  it('is saved, and the manager is told both prices', async () => {
+    await arrive(9_750)
+    expect(await told()).toEqual([
+      { params: { number: 1, supplier: 'Emirates Poultry', prices: 'Chicken AED 92.50 → AED 97.50' } },
+    ])
+  })
+
+  it('says nothing when the price is the ordered one, or nothing came', async () => {
+    await arrive(9_250)
+    await company.owner.call(api.receive, { body: { supplierId: supplier, lines: [received()] } })
+    expect(await told()).toEqual([])
+  })
+})
