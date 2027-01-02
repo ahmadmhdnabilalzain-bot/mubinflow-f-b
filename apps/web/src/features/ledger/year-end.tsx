@@ -15,6 +15,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { useMemoText } from './common.tsx'
 
 type Step = 'close' | 'reopen' | 'file'
 const REFRESH = [ledgerApi.years, ledgerApi.lock, ledgerApi.statements]
@@ -26,6 +27,7 @@ export function FinancialYears() {
   const { lang } = useI18n()
   const format = useFormat()
   const name = useLocalName()
+  const memo = useMemoText()
   const errorText = useErrorText('ledger')
   const toast = useToast()
   const { can } = useSession()
@@ -88,6 +90,32 @@ export function FinancialYears() {
                     <Badge tone={year.state === 'open' ? 'warn' : 'good'}>{t(`year.${year.state}`)}</Badge>
                   </div>
                   <p>{t('year.result', { amount: format.money(year.resultFils) })}</p>
+                  {year.nowResultFils !== year.resultFils && (
+                    <p className="text-warn">{t('year.now', { amount: format.money(year.nowResultFils) })}</p>
+                  )}
+                  {year.changes.length > 0 && (
+                    <div className="grid gap-1">
+                      <p className="font-medium">{t('year.changes')}</p>
+                      <ul className="divide-y divide-line">
+                        {year.changes.map((c) => (
+                          <li key={`${c.postedAt}:${c.totalFils}:${c.date}`} className="grid py-1">
+                            <span className="flex justify-between gap-3">
+                              <span>
+                                {format.date(c.date)} {memo(c)}
+                              </span>
+                              <span className="num">{format.money(c.totalFils)}</span>
+                            </span>
+                            <span className="text-ink-soft text-sm">
+                              {t('year.change_by', {
+                                who: c.by ?? t('year.change_system'),
+                                when: format.dateTime(c.postedAt),
+                              })}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {year.closing.length > 0 && (
                     <details>
                       <summary className="cursor-pointer text-ink-soft">{t('year.closing')}</summary>
