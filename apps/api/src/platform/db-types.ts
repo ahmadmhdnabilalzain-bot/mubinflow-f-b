@@ -3318,6 +3318,8 @@ export interface OrderingGuestOrder {
   unproven: Generated<boolean>
   practice: Generated<boolean>
   trainingId: string | null
+  guestNewsAt: string | null
+  guestSeenAt: string | null
 }
 
 export interface OrderingGuestVisit {

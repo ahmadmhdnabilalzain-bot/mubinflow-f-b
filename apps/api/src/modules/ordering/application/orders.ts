@@ -21,7 +21,7 @@ import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
-import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
+import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched, unseenNews } from './shared.ts'
 import {
   assertInCharge,
   assertNotAwaitingPayment,
@@ -217,6 +217,16 @@ function checkHandover(handover: Handover | undefined, channel: Channel, tableId
     throw invalid('handover_at_table', 'Only a takeaway can be handed to a car')
   }
   return handover
+}
+
+export async function guestSeen(ctx: Ctx, orderId: string): Promise<void> {
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ guestSeenAt: ctx.now.toISOString() })
+    .where('id', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .execute()
+  await ctx.live('ordering', { id: orderId })
 }
 
 export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
@@ -696,6 +706,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
             t.firedAt !== null &&
             dueBy(t.firedAt, t.prepMinutes, lateAfterMinutes) < now,
         ),
+        guestNewsAt: unseenNews(order),
         leaveBy: order.leaveBy,
         // A time of its own, from a booking or from staff, counts before the venue's usual one.
         overTime:
