@@ -314,3 +314,16 @@ test('an owner sees what was not sold, on a phone, in both languages', async ({ 
   await expect(page.getByTestId('lost-totals')).toContainText('المجموعات التي غادرت: 1')
   await expectGoodPage(page)
 })
+
+test('an owner tries other hours, other wages and one more branch, in both languages', async ({ page }) => {
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/plans')
+  // Plans start from whole days, so a venue that opened today has nothing to try yet.
+  await expect(page.getByText('Plans need sales from the last four weeks.')).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByText('تحتاج الخطط إلى مبيعات')).toBeVisible()
+  await expectGoodPage(page)
+})

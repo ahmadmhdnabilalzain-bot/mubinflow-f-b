@@ -11,6 +11,7 @@ import { CustomView } from './custom-view.tsx'
 import { DemandView } from './demand-view.tsx'
 import { ForecastView } from './forecast-view.tsx'
 import { LostView } from './lost-view.tsx'
+import { PlansView } from './plans-view.tsx'
 import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
@@ -20,7 +21,7 @@ const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
   menu: ['items', 'sections', 'brands', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['ask', 'forecast', 'dishes', 'prep', 'lost', 'what_if', 'actions', 'summaries'],
+  ahead: ['ask', 'forecast', 'dishes', 'prep', 'lost', 'what_if', 'plans', 'actions', 'summaries'],
 } as const
 
 /** Pages of their own beside the table reports. */
@@ -37,7 +38,7 @@ export function ReportsPage() {
   const { can, me } = useSession()
   const hidden = (key: string) =>
     ([...PROFIT, 'what_if', 'actions', 'prime'].includes(key) && !can('stock.view_cost')) ||
-    (key === 'prime' && !can('ledger.view')) ||
+    (['prime', 'plans'].includes(key) && !can('ledger.view')) ||
     (['branches', 'why_branches'].includes(key) && me.branches.length < 2)
   const known = (OWN_VIEWS as readonly string[]).includes(report) || isReport(report)
   const current = known && !hidden(report) ? report : 'days'
@@ -71,6 +72,8 @@ export function ReportsPage() {
         <LostView />
       ) : current === 'what_if' ? (
         <WhatIfView />
+      ) : current === 'plans' ? (
+        <PlansView />
       ) : current === 'why_branches' ? (
         <BranchCausesView />
       ) : current === 'actions' ? (
