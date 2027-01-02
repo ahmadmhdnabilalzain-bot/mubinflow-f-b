@@ -4,12 +4,14 @@ import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFil
 
 import { announcementsApi } from './announcements.ts'
 import { importApi } from './import.ts'
-import { Job, Person, TrainingCourse } from './jobs.ts'
+import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
+import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
 export * from './import.ts'
 export * from './jobs.ts'
+export * from './suggest.ts'
 export * from './training.ts'
 
 /** Public contract of the people module: staff, rota, attendance, leave, payroll, checklists and announcements. */
@@ -35,7 +37,6 @@ export const LeaveKind = z.enum(LEAVE_KINDS)
 export type LeaveKind = z.infer<typeof LeaveKind>
 
 export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-export const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time')
 
 /* ---------- Staff file ---------- */
 
@@ -718,6 +719,7 @@ export const peopleApi = {
   ...announcementsApi,
   ...trainingApi,
   ...importApi,
+  ...suggestApi,
   overview: endpoint({
     method: 'GET',
     path: '/people/overview',

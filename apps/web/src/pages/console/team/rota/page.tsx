@@ -18,10 +18,12 @@ import {
   Settings2,
   Trash2,
   TriangleAlert,
+  Wand2,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { today, useDuration } from '@/features/people/common'
+import { SuggestionDialog } from '@/features/people/rota-suggestion'
 import { useShiftMove } from '@/features/people/use-shift-move'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
@@ -74,6 +76,7 @@ export default function RotaPage() {
   const week = useApi(peopleApi.rotaWeek, { query: { week: day }, live: ['people.rota'], keepPrevious: true })
   const [editing, setEditing] = useState<Draft | null>(null)
   const [setup, setSetup] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
   const copy = useAction(peopleApi.copyWeek, { refreshes: REFRESH })
   const publish = useAction(peopleApi.publishWeek, { refreshes: REFRESH })
   const start = week.data?.weekStart ?? day
@@ -90,6 +93,14 @@ export default function RotaPage() {
               onClick={() => setSetup(true)}
             >
               {t('rota.templates')}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Wand2 className="size-4" aria-hidden />}
+              disabled={!week.data || week.data.staff.length === 0}
+              onClick={() => setSuggesting(true)}
+            >
+              {t('suggest.open')}
             </Button>
             <Button
               variant="secondary"
@@ -155,6 +166,7 @@ export default function RotaPage() {
       {editing && week.data && (
         <ShiftDialog draft={editing} data={week.data} onClose={() => setEditing(null)} />
       )}
+      {suggesting && week.data && <SuggestionDialog data={week.data} onClose={() => setSuggesting(false)} />}
       {setup && week.data && <SetupDialog data={week.data} onClose={() => setSetup(false)} />}
     </>
   )

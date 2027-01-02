@@ -456,6 +456,26 @@ test('a venue without internet clocks its people and says what waits for the clo
   await cable.close()
 })
 
+test('the manager accepts suggested shifts, and nothing is planned before that', async ({ page }) => {
+  const company = await signUp(page)
+  await waiter(page, company)
+  await api(page.request, peopleApi.saveNeeds, {
+    body: {
+      needs: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, from: 18, to: 23, job: 'waiter', count: 1 })),
+    },
+    branchId: company.branchId,
+  })
+  await page.goto('/team/rota')
+  await page.getByRole('button', { name: 'Next week' }).click()
+  await page.getByRole('button', { name: 'Suggest shifts' }).click()
+  const panel = page.getByRole('dialog')
+  await expect(panel.getByRole('checkbox').first()).toBeVisible()
+  await expectGoodPage(page)
+  await expect(page.getByText(/shifts? not published/)).toHaveCount(0)
+  await panel.getByRole('button', { name: /^Plan \d+ shifts?$/ }).click()
+  await expect(page.getByText(/shifts not published$/)).toBeVisible()
+})
+
 const PAGES = [
   '/team/staff',
   '/team/rota',

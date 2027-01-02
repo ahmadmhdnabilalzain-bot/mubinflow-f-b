@@ -39,3 +39,6 @@ export const TRAINING_COURSES = [
 ] as const
 export const TrainingCourse = z.enum(TRAINING_COURSES)
 export type TrainingCourse = z.infer<typeof TrainingCourse>
+
+/** A time of day, as "18:30". */
+export const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time')

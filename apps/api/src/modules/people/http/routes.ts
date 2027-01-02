@@ -9,6 +9,7 @@ import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
+import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
 import * as training from '../application/training.ts'
 
@@ -99,4 +100,6 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.trainingOverview, (ctx) => training.overview(ctx))
   implement(peopleApi.recordTraining, (ctx, { body }) => training.record(ctx, body))
   implement(peopleApi.importStaff, (ctx, { body }) => staff.importStaff(ctx, body.rows))
+  implement(peopleApi.suggestRota, (ctx, { body }) => suggestion.suggest(ctx, body))
+  implement(peopleApi.acceptSuggestion, (ctx, { body }) => suggestion.accept(ctx, body))
 }

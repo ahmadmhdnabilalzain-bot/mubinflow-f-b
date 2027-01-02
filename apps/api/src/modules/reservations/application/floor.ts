@@ -91,3 +91,15 @@ function span(r: Row, now: number) {
   if (r.status === 'seated') end = Math.max(end, now + OVERDUE_MINUTES * MINUTE)
   return { tableIds: r.tableIds, start, end, party: r.partySize }
 }
+
+/** Who is expected in this branch from one business day to another: when they come and how many. */
+export async function bookedParties(ctx: Ctx, from: string, to: string) {
+  return ctx.tx
+    .selectFrom('reservations.reservation')
+    .select(['businessDay', 'startsAt', 'partySize'])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', from)
+    .where('businessDay', '<=', to)
+    .where('status', 'in', ['booked', 'arrived', 'seated'])
+    .execute()
+}

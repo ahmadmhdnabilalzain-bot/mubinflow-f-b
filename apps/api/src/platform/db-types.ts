@@ -2409,6 +2409,8 @@ export interface PeopleSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  localHour: number | null
+  covers: number | null
 }
 
 export interface PeopleShift {
