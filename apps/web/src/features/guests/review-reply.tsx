@@ -44,7 +44,7 @@ export function ReviewReply({ feedback }: { feedback: Feedback }) {
       </div>
     )
   }
-  if (!can('guests.edit')) return null
+  if (!can('guests.marketing')) return null
   const text = typed ?? feedback.suggestion ?? ''
   return (
     <div className="grid gap-2 print:hidden">
