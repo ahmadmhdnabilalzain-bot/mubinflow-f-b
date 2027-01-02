@@ -54,7 +54,11 @@ $ pnpm typecheck   (no errors)
 $ npx vitest run
  Test Files  336 passed (336)
       Tests  2664 passed (2664)
-(browser tests and deploy/test.sh were still running when this was committed)
+$ pnpm e2e --trace off
+  271 passed (15.5m)
+$ docker build -f deploy/Dockerfile -t mubinflow:test .   (exit 0)
+$ bash deploy/test.sh mubinflow:test
+  All good
 ```
 
 `claude/stage-5` holds two migrations with the same number three times (1102, 1354, 1553). None is from this package.
