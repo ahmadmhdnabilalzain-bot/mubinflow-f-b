@@ -250,6 +250,8 @@
   "devices.restart": "Restart screen",
   "devices.restarted": "The screen was told to load again.",
   "audit.screen_restarted": "Restarted a screen",
+  "approvals.more": "More waiting: {n}",
+  "approvals.waiting": "Waiting for your answer",
   "approvals.title": "Approvals",
   "approvals.intro": "Staff ask here when they need your yes. Each answer counts for one action.",
   "approvals.none": "Nothing is waiting",
