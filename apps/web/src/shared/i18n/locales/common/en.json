@@ -115,5 +115,6 @@
   "import.unreadable": "This file could not be read.",
   "errors.not_in_plan": "Your plan does not include this.",
   "errors.account_limited": "This waits until the account is in order. Selling is not affected. See Settings, Subscription.",
-  "errors.selling_stopped": "New orders are stopped for this account. Open orders can be finished and paid. See Settings, Subscription."
+  "errors.selling_stopped": "New orders are stopped for this account. Open orders can be finished and paid. See Settings, Subscription.",
+  "errors.support_read_only": "Support can look, and cannot change anything."
 }

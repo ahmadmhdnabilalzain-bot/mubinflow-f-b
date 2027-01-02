@@ -1,5 +1,13 @@
-import { customersApi, operatorAuthApi, operatorStaffApi, subscriptionApi } from '@mubinflow/contracts'
+import {
+  customersApi,
+  operatorAuthApi,
+  operatorStaffApi,
+  subscriptionApi,
+  supportAccessApi,
+} from '@mubinflow/contracts'
+import { isSupport } from '../../../platform/actor.ts'
 import type { Implement } from '../../../platform/http.ts'
+import { setSessionCookie } from '../../../platform/session.ts'
 import { getBranch } from '../../identity/index.ts'
 import { accountIn, asState } from '../application/account.ts'
 import { chargeInvoice } from '../application/billing.ts'
@@ -8,6 +16,7 @@ import * as customers from '../application/customers.ts'
 import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
 import * as subscriptions from '../application/subscriptions.ts'
+import * as support from '../application/support.ts'
 import { forStaff, onlyInCloud } from './staff-route.ts'
 
 export function operatorRoutes(implement: Implement): void {
@@ -60,8 +69,19 @@ export function operatorRoutes(implement: Implement): void {
 
   implement(subscriptionApi.accountState, async (ctx) => {
     const branch = await getBranch(ctx)
-    return asState(await accountIn(ctx.tx, ctx.now, branch.closingHour))
+    return asState(await accountIn(ctx.tx, ctx.now, branch.closingHour), isSupport(ctx.actor))
   })
+  implement(supportAccessApi.supportAccess, (ctx) => support.supportAccess(ctx))
+  implement(supportAccessApi.allowSupport, (ctx, { body }) => support.allowSupport(ctx, body))
+  implement(supportAccessApi.endSupport, (ctx, { params }) => support.endSupport(ctx, params.id))
+
+  console(customersApi.enterAccount, async (ctx, { params }, { request, reply }) => {
+    const session = await customers.enterAccount(ctx, params.id)
+    const secure = request.protocol === 'https'
+    setSessionCookie(reply, 'user', session.token, new Date(session.expiresAt), secure)
+    return session
+  })
+
   implement(subscriptionApi.subscription, (ctx) => subscriptions.viewSubscription(ctx))
   implement(subscriptionApi.choosePlan, (ctx, { body }) => subscriptions.choosePlan(ctx, body))
   implement(subscriptionApi.pauseSubscription, (ctx, { body }) => subscriptions.pause(ctx, body))

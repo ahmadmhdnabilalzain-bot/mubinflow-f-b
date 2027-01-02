@@ -2,6 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { billIfDue } from './application/billing.ts'
 import { entitlementGate } from './application/gate.ts'
 import { startTrial } from './application/subscriptions.ts'
+import { supportLog } from './application/support.ts'
 import { operatorRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from operator. */
@@ -12,6 +13,7 @@ export const operatorModule: AppModule = {
   routes: operatorRoutes,
   rawRoutes: (_app, services) => {
     services.entitlement = entitlementGate(services)
+    services.supportLog = supportLog(services)
   },
   handlers: [on('identity.company_created', 'operator.start_trial', (ctx) => startTrial(ctx))],
   schedules: [

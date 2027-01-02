@@ -87,6 +87,8 @@ export const CustomerDetail = CustomerSummary.extend({
   venues: z.array(CustomerBranch),
   subscription: Subscription,
   charges: z.array(Charge),
+  /** Until when the customer lets support look. */
+  supportUntil: IsoDateTime.nullable(),
   history: z.array(z.object({ at: IsoDateTime, staffName: z.string(), action: z.string() })),
 })
 export type CustomerDetail = z.infer<typeof CustomerDetail>
@@ -246,6 +248,15 @@ export const customersApi = {
     params: IdParams,
     body: CancelCharge,
     response: Ok,
+  }),
+  enterAccount: endpoint({
+    method: 'POST',
+    path: '/operator/customers/:id/support-session',
+    summary: "Look into a customer's account, while they allow it",
+    ...staff,
+    secret: true,
+    params: IdParams,
+    response: z.object({ token: z.string(), expiresAt: IsoDateTime }),
   }),
   operatorPlans: endpoint({
     method: 'GET',

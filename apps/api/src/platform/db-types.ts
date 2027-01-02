@@ -1668,6 +1668,36 @@ export interface OperatorSubscription {
   rowNode: string | null
 }
 
+export interface OperatorSupportGrant {
+  id: string
+  companyId: string
+  grantedBy: string | null
+  grantedByName: string
+  reason: string | null
+  startsAt: string
+  expiresAt: string
+  endedAt: string | null
+  endedByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorSupportView {
+  id: string
+  companyId: string
+  grantId: string
+  staffId: string
+  staffName: string
+  at: string
+  path: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingCheckItem {
   id: string
   companyId: string
@@ -3757,6 +3787,8 @@ export interface DB {
   'operator.plan': OperatorPlan
   'operator.staff': OperatorStaff
   'operator.subscription': OperatorSubscription
+  'operator.supportGrant': OperatorSupportGrant
+  'operator.supportView': OperatorSupportView
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount

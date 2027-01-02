@@ -1,5 +1,5 @@
 import type { BodyOf, identityApi, Me } from '@mubinflow/contracts'
-import { reachesBranch } from '../../../platform/actor.ts'
+import { isSupport, reachesBranch } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { newTotpSecret, verifyTotp } from '../../../platform/crypto.ts'
 import { AppError } from '../../../platform/errors.ts'
@@ -8,11 +8,14 @@ import { getCompany, listBranches, listBrands } from './branches.ts'
 const ok = { ok: true as const }
 
 export async function getMe(ctx: Ctx): Promise<Me> {
-  const user = await ctx.tx
-    .selectFrom('identity.appUser')
-    .select(['id', 'name', 'language', 'email'])
-    .where('id', '=', ctx.actor.id)
-    .executeTakeFirstOrThrow()
+  // Support looking in is nobody of the company.
+  const user = isSupport(ctx.actor)
+    ? { id: ctx.actor.id as string, name: ctx.actor.name, language: 'en' as const, email: null }
+    : await ctx.tx
+        .selectFrom('identity.appUser')
+        .select(['id', 'name', 'language', 'email'])
+        .where('id', '=', ctx.actor.id)
+        .executeTakeFirstOrThrow()
   const device = ctx.actor.deviceId
     ? await ctx.tx
         .selectFrom('identity.device')

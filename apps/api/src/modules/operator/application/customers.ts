@@ -17,6 +17,7 @@ import { listCharges } from './charges.ts'
 import { problems, servers } from './problems.ts'
 import type { StaffCtx } from './staff-context.ts'
 import * as subscriptions from './subscriptions.ts'
+import { activeGrant, openSupportSession } from './support.ts'
 
 const ok = { ok: true as const }
 
@@ -129,6 +130,7 @@ export async function customer(staff: StaffCtx, id: string): Promise<CustomerDet
     }),
     subscription: more.subscription,
     charges: more.subscription.charges,
+    supportUntil: await staff.inCompany(id, async (ctx) => (await activeGrant(ctx))?.expiresAt ?? null),
     history,
   }
 }
@@ -266,4 +268,13 @@ export async function cancel(
     details: { chargeId, reason: input.reason },
   })
   return ok
+}
+
+export async function enterAccount(staff: StaffCtx, id: string) {
+  staff.require('support')
+  const [company] = await companies(staff, id)
+  if (!company) throw notFound('Customer')
+  const session = await staff.inCompany(id, (ctx) => openSupportSession(ctx, staff.staff))
+  await staff.log('looked_into_account', { companyId: id })
+  return session
 }

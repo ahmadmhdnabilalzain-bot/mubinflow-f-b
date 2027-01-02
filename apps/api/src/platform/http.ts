@@ -1,7 +1,7 @@
 import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { type Actor, can, reachesBranch } from './actor.ts'
+import { type Actor, can, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
@@ -71,9 +71,26 @@ export async function identify(
 ): Promise<{ actor: Actor; companyId: string } | null> {
   for (const kind of kinds) {
     const session = await readSession(services.db, request, kind, services.clock.now())
-    if (session?.companyId) return { actor: session.actor, companyId: session.companyId }
+    if (!session?.companyId) continue
+    const { actor, companyId } = session
+    if (isSupport(actor)) await supportMay(services, request, actor, companyId)
+    return { actor, companyId }
   }
   return null
+}
+
+/** What screens ask all the time and shows nothing of the business, so the list of what support saw stays readable. */
+const NOT_NOTED = ['/api/identity/me', '/api/identity/notifications', '/api/operator/account', '/api/live']
+
+/** Support only reads, and every read is written down first. Signing out is theirs to do. */
+async function supportMay(services: Services, request: FastifyRequest, actor: Actor, companyId: string) {
+  const path = request.url.split('?')[0] ?? ''
+  if (path === '/api/identity/logout') return
+  if (request.method !== 'GET') {
+    throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
+  }
+  if (!NOT_NOTED.includes(path))
+    await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }
 
 async function useApproval(
@@ -180,13 +197,20 @@ export function createImplement(
         const session = await readSession(services.db, request, kind, now)
         if (!session?.companyId) throw unauthenticated()
         const { actor, companyId } = session
+        if (isSupport(actor)) await supportMay(services, request, actor, companyId)
         if (endpoint.only === 'cloud' && (await followsCloud(services))) {
           throw new AppError(409, 'cloud_only', 'This is done in the cloud.')
         }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         await services.entitlement?.({ endpoint, companyId, closingHour: branch?.closingHour ?? null })
-        if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
+        // Support reads the cloud's copy: its grant is not known to a venue's own server.
+        if (
+          branch &&
+          !isSupport(actor) &&
+          (await services.gate?.({ endpoint, branch, actor, request, reply }))
+        )
+          return reply
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
         const repeatable =

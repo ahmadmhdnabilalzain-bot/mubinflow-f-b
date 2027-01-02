@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, Ok } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 import { ReceiptDocument } from '../tax/index.ts'
 import { ADDON_CODES, PLAN_CODES, PLAN_FEATURES } from './features.ts'
 
@@ -39,6 +39,8 @@ export const AccountState = z.object({
   warnings: z.array(AccountWarning),
   /** What the plan includes. Screens hide the rest. */
   features: z.array(z.enum(PLAN_FEATURES)),
+  /** The seller's support is the one looking, and can change nothing. */
+  support: z.boolean(),
 })
 export type AccountState = z.infer<typeof AccountState>
 
@@ -98,7 +100,58 @@ export type ChoosePlanInput = z.infer<typeof ChoosePlanInput>
 
 export const PauseInput = z.object({ from: IsoDate, until: IsoDate })
 
+export const SupportGrant = z.object({
+  id: Id,
+  grantedByName: z.string(),
+  reason: z.string().nullable(),
+  startsAt: IsoDateTime,
+  expiresAt: IsoDateTime,
+  endedAt: IsoDateTime.nullable(),
+  active: z.boolean(),
+})
+export type SupportGrant = z.infer<typeof SupportGrant>
+
+export const SupportAccess = z.object({
+  grants: z.array(SupportGrant),
+  views: z.array(z.object({ id: Id, at: IsoDateTime, staffName: z.string(), path: z.string() })),
+})
+export type SupportAccess = z.infer<typeof SupportAccess>
+
+export const SUPPORT_HOURS = [1, 8, 24, 72] as const
+export const SupportGrantInput = z.object({
+  hours: z.union([z.literal(1), z.literal(8), z.literal(24), z.literal(72)]),
+  reason: z.string().trim().max(300).nullish(),
+})
+export type SupportGrantInput = z.infer<typeof SupportGrantInput>
+
 const own = { access: 'operator.manage_subscription', only: 'cloud' } as const
+const help = { access: 'operator.grant_support', only: 'cloud' } as const
+
+export const supportAccessApi = {
+  supportAccess: endpoint({
+    method: 'GET',
+    path: '/operator/support-access',
+    summary: 'When support could look, and what it looked at',
+    ...help,
+    response: SupportAccess,
+  }),
+  allowSupport: endpoint({
+    method: 'POST',
+    path: '/operator/support-access',
+    summary: 'Let support look for a while',
+    ...help,
+    body: SupportGrantInput,
+    response: SupportGrant,
+  }),
+  endSupport: endpoint({
+    method: 'DELETE',
+    path: '/operator/support-access/:id',
+    summary: 'End support access at once',
+    ...help,
+    params: IdParams,
+    response: Ok,
+  }),
+}
 
 export const subscriptionApi = {
   accountState: endpoint({

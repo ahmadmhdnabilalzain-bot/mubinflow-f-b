@@ -19,5 +19,6 @@
   "errors.wrong_password": "كلمة المرور الحالية غير صحيحة.",
   "errors.wrong_code": "الرمز غير صحيح. تأكد من ضبط الوقت في هاتفك.",
   "errors.wrong_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-  "errors.too_many_attempts": "محاولات كثيرة. حاول مرة أخرى بعد 15 دقيقة."
+  "errors.too_many_attempts": "محاولات كثيرة. حاول مرة أخرى بعد 15 دقيقة.",
+  "errors.no_support_access": "لم يسمح العميل للدعم بالاطلاع."
 }

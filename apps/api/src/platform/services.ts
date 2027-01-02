@@ -40,6 +40,9 @@ export type EntitlementGate = (work: {
   closingHour: number | null
 }) => Promise<void>
 
+/** Writes down what support looked at, before it is shown. */
+export type SupportLog = (work: { companyId: string; actor: Actor; path: string }) => Promise<void>
+
 /** Long-lived parts of the server, shared by every request. */
 export interface Services {
   config: Config
@@ -56,6 +59,8 @@ export interface Services {
   gate: BranchGate | null
   /** Set by the operator module. */
   entitlement: EntitlementGate | null
+  /** Set by the operator module. */
+  supportLog: SupportLog | null
   /**
    * The address printed on table cards and sent to guests. On a venue server that is the cloud, because guests cannot
    * open an address inside the venue from home. Set by the sync module.

@@ -19,5 +19,6 @@
   "errors.wrong_password": "The current password is not right.",
   "errors.wrong_code": "This code is not right. Check the time on your phone.",
   "errors.wrong_login": "The email or password is not right.",
-  "errors.too_many_attempts": "Too many attempts. Try again in 15 minutes."
+  "errors.too_many_attempts": "Too many attempts. Try again in 15 minutes.",
+  "errors.no_support_access": "The customer has not allowed support access."
 }

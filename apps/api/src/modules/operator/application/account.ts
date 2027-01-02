@@ -56,5 +56,7 @@ export async function accountIn(tx: Tx, now: Date, closingHour: number | null): 
 export const accountOf = (services: Services, companyId: string, closingHour: number | null) =>
   withCompany(services.db, companyId, (tx) => accountIn(tx, services.clock.now(), closingHour))
 
-export const asState = (account: Account | null): AccountState =>
-  account ?? { level: 'full', reason: 'ok', warnings: [], features: [...PLAN_FEATURES] }
+export const asState = (account: Account | null, support: boolean): AccountState => ({
+  ...(account ?? { level: 'full', reason: 'ok', warnings: [], features: [...PLAN_FEATURES] }),
+  support,
+})
