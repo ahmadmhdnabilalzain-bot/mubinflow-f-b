@@ -230,6 +230,12 @@ describe('an alert to somebody whose app is closed', () => {
     })
   })
 
+  it('mails the daily summary without being asked to, once a mail service is connected', async () => {
+    await raise('insights.summary_profit', { away: { en: 'Sales AED 100.00.', ar: 'المبيعات 100.00.' } })
+    expect(testMail.map((m) => m.subject)).toEqual(['Daily summary with profit · Main'])
+    expect(testMail[0]?.text).toContain('Sales AED 100.00.')
+  })
+
   it('reaches only those who may receive it, and never twice', async () => {
     const waiter = await t.person(company, 'waiter')
     await waiter.call(noticesApi.subscribe, {

@@ -76,6 +76,7 @@ export async function summarise(ctx: Ctx, day: string): Promise<void> {
     .executeTakeFirst()
   if (!inserted) return
   await ctx.notify({
+    away: summaryText(figures),
     kind: figures.profitFils === null ? 'insights.summary' : 'insights.summary_profit',
     // A summary with profit in it goes only to people who may see the books.
     permission: figures.profitFils === null ? 'insights.view' : 'ledger.view',
@@ -91,6 +92,27 @@ export async function summarise(ctx: Ctx, day: string): Promise<void> {
       voids: dirhams(figures.voidsFils),
     },
   })
+}
+
+/** The day in sentences, for the email. The figures only, never a guest or a member of staff. */
+function summaryText(f: Omit<DaySummary, 'branchId' | 'businessDay' | 'createdAt'>) {
+  const en = [
+    `Sales AED ${dirhams(f.salesFils)} without VAT and charges, orders: ${f.orders}.`,
+    `The same day a week before: AED ${dirhams(f.lastWeekFils)}.`,
+    f.profitFils === null ? '' : `Net profit: AED ${dirhams(f.profitFils)}.`,
+    f.best ? `Best seller: ${f.best.name}.` : '',
+    `Cancelled AED ${dirhams(f.voidsFils)}, discounts AED ${dirhams(f.discountsFils)}, refunds AED ${dirhams(f.refundsFils)}.`,
+    f.cashShortFils > 0 ? `Drawers short by AED ${dirhams(f.cashShortFils)}.` : '',
+  ]
+  const ar = [
+    `المبيعات ${dirhams(f.salesFils)} درهم بدون الضريبة والرسوم، عدد الطلبات: ${f.orders}.`,
+    `اليوم نفسه قبل أسبوع: ${dirhams(f.lastWeekFils)} درهم.`,
+    f.profitFils === null ? '' : `صافي الربح: ${dirhams(f.profitFils)} درهم.`,
+    f.best ? `الأكثر مبيعاً: ${f.best.nameAr ?? f.best.name}.` : '',
+    `الملغى ${dirhams(f.voidsFils)} درهم، الخصومات ${dirhams(f.discountsFils)} درهم، المسترد ${dirhams(f.refundsFils)} درهم.`,
+    f.cashShortFils > 0 ? `عجز الأدراج ${dirhams(f.cashShortFils)} درهم.` : '',
+  ]
+  return { en: en.filter(Boolean).join('\n'), ar: ar.filter(Boolean).join('\n') }
 }
 
 export async function summaries(ctx: Ctx, branchIds: string[]): Promise<DaySummary[]> {

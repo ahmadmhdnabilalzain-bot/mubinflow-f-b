@@ -61,6 +61,11 @@ create table platform.server_key (
   created_at timestamptz not null default now()
 );
 grant select, insert on platform.server_key to mubinflow_app;
+-- No company's rows, so only the server itself, never a request on behalf of a company, may read it.
+alter table platform.server_key enable row level security;
+alter table platform.server_key force row level security;
+create policy server_only on platform.server_key using ((select platform.is_system()))
+  with check ((select platform.is_system()));
 
 -- The email service of a company, for everything that goes by email. Kept in the cloud, which does the sending: no
 -- column called branch_id, so no venue computer receives the token.

@@ -1,7 +1,10 @@
 import { NOTICE_KINDS, type NoticeChoice } from '@mubinflow/contracts'
 
-/** Scheduled reports were asked for by name, so they go by email too unless the person says no. */
-const EMAILED_BY_DEFAULT = new Set(['insights.report_ready'])
+/**
+ * Reports somebody asked for by name and the day's summary go by email too, unless the person says no: they are read
+ * later, not glanced at.
+ */
+const EMAILED_BY_DEFAULT = new Set(['insights.report_ready', 'insights.summary', 'insights.summary_profit'])
 
 export const defaultChoice = (kind: string): NoticeChoice => ({
   kind,
