@@ -80,7 +80,9 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
   const home = path.resolve(options.home)
   const release = path.resolve(options.release)
   linkPackages(release)
-  if (existsSync(folders(home).settings)) {
+  // Installed means that a version runs. A first installation that stopped halfway has settings, and passwords the
+  // database was made with, but no version yet: it is simply done again.
+  if (existsSync(folders(home).current)) {
     const settings = loadSettings(home)
     // The owner may add these later by running the installer again.
     if (options.copyDir !== undefined) settings.copyDir = options.copyDir
@@ -97,8 +99,9 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
   if (options.restoreFrom && !/^[0-9a-f]{64}$/i.test(options.key ?? '')) {
     throw new Error('Type the recovery key of the old computer, 64 letters and numbers')
   }
+  const earlier = existsSync(folders(home).settings) ? loadSettings(home) : null
   const settings: Settings = {
-    ...defaults(home),
+    ...(earlier ?? defaults(home)),
     ...options.overrides,
     cloudUrl: options.cloud?.replace(/\/$/, '') ?? '',
     copyDir: options.copyDir ?? '',

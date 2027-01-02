@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $release = Join-Path $App "versions\$Version"
 $node = Join-Path $release 'node\node.exe'
-$existing = Test-Path (Join-Path $Data 'settings.env')
+$existing = Test-Path (Join-Path $Data 'current-version')
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 
 # Only administrators, Windows itself and the service's account may read the data. By their numbers, so that it works

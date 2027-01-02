@@ -97,6 +97,7 @@ services:
     profiles: [https-venue]
     # Writes beside the backup container, which is root, and keeps nothing else.
     user: root
+    cap_add: [DAC_OVERRIDE]
     restart: unless-stopped
     command: [node, deploy/box/front-service.ts]
     environment:

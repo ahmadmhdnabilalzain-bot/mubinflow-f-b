@@ -92,8 +92,11 @@ describe('restoring the cloud while a venue is live', () => {
     await servers.settled()
     await backup()
 
+    const note = () =>
+      venue.as({ companyId: company.companyId }, (ctx) => ctx.audit('test.note_of_no_branch'))
     // After the backup: sales in the venue, one of them reaching the cloud, and a category made in the cloud.
     await sell(venue, company, 2_000)
+    await note()
     await sell(venue, company, 3_000)
     await addMenu('After the backup')
     await servers.settled()
@@ -107,6 +110,14 @@ describe('restoring the cloud while a venue is live', () => {
     )
     expect(await invoiceNumbers(cloud, company)).toEqual(sold)
     await servers.settled()
+    const notes = await cloud.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.audit')
+        .select('id')
+        .where('action', '=', 'test.note_of_no_branch')
+        .execute(),
+    )
+    expect(notes).toHaveLength(1)
     expect(await menus(cloud)).toContain('After the backup')
     expect(await menuItems('cloud')).toEqual(await menuItems('venue'))
 

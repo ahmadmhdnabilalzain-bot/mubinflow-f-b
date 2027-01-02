@@ -56,7 +56,7 @@ var
 
 function Installed: Boolean;
 begin
-  Result := FileExists(ExpandConstant('{commonappdata}\MubinFlow\settings.env'));
+  Result := FileExists(ExpandConstant('{commonappdata}\MubinFlow\current-version'));
 end;
 
 procedure InitializeWizard;

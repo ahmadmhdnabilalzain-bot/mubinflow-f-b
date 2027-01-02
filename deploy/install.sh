@@ -95,7 +95,8 @@ if [ -n "$copy_dir" ] && [ -n "$copy" ]; then
 fi
 # The backup container writes what happened here, and the app reads it.
 backup_dir=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
-mkdir -p "$backup_dir/status"
+# An older installation may have a folder only root can write in. Docker then makes this one.
+mkdir -p "$backup_dir/status" 2>/dev/null || true
 
 say 'Starting...'
 if ! docker compose up -d --quiet-pull; then

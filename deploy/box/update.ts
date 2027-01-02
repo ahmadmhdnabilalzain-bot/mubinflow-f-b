@@ -77,8 +77,11 @@ export async function update(
     return 'installed'
   }
   await steps.stop()
-  // Nothing was sold since the backup, so going back to it loses nothing.
-  await steps.restore(backup)
+  // Nothing was sold since the backup, so going back to it loses nothing. Should putting it back fail, the version
+  // before is still started: a venue that sells on a newer database is better than one that cannot sell.
+  await steps.restore(backup).catch((error: Error) => {
+    writeStatus(status, 'update', false, `not_put_back:${error.message}`)
+  })
   if (!(await steps.start(old))) throw new Error('The version before does not start either. See logs/app.log')
   writeStatus(status, 'update', false, `taken_back:${versionOf(wanted)}`)
   return 'taken_back'

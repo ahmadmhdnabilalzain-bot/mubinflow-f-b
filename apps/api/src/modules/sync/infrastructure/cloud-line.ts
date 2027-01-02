@@ -405,8 +405,8 @@ export class CloudLine {
   }
 
   /**
-   * The cloud lost records. Sends it everything held here that a branch's server holds, then takes a new copy of the
-   * cloud's. Interrupted, it starts again: sending a record twice changes nothing.
+   * The cloud lost records. Sends it everything held here that a branch's server holds or wrote, then takes a new copy
+   * of the cloud's. Interrupted, it starts again: sending a record twice changes nothing.
    */
   async #recover(client: CloudClient, recover: string, cloudState: LinkState): Promise<void> {
     const tables = this.#tables
@@ -415,7 +415,7 @@ export class CloudLine {
     let cursor: string | null = null
     do {
       const page: Awaited<ReturnType<typeof copyRows>> = await this.#as(({ tx }) =>
-        copyRows(tx, tables, link.branchId, cursor),
+        copyRows(tx, tables, link.branchId, cursor, this.#services.nodeId),
       )
       const { missingFiles } = await client.recover({ recover, changes: page.rows })
       for (const id of missingFiles) await this.#upload(client, id)

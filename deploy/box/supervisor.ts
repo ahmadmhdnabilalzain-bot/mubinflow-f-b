@@ -3,22 +3,33 @@
  * certificate. The computer starts this one program when it starts.
  */
 
+import path from 'node:path'
 import { AppProcess, migrate, openShifts } from './app.ts'
-import { backupNow, nightly, restore } from './backup.ts'
+import { backupNow, nightly } from './backup.ts'
 import { type CertificateSetup, ensureCertificate, setupFor } from './certificates.ts'
-import { createCluster, startCluster, stopCluster } from './database.ts'
+import { createCluster, replaceDatabase, startCluster, stopCluster } from './database.ts'
 import { type Front, openFront } from './front.ts'
 import { folders, type Settings } from './settings.ts'
 import { readStatus } from './status.ts'
 import { currentRelease, type Outcome, type UpdateSteps, update, waitingRelease } from './update.ts'
 
 const DAY = 86_400_000
+const HOUR = 3_600_000
 
 const clock = (at: Date) =>
   `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 
-/** The night's backup is due at its time, and at once when the computer was off then. */
-export function backupDue(s: Settings, lastSuccess: Date | null, at: Date): boolean {
+/**
+ * The night's backup is due at its time, and at once when the computer was off then. After a failure the next try is
+ * an hour later, not the next minute.
+ */
+export function backupDue(
+  s: Settings,
+  lastSuccess: Date | null,
+  at: Date,
+  lastFailure: Date | null = null,
+): boolean {
+  if (lastFailure && at.getTime() - lastFailure.getTime() < HOUR) return false
   if (!lastSuccess || at.getTime() - lastSuccess.getTime() > DAY) return true
   const [hours = 0, minutes = 0] = s.backupAt.split(':').map(Number)
   const today = new Date(at)
@@ -27,10 +38,13 @@ export function backupDue(s: Settings, lastSuccess: Date | null, at: Date): bool
 }
 
 const lastBackup = (s: Settings) => {
-  const done = readStatus(folders(s.home).status)
-    .filter((l) => l.kind === 'backup' && l.ok)
-    .at(-1)
-  return done ? new Date(done.at) : null
+  const all = readStatus(folders(s.home).status).filter((l) => l.kind === 'backup')
+  const done = all.filter((l) => l.ok).at(-1)
+  const latest = all.at(-1)
+  return {
+    success: done ? new Date(done.at) : null,
+    failure: latest && !latest.ok ? new Date(latest.at) : null,
+  }
 }
 
 export interface Supervisor {
@@ -62,6 +76,8 @@ export async function startSupervisor(
     certificateChecked = at.getTime()
     const certificate = await ensureCertificate(s, certificateSetup, at)
     if (certificate) await front.secure(certificate)
+    // Without one, for example because the internet is not there yet, the next try is in an hour.
+    else if (certificateSetup) certificateChecked = at.getTime() - DAY + HOUR
   }
 
   const steps: UpdateSteps = {
@@ -73,15 +89,22 @@ export async function startSupervisor(
       app.start(of)
       return app.healthy()
     },
+    // Not the owner's "restore", which refuses on a server that follows a cloud: this goes back a few minutes.
     async restore(name) {
-      await restore(s, name)
+      await replaceDatabase(s, path.join(folders(s.home).backups, name))
     },
   }
 
   let busy: Promise<Outcome> | null = null
   const look = async (at: Date): Promise<Outcome> => {
     let outcome: Outcome = 'nothing'
-    if (backupDue(s, lastBackup(s), at)) await nightly(s, at)
+    const { success, failure } = lastBackup(s)
+    // A failed backup is written down and shown. It must not keep the certificate or the night from going on.
+    if (backupDue(s, success, at, failure)) {
+      await nightly(s, at).catch((error) =>
+        process.stderr.write(`Backup failed: ${(error as Error).message}\n`),
+      )
+    }
     if (waitingRelease(s)) outcome = await update(s, steps, { at })
     // Once a day is plenty, and it also tells the DNS if the router gave the computer another address.
     if (at.getTime() - certificateChecked > DAY) await secure(at)

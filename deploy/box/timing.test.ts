@@ -19,6 +19,9 @@ describe('the night', () => {
     expect(backupDue(settings, local(1, 22), local(2, 4, 40))).toBe(true)
     expect(backupDue(settings, local(1, 4, 31), local(3, 12))).toBe(true)
     expect(backupDue(settings, null, local(1, 12))).toBe(true)
+    // A failed try is not repeated every minute.
+    expect(backupDue(settings, null, local(1, 12, 30), local(1, 12))).toBe(false)
+    expect(backupDue(settings, null, local(1, 13, 1), local(1, 12))).toBe(true)
   })
 
   it('knows the window for a new version, also across midnight', () => {

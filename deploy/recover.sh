@@ -17,7 +17,7 @@ name=$(basename "$name" .enc)
 sed -i "s|^MF_SECRET_KEY=.*|MF_SECRET_KEY=$key|; s|^MF_KEY_MARK=.*|MF_KEY_MARK=$mark|" .env
 set -a; . ./.env; set +a
 ./install.sh >/dev/null
-docker compose run --rm --no-deps -T -e MF_SECRET_KEY="$key" -v "$from:/from:ro" backup bash -c '
+docker compose run --rm --no-deps -T -v "$from:/from:ro" backup bash -c '
   set -e
   decrypt() {
     mkdir -p "$(dirname "$2")"

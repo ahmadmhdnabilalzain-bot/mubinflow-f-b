@@ -190,6 +190,11 @@ describe('a computer in a venue', () => {
   }, 120_000)
 
   it('goes back to the version before, database and all, when the new one does not start', async () => {
+    // Also on a server that follows a cloud, where putting an old backup back by hand is refused.
+    await query(
+      settings,
+      "insert into platform.sync_peer (id, company_id, kind, name, state) select gen_random_uuid(), id, 'cloud', 'Cloud', 'live' from identity.company",
+    )
     stage(settings, brokenRelease('3.0.0'))
     const night = new Date()
     night.setHours(5, 30, 0, 0)
@@ -201,6 +206,7 @@ describe('a computer in a venue', () => {
     expect(status('update').at(-1)).toMatchObject({ ok: false, detail: 'taken_back:3.0.0' })
     // The broken one is not tried again.
     expect(await supervisor.tick(night)).toBe('nothing')
+    await query(settings, 'delete from platform.sync_peer')
   }, 120_000)
 
   it('is replaced by another computer from the USB drive and the recovery key', async () => {
