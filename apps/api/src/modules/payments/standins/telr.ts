@@ -4,6 +4,11 @@ import { network, type Standin, type StandinAnswer, type StandinRequest } from '
 
 const values = { storeId: '12345', secretKey: 'telr-auth-standin', remoteKey: 'telr-remote-standin' }
 
+/** Dirhams with at most two decimals, as the plugins and ActiveMerchant write them. Null: refused. */
+const filsOf = (text: string) => (/^\d+(\.\d{1,2})?$/.test(text) ? parseAed(text) : null)
+/** Text that is there and not longer than the field takes. */
+const fits = (text: string | null, most: number) => text !== null && text.length > 0 && text.length <= most
+
 interface Order {
   ref: string
   cart: string
@@ -34,9 +39,16 @@ const standin: Standin = {
         body: `<?xml version="1.0"?><remote><auth><status>${status}</status><code>${code}</code><message>-</message><tranref>rf-1</tranref></auth></remote>`,
       })
       if (tag('store') !== values.storeId || tag('key') !== values.remoteKey) return reply('E', '01')
+      // assumed: every error code here, and that cartid is held to the 63 of the payment page.
       const order = [...orders.values()].find((o) => `tr-${o.ref}` === tag('ref'))
       if (order?.code !== 3 || tag('type') !== 'refund') return reply('E', '22')
-      const amount = parseAed(tag('amount'))
+      // The fields ActiveMerchant sends with every remote request.
+      if (!tag('class') || !tag('description') || !fits(tag('cartid'), 63) || !/^[01]$/.test(tag('test'))) {
+        return reply('E', '05')
+      }
+      const amount = filsOf(tag('amount'))
+      // assumed: nothing but AED, and more than nothing.
+      if (!amount || tag('currency') !== 'AED') return reply('E', '06')
       if (order.refunded + amount > order.amount) return reply('E', '29')
       order.refunded += amount
       return reply('A', '00000')
@@ -55,10 +67,18 @@ const standin: Standin = {
         return error
       }
       if (form.get('ivp_method') === 'create') {
+        const cart = form.get('ivp_cart')
+        const amount = filsOf(form.get('ivp_amount') ?? '')
+        // Integration guide: cart id unique for each request and at most 63, description at most 63 (the plugins
+        // cut it there too), a return address. Billing fields are left to the page.
+        if (!fits(cart, 63) || !fits(form.get('ivp_desc'), 63) || !form.get('return_auth')) return error
+        if ([...orders.values()].some((o) => o.cart === cart)) return error
+        // assumed: nothing but AED, and more than nothing.
+        if (!amount || form.get('ivp_currency') !== 'AED') return error
         const order = {
           ref: `ORDER${orders.size + 1}`,
-          cart: String(form.get('ivp_cart')),
-          amount: parseAed(String(form.get('ivp_amount'))),
+          cart: String(cart),
+          amount,
           code: 1,
           refunded: 0,
         }

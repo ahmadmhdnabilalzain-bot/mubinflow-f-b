@@ -216,4 +216,96 @@ describe.each(real)('$id', (company) => {
     expect(over).toBe('failed')
     expect(world.refundedFils(ref)).toBe(12_345)
   })
+
+  /** The company's API, with every request changed on the way as a faulty driver would have sent it. */
+  const garbled = async (change: (text: string) => string) => {
+    const standin = await standinOf(company)
+    const world = standin.open()
+    const send = (async (url: string | URL, init: RequestInit = {}) =>
+      world.send(url, { ...init, ...(init.body ? { body: change(String(init.body)) } : {}) })) as typeof fetch
+    const gateway = company.connect({ values: standin.values, testMode: true }, { send, now: NOW })
+    // A form the guest's browser posts is changed the same way.
+    const pay = async () => {
+      const created = await gateway.createPayment(payment(ID))
+      if ('page' in created) {
+        const page = created.page
+        const plainly = (form: typeof page) =>
+          form.kind === 'post'
+            ? {
+                ...form,
+                fields: Object.fromEntries(Object.entries(form.fields).map(([k, v]) => [k, change(v)])),
+              }
+            : form
+        world.submit?.(world.altered?.(page, change) ?? plainly(page))
+      }
+      return world.askedFils(created.ref)
+    }
+    return { pay }
+  }
+  /** The amount was refused: nothing the company would take money for came of the request. */
+  const refuses = async (change: (text: string) => string) => {
+    const { pay } = await garbled(change)
+    const taken = await pay().catch((error: unknown) => {
+      if (!(error instanceof GatewayRefused || error instanceof GatewayUnreachable)) throw error
+      return null
+    })
+    return { taken }
+  }
+
+  it('does not take a payment in a currency nobody uses', async () => {
+    const { taken } = await refuses((text) => text.replace(/\bAED\b/gi, 'XXX'))
+    expect(taken).toBeNull()
+  })
+
+  it('does not take an amount that is not written as it asks', async () => {
+    // 12345 fils, as "123.45" or as 12345, or as the part without the tip: with something no format allows.
+    const { taken } = await refuses((text) =>
+      text.replace('123.45', '123.4567').replace(/\b(12345|11845)\b/, '123.45678'),
+    )
+    expect(taken).toBeNull()
+  })
+
+  it('refuses to give back more than is left after a part has gone', async () => {
+    const { gateway, world } = await connected(company)
+    const { ref } = await opened(gateway, world)
+    world.pay(ref)
+    if (company.can.refunds !== 'full_and_part') return
+    await gateway.refund({ ref, refundId: 'part-1', amountFils: 345 })
+    const over = await gateway
+      .refund({ ref, refundId: 'rest-and-more', amountFils: 12_001 })
+      .then((answer) => answer.state)
+      .catch((error: Error) => (error instanceof GatewayRefused ? 'failed' : error.message))
+    expect(over).toBe('failed')
+    expect(world.refundedFils(ref)).toBe(345)
+  })
+
+  it('keeps one payment under one number when it is asked to open it twice', async () => {
+    const { gateway, world } = await connected(company)
+    const first = await opened(gateway, world)
+    const second = await opened(gateway, world).catch((error: unknown) => {
+      if (!(error instanceof GatewayRefused)) throw error
+      return null
+    })
+    world.pay(first.ref)
+    await expect(gateway.status(first.ref)).resolves.toMatchObject({ state: 'paid', amountFils: 12_345 })
+    // Where a second page was opened, paying the first did not pay it.
+    if (second && second.ref !== first.ref) {
+      await expect(gateway.status(second.ref)).resolves.toMatchObject({ state: 'pending' })
+    }
+  })
+
+  it('is not undone by a message that arrives late', async () => {
+    const { gateway, world } = await connected(company)
+    const { ref } = await opened(gateway, world)
+    const early = world.callback(ref)
+    world.pay(ref)
+    const late = early && (await believed(gateway, early))
+    if (late && late !== 'refused') expect(late.state).not.toBe('failed')
+    // And the message of the payment, coming again after money went back, asks for no more than was paid.
+    const message = world.callback(ref)
+    if (!message || company.can.refunds === 'none') return
+    await gateway.refund({ ref, refundId: 'all', amountFils: 12_345 })
+    const again = await believed(gateway, message)
+    if (again && again !== 'refused' && again.state === 'paid') expect(again.amountFils).toBe(12_345)
+  })
 })

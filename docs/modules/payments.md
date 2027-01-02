@@ -22,6 +22,19 @@
 - Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
 
+## Treat a friend
+
+- A guest picks dishes on `/treat/<branch>`, is told the last day it can be used, pays, and sends the link. The friend sees a four-character code; staff take the money off the bill as a deposit (its line reads "Treat CODE · name · dishes").
+- It is a deposit: held as money owed, and whether it gets a tax invoice when received follows the company's answer to that question for booking deposits (`tax.choices`). Unanswered, VAT is on the friend's bill.
+- Refused by the friend, or past its last day, it goes back to the card that paid. A company that will not take the refund leaves a notice to staff.
+- Only dishes with one price and nothing to choose, from the online menu: no alcohol or shisha.
+
+## Old payment pages and money too much
+
+- A page of ours (practice page, posted form, card widget) opened for a bill that has since been paid or changed says so and takes nothing.
+- When a bill is closed, its other open payment pages are closed at the companies.
+- A real company's own page cannot be changed by us. Money that arrives from it and finds no room on the bill is written down and sent back at once; the guest's screen says so. What the company will not send back waits for a person, as before. Money for a bill that only grew counts as a part of it.
+
 ## Payment companies
 
 - One file per company in `infrastructure/gateways/`, found by `infrastructure/registry.ts`. There is no list anywhere else: not in contracts, the database or the screens.

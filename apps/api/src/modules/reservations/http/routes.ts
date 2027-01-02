@@ -30,6 +30,7 @@ import {
   onlineCalendar,
   onlineFull,
   onlineHold,
+  onlinePhoneCode,
   onlinePlan,
   onlineTimes,
   onlineWait,
@@ -78,6 +79,9 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.onlineDays, (ctx, { params, query }) => onlineCalendar(ctx, params.branchId, query))
   implement.public(api.onlinePlan, (ctx, { params, query }) => onlinePlan(ctx, params.branchId, query))
   implement.public(api.onlineHold, (ctx, { params, body }) => onlineHold(ctx, params.branchId, body))
+  implement.public(api.onlinePhoneCode, (ctx, { params, body }) =>
+    onlinePhoneCode(ctx, params.branchId, body),
+  )
   implement.public(api.onlineBook, (ctx, { params, body }) => onlineBook(ctx, params.branchId, body))
   implement.public(api.myBooking, (ctx, { params }) => myBooking(ctx, params.token))
   implement.public(api.myChange, (ctx, { params, body }) => myChange(ctx, params.token, body))

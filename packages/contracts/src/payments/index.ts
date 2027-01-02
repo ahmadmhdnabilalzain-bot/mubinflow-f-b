@@ -1,3 +1,5 @@
+export * from './treats.ts'
+
 import { z } from 'zod'
 import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
@@ -732,6 +734,8 @@ export const PayLinkPage = z.object({
   state: PayLinkState,
   /** The guest paid and the payment company has not confirmed it yet. */
   confirming: z.boolean(),
+  /** What the guest has just paid found no room on the bill and is on its way back. */
+  returned: z.boolean().optional(),
 })
 export type PayLinkPage = z.infer<typeof PayLinkPage>
 
