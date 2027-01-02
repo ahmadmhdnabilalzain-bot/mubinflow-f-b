@@ -1,4 +1,4 @@
-import { hotelApi } from '@mubinflow/contracts'
+import { hotelApi, popupApi } from '@mubinflow/contracts'
 import { Contact, Hotel } from 'lucide-react'
 import { useHasFeature } from '@/entities/account'
 import { useSession } from '@/entities/session'
@@ -6,6 +6,8 @@ import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { LinkButton } from '@/shared/ui'
 import { HOTEL } from './common.tsx'
+
+const STALL = ['food_truck', 'catering']
 
 /** The other ways a bill can be paid in special venues. Nothing shows in any other venue. */
 export function PackPayActions({ checkId }: { checkId: string }) {
@@ -47,4 +49,13 @@ export function useHotelSystemConnected(): boolean {
   const hotel = has('hotel') && branch.venueTypes.some((v) => HOTEL.includes(v))
   const settings = useApi(hotelApi.settings, { enabled: hotel, live: ['segments'] })
   return hotel && settings.data?.connected === true
+}
+
+/** A food truck or stall can be set to cards only: the pay screen then offers no cash. */
+export function useCashless(): boolean {
+  const { branch } = useSession()
+  const has = useHasFeature()
+  const stall = has('catering') && branch.venueTypes.some((v) => STALL.includes(v))
+  const setting = useApi(popupApi.cashless, { enabled: stall, live: ['segments'] })
+  return stall && setting.data?.on === true
 }

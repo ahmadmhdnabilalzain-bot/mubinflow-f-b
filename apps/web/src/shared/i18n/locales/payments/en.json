@@ -527,5 +527,7 @@
   "receipt_value.uses": "Number of uses",
   "receipt_value.until": "Valid until",
   "receipt_value.not_invoice": "This is not a tax invoice",
-  "cards.print": "Print receipt"
+  "cards.print": "Print receipt",
+  "pay.no_cash": "Cards only here. No cash.",
+  "errors.cashless_here": "This branch takes no cash"
 }
