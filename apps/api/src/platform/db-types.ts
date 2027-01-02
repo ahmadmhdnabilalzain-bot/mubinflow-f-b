@@ -1708,6 +1708,7 @@ export interface GuestsValueAccount {
   rowVersion: Generated<number>
   rowNode: string | null
   held: Generated<boolean>
+  paused: Generated<boolean>
 }
 
 export interface GuestsValueEntry {
@@ -1762,6 +1763,7 @@ export interface IdentityApproval {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  actionHash: string | null
 }
 
 export interface IdentityApprovalRequest {
@@ -1781,6 +1783,7 @@ export interface IdentityApprovalRequest {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  action: NullableJson
 }
 
 export interface IdentityBranch {

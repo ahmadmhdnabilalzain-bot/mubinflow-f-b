@@ -348,3 +348,21 @@ describe('paying from a package is paying later', () => {
     ).rejects.toMatchObject({ code: 'forbidden' })
   })
 })
+
+describe('the most a package pays on one bill', () => {
+  it('holds however often the bill is charged', async () => {
+    const [bb] = await hotel.owner.call(hotelApi.packages)
+    await hotel.owner.call(hotelApi.savePackage, {
+      params: { id: bb?.id ?? '' },
+      body: { code: 'BB', name: 'Breakfast', perPersonFils: 50_000, limitPerBillFils: 1_000 },
+    })
+    const bill = await order()
+    const charge = () =>
+      hotel.owner.call(hotelApi.chargePackage, {
+        params: { id: bill.checkId },
+        body: { paymentId: id(), room: '109' },
+      })
+    expect((await charge()).usedFils).toBe(1_000)
+    await expect(charge()).rejects.toMatchObject({ code: 'package_used' })
+  })
+})

@@ -1,6 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, ApprovalContext, call, currentBranchId } from '@/shared/api'
+import { ApiError, ApprovalContext, call, currentBranchId, type RefusedAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, Dialog, PinPad, useErrorText } from '@/shared/ui'
 
@@ -12,8 +12,10 @@ export function ApprovalProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const answer = useRef<((token: string | null) => void) | null>(null)
+  const refused = useRef<RefusedAction | null>(null)
 
-  const request = useCallback((wanted: string) => {
+  const request = useCallback((wanted: string, action: RefusedAction) => {
+    refused.current = action
     setError(undefined)
     setPermission(wanted)
     return new Promise<string | null>((resolve) => {
@@ -32,12 +34,13 @@ export function ApprovalProvider({ children }: { children: ReactNode }) {
     answerWith(token)
   }
   const askElsewhere = async () => {
-    if (!permission) return
+    const action = refused.current
+    if (!permission || !action) return
     setError(undefined)
     try {
       const what = document.querySelector('h1')?.textContent?.slice(0, 120) ?? null
       const { id } = await call(identityApi.askApproval, {
-        body: { permission, branchId: currentBranchId(), what },
+        body: { permission, branchId: currentBranchId(), what, action },
       })
       setAsked(id)
     } catch (e) {
