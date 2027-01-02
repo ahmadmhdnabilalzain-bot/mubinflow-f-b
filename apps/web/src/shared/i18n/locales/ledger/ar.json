@@ -869,5 +869,7 @@
   "errors.partner_month_closed": "دفاتر ذلك الشهر مقفلة. ابدأ الحصة الجديدة من شهر لاحق.",
   "errors.date_in_future": "لا يمكن أن يكون التاريخ في المستقبل.",
   "errors.unknown_person": "اختر شخصاً يعمل هنا.",
-  "partners.ahead": "سُحب أكثر من النصيب"
+  "partners.ahead": "سُحب أكثر من النصيب",
+  "profit.group_cash": "عجز النقد في الأدراج",
+  "profit.group_cash_over": "زيادة النقد في الأدراج"
 }

@@ -84,6 +84,8 @@ export const Figures = z.object({
   /** Null when a brand is chosen: staff and other costs are not split by brand. */
   staffFils: z.int().nullable(),
   otherFils: z.int().nullable(),
+  /** Cash short of what the drawers should hold; below zero, cash over. Not part of otherFils. */
+  cashFils: z.int().nullable(),
   leftFils: z.int(),
   /** Wages of this period are not approved yet and were estimated from the last payroll. */
   staffEstimated: z.boolean(),
@@ -865,7 +867,7 @@ export const ledgerApi = {
     summary: 'What is behind a figure',
     access: 'ledger.view',
     query: Range.extend({
-      group: z.enum(['sales', 'food', 'staff', 'other']).optional(),
+      group: z.enum(['sales', 'food', 'staff', 'other', 'cash']).optional(),
       accountId: Id.optional(),
       brandId: Id.optional(),
     }),

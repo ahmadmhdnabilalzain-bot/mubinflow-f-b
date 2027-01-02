@@ -667,5 +667,7 @@
   "clock.expected_many": "It should pay for itself about then, going by the last {count} such weekdays.",
   "clock.expected_other": "It should pay for itself about then, going by the last {count} such weekdays.",
   "clock.unknown": "Not enough earlier days like this one to say when.",
-  "clock.unlikely": "A usual day like this would not pay for itself."
+  "clock.unlikely": "A usual day like this would not pay for itself.",
+  "home.part_cash_over": "Cash over in the drawers",
+  "home.part_cash_short": "Cash short in the drawers"
 }

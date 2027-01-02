@@ -850,5 +850,7 @@
   "errors.partner_month_closed": "The books of that month are closed. Start the new share later.",
   "errors.date_in_future": "The date cannot be in the future.",
   "errors.unknown_person": "Choose a person who works here.",
-  "partners.ahead": "Taken beyond their share"
+  "partners.ahead": "Taken beyond their share",
+  "profit.group_cash": "Cash short in the drawers",
+  "profit.group_cash_over": "Cash over in the drawers"
 }
