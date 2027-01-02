@@ -82,6 +82,7 @@ export interface CatalogItem {
   rowVersion: Generated<number>
   rowNode: string | null
   notInBranches: Generated<string[]>
+  calorieMethod: string | null
 }
 
 export interface CatalogItemOptionGroup {
@@ -1810,6 +1811,7 @@ export interface IdentityBranch {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  openedOn: string | null
 }
 
 export interface IdentityBranchEntity {

@@ -71,15 +71,36 @@ export const MENU_RULES: readonly MenuRule[] = [
   },
 ]
 
+/** Outlets open for less than this need not show calories yet. Abu Dhabi menu labelling policy. */
+export const CALORIE_EXEMPT_MONTHS = 6
+/** The tools Abu Dhabi approves are named in its policy. Only SEHHI was found by name in the research. */
+export const CALORIE_METHODS = ['sehhi', 'laboratory', 'food_database', 'software', 'other'] as const
+
+const monthsAfter = (day: string, months: number) => {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  return date.toISOString().slice(0, 10)
+}
+
 /** The rules in force on a day for one branch. */
 export function menuRules(
   /** tourismLicensed: the branch's own answer. Left out: taken to be so when it is inside a hotel. */
-  branch: { emirate: Emirate; insideHotel: boolean; tourismLicensed?: boolean | undefined },
+  branch: {
+    emirate: Emirate
+    insideHotel: boolean
+    tourismLicensed?: boolean | undefined
+    openedOn?: string | null | undefined
+  },
   day: string,
 ): readonly MenuRule[] {
   return MENU_RULES.filter(
     (r) =>
       r.emirates.includes(branch.emirate) &&
+      !(
+        r.requirement === 'calories' &&
+        branch.openedOn &&
+        day < monthsAfter(branch.openedOn, CALORIE_EXEMPT_MONTHS)
+      ) &&
       (!r.tourismOnly || (branch.tourismLicensed ?? branch.insideHotel)) &&
       r.validFrom <= day &&
       (!r.validTo || r.validTo >= day),

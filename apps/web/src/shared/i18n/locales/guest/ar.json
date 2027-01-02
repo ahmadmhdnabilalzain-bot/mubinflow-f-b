@@ -304,5 +304,9 @@
   "menu_language": "لغة القائمة",
   "picture_made": "صورة من صنع الحاسوب وليست صورة فعلية للطبق",
   "picture_made_short": "صورة حاسوبية",
-  "offer.off_amount": "يُخصم {amount} من فاتورتك."
+  "offer.off_amount": "يُخصم {amount} من فاتورتك.",
+  "mark.pork": "لحم خنزير",
+  "mark.alcohol": "كحول",
+  "mark.non_halal": "غير حلال",
+  "daily_kcal": "الاحتياج اليومي من الطاقة: {adult} سعرة حرارية لمن عمره 13 سنة فأكثر، و{child} سعرة للأطفال من 4 إلى 12 سنة."
 }

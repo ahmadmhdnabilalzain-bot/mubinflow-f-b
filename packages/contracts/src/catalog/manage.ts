@@ -52,6 +52,10 @@ export const ComboStepInput = z
   .refine((s) => s.max >= s.min, { message: 'max_below_min', path: ['max'] })
 export type ComboStepInput = z.infer<typeof ComboStepInput>
 
+/** How a dish's calories were worked out. The list is CALORIE_METHODS in uae-rules. */
+export const CalorieMethod = z.enum(['sehhi', 'laboratory', 'food_database', 'software', 'other'])
+export type CalorieMethod = z.infer<typeof CalorieMethod>
+
 const itemShape = {
   brandId: Id,
   name: Name,
@@ -74,6 +78,8 @@ const itemShape = {
   containsPork: z.boolean(),
   minAge: z.int().min(1).max(99).nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
+  /** How the figure was worked out. */
+  calorieMethod: CalorieMethod.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),

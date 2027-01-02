@@ -5,6 +5,7 @@ export interface BranchFacts {
   id: string
   emirate: Emirate
   insideHotel: boolean
+  openedOn?: string | null | undefined
   alcoholLicensed: boolean
   /** From the food safety record. Left out: pork is allowed, and a hotel is taken to be tourism licensed. */
   porkStatus?: PorkStatus | undefined
@@ -29,6 +30,7 @@ export interface ItemFacts extends Named {
   containsAlcohol: boolean
   containsPork: boolean
   calories: number | null
+  calorieMethod?: string | null | undefined
   diets: readonly string[]
   notInBranches: readonly string[]
   groups: readonly (Named & { options: readonly { name: string; nameAr: string | null }[] })[]
@@ -103,6 +105,9 @@ export function checkItem(item: ItemFacts, branches: readonly BranchFacts[], day
   if (item.containsPork) {
     if (sold.some((b) => b.porkStatus === 'stand_alone')) add('pork_stand_alone')
     else if (sold.some((b) => b.porkStatus === 'no_permit')) add('pork_no_permit')
+  }
+  if (item.calories !== null && rules.has('calories') && !item.calorieMethod) {
+    add('missing_calorie_method', 'warning')
   }
   if (item.calories === null) {
     if (rules.has('calories')) add('missing_calories', severity('calories'))

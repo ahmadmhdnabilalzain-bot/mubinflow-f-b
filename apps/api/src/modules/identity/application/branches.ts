@@ -18,6 +18,8 @@ const columns = (input: BranchInput) => ({
   tradeLicenceNo: input.tradeLicenceNo ?? null,
   venueTypes: input.venueTypes,
   insideHotel: input.insideHotel,
+  // Left out keeps what was there.
+  ...(input.openedOn === undefined ? {} : { openedOn: input.openedOn }),
   alcoholLicensed: input.alcoholLicensed,
   shishaLicensed: input.shishaLicensed,
   seats: input.seats ?? null,

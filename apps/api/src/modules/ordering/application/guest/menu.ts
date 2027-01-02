@@ -1,4 +1,5 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
+import { DAILY_KCAL } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
 import { approvedTranslations, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
@@ -84,6 +85,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
   return {
     sections,
     items,
+    ...(items.some((i) => i.calories !== null) ? { dailyKcal: DAILY_KCAL } : {}),
     ...(Object.keys(translations).length > 0 ? { translations } : {}),
   }
 }
