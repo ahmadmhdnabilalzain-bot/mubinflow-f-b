@@ -271,5 +271,16 @@
   "audit.alert_rule_saved": "Alert rule changed",
   "errors.bad_period": "The period ends before it starts.",
   "errors.unknown_person": "Choose somebody who works here.",
-  "report.table": "{name}, table"
+  "report.table": "{name}, table",
+  "filter.hour": "Time of day",
+  "filter.all_day": "All day",
+  "col.profit_after_cost": "After ingredients",
+  "rebuild.title": "Work the figures out again",
+  "rebuild.intro": "Rebuilds sales and cost figures from the invoices and stock records. Use it for sales made before these reports existed.",
+  "rebuild.run": "Work out again",
+  "rebuild.done_one": "Done: 1 document",
+  "rebuild.done_two": "Done: 2 documents",
+  "rebuild.done_few": "Done: {count} documents",
+  "rebuild.done_many": "Done: {count} documents",
+  "rebuild.done_other": "Done: {count} documents"
 }

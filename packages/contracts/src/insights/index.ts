@@ -41,6 +41,8 @@ export const InsightQuery = z.object({
   branchId: Id.optional(),
   compare: CompareWith.default('none'),
   group: DishGroup.optional(),
+  /** Only what was billed in this hour of the day, for the reports about dishes. */
+  hour: z.coerce.number().int().min(0).max(23).optional(),
 })
 export type InsightQuery = z.infer<typeof InsightQuery>
 

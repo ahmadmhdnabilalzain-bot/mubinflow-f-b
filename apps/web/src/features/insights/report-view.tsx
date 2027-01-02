@@ -6,7 +6,16 @@ import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
-import { Button, ChipGroup, EmptyState, ExportButton, LinkButton, PrintButton, QueryView } from '@/shared/ui'
+import {
+  Button,
+  ChipGroup,
+  EmptyState,
+  ExportButton,
+  LinkButton,
+  PrintButton,
+  QueryView,
+  SelectField,
+} from '@/shared/ui'
 import { ColumnChart } from './charts.tsx'
 import { saveCsv } from './csv.ts'
 import { FeesCard } from './fees.tsx'
@@ -24,10 +33,15 @@ export function ReportView({ kind }: { kind: ReportKind }) {
   const t = useT('insights')
   const filter = useReportFilter()
   const [group, setGroup] = useState<'food' | 'drinks' | ''>('')
+  const [hour, setHour] = useState('')
   const { can } = useSession()
   const query = useApi(insightsApi.report, {
     params: { report: kind },
-    query: { ...filter.query, ...(group && GROUPED.includes(kind) ? { group } : {}) },
+    query: {
+      ...filter.query,
+      ...(group && GROUPED.includes(kind) ? { group } : {}),
+      ...(hour && GROUPED.includes(kind) ? { hour: Number(hour) } : {}),
+    },
     keepPrevious: true,
     live: ['tax', 'ordering'],
   })
@@ -35,7 +49,7 @@ export function ReportView({ kind }: { kind: ReportKind }) {
     <>
       {filter.bar}
       {GROUPED.includes(kind) && (
-        <div className="mb-4" data-no-print>
+        <div className="mb-4 flex flex-wrap items-end gap-3" data-no-print>
           <ChipGroup
             label={t('filter.group')}
             value={[group || 'all']}
@@ -45,6 +59,17 @@ export function ReportView({ kind }: { kind: ReportKind }) {
             }}
             options={(['all', 'food', 'drinks'] as const).map((g) => ({ value: g, label: t(`group.${g}`) }))}
           />
+          <div className="w-44">
+            <SelectField
+              label={t('filter.hour')}
+              value={hour}
+              onChange={(e) => setHour(e.target.value)}
+              options={[
+                { value: '', label: t('filter.all_day') },
+                ...Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${h}:00` })),
+              ]}
+            />
+          </div>
         </div>
       )}
       {PROFIT.includes(kind) && can('insights.manage_alerts') && <FeesCard />}

@@ -271,5 +271,16 @@
   "audit.alert_rule_saved": "تم تغيير قاعدة تنبيه",
   "errors.bad_period": "الفترة تنتهي قبل أن تبدأ.",
   "errors.unknown_person": "اختر شخصاً يعمل هنا.",
-  "report.table": "{name}، جدول"
+  "report.table": "{name}، جدول",
+  "filter.hour": "وقت اليوم",
+  "filter.all_day": "طوال اليوم",
+  "col.profit_after_cost": "بعد تكلفة المكونات",
+  "rebuild.title": "إعادة حساب الأرقام",
+  "rebuild.intro": "يعيد بناء أرقام المبيعات والتكاليف من الفواتير وسجلات المخزون. استخدمه للمبيعات السابقة لوجود هذه التقارير.",
+  "rebuild.run": "أعد الحساب",
+  "rebuild.done_one": "تم: مستند واحد",
+  "rebuild.done_two": "تم: مستندان",
+  "rebuild.done_few": "تم: {count} مستندات",
+  "rebuild.done_many": "تم: {count} مستنداً",
+  "rebuild.done_other": "تم: {count} مستند"
 }

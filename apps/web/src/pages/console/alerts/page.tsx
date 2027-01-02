@@ -1,4 +1,5 @@
 import { type AlertKind, type AlertRule, insightsApi } from '@mubinflow/contracts'
+import { addDays, localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -39,7 +40,40 @@ export default function AlertsPage() {
           </ul>
         )}
       </QueryView>
+      <Rebuild />
     </>
+  )
+}
+
+/** For sales made before the reports existed, or after a repair: the figures are worked out from the documents again. */
+function Rebuild() {
+  const t = useT('insights')
+  const toast = useToast()
+  const today = localDate(new Date())
+  const [range, setRange] = useState({ from: addDays(today, -30), to: today })
+  const run = useAction(insightsApi.rebuild, {
+    refreshes: [insightsApi.home, insightsApi.report],
+    onDone: ({ documents }) => toast('done', t('rebuild.done', { count: documents })),
+  })
+  return (
+    <section className="mt-8 rounded-card border border-line bg-surface p-4 lg:max-w-3xl">
+      <h2 className="font-semibold">{t('rebuild.title')}</h2>
+      <p className="mt-1 text-sm text-ink-soft">{t('rebuild.intro')}</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        {(['from', 'to'] as const).map((key) => (
+          <TextField
+            key={key}
+            type="date"
+            label={t(`filter.${key}`)}
+            value={range[key]}
+            onChange={(e) => e.target.value && setRange({ ...range, [key]: e.target.value })}
+          />
+        ))}
+        <Button variant="secondary" busy={run.isPending} onClick={() => run.mutate({ body: range })}>
+          {t('rebuild.run')}
+        </Button>
+      </div>
+    </section>
   )
 }
 

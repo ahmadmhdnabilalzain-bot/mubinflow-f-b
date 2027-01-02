@@ -23,6 +23,7 @@ interface Built {
 interface Options {
   scope: Scope
   group: InsightQuery['group']
+  hour: InsightQuery['hour']
   /** Whether costs and profit may be shown. */
   seeCost: boolean
 }
@@ -146,7 +147,7 @@ const staff: Builder = async (ctx, { scope }) => {
 }
 
 /** What was sold of each dish, per channel when asked. */
-async function itemSums(ctx: Ctx, { scope, group }: Options, byChannel = false) {
+async function itemSums(ctx: Ctx, { scope, group, hour }: Options, byChannel = false) {
   const types: string[] | null = group ? [...GROUP_TYPES[group]] : null
   const rows = await query(
     ctx,
@@ -168,6 +169,7 @@ async function itemSums(ctx: Ctx, { scope, group }: Options, byChannel = false) 
       sum(l.discount_fils) as discount, sum(l.cost_fils) as cost,
       bool_or(l.incomplete or (not l.costed and l.qty > 0 and l.type in ('food', 'drink', 'alcohol'))) as incomplete
     from insights.sale_line l
+    ${hour === undefined ? sql`` : sql`join insights.sale s on s.id = l.sale_id and s.hour = ${hour}`}
     where ${within(scope, 'l')} ${types ? sql`and l.type = any(${types})` : sql``}
     group by l.menu_item_id, case when l.menu_item_id is null then l.name end${byChannel ? sql`, l.channel` : sql``}`,
   )
@@ -191,18 +193,25 @@ const byNet = (a: Draft, b: Draft) =>
 
 const items: Builder = async (ctx, options) => {
   const sums = await itemSums(ctx, options)
+  // What each dish earns over its ingredients, for those who may see costs.
   const list = columns([
     ['qty', 'qty'],
     ['discount', 'money'],
+    ...(options.seeCost ? ([['profit_after_cost', 'money']] as const) : []),
     ['net', 'money'],
   ])
   const rows = sums.map((s) => ({
     key: s.key,
     name: s.name,
     nameAr: s.nameAr,
-    values: [s.qty, s.discount, s.net],
+    values: [s.qty, s.discount, ...(options.seeCost ? [s.net - s.cost] : []), s.net],
   }))
-  return { columns: list, rows: rows.sort(byNet), totals: sumColumns(list, rows) }
+  return {
+    columns: list,
+    rows: rows.sort(byNet),
+    totals: sumColumns(list, rows),
+    incomplete: options.seeCost && sums.some((s) => s.incomplete),
+  }
 }
 
 const sections: Builder = async (ctx, options) => {
@@ -589,7 +598,7 @@ export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): P
   const range = { from: input.from, to: input.to }
   const previous = previousRange(range, input.compare)
   const build = (r: { from: string; to: string }) =>
-    BUILDERS[kind](ctx, { scope: { ...r, branchIds }, group: input.group, seeCost })
+    BUILDERS[kind](ctx, { scope: { ...r, branchIds }, group: input.group, hour: input.hour, seeCost })
   const now = await build(range)
   const before = previous ? await build(previous) : null
   // A day is set beside the day that far back, not beside the same date.

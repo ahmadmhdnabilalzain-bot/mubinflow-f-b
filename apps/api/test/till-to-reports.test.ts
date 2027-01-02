@@ -227,6 +227,14 @@ describe('every report ties to the books and the VAT return', () => {
     )
   })
 
+  it('shows best sellers of one hour, beside what they earn', async () => {
+    // Everything that evening was sold at noon in Dubai.
+    const noon = await query('items', { hour: '12', group: 'drinks' })
+    expect(column(noon, 'qty').Latte).toBeGreaterThan(0)
+    expect(column(noon, 'profit_after_cost').Latte).toBeLessThan(column(noon, 'net').Latte ?? 0)
+    expect((await query('items', { hour: '3' })).rows).toHaveLength(0)
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)

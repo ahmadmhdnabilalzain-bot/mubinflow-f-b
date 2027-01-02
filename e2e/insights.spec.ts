@@ -99,6 +99,8 @@ test('an owner changes who hears about what', async ({ page }) => {
   await page.goto('/')
   await openFromMenu(page, 'Settings', 'Alerts')
   const rule = page.getByTestId('rule-cash_short')
+  await page.getByRole('button', { name: 'Work out again' }).click()
+  await expect(page.getByText(/Done: 0 documents/).first()).toBeVisible()
   await rule.getByLabel('From (AED)').fill('75')
   await rule.getByRole('button', { name: 'Save rule' }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
