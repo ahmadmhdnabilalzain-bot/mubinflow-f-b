@@ -52,6 +52,10 @@ A booking carries the allergens somebody in the party must not eat, set by staff
 - Somebody practising who seats a party gets a practice order. The booking itself is real.
 - A party seated from the waiting list, or given a table only after it arrived, now gets its order too.
 
+## On the restaurant's own website
+
+Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that address may be framed by another site (`app.ts`); a guest's private link and every other page may not. A deposit opens in a new tab.
+
 ## With a server in the venue
 
 - Links and QR cards carry `services.guestUrl()`: the address of the cloud, which guests can reach from anywhere.

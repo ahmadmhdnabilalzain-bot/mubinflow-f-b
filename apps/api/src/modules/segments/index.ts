@@ -20,7 +20,7 @@ guardTillMethod(assertTakesCash)
 
 /** The only file other modules may import from segments. */
 export { spotItemIds } from './application/beach.ts'
-export { type EventDish, eventDishes } from './application/demand.ts'
+export { type EventDish, eventDishes, eventValues } from './application/demand.ts'
 export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
 
 export const segmentsModule: AppModule = {

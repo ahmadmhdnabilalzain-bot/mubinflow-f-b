@@ -91,6 +91,12 @@ export async function checkWebAddress(ctx: Ctx): Promise<WebAddress> {
   return view(ctx, { owned, pointsHere, secure: verified && (await probe.secure(current.host)) })
 }
 
+/** The start of every link sent to this branch's guests: its own web address once proved, else ours. */
+export async function guestBase(ctx: Ctx): Promise<string> {
+  const own = await row(ctx)
+  return own?.verifiedAt ? `https://${own.host}` : ctx.services.guestUrl()
+}
+
 /** The branch a verified address belongs to. */
 export async function branchOfHost(services: Services, host: string): Promise<string | null> {
   if (host === ourHost(services)) return null

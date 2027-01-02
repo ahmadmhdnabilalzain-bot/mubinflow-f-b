@@ -738,6 +738,23 @@ describe('paying from the phone', () => {
   })
 })
 
+describe('what bookings ahead are worth', () => {
+  it('starts from what a guest at a table has spent, and says nothing without that', async () => {
+    const spend = () => company.owner.call(orderingApi.spendPerGuest)
+    expect(await spend()).toEqual({ fils: null })
+    const order = await company.owner.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    })
+    await company.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [pizza()], send: true },
+    })
+    await payAll('T1')
+    // One pizza of 45.00 between two.
+    expect(await spend()).toEqual({ fils: 2_250 })
+  })
+})
+
 describe('a known guest', () => {
   const prove = async (who: Awaited<ReturnType<typeof phone>>, number = '050 123 4567') => {
     const { testCode = '' } = await who.call(api.phoneCode, { body: { phone: number, language: 'en' } })

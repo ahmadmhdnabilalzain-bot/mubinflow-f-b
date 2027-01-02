@@ -273,6 +273,8 @@ function Visit({
   const kiosk = visit.place === 'kiosk'
   const online = useOnline()
   useBrand(shop?.brand ?? visit.brand)
+  // A kiosk can bring everything within reach of somebody seated or short: the top half is left empty.
+  const [low, setLow] = useState(false)
   const saved = `${CART_KEY}:${location.pathname}`
   const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
   // Where the guest only pays, the bill is what they came for.
@@ -290,6 +292,7 @@ function Visit({
     setSheet(null)
     setPicked(null)
     setTab('menu')
+    setLow(false)
     restart()
   }, [restart])
   // A kiosk somebody walked away from starts over for the next person.
@@ -322,7 +325,12 @@ function Visit({
 
   return (
     // One column that may be narrower than what is in it, so that the row of sections scrolls and not the page.
-    <div className="grid grid-cols-1 gap-2">
+    <div className={cx('grid grid-cols-1 gap-2', low && 'pt-[40vh]')}>
+      {kiosk && (
+        <Button look="quiet" aria-pressed={low} onClick={() => setLow(!low)}>
+          {x.t(low ? 'kiosk.raise' : 'kiosk.lower')}
+        </Button>
+      )}
       {shop?.coverFileId && (
         <img
           src={picture(shop.coverFileId, 640)}
