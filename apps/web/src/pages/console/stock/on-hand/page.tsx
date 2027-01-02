@@ -56,6 +56,9 @@ export default function StockPage() {
       : t(`per.${r.baseUnit}`, { amount: format.money(unitPrice(r.unitCostMicro, r.baseUnit)) })
   const status = (r: StockRow) => (
     <span className="flex flex-wrap gap-1">
+      {r.blockedQty > 0 && (
+        <Badge tone="danger">{t('flag.blocked_qty', { qty: format.qty(r.blockedQty, r.baseUnit) })}</Badge>
+      )}
       {r.toFix && <Badge tone="warn">{t('flag.to_fix')}</Badge>}
       {r.low && <Badge tone="warn">{t('flag.low')}</Badge>}
       {expiring(r) && (
@@ -279,6 +282,11 @@ function IngredientPanel({ id, onClose }: { id: string; onClose: () => void }) {
           const now = (
             <div className="grid gap-5">
               <p className="text-3xl font-semibold num">{qty(d.ingredient.onHandQty)}</p>
+              {d.ingredient.blockedQty > 0 && (
+                <p className="text-danger">
+                  {t('detail.blocked', { qty: format.qty(d.ingredient.blockedQty, d.ingredient.baseUnit) })}
+                </p>
+              )}
               {d.ingredient.toFix && <p className="text-warn">{t('detail.to_fix')}</p>}
               <LevelForm key={d.ingredient.reorderQty ?? 'none'} detail={d} />
               {d.places.length > 0 && (
@@ -305,7 +313,8 @@ function IngredientPanel({ id, onClose }: { id: string; onClose: () => void }) {
                               {' '}
                               {t('flag.expires', { date: format.date(b.expiresOn) })}
                             </span>
-                          )}
+                          )}{' '}
+                          {b.blocked && <Badge tone="danger">{t('flag.blocked')}</Badge>}
                         </span>
                         {qty(b.qty)}
                       </li>

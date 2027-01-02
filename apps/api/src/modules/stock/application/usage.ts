@@ -53,39 +53,48 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
     note: input.note ?? null,
   })
   await post(ctx, moves, day)
+  await noteUsage(ctx, { ...input, id, day, valueMicro: micro, byName: ctx.actor.name })
+  return { ok: true as const }
+}
+
+/** The page of the waste book: what it was, why, who, and the loss for the accounts. */
+export async function noteUsage(
+  ctx: Ctx,
+  entry: Pick<z.output<typeof UsageInput>, 'kind' | 'qty'> &
+    Partial<z.output<typeof UsageInput>> & { id: string; day: string; valueMicro: number; byName: string },
+): Promise<void> {
   await ctx.tx
     .insertInto('stock.log')
     .values({
-      id,
+      id: entry.id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
       at: ctx.now.toISOString(),
-      kind: input.kind,
-      ingredientId: input.ingredientId ?? null,
-      menuItemId: input.menuItemId ?? null,
-      qty: input.qty,
-      reason: input.reason ?? null,
-      note: input.note ?? null,
-      photoFileId: input.photoFileId ?? null,
-      byName: ctx.actor.name,
-      valueMicro: micro,
+      kind: entry.kind,
+      ingredientId: entry.ingredientId ?? null,
+      menuItemId: entry.menuItemId ?? null,
+      qty: entry.qty,
+      reason: entry.reason ?? null,
+      note: entry.note ?? null,
+      photoFileId: entry.photoFileId ?? null,
+      byName: entry.byName,
+      valueMicro: entry.valueMicro,
     })
     .execute()
-  const valueFils = microToFils(micro)
+  const valueFils = microToFils(entry.valueMicro)
   if (valueFils !== 0) {
     await ctx.emit('stock.value_changed', {
-      sourceId: id,
-      kind: input.kind,
+      sourceId: entry.id,
+      kind: entry.kind,
       valueFils: -valueFils,
-      businessDay: day,
+      businessDay: entry.day,
     })
   }
-  await ctx.audit(input.kind === 'waste' ? 'stock.wasted' : 'stock.staff_meal', {
+  await ctx.audit(entry.kind === 'waste' ? 'stock.wasted' : 'stock.staff_meal', {
     entity: 'stock_log',
-    entityId: id,
-    details: { qty: input.qty, reason: input.reason ?? null },
+    entityId: entry.id,
+    details: { qty: entry.qty, reason: entry.reason ?? null },
   })
-  return { ok: true as const }
 }
 
 /** A batch of a prepared item: its ingredients leave stock, the batch comes in with its expiry date. */

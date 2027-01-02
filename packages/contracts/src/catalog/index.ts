@@ -135,6 +135,8 @@ export const IndexedItem = z.object({
   /** The usual price, without timed offers. */
   priceFils: z.int(),
   status: z.enum(['active', 'archived']),
+  /** As marked on the menu, not worked out from a recipe. */
+  allergens: z.array(Allergen),
   sectionNames: z.array(z.string()),
   options: z.array(
     z.object({

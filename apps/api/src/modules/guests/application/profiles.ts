@@ -184,6 +184,7 @@ export async function createGuest(
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       regularNumber,
       source,
       unsubscribeToken: randomBytes(18).toString('base64url'),

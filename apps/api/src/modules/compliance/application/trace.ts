@@ -224,6 +224,29 @@ const blockedEvent = (b: Row) => ({
   batchId: b.stockBatchId,
 })
 
+/** Tells stock, on the server that runs the branch. Another server hears of it through sync, in settleArrivals. */
+async function announce(ctx: Ctx, rows: readonly Row[], reason: string | null): Promise<void> {
+  for (const row of rows) {
+    const branch = ctx.inBranch(row.branchId)
+    if (!(await runsThisBranch(branch))) continue
+    if (reason === null) await branch.emit('compliance.batch_released', blockedEvent(row))
+    else await branch.emit('compliance.batch_blocked', { ...blockedEvent(row), reason })
+  }
+}
+
+/** The stock batches of the branch that must not be used now. */
+export async function blockedStock(ctx: Ctx): Promise<ReadonlySet<string>> {
+  const rows = await ctx.tx
+    .selectFrom('compliance.recall as r')
+    .innerJoin('compliance.batch as b', 'b.id', 'r.batchId')
+    .select('b.stockBatchId')
+    .where('r.branchId', '=', ctx.branch)
+    .where('r.releasedAt', 'is', null)
+    .where('b.stockBatchId', 'is not', null)
+    .execute()
+  return new Set(rows.flatMap((r) => r.stockBatchId ?? []))
+}
+
 /** Blocks the whole lot, in every branch that received it. */
 export async function blockBatch(ctx: Ctx, id: string, reason: string) {
   const batch = await batchRow(ctx, id)
@@ -254,7 +277,11 @@ export async function blockBatch(ctx: Ctx, id: string, reason: string) {
       dedupeKey: `compliance.blocked:${row.id}:${ctx.now.toISOString()}`,
     })
   }
-  await ctx.emit('compliance.batch_blocked', { ...blockedEvent(batch), reason })
+  await announce(
+    ctx,
+    rows.filter((r) => !already.has(r.id)),
+    reason,
+  )
   await ctx.audit('compliance.batch_blocked', {
     entity: 'batch',
     entityId: id,
@@ -295,10 +322,11 @@ export async function recallAction(ctx: Ctx, id: string, body: BodyOf<typeof com
     .where('releasedAt', 'is', null)
     .executeTakeFirst()
   if (!recall) throw invalid('not_blocked', 'Block the batch first')
+  const actionId = ctx.newId()
   await ctx.tx
     .insertInto('compliance.recallAction')
     .values({
-      id: ctx.newId(),
+      id: actionId,
       companyId: ctx.companyId,
       branchId: ctx.branch,
       recallId: recall.id,
@@ -326,7 +354,16 @@ export async function recallAction(ctx: Ctx, id: string, body: BodyOf<typeof com
       )
       .where('releasedAt', 'is', null)
       .execute()
-    await ctx.emit('compliance.batch_released', blockedEvent(batch))
+    await announce(ctx, rows, null)
+  }
+  if (body.action === 'disposed' && body.qty) {
+    await ctx.emit('compliance.batch_disposed', {
+      ...blockedEvent(batch),
+      actionId,
+      qty: body.qty,
+      note: body.note || null,
+      byName: ctx.actor.name,
+    })
   }
   await ctx.audit('compliance.recall_action', {
     entity: 'batch',
@@ -357,11 +394,7 @@ export async function settleArrivals(ctx: Ctx, table: string, ids: string[]): Pr
         .where('id', '=', recall.batchId)
         .executeTakeFirst()
       if (!batch) continue
-      const branch = ctx.inBranch(recall.branchId)
-      if (await runsThisBranch(branch)) {
-        if (recall.releasedAt) await branch.emit('compliance.batch_released', blockedEvent(batch))
-        else await branch.emit('compliance.batch_blocked', { ...blockedEvent(batch), reason: recall.reason })
-      }
+      await announce(ctx, [batch], recall.releasedAt ? null : recall.reason)
       if (!recall.releasedAt && (await runsCompanyWork(ctx))) await blockRestOfLot(ctx, batch)
     }
   } else if (table === 'compliance.batch' && (await runsCompanyWork(ctx))) {
@@ -398,10 +431,7 @@ async function blockRestOfLot(ctx: Ctx, batch: Row): Promise<void> {
       branchId: row.branchId,
       dedupeKey: `compliance.blocked_arrival:${row.id}`,
     })
-    const branch = ctx.inBranch(row.branchId)
-    if (await runsThisBranch(branch)) {
-      await branch.emit('compliance.batch_blocked', { ...blockedEvent(row), reason: open.reason })
-    }
+    await announce(ctx, [row], open.reason)
   }
 }
 
@@ -470,6 +500,7 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
         permission: 'compliance.record',
         dedupeKey: `compliance.blocked_arrival:${inserted.id}`,
       })
+      await announce(ctx, [inserted], recall.reason)
     }
   }
   await ctx.live('compliance', { branchId })

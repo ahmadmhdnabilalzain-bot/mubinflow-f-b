@@ -14,6 +14,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
+import { checkServing } from './serving.ts'
 import { readSettings } from './settings.ts'
 import { about, guestOf, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
@@ -97,6 +98,7 @@ export async function sendLines(
   options: { holdCourses?: readonly number[]; rush?: boolean } = {},
 ): Promise<void> {
   if (lines.length === 0) return
+  await checkServing(ctx, order, order.channel, lines)
   const stations = await listStations(ctx)
   const { releaseLeadMinutes } = await readSettings(ctx)
   const releaseAt = order.dueAt

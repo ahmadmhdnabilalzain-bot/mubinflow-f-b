@@ -1,6 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import { createCable } from '../apps/api/test/cable.ts'
-import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('a venue gets its own server, works without internet and everything arrives afterwards', async ({
   page,
@@ -44,12 +44,25 @@ test('a venue gets its own server, works without internet and everything arrives
   await expect(venue.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
   await expect(page.getByRole('row', { name: /Office PC.*Connected/ })).toBeVisible()
 
+  // The accounts of the company are kept in the cloud. The venue says so and points there.
+  const venueMenu = venue.getByRole('navigation', { name: 'Menu' })
+  await venueMenu.getByRole('button', { name: 'Money' }).click()
+  await expect(venueMenu.getByRole('link', { name: 'Invoices' })).toBeVisible()
+  await expect(venueMenu.getByRole('link', { name: 'Am I making money?' })).toHaveCount(0)
+  await venue.goto('/money/profit')
+  await expect(venue.getByText('This is done in the cloud')).toBeVisible()
+  await expect(venue.getByRole('link', { name: 'Open in the cloud' })).toHaveAttribute(
+    'href',
+    /\/money\/profit$/,
+  )
+  await venue.goto('/')
+
   cable.unplug()
   await expect(venue.getByText('No internet. Keep working')).toBeVisible()
   await expect(page.getByRole('row', { name: /Office PC.*Not connected.*Last seen/ })).toBeVisible()
 
   // The venue goes on.
-  await venue.getByRole('link', { name: 'Tills and screens' }).click()
+  await openFromMenu(venue, 'Settings', 'Tills and screens')
   await venue.getByRole('button', { name: 'Add screen' }).click()
   await venue.getByLabel('Name').fill('Bar till')
   await venue.getByRole('button', { name: 'Next' }).click()

@@ -341,6 +341,7 @@
   "memo.sale_cost": "Ingredients used",
   "memo.stock_waste": "Waste",
   "memo.stock_count": "Stock count difference",
+  "memo.stock_worth": "Stock set to what it is worth",
   "memo.stock_sale_reversed": "Stock returned from a void",
   "memo.stock_transfer_in": "Stock received from a branch",
   "memo.stock_transfer_out": "Stock sent to a branch",

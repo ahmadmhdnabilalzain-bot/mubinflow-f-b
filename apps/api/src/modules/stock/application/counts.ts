@@ -129,6 +129,7 @@ export async function startCount(
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       branchId: ctx.branch,
       kind: input.kind,
       startedBy: ctx.actor.id,

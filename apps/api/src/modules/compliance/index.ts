@@ -8,6 +8,7 @@ import { complianceRoutes } from './http/routes.ts'
 export { mayServe } from './application/serving.ts'
 export { setUpCompliance } from './application/setup.ts'
 export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'
+export { blockedStock } from './application/trace.ts'
 
 export const complianceModule: AppModule = {
   name: 'compliance',

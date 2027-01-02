@@ -11,7 +11,7 @@ let till: Client
 let tables: string[]
 
 beforeAll(async () => {
-  servers = await createTwoServers()
+  servers = await createTwoServers({ alcoholLicensed: true })
   const { company } = servers
   await company.owner.call(floorApi.quickSetup, {
     body: { areas: [{ name: 'Hall', count: 4, seats: 4 }] },
