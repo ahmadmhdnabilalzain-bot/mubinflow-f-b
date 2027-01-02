@@ -190,13 +190,28 @@ export function ItemSheet({
       onClose={onClose}
       footer={
         orderable ? (
-          <Button
-            wide
-            disabled={!ready}
-            onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
-          >
-            {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
-          </Button>
+          <div className="grid gap-2">
+            {conflicts.length > 0 && (
+              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-1 size-5"
+                />
+                {x.t('allergy_agree', {
+                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
+                })}
+              </label>
+            )}
+            <Button
+              wide
+              disabled={!ready}
+              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+            >
+              {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
+            </Button>
+          </div>
         ) : (
           <p className="text-center font-semibold">
             {item.soldOut ? x.t('sold_out') : item.askStaff ? x.t(`ask.${item.askStaff}`) : x.t('ask.order')}
@@ -318,19 +333,6 @@ export function ItemSheet({
                 +
               </Button>
             </div>
-            {conflicts.length > 0 && (
-              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-1 size-5"
-                />
-                {x.t('allergy_agree', {
-                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-                })}
-              </label>
-            )}
           </>
         )}
       </div>

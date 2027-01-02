@@ -1,9 +1,10 @@
 import type { Allergen, GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
 import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
 import { notices, payable } from './charges.ts'
+import { useOnline } from './offline.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
 
@@ -133,6 +134,10 @@ export function Cart({
       setError(e)
     }
   }
+  const online = useOnline()
+  useEffect(() => {
+    if (online) setError((e: unknown) => ((e as { code?: string } | null)?.code === 'network' ? null : e))
+  }, [online])
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
   // What the server compares with, so that a changed price is shown before it is sent.

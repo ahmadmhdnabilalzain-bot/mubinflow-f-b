@@ -172,6 +172,7 @@ test('a manager runs a happy hour and raises prices after seeing them', async ({
   await page.getByRole('tab', { name: 'Change many prices' }).click()
   await page.getByLabel('Percent').fill('10')
   await page.getByRole('button', { name: 'Show new prices' }).click()
+  await expect(page.getByText('stay as they are')).toBeVisible()
   await expect(page.getByRole('row', { name: /Grilled hammour.*78\.00.*85\.75/ })).toBeVisible()
   await page.getByRole('button', { name: 'Change 3 prices' }).click()
   await expect(page.getByText('3 prices changed', { exact: true })).toBeVisible()

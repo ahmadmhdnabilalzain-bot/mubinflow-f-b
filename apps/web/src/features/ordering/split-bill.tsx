@@ -147,6 +147,7 @@ function ByItems({ order, onSplit }: { order: Order; onSplit: (checks: string[][
   const t = useT('ordering')
   const localName = useLocalName()
   const qtyText = useQtyText()
+  const format = useFormat()
   const [bills, setBills] = useState<string[][]>([[]])
   const lines = order.lines.filter((l) => l.state === 'draft' || l.state === 'sent')
   const toggle = (bill: number, id: string) =>
@@ -156,6 +157,23 @@ function ByItems({ order, onSplit }: { order: Order; onSplit: (checks: string[][
       ),
     )
   const chosen = bills.filter((ids) => ids.length > 0)
+  const labels = lines.map((line) =>
+    [
+      `${qtyText(line)} ${localName(line)}`,
+      line.seat === null ? null : t('seat.number', { seat: line.seat }),
+      ...line.options.map(localName),
+      line.note,
+      format.money(line.amountFils),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  )
+  // Two of the same dish at the same price are still two buttons: they are counted.
+  const label = (at: number) => {
+    const text = labels[at] ?? ''
+    if (labels.filter((l) => l === text).length < 2) return text
+    return `${text} (${labels.slice(0, at + 1).filter((l) => l === text).length})`
+  }
   return (
     <div className="grid gap-3">
       <p className="text-ink-soft">{t('split.items_hint')}</p>
@@ -164,9 +182,9 @@ function ByItems({ order, onSplit }: { order: Order; onSplit: (checks: string[][
         <fieldset key={bill} className="grid gap-2">
           <legend className="font-semibold">{t('split.bill_n', { number: bill + 1 })}</legend>
           <div className="flex flex-wrap gap-2">
-            {lines.map((line) => (
+            {lines.map((line, at) => (
               <Chip key={line.id} on={ids.includes(line.id)} onClick={() => toggle(bill, line.id)}>
-                {qtyText(line)} {localName(line)}
+                {label(at)}
               </Chip>
             ))}
           </div>

@@ -5,6 +5,12 @@ import { useI18n, useT } from './index.tsx'
 
 const ZONE = 'Asia/Dubai'
 
+/** A day as the server sends it. */
+export const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A month as the server sends it. */
+export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+
 /** Formatting for screens. Western digits in both languages, as UAE receipts use. */
 export function useFormat() {
   const { lang, locale } = useI18n()
