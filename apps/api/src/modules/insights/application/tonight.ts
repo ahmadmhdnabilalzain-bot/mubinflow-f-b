@@ -2,6 +2,7 @@ import type { OwnerHome } from '@mubinflow/contracts'
 import { addDays, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { commissionDue } from '../../channels/index.ts'
 import { dayTakings, profitNowFigures } from '../../ledger/index.ts'
 import { branchWagesTonight } from '../../people/index.ts'
 import { clockText, expectedMinute, LEAST_DAYS } from '../domain/clock.ts'
@@ -27,8 +28,8 @@ const clockTime = (at: Date) =>
  */
 export async function tonightsProfit(ctx: Ctx, input: Tonight): Promise<NonNullable<OwnerHome['profit']>> {
   const { branchIds, day, closingHour } = input
-  const books = { salesFils: 0, foodFils: 0, staffFils: 0, otherFils: 0 }
-  const taken = { cardFils: 0, appFils: 0, bookedFeesFils: 0 }
+  const books = { salesFils: 0, foodFils: 0, staffFils: 0, otherFils: 0, cashFils: 0 }
+  const taken = { cardFils: 0, appFils: 0, bookedFeesFils: 0, bookedCommissionFils: 0 }
   let payrollEstimated = false
   for (const branchId of input.ledgerBranches) {
     const range = { from: day, to: day, ...(branchId ? { branchId } : {}) }
@@ -37,11 +38,13 @@ export async function tonightsProfit(ctx: Ctx, input: Tonight): Promise<NonNulla
     books.foodFils += figures.foodFils
     books.staffFils += figures.staffFils ?? 0
     books.otherFils += figures.otherFils ?? 0
+    books.cashFils += figures.cashFils ?? 0
     payrollEstimated ||= figures.staffEstimated
     const takings = await dayTakings(ctx, range)
     taken.cardFils += takings.cardFils
     taken.appFils += takings.appFils
     taken.bookedFeesFils += takings.bookedFeesFils
+    taken.bookedCommissionFils += takings.bookedCommissionFils
   }
 
   const hoursSold = await usualHours(ctx, branchIds, day)
@@ -70,16 +73,11 @@ export async function tonightsProfit(ctx: Ctx, input: Tonight): Promise<NonNulla
   }
   const wagesFils = clocked.any ? clocked.soFar : Math.round(books.staffFils * share)
 
-  const rates = await readFees(ctx)
-  const rated = rates.cardBp > 0 || rates.aggregatorBp > 0
-  // Fees in the books and the rest of the running costs are shared together, so that rounding adds nothing.
-  const runningFils = Math.round(books.otherFils * share)
-  const bookedFees = Math.round(taken.bookedFeesFils * share)
-  const feesFils = rated
-    ? Math.round((taken.cardFils * rates.cardBp + taken.appFils * rates.aggregatorBp) / 10_000)
-    : bookedFees
-  const fixedFils = runningFils - bookedFees
-  const netFils = books.salesFils - books.foodFils - wagesFils - fixedFils - feesFils
+  const fees = await sellingFees(ctx, { day, branchIds }, taken)
+  // Fees are counted as they stand; the rest of the running costs only as far as the day has gone.
+  const fixedFils = Math.round((books.otherFils - taken.bookedFeesFils) * share)
+  const feesFils = fees.fils
+  const netFils = books.salesFils - books.foodFils - wagesFils - fixedFils - feesFils - books.cashFils
 
   // A whole day of wages and running costs is what sales have to cover.
   const dayCosts = (clocked.any ? clocked.whole : books.staffFils) + books.otherFils - taken.bookedFeesFils
@@ -122,10 +120,32 @@ export async function tonightsProfit(ctx: Ctx, input: Tonight): Promise<NonNulla
     wagesFrom: clocked.any ? 'clock' : 'books',
     fixedFils,
     feesFils,
-    feesEstimated: rated,
+    feesEstimated: fees.estimated,
+    cashFils: books.cashFils,
     breakEven,
     hint,
   }
+}
+
+/**
+ * Card and delivery-app fees of the day. The owner's card rate, else what the books hold. Commission is what the books
+ * hold plus the agreed rate on what no statement covers yet; without agreed rates, the owner's own figure.
+ */
+async function sellingFees(
+  ctx: Ctx,
+  of: { day: string; branchIds: string[] },
+  taken: { cardFils: number; appFils: number; bookedFeesFils: number; bookedCommissionFils: number },
+) {
+  const rates = await readFees(ctx)
+  const card =
+    rates.cardBp > 0
+      ? Math.round((taken.cardFils * rates.cardBp) / 10_000)
+      : taken.bookedFeesFils - taken.bookedCommissionFils
+  const due = await commissionDue(ctx, of.day, of.branchIds)
+  let app = taken.bookedCommissionFils + due
+  const guessed = app === 0 ? Math.round((taken.appFils * rates.aggregatorBp) / 10_000) : 0
+  app += guessed
+  return { fils: card + app, estimated: rates.cardBp > 0 || due > 0 || guessed > 0 }
 }
 
 /** What was left of the sales after ingredients and fees over the four weeks before the day, from the books. */

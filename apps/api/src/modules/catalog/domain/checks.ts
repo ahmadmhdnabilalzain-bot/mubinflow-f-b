@@ -6,6 +6,7 @@ import {
   type PorkStatus,
   startsLater,
 } from '@mubinflow/uae-rules'
+import { nameHints } from './name-hints.ts'
 
 export interface BranchFacts {
   id: string
@@ -25,6 +26,7 @@ export interface Named {
 }
 
 export interface ItemFacts extends Named {
+  dishNumber?: number | null
   type: string
   soldBy: string
   priceFils: number
@@ -186,6 +188,7 @@ export function checkMenu(menu: MenuFacts, day: string): CheckProblem[] {
     }
     for (const item of section.items) found.push(...checkItem(item, menu.branches, day))
   }
+  found.push(...nameHints(menu.sections.flatMap((s) => s.items)))
   const unique = new Map(found.map((p) => [`${p.code}:${p.id}`, p]))
   return [...unique.values()].sort((a, b) => a.severity.localeCompare(b.severity))
 }

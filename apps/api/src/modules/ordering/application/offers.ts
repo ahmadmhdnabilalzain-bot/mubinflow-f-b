@@ -159,6 +159,7 @@ export async function redeemOffer(
     .selectFrom('ordering.orderLine')
     .select(['id', 'grossFils'])
     .where('id', 'in', input.lineIds)
+    .where('noDiscounts', '=', false)
     .execute()
   const ours = await offerDiscountIds(ctx, input.orderId)
   const standing = (

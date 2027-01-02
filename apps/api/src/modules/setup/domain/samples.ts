@@ -191,6 +191,43 @@ const DESCRIPTIONS: Record<string, [en: string, ar: string]> = {
   'Canapés, 6 pieces': ['Six small bites for each guest.', 'ست لقمات صغيرة لكل ضيف.'],
 }
 
+/** The library's recipe that a starter dish stands for. A buffet or a house mix has none. */
+const LIBRARY: Record<string, string> = {
+  Hummus: 'hummus',
+  Fattoush: 'fattoush',
+  'Lentil soup': 'lentil-soup',
+  'Chicken shish tawook': 'shish-taouk',
+  'Mixed grill': 'mixed-grill',
+  'Grilled hammour': 'grilled-hammour',
+  'Chicken biryani': 'chicken-biryani',
+  'Umm Ali': 'umm-ali',
+  Kunafa: 'kunafa',
+  Water: 'still-water',
+  'Soft drink': 'cola',
+  'Fresh lemon mint': 'lemon-mint',
+  'Karak tea': 'karak-tea',
+  Espresso: 'espresso',
+  'Flat white': 'flat-white',
+  'Spanish latte': 'spanish-latte',
+  'Iced Americano': 'iced-americano',
+  'Butter croissant': 'butter-croissant',
+  'Zaatar manakish': 'zaatar-manakish',
+  'Cheese manakish': 'cheese-manakish',
+  'Date cake': 'date-cake',
+  Fries: 'french-fries',
+  'Chicken wings': 'buffalo-wings',
+  'House lager, pint': 'draught-lager',
+  'House wine, glass': 'red-wine-glass',
+  'Gin and tonic': 'gin-tonic',
+  'Virgin mojito': 'virgin-mojito',
+  'Double apple': 'shisha-double-apple',
+  'Grape and mint': 'shisha-grape-mint',
+  'Beef burger': 'classic-beef-burger',
+  'Chicken shawarma wrap': 'chicken-shawarma-sandwich',
+  'Falafel wrap': 'falafel-sandwich',
+  'Loaded fries': 'loaded-fries',
+}
+
 const MILK = 'Milk: Full fat milk, Low fat milk, Oat milk 5, Almond milk 5'
 
 /** The questions a guest is asked about a coffee, from the first day. */
@@ -231,6 +268,7 @@ export function sampleDishes(venue: {
     type: Section[2]
     sizes?: string
     choice?: string
+    libraryKey?: string
     description: string
     descriptionAr: string
   })[]
@@ -250,6 +288,7 @@ export function sampleDishes(venue: {
         containsAlcohol,
         type: kind,
         ...QUESTIONS[name],
+        ...(LIBRARY[name] ? { libraryKey: LIBRARY[name] } : {}),
         description: DESCRIPTIONS[name]?.[0] ?? '',
         descriptionAr: DESCRIPTIONS[name]?.[1] ?? '',
       })),

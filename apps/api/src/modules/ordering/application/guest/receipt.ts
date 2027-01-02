@@ -4,7 +4,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
 import type { PublicCtx } from '../../../../platform/http.ts'
 import { mailReady } from '../../../../platform/mail/account.ts'
-import { receiptDocument } from '../../../tax/index.ts'
+import { receiptDocument, refundsOfInvoices } from '../../../tax/index.ts'
 import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
 import { guestLinkSender } from '../../infrastructure/receipts.ts'
 import { guestBase } from '../web-address.ts'
@@ -30,6 +30,7 @@ export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestRecei
       brand: lookOf(brand),
       canSend: (await guestLinkSender(inside, 'receipt')) !== null,
       canEmail: await mailReady(inside),
+      refunds: (await refundsOfInvoices(inside, [invoiceId])).map(({ invoiceId: _, ...refund }) => refund),
       canRate:
         (await hadTheirFood(inside, invoiceId)) &&
         (await notRatedYet(inside, await receiptNames(inside, invoiceId))),

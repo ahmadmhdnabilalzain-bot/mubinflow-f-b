@@ -8,9 +8,10 @@ import type {
   AppOrderLine,
   AppOrderProblem,
   AppOrderState,
+  CreditNoteDocument,
   TypedOrderInput,
 } from '@mubinflow/contracts'
-import { addDays, businessDay } from '@mubinflow/core'
+import { addDays, businessDay, mentionsAllergy } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -21,12 +22,13 @@ import { getBranch } from '../../identity/index.ts'
 import {
   applyPayment,
   cancelOrder,
+  dropAppOrder,
   handOverFood,
   orderProgress,
   orderView,
   placeAppOrder,
 } from '../../ordering/index.ts'
-import { issueCreditNote } from '../../tax/index.ts'
+import { getInvoice, issueCreditNote } from '../../tax/index.ts'
 import { mayAutoAccept, orderCode } from '../domain/rules.ts'
 import type { AppMessage, AppOrderMessage } from '../infrastructure/apps.ts'
 import { type BuiltMenu, buildMenu, lineFor, onApp } from './menu.ts'
@@ -220,6 +222,9 @@ async function readLines(ctx: Ctx, app: Account, message: AppOrderMessage): Prom
     0,
   )
   if (sum - message.discountFils !== message.totalFils) problems.add('total_differs')
+  const notes = [message.note, ...lines.map((l) => l.note)]
+  if (notes.some((note) => note && mentionsAllergy(note))) problems.add('allergy')
+  if (message.ownDelivery && !message.address?.trim()) problems.add('no_address')
   return { lines, problems: [...problems] }
 }
 
@@ -427,9 +432,31 @@ async function sendToKitchen(ctx: Ctx, app: Account, row: AppOrderRow): Promise<
   return updated
 }
 
-export async function accept(ctx: Ctx, id: string): Promise<{ order: AppOrder }> {
-  const { row, app } = await lockOrder(ctx, id)
+export async function accept(
+  ctx: Ctx,
+  id: string,
+  said: { allergyRead?: boolean; address?: string | undefined } = {},
+): Promise<{ order: AppOrder }> {
+  const locked = await lockOrder(ctx, id)
+  const { app } = locked
+  let { row } = locked
   if (row.state !== 'waiting') throw conflict('app_order_answered', 'Somebody already answered this order')
+  if ((row.problems as AppOrderProblem[]).includes('allergy')) {
+    if (!said.allergyRead) throw conflict('allergy_unread', 'Read what is said about an allergy first')
+    await ctx.audit('channels.allergy_read', {
+      entity: 'app_order',
+      entityId: id,
+      details: { code: row.code },
+    })
+  }
+  // Without an address no driver is ever offered it.
+  if (row.ownDelivery && !row.address?.trim()) {
+    if (!said.address) throw conflict('address_needed', 'Type the address from the app first')
+    row = await change(ctx, id, {
+      address: said.address,
+      problems: row.problems.filter((p) => p !== 'no_address'),
+    })
+  }
   return { order: toView(await sendToKitchen(ctx, app, row), app) }
 }
 
@@ -485,6 +512,13 @@ async function invoice(ctx: Ctx, app: Account, row: AppOrderRow): Promise<Record
       app.vatSeller === 'app' && app.appCompany ? { buyer: app.appCompany } : {},
     )
     if (result.invoice) {
+      await ctx.emit('channels.app_sale', {
+        paymentId: i === 0 ? row.paymentId : await stableId(ctx, 'payment', row.id, String(i)),
+        appName: app.name,
+        amountFils: check.openFils,
+        invoiceNumber: result.invoice.number,
+        businessDay: result.invoice.businessDay,
+      })
       paid = {
         invoiceId: result.invoice.id,
         totalFils: result.invoice.totals.totalFils,
@@ -540,7 +574,12 @@ export async function onOrderCancelled(ctx: Ctx, orderId: string): Promise<void>
 }
 
 /** The guest or the app cancelled. What the kitchen made is lost; what was not made goes back. */
-export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?: boolean): Promise<void> {
+export async function cancelByApp(
+  ctx: Ctx,
+  app: Account,
+  id: string,
+  said: { made?: boolean; reason?: string | undefined } = {},
+): Promise<void> {
   const row = await find(ctx, id)
   if (!row || row.state === 'rejected' || row.state === 'cancelled') return
   if (row.state === 'handed_over') {
@@ -552,9 +591,13 @@ export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?:
   }
   let creditNoteId: string | null = null
   if (row.invoiceId) {
-    const note = await issueCreditNote(ctx, { invoiceId: row.invoiceId, reason: `Cancelled by ${app.name}` })
+    const reason = said.reason ?? `Cancelled by ${app.name}`
+    const note = await issueCreditNote(ctx, { invoiceId: row.invoiceId, reason })
     creditNoteId = note.id
     await refunded(ctx, row, app, note.totals.totalFils, note.id)
+    // The state is set first, so that hearing of the cancellation changes nothing more.
+    await change(ctx, id, { state: 'cancelled' })
+    if (row.orderId) await dropAppOrder(ctx, row.orderId, reason)
   } else if (row.orderId) {
     const progress = await orderProgress(ctx, row.orderId)
     if (progress?.status === 'open') {
@@ -562,7 +605,7 @@ export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?:
       await change(ctx, id, { state: 'cancelled' })
       await cancelOrder(ctx, row.orderId, {
         reason: `Cancelled by ${app.name}`,
-        made: madeSaid ?? progress.started,
+        made: said.made ?? progress.started,
       })
     }
   }
@@ -608,12 +651,21 @@ export async function refunded(
   })
 }
 
-export async function cancelTyped(ctx: Ctx, id: string, made: boolean): Promise<{ order: AppOrder }> {
+export async function cancelTyped(
+  ctx: Ctx,
+  id: string,
+  input: { made: boolean; reason?: string | undefined },
+): Promise<{ order: AppOrder }> {
   const { row, app } = await lockOrder(ctx, id)
   if (row.state !== 'accepted' && row.state !== 'ready') {
     throw conflict('app_order_answered', 'Somebody already answered this order')
   }
-  await cancelByApp(ctx, app, id, made)
+  // With the sale written this gives money back: the same rule as any refund.
+  if (row.invoiceId) {
+    if (!input.reason) throw invalid('reason_needed', 'Say why the sale is taken back')
+    await ctx.allow('payments.refund')
+  }
+  await cancelByApp(ctx, app, id, input)
   return { order: toView((await find(ctx, id)) ?? row, app) }
 }
 
@@ -625,6 +677,9 @@ export async function typeOrder(
   if (!(await runsThisBranch(ctx)))
     throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   const app = await account(ctx, input.appId)
+  if (input.ownDelivery && !input.address?.trim()) {
+    throw invalid('address_needed', 'Type the address from the app first')
+  }
   const code = orderCode(input.code)
   if (!code) throw invalid('app_code', 'Type the order number from the tablet')
   await lockCode(ctx, app.id, code)
@@ -781,5 +836,55 @@ export async function matchItem(
     entityId: appId,
     details: { app: app.name, name: dish.name, externalId },
   })
+  await touched(ctx)
+}
+
+/** What a payout file can be short of because money was given back: these follow a credit note. */
+const GIVEN_BACK = ['refund', 'value_differs', 'net_differs', 'missing']
+
+/**
+ * A credit note written on an app sale from anywhere else, such as the back office. The app then owes that much less,
+ * the order is worth that much less in the app's figures, and what a payout file was short of because of it is settled.
+ * Safe to run twice.
+ */
+export async function onCreditNote(ctx: Ctx, note: CreditNoteDocument): Promise<void> {
+  const found = await ctx.tx
+    .selectFrom('channels.appOrder')
+    .select('id')
+    .where('invoiceId', '=', note.invoiceId)
+    .executeTakeFirst()
+  if (!found) return
+  const { row, app } = await lockOrder(ctx, found.id)
+  // Cancelled by the app or reversed from a payout: the books heard of it there.
+  if (row.state === 'cancelled') return
+  await refunded(ctx, row, app, note.totals.totalFils, note.id)
+  const { invoice, creditNotes } = await getInvoice(ctx, note.invoiceId)
+  const left = (key: 'totalFils' | 'netFils') =>
+    Math.max(0, invoice.totals[key] - creditNotes.reduce((s, n) => s + n.totals[key], 0))
+  let back = row.totalFils - left('totalFils')
+  await change(ctx, row.id, { totalFils: left('totalFils'), netFils: left('netFils') })
+  const short = await ctx.tx
+    .selectFrom('channels.difference')
+    .select(['id', 'claimFils'])
+    .where('appOrderId', '=', row.id)
+    .where('state', '=', 'open')
+    .where('kind', 'in', GIVEN_BACK)
+    .where('claimFils', '>', 0)
+    .orderBy('id')
+    .forUpdate()
+    .execute()
+  for (const difference of short) {
+    if (back <= 0) break
+    const off = Math.min(back, difference.claimFils)
+    back -= off
+    await ctx.tx
+      .updateTable('channels.difference')
+      .set({
+        claimFils: difference.claimFils - off,
+        ...(off === difference.claimFils ? { state: 'reversed' as const } : {}),
+      })
+      .where('id', '=', difference.id)
+      .execute()
+  }
   await touched(ctx)
 }

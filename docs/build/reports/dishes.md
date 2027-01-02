@@ -116,3 +116,23 @@ Not done: no label printer was tried; timing lines up one ticket, not two statio
 Fixed on the way: a per-kg price unmarked on the phone, weighed lines printed as bare grams, a set step of several dishes impossible from a phone. Built: market price, per 100 g, minimum number, per person, boxes with repeats, happy-hour exclusions, sizes side by side, per-branch price format, signs, legend and note, description styles with a proposal from the recipe, starter menus with descriptions. Migrations 3170 and 3171.
 
 Not done: brunch package tiers and child bands; shisha head change on the session board; the menu board does not use the branch's writing style. The Arabic of starter-menu descriptions and signs needs a native reader.
+
+## 11. Follow-on: library gaps, example food cost, pork marks
+
+31 dishes and drinks added from the study's venue lists (`dishes/uae-menus.ts`); starter menus now carry recipes and show food cost at once (migration 3172); library ingredients from pork are marked so recipe marks catch them.
+
+**Not proven:** the example purchase prices are estimates I wrote, not researched with any supplier; they are labelled so on screen and never reach accounts or sale cost. The new recipes are typical ones, not checked by a chef. Boxes and whole cakes are not in the library (it holds one portion).
+
+## 12. Follow-on: what the owner's thirteen menus need (docs/research/08)
+
+Built (migrations 3330 to 3332), in the words of the research table: one price grid per section with empty places; extras told once; a line under a section title; framed group and one dish shown big; country, kind and ABV line; serves how many; "New" until a date; "from 5 pm" and "from a day" in words, and not orderable before; dish numbers, found by the till's search; "discounts not applicable", obeyed by price rules, offers, codes, rewards, leftovers and manual discounts; the fee and VAT sentence from the branch's real charges; 850/kg; section picture with names; English and Arabic together on phones; square and tall pictures of a section; extras written on the dish ("Double +25"); protein; raw-food warning; highlighted sentence; name hints before publishing. Module notes: `docs/modules/catalog.md`.
+
+Proof: `e2e/owner-menus.spec.ts` builds each of the 13 structures with made-up data and reads it on the phone in English and Arabic and on paper, and covers the pictures and the hints; `apps/api/test/menu-facts.test.ts` covers the money and ordering rules. Guest page 85,082 bytes of 88,000 when measured before the last merge; the full run's weight test checks the final build.
+
+Decided without asking: a manager can still give away a "no discounts" dish that went wrong; prepaid passes and minimum-spend repricing are not treated as discounts; a branch's or area's standing price still applies to such a dish. To get the guest page under its limit (stage-5 had it at 94,354), the receipt, shared bill, payment link and kiosk payment now load when asked for.
+
+Not done: a third language shown beside the names (a translation still replaces the English); sub-groups inside one section; a raw or chilli icon (letters and words only); the till shows "sold out" rather than "from 17:00" for a dish not served yet; the demo restaurant does not show these yet. Looks are for the design phase. The new Arabic wording needs a native reader.
+
+Full run on `d5702a2a6` (stage-5 `ac9886e11` joined): types, lint and build clean; unit and database tests 4,217 passed, 3 failed, 1 skipped; browser tests 551 passed, 4 failed. All 7 failures happen the same way on `ac9886e11` without this branch, and are not fixed here: `guestaccount/guest-account.test.ts` (2, bookings come back empty), `shared/i18n/texts.test.ts` (`ordering: already_came_back`, `note_needed` have no words), `e2e/food-law` (alcohol report heading not found), `e2e/publicpage` (2, booking link not shown), `e2e/tax.spec` (36 px sideways scroll on a phone). So this work is not "done" in the sense of CLAUDE.md until stage-5 is green.
+
+Then stage-5 `fc271147b` was joined (`611f69534`): lint, types (no errors) and build; unit and database tests 2 of 575 files failed (`devices.test.ts` 3 kitchen-paper allergy tests, `operator/plan-lists` "decided for every endpoint"); the affected browser journeys (owner menus, menu shapes, guest weight, guest rest, guest ordering, food law, public page, tax) 52 passed, 3 failed (`food-law` alcohol report, `guest-rest` pay-only in Arabic, `publicpage` in Arabic). The same 7 fail on `fc271147b` without this branch. The whole browser suite was not run again after this merge.

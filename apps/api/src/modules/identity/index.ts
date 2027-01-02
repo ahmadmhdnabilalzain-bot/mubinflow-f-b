@@ -1,4 +1,4 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, onArrival } from '../../platform/module.ts'
 import { identityRoutes } from './http/routes.ts'
 
 export {
@@ -51,4 +51,13 @@ export {
   setPasswordResetSender,
 } from './infrastructure/reset-sender.ts'
 
-export const identityModule: AppModule = { name: 'identity', routes: identityRoutes }
+export const identityModule: AppModule = {
+  name: 'identity',
+  routes: identityRoutes,
+  handlers: [
+    // A question or its answer from the other server: the screens waiting for it look again.
+    onArrival(['identity.approval_request'], 'identity.approvals_arrived', async (ctx) => {
+      await ctx.live('approvals', { branchId: null })
+    }),
+  ],
+}

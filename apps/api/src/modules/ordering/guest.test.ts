@@ -8,6 +8,7 @@ import {
   guestsApi,
   identityApi,
   orderingApi,
+  paymentsApi,
   type ShopSettings,
 } from '@mubinflow/contracts'
 import { sql } from 'kysely'
@@ -500,6 +501,27 @@ describe('a photographed code', () => {
 })
 
 describe('the visit ends', () => {
+  it('and what is given back afterwards shows on the order page and the receipt', async () => {
+    const guest = await phone()
+    await send(guest)
+    await payAll('T1')
+    await t.drainEvents()
+    const [receipt] = (await state(guest)).receipts
+    expect(receipt).toMatchObject({ refundedFils: 0 })
+    const token = receipt?.token ?? ''
+    const invoiceId = await t.as(company, async (ctx) =>
+      ctx.tx.selectFrom('tax.invoice').select('id').orderBy('issuedAt', 'desc').executeTakeFirstOrThrow(),
+    )
+    await company.owner.call(paymentsApi.creditInvoice, {
+      params: { id: invoiceId.id },
+      body: { refundId: crypto.randomUUID(), reason: 'Cold coffee', lines: null },
+    })
+    await t.drainEvents()
+    expect((await state(guest)).receipts[0]).toMatchObject({ refundedFils: receipt?.totalFils })
+    const paper = await t.anonymous().call(api.receipt, { params: { token } })
+    expect(paper.refunds).toMatchObject([{ totalFils: receipt?.totalFils }])
+  })
+
   it('when the bill is paid: the old page orders nothing, a new scan starts fresh', async () => {
     const orderer = await phone()
     const onlooker = await phone()
@@ -924,6 +946,7 @@ describe('the limits hold', () => {
 describe('the online shop', () => {
   const shop: ShopSettings = {
     enabled: true,
+    rounds: false,
     pickup: true,
     delivery: true,
     zones: [

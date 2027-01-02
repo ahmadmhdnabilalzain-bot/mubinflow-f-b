@@ -1,4 +1,4 @@
-import { insightsApi } from '@mubinflow/contracts'
+import { comparisonApi, energyApi, insightsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
@@ -6,9 +6,11 @@ import { ask } from '../application/ask.ts'
 import { branchCauses } from '../application/branches.ts'
 import { cameraSettings, camerasHere, openCameras, saveCameraSettings } from '../application/cameras.ts'
 import { changeReviews, noteChange, removeChange } from '../application/changes.ts'
+import { agreeToCompare, comparison } from '../application/comparison.ts'
 import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
+import { energyBoard, readMeter, saveEnergyBill } from '../application/energy.ts'
 import { addSide, exceptions } from '../application/exceptions.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
@@ -34,6 +36,8 @@ import { why, whyBill } from '../application/why.ts'
 const ok = { ok: true as const }
 
 export function insightsRoutes(implement: Implement): void {
+  implement(comparisonApi.comparison, (ctx) => comparison(ctx))
+  implement(comparisonApi.agree, (ctx, { body }) => agreeToCompare(ctx, body))
   implement(insightsApi.home, (ctx, { query }) => home(ctx, query.branchId))
   implement(insightsApi.today, (ctx, { query }) => todayThree(ctx, query.branchId))
   implement(insightsApi.putOffToday, async (ctx, { body }) => {
@@ -172,4 +176,7 @@ export function insightsRoutes(implement: Implement): void {
     return ok
   })
   implement(insightsApi.rebuild, (ctx, { body }) => rebuild(ctx, body))
+  implement(energyApi.board, (ctx) => energyBoard(ctx))
+  implement(energyApi.saveBill, (ctx, { params, body }) => saveEnergyBill(ctx, params.id, body))
+  implement(energyApi.readMeter, (ctx, { params, body }) => readMeter(ctx, params.id, body))
 }

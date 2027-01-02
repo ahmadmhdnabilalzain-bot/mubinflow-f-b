@@ -1326,7 +1326,7 @@ for (const language of ['en', 'ar'] as const) {
       .click()
 
     await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
-    await page.getByRole('link', { name: ar ? /^التالية/ : /^Next: bill/ }).click()
+    await page.getByRole('link', { name: ar ? /^التالي: / : /^Next: bill/ }).click()
     await expect(page.getByTestId('table-left')).toContainText(ar ? 'المتبقي' : 'Left to pay')
     await expectGoodPage(page)
     await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
@@ -1419,10 +1419,16 @@ for (const lang of ['en', 'ar'] as const) {
     await button(page, words.exact).click()
     await expect.poll(() => sent.length).toBe(1)
     await page.reload()
-    await button(page, words.half).click()
-    await button(page, words.exact).click()
-    await expect.poll(() => sent.length).toBe(2)
-    expect(sent[1]?.paymentId).toBe(sent[0]?.paymentId)
+    // The till kept it: it sends it again itself, and does not ask for the money a second time.
+    await expect(page.getByTestId('kept')).toBeVisible()
+    await expect(button(page, words.exact)).toHaveCount(0)
+    await expect.poll(() => sent.length).toBeGreaterThan(1)
+    expect(new Set(sent.map((s) => s.paymentId)).size).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(page.getByTestId('kept')).toHaveCount(0)
+    const view = await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })
+    expect(view.payments.map((p) => p.id)).toEqual([sent[0]?.paymentId])
   })
 }
 

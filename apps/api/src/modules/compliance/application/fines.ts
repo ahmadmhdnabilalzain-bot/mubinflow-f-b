@@ -269,6 +269,14 @@ export async function addFineStep(ctx: Ctx, id: string, body: BodyOf<typeof fine
   if (body.kind === 'prevented' && !fine.prevention) {
     throw invalid('fine_no_prevention', 'First write what stops the next one')
   }
+  if (body.kind === 'paid') {
+    // What is written here goes into the books, so it is held to the fine.
+    if (body.amountFils > state.amountFils) {
+      throw invalid('fine_overpaid', 'This is more than the fine')
+    }
+    // The owner's own money is a matter of the whole company.
+    if (body.paidFrom === 'owner_capital') await ctx.requireEverywhere('compliance.manage')
+  }
   await keepPapers(ctx, body.proofIds)
   await ctx.tx
     .insertInto('compliance.fineStep')

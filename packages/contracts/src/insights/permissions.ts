@@ -27,6 +27,11 @@ export const insightsPermissions = {
     ar: 'إدارة مسابقات المبيعات للموظفين',
     roles: ['manager'],
   },
+  'insights.meter': {
+    en: 'Read the electricity, water and gas meters',
+    ar: 'قراءة عدادات الكهرباء والماء والغاز',
+    roles: ['manager', 'accountant', 'cashier', 'kitchen'],
+  },
   'insights.plan': {
     en: 'Note changes, try prices and write down what is on in town',
     ar: 'تدوين التغييرات وتجربة الأسعار وتسجيل فعاليات المدينة',

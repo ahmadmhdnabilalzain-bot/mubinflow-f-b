@@ -131,6 +131,21 @@ export interface CatalogItem {
   healthyApprovedOn: string | null
   healthyApprovalRef: string | null
   nutriMark: 'a' | 'b' | 'c' | 'd' | 'e' | null
+  dishNumber: number | null
+  serves: number | null
+  newUntil: string | null
+  servedFrom: string | null
+  availableFrom: string | null
+  originCountry: string | null
+  drinkStyle: string | null
+  drinkStyleAr: string | null
+  abvBp: number | null
+  proteinG: number | null
+  raw: Generated<boolean>
+  noDiscounts: Generated<boolean>
+  portionGrams: number | null
+  pieces: number | null
+  sizePhotoFileId: string | null
 }
 
 export interface CatalogItemOptionGroup {
@@ -211,6 +226,8 @@ export interface CatalogOptionGroup {
   rowNode: string | null
   status: Generated<'active' | 'archived'>
   allergensChecked: Generated<boolean>
+  onMenu: Generated<boolean>
+  spice: Generated<boolean>
 }
 
 export interface CatalogOrderCode {
@@ -375,6 +392,12 @@ export interface CatalogSection {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  note: string | null
+  noteAr: string | null
+  layout: Generated<'list' | 'grid' | 'framed'>
+  addGroupId: string | null
+  pictureFileId: string | null
+  featuredItemId: string | null
 }
 
 export interface CatalogSectionItem {
@@ -1054,6 +1077,9 @@ export interface ComplianceEquipment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  boughtOn: string | null
+  newPriceFils: number | null
+  lifeYears: number | null
 }
 
 export interface ComplianceEquipmentEvent {
@@ -1071,6 +1097,8 @@ export interface ComplianceEquipmentEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  costFils: number | null
+  daysOut: number | null
 }
 
 export interface ComplianceFine {
@@ -1113,6 +1141,19 @@ export interface ComplianceFineStep {
   note: string | null
   proofIds: Generated<string[]>
   byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceFryerRule {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  changeAfterBaskets: number
+  portionsPerBasket: number
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1290,6 +1331,19 @@ export interface ComplianceItemRecord {
   firm: string | null
 }
 
+export interface ComplianceOilChange {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  changedAt: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceOilCollection {
   id: string
   companyId: string
@@ -1394,6 +1448,22 @@ export interface ComplianceRenewalStep {
   rowNode: string | null
 }
 
+export interface ComplianceReportMark {
+  id: string
+  companyId: string
+  branchId: string | null
+  reportKey: string
+  period: string
+  done: boolean
+  turn: number
+  markedByName: string
+  markedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceSafetyLog {
   id: string
   companyId: string
@@ -1481,6 +1551,7 @@ export interface ComplianceViolation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  assigneeName: string | null
 }
 
 export interface ComplianceVisit {
@@ -1501,6 +1572,7 @@ export interface ComplianceVisit {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reportText: string | null
 }
 
 export interface ComplianceWallCheck {
@@ -1527,6 +1599,61 @@ export interface ComplianceWallItem {
   key: string
   title: string | null
   notNeededReason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomDocument {
+  id: string
+  companyId: string
+  folderId: string
+  title: string
+  kind: 'contract' | 'licence' | 'other'
+  fileId: string
+  sha256: string | null
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomFolder {
+  id: string
+  companyId: string
+  name: string
+  snapshot: NullableJson
+  sealedAt: string | null
+  digest: string | null
+  madeByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomLink {
+  id: string
+  companyId: string
+  folderId: string
+  who: string
+  tokenHash: string
+  endsAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomOpening {
+  id: string
+  companyId: string
+  linkId: string
+  documentId: string | null
+  openedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2934,6 +3061,34 @@ export interface InsightsChangeNote {
   rowNode: string | null
 }
 
+export interface InsightsComparisonConsent {
+  id: string
+  companyId: string
+  agreed: boolean
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsComparisonFigure {
+  id: string
+  companyId: string
+  month: string
+  venueType: string
+  emirate: string
+  avgBillFils: number
+  foodCostBp: number | null
+  discountBp: number
+  cancelledBp: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsContest {
   id: string
   companyId: string
@@ -3029,6 +3184,22 @@ export interface InsightsDrawerOpen {
   rowNode: string | null
 }
 
+export interface InsightsEnergyBill {
+  id: string
+  companyId: string
+  branchId: string
+  utility: 'electricity' | 'water' | 'gas' | 'cooling'
+  periodFrom: string
+  periodTo: string
+  unitsMilli: number
+  costFils: number
+  purchasingBillId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsIngredientPrice {
   id: string
   companyId: string
@@ -3036,6 +3207,21 @@ export interface InsightsIngredientPrice {
   billId: string
   date: string
   unitPriceMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsMeterReading {
+  id: string
+  companyId: string
+  branchId: string
+  utility: 'electricity' | 'water' | 'gas' | 'cooling'
+  at: string
+  valueMilli: number
+  moment: 'closing' | 'opening'
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3931,6 +4117,7 @@ export interface NightlifeCloak {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: string | null
 }
 
 export interface NightlifeCoalRound {
@@ -4024,6 +4211,20 @@ export interface NightlifeEvent {
   rowVersion: Generated<number>
   rowNode: string | null
   online: Generated<boolean>
+}
+
+export interface NightlifeLastCallTold {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  toldAt: string
+  toldByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface NightlifeListEntry {
@@ -4228,7 +4429,7 @@ export interface NightlifeValetTicket {
   plate: string
   car: string | null
   orderId: string | null
-  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned' | 'overnight'>
   parkedAt: string
   askedAt: string | null
   returnedAt: string | null
@@ -4723,6 +4924,30 @@ export interface OrderingFeeRefund {
   rowNode: string | null
 }
 
+export interface OrderingFoundItem {
+  id: string
+  companyId: string
+  branchId: string
+  what: string
+  foundAt: string
+  businessDay: string
+  foundBy: string
+  tableId: string | null
+  place: string | null
+  photoFileId: string | null
+  status: Generated<'kept' | 'returned' | 'disposed'>
+  askedAt: string | null
+  askedBy: string | null
+  askedOrderId: string | null
+  note: string | null
+  closedAt: string | null
+  closedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -4904,6 +5129,7 @@ export interface OrderingOrderLine {
   priceSet: Generated<boolean>
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
+  noDiscounts: Generated<boolean>
 }
 
 export interface OrderingOrderTable {
@@ -4973,6 +5199,38 @@ export interface OrderingReceiptSend {
   branchId: string
   invoiceId: string
   phoneHash: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingRound {
+  id: string
+  companyId: string
+  branchId: string
+  hostName: string
+  hostPhone: string
+  pickupAt: string
+  closesAt: string
+  pays: 'each' | 'host'
+  language: 'en' | 'ar'
+  orderId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingRoundPick {
+  id: string
+  companyId: string
+  branchId: string
+  roundId: string
+  name: string
+  lines: Json
+  orderId: string | null
   at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -5149,6 +5407,22 @@ export interface OrderingWebAddress {
   rowNode: string | null
 }
 
+export interface PaymentsAppMoney {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'payment' | 'refund'
+  at: string
+  businessDay: string
+  amountFils: number
+  appName: string
+  about: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsAttempt {
   id: string
   companyId: string
@@ -5229,6 +5503,23 @@ export interface PaymentsChargeback {
   note: string | null
   fileIds: Generated<string[]>
   recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsDepositAnswer {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  depositId: string
+  useOnBill: boolean
+  choice: 'keep' | 'give_back'
+  reason: string
+  byName: string | null
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6048,6 +6339,18 @@ export interface PeopleProcedure {
   title: string
   body: string
   archived: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeoplePulse {
+  id: string
+  companyId: string
+  branchId: string
+  week: string
+  answer: 'good' | 'okay' | 'hard'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7202,6 +7505,7 @@ export interface ReservationsPhoneCode {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  abroad: Generated<boolean>
 }
 
 export interface ReservationsReminder {
@@ -7279,6 +7583,7 @@ export interface ReservationsReservation {
   blind: Generated<boolean>
   declined: Generated<boolean>
   allergyConsentAt: string | null
+  needs: Generated<string[]>
 }
 
 export interface ReservationsRules {
@@ -8044,6 +8349,18 @@ export interface StockDecision {
   rowNode: string | null
 }
 
+export interface StockExamplePrice {
+  id: string
+  companyId: string
+  ingredientId: string
+  netFils: number
+  qty: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockIngredient {
   id: string
   companyId: string
@@ -8394,6 +8711,23 @@ export interface StockTransferRefusal {
   reason: string
   photoFileIds: Generated<string[]>
   byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockYieldTest {
+  id: string
+  companyId: string
+  branchId: string
+  ingredientId: string
+  inQty: number
+  outQty: number
+  note: string | null
+  byName: string
+  at: string
+  sendingKey: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8820,6 +9154,7 @@ export interface DB {
   'compliance.equipmentEvent': ComplianceEquipmentEvent
   'compliance.fine': ComplianceFine
   'compliance.fineStep': ComplianceFineStep
+  'compliance.fryerRule': ComplianceFryerRule
   'compliance.haccpReview': ComplianceHaccpReview
   'compliance.haccpStep': ComplianceHaccpStep
   'compliance.idCheck': ComplianceIdCheck
@@ -8829,6 +9164,7 @@ export interface DB {
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.oilChange': ComplianceOilChange
   'compliance.oilCollection': ComplianceOilCollection
   'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
@@ -8836,6 +9172,7 @@ export interface DB {
   'compliance.recall': ComplianceRecall
   'compliance.recallAction': ComplianceRecallAction
   'compliance.renewalStep': ComplianceRenewalStep
+  'compliance.reportMark': ComplianceReportMark
   'compliance.safetyLog': ComplianceSafetyLog
   'compliance.sentLine': ComplianceSentLine
   'compliance.sortedWaste': ComplianceSortedWaste
@@ -8843,6 +9180,10 @@ export interface DB {
   'compliance.visit': ComplianceVisit
   'compliance.wallCheck': ComplianceWallCheck
   'compliance.wallItem': ComplianceWallItem
+  'dealroom.document': DealroomDocument
+  'dealroom.folder': DealroomFolder
+  'dealroom.link': DealroomLink
+  'dealroom.opening': DealroomOpening
   'devices.bridge': DevicesBridge
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
@@ -8926,13 +9267,17 @@ export interface DB {
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
   'insights.changeNote': InsightsChangeNote
+  'insights.comparisonConsent': InsightsComparisonConsent
+  'insights.comparisonFigure': InsightsComparisonFigure
   'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.drawerOpen': InsightsDrawerOpen
+  'insights.energyBill': InsightsEnergyBill
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.meterReading': InsightsMeterReading
   'insights.neighbourPrice': InsightsNeighbourPrice
   'insights.outage': InsightsOutage
   'insights.priceTrial': InsightsPriceTrial
@@ -8991,6 +9336,7 @@ export interface DB {
   'nightlife.creditUse': NightlifeCreditUse
   'nightlife.doorBill': NightlifeDoorBill
   'nightlife.event': NightlifeEvent
+  'nightlife.lastCallTold': NightlifeLastCallTold
   'nightlife.listEntry': NightlifeListEntry
   'nightlife.lostItem': NightlifeLostItem
   'nightlife.nightSale': NightlifeNightSale
@@ -9036,6 +9382,7 @@ export interface DB {
   'ordering.fairPayment': OrderingFairPayment
   'ordering.fairSplit': OrderingFairSplit
   'ordering.feeRefund': OrderingFeeRefund
+  'ordering.foundItem': OrderingFoundItem
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
@@ -9047,6 +9394,8 @@ export interface DB {
   'ordering.reason': OrderingReason
   'ordering.receiptEmail': OrderingReceiptEmail
   'ordering.receiptSend': OrderingReceiptSend
+  'ordering.round': OrderingRound
+  'ordering.roundPick': OrderingRoundPick
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.surplus': OrderingSurplus
@@ -9057,9 +9406,11 @@ export interface DB {
   'ordering.unsentBasket': OrderingUnsentBasket
   'ordering.visitRating': OrderingVisitRating
   'ordering.webAddress': OrderingWebAddress
+  'payments.appMoney': PaymentsAppMoney
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositAnswer': PaymentsDepositAnswer
   'payments.depositInvoice': PaymentsDepositInvoice
   'payments.depositSlip': PaymentsDepositSlip
   'payments.feeClaim': PaymentsFeeClaim
@@ -9110,6 +9461,7 @@ export interface DB {
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
   'people.procedure': PeopleProcedure
+  'people.pulse': PeoplePulse
   'people.punch': PeoplePunch
   'people.sale': PeopleSale
   'people.shift': PeopleShift
@@ -9234,6 +9586,7 @@ export interface DB {
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
+  'stock.examplePrice': StockExamplePrice
   'stock.ingredient': StockIngredient
   'stock.level': StockLevel
   'stock.log': StockLog
@@ -9256,6 +9609,7 @@ export interface DB {
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
   'stock.transferRefusal': StockTransferRefusal
+  'stock.yieldTest': StockYieldTest
   'tax.cashPayment': TaxCashPayment
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine

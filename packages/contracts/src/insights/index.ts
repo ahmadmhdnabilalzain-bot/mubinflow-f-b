@@ -207,6 +207,7 @@ export const ALERT_KINDS = [
   'low_stock',
   'device_offline',
   'server_offline',
+  'open_remarks',
 ] as const
 export const AlertKind = z.enum(ALERT_KINDS)
 export type AlertKind = z.infer<typeof AlertKind>
@@ -532,6 +533,8 @@ export const OwnerHome = z.object({
       /** Card and delivery-app fees: by the rates entered, else what the books hold. */
       feesFils: z.int(),
       feesEstimated: z.boolean(),
+      /** Cash short of what the drawers should hold; below zero, cash over. */
+      cashFils: z.int(),
       /** The sales that cover the whole day's wages and running costs. Null before anything is sold at a margin. */
       /** The sales that cover the day's whole wages and running costs, and when: the break-even clock. */
       breakEven: z
@@ -1517,5 +1520,54 @@ export const insightsApi = {
     wholeCompany: true,
     body: z.object({ from: IsoDate, to: IsoDate }),
     response: z.object({ documents: z.int() }),
+  }),
+}
+export * from './energy.ts'
+
+// ----- How we compare with similar venues -----
+
+export const ComparedMetric = z.enum(['avg_bill', 'food_cost', 'discounts', 'cancelled'])
+export const ComparisonRow = z.object({
+  metric: ComparedMetric,
+  /** This company's own figure. Fils for the average bill, basis points otherwise. */
+  yours: z.number().nullable(),
+  /** The others: a quarter lie under low, half under middle, three quarters under high. Null: too few to say. */
+  others: z.object({ low: z.number(), middle: z.number(), high: z.number() }).nullable(),
+})
+export const ComparisonGroup = z.object({
+  venueType: z.string(),
+  /** Null: venues of this kind in all emirates. */
+  emirate: z.string().nullable(),
+  rows: z.array(ComparisonRow),
+})
+export const Comparison = z.object({
+  agreed: z.boolean(),
+  /** The finished month compared, when there is one. */
+  month: z.string().nullable(),
+  /** How many other companies' venues it takes before anything is shown. */
+  leastOthers: z.number(),
+  groups: z.array(ComparisonGroup),
+})
+export type Comparison = z.infer<typeof Comparison>
+
+export const comparisonApi = {
+  comparison: endpoint({
+    method: 'GET',
+    path: '/insights/comparison',
+    summary: 'How we compare with similar venues, only from ten others up and for companies that agreed',
+    access: 'insights.view',
+    only: 'cloud',
+    wholeCompany: true,
+    response: Comparison,
+  }),
+  agree: endpoint({
+    method: 'PUT',
+    path: '/insights/comparison/consent',
+    summary: 'Take part in the comparison, or stop',
+    access: 'identity.manage_company',
+    only: 'cloud',
+    wholeCompany: true,
+    body: z.object({ agreed: z.boolean() }),
+    response: Ok,
   }),
 }

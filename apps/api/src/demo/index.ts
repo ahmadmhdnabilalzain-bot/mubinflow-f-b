@@ -9,6 +9,7 @@ import { holdBrunch } from './brunch.ts'
 import { Crew } from './crew.ts'
 import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
+import { showExtras } from './extras.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
 import { helpTheKitchen } from './kitchen.ts'
@@ -24,7 +25,7 @@ import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { buyingToday } from './supply.ts'
-import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor } from './team.ts'
+import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor, teamLife } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
@@ -86,6 +87,7 @@ export async function seedDemo(
       say,
     )
     await announce(venue, team, door.read)
+    await teamLife(venue, team, today, (person) => door.signedIn(person))
     await takeFromLibrary(venue)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
@@ -104,6 +106,7 @@ export async function seedDemo(
     await finishSetup(venue)
     await buyingToday(venue, today)
     await helpTheKitchen(venue)
+    await showExtras(venue, today)
     await venue.settle()
     const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
     if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')

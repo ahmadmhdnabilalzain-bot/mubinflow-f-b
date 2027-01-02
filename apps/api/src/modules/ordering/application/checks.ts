@@ -15,6 +15,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
+import { assertDepositAnswered } from '../../payments/index.ts'
 import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { tellFloor } from './guest-news.ts'
@@ -619,7 +620,8 @@ export async function closeFree(ctx: Ctx, checkId: string): Promise<string> {
   if (check.shares.length === 0) throw conflict('empty_check', 'There is nothing on this check yet')
   if (check.totals.totalFils !== 0) throw conflict('not_free', 'There is something to pay on this check')
   await assertMaySettle(ctx, order.id)
-  await closeCheck(ctx, order, state, check, { roundingFils: 0 })
+  const { orderClosed } = await closeCheck(ctx, order, state, check, { roundingFils: 0 })
+  if (orderClosed) await assertDepositAnswered(ctx, order.id)
   await touched(ctx, order.id)
   return order.id
 }

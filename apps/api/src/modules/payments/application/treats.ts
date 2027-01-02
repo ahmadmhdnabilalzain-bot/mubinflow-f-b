@@ -139,6 +139,24 @@ const treatRow = (ctx: Ctx, id: string) =>
     .where('branchId', '=', ctx.branch)
     .executeTakeFirst()
 
+/**
+ * A treat's money is found by its id, so the id is one no caller can choose: the phone's own request id could be
+ * that of a booking, and what was paid for the booking would then be the treat's to give back.
+ */
+async function treatId(ctx: Ctx, requestId: string): Promise<string> {
+  const h = await ctx.keyedHash(`payments.treat:${ctx.branch}:${requestId}`)
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
+const sameItems = (a: unknown, b: TreatItem[]) => {
+  const of = (items: TreatItem[]) =>
+    items
+      .map((i) => `${i.menuItemId}:${i.qty}`)
+      .sort()
+      .join()
+  return of(a as TreatItem[]) === of(b)
+}
+
 export function buyTreat(
   ctx: PublicCtx,
   branchId: string,
@@ -147,9 +165,10 @@ export function buyTreat(
   return forGuest(ctx, branchId, async (c) => {
     const { treatDays } = await open(c)
     await assertSelling(c)
-    await c.lock(`payments.treat:${input.requestId}`)
-    const before = await treatRow(c, input.requestId)
-    if (before && (await held(c, input.requestId)) !== null) {
+    const id = await treatId(c, input.requestId)
+    await c.lock(`payments.treat:${id}`)
+    const before = await treatRow(c, id)
+    if (before && (await held(c, id)) !== null) {
       throw conflict('check_paid', 'This is already paid')
     }
     const offered = new Map((await onOffer(c)).map((i) => [i.id, i]))
@@ -167,10 +186,14 @@ export function buyTreat(
       language: input.language,
       expiresOn: lastDay(c, treatDays),
     }
+    // A page already open may still be paid, so what it is for does not change under it.
+    if (before && (before.amountFils !== words.amountFils || !sameItems(before.items, items))) {
+      throw conflict('treat_changed', 'You changed what you chose. Send it again')
+    }
     await c.tx
       .insertInto('payments.treat')
       .values({
-        id: input.requestId,
+        id,
         companyId: c.companyId,
         branchId: c.branch,
         createdAt: c.now.toISOString(),
@@ -180,13 +203,13 @@ export function buyTreat(
       .execute()
     const { paymentId, payUrl } = await startOnlinePayment(c, {
       purpose: 'deposit',
-      reference: input.requestId,
+      reference: id,
       amountFils: words.amountFils,
       tipFils: 0,
       returnPath: `/treat/${c.branch}?treat=${input.requestId}`,
       language: input.language,
     })
-    await c.tx.updateTable('payments.treat').set({ paymentId }).where('id', '=', input.requestId).execute()
+    await c.tx.updateTable('payments.treat').set({ paymentId }).where('id', '=', id).execute()
     return { payUrl }
   })
 }
@@ -241,8 +264,9 @@ async function behind(ctx: Ctx, token: string): Promise<Row> {
   return row
 }
 
-export function treatBought(ctx: PublicCtx, branchId: string, id: string): Promise<TreatBought> {
+export function treatBought(ctx: PublicCtx, branchId: string, requestId: string): Promise<TreatBought> {
   return forGuest(ctx, branchId, async (c) => {
+    const id = await treatId(c, requestId)
     const row = await treatRow(c, id)
     if (!row?.paymentId) throw notFound('Treat')
     const seen = await about(c, row)

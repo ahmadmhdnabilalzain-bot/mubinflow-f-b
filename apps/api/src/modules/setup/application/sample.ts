@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
 import { getItem, listMenus, publishMenu, updateItem } from '../../catalog/index.ts'
 import { getBranch } from '../../identity/index.ts'
+import { starterRecipes } from '../../library/index.ts'
 import { sampleDishes } from '../domain/samples.ts'
 import { runImport } from './imports.ts'
 
@@ -69,6 +70,7 @@ export async function takeSample(ctx: Ctx): Promise<void> {
   if (outcome.rows.some((r) => r.action !== 'create')) {
     throw conflict('sample_clashes', 'Some of these dishes are on your menu already')
   }
+  await costTheSample(ctx, dishes)
 }
 
 /**
@@ -94,4 +96,29 @@ export async function publishSample(ctx: Ctx): Promise<void> {
   }
   await publishMenu(ctx, sample.menuId)
   await ctx.audit('setup.sample_published', { entity: 'menu', entityId: sample.menuId })
+}
+
+/** Gives the sample dishes their starter recipes, so that each shows what it costs from the first day. */
+async function costTheSample(
+  ctx: Ctx,
+  dishes: Awaited<ReturnType<typeof sampleFor>>['dishes'],
+): Promise<void> {
+  // Whoever may not keep the store room takes the menu without them.
+  if (!ctx.can('stock.manage') || !ctx.can('stock.recipes')) return
+  const sample = await currentSample(ctx)
+  if (!sample) return
+  const items = await ctx.tx
+    .selectFrom('setup.importChange')
+    .select('recordId')
+    .where('runId', '=', sample.runId)
+    .where('what', '=', 'item')
+    .orderBy('position')
+    .execute()
+  const keys = new Map(dishes.map((d) => [d.name, d.libraryKey]))
+  const wanted: { itemId: string; key: string }[] = []
+  for (const { recordId } of items) {
+    const key = keys.get((await getItem(ctx, recordId)).name)
+    if (key) wanted.push({ itemId: recordId, key })
+  }
+  await starterRecipes(ctx, wanted)
 }

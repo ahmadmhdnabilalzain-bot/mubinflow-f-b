@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { StaffCostKind } from '../people/costs.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import {
   Fils,
@@ -84,6 +85,8 @@ export const Figures = z.object({
   /** Null when a brand is chosen: staff and other costs are not split by brand. */
   staffFils: z.int().nullable(),
   otherFils: z.int().nullable(),
+  /** Cash short of what the drawers should hold; below zero, cash over. Not part of otherFils. */
+  cashFils: z.int().nullable(),
   leftFils: z.int(),
   /** Wages of this period are not approved yet and were estimated from the last payroll. */
   staffEstimated: z.boolean(),
@@ -711,10 +714,25 @@ export const FORECAST_KINDS = [
   'vat',
   'suppliers_usual',
   'running_usual',
+  'renewals',
   'what_if',
 ] as const
 export const ForecastKind = z.enum(FORECAST_KINDS)
 export type ForecastKind = z.infer<typeof ForecastKind>
+
+export const RenewalRow = z.object({
+  source: z.enum(['licence', 'staff']),
+  /** The licence or permit, whose cost is entered here. Null for the staff's papers, priced on the staff cost page. */
+  itemId: Id.nullable(),
+  title: z.object({ en: z.string(), ar: z.string() }).nullable(),
+  holderName: z.string(),
+  staffKind: StaffCostKind.nullable(),
+  /** How many people, for staff papers. */
+  count: z.int(),
+  date: IsoDate,
+  costFils: z.int().nullable(),
+})
+export type RenewalRow = z.infer<typeof RenewalRow>
 
 export const CashForecast = z.object({
   today: IsoDate,
@@ -865,7 +883,7 @@ export const ledgerApi = {
     summary: 'What is behind a figure',
     access: 'ledger.view',
     query: Range.extend({
-      group: z.enum(['sales', 'food', 'staff', 'other']).optional(),
+      group: z.enum(['sales', 'food', 'staff', 'other', 'cash']).optional(),
       accountId: Id.optional(),
       brandId: Id.optional(),
     }),
@@ -1196,6 +1214,14 @@ export const ledgerApi = {
     response: Ok,
   }),
 
+  renewals: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/renewals',
+    summary: 'Licences, permits and staff papers to renew in the forecast weeks',
+    access: 'ledger.view',
+    response: z.array(RenewalRow),
+  }),
   cashForecast: endpoint({
     only: 'cloud',
     method: 'GET',

@@ -105,6 +105,12 @@ A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`):
 - A till is noticed as offline only if it has called since the screens were updated, and while orders are open.
 - Holiday dates for 2026 are estimates. A company corrects them under Team, Leave.
 
+## How we compare
+
+`/reports/compare` (E85, cloud only). Each company that agreed (`identity.manage_company`) gets, on the 3rd and 4th of a month, one row per kind of venue for last month: average bill, food cost, discounts, cancellations (`insights.comparison_figure`). Venues under 50 bills and demo companies are left out. It is shown from the 5th, only with ten or more *other* companies of that kind (in the emirate, else in the whole UAE), as the middle and the middle half, rounded (`domain/comparison.ts`); no lowest, highest, count or name. Saying no deletes the company's rows. Reading other companies' rows happens in one place, `application/comparison.ts`, through the side pool.
+
+Open: a venue's main kind is the first one of its branch; with few customers on the product no group is shown yet.
+
 ## Cameras
 
 From a cancelled item, a refund, an opened drawer or a cash difference, one tap opens the venue's own camera system at that minute (`application/cameras.ts`). The owner writes one address per camera with `[start]`, `[end]`, `[date]` or `[time]` in it. Right `insights.cameras`; every opening is in the activity log; no picture is stored or passed on, no face recognition. An address with a password in it is refused. Never tried with a real camera system.
@@ -118,6 +124,10 @@ A manager names a prize and the days, on sales without VAT or on portions of cho
 - One figure on the owner's home: sales and ingredients from the books, wages of those clocked in (their day's pay by the hours worked, extra time on top), rent and the rest by the share of the day that has passed, fees by the entered rates. Without anybody clocked in, wages come from the last payroll.
 - Estimates are marked. Break even: the sales whose margin covers the whole day's wages and running costs.
 - The one hint: who could stop at the end of their normal day instead of running into extra time until the usual last hour of sales. Salaried time already paid is never called a saving. Nothing is done by itself.
+
+## Energy and water (E67)
+
+`/energy`. A UAE bill is a total for a month and shows no hours, so the page never pretends it does. Read in what a bill says (days, units, amount without VAT), from a supplier bill charged to Utilities in purchasing or typed from the paper. Read the meter when locking up and again when opening: from those pairs (2 to 36 hours apart, last 90 days) it works out what runs while the venue is shut, and gives the rest of the bill to the open hours. Each hour of an average day is shown with the sales of the bill's own days. Without readings the bill is spread evenly and the page says so. Nothing is booked: the money is in the books from the purchasing bill. Reading meters needs `insights.meter` (cashiers and kitchen too, who see no money). Open: smart meters are not connected; district cooling billed by demand is treated like the others.
 
 ## Worth a look (E74)
 

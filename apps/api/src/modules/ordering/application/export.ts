@@ -27,6 +27,8 @@ export async function openOrders(ctx: Ctx): Promise<{ tables: number; orders: nu
   return { tables: Number(tables.n), orders: orders.length, openFils }
 }
 
+const KITCHEN_SHOWS_MS = 18 * 3_600_000
+
 /** Tickets the kitchen should have finished by now, with graceMinutes to spare. */
 export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id: string; dueBy: string }[]> {
   const { lateAfterMinutes } = await readSettings(ctx)
@@ -35,8 +37,20 @@ export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id:
     .select(['id', 'firedAt', 'prepMinutes'])
     .where('branchId', '=', ctx.branch)
     .where('orderId', 'not in', (eb) =>
-      eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
+      eb
+        .selectFrom('ordering.guestOrder')
+        .select('id')
+        .where((w) =>
+          w.or([
+            w('practice', '=', true),
+            w('status', '=', 'cancelled'),
+            // A table that has paid has eaten. At a counter or for a pick-up, paying comes first.
+            w.and([w('status', '=', 'closed'), w('channel', 'in', ['waiter', 'table_qr'])]),
+          ]),
+        ),
     )
+    // As far back as the kitchen screen looks: what it no longer shows, nobody can clear.
+    .where('firedAt', '>', new Date(ctx.now.getTime() - KITCHEN_SHOWS_MS).toISOString())
     .where('state', 'in', ['new', 'preparing'])
     .where('firedAt', 'is not', null)
     .execute()

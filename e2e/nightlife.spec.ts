@@ -1,4 +1,11 @@
-import { catalogApi, nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  complianceApi,
+  nightlifeApi,
+  orderingApi,
+  paymentsApi,
+  valetApi,
+} from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockNightVenue } from './support/night.ts'
 
@@ -415,6 +422,9 @@ test('a second tap after a lost answer lets nobody in twice and pours nothing tw
   // Answered now: the next tap is a new drink.
   await mojito.click()
   await expect(served).toHaveCount(3)
+  // Two mojitos are two taps, also when the second comes before the first is answered.
+  await mojito.dblclick()
+  await expect(served).toHaveCount(5)
 })
 
 for (const lang of ['en', 'ar'] as const) {
@@ -539,5 +549,69 @@ for (const gap of [0, 80, 200]) {
     await dialog.getByRole('button', { name: 'Yes, the same code' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await api(page.request, nightlifeApi.tabs, { branchId })).toHaveLength(2)
+
+    // A drink is not a form: two taps are two drinks, however close.
+    await page.getByRole('button', { name: /^Samir/ }).click()
+    const mojito = page.getByRole('button', { name: /^Mojito/ })
+    await mojito.click()
+    await page
+      .getByRole('dialog', { name: 'Check the ID' })
+      .getByRole('button', { name: 'Emirates ID' })
+      .click()
+    const served = page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')
+    await expect(served).toHaveCount(1)
+    // The tile itself each time: the list above it grows and moves it.
+    await mojito.click()
+    await page.waitForTimeout(gap)
+    await mojito.click()
+    await expect(served).toHaveCount(3)
+
+    await page.goto('/pos/cloakroom')
+    await twice(page.getByRole('button', { name: 'Give a ticket' }))
+    expect(await api(page.request, nightlifeApi.cloak, { branchId })).toHaveLength(1)
+
+    await page.goto('/pos/valet')
+    await page.getByLabel('Plate').fill('DXB A 100')
+    await twice(page.getByRole('button', { name: 'Take the car in' }))
+    // The code for the guest opens over the page.
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    // Typed again, written differently: the car is already here.
+    await page.getByLabel('Plate').fill('dxb a-100')
+    await page.getByRole('button', { name: 'Take the car in' }).click()
+    await expect(page.getByText('already here').first()).toBeVisible()
+    expect(await api(page.request, valetApi.list, { branchId })).toHaveLength(1)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`last orders: the floor is shown who is still to be told (${lang})`, async ({ page }) => {
+    const company = await signUp(page, CLUB)
+    const { branchId } = company
+    await stockNightVenue(company)
+    // Ten minutes from now on the clock of the venue.
+    const clock = (minutes: number) =>
+      new Date(Date.now() + (4 * 60 + minutes) * 60_000).toISOString().slice(11, 16)
+    const { settings } = await api(page.request, complianceApi.serving, { branchId })
+    await api(page.request, complianceApi.saveServing, {
+      body: { ...settings, alcoholFrom: clock(-120), alcoholTo: clock(10) },
+      branchId,
+    })
+    await api(page.request, nightlifeApi.openTab, { body: { name: 'Samir' }, branchId })
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/bar')
+    const panel = page.getByRole('region', { name: lang === 'ar' ? 'الطلب الأخير' : 'Last orders' })
+    await expect(panel).toContainText(clock(10).slice(0, 2))
+    await expectGoodPage(page)
+    await panel.getByRole('button', { name: /Samir/ }).click()
+    await expect(panel).toContainText(lang === 'ar' ? 'أُبلغت كل الطاولات' : 'Every table has been told')
+
+    await page.goto('/settings/nightlife')
+    await expect(
+      page.getByLabel(
+        lang === 'ar'
+          ? 'كم دقيقة قبل الإغلاق يُعلن الطلب الأخير'
+          : 'Minutes before closing to call last orders',
+      ),
+    ).toHaveValue('30')
   })
 }

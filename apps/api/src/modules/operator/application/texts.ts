@@ -16,6 +16,7 @@ export async function confirmTexts(
   lang: CheckedLanguage,
   input: BodyOf<typeof textsApi.confirmTexts>,
 ) {
+  ctx.requireSeller('business')
   const at = ctx.now.toISOString()
   for (const item of input.items) {
     const values = { text: item.text, english: item.english, checkedBy: input.checkedBy, at }
@@ -30,6 +31,7 @@ export async function confirmTexts(
 }
 
 export async function unconfirmTexts(ctx: StaffCtx, lang: CheckedLanguage, keys: readonly string[]) {
+  ctx.requireSeller('business')
   await ctx.tx
     .deleteFrom('operator.checkedText')
     .where('lang', '=', lang)
