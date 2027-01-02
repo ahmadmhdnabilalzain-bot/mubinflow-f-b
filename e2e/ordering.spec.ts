@@ -954,14 +954,8 @@ test('cancelling again after the answer got lost takes off one dish, not two', a
   await page.goto(`/pos/order/${opened.id}`)
   for (const _ of [1, 2, 3]) await menuItem(page, 'Latte').click()
   await send(page).click()
-  // The order has to be in before the page is loaded anew, or its lines are still waiting to be sent.
-  await expect
-    .poll(async () =>
-      (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).lines.map(
-        (l) => l.state,
-      ),
-    )
-    .toEqual(['sent'])
+  // A table's order is sent once the screen is back at the tables.
+  await expect(page).toHaveURL(/\/pos$/)
   await page.goto(`/pos/order/${opened.id}`)
   await page.getByRole('button', { name: /^Order \(/ }).click()
   await sentLine(page, /^3× Latte /).click()

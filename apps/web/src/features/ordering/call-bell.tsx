@@ -1,11 +1,10 @@
-import { guestOrderingApi, orderingApi } from '@mubinflow/contracts'
 import { Bell } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { chime } from './chime.ts'
 import { soundOn } from './sound.ts'
+import { useWaiting } from './use-waiting.ts'
 
 /**
  * Calls from tables and what guests ordered from their phones, on every till screen, with a sound for a new one:
@@ -13,17 +12,9 @@ import { soundOn } from './sound.ts'
  */
 export function CallBell() {
   const t = useT('ordering')
-  const desk = useApi(guestOrderingApi.desk, { live: ['ordering.calls'], every: 30_000 })
-  const board = useApi(orderingApi.board, { live: ['ordering'] })
-  const waiting = [
-    ...(desk.data?.calls.map((c) => c.id) ?? []),
-    ...(board.data?.orders.flatMap((o) =>
-      o.pending > 0 || o.guestNewsAt ? [`${o.id}:${o.pending}:${o.guestNewsAt ?? ''}`] : [],
-    ) ?? []),
-  ]
+  const { ids: waiting, loaded } = useWaiting()
   const seen = useRef<Set<string> | null>(null)
   const key = waiting.join()
-  const loaded = Boolean(desk.data && board.data)
   useEffect(() => {
     if (!loaded) return
     const now = key ? key.split(',') : []

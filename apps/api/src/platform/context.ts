@@ -7,6 +7,7 @@ import { companyKey, keyedHash } from './company-key.ts'
 import { seal, unseal } from './crypto.ts'
 import { json, type Tx } from './db.ts'
 import { allBranchesNeeded, forbidden, invalid } from './errors.ts'
+import { once } from './remember.ts'
 import type { Services } from './services.ts'
 
 export interface LiveMessage {
@@ -281,14 +282,16 @@ export class Ctx {
 
   /** Reads a setting: the branch's own value, then the company's, then the default. */
   async setting<S extends z.ZodType>(key: string, schema: S, fallback: z.output<S>): Promise<z.output<S>> {
-    const rows = await this.tx
-      .selectFrom('platform.setting')
-      .select(['branchId', 'value'])
-      .where('key', '=', key)
-      .where((eb) =>
-        eb.or([eb('branchId', 'is', null), ...(this.branchId ? [eb('branchId', '=', this.branchId)] : [])]),
-      )
-      .execute()
+    const rows = await once(this.tx, 'platform.setting', `${this.companyId} ${this.branchId} ${key}`, () =>
+      this.tx
+        .selectFrom('platform.setting')
+        .select(['branchId', 'value'])
+        .where('key', '=', key)
+        .where((eb) =>
+          eb.or([eb('branchId', 'is', null), ...(this.branchId ? [eb('branchId', '=', this.branchId)] : [])]),
+        )
+        .execute(),
+    )
     const row = rows.find((r) => r.branchId !== null) ?? rows[0]
     return row ? schema.parse(row.value) : fallback
   }
