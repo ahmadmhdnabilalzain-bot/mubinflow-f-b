@@ -6471,6 +6471,21 @@ export interface ReservationsOccupancy {
   rowNode: string | null
 }
 
+export interface ReservationsPhoneCode {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsReminder {
   id: string
   companyId: string
@@ -6540,6 +6555,8 @@ export interface ReservationsReservation {
   aheadRefund: 'due' | 'done' | null
   beforeRaise: NullableJson
   occasionDone: Generated<string[]>
+  madeFrom: string | null
+  phoneProven: Generated<boolean>
 }
 
 export interface ReservationsRules {
@@ -8341,6 +8358,7 @@ export interface DB {
   'reservations.channelCall': ReservationsChannelCall
   'reservations.hold': ReservationsHold
   'reservations.occupancy': ReservationsOccupancy
+  'reservations.phoneCode': ReservationsPhoneCode
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules

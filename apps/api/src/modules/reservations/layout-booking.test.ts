@@ -2,6 +2,7 @@ import {
   reservationsApi as api,
   BookingRules,
   floorApi,
+  guestsApi,
   identityApi,
   nightlifeApi,
   orderingApi,
@@ -499,5 +500,58 @@ describe('what a guest paid and said stays in sight', () => {
     expect((await v.day())[0]?.allergies.sort()).toEqual(['milk', 'peanuts'])
     const { items } = await v.owner.call(identityApi.listNotifications, { query: {} })
     expect(items.filter((n) => n.kind === 'reservations.allergy_changed')).toHaveLength(1)
+  })
+})
+
+describe('a number nobody has shown to be theirs', () => {
+  const tried = async (work: Promise<unknown>) => codeOf(work)
+  const profiles = async (v: Awaited<ReturnType<typeof venue>>) => (await v.day()).map((r) => r.guestId)
+
+  it('never joins the profile somebody else holds, and makes one of a new number once the party is here', async () => {
+    const v = await venue()
+    const known = await v.owner.call(guestsApi.create, {
+      body: { name: 'Layla', phones: ['0501234501'] },
+    })
+    // The first booking types her number, the second one nobody has.
+    await v.book('18:00')
+    await v.book('20:00')
+    expect(await profiles(v)).toEqual([null, null])
+    for (const [i, made] of (await v.day()).entries()) {
+      const tableIds = [v.table(String(i + 1)).id]
+      await v.owner.call(api.setStatus, { params: { id: made.id }, body: { action: 'seat', tableIds } })
+    }
+    const [typed, fresh] = await profiles(v)
+    // Her passes, credit and points are not offered to whoever sits there.
+    expect(typed).toBeNull()
+    expect(fresh).not.toBeNull()
+    expect(fresh).not.toBe(known.id)
+  })
+
+  it('is asked for a code after a few bookings from one address', async () => {
+    const v = await venue()
+    const codes: string[] = []
+    for (const time of ['18:00', '18:30', '19:00', '19:30']) codes.push(await tried(v.book(time)))
+    expect(codes).toEqual(['ok', 'ok', 'ok', 'phone_code_needed'])
+    const sent = await v.guest.call(api.onlinePhoneCode, {
+      params: { branchId: v.branchId },
+      body: { phone: '050 123 4509', language: 'en' },
+    })
+    const withCode = (phoneCode: string) => v.book('19:30', { phone: '0501234509', phoneCode })
+    expect(await tried(withCode(sent.testCode === '000000' ? '111111' : '000000'))).toBe('phone_code_wrong')
+    expect(await tried(withCode(sent.testCode as string))).toBe('ok')
+  })
+
+  it('is asked for a code where the venue wants one, or when a night fills fast', async () => {
+    const always = await venue({ rules: { confirmPhone: 'always' } })
+    expect(await tried(always.book('20:00'))).toBe('phone_code_needed')
+    const busy = await venue({ rules: { busyPerHour: 2 } })
+    expect([
+      await tried(busy.book('18:00')),
+      await tried(busy.book('18:30')),
+      await tried(busy.book('19:00')),
+    ]).toEqual(['ok', 'ok', 'phone_code_needed'])
+    const never = await venue({ rules: { confirmPhone: 'never', busyPerHour: 1 } })
+    expect(await tried(never.book('18:00'))).toBe('ok')
+    expect(await tried(never.book('18:30'))).toBe('ok')
   })
 })
