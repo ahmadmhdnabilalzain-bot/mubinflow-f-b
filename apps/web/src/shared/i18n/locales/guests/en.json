@@ -710,5 +710,7 @@
   "errors.complaint_closed": "This complaint is already dealt with",
   "errors.complaint_person": "This person does not look after complaints here",
   "errors.complaint_deadline_past": "Choose a time that has not passed",
-  "errors.ask_needs_guest": "Nobody to ask: no guest is on this complaint"
+  "errors.ask_needs_guest": "Nobody to ask: no guest is on this complaint",
+  "audit.value_reopened": "Opened an expired card again for a refund",
+  "errors.card_held": "This card is held while a card company takes back what was paid for it, so nothing can be put on it. Give the money back once the case is decided."
 }

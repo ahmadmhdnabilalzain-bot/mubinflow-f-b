@@ -1073,5 +1073,11 @@
   "iftar.official_on": "Official Maghrib on {date}",
   "iftar.save": "Save iftar settings",
   "errors.split_changed": "The split was changed. Look at it once more.",
-  "errors.share_paid": "This share is already paid."
+  "errors.share_paid": "This share is already paid.",
+  "audit.ahead_given_up": "gave up food ordered ahead",
+  "errors.payment_waiting": "A card payment is waiting on this bill. Open the bill to see at which till, then ask the machine or stop it.",
+  "waiting.title": "A card payment is waiting",
+  "waiting.at": "{amount} at {time}, {till}.",
+  "waiting.no_till": "another screen",
+  "waiting.settle": "Ask the machine or stop it"
 }

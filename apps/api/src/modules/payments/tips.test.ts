@@ -85,7 +85,7 @@ describe('a tip written on the slip after the card was taken', () => {
     })
     expect(await cashier.call(paymentsApi.cardTips)).toEqual([])
     for (const paid of [atTill, byNote]) {
-      await expect(addTip(paid.paymentId, 100)).rejects.toMatchObject({ code: 'tip_refunded' })
+      await expect(addTip(paid.paymentId, 100)).rejects.toMatchObject({ code: 'tip_given_back' })
     }
   })
 

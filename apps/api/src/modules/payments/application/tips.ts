@@ -25,6 +25,8 @@ export async function cardTips(ctx: Ctx, paymentId?: string): Promise<CardTip[]>
     ) r on true
     where p.branch_id = ${ctx.branch} and p.method = 'card' and p.purpose = 'check'
       and p.tips_payment_id is null and p.business_day = ${day}
+      -- Money that went back has no slip to carry a tip.
+      and p.amount_fils > coalesce((select sum(f.amount_fils) from payments.refund f where f.payment_id = p.id), 0)
       and not exists (select 1 from payments.settlement_item s where s.item_id = p.id)
       and not (${givenBack})
       ${paymentId ? sql`and p.id = ${paymentId}` : sql``}
@@ -59,7 +61,7 @@ export async function addCardTip(
   const { rows } = await sql<{ back: boolean }>`
     select ${givenBack} as back from payments.payment p where p.id = ${paymentId}
   `.execute(ctx.tx)
-  if (rows[0]?.back) throw conflict('tip_refunded', 'This bill was given back. No tip can be added')
+  if (rows[0]?.back) throw conflict('tip_given_back', 'This bill was given back. No tip can be added')
   const [open] = await cardTips(ctx, paymentId)
   if (!open) throw conflict('tip_paid_out', 'The card company has already paid this one out')
   if (open.tipFils + input.tipFils > original.amountFils) {

@@ -1097,5 +1097,11 @@
   "iftar.official_on": "المغرب الرسمي يوم {date}",
   "iftar.save": "حفظ إعدادات الإفطار",
   "errors.split_changed": "تغيّرت القسمة. راجعها مرة أخرى.",
-  "errors.share_paid": "هذا النصيب مدفوع."
+  "errors.share_paid": "هذا النصيب مدفوع.",
+  "audit.ahead_given_up": "ألغى طعامًا طُلب مسبقًا",
+  "errors.payment_waiting": "هناك دفعة بالبطاقة قيد الانتظار على هذا الحساب. افتح الحساب لمعرفة جهاز البيع، ثم اسأل جهاز البطاقة أو أوقف العملية.",
+  "waiting.title": "دفعة بالبطاقة قيد الانتظار",
+  "waiting.at": "{amount} الساعة {time}، {till}.",
+  "waiting.no_till": "من شاشة أخرى",
+  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية"
 }
