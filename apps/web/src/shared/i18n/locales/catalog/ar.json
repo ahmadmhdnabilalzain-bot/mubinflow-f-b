@@ -260,6 +260,8 @@
   "check.empty_menu": "القائمة فارغة",
   "check.pork_not_apart": "ضع أطباق لحم الخنزير في قسم منفصل",
   "check.no_healthy_option": "قدّم خياراً صحياً واحداً على الأقل في هذا القسم",
+  "groups.checked_hint": "من دون ذلك تقول قائمة الضيف «اسألنا» عن الأطباق التي لها هذه الخيارات.",
+  "groups.checked": "راجعت مسببات الحساسية في هذه الخيارات",
   "groups.then_ask_none": "لا شيء",
   "groups.then_ask": "ثم اسأل",
   "groups.title": "الأحجام والإضافات",

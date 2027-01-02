@@ -15,10 +15,12 @@ import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
+import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
 import { KioskPay } from './kiosk-pay.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
+import { MenuFilter } from './menu-filter.tsx'
 import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { PayLinkPage } from './pay-link.tsx'
@@ -341,7 +343,11 @@ function Visit({
   const [mine, setMine] = useState<Allergen[]>(() => JSON.parse(sessionStorage.getItem(told) ?? '[]'))
   useEffect(() => sessionStorage.setItem(told, JSON.stringify(mine)), [told, mine])
 
+  // What they left off the menu. Gone with the page, and at a kiosk with the next person.
+  const [wants, setWants] = useState<Wants>(NOTHING)
+
   const reset = useCallback(() => {
+    setWants(NOTHING)
     setCart([])
     setMine([])
     setSent(null)
@@ -503,7 +509,10 @@ function Visit({
         </div>
       )}
       {tab === 'menu' ? (
-        <Menu menu={menu} onPick={setPicked} />
+        <>
+          <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+          <Menu menu={menu} wants={wants} onPick={setPicked} />
+        </>
       ) : (
         <Bill state={state} canCall={visit.place === 'table' && !away} onPay={() => setSheet('pay')} />
       )}

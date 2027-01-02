@@ -250,6 +250,8 @@ export const GroupInput = inEitherLanguage(
       nameAr: OptionalName,
       min: z.int().min(0).max(20),
       max: z.int().min(1).max(20),
+      /** The allergens of every choice were looked at. A guest's menu may then call a dish free of one. */
+      allergensChecked: z.boolean().optional(),
       options: z.array(GroupOption).min(1).max(40),
     })
     .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] }),
@@ -263,6 +265,7 @@ export const OptionGroup = z.object({
   nameAr: z.string().nullable(),
   min: z.int(),
   max: z.int(),
+  allergensChecked: z.boolean(),
   options: z.array(
     z.object(optionShape).extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() }),
   ),
