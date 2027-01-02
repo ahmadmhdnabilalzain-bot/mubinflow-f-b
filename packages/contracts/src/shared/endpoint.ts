@@ -13,7 +13,7 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  * only:   'cloud' operations decide about the whole company, such as adding branches. A connected venue server refuses them.
  * approval: a manager's PIN can stand in when the person lacks the permission.
  * limit:  for 'public' operations, how often one internet address may ask, per branch in the path. Be generous: a mobile
- *         network shares one address between many phones.
+ *         network shares one address between many phones. On 'guest' operations it counts per guest session.
  */
 export interface Endpoint<
   Params extends z.ZodType = z.ZodType,

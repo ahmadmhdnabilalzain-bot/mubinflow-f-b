@@ -87,6 +87,7 @@ function Pages() {
       >
         {icon && <r.nav.icon className="size-5 shrink-0" aria-hidden />}
         {t(r.nav.label)}
+        {r.nav.badge && <r.nav.badge />}
       </NavLink>
     </li>
   )
@@ -145,6 +146,8 @@ function Pages() {
                     >
                       <Icon className="size-5 shrink-0" aria-hidden />
                       <span className="flex-1">{t(`nav.${group}`)}</span>
+                      {/* What is unread must not hide inside a folded group. */}
+                      {!unfolded && pages.map((r) => r.nav.badge && <r.nav.badge key={r.path} />)}
                       <ChevronDown
                         className={cx('size-4 shrink-0 transition-transform', unfolded && 'rotate-180')}
                         aria-hidden

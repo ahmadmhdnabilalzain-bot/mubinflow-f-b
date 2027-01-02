@@ -1,11 +1,11 @@
 import { type Channel, type Order, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
-import { applyPayment, placeGuestOrder } from '../modules/ordering/index.ts'
+import { placeGuestOrder } from '../modules/ordering/index.ts'
 import { ApiError } from '../platform/local-client.ts'
 import type { Crew } from './crew.ts'
 import type { DemoGuest } from './guests.ts'
 import type { DemoDish } from './menu.ts'
 import type { DemoPerson } from './team.ts'
+import type { Tills } from './till.ts'
 import { type DemoVenue, minutesAfter } from './venue.ts'
 
 /** What is needed to serve somebody. */
@@ -13,6 +13,7 @@ export interface House {
   venue: DemoVenue
   crew: Crew
   dishes: DemoDish[]
+  tills: Tills
 }
 
 export interface Party {
@@ -148,13 +149,8 @@ async function pay(house: House, party: Party, person: DemoPerson, orderId: stri
   for (const check of order.checks) {
     if (check.openFils === 0) continue
     const cash = dice.chance(0.28)
-    const payment = {
-      paymentId: newId(),
-      method: cash ? ('cash' as const) : ('card' as const),
-      amountFils: check.openFils,
-      tipFils: !cash && dice.chance(0.35) ? dice.between(5, 30) * 100 : 0,
-    }
-    await venue.as(person, (ctx) => applyPayment(ctx, check.id, payment))
+    const tip = !cash && dice.chance(0.35) ? dice.between(5, 30) * 100 : 0
+    await house.tills.takeMoney(check.id, check.openFils, cash ? 'cash' : 'card', tip, person)
   }
 }
 

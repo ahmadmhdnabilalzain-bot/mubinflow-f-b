@@ -1183,6 +1183,187 @@ export interface IdentityUserRole {
   rowNode: string | null
 }
 
+export interface InboxAccount {
+  id: string
+  companyId: string
+  forBranchId: string
+  channel: 'whatsapp' | 'sms'
+  provider: 'meta' | 'http' | 'test'
+  phoneNumberId: Generated<string>
+  url: Generated<string>
+  senderId: Generated<string>
+  sealedAccessToken: string | null
+  sealedAppSecret: string | null
+  verifyToken: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxBooking {
+  id: string
+  companyId: string
+  branchId: string
+  phone: string | null
+  guestId: string | null
+  name: string
+  at: string
+  partySize: number
+  status: 'booked' | 'arrived' | 'cancelled' | 'no_show'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxChat {
+  id: string
+  companyId: string
+  branchId: string
+  step: string
+  data: Json
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxDoNotCall {
+  id: string
+  companyId: string
+  number: string
+  source: 'asked' | 'list' | 'staff'
+  addedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxMessage {
+  id: string
+  companyId: string
+  branchId: string
+  threadId: string
+  channel: 'whatsapp' | 'sms' | 'call' | 'note'
+  direction: 'in' | 'out' | 'note'
+  kind: string
+  body: Generated<string>
+  sealedBody: string | null
+  at: string
+  status: string
+  problem: string | null
+  sentBy: string | null
+  expiresAt: string | null
+  extra: DefaultedJson
+  marketing: Generated<boolean>
+  campaignMessageId: string | null
+  claimedAt: string | null
+  providerId: string | null
+  mediaRef: string | null
+  fileId: string | null
+  fileMime: string | null
+  lineId: string | null
+  callRef: string | null
+  endedAt: string | null
+  durationSeconds: number | null
+  recordingUrl: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxMessageText {
+  id: string
+  companyId: string
+  kind: string
+  bodyEn: string
+  bodyAr: string
+  whatsappTemplate: Generated<string>
+  enabled: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOrderWait {
+  id: string
+  companyId: string
+  branchId: string
+  guestId: string
+  sent: Generated<string[]>
+  ready: Generated<string[]>
+  told: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxPhoneLine {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  system: 'generic' | '3cx' | 'yeastar'
+  sealedSecret: string
+  lastHeardAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxQuickReply {
+  id: string
+  companyId: string
+  title: string
+  titleAr: Generated<string>
+  bodyEn: string
+  bodyAr: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxThread {
+  id: string
+  companyId: string
+  branchId: string
+  phone: string
+  name: string | null
+  guestId: string | null
+  assigneeId: string | null
+  assigneeName: string | null
+  doneAt: string | null
+  snoozedUntil: string | null
+  snoozedAt: string | null
+  readAt: string | null
+  needsPersonAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxVisit {
+  id: string
+  companyId: string
+  branchId: string
+  guestId: string
+  at: string
+  items: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAccount {
   id: string
   companyId: string
@@ -1440,6 +1621,23 @@ export interface OrderingDiscount {
   rowNode: string | null
 }
 
+export interface OrderingGuestCall {
+  id: string
+  companyId: string
+  branchId: string
+  visitId: string
+  tableId: string
+  orderId: string | null
+  kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card'
+  at: string
+  doneAt: string | null
+  doneBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCheck {
   id: string
   companyId: string
@@ -1495,6 +1693,34 @@ export interface OrderingGuestOrder {
   rowNode: string | null
 }
 
+export interface OrderingGuestVisit {
+  id: string
+  companyId: string
+  branchId: string
+  place: 'table' | 'shop' | 'kiosk'
+  tableId: string | null
+  orderId: string | null
+  name: string | null
+  startedAt: string
+  codeOk: Generated<boolean>
+  codeTries: Generated<number>
+  lineIds: Generated<string[]>
+  sentAt: Generated<string[]>
+  phoneHash: string | null
+  phoneSealed: string | null
+  phoneCodeHash: string | null
+  phoneCodeAt: string | null
+  phoneSentAt: Generated<string[]>
+  phoneTries: Generated<number>
+  guestId: string | null
+  paymentIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  phoneSentTo: Generated<string[]>
+}
+
 export interface OrderingOrderLine {
   id: string
   companyId: string
@@ -1534,6 +1760,8 @@ export interface OrderingOrderLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fromGuest: Generated<boolean>
+  chargeable: Generated<boolean>
 }
 
 export interface OrderingOrderTable {
@@ -1557,6 +1785,18 @@ export interface OrderingReason {
   nameAr: string | null
   position: Generated<number>
   archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingShop {
+  id: string
+  companyId: string
+  branchId: string
+  settings: Json
+  paused: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1616,6 +1856,253 @@ export interface OrderingTicketLine {
   options: DefaultedJson
   readyAt: string | null
   cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsAttempt {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'charge' | 'refund'
+  method: 'card' | 'online'
+  purpose: 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
+  checkId: string | null
+  referenceId: string | null
+  reference: string | null
+  amountFils: number
+  tipFils: Generated<number>
+  provider: string
+  providerRef: string | null
+  payUrl: string | null
+  language: Generated<string>
+  state: Generated<'waiting' | 'paid' | 'failed' | 'in_doubt'>
+  problem: string | null
+  guestId: string | null
+  staffId: string | null
+  takenBy: string | null
+  takenByName: string | null
+  shiftId: string | null
+  paymentId: string | null
+  creditNoteId: string | null
+  reason: string | null
+  startedAt: string
+  expiresAt: string | null
+  checkedAt: string | null
+  finishedAt: string | null
+  invoiceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsCashMovement {
+  id: string
+  companyId: string
+  branchId: string
+  shiftId: string
+  kind: 'float' | 'pay_in' | 'pay_out' | 'safe_drop' | 'bank_deposit' | 'no_sale'
+  amountFils: number
+  reason: string
+  staffId: string | null
+  staffName: string
+  approvedBy: string | null
+  approvedByName: string | null
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGateway {
+  id: string
+  companyId: string
+  provider: 'ziina' | 'stripe' | 'test'
+  active: Generated<boolean>
+  testMode: Generated<boolean>
+  secretSealed: string | null
+  webhookSealed: string | null
+  keyHint: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGatewayEvent {
+  id: string
+  companyId: string
+  branchId: string
+  provider: string
+  eventId: string
+  attemptId: string
+  state: 'pending' | 'paid' | 'failed'
+  amountFils: number | null
+  receivedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsPayment {
+  id: string
+  companyId: string
+  branchId: string
+  purpose: 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
+  method: string
+  amountFils: number
+  tipFils: Generated<number>
+  roundingFils: Generated<number>
+  tenderedFils: number | null
+  checkId: string | null
+  orderId: string | null
+  referenceId: string
+  guestId: string | null
+  staffId: string | null
+  takenBy: string | null
+  takenByName: string | null
+  shiftId: string | null
+  businessDay: string
+  takenAt: string
+  provider: string | null
+  providerRef: string | null
+  detail: string | null
+  valueAccountId: string | null
+  invoiceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsReceipt {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  number: string
+  totalFils: number
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsRefund {
+  id: string
+  companyId: string
+  branchId: string
+  requestId: string
+  paymentId: string
+  purpose: string
+  referenceId: string
+  method: string
+  amountFils: number
+  tipFils: Generated<number>
+  reason: string
+  creditNoteId: string | null
+  providerRef: string | null
+  shiftId: string | null
+  staffId: string | null
+  staffName: string | null
+  approvedBy: string | null
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsRewardUse {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  rewardId: string
+  redemptionId: string
+  discountId: string
+  name: string
+  nameAr: string | null
+  removedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsSettlement {
+  id: string
+  companyId: string
+  method: 'card' | 'online'
+  provider: string
+  date: string
+  grossFils: number
+  feeFils: number
+  feeVatFils: number
+  netFils: number
+  recordedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsSettlementItem {
+  id: string
+  companyId: string
+  settlementId: string
+  itemId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsShift {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  drawer: string
+  userId: string
+  userName: string
+  businessDay: string
+  openedAt: string
+  openingFloatFils: number
+  status: Generated<'open' | 'closed'>
+  notes: NullableJson
+  countedFils: number | null
+  expectedFils: number | null
+  differenceReason: string | null
+  leftFils: number | null
+  closedAt: string | null
+  closedBy: string | null
+  closedByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsTestSession {
+  id: string
+  companyId: string
+  branchId: string
+  amountFils: number
+  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable' | 'refuses'>
+  description: string
+  language: Generated<string>
+  successUrl: string
+  cancelUrl: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3140,6 +3627,17 @@ export interface DB {
   'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
+  'inbox.account': InboxAccount
+  'inbox.booking': InboxBooking
+  'inbox.chat': InboxChat
+  'inbox.doNotCall': InboxDoNotCall
+  'inbox.message': InboxMessage
+  'inbox.messageText': InboxMessageText
+  'inbox.orderWait': InboxOrderWait
+  'inbox.phoneLine': InboxPhoneLine
+  'inbox.quickReply': InboxQuickReply
+  'inbox.thread': InboxThread
+  'inbox.visit': InboxVisit
   'ledger.account': LedgerAccount
   'ledger.bankLine': LedgerBankLine
   'ledger.bill': LedgerBill
@@ -3155,14 +3653,29 @@ export interface DB {
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
+  'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
+  'ordering.guestVisit': OrderingGuestVisit
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
+  'payments.attempt': PaymentsAttempt
+  'payments.cashMovement': PaymentsCashMovement
+  'payments.gateway': PaymentsGateway
+  'payments.gatewayEvent': PaymentsGatewayEvent
+  'payments.payment': PaymentsPayment
+  'payments.receipt': PaymentsReceipt
+  'payments.refund': PaymentsRefund
+  'payments.rewardUse': PaymentsRewardUse
+  'payments.settlement': PaymentsSettlement
+  'payments.settlementItem': PaymentsSettlementItem
+  'payments.shift': PaymentsShift
+  'payments.testSession': PaymentsTestSession
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment

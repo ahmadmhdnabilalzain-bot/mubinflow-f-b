@@ -26,7 +26,12 @@ interface DiscountInput {
  * Gives a discount on a line or the whole order. What a person may give is limited by the total share taken
  * off, so two small discounts cannot add up past the limit. Above it, a manager approves with their PIN.
  */
-export async function addDiscount(ctx: Ctx, orderId: string, input: DiscountInput): Promise<void> {
+export async function addDiscount(
+  ctx: Ctx,
+  orderId: string,
+  input: DiscountInput,
+  options: { paidFor?: boolean } = {},
+): Promise<string> {
   const order = await lockOpenOrder(ctx, orderId)
   const state = await loadState(ctx, order)
   const lineId = input.lineId ?? null
@@ -45,10 +50,13 @@ export async function addDiscount(ctx: Ctx, orderId: string, input: DiscountInpu
     .reduce((s, x) => s + x.amountFils, 0)
   const shareBp = Math.ceil(((gross - after) * 10_000) / gross)
 
+  // A reward the guest paid for with points is not the staff member's to limit.
   const limits = await readSettings(ctx)
-  if (shareBp > limits.managerDiscountBp) await ctx.allow('ordering.discount_any')
-  else if (shareBp > limits.staffDiscountBp && !ctx.can('ordering.discount_any')) {
-    await ctx.allow('ordering.discount_large')
+  if (!options.paidFor) {
+    if (shareBp > limits.managerDiscountBp) await ctx.allow('ordering.discount_any')
+    else if (shareBp > limits.staffDiscountBp && !ctx.can('ordering.discount_any')) {
+      await ctx.allow('ordering.discount_large')
+    }
   }
 
   await resetSplit(ctx, state)
@@ -63,10 +71,11 @@ export async function addDiscount(ctx: Ctx, orderId: string, input: DiscountInpu
   const approver = ctx.approvedBy
     ? ((await listNames(ctx)).find((p) => p.id === ctx.approvedBy)?.name ?? null)
     : null
+  const id = ctx.newId()
   await ctx.tx
     .insertInto('ordering.discount')
     .values({
-      id: ctx.newId(),
+      id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
       orderId,
@@ -93,6 +102,7 @@ export async function addDiscount(ctx: Ctx, orderId: string, input: DiscountInpu
     },
   })
   await touched(ctx, orderId)
+  return id
 }
 
 export async function removeDiscount(ctx: Ctx, discountId: string): Promise<string> {

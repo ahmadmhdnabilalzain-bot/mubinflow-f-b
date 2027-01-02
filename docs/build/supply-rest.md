@@ -3,7 +3,7 @@
 Checklist 7.14 to 7.16, "Open" in `docs/modules/stock.md` and `purchasing.md`.
 
 - Send a supplier order by email or WhatsApp with one tap, and see whether it arrived. Use an interface for sending; the inbox package
-  (`claude/inbox`) brings WhatsApp.
+  (`claude/stage-2`) brings WhatsApp.
 - Read a supplier's bill from a photo or PDF: interface with a built-in test reader and a real one through the Claude API (load the
   `claude-api` skill first; key from the settings, off without one). What it read is a draft beside the picture; a person confirms. Lines are
   joined to known ingredients, and it learns from corrections. Totals that do not add up are shown, never forced.

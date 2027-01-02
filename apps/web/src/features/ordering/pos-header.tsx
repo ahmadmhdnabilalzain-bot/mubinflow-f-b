@@ -1,5 +1,5 @@
 import { identityApi } from '@mubinflow/contracts'
-import { ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
+import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
@@ -18,11 +18,14 @@ const tab = ({ isActive }: { isActive: boolean }) =>
 export function PosHeader({
   title,
   compact = false,
+  till = true,
   children,
 }: {
   title: string
   /** On a phone, leaves the room to the title and this screen's own buttons. */
   compact?: boolean
+  /** Off on the till's own screens, which put the way back beside their title. */
+  till?: boolean
   children?: ReactNode
 }) {
   const t = useT('ordering')
@@ -46,6 +49,12 @@ export function PosHeader({
           <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
             <LayoutGrid className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nav.tables')}</span>
+          </NavLink>
+        )}
+        {till && can('payments.take') && (
+          <NavLink to="/pos/till" className={tab} aria-label={t('payments:nav.till')}>
+            <Banknote className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('payments:nav.till')}</span>
           </NavLink>
         )}
         {can('ordering.run_kitchen') && (

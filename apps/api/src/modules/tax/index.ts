@@ -15,7 +15,7 @@ import { taxRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from tax. */
 export { issueCreditNote } from './application/credit-note.ts'
-export { creditNoteReceipt, markPrinted, receiptDocument } from './application/documents.ts'
+export { creditNoteReceipt, getInvoice, markPrinted, receiptDocument } from './application/documents.ts'
 export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { feeProfile } from './application/fee-profile.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
