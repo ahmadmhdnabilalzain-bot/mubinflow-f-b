@@ -179,6 +179,7 @@
   "rota.needCount": "How many",
   "rota.addNeed": "Add",
   "rota.noStaff": "Add staff to this branch first",
+  "rota.toStaff": "Go to staff",
   "rota.check": "Check before publishing",
   "rota.allGood": "No problems found in this week.",
   "rota.cost": "Planned wages",

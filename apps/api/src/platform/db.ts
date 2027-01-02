@@ -1,6 +1,7 @@
 import { CamelCasePlugin, Kysely, PostgresDialect, type RawBuilder, sql, type Transaction } from 'kysely'
 import pg from 'pg'
 import type { DB } from './db-types.ts'
+import { EmptyListsPlugin } from './empty-lists.ts'
 
 // bigint holds fils, milli quantities and versions, all far below 2^53.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => {
@@ -19,7 +20,7 @@ export function createDatabase(url: string, max = 20): { db: Database; pool: pg.
   const pool = new pg.Pool({ connectionString: url, max })
   const db = new Kysely<DB>({
     dialect: new PostgresDialect({ pool }),
-    plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
+    plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true }), new EmptyListsPlugin()],
   })
   return { db, pool }
 }
