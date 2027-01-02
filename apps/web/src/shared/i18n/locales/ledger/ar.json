@@ -654,5 +654,8 @@
   "pay.age.up_to_60": "متأخرة من 31 إلى 60 يومًا",
   "pay.age.up_to_90": "متأخرة من 61 إلى 90 يومًا",
   "pay.age.over_90": "متأخرة أكثر من 90 يومًا",
-  "notice.bills_due": "فواتير موردين للسداد: {count} (المتأخرة: {overdue})، {amount} درهم"
+  "notice.bills_due": "فواتير موردين للسداد: {count} (المتأخرة: {overdue})، {amount} درهم",
+  "memo.returnable_returned": "إرجاع عبوات",
+  "memo.returnable_missing": "عبوات لم تُرجع",
+  "memo.returnable_settled": "استرداد عربون العبوات"
 }

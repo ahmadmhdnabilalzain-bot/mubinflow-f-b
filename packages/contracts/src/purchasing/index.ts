@@ -467,6 +467,7 @@ export const EXPENSE_ACCOUNTS = [
   'marketing',
   'licences',
   'delivery',
+  'returnables',
   'other',
 ] as const
 export const ExpenseAccount = z.enum(EXPENSE_ACCOUNTS)
@@ -609,6 +610,89 @@ export const SupplierImportRow = SupplierInput.pick({
 })
 
 const view = 'purchasing.view' as const
+/* Containers that go back to the supplier, with the deposit that comes back with them. */
+
+export const CONTAINER_KINDS = ['keg', 'crate', 'gas', 'bottle', 'other'] as const
+
+export const ReturnableInput = z.object({
+  supplierId: Id,
+  name: Name,
+  nameAr: OptionalText,
+  kind: z.enum(CONTAINER_KINDS),
+  /** What the supplier asks for each one. Zero when none. */
+  depositFils: Money,
+  /** Remind when one has stayed longer. Null: never. */
+  returnDays: z.int().min(1).max(730).nullish(),
+  status: z.enum(['active', 'archived']).default('active'),
+})
+
+const count = z.int().min(1).max(10_000)
+export const ContainerReceipt = z.object({
+  /** One number for one tap, so that a second changes nothing. */
+  moveId: Id,
+  returnableId: Id,
+  qty: count,
+  /** The bill that asks the deposit for them. Without one, they came with no deposit. */
+  billId: Id.nullish(),
+})
+export const ContainerReturn = z.object({ moveId: Id, returnableId: Id, qty: count, note: OptionalText })
+export const ContainerCount = z.object({
+  moveId: Id,
+  returnableId: Id,
+  counted: z.int().min(0).max(10_000),
+  note: OptionalText,
+})
+export const ContainerSettlement = z
+  .object({
+    moveId: Id,
+    supplierId: Id,
+    fils: Money.min(1),
+    how: z.enum(['bill', 'bank', 'cash']),
+    billId: Id.nullish(),
+  })
+  .refine((v) => v.how !== 'bill' || v.billId, { path: ['billId'], message: 'Choose the bill' })
+
+export const ReturnableBoard = z.object({
+  kinds: z.array(
+    z.object({
+      id: Id,
+      supplierId: Id,
+      supplierName: z.string(),
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      kind: z.enum(CONTAINER_KINDS),
+      depositFils: Money,
+      returnDays: z.int().nullable(),
+      status: z.enum(['active', 'archived']),
+      heldQty: z.int(),
+      heldFils: Money,
+      oldestOn: IsoDate.nullable(),
+      overdue: z.boolean(),
+    }),
+  ),
+  /** Deposits of what went back, not yet given back by the supplier. */
+  claims: z.array(
+    z.object({
+      supplierId: Id,
+      supplierName: z.string(),
+      fils: Money,
+      bills: z.array(z.object({ id: Id, number: z.string(), date: IsoDate, openFils: Money })),
+    }),
+  ),
+  /** Bills that ask a deposit for containers nobody has recorded yet. */
+  billsToRecord: z.array(
+    z.object({
+      billId: Id,
+      supplierId: Id,
+      number: z.string(),
+      date: IsoDate,
+      depositFils: Money,
+      recordedFils: Money,
+    }),
+  ),
+})
+export type ReturnableBoard = z.infer<typeof ReturnableBoard>
+
 export const purchasingApi = {
   suppliers: endpoint({
     method: 'GET',
@@ -942,6 +1026,61 @@ export const purchasingApi = {
     scope: 'branch',
     body: ReceiptInput,
     response: z.object({ id: Id, valueFils: z.int() }),
+  }),
+
+  returnables: endpoint({
+    method: 'GET',
+    path: '/purchasing/returnables',
+    summary: 'Containers held by this branch and what suppliers owe back for them',
+    access: view,
+    scope: 'branch',
+    response: ReturnableBoard,
+  }),
+  saveReturnable: endpoint({
+    method: 'PUT',
+    path: '/purchasing/returnables/:id',
+    summary: 'Add or change a kind of container',
+    access: 'purchasing.suppliers',
+    scope: 'branch',
+    params: IdParams,
+    body: ReturnableInput,
+    response: Ok,
+  }),
+  receiveReturnables: endpoint({
+    method: 'POST',
+    path: '/purchasing/returnables/received',
+    summary: 'Containers that came',
+    access: 'purchasing.receive',
+    scope: 'branch',
+    body: ContainerReceipt,
+    response: Ok,
+  }),
+  returnReturnables: endpoint({
+    method: 'POST',
+    path: '/purchasing/returnables/returned',
+    summary: 'Containers given back to the supplier',
+    access: 'purchasing.receive',
+    scope: 'branch',
+    body: ContainerReturn,
+    response: Ok,
+  }),
+  countReturnables: endpoint({
+    method: 'POST',
+    path: '/purchasing/returnables/count',
+    summary: 'Count the containers here. What is missing is written off',
+    access: 'purchasing.receive',
+    scope: 'branch',
+    body: ContainerCount,
+    response: Ok,
+  }),
+  settleReturnables: endpoint({
+    method: 'POST',
+    path: '/purchasing/returnables/settled',
+    summary: 'A supplier gave a deposit back, off a bill or in money',
+    access: 'purchasing.bills',
+    scope: 'branch',
+    body: ContainerSettlement,
+    response: Ok,
   }),
 
   bills: endpoint({

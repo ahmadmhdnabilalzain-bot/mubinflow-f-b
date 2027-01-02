@@ -1,6 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { onSupplierPaid } from './application/bills.ts'
 import { readWaitingBills } from './application/drafts.ts'
+import { remindReturnables } from './application/returnables.ts'
 import { startOrderEmails } from './application/sending.ts'
 import { makeStandingOrders } from './application/standing.ts'
 import { alertLicences, onIngredientsJoined } from './application/suppliers.ts'
@@ -21,6 +22,7 @@ export const purchasingModule: AppModule = {
   start: async (services) => startOrderEmails(services, readWaitingBills),
   schedules: [
     { name: 'purchasing.standing', every: { day: '06:00' }, each: 'branch', run: makeStandingOrders },
+    { name: 'purchasing.returnables', every: { day: '08:00' }, each: 'branch', run: remindReturnables },
     { name: 'purchasing.licences', every: { day: '07:00' }, each: 'server', run: alertLicences },
   ],
 }

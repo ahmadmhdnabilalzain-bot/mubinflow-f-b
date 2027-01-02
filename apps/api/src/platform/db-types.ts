@@ -4577,6 +4577,43 @@ export interface PurchasingRequest {
   rowNode: string | null
 }
 
+export interface PurchasingReturnable {
+  id: string
+  companyId: string
+  supplierId: string
+  name: string
+  nameAr: string | null
+  kind: 'keg' | 'crate' | 'gas' | 'bottle' | 'other'
+  depositFils: Generated<number>
+  returnDays: number | null
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingReturnableMove {
+  id: string
+  companyId: string
+  branchId: string
+  supplierId: string
+  returnableId: string | null
+  type: 'received' | 'returned' | 'missing' | 'settled'
+  qty: Generated<number>
+  fils: number
+  billId: string | null
+  how: 'bill' | 'bank' | 'cash' | null
+  note: string | null
+  date: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingStandingOrder {
   id: string
   companyId: string
@@ -6047,6 +6084,8 @@ export interface DB {
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
   'purchasing.request': PurchasingRequest
+  'purchasing.returnable': PurchasingReturnable
+  'purchasing.returnableMove': PurchasingReturnableMove
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.occupancy': ReservationsOccupancy
