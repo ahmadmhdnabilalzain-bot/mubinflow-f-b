@@ -112,3 +112,10 @@ pnpm e2e         391 passed, 4 failed
 ```
 
 Failing, and not from this package: `stock/notice-kinds` (`stock.cold_risk` is not listed); `ordering.spec:946` (the till's new quick buttons); `devices.spec:235`, `:472` and `segments.spec:163` (weighed goods). `devices:235` and `segments:163` were run on a clean stage-5 and fail the same way.
+
+## Search data for the public page
+
+- Built: schema.org data (menu with prices, hours, booking and order links), sitemap, robots, `?lang=ar`. Unit and database tests in `apps/api/src/modules/publicpage`.
+- Not done until guest-rest serves `/v/<name>` with its head: the data is not yet on the page, and the browser journey in both languages comes with it.
+- Never tried with a real search engine.
+- The four browser tests that failed in the earlier run (ordering, devices, segments) all pass on a clean stage-5 4dd07bb2: 61 of 61 in those three files.
