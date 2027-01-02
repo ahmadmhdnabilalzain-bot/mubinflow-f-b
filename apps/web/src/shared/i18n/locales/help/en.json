@@ -268,5 +268,7 @@
   "purchasing/watch.body": "See how each supplier served in the last three months and send them what went wrong. The weakest comes first.",
   "purchasing/watch.first": "Open the first supplier on the list.",
   "stock/today.body": "See what spoils soon and which dishes use it. A special price for today is one tap.",
-  "stock/today.first": "Open this page before service."
+  "stock/today.first": "Open this page before service.",
+  "stock/cold.body": "When a fridge or freezer reads too warm, this shows what is inside, what it is worth and what to move first. The readings are kept for the inspector.",
+  "stock/cold.first": "Say which storage place each unit is"
 }
