@@ -37,7 +37,7 @@
 ## Three things today (E77)
 
 - The home page shows at most three things, most money first (`domain/three.ts`, `application/three.ts`): a price to raise or a dish to take off (the suggested actions, worth a month), a company late paying (the overdue figure of its account), somebody to send home before extra time (tonight's hint), a dish off sale (lost sales of today) and cash missing at yesterday's count.
-- Each figure is the one its own page shows. Under 5 dirhams nothing is listed. "Not today" (setting `insights.put_off_today`) hides a thing until the next trading day, for everybody.
+- Each figure is the one its own page shows. Under 5 dirhams nothing is listed. "Not today" (setting `insights.put_off_today`) hides a thing until the next trading day, for the person who pressed it only.
 - The price and take-off buttons change the menu through the same rules as the suggested actions. The others open the page where it is done.
 - Each person sees only what their rights allow. Money owed and the send-home hint are worked out in the cloud.
 
