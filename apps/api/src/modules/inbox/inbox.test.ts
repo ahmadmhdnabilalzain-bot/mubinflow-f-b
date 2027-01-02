@@ -523,7 +523,13 @@ describe('phone calls', () => {
       params: { id: guest.id },
       body: { allergies: [{ allergen: 'sesame', note: null }], consent: true },
     })
-    await book({ phone: '0503330001', name: 'Yusuf Demir', date: '2027-01-01', time: '21:00' })
+    await book({
+      phone: '0503330001',
+      name: 'Yusuf Demir',
+      date: '2027-01-01',
+      time: '21:00',
+      allergies: ['peanuts'],
+    })
     await book({ phone: '0503330001', name: 'Yusuf Demir', date: '2027-01-08', time: '21:00' })
     await flush()
 
@@ -538,6 +544,8 @@ describe('phone calls', () => {
     expect(calls[0]?.caller.guest?.allergies.map((a) => a.allergen)).toEqual(['sesame'])
     expect(calls[0]?.caller.today.map((b) => b.partySize)).toEqual([2])
     expect(calls[0]?.caller.next).toHaveLength(1)
+    // Told for tonight's party, which need not be the caller's own allergy.
+    expect(calls[0]?.caller.today[0]?.allergies).toEqual(['peanuts'])
 
     const cashier = await t.person(c, 'cashier')
     const waiter = await t.person(c, 'waiter')

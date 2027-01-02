@@ -1,5 +1,5 @@
+import { addHealthCheck } from '../../platform/health-checks.ts'
 import { type AppModule, on } from '../../platform/module.ts'
-import { addHealthCheck } from '../upkeep/index.ts'
 import { hardwareHealth } from './application/health.ts'
 import {
   printAllergyWarning,

@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Health, HealthCheck, VenueHealth } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { extraChecks } from '../../../platform/health-checks.ts'
 import { linkedBranch, venueLink, venueServers } from '../../sync/index.ts'
 import {
   backupCheck,
@@ -16,7 +17,6 @@ import {
   updateCheck,
 } from '../domain/checks.ts'
 import { latestRuns } from '../infrastructure/runs.ts'
-import { extraChecks } from './extra-checks.ts'
 import { watch } from './watch.ts'
 
 async function measureDatabase(ctx: Ctx): Promise<HealthCheck> {

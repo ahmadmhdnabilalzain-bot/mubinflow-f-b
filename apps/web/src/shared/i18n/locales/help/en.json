@@ -155,6 +155,8 @@
   "pos/weigh.first": "Choose the item and put it on the scale.",
   "pos/labels.body": "Print labels with weight, price, use-by date and a barcode the till can read. A label printer must be set up.",
   "pos/labels.first": "Choose an item and enter its weight.",
+  "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
+  "pos/my-deliveries.first": "Press Start work.",
   "pos/packing.body": "Bags for takeaway and delivery appear here once sent to the kitchen. Close a bag when it is packed and hand it to the rider or guest.",
   "pos/packing.first": "Check each bag before you close it.",
   "pos/riders.body": "See which riders are waiting and which bags are theirs, and hand them over quickly. Bags show here only after they are closed at packing.",
@@ -174,7 +176,5 @@
   "money/chargebacks.body": "Money a card company takes back from you is kept here with its evidence. The receipt and the order are collected for you. Answer the company in time, then record how it ended.",
   "money/chargebacks.first": "When the company writes to you, press “Record a chargeback”.",
   "menu/translations.body": "Names and descriptions of your menu in more languages for guest pages. A guest sees a translation only after somebody here approves it. Allergy words come from a fixed list.",
-  "menu/translations.first": "Choose which languages your guests can pick.",
-  "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
-  "pos/my-deliveries.first": "Press Start work."
+  "menu/translations.first": "Choose which languages your guests can pick."
 }

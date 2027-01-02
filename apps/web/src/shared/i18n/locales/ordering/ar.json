@@ -383,6 +383,8 @@
   "audit.settings_saved": "غيّر قواعد الطلبات",
   "notice.guest_order": "طلب رقم {number} من هاتف الضيف بانتظارك",
   "errors.allergy": "يحتوي هذا على ما يتحسس منه الضيف.",
+  "errors.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
+  "errors.offers_off": "العروض غير متاحة هنا.",
   "errors.already_paid": "تم استلام مبلغ لهذا الطلب.",
   "errors.already_sent": "وصل هذا الطلب إلى المطبخ بالفعل.",
   "errors.amounts_differ": "مجموع المبالغ لا يساوي الحساب.",
@@ -812,8 +814,6 @@
   "menu.offer_until": "{name} حتى {time}",
   "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
   "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}",
-  "errors.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
-  "errors.offers_off": "العروض غير متاحة هنا.",
   "guest.add": "ضيف",
   "guest.card_unknown": "لا يوجد ضيف بهذه البطاقة"
 }
