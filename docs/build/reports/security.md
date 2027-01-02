@@ -3,7 +3,7 @@
 ## 1. Branch and last commit
 
 `claude/security`, started from `claude/stage-2`, later based on `claude/stage-4` (6e30087f, merged). The code was last
-changed in CODE_COMMIT; the commit after it changes only this report and `docs/SECURITY.md`.
+changed in 249433a9; the commit after it changes only this report and `docs/SECURITY.md`.
 
 ## 2. What a user gets
 
