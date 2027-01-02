@@ -835,5 +835,22 @@
   "fair.take": "Take {amount}",
   "fair.add": "Add a person",
   "fair.confirm": "This is the table",
-  "fair.who_had": "Who had what?"
+  "fair.who_had": "Who had what?",
+  "report.paid_before": "Paid with money taken before",
+  "list.total_hint": "Money that came in. Deposits, gift cards and credit being used, and bills on account, are not counted again.",
+  "deposit.left_over": "{amount} of the deposit is left. Give it back to the guest.",
+  "deposit.bill_paid": "The bill is paid: give this back",
+  "deposit.to_return_zero": "{count} deposits to give back",
+  "deposit.to_return_one": "1 deposit to give back",
+  "deposit.to_return_two": "{count} deposits to give back",
+  "deposit.to_return_few": "{count} deposits to give back",
+  "deposit.to_return_many": "{count} deposits to give back",
+  "deposit.to_return_other": "{count} deposits to give back",
+  "deposit.booking_of": "Booking of {name}, {time}",
+  "deposit.others": "Another booking’s deposit",
+  "deposit.search": "Name on the deposit",
+  "deposit.use_other_title": "Use another party’s deposit?",
+  "deposit.use_other": "This deposit was taken for {name}, not for this bill. Use it here only if they are paying this bill.",
+  "deposit.use_it": "Use their deposit",
+  "deposit.none_found": "No deposit under that name"
 }

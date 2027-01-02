@@ -468,3 +468,76 @@ for (const lang of ['en', 'ar'] as const) {
     expect(minimum).toMatchObject({ minSpendFils: 100_000 })
   })
 }
+
+/** A thumb that presses twice: at once, and a moment later. */
+for (const gap of [0, 80, 200]) {
+  test(`a button pressed twice ${gap} ms apart does it once`, async ({ page }) => {
+    const company = await signUp(page, CLUB)
+    const { branchId } = company
+    await stockNightVenue(company)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+      new Date(Date.now() - 5 * 3_600_000),
+    )
+    const { id } = await api(page.request, nightlifeApi.createEvent, {
+      body: {
+        date: today,
+        name: 'Tonight',
+        doorsAt: '21:00',
+        capacity: 50,
+        entertainment: false,
+        special: false,
+        ticketed: false,
+        coverFils: 0,
+        creditFils: 0,
+        feeFils: 0,
+        promoFils: 0,
+      },
+      branchId,
+    })
+    await api(page.request, nightlifeApi.publishEvent, { params: { id }, branchId })
+    const twice = async (button: ReturnType<typeof page.getByRole>) => {
+      const box = await button.boundingBox()
+      if (!box) throw new Error('no button')
+      const at = [box.x + box.width / 2, box.y + box.height / 2] as const
+      await page.mouse.click(...at)
+      await page.waitForTimeout(gap)
+      await page.mouse.click(...at)
+      // Both answers are in, and whatever the first one redrew.
+      await page.waitForTimeout(1_500)
+    }
+
+    await page.goto('/pos/door')
+    await expect(page.locator('[data-inside]')).toHaveText('0')
+    await page.getByRole('button', { name: '+' }).click()
+    await twice(page.getByRole('button', { name: 'Let in', exact: true }).first())
+    await page.getByRole('button', { name: 'Add to the list' }).click()
+    await page.getByRole('dialog').getByLabel('Name').fill('Layla')
+    await page.getByRole('dialog').getByLabel('Plus-ones').fill('3')
+    await twice(page.getByRole('dialog').getByRole('button', { name: 'Add to the list' }))
+    await expect(page.locator('[data-entry="Layla"]')).toHaveCount(1)
+    await twice(page.locator('[data-entry="Layla"]').getByRole('button', { name: 'Let in' }))
+    const board = await api(page.request, nightlifeApi.doorBoard, { branchId })
+    expect({ inside: board.event?.inside, listed: board.entries.length }).toEqual({ inside: 3, listed: 1 })
+
+    await page.goto('/pos/bar')
+    await page.getByRole('button', { name: 'New tab' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Samir')
+    await dialog.getByLabel('Amount to hold').fill('300')
+    await dialog.getByLabel(/^Approval code/).fill('A100')
+    await twice(dialog.getByRole('button', { name: 'Open tab' }))
+    const tabs = await api(page.request, nightlifeApi.tabs, { branchId })
+    expect(tabs.map((x) => [x.name, x.holdFils])).toEqual([['Samir', 30_000]])
+
+    // The same code of the card machine on a second tab is asked about before it stands.
+    await page.getByRole('button', { name: 'New tab' }).click()
+    await dialog.getByLabel('Name').fill('Layla')
+    await dialog.getByLabel('Amount to hold').fill('200')
+    await dialog.getByLabel(/^Approval code/).fill('A100')
+    await dialog.getByRole('button', { name: 'Open tab' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('already on the open tab of Samir')
+    await dialog.getByRole('button', { name: 'Yes, the same code' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await api(page.request, nightlifeApi.tabs, { branchId })).toHaveLength(2)
+  })
+}

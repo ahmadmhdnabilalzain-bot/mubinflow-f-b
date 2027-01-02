@@ -2,6 +2,7 @@ import type {
   BankInput,
   DocumentInput,
   DocumentKind,
+  Establishment,
   PayInput,
   Sensitive,
   Staff,
@@ -13,14 +14,17 @@ import type {
 import { StaffInput } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { emiratiRules, JUVENILE } from '@mubinflow/uae-rules'
+import type { Selectable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
-import { listBranches, listNames } from '../../identity/index.ts'
+import { entityAt, listBranches, listLegalEntities, listNames } from '../../identity/index.ts'
+import { emiratisation } from '../domain/emiratis.ts'
 import { readDate, readDirhams, readJob } from '../domain/import.ts'
 import { ageOn } from '../domain/time.ts'
-import { toStaff } from '../infrastructure/mappers.ts'
+import { type StaffRow, toStaff } from '../infrastructure/mappers.ts'
 import {
   allStaff,
   branchesWith,
@@ -61,23 +65,25 @@ export async function listAccounts(ctx: Ctx) {
     .map((n) => ({ id: n.id, name: n.name, nameAr: n.nameAr, linked: linked.has(n.id) }))
 }
 
+const toDocument = (d: Selectable<DB['people.document']>): StaffDetail['documents'][number] => ({
+  id: d.id,
+  staffId: d.staffId,
+  kind: d.kind as DocumentKind,
+  issuedOn: d.issuedOn,
+  expiresOn: d.expiresOn,
+  fileId: d.fileId,
+  hasNumber: !!d.numberSealed,
+  course: d.course as StaffDetail['documents'][number]['course'],
+  provider: d.provider,
+})
+
 export async function getStaff(ctx: Ctx, id: string): Promise<StaffDetail> {
   const row = await requireStaff(ctx, id, 'people.view_staff')
   const rows = await documents(ctx).selectAll().where('staffId', '=', id).execute()
   const next = rows.find((d) => d.expiresOn)
   return {
     ...toStaff(row, next ? { kind: next.kind as DocumentKind, on: next.expiresOn as string } : null),
-    documents: rows.map((d) => ({
-      id: d.id,
-      staffId: d.staffId,
-      kind: d.kind as DocumentKind,
-      issuedOn: d.issuedOn,
-      expiresOn: d.expiresOn,
-      fileId: d.fileId,
-      hasNumber: !!d.numberSealed,
-      course: d.course as StaffDetail['documents'][number]['course'],
-      provider: d.provider,
-    })),
+    documents: rows.map(toDocument),
   }
 }
 
@@ -164,6 +170,37 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
   })
   await ctx.live('people', { id, branchId: null })
   return getStaff(ctx, id)
+}
+
+/** The person's own file: their terms, what they are paid, where it goes and their papers with numbers. */
+export async function staffCopy(ctx: Ctx, me: StaffRow) {
+  const rows = await documents(ctx).selectAll().where('staffId', '=', me.id).execute()
+  const pay = await ctx.tx
+    .selectFrom('people.pay')
+    .select(['fromDate', 'basicFils', 'housingFils', 'transportFils', 'otherFils'])
+    .where('staffId', '=', me.id)
+    .orderBy('fromDate', 'desc')
+    .execute()
+  const bank = await ctx.tx
+    .selectFrom('people.bank')
+    .selectAll()
+    .where('staffId', '=', me.id)
+    .executeTakeFirst()
+  const [labourPersonId = null, iban = null, salaryCardNo = null, ...numbers] = await unsealEach(ctx, [
+    bank?.labourPersonIdSealed,
+    bank?.ibanSealed,
+    bank?.salaryCardSealed,
+    ...rows.map((d) => d.numberSealed),
+  ])
+  return {
+    staff: toStaff(me, null),
+    pay,
+    bank: { labourPersonId, routingCode: bank?.routingCode ?? null, iban, salaryCardNo } as BankInput,
+    documents: rows.map((d, i) => ({
+      ...toDocument(d),
+      number: numbers[i] ?? null,
+    })),
+  }
 }
 
 /** Pay, bank details and document numbers. Every opening is written to the activity log. */
@@ -341,22 +378,12 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
   const staff = (await staffFor(ctx, 'people.view_staff')).filter((s) => !s.endDate || s.endDate >= today)
   const ids = new Set(staff.map((s) => s.id))
   const emiratis = staff.filter((s) => s.nationality === 'uae').length
-  const rules = emiratiRules(today)
+  const establishments = await establishmentsOf(ctx, staff)
+  // The head of the page speaks for the largest establishment.
+  const first = [...establishments].sort((a, b) => b.headcount - a.headcount)[0]
   const { emiratiSector: sector } = await payrollSettings(ctx)
-  // Nationality is not copied to venue servers, so the target is judged in the cloud only.
-  const rule = (await followsCloud(ctx.services, ctx.tx))
-    ? 'none'
-    : staff.length >= rules.largeFrom
-      ? 'large'
-      : staff.length >= rules.smallFrom && sector !== 'not_listed'
-        ? 'small'
-        : 'none'
-  const needed =
-    rule === 'large'
-      ? Math.ceil((staff.filter((s) => s.skilled).length * rules.largeShareBp) / 10_000)
-      : rule === 'small'
-        ? rules.smallEmiratis
-        : null
+  const rule = first?.rule ?? 'none'
+  const needed = first?.needed ?? null
   const docs = await documents(ctx)
     .select(['staffId', 'kind', 'expiresOn'])
     .where('expiresOn', '<=', addDays(today, 90))
@@ -372,6 +399,7 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
     .where('status', '=', 'requested')
     .execute()
   return {
+    establishments,
     headcount: staff.length,
     emiratis,
     emiratisNeeded: needed,
@@ -479,4 +507,22 @@ export async function myPapers(ctx: Ctx) {
       expiresOn: r.expiresOn as string,
       daysLeft: daysBetween(today, r.expiresOn as string),
     }))
+}
+
+/** Nationality is not copied to venue servers, so the target is judged in the cloud only. */
+export async function establishmentsOf(ctx: Ctx, staff: readonly StaffRow[]): Promise<Establishment[]> {
+  if (await followsCloud(ctx.services, ctx.tx)) return []
+  const today = localDate(ctx.now)
+  const { emiratiSector } = await payrollSettings(ctx)
+  const entities = await listLegalEntities(ctx)
+  const of = new Map<string | null, string>()
+  for (const branch of new Set(staff.map((s) => s.homeBranchId))) {
+    of.set(branch, (await entityAt(ctx, branch)).id)
+  }
+  return entities.flatMap((entity) => {
+    const here = staff.filter((s) => of.get(s.homeBranchId) === entity.id)
+    if (here.length === 0) return []
+    const report = emiratisation(here, emiratiRules(today), Number(today.slice(0, 4)), emiratiSector)
+    return [{ id: entity.id, name: entity.name, nameAr: entity.nameAr, ...report }]
+  })
 }

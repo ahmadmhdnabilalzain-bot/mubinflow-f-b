@@ -14,12 +14,20 @@ export {
   setAvailability,
   takePortions,
 } from './application/availability.ts'
+export { childrenDishes } from './application/children.ts'
 export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
 export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
 export { importItems } from './application/import.ts'
 export { alcoholicItems, barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
-export { bareLibraryItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export {
+  bareLibraryItems,
+  clearHealthyApproval,
+  getItem,
+  setItemPicture,
+  setItemStatus,
+  updateItem,
+} from './application/items.ts'
 export { pictureService } from './application/made-pictures.ts'
 export { menuStyle } from './application/menu-style.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'

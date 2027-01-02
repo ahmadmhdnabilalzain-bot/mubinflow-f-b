@@ -5,6 +5,8 @@ export const lineAmount = (priceFils: number, qty: number, byWeight: boolean): n
 export interface Wanted {
   orderNumber: number
   note: string | null
+  /** Ordered by phone or web: named on the list even without a wish. */
+  online?: boolean
   lines: readonly {
     menuItemId: string
     name: string
@@ -24,7 +26,7 @@ export function productionList(orders: readonly Wanted[]) {
       nameAr: string | null
       qty: number
       byWeight: boolean
-      notes: { orderNumber: number; note: string }[]
+      notes: { orderNumber: number; note: string; online: boolean }[]
     }
   >()
   for (const order of orders) {
@@ -33,8 +35,12 @@ export function productionList(orders: readonly Wanted[]) {
       const { menuItemId, name, nameAr, byWeight } = line
       const row = rows.get(menuItemId) ?? { menuItemId, name, nameAr, qty: 0, byWeight, notes: [] }
       row.qty += line.qty
-      if (order.note && !seen.has(menuItemId)) {
-        row.notes.push({ orderNumber: order.orderNumber, note: order.note })
+      if ((order.note || order.online) && !seen.has(menuItemId)) {
+        row.notes.push({
+          orderNumber: order.orderNumber,
+          note: order.note ?? '',
+          online: order.online ?? false,
+        })
         seen.add(menuItemId)
       }
       rows.set(menuItemId, row)

@@ -21,6 +21,14 @@ beforeAll(async () => {
 })
 afterAll(() => t.close())
 
+const PERFORMER = {
+  name: 'DJ Noor',
+  nameAr: 'دي جي نور',
+  passport: 'P1234567',
+  nationality: 'Lebanon',
+  profession: 'DJ',
+}
+
 const CLUB = {
   venueTypes: ['nightclub' as const, 'shisha' as const],
   alcoholLicensed: true,
@@ -71,6 +79,11 @@ describe('publishing a night', () => {
       code: 'permit_missing',
     })
     await givePermits(c.company, '2027-01-01', 'DJ Noor')
+    // The event permit asks who performs.
+    await expect(c.owner.call(nightlifeApi.publishEvent, { params: { id } })).rejects.toMatchObject({
+      code: 'performer_missing',
+    })
+    await c.owner.call(nightlifeApi.addPerformer, { params: { id }, body: PERFORMER })
     await c.owner.call(nightlifeApi.publishEvent, { params: { id } })
     const detail = await c.owner.call(nightlifeApi.event, { params: { id } })
     expect(detail.event.status).toBe('published')

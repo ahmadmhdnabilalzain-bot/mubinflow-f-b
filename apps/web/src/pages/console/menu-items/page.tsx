@@ -6,6 +6,7 @@ import { Can, useSession } from '@/entities/session'
 import { itemColumns } from '@/features/catalog/columns'
 import { ItemsEditDialog, PlannedChanges } from '@/features/catalog/items-edit'
 import { QuickPrice } from '@/features/catalog/quick-price'
+import { WaitingDishes } from '@/features/catalog/waiting-dishes.tsx'
 import { fileUrl, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -89,6 +90,9 @@ export default function MenuItemsPage() {
       {pricing && <QuickPrice item={pricing} onClose={() => setPricing(null)} />}
       <div className="mb-4">
         <PlannedChanges />
+      </div>
+      <div className="mb-4">
+        <WaitingDishes />
       </div>
       <QueryView query={items}>
         {(all) =>

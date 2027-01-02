@@ -70,6 +70,31 @@ describe('what is not kept', () => {
       ctx.tx.selectFrom('reservations.reservation').select(['allergies', 'name']).executeTakeFirstOrThrow(),
     )
     expect(kept).toMatchObject({ allergies: [], name: 'Omar' })
+
+    // Where the guest said yes to the person taking the booking, it stays.
+    t.clock.set('2027-01-06T12:00:00+04:00')
+    const agreed = await company.owner.call(reservationsApi.book, {
+      body: {
+        date: '2027-01-06',
+        time: '19:00',
+        name: 'Huda',
+        phone: '0503334444',
+        partySize: 2,
+        allergies: ['fish'],
+        allergyConsent: true,
+      },
+    })
+    expect(agreed.allergyConsent).toBe(true)
+    t.clock.set('2027-01-11T12:00:00+04:00')
+    await t.as(company, forgetOldBookings)
+    const after = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('reservations.reservation')
+        .select('allergies')
+        .where('id', '=', agreed.id)
+        .executeTakeFirstOrThrow(),
+    )
+    expect(after.allergies).toEqual(['fish'])
     await t.as(company, forgetOldMessages)
     await t.as(company, forgetFormerStaff)
   })

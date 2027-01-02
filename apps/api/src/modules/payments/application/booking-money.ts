@@ -3,7 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict } from '../../../platform/errors.ts'
 import { feeProfile, getInvoice, issueInvoice } from '../../tax/index.ts'
 import { activeAccount } from './account.ts'
-import { lockDeposit, openDeposits } from './deposits.ts'
+import { depositList, lockDeposit, openDeposits } from './deposits.ts'
 import { bookMoney } from './money.ts'
 import { onlinePayment, startOnlinePayment } from './online.ts'
 import { creditInvoice } from './owed-refunds.ts'
@@ -26,6 +26,20 @@ export async function bookingMoney(
     group by d.reference_id
   `.execute(ctx.tx)
   return new Map(rows.map((r) => [r.id, r.fils]))
+}
+
+/** What became of a booking's deposit: how much paid its bill, and what of the rest is the guest's again. */
+export async function bookingDepositUse(
+  ctx: Ctx,
+  reservationId: string,
+): Promise<{ usedFils: number; backFils: number }> {
+  const paid = (await bookingMoney(ctx, [reservationId])).get(reservationId) ?? 0
+  const mine = (await openDeposits(ctx)).filter((d) => d.referenceId === reservationId)
+  const held = await depositList(ctx, mine)
+  return {
+    usedFils: paid - held.reduce((sum, d) => sum + d.leftFils, 0),
+    backFils: held.filter((d) => d.toReturn).reduce((sum, d) => sum + d.leftFils, 0),
+  }
 }
 
 /** Whether the restaurant can take money online at all. */
@@ -229,6 +243,15 @@ async function keepFee(
   return before + kept
 }
 
+async function givenBack(ctx: Ctx, depositId: string): Promise<number> {
+  const { fils } = await ctx.tx
+    .selectFrom('payments.refund')
+    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+    .where('paymentId', '=', depositId)
+    .executeTakeFirstOrThrow()
+  return fils
+}
+
 /**
  * A booking that will not happen: the agreed fee is kept from its deposit and the rest goes back. What cannot be
  * done by itself is told to the staff.
@@ -250,7 +273,15 @@ export async function settleBookingMoney(
     })
   }
   for (const deposit of await heldFor(ctx, input.reservationId)) {
-    const requestId = await stableId(ctx, input.reservationId, 'return', deposit.id)
+    // A booking brought back can be cancelled again: what its fee gave back is a new return, not the first one again.
+    const before = await givenBack(ctx, deposit.id)
+    const requestId = await stableId(
+      ctx,
+      input.reservationId,
+      'return',
+      deposit.id,
+      ...(before > 0 ? [String(before)] : []),
+    )
     let returned = false
     try {
       returned = await returnOnlineDeposit(ctx, deposit.id, deposit.leftFils, {

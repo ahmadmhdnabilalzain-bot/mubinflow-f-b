@@ -106,7 +106,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
 | E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
 | E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
-| E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
+| E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | done (claude/x-kitchen): children's dishes fired first, picture menu on the guest's phone; not yet on main |
 | E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | done (claude/x-kitchen): orders paid ahead with a booking; not yet on main |
@@ -120,20 +120,20 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E55 | Family card: children with age, allergies and birthday, with the parent's yes | Whole families stay | idea |
-| E56 | Promise book: what a manager promised ("the next dessert is on us") is there at the next visit, in every branch | Promises kept | idea |
+| E55 | Family card: children with age, allergies and birthday, with the parent's yes | Whole families stay | done (x-regulars): on the guest profile; shown on guest search, the order and today's regulars |
+| E56 | Promise book: what a manager promised ("the next dessert is on us") is there at the next visit, in every branch | Promises kept | done (x-regulars): `/guests/promises`; shown on the order, guest search and today's regulars |
 | E57 | Complaint to the end: one person in charge, a deadline, what it cost, and a question to the guest afterwards | Complaints turn into regulars | done (x-regulars): on `/guests/feedback`; the question goes by WhatsApp or text message, never tried with a real account |
-| E58 | Why they left: one question to a regular who stopped coming, the answers counted | Shows what to repair first | idea |
-| E59 | First visit to third visit: the three weeks that decide whether someone becomes a regular, followed by themselves | The cheapest growth there is | idea |
+| E58 | Why they left: one question to a regular who stopped coming, the answers counted | Shows what to repair first | done (x-regulars): on `/guests/slipping`; never sent through a real account |
+| E59 | First visit to third visit: the three weeks that decide whether someone becomes a regular, followed by themselves | The cheapest growth there is | done (x-regulars): `/guests/first-visits`; messages off until switched on, never sent through a real account |
 
 ## Kitchen and stock
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E60 | Mistakes and returns book: each dish that came back, why, whose mistake, what it cost, made again or taken off, and what to teach | The owner's own wish; the loss nobody writes down | building (ordering-faults) |
-| E61 | The right plate: photo and steps on the kitchen screen, in the cook's language | The same dish on every shift | idea |
+| E61 | The right plate: photo and steps on the kitchen screen, in the cook's language | The same dish on every shift | done (claude/x-kitchen): plate photos and steps in nine languages on the recipe card; the steps are typed, not machine-translated; not yet on main |
 | E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | idea |
-| E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | idea |
+| E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | done (claude/x-kitchen): from the same weekdays, bookings, events, holidays and Ramadan; no weather; not yet on main |
 | E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | idea |
 | E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | done (claude/x-stock): `/stock/price-shock` |
 | E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | done (claude/x-stock): top of `/stock/substitutes` |

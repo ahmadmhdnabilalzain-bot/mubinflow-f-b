@@ -49,7 +49,7 @@ for (const arabic of [false, true]) {
         download: 'تنزيل بياناتي',
         account: 'حسابي',
         name: 'اسمك',
-        mobile: 'رقم الهاتف المحمول',
+        mobile: 'رقم الهاتف المتحرك',
         sendCode: 'أرسل لي رمزاً',
         code: 'الرمز',
         signIn: 'تسجيل الدخول',

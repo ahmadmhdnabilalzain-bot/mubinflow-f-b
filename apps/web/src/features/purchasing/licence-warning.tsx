@@ -23,11 +23,14 @@ export function LicenceWarning({
   if (!lapsed) return null
   return (
     <div role="alert" className="grid gap-2 rounded-card border border-warn bg-warn-soft p-3">
-      <p className="font-medium">
-        {t(lapsed.blocks ? 'licence.lapsed_blocked' : 'licence.lapsed', {
-          date: format.date(lapsed.expiredOn),
-        })}
-      </p>
+      {lapsed.approval !== 'approved' && <p className="font-medium">{t(`licence.${lapsed.approval}`)}</p>}
+      {lapsed.expiredOn && (
+        <p className="font-medium">
+          {t(lapsed.blocks ? 'licence.lapsed_blocked' : 'licence.lapsed', {
+            date: format.date(lapsed.expiredOn),
+          })}
+        </p>
+      )}
       {lapsed.blocks && can('purchasing.approve_order') && (
         <TextField label={t('licence.override')} value={reason} onChange={(e) => onReason(e.target.value)} />
       )}

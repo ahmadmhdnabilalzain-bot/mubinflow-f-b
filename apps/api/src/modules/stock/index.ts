@@ -41,6 +41,7 @@ export {
   usedInRecipes,
 } from './application/ingredients.ts'
 export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.ts'
+export { plateGuide } from './application/recipe-book.ts'
 export {
   allergensOf,
   costOf,
@@ -114,3 +115,4 @@ export const stockModule: AppModule = {
     { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },
   ],
 }
+export { refuseUnderAge as refuseUnderAgeAlcohol } from './application/under-age.ts'
