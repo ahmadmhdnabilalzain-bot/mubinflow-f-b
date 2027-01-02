@@ -117,6 +117,11 @@ describe('a practice evening', () => {
     const order = await trainee.call(orderingApi.openOrder, {
       body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
     })
+    // The mojito has alcohol in it, so the till asks for an ID, as on a real evening.
+    await trainee.call(orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    })
     const sent = await trainee.call(orderingApi.addLines, {
       params: { id: order.id },
       body: {
