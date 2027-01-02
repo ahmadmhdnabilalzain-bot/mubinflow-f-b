@@ -26,12 +26,24 @@ test('closing a drawer names the open tabs, an empty tab is closed and the termi
 
   await page.goto('/pos/bar')
   await page.getByRole('button', { name: /Nobody/ }).click()
+  // The server does it, and the answer never reaches the till.
+  await page.route('**/api/nightlife/tabs/*/close', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
   await page.getByRole('button', { name: 'Close the empty tab' }).click()
-  const terminal = page.getByRole('dialog', { name: 'On the card terminal' })
-  await expect(terminal).toContainText(/Release AED\s300\.00 \(code A12345\)/)
+  await page.reload()
+  const owed = page.getByRole('alert').filter({ hasText: 'On the card terminal' })
+  await expect(owed).toContainText(/Release AED\s300\.00 \(code A12345\)/)
   await expectGoodPage(page)
-  await terminal.getByRole('button', { name: 'I have done it' }).click()
+  // It is there on the till as well, until somebody says it is done.
+  await page.goto('/pos/till')
+  await expect(owed).toContainText(/code A12345/)
+  await owed.getByRole('button', { name: 'Done on the terminal' }).click()
+  await expect(owed).toHaveCount(0)
+  await page.goto('/pos/bar')
   await expect(page.getByRole('button', { name: /Nobody/ })).toHaveCount(0)
+  await expect(owed).toHaveCount(0)
 
   await page.goto('/pos/shift')
   await page.getByLabel('Cash in the drawer to start with').fill('0')

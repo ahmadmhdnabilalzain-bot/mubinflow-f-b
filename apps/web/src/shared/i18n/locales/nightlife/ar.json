@@ -518,6 +518,6 @@
   "terminal.title": "على جهاز الدفع",
   "terminal.take": "خذ {amount} (الرمز {code})",
   "terminal.release": "حرّر {amount} (الرمز {code})",
-  "terminal.done": "أنجزت ذلك",
+  "terminal.done": "تم على الجهاز",
   "bar.close_empty": "أغلق الحساب الفارغ"
 }

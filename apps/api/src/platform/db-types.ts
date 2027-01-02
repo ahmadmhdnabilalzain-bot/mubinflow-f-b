@@ -3389,6 +3389,23 @@ export interface NightlifeTablePrice {
   rowNode: string | null
 }
 
+export interface NightlifeTerminalTask {
+  id: string
+  companyId: string
+  branchId: string
+  tabId: string
+  action: 'take' | 'release'
+  name: string
+  amountFils: number
+  code: string
+  createdAt: string
+  doneAt: string | null
+  doneByName: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeTicketTier {
   id: string
   companyId: string
@@ -7611,6 +7628,7 @@ export interface DB {
   'nightlife.shishaSession': NightlifeShishaSession
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.terminalTask': NightlifeTerminalTask
   'nightlife.ticketTier': NightlifeTicketTier
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt

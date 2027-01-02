@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
-import { OrderTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
+import { PendingTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
@@ -81,6 +81,7 @@ export default function PayPage() {
       <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
+        <PendingTerminalTasks />
         <QueryView query={view}>
           {(data) =>
             data.status === 'paid' ? (
@@ -207,7 +208,6 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
           <span className="num">{format.money(done.changeFils)}</span>
         </p>
       )}
-      <OrderTerminalTasks orderId={view.orderId} />
       <p className="text-ink-soft">
         {format.money(view.totalFils)}
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
