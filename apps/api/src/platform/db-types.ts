@@ -1220,13 +1220,14 @@ export interface GuestsCampaignMessage {
   address: string
   language: string
   body: string
-  status: 'pending' | 'sent' | 'failed' | 'cancelled'
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled'
   dueAt: string
   sentAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  claimedAt: string | null
 }
 
 export interface GuestsConsent {

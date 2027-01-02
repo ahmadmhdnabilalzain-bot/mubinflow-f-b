@@ -2,6 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { sendAppOffers } from './application/app-offers.ts'
 import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
+import { startCampaignEmails } from './application/email-campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
@@ -13,6 +14,7 @@ import { guestsRoutes } from './http/routes.ts'
 export { appOffersOpen, type PushAddress, subscribeApp, unsubscribeApp } from './application/app-offers.ts'
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
 export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
+export { deliverCampaignEmails } from './application/email-campaigns.ts'
 export { eraseAllGuests } from './application/everybody.ts'
 export { addFeedback } from './application/feedback.ts'
 export { blockedGuests, guestForOrder } from './application/for-order.ts'
@@ -44,6 +46,7 @@ export {
 export const guestsModule: AppModule = {
   name: 'guests',
   routes: guestsRoutes,
+  start: async (services) => startCampaignEmails(services),
   handlers: [
     on('sync.rows_arrived', 'guests.work_out_arrivals', (ctx, { table, ids }) =>
       rowsArrived(ctx, table, ids),
