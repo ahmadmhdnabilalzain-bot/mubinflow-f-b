@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
+import { tipFils } from './charges.ts'
 import { Rate } from './rate.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
@@ -60,9 +61,10 @@ export function Receipt({ token }: { token: string }) {
           row(
             // Numbered only where there are several.
             receipt.payments.length > 1 ? `${x.t('bill.paid')} ${i + 1}` : x.t('bill.paid'),
-            p.amountFils + p.tipFils,
+            p.amountFils,
           ),
         )}
+        {tipFils(receipt.payments) > 0 && row(x.t('receipt.tip'), tipFils(receipt.payments))}
       </dl>
       <Rate ask={receipt.canRate} onSend={(answer) => api.rateReceipt(token, answer)} />
       {receipt.canSend && <Send token={token} />}
