@@ -246,6 +246,8 @@ export const RecipeInput = z.object({
   scaleBp: z.int().min(0).max(100_000).default(10_000),
   method: z.string().trim().max(5000).nullish(),
   lines: z.array(RecipeLine).max(80),
+  /** The day this version starts to apply. Left out: today. */
+  effectiveFrom: IsoDate.nullish(),
 })
 export type RecipeInput = z.input<typeof RecipeInput>
 
@@ -256,7 +258,21 @@ const CostShare = z.object({
   grossQty: z.int(),
   costMicro: z.int().nullable(),
 })
+export const RecipeVersion = z.object({
+  version: z.int(),
+  effectiveFrom: IsoDate.nullable(),
+  savedAt: IsoDateTime,
+  status: z.enum(['current', 'scheduled', 'old']),
+  outputQty: z.int(),
+  scaleBp: z.int(),
+  method: z.string().nullable(),
+  lines: z.array(RecipeLine),
+})
+export type RecipeVersion = z.infer<typeof RecipeVersion>
+
 export const RecipeDetail = z.object({
+  /** The latest versions, newest first. The one shown above them is the current one. */
+  versions: z.array(RecipeVersion),
   version: z.int(),
   outputQty: z.int(),
   scaleBp: z.int(),
@@ -647,6 +663,16 @@ export const stockApi = {
     wholeCompany: true,
     params: z.object({ kind: RecipeKind, id: Id }),
     body: RecipeInput,
+    response: RecipeDetail,
+  }),
+  withdrawRecipe: endpoint({
+    method: 'POST',
+    path: '/stock/recipes/:kind/:id/withdraw',
+    summary: 'Call off a recipe change set for a later day',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ kind: RecipeKind, id: Id }),
+    body: z.object({ effectiveFrom: IsoDate }),
     response: RecipeDetail,
   }),
   costing: endpoint({

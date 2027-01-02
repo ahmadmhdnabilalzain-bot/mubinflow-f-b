@@ -436,5 +436,14 @@
   "count.up": "Move {name} up",
   "count.down": "Move {name} down",
   "count.waiting": "Kept on this phone until the connection is back: {count}",
-  "count.refused": "{name} was not accepted. {reason}"
+  "count.refused": "{name} was not accepted. {reason}",
+  "recipe.from": "Starts on",
+  "recipe.from_hint": "Leave empty to start today.",
+  "recipe.versions": "Other versions ({count})",
+  "recipe.starts": "Starts {date}",
+  "recipe.was": "From {date}",
+  "recipe.cancel_change": "Cancel this change",
+  "errors.recipe_past": "A recipe cannot be changed for days that have gone.",
+  "errors.recipe_no_change": "There is no change waiting for that day.",
+  "audit.recipe_withdrawn": "Called off a recipe change"
 }

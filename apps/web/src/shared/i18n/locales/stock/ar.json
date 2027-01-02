@@ -440,5 +440,14 @@
   "count.up": "انقل {name} إلى الأعلى",
   "count.down": "انقل {name} إلى الأسفل",
   "count.waiting": "محفوظة على هذا الهاتف حتى يعود الاتصال: {count}",
-  "count.refused": "لم يُقبل {name}. {reason}"
+  "count.refused": "لم يُقبل {name}. {reason}",
+  "recipe.from": "يبدأ في",
+  "recipe.from_hint": "اتركه فارغًا ليبدأ اليوم.",
+  "recipe.versions": "نسخ أخرى ({count})",
+  "recipe.starts": "يبدأ {date}",
+  "recipe.was": "من {date}",
+  "recipe.cancel_change": "إلغاء هذا التغيير",
+  "errors.recipe_past": "لا يمكن تغيير وصفة لأيام مضت.",
+  "errors.recipe_no_change": "لا يوجد تغيير منتظر لذلك اليوم.",
+  "audit.recipe_withdrawn": "ألغى تغييرًا على وصفة"
 }

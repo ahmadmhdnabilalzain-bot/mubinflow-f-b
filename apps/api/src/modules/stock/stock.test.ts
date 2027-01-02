@@ -713,3 +713,45 @@ describe('a bill dearer than the last three', () => {
     expect(told).toMatchObject([{ params: { name: 'Saffron', percent: 100, count: 1, dishes: 'Latte' } }])
   })
 })
+
+describe('recipe changes that start on a day', () => {
+  it('keeps selling by the old one until then, lists them all, and never changes the past', async () => {
+    const company = w.company
+    const mint = await ingredient(company, { name: 'Mint', category: 'vegetables', baseUnit: 'g' })
+    const dish = w.menu.items.lunch
+    const save = (qty: number, effectiveFrom?: string) =>
+      recipe(company, 'item', dish, { lines: [line(mint, qty)], ...(effectiveFrom ? { effectiveFrom } : {}) })
+    const now = () => company.owner.call(api.recipe, { params: { kind: 'item', id: dish } })
+    await save(10_000)
+    await expect(save(1_000, '2026-12-31')).rejects.toMatchObject({ code: 'recipe_past' })
+    await save(30_000, '2027-01-03')
+    await save(20_000)
+    // The newest saved for today is in use; the one for the 3rd waits.
+    let detail = await now()
+    expect(detail.lines).toMatchObject([{ qty: 20_000 }])
+    expect(detail.versions.map((v) => [v.version, v.status, v.effectiveFrom])).toEqual([
+      [3, 'current', '2027-01-01'],
+      [2, 'scheduled', '2027-01-03'],
+      [1, 'old', '2027-01-01'],
+    ])
+    t.clock.advance({ days: 2 })
+    detail = await now()
+    expect(detail.version).toBe(2)
+    expect(detail.lines).toMatchObject([{ qty: 30_000 }])
+    t.clock.advance({ days: -2 })
+
+    // Called off before its day, it never applies and is not listed; what is saved today stays.
+    const withdraw = (effectiveFrom: string) =>
+      company.owner.call(api.withdrawRecipe, {
+        params: { kind: 'item', id: dish },
+        body: { effectiveFrom },
+      })
+    detail = await withdraw('2027-01-03')
+    expect(detail.versions.map((v) => v.version)).toEqual([3, 1])
+    await expect(withdraw('2027-01-03')).rejects.toMatchObject({ code: 'recipe_no_change' })
+    await expect(withdraw('2027-01-01')).rejects.toMatchObject({ code: 'recipe_no_change' })
+    t.clock.advance({ days: 2 })
+    expect((await now()).lines).toMatchObject([{ qty: 20_000 }])
+    t.clock.advance({ days: -2 })
+  })
+})

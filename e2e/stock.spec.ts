@@ -26,6 +26,16 @@ test('an owner imports stock, costs a dish, records waste and counts', async ({ 
   await panel.getByLabel('Quantity', { exact: true }).fill('200')
   await panel.getByRole('button', { name: 'Save recipe' }).click()
   await expect(panel.getByText('Cost of one portion: AED 3.60')).toBeVisible()
+  // A change set for later waits, and can be called off.
+  await panel.getByLabel('Quantity', { exact: true }).fill('250')
+  await panel.getByLabel('Starts on').fill('2099-01-01')
+  await panel.getByRole('button', { name: 'Save recipe' }).click()
+  await panel.getByText('Other versions (1)').click()
+  await expect(panel.getByText(/^Starts .*2099/)).toBeVisible()
+  await expect(panel.getByText('Cost of one portion: AED 3.60')).toBeVisible()
+  await expectGoodPage(page)
+  await panel.getByRole('button', { name: 'Cancel this change' }).click()
+  await expect(panel.getByText(/Other versions/)).toHaveCount(0)
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('row', { name: /Chicken sandwich.*3\.60.*14\.4%/ })).toBeVisible()
 

@@ -5078,6 +5078,8 @@ export interface StockRecipeVersion {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  effectiveFrom: string | null
+  withdrawn: Generated<boolean>
 }
 
 export interface StockSaleLine {

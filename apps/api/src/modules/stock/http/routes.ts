@@ -25,6 +25,9 @@ export function stockRoutes(implement: Implement): void {
   implement(api.priceCheck, (ctx, { params, query }) =>
     checkPrice(ctx, { ingredientId: params.id, ...query }),
   )
+  implement(api.withdrawRecipe, (ctx, { params, body }) =>
+    recipes.withdrawRecipe(ctx, params.kind, params.id, body.effectiveFrom),
+  )
   implement(api.costing, (ctx) => costingSettings(ctx))
   implement(api.previewCosting, (ctx, { body }) => recipes.previewCosting(ctx, body.method))
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
