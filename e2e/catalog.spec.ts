@@ -121,7 +121,7 @@ test('an owner builds a menu, is told what is missing and publishes it', async (
     .filter({ hasText: 'Add the Arabic name' })
   await problem.getByRole('link', { name: 'Chicken machboos' }).click()
   await page.getByLabel('Name (Arabic)').fill('مجبوس دجاج')
-  await page.getByRole('button', { name: 'Nuts', exact: true }).click()
+  await page.getByRole('button', { name: 'Tree nuts', exact: true }).click()
   await page.getByLabel('I have checked allergens, pork and alcohol').click()
   await page.getByRole('button', { name: 'Save item' }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
@@ -137,7 +137,7 @@ test('an owner builds a menu, is told what is missing and publishes it', async (
   await page.getByRole('link', { name: 'Printable menu' }).click()
   const sheet = await popup
   await expect(sheet.getByText('مجبوس دجاج')).toBeVisible()
-  await expect(sheet.getByText('Contains: Nuts')).toBeVisible()
+  await expect(sheet.getByText('Contains: Tree nuts')).toBeVisible()
   await expect(sheet.getByText('AED 42.00')).toBeVisible()
 })
 

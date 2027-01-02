@@ -64,7 +64,7 @@
   "branch.closingHour": "The business day ends at",
   "branch.closingHour_hint": "Sales after midnight count for the day before, until this hour.",
   "branch.insideHotel": "Inside a hotel",
-  "branch.insideHotel_hint": "Hotel outlets pay different fees.",
+  "branch.insideHotel_hint": "Branches inside hotels pay different fees.",
   "branch.status": "Status",
   "branch.status.active": "Open",
   "branch.status.paused": "Paused",
@@ -268,9 +268,9 @@
   "people.report_days_hint": "Leave empty for no limit. Applies to dated lists and reports.",
   "errors.history_limit": "You cannot look that far back.",
   "branch.openedOn": "Opened to the public on",
-  "branch.openedOn_hint": "An outlet open less than six months need not show calories yet.",
-  "role.partner": "Partner",
+  "branch.openedOn_hint": "In Abu Dhabi, a branch open less than six months need not show calories yet.",
   "role.outside_accountant": "Accountant from outside",
   "demo.banner": "Demo: every name and figure here is made up.",
-  "demo.tour": "Take the tour"
+  "demo.tour": "Take the tour",
+  "role.partner": "Partner"
 }

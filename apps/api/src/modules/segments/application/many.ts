@@ -205,15 +205,15 @@ const Questions = z.array(z.object({ en: z.string(), ar: z.string() }))
 const DEFAULT_QUESTIONS: AuditQuestion[] = [
   {
     en: 'Dishes are made to the recipe and look as in the menu',
-    ar: 'الأطباق مطابقة للوصفة وتظهر كما في القائمة',
+    ar: 'الأطباق مطابقة للوصفة وتظهر كما في قائمة الطعام',
   },
-  { en: 'Menu and prices shown are the current ones', ar: 'القائمة والأسعار المعروضة هي الحالية' },
+  { en: 'Menu and prices shown are the current ones', ar: 'قائمة الطعام والأسعار المعروضة هي الحالية' },
   { en: 'Temperature and cleaning records are up to date', ar: 'سجلات الحرارة والنظافة محدّثة' },
   { en: 'Licences, permits and health cards are valid', ar: 'الرخص والتصاريح والبطاقات الصحية سارية' },
   { en: 'Staff wear the uniform and greet guests', ar: 'الموظفون بالزي الموحّد ويرحّبون بالضيوف' },
   { en: 'Signs, tables and toilets are in good order', ar: 'اللافتات والطاولات ودورات المياه بحالة جيدة' },
   { en: 'Only approved suppliers are used', ar: 'الشراء من الموردين المعتمدين فقط' },
-  { en: 'The till is used for every sale', ar: 'كل عملية بيع تُسجَّل على نقطة البيع' },
+  { en: 'The till is used for every sale', ar: 'كل عملية بيع تُسجَّل على جهاز البيع' },
 ]
 
 export const auditQuestions = (ctx: Ctx) => ctx.setting(QUESTIONS, Questions, DEFAULT_QUESTIONS)
