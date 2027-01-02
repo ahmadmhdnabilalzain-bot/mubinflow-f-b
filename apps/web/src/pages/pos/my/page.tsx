@@ -7,6 +7,7 @@ import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
 import { LeaveForm } from '@/features/people/leave-form'
+import { MyLessons } from '@/features/people/lessons'
 import { MyPapers } from '@/features/people/my-papers'
 import { MyTips } from '@/features/people/my-tips'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
@@ -107,6 +108,7 @@ function Today() {
       <Card>
         <ClockPanel />
       </Card>
+      <MyLessons />
       <MyAnnouncements />
       <MyPapers />
       <section>

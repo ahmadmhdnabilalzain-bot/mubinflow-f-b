@@ -220,5 +220,19 @@
   "people:tips.mine": "अब तक आपकी टिप",
   "people:tips.myService": "अब तक आपका सर्विस चार्ज",
   "people:tips.onTheDay": "टिप उसी दिन बाँट दी जाती है।",
-  "people:tips.soFar": "अब तक का। आख़िरी रकम आपकी पे-स्लिप में आएगी।"
+  "people:tips.soFar": "अब तक का। आख़िरी रकम आपकी पे-स्लिप में आएगी।",
+  "people:lesson.entry.title": "भेजने से पहले ऑर्डर जाँचें",
+  "people:lesson.entry.p1": "भेजने से पहले मेहमान को ऑर्डर दोबारा पढ़कर सुनाएँ।",
+  "people:lesson.entry.p2": "टेबल नंबर और मात्रा देखें।",
+  "people:lesson.entry.p3": "कुछ गलत हो तो भेजने से पहले ठीक करें।",
+  "people:lesson.offer.title": "एक चीज़ और सुझाएँ",
+  "people:lesson.offer.p1": "उनकी पसंद के साथ जँचने वाली एक चीज़ सुझाएँ, जैसे ड्रिंक या साइड डिश।",
+  "people:lesson.offer.p2": "उसका नाम लें और एक वाक्य में बताएँ कि वह क्यों अच्छी है।",
+  "people:lesson.offer.p3": "मना करें तो धन्यवाद कहें और आगे बढ़ें।",
+  "people:lesson.allergy.title": "एलर्जी के बारे में पूछें",
+  "people:lesson.allergy.p1": "हर टेबल से पूछें: क्या किसी को किसी चीज़ से एलर्जी है?",
+  "people:lesson.allergy.p2": "एलर्जी ऑर्डर पर लिखें, सिर्फ़ याद न रखें।",
+  "people:lesson.allergy.p3": "डिश में क्या है, अंदाज़ा न लगाएँ। जाँचें या किचन से पूछें।",
+  "people:my.lessonRead": "मैंने पढ़ लिया",
+  "people:notice.lesson": "आपके लिए एक छोटा सबक है।"
 }

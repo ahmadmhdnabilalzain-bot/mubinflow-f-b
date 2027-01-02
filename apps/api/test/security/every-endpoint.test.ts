@@ -393,6 +393,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   ],
   'one’s own records': [
     'POST /people/me/announcements/:id/read',
+    'POST /people/me/lessons/:id/read',
     'POST /people/me/swaps',
     'POST /people/me/swaps/:id',
     'POST /people/me/corrections',
