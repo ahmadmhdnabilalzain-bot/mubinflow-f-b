@@ -487,7 +487,6 @@
   "home.part_fixed": "Rent and running costs",
   "home.part_fees": "Fees",
   "home.even_unknown": "The day’s break even point shows once something is sold at a margin.",
-  "home.even_reached": "The day broke even at {time}.",
   "home.even_needs": "To break even today: {amount} of sales, {more} more than now.",
   "home.hint_send_home": "One idea: let one {job} go home at {time} and save {amount} of extra time. You decide.",
   "camera.look": "Camera",
@@ -831,5 +830,6 @@
   "neighbours.dearer": "You are {percent} dearer.",
   "neighbours.cheaper": "You are {percent} cheaper.",
   "neighbours.same": "You ask the same as the middle.",
-  "neighbours.old": "noted long ago"
+  "neighbours.old": "noted long ago",
+  "clock.needed": "It took {amount} of sales to cover the day."
 }

@@ -19,7 +19,7 @@ import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { addPrinters } from './printers.ts'
 import { withoutWaiting } from './quick.ts'
-import { loseSomeSales, writeUpTheWeek } from './reports.ts'
+import { loseSomeSales, noteDecisions, writeUpTheWeek } from './reports.ts'
 import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
@@ -94,6 +94,7 @@ export async function seedDemo(
     await venue.settle()
     await writeUpTheWeek(venue, today)
     await loseSomeSales(venue, today, dishes)
+    await noteDecisions(venue, today, dishes)
     // Before the clock goes back to now: what it set off is due a minute later.
     await venue.settle()
     // Only from here on, so that the weeks behind do not fill the print queue.

@@ -487,7 +487,6 @@
   "home.part_fixed": "الإيجار والتكاليف الجارية",
   "home.part_fees": "الرسوم",
   "home.even_unknown": "تظهر نقطة التعادل لليوم بعد أول بيع بهامش ربح.",
-  "home.even_reached": "بلغ اليوم نقطة التعادل الساعة {time}.",
   "home.even_needs": "للوصول إلى التعادل اليوم: مبيعات بقيمة {amount}، أي {more} إضافية.",
   "home.hint_send_home": "فكرة: إنهاء دوام أحد العاملين ({job}) الساعة {time} يوفّر {amount} من العمل الإضافي. القرار لك.",
   "camera.look": "الكاميرا",
@@ -831,5 +830,6 @@
   "neighbours.dearer": "سعرك أعلى بنسبة {percent}.",
   "neighbours.cheaper": "سعرك أقل بنسبة {percent}.",
   "neighbours.same": "سعرك مثل السعر الأوسط.",
-  "neighbours.old": "مدوّن منذ زمن"
+  "neighbours.old": "مدوّن منذ زمن",
+  "clock.needed": "احتاج اليوم إلى مبيعات قدرها {amount} لتغطية تكاليفه."
 }
