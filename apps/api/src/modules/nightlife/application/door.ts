@@ -433,11 +433,14 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     .where('eventId', '=', row.id)
     .execute()
   const unpaid = await ctx.tx
-    .selectFrom('nightlife.doorBill')
-    .select(['checkId', 'name', 'amountFils', 'kind'])
-    .where('eventId', '=', row.id)
-    .where('paidAt', 'is', null)
-    .orderBy('createdAt')
+    .selectFrom('nightlife.doorBill as b')
+    .leftJoin('nightlife.listEntry as e', 'e.id', 'b.entryId')
+    .select(['b.checkId', 'b.name', 'b.amountFils', 'b.kind'])
+    .where('b.eventId', '=', row.id)
+    .where('b.paidAt', 'is', null)
+    // A guest buying online pays on their own phone: nothing for the door to collect.
+    .where('e.requestId', 'is', null)
+    .orderBy('b.createdAt')
     .execute()
   return {
     event: event ?? null,

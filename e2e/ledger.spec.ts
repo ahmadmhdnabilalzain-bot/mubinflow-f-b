@@ -316,6 +316,11 @@ test('last year is closed on its own page, and the new one starts at nothing', a
   })
   await page.goto('/money/accounts')
   await page.getByRole('tab', { name: 'Close the books' }).click()
+  // Closing any range asks what that month used and was not billed for, as the month end does.
+  const closeRange = page.getByRole('button', { name: 'Close', exact: true })
+  await expect(closeRange).toBeDisabled()
+  await page.getByRole('button', { name: 'No, nothing' }).click()
+  await expect(closeRange).toBeEnabled()
   await page.getByRole('button', { name: 'Close the year' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close the year' }).click()
   await expect(page.getByRole('button', { name: 'Open it again' })).toBeVisible()
