@@ -182,9 +182,9 @@ export function conflictsOf(
 }
 
 /** Whether a tap can add the item straight away, or something has to be chosen first. */
-export function needsChoice(item: SellableItem): boolean {
+export function needsChoice(item: SellableItem, options: ChosenOption[] = defaultOptions(item)): boolean {
   if (item.soldBy !== 'portion' || item.comboSteps.length > 0) return true
-  const chosen = new Set(defaultOptions(item).map((c) => c.optionId))
+  const chosen = new Set(options.map((c) => c.optionId))
   return activeGroups(item.groups, chosen).some(
     (g) => g.min > g.options.filter((o) => chosen.has(o.id)).length,
   )

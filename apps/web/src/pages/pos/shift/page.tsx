@@ -1,5 +1,6 @@
 import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
 import { DecimalField } from '@/features/payments/foreign.tsx'
@@ -28,6 +29,8 @@ const DRAWER_KEY = 'mf.drawer'
 
 export default function ShiftPage() {
   const t = useT('payments')
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
   const till = useApi(paymentsApi.till, { live: ['payments'] })
   const [closed, setClosed] = useState<ShiftSummary | null>(null)
   return (
@@ -42,7 +45,15 @@ export default function ShiftPage() {
               data.shift ? (
                 <Open shift={data.shift} onClosed={setClosed} />
               ) : (
-                <Start till={data} onStarted={() => setClosed(null)} />
+                <Start
+                  till={data}
+                  onStarted={() => {
+                    setClosed(null)
+                    // Somebody who came to take cash for a bill goes back to it.
+                    const back = params.get('back')
+                    if (back?.startsWith('/pos/pay/')) navigate(back, { replace: true })
+                  }}
+                />
               )
             }
           </QueryView>

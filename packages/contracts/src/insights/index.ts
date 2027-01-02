@@ -116,6 +116,7 @@ export const ALERT_KINDS = [
   'void_after_bill',
   'reprints',
   'discount_cluster',
+  'guest_cluster',
   'cash_short',
   'late_orders',
   'below_cost',

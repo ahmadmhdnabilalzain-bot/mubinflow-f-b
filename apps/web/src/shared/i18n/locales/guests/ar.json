@@ -392,7 +392,7 @@
   "marketing.rules": "قواعد الإرسال",
   "marketing.none": "لا توجد حملات بعد",
   "marketing.none_body": "راسل من غاب منذ فترة، أو هنّئ أصحاب أعياد الميلاد.",
-  "marketing.sending_note": "الإرسال من النظام يأتي لاحقاً. نزّل القائمة لترسلها بنفسك.",
+  "marketing.sending_note": "تُرسل الحملات من هنا بعد ربط واتساب أو الرسائل النصية أو البريد الإلكتروني. وإلا فنزّل القائمة وأرسلها بنفسك.",
   "marketing.download": "تنزيل القائمة",
   "marketing.stop": "إيقاف الحملة",
   "marketing.status.scheduled": "مجدولة",
@@ -566,5 +566,16 @@
   "card.print_own": "طباعة بطاقة الضيف",
   "loyalty.cashback": "الاسترداد النقدي (٪ من كل فاتورة)",
   "loyalty.owed_cashback": "مستحق كاسترداد نقدي",
-  "points.cashback": "الاسترداد النقدي"
+  "points.cashback": "الاسترداد النقدي",
+  "meal.uses_left": "المتبقي هذا الشهر: {count}",
+  "meal.status_active": "مدفوع حتى {date}",
+  "meal.status_paused": "موقوف مؤقتاً. لا ينقضي منه أي يوم.",
+  "meal.status_ended": "منتهٍ. يمكن استخدام المتبقي حتى {date}.",
+  "meal.pause": "إيقاف مؤقت",
+  "meal.resume": "استئناف",
+  "meal.end": "إنهاء اشتراكي",
+  "errors.subscription_ended": "انتهى هذا الاشتراك",
+  "errors.subscription_paused": "استأنف الاشتراك قبل تجديده",
+  "errors.subscription_lapsed": "انتهى هذا الشهر: جدّده أولاً",
+  "errors.renew_early": "يمكن التجديد خلال الأسبوع الأخير"
 }

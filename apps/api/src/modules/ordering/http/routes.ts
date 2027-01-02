@@ -1,5 +1,6 @@
 import { orderingApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
 import { takeOrderDeposit } from '../application/deposits.ts'
@@ -118,6 +119,12 @@ export function orderingRoutes(implement: Implement): void {
   })
   implement(api.repeatRound, async (ctx, { params, body }) => {
     await repeatRound(ctx, await lockOpenOrder(ctx, params.id), body.confirmAllergy)
+    await touched(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
+  implement(api.addCode, async (ctx, { params, body }) => {
+    await lockOpenOrder(ctx, params.id)
+    await addOrderCode(ctx, params.id, body.code)
     await touched(ctx, params.id)
     return orderView(ctx, params.id)
   })

@@ -17,6 +17,7 @@ export async function bankDeposits(ctx: Ctx, from: string, to: string): Promise<
       'm.staffName',
       's.reference',
       's.slipFileId',
+      's.bankedFils',
       's.confirmedBy',
       's.confirmedAt',
     ])
@@ -40,6 +41,7 @@ export async function bankDeposits(ctx: Ctx, from: string, to: string): Promise<
         ? {
             reference: r.reference,
             fileId: r.slipFileId,
+            bankedFils: r.bankedFils,
             confirmedBy: r.confirmedBy ?? '',
             confirmedAt: r.confirmedAt,
           }
@@ -50,7 +52,11 @@ export async function bankDeposits(ctx: Ctx, from: string, to: string): Promise<
 export async function confirmDeposit(
   ctx: Ctx,
   id: string,
-  input: { reference: string; slipFileId?: string | null | undefined },
+  input: {
+    reference: string
+    slipFileId?: string | null | undefined
+    bankedFils?: number | null | undefined
+  },
 ) {
   await ctx.lock(`payments.deposit_slip:${id}`)
   const movement = await ctx.tx
@@ -71,6 +77,7 @@ export async function confirmDeposit(
       movementId: id,
       reference: input.reference,
       slipFileId: input.slipFileId ?? null,
+      bankedFils: input.bankedFils ?? null,
       confirmedBy: ctx.actor.name,
       confirmedAt: ctx.now.toISOString(),
     })
@@ -83,6 +90,46 @@ export async function confirmDeposit(
     entityId: id,
     details: { reference: input.reference, amountFils: Math.abs(movement.amountFils) },
   })
+  const difference = (input.bankedFils ?? Math.abs(movement.amountFils)) - Math.abs(movement.amountFils)
+  if (difference !== 0) {
+    await ctx.notify({
+      kind: 'payments.deposit_differs',
+      severity: 'warning',
+      permission: 'payments.settle',
+      params: { amountFils: Math.abs(difference), slip: input.reference },
+      link: '/money/shifts',
+      dedupeKey: `payments.deposit_differs:${id}`,
+    })
+  }
   await ctx.live('payments')
   return { ok: true as const }
+}
+
+/** After this long without a slip somebody should go and look. */
+const LATE_DAYS = 2
+
+/** Once a day per branch: tells the managers about each deposit that still has no slip. */
+export async function remindDeposits(ctx: Ctx): Promise<void> {
+  const rows = await ctx.tx
+    .selectFrom('payments.cashMovement as m')
+    .leftJoin('payments.depositSlip as s', 's.movementId', 'm.id')
+    .select(['m.id', 'm.at', 'm.amountFils'])
+    .where('m.branchId', '=', ctx.branch)
+    .where('m.kind', '=', 'bank_deposit')
+    .where('s.id', 'is', null)
+    .where('m.at', '<', new Date(ctx.now.getTime() - LATE_DAYS * 86_400_000).toISOString())
+    .execute()
+  for (const row of rows) {
+    await ctx.notify({
+      kind: 'payments.deposit_unconfirmed',
+      severity: 'warning',
+      permission: 'payments.settle',
+      params: {
+        amountFils: Math.abs(row.amountFils),
+        days: Math.floor((ctx.now.getTime() - Date.parse(row.at)) / 86_400_000),
+      },
+      link: '/money/shifts',
+      dedupeKey: `payments.deposit_unconfirmed:${row.id}`,
+    })
+  }
 }

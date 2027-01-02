@@ -13,6 +13,7 @@ import {
   copyCheck,
   databaseCheck,
   diskCheck,
+  diskEncryptionCheck,
   restoreTestCheck,
   updateCheck,
 } from '../domain/checks.ts'
@@ -62,6 +63,7 @@ async function ownChecks(ctx: Ctx): Promise<HealthCheck[]> {
       copyCheck(runs.copy, ctx.now, link !== null),
       updateCheck(runs.update),
       certificateCheck(runs.certificate, ctx.now),
+      diskEncryptionCheck(config.diskEncrypted),
     )
   }
   if (isVenue) checks.push(cloudCheck(await venueLink(ctx.services, ctx), ctx.now))

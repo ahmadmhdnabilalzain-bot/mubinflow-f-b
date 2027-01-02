@@ -10,6 +10,7 @@ import { covers, hasShape, normalisePhone, type Point } from '@mubinflow/core'
 import type { Ctx } from '../../../../platform/context.ts'
 import { json } from '../../../../platform/db.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
+import { addOrderCode, couponByCode } from '../../../catalog/index.ts'
 import { guestForOrder } from '../../../guests/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { LIMITS, nextFreeTime, ordersByPhone, pace, timeProblem, within } from '../../domain/guest.ts'
@@ -17,6 +18,7 @@ import { mapService } from '../../infrastructure/maps.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
 import { redeemOffer } from '../offers.ts'
 import { kitchenFull } from '../pace.ts'
+import { touched } from '../shared.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
@@ -310,7 +312,11 @@ export async function sendGuestOrder(
     }
     if (shop.fee && shop.fee.fils > 0) await addFee(ctx, placed.orderId, shop.fee)
   }
-  if (input.offerCode) {
+  // One box takes both kinds of code: a coupon of the menu, or the code from a slip.
+  if (input.offerCode && (await couponByCode(ctx, input.offerCode))) {
+    await addOrderCode(ctx, placed.orderId, input.offerCode)
+    await touched(ctx, placed.orderId)
+  } else if (input.offerCode) {
     if (!shop) throw invalid('offer_unknown', 'Codes are for online orders')
     await redeemOffer(ctx, {
       code: input.offerCode,

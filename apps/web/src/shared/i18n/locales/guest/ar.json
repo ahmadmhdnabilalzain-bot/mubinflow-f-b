@@ -229,6 +229,7 @@
   "receipt.emailed": "سنرسله إلى بريدكم خلال دقائق.",
   "error.messages_unavailable": "لا يمكننا إرسال الرسائل. يرجى سؤال فريقنا.",
   "error.receipt_too_often": "أُرسل هذا الإيصال عدة مرات. يرجى سؤال فريقنا.",
+  "rate.public": "أخبروا الآخرين أيضاً على صفحتنا العامة",
   "rate.title": "كيف كانت زيارتكم؟",
   "rate.stars_one": "نجمة واحدة",
   "rate.stars_two": "نجمتان",
@@ -302,5 +303,6 @@
   "kiosk.raise": "♿ استخدموا الشاشة كاملة",
   "menu_language": "لغة القائمة",
   "picture_made": "صورة من صنع الحاسوب وليست صورة فعلية للطبق",
-  "picture_made_short": "صورة حاسوبية"
+  "picture_made_short": "صورة حاسوبية",
+  "offer.off_amount": "يُخصم {amount} من فاتورتك."
 }

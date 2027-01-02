@@ -2,7 +2,9 @@ import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import { useText } from './text.ts'
 import { cx } from './ui.tsx'
 
-export const picture = (id: string, width: 160 | 640) => `/api/files/${id}?w=${width}`
+/** Each place has its shape: the list a square, the dish's own sheet a wide one. */
+export const picture = (id: string, width: 160 | 640) =>
+  `/api/files/${id}?w=${width}&crop=${width === 160 ? 'square' : 'wide'}`
 
 export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestItem) => void }) {
   const x = useText()

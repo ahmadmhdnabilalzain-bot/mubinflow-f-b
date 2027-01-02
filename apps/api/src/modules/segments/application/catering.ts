@@ -17,6 +17,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { getFloorPlan } from '../../floor/index.ts'
 import { receivePayment } from '../../payments/index.ts'
 import { feeProfile, issueInvoice } from '../../tax/index.ts'
 import {
@@ -100,12 +101,31 @@ async function lockEvent(ctx: Ctx, id: string): Promise<EventRow> {
   return row
 }
 
-export async function listEvents(ctx: Ctx, which: 'open' | 'past'): Promise<CateringEvent[]> {
-  await requireVenue(ctx, CATERING)
+/**
+ * Catering belongs to catering venues, private events to every venue. Each list and address sees only its own kind,
+ * so that a plan with one does not open the other.
+ */
+export async function assertKind(ctx: Ctx, atVenue: boolean, eventId?: string): Promise<void> {
+  if (!atVenue) await requireVenue(ctx, CATERING)
+  if (!eventId) return
+  const row = await ctx.tx
+    .selectFrom('segments.event')
+    .select('atVenue')
+    .where('id', '=', eventId)
+    .executeTakeFirst()
+  if (row && row.atVenue !== atVenue) throw notFound('Event')
+}
+
+export async function listEvents(
+  ctx: Ctx,
+  which: 'open' | 'past',
+  atVenue: boolean,
+): Promise<CateringEvent[]> {
   const rows = await ctx.tx
     .selectFrom('segments.event')
     .selectAll()
     .where('branchId', '=', ctx.branch)
+    .where('atVenue', '=', atVenue)
     .where('status', which === 'open' ? 'not in' : 'in', ['done', 'cancelled'])
     .orderBy('day', which === 'open' ? 'asc' : 'desc')
     .limit(200)
@@ -114,7 +134,6 @@ export async function listEvents(ctx: Ctx, which: 'open' | 'past'): Promise<Cate
 }
 
 export async function eventDetail(ctx: Ctx, id: string): Promise<CateringDetail> {
-  await requireVenue(ctx, CATERING)
   const row = await ctx.tx
     .selectFrom('segments.event')
     .selectAll()
@@ -153,8 +172,36 @@ export async function eventDetail(ctx: Ctx, id: string): Promise<CateringDetail>
   }
 }
 
-export async function saveEvent(ctx: Ctx, id: string, input: z.output<typeof CateringEventInput>) {
-  await requireVenue(ctx, CATERING)
+/** One room is not given to two parties at once. Without times, an event holds the whole day. */
+async function assertAreaFree(
+  ctx: Ctx,
+  id: string,
+  wanted: { day: string; areaId: string; from: string; to: string },
+): Promise<void> {
+  await ctx.lock(`segments.area:${wanted.areaId}:${wanted.day}`)
+  const { areas } = await getFloorPlan(ctx)
+  if (!areas.some((a) => a.id === wanted.areaId)) throw notFound('Area')
+  const others = await ctx.tx
+    .selectFrom('segments.event')
+    .select(['title', 'startTime', 'endTime'])
+    .where('branchId', '=', ctx.branch)
+    .where('areaId', '=', wanted.areaId)
+    .where('day', '=', wanted.day)
+    .where('id', '<>', id)
+    .where('status', '<>', 'cancelled')
+    .execute()
+  const clash = others.find(
+    (o) => (o.startTime ?? '00:00') < wanted.to && wanted.from < (o.endTime ?? '24:00'),
+  )
+  if (clash) throw conflict('area_taken', 'Another event has this room then', { title: clash.title })
+}
+
+export async function saveEvent(
+  ctx: Ctx,
+  id: string,
+  input: z.output<typeof CateringEventInput>,
+  atVenue: boolean,
+) {
   await ctx.lock(`segments.event:${id}`)
   const before = await ctx.tx
     .selectFrom('segments.event')
@@ -174,6 +221,16 @@ export async function saveEvent(ctx: Ctx, id: string, input: z.output<typeof Cat
     startTime: input.startTime || null,
     place: input.place || null,
     note: input.note || null,
+    areaId: atVenue ? (input.areaId ?? null) : null,
+    endTime: input.endTime || null,
+  }
+  if (values.areaId) {
+    await assertAreaFree(ctx, id, {
+      day: input.day,
+      areaId: values.areaId,
+      from: values.startTime ?? '00:00',
+      to: values.endTime ?? '24:00',
+    })
   }
   if (before) {
     await ctx.tx.updateTable('segments.event').set(values).where('id', '=', id).execute()
@@ -182,6 +239,7 @@ export async function saveEvent(ctx: Ctx, id: string, input: z.output<typeof Cat
       .insertInto('segments.event')
       .values({
         ...values,
+        atVenue,
         id,
         companyId: ctx.companyId,
         branchId: ctx.branch,
@@ -200,7 +258,6 @@ export async function saveEvent(ctx: Ctx, id: string, input: z.output<typeof Cat
 }
 
 export async function addQuote(ctx: Ctx, eventId: string, input: z.output<typeof QuoteInput>) {
-  await requireVenue(ctx, CATERING)
   const event = await lockEvent(ctx, eventId)
   const again = await ctx.tx
     .selectFrom('segments.quote')
@@ -265,7 +322,6 @@ export async function acceptQuote(
   eventId: string,
   input: { version: number; confirmExpired: boolean },
 ) {
-  await requireVenue(ctx, CATERING)
   const event = await lockEvent(ctx, eventId)
   if (event.acceptedVersion === input.version) return eventDetail(ctx, eventId)
   if (event.status !== 'quoted') throw conflict('not_quoted', 'There is no open quotation to accept')
@@ -289,7 +345,6 @@ export async function acceptQuote(
 }
 
 export async function setEventStatus(ctx: Ctx, eventId: string, input: { status: 'done' | 'cancelled' }) {
-  await requireVenue(ctx, CATERING)
   const event = await lockEvent(ctx, eventId)
   if (event.status === input.status) return eventDetail(ctx, eventId)
   if (event.status === 'done' || event.status === 'cancelled') {
@@ -318,7 +373,6 @@ export async function setEventStatus(ctx: Ctx, eventId: string, input: { status:
  * line, and books it. Catering is invoiced at the quoted prices, which include VAT; no service charge is added.
  */
 export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.output<typeof PartPaymentInput>) {
-  await requireVenue(ctx, CATERING)
   // A transfer is recorded by whoever reads the bank; cash and cards by whoever handles a till.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
   else ctx.require('payments.take')
@@ -491,7 +545,6 @@ export async function onEventCredit(ctx: Ctx, note: { invoiceId: string; totals:
 }
 
 export async function planFromQuote(ctx: Ctx, eventId: string) {
-  await requireVenue(ctx, CATERING)
   const event = await lockEvent(ctx, eventId)
   const detail = await eventDetail(ctx, eventId)
   const quote = detail.quotes.find((q) => q.version === event.acceptedVersion) ?? detail.quotes[0]
@@ -526,7 +579,6 @@ export async function savePlanItem(
   id: string,
   input: z.output<typeof PlanItemInput>,
 ) {
-  await requireVenue(ctx, CATERING)
   await lockEvent(ctx, eventId)
   const values = { ...input, supplier: input.supplier || null }
   const { count } = await ctx.tx
@@ -551,7 +603,6 @@ export async function savePlanItem(
 }
 
 export async function removePlanItem(ctx: Ctx, eventId: string, id: string) {
-  await requireVenue(ctx, CATERING)
   await lockEvent(ctx, eventId)
   await ctx.tx.deleteFrom('segments.eventItem').where('id', '=', id).where('eventId', '=', eventId).execute()
   await ctx.live('segments', { id: eventId })

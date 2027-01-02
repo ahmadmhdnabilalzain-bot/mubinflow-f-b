@@ -13,8 +13,8 @@ export const segmentsPermissions = {
     roles: ['manager', 'cashier', 'waiter', 'host'],
   },
   'segments.catering': {
-    en: 'Handle catering inquiries, quotations and events',
-    ar: 'إدارة طلبات التموين وعروض الأسعار والمناسبات',
+    en: 'Handle catering and private event inquiries, quotations and events',
+    ar: 'إدارة طلبات التموين والمناسبات الخاصة وعروض أسعارها',
     roles: ['manager', 'accountant'],
   },
   'segments.buffet': {

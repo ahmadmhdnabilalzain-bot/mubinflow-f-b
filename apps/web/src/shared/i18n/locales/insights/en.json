@@ -445,6 +445,10 @@
   "ask.all_branches": "All branches",
   "ask.open": "Open the report",
   "notice.discount_cluster": "{name} has given {count} discounts today.",
+  "notice.guest_cluster": "{name} has taken {count} bills with the same guest today.",
+  "alerts.guest_cluster": "One guest on many bills of one person",
+  "alerts.guest_cluster_hint": "When one person takes this many bills with the same guest in one day.",
+  "alerts.guest_cluster_figure": "From bill number",
   "alerts.discount_cluster": "Many discounts by one person",
   "alerts.discount_cluster_hint": "When one person gives this many discounts in one day.",
   "alerts.discount_cluster_figure": "From discount number"

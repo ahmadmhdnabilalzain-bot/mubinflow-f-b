@@ -43,7 +43,8 @@ export function Field({
   const id = useId()
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   return (
-    <div className={cx('grid content-start gap-1.5', className)}>
+    // Lets a field shrink with its column, whatever the widest thing in it.
+    <div className={cx('grid min-w-0 grid-cols-1 content-start gap-1.5', className)}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
         {label}
       </label>
@@ -126,14 +127,17 @@ export function SelectField({
   return (
     <Field label={label} hint={hint} error={error} hideLabel={hideLabel ?? false} className={className ?? ''}>
       {(ids) => (
-        <select {...ids} {...input} className={cx(CONTROL, 'h-11')}>
-          {placeholder !== undefined && <option value="">{placeholder}</option>}
-          {options.map((o) => (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        // Safari counts the text of a long option as width of the page. Clipped, with room left for the focus ring.
+        <div className="-mx-1 min-w-0 overflow-x-clip px-1">
+          <select {...ids} {...input} className={cx(CONTROL, 'h-11')}>
+            {placeholder !== undefined && <option value="">{placeholder}</option>}
+            {options.map((o) => (
+              <option key={o.value} value={o.value} disabled={o.disabled}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
     </Field>
   )

@@ -1,4 +1,4 @@
-import { floorApi } from '@mubinflow/contracts'
+import { floorApi, identityApi } from '@mubinflow/contracts'
 import { decodeQr } from './support/decode-qr.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
@@ -40,8 +40,17 @@ test('a new venue sets up its tables, arranges them and prints a code for each',
   await expect(page.locator('[data-table="Window"]')).toBeVisible()
   await expectGoodPage(page)
 
+  const me = await api(page.request, identityApi.me)
+  const [brand] = me.brands
+  await api(page.request, identityApi.saveBrand, {
+    params: { id: brand?.id ?? '' },
+    body: { name: brand?.name ?? '', color: '#8a1c7c' },
+  })
   await page.getByRole('link', { name: 'Print table cards' }).click()
   await expect(page.locator('[data-card]')).toHaveCount(18)
+  // The brand's colour is on the card, and the table is called what it is.
+  await expect(page.locator('[data-brand-band]').first()).toHaveCSS('background-color', 'rgb(138, 28, 124)')
+  await expect(page.locator('[data-card="Window"]')).toContainText('Table Window')
   const cards = await api(page.request, floorApi.qrCards, { branchId })
   for (const card of cards) {
     const svg = page.locator(`[data-card="${card.name}"] svg`)

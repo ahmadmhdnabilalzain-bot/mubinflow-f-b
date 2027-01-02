@@ -532,6 +532,11 @@ describe('checks and payment', () => {
     await expect(split(order.id, { body: { by: 'amount', amounts: [100, 200] } })).rejects.toMatchObject({
       code: 'amounts_differ',
     })
+    const byPercent = await split(order.id, { body: { by: 'percent', percents: [50, 30, 20] } })
+    expect(byPercent.checks.map((c) => c.totals.totalFils)).toEqual([6_000, 3_600, 2_400])
+    await expect(split(order.id, { body: { by: 'percent', percents: [50, 30] } })).rejects.toMatchObject({
+      code: 'percents_differ',
+    })
     const back = await split(order.id, { body: { by: 'none' } })
     expect(back.checks).toHaveLength(1)
     expect(back.checks[0]?.totals.totalFils).toBe(12_000)

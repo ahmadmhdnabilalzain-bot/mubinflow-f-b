@@ -7,6 +7,7 @@ import { PrintButton, SelectField } from '@/shared/ui'
 
 const POWER = ['first', 'on_it', 'size', 'not_on_it', 'restart'] as const
 const INTERNET = ['sim', 'router', 'try_it'] as const
+const BUYING = ['network', 'usb', 'serial', 'wireless', 'paper80', 'paper58'] as const
 const BY_ITSELF = ['server', 'cloud_only', 'needs_internet', 'printing'] as const
 
 /** What to buy, and what keeps selling when the power or the internet fails. To read on screen or keep on paper. */
@@ -40,6 +41,7 @@ export default function EquipmentPage() {
       {list('power.title', 'power', POWER)}
       {list('internet.title', 'internet', INTERNET)}
       {list('itself.title', 'itself', BY_ITSELF)}
+      {list('buying.title', 'buying', BUYING)}
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">{t('hardware.title')}</h2>
         <SelectField

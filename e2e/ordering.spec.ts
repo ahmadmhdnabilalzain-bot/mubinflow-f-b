@@ -773,3 +773,140 @@ test('the counter hears a table that ordered by phone, and adds a first-time gue
   await expect(dialog).toHaveCount(0)
   await expect(page.getByLabel('Name for the cup')).toHaveValue('Rashed')
 })
+
+test('an offer on the order reaches the bill, and so does a coupon', async ({ page }) => {
+  const { company } = await venue(page)
+  await page.goto('/menu/prices')
+  await page.getByRole('tab', { name: 'Offers on the order' }).click()
+  await page.getByRole('button', { name: 'New offer on the order' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Name (English)').fill('Two for one')
+  await panel.getByRole('group', { name: 'When these are ordered' }).getByLabel('Latte').check()
+  await panel.getByRole('group', { name: 'These get cheaper' }).getByLabel('Latte').check()
+  await panel.getByRole('button', { name: 'Save offer' }).click()
+  await expect(page.getByRole('row', { name: /Two for one/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'New offer on the order' }).click()
+  await panel.getByLabel('Name (English)').fill('Welcome')
+  await panel.getByLabel('What it does').selectOption('coupon')
+  await panel.getByLabel('Percent off (100 is free)').fill('10')
+  await panel.getByLabel('Code', { exact: true }).fill('welcome')
+  await panel.getByRole('button', { name: 'Save offer' }).click()
+  await expect(page.getByRole('row', { name: /Welcome.*WELCOME/ })).toBeVisible()
+
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  // The offer takes two of them; the coupon finds the third.
+  await menuItem(page, 'Latte').click()
+  await menuItem(page, 'Latte').click()
+  await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  await table(page, 'T1').click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Coupon code' }).click()
+  await page.getByRole('dialog').getByLabel('Coupon code').fill('welcome')
+  await page.getByRole('button', { name: 'Use this code' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  // Three taps of the same drink are one line, which names both offers behind its discount.
+  const price = order.lines[0]?.unitPriceFils ?? 0
+  expect(order.discounts.map((d) => d.reason)).toEqual(['Two for one, Welcome'])
+  expect(order.totals.discountFils).toBe(price + Math.round(price / 10))
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill is split by percent, between several people and with a shared dish (${lang})`, async ({
+    page,
+  }) => {
+    const company = await signUp(page, { alcoholLicensed: true })
+    const { menu, tables } = await stockVenue(company)
+    const branchId = company.branchId
+    const opened = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1], covers: 3 },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: opened.id },
+      body: {
+        lines: [menu.items.margherita, menu.items.latte].map((menuItemId) => ({ menuItemId, qty: 1_000 })),
+        send: true,
+      },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            bill: 'Bill',
+            percent: 'By percent',
+            amount: 'By amount',
+            items: 'By item',
+            split: 'Split',
+            person: (n: number) => `Person ${n} pays, %`,
+            pays: (n: number) => `Person ${n} pays`,
+            more: 'Another person',
+            anotherBill: 'Another bill',
+            separate: (n: number) => `Separate bill ${n}`,
+            pizza: /Margherita/,
+          }
+        : {
+            bill: 'الحساب',
+            percent: 'حسب النسبة',
+            amount: 'حسب المبلغ',
+            items: 'حسب الأصناف',
+            split: 'قسّم',
+            person: (n: number) => `يدفع الشخص ${n}، %`,
+            pays: (n: number) => `يدفع الشخص ${n}`,
+            more: 'شخص آخر',
+            anotherBill: 'فاتورة أخرى',
+            separate: (n: number) => `فاتورة منفصلة ${n}`,
+            pizza: /مارغريتا/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize(PHONE)
+    await page.goto(`/pos/order/${opened.id}`)
+    await page.getByRole('button', { name: words.bill, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const go = () => dialog.getByRole('button', { name: words.split, exact: true }).click()
+    const totals = async () =>
+      (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).checks
+        .map((c) => c.totals.totalFils)
+        .filter((fils) => fils > 0)
+
+    await dialog.getByRole('button', { name: words.percent, exact: true }).click()
+    await dialog.getByLabel(words.person(1)).fill('50')
+    await dialog.getByRole('button', { name: words.more }).click()
+    await dialog.getByLabel(words.person(2)).fill('30')
+    await expectGoodPage(page)
+    await go()
+    await expect.poll(totals).toEqual([3_250, 1_950, 1_300])
+
+    await dialog.getByRole('button', { name: words.amount, exact: true }).click()
+    await dialog.getByLabel(words.pays(1), { exact: true }).fill('10')
+    await dialog.getByRole('button', { name: words.more }).click()
+    await dialog.getByLabel(words.pays(2), { exact: true }).fill('20')
+    await go()
+    await expect.poll(totals).toEqual([1_000, 2_000, 3_500])
+
+    // The pizza goes on two bills, so each has half of it. The coffee stays by itself.
+    await dialog.getByRole('button', { name: words.items, exact: true }).click()
+    await dialog
+      .getByRole('group', { name: words.separate(1) })
+      .getByRole('button', { name: words.pizza })
+      .click()
+    await dialog.getByRole('button', { name: words.anotherBill }).click()
+    await dialog
+      .getByRole('group', { name: words.separate(2) })
+      .getByRole('button', { name: words.pizza })
+      .click()
+    await expectGoodPage(page)
+    await go()
+    await expect.poll(totals).toEqual([2_000, 2_250, 2_250])
+  })
+}
