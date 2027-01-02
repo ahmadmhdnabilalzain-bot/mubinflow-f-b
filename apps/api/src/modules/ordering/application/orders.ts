@@ -10,7 +10,7 @@ import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
-import { announce, discardPractice, isPractising } from './practice.ts'
+import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
 import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
@@ -100,7 +100,8 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
-  const practice = await isPractising(ctx)
+  const trainingId = await trainingFor(ctx, input.channel)
+  const practice = trainingId !== null
   if (tableIds.length > 0) {
     let existing = await openOn(ctx, tableIds)
     // A real guest's table always wins over somebody's practice on it.
@@ -136,6 +137,7 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
       // Practice has its own numbers, so that the numbers called out to real guests have no holes.
       number: await ctx.nextNumber(`ordering.${practice ? 'practice' : 'order'}.${day}`),
       practice,
+      trainingId,
       businessDay: day,
       channel: input.channel,
       status: 'open',

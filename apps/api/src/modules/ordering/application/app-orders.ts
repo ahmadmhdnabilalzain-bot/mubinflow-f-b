@@ -159,6 +159,8 @@ export async function deliveryOrders(
     .where('branchId', '=', ctx.branch)
     .where('address', 'is not', null)
     .where('status', '<>', 'cancelled')
+    // Nobody drives a practice order anywhere.
+    .where('practice', '=', false)
   query = input.ids
     ? query.where('id', 'in', [...input.ids])
     : query.where((eb) => eb.or([eb('status', '=', 'open'), eb('businessDay', '=', input.businessDay)]))

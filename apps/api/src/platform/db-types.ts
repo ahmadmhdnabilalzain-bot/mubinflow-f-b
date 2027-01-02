@@ -2750,6 +2750,7 @@ export interface OrderingGuestOrder {
   practice: Generated<boolean>
   idCheckedAge: number | null
   idCheckedBy: string | null
+  trainingId: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -2953,6 +2954,9 @@ export interface OrderingTraining {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  screenId: string | null
+  screenName: string | null
+  live: Generated<boolean>
 }
 
 export interface OrderingVisitRating {
