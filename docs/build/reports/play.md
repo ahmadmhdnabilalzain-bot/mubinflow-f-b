@@ -64,6 +64,7 @@ How bad: **M** money or money figures, **G** guest harmed (food not made, made t
 | 369 | M L | Bills paid after the business day changes count as money one day and as sales the next | V8 |
 | 374 | G | A driver can press "I have left" or "Delivered" while the food is still cooking | V11 |
 | 375 | G | After "Could not deliver" the order looks new again; no sign it failed for driver or guest | V11 |
+| 378 | M | Splitting a table by dish with service charge changes the total by 1 fils | V10 |
 
 ## What confused a person who never saw the system (most common)
 
@@ -125,6 +126,10 @@ Steps are in the venue section named.
 | 373 | The double-spent gift card notice shows braces and no amount — text corrected in fc271147 (read, not replayed); the notice still names no amount | V9 |
 | 376 | A driver signing in by e-mail lands on the office Home, not "My deliveries" | V11 |
 | 377 | "My deliveries" offers Till and Counter sale, which refuse the driver | V11 |
+| 379 | The app-order window and "With that?" hide every dish on a waiter's phone (extends known 108) | V10 |
+| 380 | Phone order header cuts off the order number | V10 |
+| 381 | A cancelled kitchen ticket still offers "Start" | V10 |
+| 382 | Bill numbers climb with every re-split | V10 |
 
 Numbers 334, 339 and 341 are not used.
 
@@ -732,3 +737,35 @@ Invoices 46.00 + 39.00 + 30.00 = 115.00 cash; one fee refunded 10.00; X report: 
 
 ### Not tried
 Online payment, areas by distance or drawn shape, ordering for later, change float for a driver, driver pay, photo as proof, courier companies, pick-up "ready" to the guest, refund of food on a delivery order, day report and VAT report for these orders, Arabic for the driver and office.
+
+
+## Venue 10: table codes, splits, a waiter's rush, two kitchen stations (fc271147)
+
+claude/stage-5 fc271147, demo restaurant "Palm Kitchen", port 4110. Charges set: fee 7%, service 10% (waiter orders), "VAT included, charges added". Stations: Grill, Bar.
+
+### Faults
+#378 (annoying; money in fils) Splitting a bill changes what the table pays by 1 fils. Table 1, menu 282.00, one bill 301.74. Bill > By item: Shakshuka+1/3 grill, Hummus+Water+1/3 grill, Lentil+1/3 grill, rest > Split: "Whole order 301.73" (82.38+78.82+80.97+59.56). Lentil+Water alone on bill 1: 301.75; Mixed Grill alone: 301.75; "One bill again": 301.74. Seen repeatedly. Expected: the shares add up to the bill the guest was shown.
+#379 (works not; orders wait) On a waiter's phone the "New delivery app order" window takes 40% of the screen, its text is squeezed to one word a line and runs under "Accept"; with the "With that?" strip no dish can be seen or tapped until "Later". Seen twice (tables 1 and 7). Extends known 108 (payment and kitchen screens) to the phone order screen.
+#380 (looks) Waiter phone, order screen header cuts the title to "1 · …" / "7 · …": order number hidden. Seen twice.
+#381 (looks) A cancelled dish's kitchen ticket still offers "Start" when every line on it is cancelled. Seen twice (Flat White table 8, Fattoush table 12).
+#382 (looks) Bill numbers climb with every re-split: the pay screen of one table reads "Bill 1, Bill 16, Bill 17, Bill 18". A guest or cashier looks for bills 2 to 4. Seen twice.
+
+### Held
+Five phones ordering at the same moment: one order, every line once, a double press sent once. A phone offline kept its basket and sent nothing by itself; it went once after reconnect. Each phone marks its own dishes "Yours". Bill requests from three phones (one double press) made one call per kind. Sold out while in a basket: refused, removed from the basket, nothing charged. Card waiting survived a reload; a part paid by card left the right rest; refund of two dishes of one share gave 47.07 with credit note (VAT 2.24) and asked for the terminal first; double presses on Take cash, Card, Approved took money once. Kitchen station filter survives reload; Start, Ready, Done > Bring back right; part-cancel marked "Cancelled".
+
+### Newcomer confusion
+- A table opened by a guest's code never gets the service charge, also for dishes the waiter adds (table 1: 282 > 301.74, no service line); a waiter-opened table does (table 10: 230 > 270.71). The setting "On which orders" does not say it means who opened the order.
+- The guest's "sold out" message says "Something in your order just sold out" without naming the dish it has removed (seen once).
+- "Open shift" shows the long "Tips on card slips" list first; the form is far below. "Till 1" is taken and the drawer field starts empty.
+- Dishes whose station ("Kitchen") no station makes appear on the Grill screen.
+
+### Taps (phone or till, signed in)
+Waiter: new table 2 (table, Add/seat dialog); dish 1; dish with choices 3; send 1; bill 2; split by item 3 + 1 per dish; move table 5; cancel a sent dish 6; cancel order 5.
+Cook: start 1; ready 1; bring back 2; sold out 2; station 1.
+Guest: dish 2; send 2; ask bill 2. Cashier: exact cash 1; card 2; refund a share 5 + 1 per dish + reason.
+
+### Hand figures
+Table 1: menu 282, fee 19.74, total 301.74, VAT 14.37; after split 301.73; paid cash 78.75 (rounding -0.07) + tip 10, card 80.97, card 29.78 + cash 29.75 (-0.03), card 82.38 + tip 5; refund 47.07 (CN-000001). Table 10: 230 menu, service 21.90, fee 16.87, VAT 12.89, total 270.71; after one Mixed Grill cancelled 158.90, paid 159.00 cash (rounding +0.10). X report: card 198.13, cash 277.50 (267.50 + 10 tip), given back card 47.07, tips 15.00, float 500: matches by hand.
+
+### Not tried
+Course hold/fire, hand over to a colleague, discounts, refund of a cash share, whole-bill refund, Arabic for waiter and kitchen, shift close (Z), online payment from the table phone (off in this venue).
