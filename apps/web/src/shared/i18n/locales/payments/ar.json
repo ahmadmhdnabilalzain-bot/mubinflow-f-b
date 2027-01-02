@@ -337,5 +337,12 @@
   "errors.nothing_to_discount": "لا يوجد ما يُخصم منه بعد.",
   "errors.order_closed": "هذا الطلب مغلق.",
   "errors.empty_check": "لا يوجد شيء في هذه الفاتورة.",
-  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد."
+  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد.",
+  "pay.on_account_of": "{name}: تسجيل {amount} على الحساب",
+  "pay.account_can_take": "المتاح من حد الائتمان {amount}",
+  "pay.account_no_limit": "بدون حد ائتمان",
+  "pay.account_blocked": "لا يُسمح بالتسجيل على هذا الحساب",
+  "errors.account_required": "اختر الحساب.",
+  "errors.account_blocked": "لا يُسمح بالتسجيل على هذا الحساب.",
+  "errors.over_credit_limit": "المبلغ يتجاوز الحد المسموح لهذا الحساب."
 }

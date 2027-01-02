@@ -3,10 +3,11 @@ import { roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
+import { chargeHouseAccount } from '../../ledger/index.ts'
 import { type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
-import { findPayment, lockCheckMoney, payCheck, reservedFils } from './money.ts'
+import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
 import { appliedReward } from './rewards.ts'
 import { tillSettings } from './settings.ts'
 import { myShift, requireShift } from './shift.ts'
@@ -167,6 +168,16 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     if (!input.detail) throw invalid('detail_required', 'Say whose it is')
   }
   const valueAccountId = await takeFromValue(ctx, input)
+  // The ledger refuses a bill the account may not take, before anything is written.
+  if (input.method === 'house_account') {
+    await chargeHouseAccount(ctx, {
+      accountId: input.accountId,
+      paymentId: input.paymentId,
+      amountFils: amountFils + input.tipFils,
+      number: String(check.orderNumber),
+      date: await today(ctx),
+    })
+  }
   await payCheck(
     ctx,
     {

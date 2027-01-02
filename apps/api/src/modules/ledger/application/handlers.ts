@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import type { AccountKey } from '../domain/chart.ts'
 import * as rules from '../domain/posting.ts'
+import { noteInvoice, refundCharge } from './house-accounts.ts'
 import { postDraft } from './journal.ts'
 import { claimableVat } from './vat.ts'
 
@@ -20,6 +21,7 @@ export async function onInvoice(ctx: Ctx, invoice: EventPayload<'tax.invoice_iss
     invoice.lines.map((l) => l.menuItemId),
   )
   for (const draft of rules.invoiceDrafts(invoice, brandOf)) await postDraft(ctx, draft)
+  await noteInvoice(ctx, invoice)
 }
 
 export async function onCreditNote(ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) {
@@ -105,7 +107,10 @@ const post = (ctx: Ctx, draft: rules.Draft) => postDraft(ctx, draft).then(() => 
 
 export const onCaptured = (ctx: Ctx, p: EventPayload<'payments.captured'>) =>
   post(ctx, rules.paymentDraft({ ...p, date: p.businessDay }))
-export const onRefunded = (ctx: Ctx, p: EventPayload<'payments.refunded'>) => post(ctx, rules.refundDraft(p))
+export async function onRefunded(ctx: Ctx, p: EventPayload<'payments.refunded'>) {
+  await post(ctx, rules.refundDraft(p))
+  await refundCharge(ctx, p)
+}
 export const onCashMoved = (ctx: Ctx, p: EventPayload<'payments.cash_moved'>) =>
   post(ctx, rules.cashMovedDraft(p))
 export const onShiftClosed = (ctx: Ctx, p: EventPayload<'payments.shift_closed'>) =>

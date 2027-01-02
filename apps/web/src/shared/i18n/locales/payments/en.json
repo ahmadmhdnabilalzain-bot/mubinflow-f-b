@@ -337,5 +337,12 @@
   "errors.nothing_to_discount": "There is nothing to discount yet.",
   "errors.order_closed": "This order is closed.",
   "errors.empty_check": "There is nothing on this bill.",
-  "errors.check_changed": "The bill changed. Look at it again."
+  "errors.check_changed": "The bill changed. Look at it again.",
+  "pay.on_account_of": "{name}: put {amount} on the account",
+  "pay.account_can_take": "Can still take {amount}",
+  "pay.account_no_limit": "No credit limit",
+  "pay.account_blocked": "This account may not be charged",
+  "errors.account_required": "Choose the account.",
+  "errors.account_blocked": "This account may not be charged.",
+  "errors.over_credit_limit": "This is more than the account may owe."
 }

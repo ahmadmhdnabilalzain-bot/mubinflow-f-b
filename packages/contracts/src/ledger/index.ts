@@ -396,6 +396,115 @@ export const AssetSale = z.object({
 })
 export type AssetSale = z.infer<typeof AssetSale>
 
+export const HouseAccountInput = z.object({
+  name: Name,
+  nameAr: z.string().trim().max(200).nullish(),
+  trn: z
+    .string()
+    .regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+    .nullish(),
+  address: z.string().trim().max(300).nullish(),
+  contactName: z.string().trim().max(120).nullish(),
+  phone: z.string().trim().max(40).nullish(),
+  email: z.email().nullish(),
+  /** Null: no limit. */
+  limitFils: PositiveFils.nullable(),
+  termsDays: z.int().min(0).max(365).default(30),
+  blocked: z.boolean().default(false),
+})
+export type HouseAccountInput = z.input<typeof HouseAccountInput>
+
+export const Ages = z.object({
+  notDueFils: z.int(),
+  days30Fils: z.int(),
+  days60Fils: z.int(),
+  days90Fils: z.int(),
+  olderFils: z.int(),
+})
+
+export const HouseAccount = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  address: z.string().nullable(),
+  contactName: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  limitFils: z.int().nullable(),
+  termsDays: z.int(),
+  blocked: z.boolean(),
+  /** Negative when they paid more than they owe, after a refund. */
+  owedFils: z.int(),
+  overdueFils: z.int(),
+  ages: Ages,
+  remindedAt: IsoDateTime.nullable(),
+})
+export type HouseAccount = z.infer<typeof HouseAccount>
+
+export const OpenItem = z.object({
+  chargeId: Id,
+  number: z.string(),
+  invoiceNumber: z.string().nullable(),
+  date: IsoDate,
+  dueDate: IsoDate,
+  amountFils: z.int(),
+  openFils: z.int(),
+})
+export type OpenItem = z.infer<typeof OpenItem>
+
+export const StatementLine = z.object({
+  date: IsoDate,
+  kind: z.enum(['sale', 'refund', 'opening', 'receipt', 'returned']),
+  number: z.string(),
+  /** What they owe more (positive) or less (negative). */
+  amountFils: z.int(),
+  balanceFils: z.int(),
+})
+
+export const AccountStatement = z.object({
+  account: HouseAccount,
+  seller: z.object({
+    legalName: z.string(),
+    legalNameAr: z.string().nullable(),
+    trn: z.string().nullable(),
+  }),
+  from: IsoDate,
+  to: IsoDate,
+  openingFils: z.int(),
+  lines: z.array(StatementLine),
+  closingFils: z.int(),
+  open: z.array(OpenItem),
+})
+export type AccountStatement = z.infer<typeof AccountStatement>
+
+export const AccountReceiptInput = z
+  .object({
+    date: IsoDate,
+    method: z.enum(['bank', 'cash', 'cheque']),
+    amountFils: z.int().positive(),
+    reference: z.string().trim().max(60).nullish(),
+    /** Cheques only: the date written on it. */
+    chequeDate: IsoDate.nullish(),
+    bankName: z.string().trim().max(80).nullish(),
+    /** Which invoices it pays. Left out: the oldest first. */
+    allocations: z
+      .array(z.object({ chargeId: Id, amountFils: z.int().positive() }))
+      .max(200)
+      .optional(),
+  })
+  .refine((r) => r.method !== 'cheque' || (r.chequeDate && r.reference), {
+    path: ['reference'],
+    message: 'Enter the cheque number and the date written on it',
+  })
+export type AccountReceiptInput = z.infer<typeof AccountReceiptInput>
+
+export const OpeningChargeInput = z.object({
+  number: z.string().trim().min(1).max(60),
+  date: IsoDate,
+  amountFils: z.int().positive(),
+})
+
 export const LOAN_METHODS = ['equal_payments', 'equal_principal'] as const
 
 export const LoanInput = z.object({
@@ -957,5 +1066,79 @@ export const ledgerApi = {
     summary: 'What arrived for days that were already closed',
     access: 'ledger.view',
     response: z.array(LateEntry),
+  }),
+
+  houseAccounts: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts',
+    summary: 'Customers who pay later, what they owe and how late',
+    access: 'ledger.receivables',
+    response: z.array(HouseAccount),
+  }),
+  houseAccountChoices: endpoint({
+    method: 'GET',
+    path: '/ledger/house-account-choices',
+    summary: 'Accounts a till can put a bill on, with what each may still take',
+    access: 'session',
+    response: z.array(
+      z.object({
+        id: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        blocked: z.boolean(),
+        /** Null: no limit. */
+        availableFils: z.int().nullable(),
+      }),
+    ),
+  }),
+  saveHouseAccount: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/house-accounts/:id',
+    summary: 'Add or change a customer who pays later',
+    access: 'ledger.receivables',
+    params: IdParams,
+    body: HouseAccountInput,
+    response: Ok,
+  }),
+  accountStatement: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts/:id/statement',
+    summary: 'Statement of one account',
+    access: 'ledger.receivables',
+    params: IdParams,
+    query: z.object({ from: IsoDate.optional(), to: IsoDate.optional() }),
+    response: AccountStatement,
+  }),
+  receiveFromAccount: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/house-accounts/:id/receipts',
+    summary: 'Money received from an account, for one or several invoices',
+    access: 'ledger.receivables',
+    params: IdParams,
+    body: AccountReceiptInput,
+    response: Ok,
+  }),
+  addOpeningCharge: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/house-accounts/:id/charges',
+    summary: 'An invoice from before the books started that is still unpaid',
+    access: 'ledger.receivables',
+    params: IdParams,
+    body: OpeningChargeInput,
+    response: Ok,
+  }),
+  recordReminder: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/house-accounts/:id/reminders',
+    summary: 'Note that a reminder was sent',
+    access: 'ledger.receivables',
+    params: IdParams,
+    response: Ok,
   }),
 }

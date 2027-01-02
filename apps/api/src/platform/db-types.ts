@@ -1380,6 +1380,21 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAllocation {
+  id: string
+  companyId: string
+  accountId: string
+  chargeId: string
+  sourceId: string
+  kind: 'receipt' | 'refund' | 'returned'
+  date: string
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAsset {
   id: string
   companyId: string
@@ -1452,6 +1467,25 @@ export interface LedgerBudget {
   rowNode: string | null
 }
 
+export interface LedgerCharge {
+  id: string
+  companyId: string
+  branchId: string | null
+  accountId: string
+  sourceType: 'sale' | 'refund' | 'opening'
+  sourceId: string
+  paymentId: string | null
+  number: string
+  invoiceNumber: string | null
+  date: string
+  dueDate: string
+  amountFils: number
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerCheque {
   id: string
   companyId: string
@@ -1474,6 +1508,7 @@ export interface LedgerCheque {
   rowVersion: Generated<number>
   rowNode: string | null
   claimedVatFils: number | null
+  houseAccountId: string | null
 }
 
 export interface LedgerEntry {
@@ -1514,6 +1549,27 @@ export interface LedgerExpense {
   entryId: string
   cancelled: Generated<boolean>
   createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerHouseAccount {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  trn: string | null
+  address: string | null
+  contactName: string | null
+  phone: string | null
+  email: string | null
+  limitFils: number | null
+  termsDays: Generated<number>
+  blocked: Generated<boolean>
+  owedFils: Generated<number>
+  owedAt: string | null
+  createdAt: string
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -1598,6 +1654,20 @@ export interface LedgerPeriodLock {
   rowNode: string | null
 }
 
+export interface LedgerReceipt {
+  id: string
+  companyId: string
+  accountId: string
+  date: string
+  method: 'bank' | 'cash' | 'cheque'
+  reference: string | null
+  amountFils: number
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerRecurring {
   id: string
   companyId: string
@@ -1611,6 +1681,19 @@ export interface LedgerRecurring {
   payMonthly: boolean
   asset: Generated<boolean>
   stoppedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerReminder {
+  id: string
+  companyId: string
+  accountId: string
+  sentAt: string
+  sentBy: string
+  overdueFils: number
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3717,19 +3800,24 @@ export interface DB {
   'inbox.thread': InboxThread
   'inbox.visit': InboxVisit
   'ledger.account': LedgerAccount
+  'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.bankLine': LedgerBankLine
   'ledger.bill': LedgerBill
   'ledger.budget': LedgerBudget
+  'ledger.charge': LedgerCharge
   'ledger.cheque': LedgerCheque
   'ledger.entry': LedgerEntry
   'ledger.expense': LedgerExpense
+  'ledger.houseAccount': LedgerHouseAccount
   'ledger.instalment': LedgerInstalment
   'ledger.line': LedgerLine
   'ledger.loan': LedgerLoan
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
+  'ledger.receipt': LedgerReceipt
   'ledger.recurring': LedgerRecurring
+  'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment

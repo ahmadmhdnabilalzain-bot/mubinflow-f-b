@@ -1,4 +1,4 @@
-import { type PayView, paymentsApi, type TakePayment, type TillMethod } from '@mubinflow/contracts'
+import { ledgerApi, type PayView, paymentsApi, type TakePayment, type TillMethod } from '@mubinflow/contracts'
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -434,6 +434,13 @@ function OtherMethod({
   const toast = useToast()
   const [text, setText] = useState('')
   const check = useAction(paymentsApi.giftCard)
+  const localName = useLocalName()
+  const accounts = useApi(ledgerApi.houseAccountChoices, {
+    enabled: method === 'house_account',
+    live: ['ledger'],
+  })
+  // Without accounts set up, a bill on account is written to a name, as before.
+  const choose = method === 'house_account' && (accounts.data?.length ?? 0) > 0
   if (method === 'card') return null
 
   const button = (amountFils: number, extra: Partial<TakePayment> = {}, label?: string, off = false) => (
@@ -505,8 +512,32 @@ function OtherMethod({
             ))}
           </>
         )}
+        {choose &&
+          accounts.data?.map((account) => {
+            const over = account.availableFils !== null && account.availableFils < part + tipFils
+            return (
+              <div key={account.id} className="grid gap-1">
+                <p className="text-sm text-ink-soft">
+                  {account.blocked
+                    ? t('pay.account_blocked')
+                    : account.availableFils === null
+                      ? t('pay.account_no_limit')
+                      : t('pay.account_can_take', { amount: format.money(account.availableFils) })}
+                </p>
+                {button(
+                  part,
+                  { accountId: account.id, detail: account.name },
+                  t('pay.on_account_of', {
+                    name: localName(account),
+                    amount: format.money(part + tipFils),
+                  }),
+                  account.blocked || over,
+                )}
+              </div>
+            )
+          })}
         {(method === 'room_charge' ||
-          method === 'house_account' ||
+          (method === 'house_account' && !choose && !accounts.isLoading) ||
           method === 'staff_meal' ||
           method === 'bank_transfer') && (
           <>

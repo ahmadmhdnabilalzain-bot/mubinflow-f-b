@@ -5,6 +5,15 @@ import { addAsset, assetSale, disposeAsset, listAssets } from '../application/as
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
 import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
 import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
+import {
+  accountStatement,
+  addOpeningCharge,
+  houseAccountChoices,
+  listHouseAccounts,
+  receiveFromAccount,
+  recordReminder,
+  saveHouseAccount,
+} from '../application/house-accounts.ts'
 import { closePeriod, getLock, journal, lateEntries, postManual, reverse } from '../application/journal.ts'
 import { addLoan, listLoans, payInstalment, settleLoan } from '../application/loans.ts'
 import { moneyBalances, transfer } from '../application/money.ts'
@@ -134,5 +143,25 @@ export function ledgerRoutes(implement: Implement): void {
   implement(ledgerApi.lateEntries, (ctx) => {
     within(ctx, 'ledger.view', null)
     return lateEntries(ctx)
+  })
+
+  implement(ledgerApi.houseAccounts, (ctx) => listHouseAccounts(ctx))
+  implement(ledgerApi.houseAccountChoices, (ctx) => houseAccountChoices(ctx))
+  implement(ledgerApi.saveHouseAccount, async (ctx, { params, body }) => {
+    await saveHouseAccount(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.accountStatement, (ctx, { params, query }) => accountStatement(ctx, params.id, query))
+  implement(ledgerApi.receiveFromAccount, async (ctx, { params, body }) => {
+    await receiveFromAccount(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.addOpeningCharge, async (ctx, { params, body }) => {
+    await addOpeningCharge(ctx, params.id, body)
+    return ok
+  })
+  implement(ledgerApi.recordReminder, async (ctx, { params }) => {
+    await recordReminder(ctx, params.id)
+    return ok
   })
 }
