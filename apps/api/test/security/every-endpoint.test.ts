@@ -344,6 +344,16 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/advances',
     'PUT /people/payroll-settings',
     'POST /tax/vat-returns',
+    'POST /identity/users/:id/reset-two-step',
+    'POST /ledger/assets',
+    'POST /ledger/assets/:id/dispose',
+    'PUT /ledger/house-accounts/:id',
+    'POST /ledger/house-accounts/:id/charges',
+    'POST /ledger/house-accounts/:id/receipts',
+    'POST /ledger/house-accounts/:id/reminders',
+    'POST /ledger/instalments/:id/pay',
+    'POST /ledger/loans',
+    'POST /ledger/loans/:id/settle',
   ],
   'one’s own records': [
     'POST /people/me/announcements/:id/read',
@@ -354,6 +364,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/me/leave/:id/cancel',
   ],
   'works something out and saves nothing': [
+    'POST /library/photos/match',
     'POST /library/plan',
     'POST /library/prefill',
     'POST /library/photos/prepare', // makes a new picture beside the old one
