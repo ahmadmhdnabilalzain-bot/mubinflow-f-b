@@ -85,6 +85,8 @@ importers:
         specifier: ^8.18.2
         version: 8.18.2
 
+  apps/bridge: {}
+
   apps/web:
     dependencies:
       '@fontsource/ibm-plex-sans':

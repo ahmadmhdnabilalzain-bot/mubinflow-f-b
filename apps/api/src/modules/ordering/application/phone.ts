@@ -1,7 +1,7 @@
 import type { BodyOf, PhoneOrderFacts, phoneOrderApi } from '@mubinflow/contracts'
 import { formatAed, normalisePhone } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, invalid } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { findOrCreateGuest } from '../../guests/index.ts'
 import { onlinePaymentsOn } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
@@ -54,7 +54,8 @@ export async function phoneFacts(ctx: Ctx, orderId: string): Promise<PhoneOrderF
     .selectAll()
     .where('id', '=', orderId)
     .where('branchId', '=', ctx.branch)
-    .executeTakeFirstOrThrow()
+    .executeTakeFirst()
+  if (!order) throw notFound('Order')
   assertAway(order)
   const shop = await shopSettings(ctx)
   const current = order.address ? areaOf(order.address, shop.zones) : null

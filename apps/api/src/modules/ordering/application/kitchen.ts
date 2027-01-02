@@ -112,6 +112,7 @@ export async function sendLines(
   const dishes = lines.flatMap(dishesOf).filter((d) => d.area !== 'none')
   const groups = Map.groupBy(dishes, (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}`)
   const now = ctx.now.toISOString()
+  const fired: string[] = []
   for (const group of groups.values()) {
     const first = group[0]
     if (!first) continue
@@ -135,6 +136,7 @@ export async function sendLines(
         firedAt: held ? null : now,
       })
       .execute()
+    if (!held) fired.push(ticketId)
     await ctx.tx
       .insertInto('ordering.ticketLine')
       .values(
@@ -161,6 +163,7 @@ export async function sendLines(
     .execute()
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.emit('ordering.lines_sent', { ...about(order, tables), lines: lines.flatMap(soldItems) })
+  if (fired.length) await ctx.emit('ordering.tickets_fired', { orderId: order.id, ticketIds: fired })
   await ctx.audit('ordering.sent', {
     entity: 'order',
     entityId: order.id,
@@ -191,6 +194,9 @@ export async function fireHeld(
   if (input.course !== undefined) query = query.where('course', '=', input.course)
   const fired = await query.returning('id').execute()
   if (fired.length === 0) throw conflict('nothing_held', 'Nothing is being held')
+  if (!input.inMinutes) {
+    await ctx.emit('ordering.tickets_fired', { orderId: order.id, ticketIds: fired.map((t) => t.id) })
+  }
   await ctx.audit('ordering.fired', {
     entity: 'order',
     entityId: order.id,
@@ -207,10 +213,11 @@ export async function releaseDueTickets(ctx: Ctx): Promise<void> {
     .where('branchId', '=', ctx.branch)
     .where('state', '=', 'held')
     .where('releaseAt', '<=', ctx.now.toISOString())
-    .returning('orderId')
+    .returning(['id', 'orderId'])
     .execute()
-  for (const ticket of released) {
-    await ctx.live('ordering', { id: ticket.orderId })
+  for (const [orderId, tickets] of Map.groupBy(released, (t) => t.orderId)) {
+    await ctx.emit('ordering.tickets_fired', { orderId, ticketIds: tickets.map((t) => t.id) })
+    await ctx.live('ordering', { id: orderId })
   }
 }
 
@@ -557,4 +564,48 @@ export async function pickupBoard(ctx: Ctx): Promise<{ preparing: number[]; read
     preparing: numbers.filter((n) => cooking.has(n)),
     ready: numbers.filter((n) => !cooking.has(n)),
   }
+}
+
+/** A dish on a ticket with what printing needs beyond the kitchen screen: which line it is and who makes it. */
+export interface PrintedLine extends TicketLine {
+  lineId: string
+  area: PrepArea
+  cancelledAt: string | null
+}
+export type PrintedTicket = Omit<Ticket, 'lines'> & { lines: PrintedLine[] }
+
+/** Tickets as the printers need them. */
+export async function ticketsForPrint(ctx: Ctx, ticketIds: readonly string[]): Promise<PrintedTicket[]> {
+  const views = await ticketViews(ctx, [...ticketIds])
+  if (views.length === 0) return []
+  const rows = await ctx.tx
+    .selectFrom('ordering.ticketLine as t')
+    .innerJoin('ordering.orderLine as l', 'l.id', 't.lineId')
+    .select(['t.id', 't.lineId', 't.name', 't.cancelledAt', 'l.prepArea', 'l.parts'])
+    .where('t.ticketId', 'in', [...ticketIds])
+    .execute()
+  const byId = new Map(
+    rows.map((r) => {
+      const part = partsOf(r as unknown as LineRow).find((p) => p.name === r.name)
+      const area = (part?.prepArea ?? r.prepArea) as PrepArea
+      return [r.id, { lineId: r.lineId, area, cancelledAt: r.cancelledAt }]
+    }),
+  )
+  return views.map((view) => ({
+    ...view,
+    lines: view.lines.map((line) => ({
+      ...line,
+      ...(byId.get(line.id) as Pick<PrintedLine, 'lineId' | 'area' | 'cancelledAt'>),
+    })),
+  }))
+}
+
+/** The tickets that carry any of these lines. */
+export async function ticketIdsOfLines(ctx: Ctx, lineIds: readonly string[]): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.ticketLine')
+    .select('ticketId')
+    .where('lineId', 'in', [...lineIds])
+    .execute()
+  return [...new Set(rows.map((r) => r.ticketId))].sort()
 }

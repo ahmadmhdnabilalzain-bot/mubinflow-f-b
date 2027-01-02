@@ -2,6 +2,7 @@ import { Outlet } from 'react-router'
 import { SessionProvider } from '@/entities/session'
 import { Heartbeat } from '@/features/insights/heartbeat'
 import { IncomingCall } from '@/widgets/incoming-call'
+import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
 
@@ -12,6 +13,7 @@ export function PosLayout() {
       <div className="flex h-dvh flex-col overflow-hidden">
         <ConnectionBanner />
         <ServerStatus />
+        <PrintProblems />
         <div className="min-h-0 flex-1">
           <Outlet />
         </div>

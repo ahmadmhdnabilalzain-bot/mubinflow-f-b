@@ -1,6 +1,6 @@
 import { type BuiltinRole, PERMISSION_KEYS, type Permission, permissionsOf } from '@mubinflow/contracts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import type { Actor } from './actor.ts'
+import { type Actor, PASSWORD_ONLY } from './actor.ts'
 import { hashToken, newToken } from './crypto.ts'
 import { type Database, json, type Tx, withSystem } from './db.ts'
 import { relayedSession } from './relay.ts'
@@ -161,7 +161,15 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
     .where('u.deletedAt', 'is', null)
     .executeTakeFirst()
   if (!user || user.status === 'closed') return null
-  const granted = await permissionsOfUser(tx, session.subjectId)
+  let granted = await permissionsOfUser(tx, session.subjectId)
+  // A session with a device was opened with a PIN.
+  if (deviceId) {
+    const floor = (set: ReadonlySet<Permission>) => new Set([...set].filter((p) => !PASSWORD_ONLY.has(p)))
+    granted = {
+      everywhere: floor(granted.everywhere),
+      byBranch: new Map([...granted.byBranch].map(([id, set]) => [id, floor(set)])),
+    }
+  }
   return { ...base, ...granted, kind: 'user', name: user.name, homeBranchId: device?.branchId ?? null }
 }
 

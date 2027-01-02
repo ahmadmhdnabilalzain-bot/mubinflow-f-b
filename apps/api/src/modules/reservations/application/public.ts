@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { BodyOf, BookingVenue, GuestBooking, QueryOf, reservationsApi } from '@mubinflow/contracts'
-import { addDays } from '@mubinflow/core'
+import { addDays, normalisePhone } from '@mubinflow/core'
+import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
@@ -17,6 +18,8 @@ import { loadRules } from './rules.ts'
 const MINUTE = 60_000
 /** Upcoming bookings one phone number can hold in a branch through the page. */
 const MAX_PER_PHONE = 3
+/** Bookings one number can make in a day through the page, cancelled ones too: each one sends it messages. */
+const MAX_MADE_PER_DAY = 6
 
 const token = (row: { id: string; linkKey: string }) => `${row.id}.${row.linkKey}`
 
@@ -162,20 +165,27 @@ export async function onlineBook(
     if (before) return { token: token(before), booking: await guestView(c, before) }
 
     await mustBeOffered(c, input.date, input.time, input.partySize)
-    const { count } = await c.tx
+    // One number however it is written, or "+971 50..." and "050..." would each have a limit of their own.
+    const phone = normalisePhone(input.phone) ?? input.phone
+    const { upcoming, today } = await c.tx
       .selectFrom('reservations.reservation')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .select([
+        sql<number>`count(*) filter (where status = 'booked' and starts_at > ${c.now.toISOString()})`.as(
+          'upcoming',
+        ),
+        sql<number>`count(*) filter (where source = 'web' and created_at > ${new Date(c.now.getTime() - 86_400_000).toISOString()})`.as(
+          'today',
+        ),
+      ])
       .where('branchId', '=', branchId)
-      .where('phone', '=', input.phone)
-      .where('status', '=', 'booked')
-      .where('startsAt', '>', c.now.toISOString())
+      .where('phone', '=', phone)
       .executeTakeFirstOrThrow()
-    if (count >= MAX_PER_PHONE) {
+    if (Number(upcoming) >= MAX_PER_PHONE || Number(today) >= MAX_MADE_PER_DAY) {
       throw invalid('online_closed', 'We cannot take this booking online. Please call us')
     }
     const made = await book(
       c,
-      { ...details, source: 'web', highChairs: 0, seating: 'any', smoking: false },
+      { ...details, phone, source: 'web', highChairs: 0, seating: 'any', smoking: false },
       { requestKey },
     )
     const row = await getRow(c, made.id)

@@ -27,6 +27,11 @@ export const orderingEvents = {
   /** Lines went to the kitchen or bar. From here they use up stock. */
   'ordering.lines_sent': About.extend({ lines: z.array(SoldItem).min(1) }),
   'ordering.lines_ready': About.extend({ lineIds: z.array(Id) }),
+  /**
+   * Kitchen tickets that the kitchen may start on now: just sent, or held and fired since. Kitchen paper is printed from
+   * this. Held tickets are not in it until they fire.
+   */
+  'ordering.tickets_fired': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
   /** A sent line was cancelled. made: it was already prepared, so the ingredients are lost. */
   'ordering.line_voided': About.extend({
     line: SoldItem,

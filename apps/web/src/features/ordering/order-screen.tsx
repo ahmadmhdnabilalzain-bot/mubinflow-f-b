@@ -1,5 +1,6 @@
 import {
   type Allergen,
+  devicesApi,
   type Order,
   type OrderLine,
   orderingApi,
@@ -11,7 +12,9 @@ import { Ellipsis, ReceiptText, Send, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useFoodWords } from '@/entities/order'
-import { useAction } from '@/shared/api'
+import { useCustomerDisplay } from '@/features/devices/customer-display'
+import { useScanner } from '@/features/devices/use-scanner'
+import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
@@ -199,6 +202,51 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const title = order.tableNames.length
     ? `${order.tableNames.join(' + ')} · #${order.number}`
     : `#${order.number} · ${order.customerName ?? t(`channel.${order.channel}`)}`
+
+  // A barcode from the scanner adds its item, with the weight when a scale label says it.
+  const devices = useT('devices')
+  useScanner((code) => {
+    if (!open) return
+    void call(devicesApi.scanned, { params: { code } })
+      .then(({ menuItemId, grams }) => {
+        const item = items.get(menuItemId)
+        if (!item) return toast('error', devices('scan.unknown', { code }))
+        const fresh = newLine({ menuItemId, options: defaultsOf(item), seat, course })
+        if (grams !== null) addChecked(item, { ...fresh, qty: grams * 1_000 })
+        else pick(item)
+      })
+      .catch((e) =>
+        toast(
+          'error',
+          e instanceof ApiError && e.status === 404 ? devices('scan.unknown', { code }) : errorText(e),
+        ),
+      )
+  })
+
+  useCustomerDisplay({
+    mode: !open || total === 0 ? 'idle' : billing ? 'pay' : 'order',
+    totalFils: total,
+    lines: [
+      ...order.lines
+        .filter((l) => l.state !== 'removed')
+        .map((l) => ({
+          name: l.name,
+          nameAr: l.nameAr,
+          qty: l.qty,
+          soldBy: l.soldBy,
+          note: null,
+          amountFils: l.amountFils,
+        })),
+      ...basket.lines.map((l) => ({
+        name: items.get(l.menuItemId)?.name ?? '',
+        nameAr: items.get(l.menuItemId)?.nameAr ?? null,
+        qty: l.qty,
+        soldBy: items.get(l.menuItemId)?.soldBy ?? 'portion',
+        note: null,
+        amountFils: estimate(l, items),
+      })),
+    ],
+  })
 
   const ticket = (
     <TicketPane

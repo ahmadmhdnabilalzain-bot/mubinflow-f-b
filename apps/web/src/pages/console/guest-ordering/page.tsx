@@ -354,6 +354,21 @@ function Shop({ current }: { current: ShopState }) {
               checked={form.acceptFirst}
               onChange={(acceptFirst) => set({ acceptFirst })}
             />
+            {!form.acceptFirst && (
+              <TextField
+                label={t('guests.unproven_per_hour')}
+                hint={t('guests.unproven_per_hour_hint')}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={500}
+                dir="ltr"
+                value={String(form.unprovenPerHour)}
+                onChange={(e) =>
+                  set({ unprovenPerHour: Math.min(500, Math.max(1, Number(e.target.value) || 1)) })
+                }
+              />
+            )}
             <Toggle
               label={t('guests.pay_online')}
               hint={t('guests.pay_online_hint')}
