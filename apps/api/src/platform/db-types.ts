@@ -1585,6 +1585,15 @@ export interface GuestsFeedback {
   rowNode: string | null
   offerFils: number | null
   offerAccountId: string | null
+  externalId: string | null
+  authorName: string | null
+  replyDraft: string | null
+  replyText: string | null
+  replyBy: string | null
+  replyApprovedAt: string | null
+  replySentAt: string | null
+  replyProblem: string | null
+  replyAttempts: Generated<number>
 }
 
 export interface GuestsForgotten {
@@ -1801,6 +1810,22 @@ export interface GuestsRedemption {
   cost: number
   status: 'active' | 'cancelled'
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsReviewAccount {
+  id: string
+  companyId: string
+  outletBranchId: string
+  provider: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  fetchedAt: string | null
+  problem: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7458,6 +7483,7 @@ export interface DB {
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.redemption': GuestsRedemption
+  'guests.reviewAccount': GuestsReviewAccount
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
