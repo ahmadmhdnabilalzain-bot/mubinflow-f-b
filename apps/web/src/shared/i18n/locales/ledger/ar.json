@@ -671,5 +671,10 @@
   "source.vat_payment": "ضريبة مدفوعة أو مستردة",
   "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار.",
   "accounts.paid_to": "دُفع إلى",
-  "audit.cost_paid": "دفع مصروفاً من البنك"
+  "audit.cost_paid": "دفع مصروفاً من البنك",
+  "profit.last_month": "الشهر الماضي",
+  "profit.answer_last_month": "المتبقي من الشهر الماضي",
+  "profit.lost_last_month": "خسارة الشهر الماضي",
+  "profit.better_last_month": "أفضل بمقدار {amount} من الشهر الذي قبله.",
+  "profit.worse_last_month": "أقل بمقدار {amount} من الشهر الذي قبله."
 }

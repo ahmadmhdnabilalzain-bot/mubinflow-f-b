@@ -1,6 +1,5 @@
 import { COMPARE_WITH, type CompareWith, type InsightQuery } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
-import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -33,14 +32,35 @@ export function useReportFilter(permission = 'insights.view') {
   const everywhere = me.permissions.includes(permission)
   // At one in the morning a venue that closes at five is still in yesterday's business.
   const today = businessDay(new Date(), branch.closingHour)
-  // A link in a message, such as a scheduled report, opens on the days it was about.
-  const [search] = useSearchParams()
+  // Kept in the address: it stays when another report is chosen, and a link such as a scheduled report's opens on
+  // the days it was about.
+  const [search, setSearch] = useSearchParams()
   const asked = { from: search.get('from') ?? '', to: search.get('to') ?? '' }
   const linked = ISO_DATE.test(asked.from) && ISO_DATE.test(asked.to)
-  const [preset, setPreset] = useState<Preset>(linked ? 'custom' : 'week')
-  const [custom, setCustom] = useState(linked ? asked : rangeOf('week', today))
-  const [branchId, setBranchId] = useState(search.get('branchId') ?? (everywhere ? '' : branch.id))
-  const [compare, setCompare] = useState<CompareWith>('none')
+  const keep = (changes: Record<string, string>) =>
+    setSearch(
+      (before) => {
+        const next = new URLSearchParams(before)
+        for (const [key, value] of Object.entries(changes)) next.set(key, value)
+        return next
+      },
+      { replace: true },
+    )
+  const named = PRESETS.find((p) => p === search.get('period'))
+  const preset: Preset = named ?? (linked ? 'custom' : 'week')
+  const custom = linked ? asked : rangeOf('week', today)
+  const branchId = search.get('branchId') ?? (everywhere ? '' : branch.id)
+  const compare = COMPARE_WITH.find((c) => c === search.get('compare')) ?? 'none'
+  // Other dates start from the days on the screen, not from nowhere.
+  const setPreset = (next: Preset) =>
+    keep(
+      next === 'custom'
+        ? { period: next, ...(preset === 'custom' ? custom : rangeOf(preset, today)) }
+        : { period: next },
+    )
+  const setCustom = (next: { from: string; to: string }) => keep({ period: 'custom', ...next })
+  const setBranchId = (next: string) => keep({ branchId: next })
+  const setCompare = (next: CompareWith) => keep({ compare: next })
   const range = preset === 'custom' ? custom : rangeOf(preset, today)
   const query: InsightQuery = {
     ...range,

@@ -665,5 +665,10 @@
   "source.vat_payment": "VAT paid or refunded",
   "errors.vat_paid_already": "The payment of this return is already recorded.",
   "accounts.paid_to": "Paid to",
-  "audit.cost_paid": "paid a cost from the bank"
+  "audit.cost_paid": "paid a cost from the bank",
+  "profit.last_month": "Last month",
+  "profit.answer_last_month": "Left over last month",
+  "profit.lost_last_month": "Lost last month",
+  "profit.better_last_month": "{amount} better than the month before.",
+  "profit.worse_last_month": "{amount} worse than the month before."
 }
