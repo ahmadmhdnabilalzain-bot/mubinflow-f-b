@@ -163,6 +163,7 @@
   "account.two_step_scan": "امسح هذا الرمز بتطبيق المصادقة ثم اكتب الرقم الذي يظهر.",
   "account.two_step_key": "أو اكتب هذا المفتاح",
   "account.two_step_done": "الدخول بخطوتين مفعّل",
+  "errors.approval_action": "لا يمكن الموافقة على هذا من الهاتف",
   "errors.wrong_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "errors.wrong_code": "هذا الرمز غير صحيح أو انتهت صلاحيته.",
   "errors.wrong_pin": "الرمز السري غير صحيح.",

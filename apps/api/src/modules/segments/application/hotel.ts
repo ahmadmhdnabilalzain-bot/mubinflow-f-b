@@ -389,7 +389,11 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
     usedFils: await usedToday(ctx, input.room),
     openFils: check.openFils,
     coveredFils: covered,
-    limitPerBillFils: pack.limitPerBillFils,
+    // The limit is for the bill, not for one go at it.
+    limitPerBillFils:
+      pack.limitPerBillFils == null
+        ? null
+        : Math.max(0, pack.limitPerBillFils - (await paidByPackage(ctx, checkId))),
   })
   if (useFils === 0) throw conflict('package_used', 'The package is already used up for today')
   const result = await payFromAccount(ctx, checkId, {
@@ -416,6 +420,17 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
     details: { room: input.room, code: pack.code, amountFils: useFils },
   })
   return { usedFils: useFils, openFils: result.openFils, invoiceId: result.invoiceId }
+}
+
+/** What packages have already paid on one bill. */
+async function paidByPackage(ctx: Ctx, checkId: string): Promise<number> {
+  const rows = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select('amountFils')
+    .where('checkId', '=', checkId)
+    .where('kind', '=', 'package')
+    .execute()
+  return rows.reduce((sum, r) => sum + Number(r.amountFils), 0)
 }
 
 export async function listPostings(ctx: Ctx, day: string | undefined): Promise<RoomPosting[]> {

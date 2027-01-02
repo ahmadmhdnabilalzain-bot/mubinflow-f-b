@@ -15,6 +15,7 @@
   "errors.check_not_wanted": "لا يُحدَّد رقم فاتورة إلا لدفع الفواتير.",
   "errors.gateway_unreachable": "لم ترد شركة الدفع. حاول مرة أخرى.",
   "errors.bad_signature": "التوقيع غير صحيح.",
+  "audit.buyer_looked_up": "جرى البحث عن مشتريات البطاقات برقم الهاتف",
   "audit.gateway_saved": "حُفظ حساب الدفع الإلكتروني",
   "audit.online_started": "بدأ دفع إلكتروني",
   "audit.online_paid": "استُلم دفع إلكتروني",

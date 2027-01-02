@@ -142,6 +142,12 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 47 | Putting a guest on a bill, who then earns on it, was not written down; on a shared cloud the support file held other companies' errors | Low | |
 | 48 | Staff could earn cashback as their own guest, and nobody was told of one guest on many bills of one person | Medium | `test/security/loyalty` |
 | 49 | Cashback could not be used, and a guest who had some could not be opened: its marker was refused as an id | Fault | `test/security/loyalty` |
+| 50 | A manager's yes given from their own screen could be spent on another action than the one asked about | High | `test/security/approvals` |
+| 51 | A manager of one Branch could approve an action of another Branch | High | `test/security/approvals` |
+| 52 | Someone whose view of past reports was limited could lift the limit on their own account | High | `test/security/approvals` |
+| 53 | The limit on past reports did not hold for reads that name the dates in the address itself | Medium | |
+| 54 | A hotel package's limit per bill counted again for every charge of the same bill | Medium | `segments/hotel` |
+| 55 | Looking up a buyer's details for a value sale was not written down | Low | |
 
 ## Open
 
@@ -170,6 +176,11 @@ Decisions for the owner, and work for other packages.
 - Suppliers and their prices are one book for the Company, and a manager of one Branch keeps it.
 - A scheduled report's file opens for anyone who may see reports and has its address, not only for who it was sent to.
 - A Branch that orders from a central kitchen shows its floor staff the transfer prices.
+
+- The words beside a request for approval (table, bill number) come from the asking screen; the amount, percentage and
+  reason shown under them come from the request itself, and the yes holds for that request only.
+- The limit on past reports covers the period of a report, not every list that pages back through old sales.
+- One person who may confirm bank deposits can also record the one they confirm.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

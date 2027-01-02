@@ -159,6 +159,7 @@
   "account.two_step_scan": "Scan this with an authenticator app, then type the code it shows.",
   "account.two_step_key": "Or type this key",
   "account.two_step_done": "Two-step sign-in is on",
+  "errors.approval_action": "This cannot be approved from a phone",
   "errors.wrong_login": "The email or password is not right.",
   "errors.wrong_code": "This code is not right or has expired.",
   "errors.wrong_pin": "Wrong PIN.",
