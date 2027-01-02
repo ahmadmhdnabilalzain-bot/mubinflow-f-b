@@ -67,7 +67,8 @@ it('asks the owner when a recipe and an ingredient were changed on both sides, a
   const inUse = recipe?.inUse.lines[0]?.qty
   const other = recipe?.other.lines[0]?.qty
   expect([inUse, other].sort()).toEqual([120_000, 90_000].sort())
-  await servers.cloud.app.worker.runDueSchedules()
+  // The rows that arrived make the server ask. Its job of this quarter of an hour may have run before the clash.
+  await servers.cloud.drainEvents()
   const told = await owner().call(identityApi.listNotifications, { query: {} })
   expect(told.items.filter((n) => n.kind === 'stock.decide').length).toBeGreaterThanOrEqual(1)
 
