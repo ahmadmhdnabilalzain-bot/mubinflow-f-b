@@ -6,6 +6,7 @@ import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
 import { rateReceipt, receiptByLink, sendReceiptByLink } from '../application/guest/receipt.ts'
+import { emailReceiptByLink } from '../application/guest/receipt-email.ts'
 import { kioskStart, scan } from '../application/guest/scan.ts'
 import { sendGuestOrder } from '../application/guest/send.ts'
 import { pauseShop, saveShop, shopInfo, shopStart, shopState, slowShop } from '../application/guest/shop.ts'
@@ -29,6 +30,7 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
   implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
   implement(api.rate, (ctx, { body }) => rateVisit(ctx, body))
+  implement.public(api.emailReceipt, (ctx, { params, body }) => emailReceiptByLink(ctx, params.token, body))
   implement.public(api.sendReceipt, (ctx, { params, body }) => sendReceiptByLink(ctx, params.token, body))
   implement(api.kioskStart, (ctx, _input, http) => kioskStart(ctx, http))
 

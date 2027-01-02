@@ -1,6 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
+import { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
@@ -36,6 +37,7 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export {
   listStations,
@@ -78,5 +80,7 @@ export const orderingModule: AppModule = {
     // Training shifts that ran out leave their orders behind.
     { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: endExpiredPractice },
     { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
+    // Only the server that holds the company's email account sends.
+    { name: 'ordering.email_receipts', every: { minutes: 1 }, each: 'company', run: sendQueuedReceipts },
   ],
 }

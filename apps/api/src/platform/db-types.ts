@@ -2898,6 +2898,23 @@ export interface OrderingReason {
   rowNode: string | null
 }
 
+export interface OrderingReceiptEmail {
+  id: string
+  companyId: string
+  branchId: string
+  invoiceId: string
+  addressSealed: string | null
+  linkSealed: string | null
+  language: 'en' | 'ar'
+  status: Generated<'queued' | 'sent' | 'failed'>
+  problem: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingReceiptSend {
   id: string
   companyId: string
@@ -5592,6 +5609,7 @@ export interface DB {
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.receiptEmail': OrderingReceiptEmail
   'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation

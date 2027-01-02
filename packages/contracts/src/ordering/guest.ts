@@ -389,6 +389,8 @@ export const GuestReceipt = ReceiptDocument.extend({
   brand: GuestBrand,
   /** Whether it can be sent to a phone: the venue has WhatsApp or text messages connected. */
   canSend: z.boolean(),
+  /** Whether the company can email it. */
+  canEmail: z.boolean(),
   canRate: z.boolean(),
 })
 export type GuestReceipt = z.infer<typeof GuestReceipt>
@@ -537,6 +539,17 @@ export const guestOrderingApi = {
     secret: true,
     params: z.object({ token: z.string().min(20).max(200) }),
     body: z.object({ phone: z.string().trim().min(6).max(30), language: Language }),
+    response: Ok,
+  }),
+  emailReceipt: endpoint({
+    method: 'POST',
+    path: '/guest/receipt/:token/email',
+    summary: 'Send a receipt by email',
+    access: 'public',
+    limit: { max: 30, minutes: 10 },
+    secret: true,
+    params: z.object({ token: z.string().min(20).max(200) }),
+    body: z.object({ email: z.email().max(200), language: Language }),
     response: Ok,
   }),
   rate: endpoint({
