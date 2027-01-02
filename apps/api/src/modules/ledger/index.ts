@@ -26,7 +26,7 @@ export {
   paymentsOnNoAccount,
 } from './application/house-accounts.ts'
 export { receiveFromCustomer } from './application/receipts.ts'
-export { profitNowFigures } from './application/reports.ts'
+export { dayTakings, profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',
   routes: ledgerRoutes,

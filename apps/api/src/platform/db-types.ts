@@ -3083,6 +3083,32 @@ export interface LedgerEntry {
   originalDate: string | null
 }
 
+export interface LedgerEntryAnswer {
+  id: string
+  companyId: string
+  questionId: string
+  answer: string
+  answeredBy: string | null
+  answeredAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerEntryQuestion {
+  id: string
+  companyId: string
+  entryId: string
+  question: string
+  askedBy: string | null
+  askedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerExpense {
   id: string
   companyId: string
@@ -7914,6 +7940,8 @@ export interface DB {
   'ledger.charge': LedgerCharge
   'ledger.cheque': LedgerCheque
   'ledger.entry': LedgerEntry
+  'ledger.entryAnswer': LedgerEntryAnswer
+  'ledger.entryQuestion': LedgerEntryQuestion
   'ledger.expense': LedgerExpense
   'ledger.houseAccount': LedgerHouseAccount
   'ledger.instalment': LedgerInstalment

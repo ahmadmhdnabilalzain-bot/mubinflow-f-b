@@ -768,5 +768,15 @@
   "month.accruals_amount": "المبلغ بدون ضريبة",
   "month.accruals_what": "لأي غرض؟",
   "month.accruals_row": "سطر آخر",
-  "month.accruals_save": "تسجيل المصروفات"
+  "month.accruals_save": "تسجيل المصروفات",
+  "books.questions": "الأسئلة",
+  "questions.ask": "اسأل عن هذا القيد",
+  "questions.send": "إرسال السؤال",
+  "questions.sent": "أُرسل السؤال",
+  "questions.answer": "إجابتك",
+  "questions.reply": "أجب",
+  "questions.empty": "لا توجد أسئلة بعد",
+  "questions.empty_body": "يسأل المحاسب هنا عن قيد. افتح قيداً في دفتر اليومية لطرح سؤال.",
+  "notice.question_asked": "لدى {name} سؤال عن الدفاتر",
+  "notice.question_answered": "أجاب {name} عن سؤال في الدفاتر"
 }

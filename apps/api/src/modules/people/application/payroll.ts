@@ -114,7 +114,7 @@ async function pooledBranches(ctx: Ctx, month: string, settings: PayrollSettings
 
 const lockPayroll = (ctx: Ctx) => ctx.lock('people.payroll')
 
-const rates = async (ctx: Ctx) =>
+export const rates = async (ctx: Ctx) =>
   ctx.tx
     .selectFrom('people.pay')
     .select(['staffId', 'fromDate', 'basicFils', 'housingFils', 'transportFils', 'otherFils'])

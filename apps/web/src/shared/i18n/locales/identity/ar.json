@@ -281,5 +281,6 @@
   "account.codes_left_few": "متبقٍّ {count} رموز",
   "account.codes_left_many": "متبقٍّ {count} رمزًا",
   "account.codes_left_other": "متبقٍّ {count} رمز",
-  "approvals.from_to": "من {from} إلى {to}"
+  "approvals.from_to": "من {from} إلى {to}",
+  "role.outside_accountant": "محاسب خارجي"
 }

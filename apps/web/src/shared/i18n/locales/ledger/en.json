@@ -749,5 +749,15 @@
   "month.accruals_amount": "Amount without VAT",
   "month.accruals_what": "What is it for?",
   "month.accruals_row": "Another line",
-  "month.accruals_save": "Book these costs"
+  "month.accruals_save": "Book these costs",
+  "books.questions": "Questions",
+  "questions.ask": "Ask about this entry",
+  "questions.send": "Send the question",
+  "questions.sent": "Question sent",
+  "questions.answer": "Your answer",
+  "questions.reply": "Answer",
+  "questions.empty": "No questions yet",
+  "questions.empty_body": "An accountant asks here about an entry. Open an entry in the journal to ask one.",
+  "notice.question_asked": "{name} has a question about the books",
+  "notice.question_answered": "{name} answered a question about the books"
 }

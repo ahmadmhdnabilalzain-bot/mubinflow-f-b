@@ -37,6 +37,7 @@ import {
 import { Accruals } from './accruals.tsx'
 import { todayDate, useMemoText } from './common.tsx'
 import { downloadText } from './download.ts'
+import { AskAboutEntry } from './questions.tsx'
 import { FinancialYears } from './year-end.tsx'
 
 export function Journal() {
@@ -153,6 +154,7 @@ export function Journal() {
               </li>
             ))}
           </ul>
+          {can('ledger.ask') && <AskAboutEntry entryId={open.id} />}
         </Dialog>
       )}
       {open && backOn !== null && (
