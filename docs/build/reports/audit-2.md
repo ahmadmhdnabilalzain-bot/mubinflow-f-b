@@ -129,6 +129,119 @@ The real clock was Sat 2 Jan 2027, about 08:35 to 08:55 Dubai. The branch closin
 
 ---
 
+## Day 3: full record
+## Audit 2, day 3: a café at rush hour (commit cfd884f)
+
+### URGENT (both known from the first audit, both still there)
+
+- **B2, money taken for nothing:** a prepaid pass can be sold but the till has no way to use it. Not fixed.
+- **B3, money and debt not in the books:** issuing a gift card or pass records no money in any drawer and nothing in the ledger. Not fixed.
+
+### Day 3: café "Cardamom Corner" (the company set up on day 5)
+
+#### What was played (screens unless marked "API")
+- Made "Cup size" and "Milk" groups, attached them to Flat white and Cappuccino. Imported opening stock from CSV. Set one stamp card (9 stamps, 10th coffee free), issued a gift card AED 100 and a pass "10 flat whites" AED 180.
+- API: recipes for Flat white, Large, Oat and Almond; one guest; reading reports, ledger and VAT return; a burst of 30 orders.
+- Four screens at once: two tills (Asha, Noura), a waiter's phone, a kitchen screen. Two shifts (float 200 and 100).
+- Counter sales with sizes and milk; name on cup and cup labels (Arabic name); split cash + gift card with a tip; double taps; two tills taking the last croissants; two tills paying one bill; stamps and a free coffee; table QR order from a guest's phone, added to by the waiter, paid half cash half card.
+- Refunds: one drink (gift card + cash), a whole card sale, a cash item. Grinder waste. Blind cash up of both drawers. Reports, VAT, profit, accounts, shifts; counter, loyalty and reports in Arabic.
+
+Worked well: double taps took one payment and one refund; the second till on one bill was told "already paid"; the countdown refused the till that asked for one croissant too many; 30 simultaneous orders got 30 different numbers in a row (8 to 37); both drawers matched to the fil; VAT return, sales report, home and accounts agree.
+
+#### Numbers
+Invoices: 36.00, 57.50, 28.00, 14.00, 98.00, 0.00 (free coffee), 45.50 = 279.00. Credit notes: 28.00, 28.00, 14.00 = 70.00.
+
+| Figure | Expected | Where read | Actual | Agrees? |
+|---|---|---|---|---|
+| Large Oat flat white | 22+4+3.50 = 29.50 | counter, receipt | 29.50 | yes |
+| VAT in 57.50 | 2.74 | receipt | 2.74, net 54.76 | yes |
+| Guest phone Large Oat cappuccino | 31.50, VAT 1.50 | phone | same | yes |
+| Refund of one 28.00 drink, paid 27.50 card-gift + 30 cash | 27.50 gift + 0.50 cash | refund screen | same | yes |
+| Gift card after refund | 100.00 | gift card list | 100.00 | yes |
+| Drawer Till 1 | 200+36+35+98+22.75 = 391.75 | close shift (blind) | 391.75 | yes |
+| Drawer Till 2 | 100+14-0.50-14 = 99.50 | X report, close | 99.50 | yes |
+| Sales incl. VAT | 279-70 = 209.00 | report "By day" | 209.00 | yes |
+| VAT | 13.29-3.33 = 9.96 | report, VAT return Jan (API), ledger 2200 | 9.96 | yes |
+| Net sales | 199.04 (food 13.33, drinks 185.71) | home, VAT box 1b, ledger | same | yes |
+| Card money on the way | 28+22.75-28 = 22.75 | ledger 1200 (API) | 22.75 | yes |
+| Tips owed | 5.00 | ledger 2400 (API) | 5.00 | yes |
+| Opening stock | 970.00 | ledger | 970.00 | yes |
+| Cost of sales, as the recipes are set | 14.81 (sale before the recipe existed has none) | profit, ledger | 14.81 | yes |
+| Waste, 18 g beans | 1.62 | accounts | 1.62 | yes |
+| Stock value | 970-14.81-1.62 = 953.57 | ledger 1400 | 953.57 | yes |
+| Profit | 199.04-16.43 = 182.61 | home, profit, accounts | 182.61 | yes |
+| Oat milk in a **Large** drink | 200 ml (150 scaled by 4/3) | stock movements (database) | **150 ml** | **no** |
+| Owed to guests: gift + pass | 280.00 in the books | ledger | **0.00** (no account entry at issue) | **no** |
+| Stamps after refunding a drink already counted toward a free one | 0 or more | loyalty page, API | **-1**, "Stamp cards AED -0.34" | **no** |
+
+#### Faults, ordered by harm (all reproduced)
+
+**1. Prepaid pass cannot be used (audit B2): not fixed.**
+Harm: the guest paid 180.00 and cannot redeem.
+Steps: Gift cards and passes, Issue, Prepaid pass; at the till open a bill: methods are Cash, Card, Gift card, Charge to room, House account, Staff meal, Bank transfer.
+Package: guest-money.
+
+**2. Gift card and pass sales are not money anywhere (audit B3): not fixed.**
+Harm: the cash the cashier takes for a card makes the drawer "over"; the debt of 280.00 is not in the accounts. The issue dialog says "Take the payment at the till" but the till has nothing to sell it with. When a card is spent, ledger 2310 is debited with no earlier credit.
+Steps: issue a card AED 100; look at accounts and the drawer.
+Package: guest-money.
+
+**3. A free coffee leaves the counter on a dead screen with a false message.**
+Harm: at rush hour the cashier cannot finish the sale; the order stays open on the tables screen at 0.00.
+Steps: guest with 9 stamps, one Flat white, Take payment, press "Free coffee". The page shows AED 0.00 and "The whole bill is being paid right now. Finish or close the payment beside this." There is no button. Only way found: Tables, order #, Bill, "Close, nothing to pay".
+Files: `apps/web/src/pages/pos/pay`, `apps/web/src/features/ordering/bill-dialog.tsx` (has "Close, nothing to pay"). Package: till (with guest-money).
+
+**4. The counter basket does not show size or milk.**
+Harm: the cashier cannot check the drink or explain the price; a wrong milk (which may be an allergy matter) is seen only by the barista. Lines read "Flat white 29.50", "Cappuccino 28.00"; the payment page lists no items at all.
+Steps: `/pos/counter`, add Flat white Large, Oat milk.
+Files: `apps/web/src/pages/pos/counter`. Package: till.
+
+**5. Bigger sizes do not use more of a swapped milk, and a swap is the same quantity for every dish.**
+Harm: stock of oat and almond milk drifts every day and drink cost is too low. "Large" scales only the dish's own recipe; the milk added by the "Oat milk" option is a fixed 150 ml, also in a flat white whose dairy recipe is 130 ml.
+Steps: recipes Large = 133.33%, Oat = leave out full fat milk, add 150 ml oat; sell Large Oat cappuccino: movements are 24 g beans, 150 ml oat.
+File: `apps/api/src/modules/stock/domain/recipes.ts` (`usableQuantities`). Package: supply-rest.
+
+**6. A refund can take a stamp card below zero.**
+Harm: the guest shows "-1 of 9", the loyalty page shows negative money owed (AED -0.34) and "Still owed to guests" 279.66.
+Steps: earn 9 stamps over two visits, use them, refund one drink from the first visit.
+Package: guest-money.
+
+**7. Modifier names print in English only on the Arabic line of the invoice (audit D3): not fixed.**
+Receipt B1-000002: "+ Large", "+ Oat milk" under the Arabic name.
+File: `apps/web/src/features/tax/receipt.tsx`. Package: accounts-rest.
+
+**8. Running low is not shown, and the refusal names nothing.**
+Harm: two cashiers promise croissants that are gone. The tile shows no "3 left"; when one is left and two are asked for, the message is "This has run out." with no dish and no number, and it covers the "Take payment" button.
+Steps: Sold out, croissant, count 3; two tills each add 2 and press Take payment together. (The server does send the name and the number left.)
+Package: till / ordering-faults.
+
+**9. A practice order that was "paid" stays on the kitchen screen after practice has ended.**
+Harm: on the first real morning the kitchen still has a ticket "PRACTICE: do not make", turning Late, with the same order number "#1" as the first real sale.
+Steps: practise, send a counter order, take the pretend payment, End practising, open the kitchen screen (still there 16 minutes later).
+Why: the practice order is "closed", and only "open" ones are cleared: `apps/api/src/modules/ordering/application/practice.ts` (`clearPracticeOrders`, `discardPractice`). Package: setup.
+
+#### Unclear or missing (seen, smaller)
+- No way to give the cup name at the counter or on the payment page; it is typed afterwards on the Cups screen.
+- Kitchen staff and waiters land on an empty "Hello ..." page after PIN sign-in (see day 5, fault 5). On the waiter's phone it is blank but for a menu button.
+- Safe account shows -300.00 after two opening floats, since no opening safe balance is ever asked for.
+
+#### Re-checked from the first audit
+| Fault | On this commit |
+|---|---|
+| B2 pass cannot be redeemed | not fixed |
+| B3 gift cards not booked | not fixed |
+| D1 guest phone "5% VAT is added" | **fixed** ("Prices include 5% VAT") |
+| D3 modifiers English only on receipt | not fixed |
+
+#### Not played, and why
+- Real card terminal, printers and drawer: none. Card answers were pressed by hand.
+- Venue server and offline selling, online payment, e-invoicing: out of the time for this day.
+- Loyalty points (only the stamp card), tip sharing, pay in / pay out, deposits.
+- Double send without an answer (audit E1): not re-run.
+
+
+---
+
 ## Day 4: full record
 ## URGENT (money wrong or lost)
 1. A back-office credit note or "Correct buyer details" on a catering invoice makes the event ask for the money again; the client is invoiced and charged twice and VAT is declared twice.
@@ -234,3 +347,99 @@ Files: segments/application/catering.ts (`covers: quote.guests` on every part), 
 - Catering stock: events take no stock (known, segments note), so event food cost is zero in profit.
 - Catering drawer close: not done; ledger cash in tills 3,248.50 = 1,148.50 + 2,100.00.
 - Guest phone, kitchen screens: not part of this day.
+
+
+---
+
+## Day 5: full record
+## Audit 2, day 5: a new owner from sign-up to first sale (commit cfd884f)
+
+**Nothing URGENT.** A new owner can sign up, set up, practise, go live and sell using only the screens, in English and in Arabic. The faults below are dead ends and traps on the way.
+
+### Day 5: new café "Cardamom Corner" (English), second café "ركن الهيل" (Arabic)
+
+#### What was played (screens unless marked)
+- Sign-up, including empty and short-password errors. Setup guide: business, VAT and charges, 8 tables (10 in Arabic), one kitchen screen (two stations in Arabic), sample menu of 12 dishes, publish.
+- Dish library: searched with a spelling mistake, added Cappuccino and Baked cheesecake with starter recipes.
+- Menu import from CSV: into the live menu and into a new draft, then undo. Undo archived all 4 imported dishes.
+- Floor plan and table QR card sheet (8 cards, both languages on each). Team: 5 people with PINs.
+- Paired a till with the code, signed in by PIN, practise mode (manager PIN, counter order, cash; screen says no money and no invoice), go live refused while practising, then go live.
+- First sale at the till: open shift AED 200, Flat white + Butter croissant, cash AED 50, change AED 14, receipt B1-000001.
+- Arabic: whole guide, go live, counter sale, card payment "approved", receipt. Arabic layout and wording on these pages looked right.
+- Wrong password 7 times, then the right one (let in).
+- Seller console: `operator-owner` made with the CLI (no screen for the first seller account, as documented), two-step sign-in, customer list and customer page.
+- API used only to read menus and items after imports.
+
+#### Numbers
+| Figure | Expected | Where read | Actual | Agrees? |
+|---|---|---|---|---|
+| Change on AED 50 for 36.00 | 14.00 | till | 14.00 | yes |
+| VAT in 36.00 (inclusive) | 1.71 (36*5/105) | receipt | 1.71, net 34.29 | yes |
+| VAT in 22.00 | 1.05, net 20.95 | Arabic receipt | 1.05, 20.95 | yes |
+| Sales today without VAT | 34.29 | owner home | 34.29 | yes |
+| Cash in drawer | 200 + 36 = 236.00 | owner home | 236.00 | yes |
+| Best seller croissant | 14/1.05 = 13.33 | owner home | 13.33 | yes |
+| Practice order in sales/drawer | nothing | owner home | nothing | yes |
+| Imported price cell `1,5` | refused, or 1.50 | draft menu | **15.00** | **no** |
+
+#### Faults, ordered by harm (all reproduced)
+
+**1. No way back from a forgotten password (audit E6): not fixed.**
+Harm: an owner who forgets it is locked out of the business; the seller console has no reset either.
+Steps: open `/login`; there is no "forgot password". Open the customer in `/operator`; no reset action.
+Package: guest-money (per HANDOVER).
+
+**2. "Print receipt" with no printer is a dead end: "Close" does nothing.**
+Harm: every new café without a receipt printer. The till screen is replaced by the receipt; on an installed or kiosk screen with no Back button the cashier is stuck.
+Steps: take a payment, press "Print receipt", press "Close". Expected: back to the till. Happened: stays on `/print/receipt/...`.
+Files: `apps/web/src/features/tax/receipt.tsx:86` (`window.close()`), `apps/web/src/features/payments/printing.ts` (navigates in the same tab). Package: till.
+
+**3. Menu import reads a comma as nothing: `1,5` becomes AED 15.00, and the check table shows no prices.**
+Harm: dishes sold at 10 or 100 times the price (`12,50` would become 1,250.00, by the same code), unseen until on the menu.
+Steps: `/setup/imports`, Menu, CSV with price `"1,5"`, "A new draft menu", Check, Import. Cinnamon Roll is 15.00. The result table has Row, Name, What happens, Problem only.
+Files: `apps/api/src/modules/catalog/domain/import.ts` (`replace(/aed|درهم|,|\s/gi, '')`), `apps/web/src/pages/console/setup-imports/page.tsx`. Package: setup.
+
+**4. New dishes cannot be imported into a live menu, and the message does not say what to do.**
+Harm: dead end. The owner who picks their own published menu gets every row "Left out: Check allergens, pork and alcohol" (or "Add the Arabic name" first). There is no column or tick on the screen that can satisfy it, even with an Allergens column filled.
+Steps: publish the sample menu, import a CSV with "Add new dishes to: Sample menu". Only "A new draft menu" works, then each dish is opened one by one to confirm.
+Files: `apps/api/src/modules/catalog/application/import.ts`, setup-imports page. Package: setup.
+
+**5. A cashier who signs in on the paired till lands on an empty back-office page.**
+Harm: "Hello Asha" and a side menu with Settings, Team, Money. No button to the till; a new cashier has to find Sell, then Till.
+Steps: pair a screen as "Till", pick a cashier, enter the PIN. Expected: the till.
+Seen the same for the kitchen and waiter sign-ins on day 3. Package: till (or setup).
+
+**6. The tax invoice prints the emirate as a code: "..., Dubai, DXB" / "شارع الوصل، دبي, DXB".**
+Harm: every invoice of every customer shows an internal code, in both languages.
+File: `apps/web/src/features/tax/receipt.tsx:109` (`{seller.emirate}`). Package: accounts-rest.
+
+**7. Two people can be given the same PIN, and the same name, without a word.**
+Harm: the sign-in list shows "Ravi" twice; nobody can tell them apart. A shared PIN blurs who did or approved something.
+Steps: guide, "Your team": add two people with one PIN; add the same name twice. Package: people-rest / setup.
+
+**8. "Your business" saves but stays "To do", and nothing says what is missing.**
+Steps: enter only the TRN, Save. It stays "To do" until licence number and address are also filled; no field is marked as needed. Package: setup.
+
+**9. A "paid" practice order stays on the kitchen screen** after practice ended. Details in day3.md, fault 9. Package: setup.
+
+#### Unclear steps (seen on screen, smaller)
+- Guide, "VAT and charges" says "What is added to your prices: VAT 5%". The default is prices **include** VAT and nothing is added. An owner may raise or lower prices for nothing. The full charges page says it correctly.
+- "Tills and printers" offers only "Connect a screen"; printers are not mentioned.
+- The published menu still shows the heading "Ready to publish. Worth a look".
+- "Somebody is still practising" does not say who or on which screen.
+- Dish library shows shisha items to a café with no shisha permit (adding one was not tried).
+- Import has no column for sizes or milk; a "Variant" column is silently ignored.
+- The sample menu has no sizes or milk choices, which a café needs on day one.
+- "Stock and suppliers" shows "Done" only because library recipes made 9 ingredients with no stock or price.
+- Sign-up asks for no phone number, so the seller console has only an email for a new customer.
+
+#### Seller console
+Both new companies appear: the one made before the seller account as "Not charged", the later one as "Trial" until 31/01/2027 (the owner sees the same date under Subscription). Customer page shows branch and last sale. The owner's Subscription page says no support contact is set (true on a fresh install).
+
+#### Re-checked from the first audit
+- E6 (password reset): **not fixed**.
+
+#### Not played, and why
+- Real printer, card machine, SMS or e-mail: none available.
+- Pairing a screen and practise mode in Arabic (done in English only).
+- Import of suppliers, stock, recipes, guests, staff; old-till comparison; licence questions: time went to the first-sale path.
