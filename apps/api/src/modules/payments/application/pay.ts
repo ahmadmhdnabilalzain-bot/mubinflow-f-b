@@ -1,0 +1,204 @@
+import type { Attempt, PaymentMethod, PayResult, PayView, TakePayment } from '@mubinflow/contracts'
+import { roundToCoin } from '@mubinflow/core'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
+import { type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
+import { depositView, lockDeposit, openDeposits } from './deposits.ts'
+import { attemptViews } from './doubts.ts'
+import { findPayment, lockCheckMoney, payCheck, reservedFils } from './money.ts'
+import { appliedReward } from './rewards.ts'
+import { tillSettings } from './settings.ts'
+import { myShift, requireShift } from './shift.ts'
+
+async function foundCheck(ctx: Ctx, checkId: string): Promise<CheckForPayment> {
+  const check = await checkForPayment(ctx, checkId)
+  if (!check) throw notFound('Check')
+  return check
+}
+
+/** The check, when this much of it can be taken now. Call with the check's money locked. */
+export async function takable(ctx: Ctx, checkId: string, amountFils: number): Promise<CheckForPayment> {
+  if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
+  const check = await foundCheck(ctx, checkId)
+  if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
+  const free = check.openFils - (await reservedFils(ctx, checkId))
+  // Cash rounded up to the coin may be a few fils more than is open.
+  const { coinFils } = await tillSettings(ctx)
+  const most = Math.max(free, free === check.openFils ? roundToCoin(free, coinFils).payable : free)
+  if (amountFils > most) {
+    if (amountFils <= check.openFils) {
+      throw conflict('payment_in_progress', 'Somebody else is paying this bill right now', {
+        openFils: free,
+      })
+    }
+    throw conflict('overpayment', `Only ${check.openFils} fils are open on this check`, {
+      openFils: check.openFils,
+    })
+  }
+  return check
+}
+
+export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
+  const check = await foundCheck(ctx, checkId)
+  const reservedNow = check.status === 'paid' ? 0 : await reservedFils(ctx, checkId)
+  const freeFils = Math.max(0, check.openFils - reservedNow)
+  const { coinFils } = await tillSettings(ctx)
+  const payments = await ctx.tx
+    .selectFrom('payments.payment')
+    .select(['id', 'method', 'amountFils', 'tipFils', 'takenAt', 'takenByName', 'detail'])
+    .where('checkId', '=', checkId)
+    .orderBy('takenAt')
+    .execute()
+  const deposits = (await openDeposits(ctx))
+    .map((d) => depositView(d, check))
+    .filter((d) => d.matches || d.detail !== null)
+    .sort((a, b) => Number(b.matches) - Number(a.matches))
+    .slice(0, 20)
+  const credit = check.guestId
+    ? (await listValue(ctx, check.guestId))
+        .filter((a) => a.kind === 'store_credit' && a.balance > 0)
+        .map((a) => ({ accountId: a.id, balanceFils: a.balance, label: a.label }))
+    : []
+  const loyalty = check.guestId ? await loyaltyFor(ctx, check.guestId) : null
+  const pending: Attempt[] = await attemptViews(ctx, { checkId })
+  return {
+    checkId,
+    orderId: check.orderId,
+    orderNumber: check.orderNumber,
+    checkNumber: check.checkNumber,
+    tableNames: check.tableNames,
+    status: check.status,
+    totalFils: check.totalFils,
+    openFils: check.openFils,
+    reservedFils: reservedNow,
+    freeFils,
+    cashDueFils: freeFils === check.openFils ? roundToCoin(freeFils, coinFils).payable : freeFils,
+    waiterId: check.waiterId,
+    payments: payments.map((p) => ({
+      id: p.id,
+      method: p.method as PaymentMethod,
+      amountFils: p.amountFils,
+      tipFils: p.tipFils,
+      takenAt: p.takenAt,
+      by: p.takenByName,
+      detail: p.detail,
+    })),
+    pending,
+    deposits,
+    credit,
+    loyalty: loyalty && {
+      points: loyalty.points,
+      rewards: loyalty.rewards
+        .filter((r) => r.available)
+        .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
+      applied: await appliedReward(ctx, checkId),
+    },
+    invoiceId: check.invoiceId,
+    invoiceNumber: check.invoiceNumber,
+  }
+}
+
+type Input = TakePayment & { tipFils: number }
+
+/** Where the money of a gift card, store credit or deposit comes from, taking it there. */
+async function takeFromValue(ctx: Ctx, input: Input): Promise<string | null> {
+  const whole = input.amountFils + input.tipFils
+  if (input.method === 'deposit') {
+    if (!input.depositId) throw invalid('deposit_required', 'Choose the deposit')
+    if (input.tipFils) throw invalid('no_tip_from_deposit', 'A deposit cannot pay a tip')
+    await lockDeposit(ctx, input.depositId)
+    const [deposit] = await openDeposits(ctx, input.depositId)
+    if (!deposit || deposit.leftFils < whole) {
+      throw invalid('deposit_too_small', 'There is not enough left of this deposit')
+    }
+    return deposit.id
+  }
+  if (input.method !== 'gift_card' && input.method !== 'store_credit') return null
+  const by = input.accountId ? { accountId: input.accountId } : input.code ? { code: input.code } : null
+  if (!by) throw invalid('code_required', 'Enter the code')
+  const account = await balance(ctx, by)
+  if (account.kind !== input.method) throw invalid('wrong_kind', 'This code is for something else')
+  await spend(ctx, { accountId: account.accountId, amount: whole, sourceId: input.paymentId })
+  return account.accountId
+}
+
+/** Takes money for a bill. Sent again with the same payment id, it answers the same and takes nothing. */
+export async function takePayment(ctx: Ctx, checkId: string, input: Input): Promise<PayResult> {
+  await lockCheckMoney(ctx, checkId)
+  const before = await findPayment(ctx, input.paymentId)
+  if (before) {
+    if (before.checkId !== checkId || before.method !== input.method) {
+      throw conflict('payment_reused', 'This payment number was used for something else')
+    }
+    const check = await foundCheck(ctx, checkId)
+    return {
+      changeFils: Math.max(0, (before.tenderedFils ?? 0) - before.amountFils - before.tipFils),
+      openFils: check.openFils,
+      invoiceId: check.invoiceId,
+    }
+  }
+  const check = await takable(ctx, checkId, input.amountFils)
+  const cash = input.method === 'cash'
+  const shift = cash ? await requireShift(ctx) : await myShift(ctx)
+
+  let amountFils = input.amountFils
+  let roundingFils = 0
+  if (cash) {
+    const { coinFils } = await tillSettings(ctx)
+    const { payable, rounding } = roundToCoin(check.openFils, coinFils)
+    // Paying all that is left in cash: to the nearest coin, and the difference is on the invoice.
+    if (payable > 0 && (amountFils === check.openFils || amountFils === payable)) {
+      const free = check.openFils - (await reservedFils(ctx, checkId))
+      if (free === check.openFils) {
+        amountFils = payable
+        roundingFils = rounding
+      }
+    }
+  }
+  const due = amountFils + input.tipFils
+  const tenderedFils = cash ? (input.tenderedFils ?? due) : null
+  if (tenderedFils !== null && tenderedFils < due) {
+    throw invalid('not_enough_cash', 'The cash handed over is less than the amount')
+  }
+  // Money the till never sees needs somebody who may give credit.
+  if (['room_charge', 'house_account', 'staff_meal', 'bank_transfer'].includes(input.method)) {
+    await ctx.allow('payments.on_account')
+    if (!input.detail) throw invalid('detail_required', 'Say whose it is')
+  }
+  const valueAccountId = await takeFromValue(ctx, input)
+  await payCheck(
+    ctx,
+    {
+      paymentId: input.paymentId,
+      purpose: 'check',
+      method: input.method,
+      amountFils,
+      tipFils: input.tipFils,
+      tenderedFils,
+      checkId,
+      guestId: check.guestId,
+      staffId: input.tipFor ?? check.waiterId ?? ctx.actor.id,
+      shiftId: shift?.id ?? null,
+      detail: input.detail ?? null,
+      valueAccountId,
+    },
+    { roundingFils },
+  )
+  await ctx.audit('payments.taken', {
+    entity: 'payment',
+    entityId: input.paymentId,
+    details: {
+      method: input.method,
+      amountFils,
+      tipFils: input.tipFils,
+      number: check.orderNumber,
+    },
+  })
+  const after = await foundCheck(ctx, checkId)
+  return {
+    changeFils: tenderedFils === null ? 0 : tenderedFils - due,
+    openFils: after.openFils,
+    invoiceId: after.invoiceId,
+  }
+}
