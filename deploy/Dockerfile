@@ -33,8 +33,10 @@ COPY apps/api ./apps/api
 COPY apps/web/src/shared/i18n/locales ./apps/web/src/shared/i18n/locales
 # The front door for https in a venue (compose service "https-venue").
 COPY deploy/box ./deploy/box
+# The bridge to the venue's network printers (compose service "bridge").
+COPY apps/bridge ./apps/bridge
 COPY --from=screens /app/apps/web/dist ./apps/web/dist
-RUN install -d -o node -g node /data /certificates
+RUN install -d -o node -g node /data /certificates /bridge
 USER node
 VOLUME /data
 EXPOSE 4000

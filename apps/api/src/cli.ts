@@ -57,6 +57,11 @@ const commands: Record<string, () => Promise<void>> = {
     const { howBusy } = await import('./busy.ts')
     say(JSON.stringify(await howBusy(config)))
   },
+  // The server of a venue is also its printing computer. Asked by the tools in deploy/box.
+  'own-bridge': async () => {
+    const { ownBridgeCode } = await import('./own-bridge.ts')
+    say(JSON.stringify(await ownBridgeCode(config)))
+  },
   'operator-owner': async () => {
     const [email, ...name] = process.argv.slice(3)
     if (!email?.includes('@') || name.length === 0)

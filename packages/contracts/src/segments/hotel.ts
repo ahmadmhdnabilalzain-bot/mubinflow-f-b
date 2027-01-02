@@ -77,7 +77,7 @@ export const RoomPosting = z.object({
   guestName: z.string(),
   amountFils: z.int(),
   at: IsoDateTime,
-  state: z.enum(['waiting', 'sent', 'failed', 'by_hand']),
+  state: z.enum(['waiting', 'sent', 'failed', 'by_hand', 'dropped']),
   reference: z.string().nullable(),
   problem: z.string().nullable(),
   /** Of a package the hotel sold: billed to the hotel, never to the room. Also what is given back of it. */

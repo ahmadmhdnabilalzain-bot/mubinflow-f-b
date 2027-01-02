@@ -27,7 +27,12 @@ export * from './web-address.ts'
 export const Course = z.int().min(0).max(3)
 export const Seat = z.int().min(1).max(99).nullable()
 
-export const ChosenOptionInput = z.object({ optionId: Id, qty: z.int().min(1).max(50).default(1) })
+export const ChosenOptionInput = z.object({
+  optionId: Id,
+  qty: z.int().min(1).max(50).default(1),
+  /** Brought beside the dish, not on it. It is still at the table, so its allergens still count. */
+  onSide: z.boolean().optional(),
+})
 
 /** What a screen or phone may ask for. Prices are never accepted, except for open-price items. */
 export const OrderLineInput = z.object({
@@ -74,6 +79,10 @@ export const SendInput = SendOptions.extend({
   confirmAllergy: z.boolean().default(false),
 })
 
+/** Handed to a car: at the kerb, or through the window of a lane. */
+export const Handover = z.enum(['curbside', 'drive_thru'])
+export type Handover = z.infer<typeof Handover>
+
 export const OpenOrderInput = z.object({
   channel: Channel,
   tableIds: z.array(Id).max(20).default([]),
@@ -84,6 +93,9 @@ export const OpenOrderInput = z.object({
   /** When a pre-order is wanted. The kitchen gets it in time for this. */
   dueAt: IsoDateTime.nullish(),
   note: OptionalText,
+  handover: Handover.optional(),
+  /** What to look for: plate, colour, make. */
+  car: OptionalText,
 })
 
 export const OrderChanges = z.object({
@@ -102,6 +114,9 @@ export const OrderChanges = z.object({
   phone: OptionalText,
   address: OptionalText,
   dueAt: IsoDateTime.nullable().optional(),
+  car: OptionalText,
+  /** The car has arrived. */
+  carHere: z.boolean().optional(),
 })
 
 export const LineState = z.enum(['draft', 'pending', 'sent', 'removed', 'cancelled'])
@@ -127,6 +142,7 @@ export const LineOption = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   priceFils: z.int(),
+  onSide: z.boolean().optional(),
 })
 
 export const OrderLine = z.object({
@@ -224,6 +240,9 @@ export const Order = z.object({
   tableIds: z.array(Id),
   tableNames: z.array(z.string()),
   covers: z.int().nullable(),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
+  carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   phone: z.string().nullable(),
   address: z.string().nullable(),
@@ -262,11 +281,16 @@ export const OrderSummary = z.object({
   practice: z.boolean(),
   tableIds: z.array(Id),
   covers: z.int().nullable(),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
+  carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   waiterName: z.string().nullable(),
   state: TableState,
   /** Guest orders that wait for staff to accept them. */
   pending: z.int(),
+  /** What the table has waited too long for. */
+  waiting: z.enum(['food', 'bill']).nullable(),
   /** Food is waiting longer than it should. */
   late: z.boolean(),
   overTime: z.boolean(),
@@ -365,6 +389,13 @@ export const OrderingSettings = z.object({
   acceptGuestOrders: z.boolean(),
   /** How long before it is due the kitchen gets a pre-order. */
   releaseLeadMinutes: z.int().min(0).max(1_440),
+  /** Alert when a table's food has not reached it this long after sending. 0 switches it off. */
+  serveWaitMinutes: z.int().min(0).max(240).default(30),
+  /** Offer takeaway handed to a car at the kerb, or through a drive-thru window. */
+  curbside: z.boolean().default(false),
+  driveThru: z.boolean().default(false),
+  /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
+  billWaitMinutes: z.int().min(0).max(240).default(10),
   /** The kitchen screen opens a recipe card for each dish. */
   recipeCards: z.boolean().default(false),
   /** The kitchen screen says when to start each dish of a ticket, so that they are ready together. */
@@ -389,7 +420,14 @@ export const TicketLine = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   soldBy: z.enum(['portion', 'weight', 'open']),
-  options: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  options: z.array(
+    z.object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      onSide: z.boolean().optional(),
+    }),
+  ),
   /** The set menu this dish belongs to. */
   setName: z.string().nullable(),
   seat: Seat,
@@ -411,6 +449,8 @@ export const Ticket = z.object({
   channel: Channel,
   practice: z.boolean(),
   tableNames: z.array(z.string()),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
   customerName: z.string().nullable(),
   covers: z.int().nullable(),
   waiterName: z.string().nullable(),

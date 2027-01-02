@@ -1,15 +1,20 @@
 import type { Allergen, OrderLineRequest, SellableItem } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { activeGroups, allGroups, newId, settleChoices } from '@mubinflow/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { allergensOf } from '@/entities/order'
+
+export type ChosenOption = { optionId: string; qty: number; onSide?: boolean | undefined }
+
+/** The usual choice, made already, so most dishes are one tap. */
+export const defaultOptions = (item: SellableItem): ChosenOption[] => settleChoices(item.groups, null, [])
 
 /** What has been tapped but not sent. It stays on this device, so adding is instant and mistakes vanish. */
 export interface BasketLine {
   key: string
   menuItemId: string
   qty: number
-  options: { optionId: string; qty: number }[]
-  choices?: { stepId: string; menuItemId: string; options: { optionId: string; qty: number }[] }[] | undefined
+  options: ChosenOption[]
+  choices?: { stepId: string; menuItemId: string; options: ChosenOption[] }[] | undefined
   openPriceFils?: number | undefined
   seat: number | null
   course: number
@@ -51,7 +56,7 @@ const samePlain = (a: BasketLine, b: BasketLine) =>
 
 const optionKey = (line: BasketLine) =>
   line.options
-    .map((o) => `${o.optionId}:${o.qty}`)
+    .map((o) => `${o.optionId}:${o.qty}:${o.onSide ? 1 : 0}`)
     .sort()
     .join()
 
@@ -128,7 +133,7 @@ export function useBasket(orderId: string) {
 /** An estimate for the screen. The server prices the lines when they are sent. */
 export function estimate(line: BasketLine, items: ReadonlyMap<string, SellableItem>): number {
   const priceOf = (menuItemId: string, chosen: readonly { optionId: string; qty: number }[]) => {
-    const options = items.get(menuItemId)?.groups.flatMap((g) => g.options) ?? []
+    const options = allGroups(items.get(menuItemId)?.groups ?? []).flatMap((g) => g.options)
     return chosen.reduce((s, c) => s + (options.find((o) => o.id === c.optionId)?.priceFils ?? 0) * c.qty, 0)
   }
   const item = items.get(line.menuItemId)
@@ -162,7 +167,10 @@ export function conflictsOf(
 }
 
 /** Whether a tap can add the item straight away, or something has to be chosen first. */
-export const needsChoice = (item: SellableItem) =>
-  item.soldBy !== 'portion' ||
-  item.comboSteps.length > 0 ||
-  item.groups.some((g) => g.min > g.options.filter((o) => o.isDefault && !o.soldOut).length)
+export function needsChoice(item: SellableItem): boolean {
+  if (item.soldBy !== 'portion' || item.comboSteps.length > 0) return true
+  const chosen = new Set(defaultOptions(item).map((c) => c.optionId))
+  return activeGroups(item.groups, chosen).some(
+    (g) => g.min > g.options.filter((o) => chosen.has(o.id)).length,
+  )
+}

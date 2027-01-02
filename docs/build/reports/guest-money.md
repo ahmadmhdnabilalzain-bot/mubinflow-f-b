@@ -61,3 +61,15 @@ Screens looked at with demo data, English and Arabic: gift cards, till, gift car
 2. Choose an email provider.
 3. Ask the tax agent about VAT on deposits, on kept fees (on by default, can be switched off) and on expired cards.
 4. Merging with `claude/accounts-rest`: `payments/application/pay.ts` and the ledger chart and index changed on both.
+
+## 7. Joined with stage 4
+
+Merged `claude/stage-4` up to 6e30087f. Run on the merged code: lint and typecheck clean, `db:types` without a diff, `npx vitest run` 205 files and 2001 tests passed, `pnpm build`, `pnpm e2e --trace off` 163 passed. The install script (`deploy/test.sh`) and CI were not run again on it.
+
+- Recovery counts tries with `attempt`/`forgive` on the side connections, as sign-in does. Recovery codes need a password session, not a PIN one.
+- A manager can turn the second step off only for somebody with no more rights than their own.
+- Support sessions are read-only, so they can reset nothing. The list of addresses closed to support was matched against the address with its id in it, so it could not close one with an id; it now uses the route. A guest's booking link is on it.
+- Setup's imported gift cards keep their opening-balance booking; account 2310 keeps its old name.
+- Card sales open the drawer on the server. A practice bill cannot use a pass. `node deploy\box\cli.ts unlock` is the Windows way for a locked-out owner.
+- One fix outside my modules: guest pages of plan features crashed (`app/routes.tsx` asked a signed-in session for them).
+- `e2e/ordering.spec.ts` "stations and reasons ... pickup screen" failed in some runs, also on plain stage 4, and passed in the last.

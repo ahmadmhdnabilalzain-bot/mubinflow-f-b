@@ -1,5 +1,28 @@
 # Ordering faults: report
 
+## Second package, on `claude/stage-4`: points 1 and 2
+
+- **Audit 2, day 2:** the ID question shows when a waiter accepts a guest's phone order (browser journey); a write-off
+  announces `ordering.discount_given` with who and why; the pay screen of a bill of 0 offers "Close, nothing to pay".
+- **Kitchen paper:** a pre-order's ticket says when it is wanted. An allergy told after printing gets an "ALLERGY TOLD"
+  page (new event `ordering.allergy_told`), and "print again" writes the ticket with what is known now.
+- Practice orders stay out: no paper, no ID in the compliance log, no table to clear, not a guest's last visit.
+
+**`claude/stage-4` is not green by itself.** It did not start at all (the practise-mode wrapper dropped the public routes of
+segments; fixed here in `practice-guard.ts`). These fail the same way on a clean copy of it and are left to their owners:
+
+- vitest: `every-endpoint.test.ts` (`segments.quote_send.link_key` not listed), both `operator/plan-lists.test.ts` (new
+  segments and notices endpoints and pages are in no plan), `demo.test.ts` "leaves no job or event undone"
+  (`notices.plan` deliveries still pending).
+- browser (8): channels driver journey; guests sign-up and both accessibility checks; purchasing send by email;
+  reservations guest booking and both accessibility checks.
+
+`sync/recovery.test.ts` ("loses nothing the venue has") is unreliable: it failed one run in three on a clean stage-4, and
+two in three here. Somebody should find out why.
+
+Here, on the final code: lint, types and build clean, `pnpm db:types` no diff; `npx vitest run` 1956 passed, 5 failed;
+`pnpm e2e` 150 passed, 8 failed. Every failure is one listed above.
+
 ## After the first report: merged with `claude/stage-3`
 
 **One more fault, reported by the lead, fixed:** cancelling part of a sent line gave nothing back to stock or cost of sales,

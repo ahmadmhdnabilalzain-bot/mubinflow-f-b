@@ -1,4 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { addHealthCheck } from '../upkeep/index.ts'
+import { hardwareHealth } from './application/health.ts'
 import {
   printAllergyWarning,
   printBagLabels,
@@ -21,6 +23,8 @@ export {
   type TerminalPayment,
   terminalPayment,
 } from './application/terminal.ts'
+
+addHealthCheck(hardwareHealth)
 
 export const devicesModule: AppModule = {
   name: 'devices',
