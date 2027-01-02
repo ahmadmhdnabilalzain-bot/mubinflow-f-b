@@ -2,7 +2,7 @@
 import { reservationsApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { describeApproval } from '../../identity/index.ts'
-import { orderStake } from '../../ordering/index.ts'
+import { orderStake, orderView } from '../../ordering/index.ts'
 
 const booking = (ctx: Ctx, id: string) =>
   ctx.tx
@@ -32,5 +32,17 @@ export function describeReservationsApprovals(): void {
     const stake = await orderStake(ctx, params.id)
     if (!row || !stake) return null
     return { name: row.name, amountFils: Math.max(0, (row.minSpendFils ?? 0) - stake.totalFils) }
+  })
+  describeApproval(reservationsApi.aheadCannotServe, async (ctx, { params, body }) => {
+    const row = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['name', 'aheadOrderId'])
+      .where('id', '=', params.id)
+      .executeTakeFirst()
+    if (!row?.aheadOrderId) return null
+    const order = await orderView(ctx, row.aheadOrderId)
+    // The money that goes back: what the chosen dishes were paid at.
+    const gone = order.lines.filter((l) => body.lineIds.includes(l.id))
+    return { name: row.name, amountFils: gone.reduce((sum, l) => sum + l.grossFils, 0) }
   })
 }
