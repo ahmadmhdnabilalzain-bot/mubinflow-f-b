@@ -7133,6 +7133,26 @@ export interface UpkeepBeat {
   minute: string
 }
 
+export interface UpkeepHelpRequest {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'restart_screen' | 'test_print'
+  targetId: string
+  targetName: string
+  staffId: string
+  askedBy: string
+  askedAt: string
+  expiresAt: string
+  allowed: boolean | null
+  answeredBy: string | null
+  answeredAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface UpkeepRun {
   id: string
   companyId: string
@@ -7569,5 +7589,6 @@ export interface DB {
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
   'upkeep.beat': UpkeepBeat
+  'upkeep.helpRequest': UpkeepHelpRequest
   'upkeep.run': UpkeepRun
 }

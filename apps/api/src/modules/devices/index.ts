@@ -1,8 +1,10 @@
 import { addBundleSection, addHealthCheck } from '../../platform/health-checks.ts'
+import { addHelpAction } from '../../platform/help-actions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import { hardwareSection } from './application/bundle.ts'
 import { ringForReady } from './application/buzzers.ts'
 import { hardwareHealth } from './application/health.ts'
+import { restartHelp, testPrintHelp } from './application/help.ts'
 import {
   printAllergyWarning,
   printBagLabels,
@@ -36,6 +38,8 @@ export {
 
 addHealthCheck(hardwareHealth)
 addBundleSection('hardware', hardwareSection)
+addHelpAction('restart_screen', restartHelp)
+addHelpAction('test_print', testPrintHelp)
 
 export const devicesModule: AppModule = {
   name: 'devices',
