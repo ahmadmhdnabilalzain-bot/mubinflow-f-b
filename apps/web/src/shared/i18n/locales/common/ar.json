@@ -185,5 +185,6 @@
   "saved_lately": "حُفظ هذا في {time} بواسطة {by}. هل هذا إدخال آخر؟",
   "saved_lately_another": "نعم، احفظ واحداً آخر",
   "saved_lately_same": "لا، هو نفسه",
-  "saved_before": "سبق حفظه في {time}. لم يُحفظ مرتين."
+  "saved_before": "سبق حفظه في {time}. لم يُحفظ مرتين.",
+  "take_picture": "التقاط صورة"
 }

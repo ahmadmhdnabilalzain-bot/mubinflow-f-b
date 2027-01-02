@@ -167,5 +167,6 @@
   "saved_lately": "This was saved at {time} by {by}: is this another one?",
   "saved_lately_another": "Yes, save another one",
   "saved_lately_same": "No, it is the same one",
-  "saved_before": "Already saved at {time}. Nothing was saved twice."
+  "saved_before": "Already saved at {time}. Nothing was saved twice.",
+  "take_picture": "Take a picture"
 }

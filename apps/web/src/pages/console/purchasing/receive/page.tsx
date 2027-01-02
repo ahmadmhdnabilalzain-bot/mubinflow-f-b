@@ -26,6 +26,7 @@ import {
   IconButton,
   MoneyField,
   PageHeader,
+  PhotoPick,
   QueryView,
   SavedLately,
   SelectField,
@@ -97,7 +98,6 @@ const inDays = (days: number) => localDate(new Date(Date.now() + days * 86_400_0
 export default function ReceivePage() {
   const t = useT('purchasing')
   const supplierName = useSupplierName()
-  const format = useFormat()
   const board = useApi(purchasingApi.receiving, { live: ['purchasing'] })
   const [form, setForm] = useState<{ key: string; order: ReceivingOrder | null } | null>(null)
   return (
@@ -121,39 +121,7 @@ export default function ReceivePage() {
                 <Card title={t('receive.earlier')}>
                   <ul className="grid gap-2">
                     {data.receipts.map((r) => (
-                      <li
-                        key={r.id}
-                        className="flex flex-wrap justify-between gap-2 border-b border-line pb-2"
-                      >
-                        <span>
-                          {supplierName(r)}
-                          <span className="block text-sm text-ink-soft">{format.date(r.receivedOn)}</span>
-                        </span>
-                        <span className="flex flex-wrap items-center gap-2">
-                          {r.photoFileId && (
-                            <a
-                              className="font-medium text-brand underline"
-                              href={fileUrl(r.photoFileId)}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {t('receive.see_photo')}
-                            </a>
-                          )}
-                          {r.lines.some((l) => l.refusedPacks > 0) && (
-                            <Badge tone="warn">{t('receive.refused_some')}</Badge>
-                          )}
-                          {r.lines.some((l) => l.consigned) && (
-                            <Badge tone="info">{t('receive.on_consignment')}</Badge>
-                          )}
-                          {data.prices && !r.lines.every((l) => l.consigned) && (
-                            <Badge tone={r.billed ? 'good' : 'neutral'}>
-                              {t(r.billed ? 'receive.billed' : 'receive.not_billed')}
-                            </Badge>
-                          )}
-                          {r.valueFils !== null && <span className="num">{format.money(r.valueFils)}</span>}
-                        </span>
-                      </li>
+                      <Earlier key={r.id} receipt={r} prices={data.prices} />
                     ))}
                   </ul>
                 </Card>
@@ -163,6 +131,68 @@ export default function ReceivePage() {
         }
       </QueryView>
     </div>
+  )
+}
+
+/** One earlier delivery. Opened, it says what came, what was sent back and why. */
+function Earlier({ receipt: r, prices }: { receipt: ReceivingBoard['receipts'][number]; prices: boolean }) {
+  const t = useT('purchasing')
+  const name = useLocalName()
+  const format = useFormat()
+  const supplierName = useSupplierName()
+  const [open, setOpen] = useState(false)
+  return (
+    <li className="grid gap-2 border-b border-line pb-2">
+      <div className="flex flex-wrap justify-between gap-2">
+        <button type="button" className="text-start" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="font-medium">
+            {t('receive.delivery', { number: r.number })} · {supplierName(r)}
+          </span>
+          <span className="block text-sm text-ink-soft">{format.date(r.receivedOn)}</span>
+        </button>
+        <span className="flex flex-wrap items-center gap-2">
+          {r.photoFileId && (
+            <a
+              className="font-medium text-brand underline"
+              href={fileUrl(r.photoFileId)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('receive.see_photo')}
+            </a>
+          )}
+          {r.lines.some((l) => l.refusedPacks > 0) && <Badge tone="warn">{t('receive.refused_some')}</Badge>}
+          {r.lines.some((l) => l.consigned) && <Badge tone="info">{t('receive.on_consignment')}</Badge>}
+          {prices && !r.lines.every((l) => l.consigned) && (
+            <Badge tone={r.billed ? 'good' : 'neutral'}>
+              {t(r.billed ? 'receive.billed' : 'receive.not_billed')}
+            </Badge>
+          )}
+          {r.valueFils !== null && <span className="num">{format.money(r.valueFils)}</span>}
+        </span>
+      </div>
+      {open && (
+        <ul className="grid gap-1 text-sm">
+          {r.lines.map((l, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a saved delivery never move
+            <li key={i}>
+              {l.packs > 0 && (
+                <bdi className="block">{`${format.number(l.packs / 1_000)} × ${l.packName}: ${name(l)}`}</bdi>
+              )}
+              {l.refusedPacks > 0 && (
+                <span className="block text-warn">
+                  {t('receive.sent_back', {
+                    packs: format.number(l.refusedPacks / 1_000),
+                    reason: l.refuseReason ?? '',
+                  })}
+                  {l.packs > 0 ? '' : ` (${name(l)})`}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   )
 }
 
@@ -280,7 +310,20 @@ function Delivery({
         label={t('suppliers.one')}
         value={supplierId}
         disabled={order !== null}
-        onChange={(e) => setSupplier(e.target.value)}
+        onChange={(e) => {
+          const chosen = e.target.value
+          setSupplier(chosen)
+          setLines((all) =>
+            all.map((l) => {
+              const asks = board.ingredients
+                .find((i) => i.id === l.ingredientId)
+                ?.prices.find((p) => p.supplierId === chosen)
+              return asks && l.orderLineId === null
+                ? { ...l, packName: asks.packName, packQty: asks.packQty, priceFils: asks.priceFils }
+                : l
+            }),
+          )
+        }}
         placeholder={t('choose')}
         options={board.suppliers.map((s) => ({ value: s.id, label: name(s) }))}
       />
@@ -304,6 +347,7 @@ function Delivery({
           prices={board.prices}
           ban={board.banned.find((b) => b.ingredientId === line.ingredientId)}
           fromOrder={line.orderLineId !== null}
+          supplierId={supplierId}
           priceNote={unlike.filter((u) => u.key === line.key).map(compared)[0]}
           onChange={(change) => set(line.key, change)}
           onRemove={() => setLines(lines.filter((l) => l.key !== line.key))}
@@ -324,15 +368,7 @@ function Delivery({
         onChange={(e) => setReference(e.target.value)}
       />
       <TextField label={t('note')} value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className="grid gap-1.5 text-sm font-medium">
-        {t('receive.photo')}
-        <input
-          type="file"
-          accept="image/*,application/pdf"
-          capture="environment"
-          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-        />
-      </label>
+      <PhotoPick label={t('receive.photo')} file={photo} accept="image/*,application/pdf" onPick={setPhoto} />
       <SavedLately
         error={save.error}
         busy={save.isPending}
@@ -388,6 +424,7 @@ function DeliveryLine({
   ban,
   prices,
   fromOrder: ordered,
+  supplierId,
   priceNote,
   onChange,
   onRemove,
@@ -397,6 +434,7 @@ function DeliveryLine({
   ban: PlasticWarning | undefined
   prices: boolean
   fromOrder: boolean
+  supplierId: string
   /** Ordered and typed price side by side, when they differ. */
   priceNote: string | undefined
   onChange: (change: Partial<Line>) => void
@@ -439,6 +477,7 @@ function DeliveryLine({
             const next = ingredients.find((x) => x.id === e.target.value)
             const first = next?.packs[0]
             const packQty = first?.qty ?? (next?.baseUnit === 'pc' ? 1_000 : 1_000_000)
+            const asks = next?.prices.find((p) => p.supplierId === supplierId)
             onChange({
               ...repriced(packQty),
               ingredientId: e.target.value,
@@ -446,6 +485,12 @@ function DeliveryLine({
                 first?.name ??
                 t(`common:unit.${next?.baseUnit === 'g' ? 'kg' : next?.baseUnit === 'ml' ? 'l' : 'pc'}`),
               packQty,
+              // Typed by hand, the supplier's own price is filled in.
+              ...(ordered
+                ? {}
+                : asks
+                  ? { packName: asks.packName, packQty: asks.packQty, priceFils: asks.priceFils }
+                  : { priceFils: null }),
             })
           }}
           placeholder={t('choose')}

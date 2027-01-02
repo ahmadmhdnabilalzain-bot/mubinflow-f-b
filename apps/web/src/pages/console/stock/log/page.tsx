@@ -15,6 +15,7 @@ import {
   EmptyState,
   ExportButton,
   PageHeader,
+  PhotoPick,
   QueryView,
   SavedLately,
   SelectField,
@@ -299,15 +300,7 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
               error={tried && !reason ? t('common:validation.required') : undefined}
               options={WASTE_REASONS.map((r) => ({ value: r, label: t(`reason.${r}`) }))}
             />
-            <label className="grid gap-1.5 text-sm font-medium">
-              {t('log.photo')}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            <PhotoPick label={t('log.photo')} file={photo} onPick={setPhoto} />
           </>
         )}
         {kind !== 'production' && (

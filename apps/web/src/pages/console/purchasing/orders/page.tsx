@@ -450,7 +450,20 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
         <SelectField
           label={t('suppliers.one')}
           value={supplierId}
-          onChange={(e) => setSupplier(e.target.value)}
+          onChange={(e) => {
+            const chosen = e.target.value
+            setSupplier(chosen)
+            setLines((all) =>
+              all.map((l) => {
+                const asks = buy.data?.ingredients
+                  .find((i) => i.id === l.ingredientId)
+                  ?.prices.find((p) => p.supplierId === chosen)
+                return asks
+                  ? { ...l, packName: asks.packName, packQty: asks.packQty, priceFils: asks.priceFils }
+                  : l
+              }),
+            )
+          }}
           placeholder={t('choose')}
           options={(suppliers.data ?? [])
             .filter((s) => s.status === 'active')
@@ -504,6 +517,7 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                   onChange={(e) => {
                     const next = buy.data?.ingredients.find((x) => x.id === e.target.value)
                     const first = next?.packs[0]
+                    const asks = next?.prices.find((p) => p.supplierId === supplierId)
                     set({
                       ingredientId: e.target.value,
                       packName:
@@ -512,6 +526,9 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                           `common:unit.${next?.baseUnit === 'g' ? 'kg' : next?.baseUnit === 'ml' ? 'l' : 'pc'}`,
                         ),
                       packQty: first?.qty ?? (next?.baseUnit === 'pc' ? 1_000 : 1_000_000),
+                      ...(asks
+                        ? { packName: asks.packName, packQty: asks.packQty, priceFils: asks.priceFils }
+                        : { priceFils: null }),
                     })
                   }}
                   placeholder={t('choose')}
