@@ -8,6 +8,7 @@ import {
   orderingApi,
   type ShopSettings,
 } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { phoneAt, scanCode, shopVisitor, tableCode } from '../../../test/guest-fixture.ts'
@@ -541,6 +542,66 @@ describe('a known guest', () => {
     await prove(await phone('T2'), '0502222222')
     await prove(await phone('T3'), '0502222222')
     await expect(prove(await phone('T4'), '0502222222')).rejects.toMatchObject({ code: 'code_too_often' })
+  })
+})
+
+describe('the limits hold', () => {
+  it('counts by the token that signs in, whatever cookie comes with it', async () => {
+    const guest = await phone()
+    const statuses: number[] = []
+    for (let i = 0; i < 14; i++) {
+      const response = await t.app.http.inject({
+        method: 'POST',
+        url: '/api/guest/call',
+        headers: { authorization: `Bearer ${guest.token}`, cookie: `mf_guest=made-up-${i}` },
+        payload: { kind: 'waiter' },
+      })
+      statuses.push(response.statusCode)
+    }
+    expect(statuses.filter((s) => s === 429)).toHaveLength(2)
+  })
+
+  it('keeps to a number of messages for the whole branch, and tells the manager once', async () => {
+    const ask = async (table: keyof typeof tables, number: string) =>
+      (await phone(table)).call(api.phoneCode, { body: { phone: number, language: 'en' } })
+    await ask('T1', '0504000001')
+    // Ninety-eight more went out from other pages within the hour.
+    await t.as(company, (ctx) =>
+      sql`update ordering.guest_visit set phone_sent_at = array_fill(${ctx.now.toISOString()}::timestamptz, array[99]),
+        phone_sent_to = array_fill('x'::text, array[99])`.execute(ctx.tx),
+    )
+    await ask('T2', '0504000002')
+    await expect(ask('T3', '0504000003')).rejects.toMatchObject({ code: 'code_too_often' })
+    await expect(ask('T4', '0504000004')).rejects.toMatchObject({ code: 'code_too_often' })
+    const notices = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select('kind')
+        .where('kind', '=', 'ordering.guest_codes_limit')
+        .execute(),
+    )
+    expect(new Set(notices.map((n) => n.kind)).size).toBe(1)
+    t.clock.advance({ minutes: 61 })
+    await ask('T5', '0504000005')
+  })
+
+  it('sends a code to a mobile number only, and counts it even when the page changes its number', async () => {
+    const guest = await phone()
+    const ask = (number: string) => guest.call(api.phoneCode, { body: { phone: number, language: 'en' } })
+    await expect(ask('04 333 4444')).rejects.toMatchObject({ code: 'mobile_needed' })
+    await expect(ask('600 555555')).rejects.toMatchObject({ status: 422 })
+    await expect(ask('800 123456')).rejects.toMatchObject({ status: 422 })
+    await ask('0505000001')
+    await ask('0505000002')
+    const other = await phone('T2')
+    const again = () => other.call(api.phoneCode, { body: { phone: '0505000001', language: 'en' } })
+    await again()
+    await again()
+    await expect(
+      (await phone('T3')).call(api.phoneCode, { body: { phone: '0505000001', language: 'en' } }),
+    ).rejects.toMatchObject({
+      code: 'code_too_often',
+    })
   })
 })
 

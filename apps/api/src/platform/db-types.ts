@@ -1533,6 +1533,7 @@ export interface OrderingGuestVisit {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  phoneSentTo: Generated<string[]>
 }
 
 export interface OrderingOrderLine {

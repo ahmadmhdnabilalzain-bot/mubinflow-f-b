@@ -498,5 +498,7 @@
   "desk.open": "افتح الطلب",
   "desk.done": "تم",
   "desk.pause_online": "أوقف الطلبات الإلكترونية",
-  "desk.resume_online": "استأنف الطلبات الإلكترونية"
+  "desk.resume_online": "استأنف الطلبات الإلكترونية",
+  "errors.mobile_needed": "أدخل رقم جوال.",
+  "notice.guest_codes_limit": "طلبت الهواتف {count} رمزاً عبر الرسائل خلال ساعة. لن تُرسل رموز أخرى حتى تنقضي الساعة."
 }

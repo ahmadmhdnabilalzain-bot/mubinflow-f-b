@@ -19,6 +19,8 @@ export const LIMITS = {
   codeTriesPerTable: 40,
   /** Messages with a code to one number in an hour. */
   codesPerHour: 3,
+  /** Messages cost the venue money: all guests of a branch together in an hour. */
+  codesPerBranchHour: 100,
   codeMinutes: 10,
   /** How far ahead a "later" order can be. */
   daysAhead: 7,
@@ -69,4 +71,13 @@ export function timeProblem(
   if (at.getTime() < now.getTime() + (shop.leadMinutes - 5) * 60_000) return 'too_soon'
   if (at.getTime() > now.getTime() + LIMITS.daysAhead * 86_400_000) return 'too_far'
   return openAt(shop, at) ? null : 'shop_closed'
+}
+
+/**
+ * A UAE number has to be a mobile: a code cannot be read on a land line, and premium numbers cost extra. A number of
+ * another country has to be written with its country code, or "600 555555" would pass as one.
+ */
+export function canReceiveCode(typed: string, phone: string): boolean {
+  if (phone.startsWith('+971')) return /^\+9715\d{8}$/.test(phone)
+  return /^\s*(\+|00|\u0660\u0660)/.test(typed)
 }

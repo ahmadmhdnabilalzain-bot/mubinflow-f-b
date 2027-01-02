@@ -9,7 +9,7 @@ import { AppError, forbidden, invalid, notFound, unauthenticated } from './error
 import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
-import { cookieFor, readSession, type SessionKind } from './session.ts'
+import { readSession, type SessionKind, tokenFrom } from './session.ts'
 
 export interface RequestInput<E> {
   params: ParamsOf<E>
@@ -128,11 +128,14 @@ const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
  */
 const perGuest = (limit: { max: number; minutes: number }) => ({
   ...perAddress(limit),
-  keyGenerator: (request: FastifyRequest) =>
-    relayedSession(request, 'guest')?.id ??
-    request.cookies[cookieFor('guest')] ??
-    request.headers.authorization ??
-    request.ip,
+  // By exactly the token that signs the request in, or somebody could pick a new key for every request. Hashed, so
+  // that no token stays in the limiter's memory.
+  keyGenerator: (request: FastifyRequest) => {
+    const relayed = relayedSession(request, 'guest')
+    if (relayed) return relayed.id
+    const token = tokenFrom(request, 'guest')
+    return token ? hashToken(token) : request.ip
+  },
 })
 
 export function createImplement(

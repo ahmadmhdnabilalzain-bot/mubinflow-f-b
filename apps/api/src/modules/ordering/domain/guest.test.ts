@@ -1,5 +1,6 @@
+import { normalisePhone } from '@mubinflow/core'
 import { describe, expect, it } from 'vitest'
-import { amountToPay, lineStatus, openAt, timeProblem, within } from './guest.ts'
+import { amountToPay, canReceiveCode, lineStatus, openAt, timeProblem, within } from './guest.ts'
 
 const check = {
   openFils: 10_000,
@@ -59,4 +60,29 @@ describe('where a dish is', () => {
 it('counts only what happened lately', () => {
   const now = new Date('2027-01-01T12:00:00Z')
   expect(within(['2027-01-01T11:55:00Z', '2027-01-01T11:00:00Z'], now, 10)).toHaveLength(1)
+})
+
+it('sends codes to mobiles, not to land lines or premium numbers', () => {
+  const ok = (typed: string) => {
+    const phone = normalisePhone(typed)
+    return phone !== null && canReceiveCode(typed, phone)
+  }
+  for (const typed of [
+    '050 123 4567',
+    '581234567',
+    '+971 58 123 4567',
+    '+44 7700 900123',
+    '0044 7700 900123',
+  ]) {
+    expect(ok(typed), typed).toBe(true)
+  }
+  const refused = [
+    '04 333 4444',
+    '02 333 4444',
+    '600 555555',
+    '800 123456',
+    '+971 900 123456',
+    '+971 7 234 5678',
+  ]
+  for (const typed of refused) expect(ok(typed), typed).toBe(false)
 })

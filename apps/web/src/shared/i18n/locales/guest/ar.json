@@ -209,5 +209,6 @@
   "error.serve_licence_expired": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً.",
   "error.serve_outside_hours": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً.",
   "error.serve_dry_day": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً.",
-  "error.serve_not_in_delivery": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً."
+  "error.serve_not_in_delivery": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً.",
+  "error.mobile_needed": "أدخل رقم جوال."
 }

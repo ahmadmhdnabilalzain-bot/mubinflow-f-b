@@ -209,5 +209,6 @@
   "error.serve_licence_expired": "We cannot sell this right now. Take it off and send again.",
   "error.serve_outside_hours": "We cannot sell this right now. Take it off and send again.",
   "error.serve_dry_day": "We cannot sell this right now. Take it off and send again.",
-  "error.serve_not_in_delivery": "We cannot sell this right now. Take it off and send again."
+  "error.serve_not_in_delivery": "We cannot sell this right now. Take it off and send again.",
+  "error.mobile_needed": "Enter a mobile number."
 }
