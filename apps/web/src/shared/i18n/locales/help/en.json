@@ -296,5 +296,7 @@
   "stock/price-shock.body": "Dishes a dearer supplier bill pushed past your cost target, with the price that repairs each. One press changes it.",
   "stock/price-shock.first": "Look here when a bill comes in higher than usual.",
   "containers.body": "Trays, pots and other things that go out with food. See who has one, since when, and the deposit held.",
-  "containers.first": "List your pots and trays, then lend one out."
+  "containers.first": "List your pots and trays, then lend one out.",
+  "energy.body": "Electricity, water and gas bills against your sales, hour by hour. Read the meter when locking up and opening to see what runs while you are shut.",
+  "energy.first": "Add your last electricity bill."
 }

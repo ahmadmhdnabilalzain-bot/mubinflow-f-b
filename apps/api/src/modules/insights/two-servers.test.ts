@@ -1,4 +1,5 @@
 import {
+  energyApi,
   identityApi,
   insightsApi,
   orderingApi,
@@ -134,5 +135,22 @@ describe('figures with a server in the venue', () => {
     expect(said[0]?.params).toMatchObject({ name: 'Back office PC' })
     servers.cable.plugIn()
     await servers.settled()
+  })
+})
+
+describe('meter readings with a server in the venue', () => {
+  it('are taken at the venue with the line down, and the cloud then has them', async () => {
+    await servers.unplug()
+    await venue.call(energyApi.readMeter, {
+      params: { id: newId() },
+      body: { utility: 'electricity', valueMilli: 12_000, moment: 'closing' },
+    })
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('the cloud to have the reading', async () => {
+      await servers.cloud.drainEvents()
+      const board = await office.call(energyApi.board, { branchId: servers.company.branchId } as never)
+      return board.readings[0]?.valueMilli === 12_000
+    })
   })
 })

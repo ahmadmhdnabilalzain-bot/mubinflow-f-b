@@ -27,4 +27,9 @@ export const insightsPermissions = {
     ar: 'إدارة مسابقات المبيعات للموظفين',
     roles: ['manager'],
   },
+  'insights.meter': {
+    en: 'Read the electricity, water and gas meters',
+    ar: 'قراءة عدادات الكهرباء والماء والغاز',
+    roles: ['manager', 'accountant', 'cashier', 'kitchen'],
+  },
 } satisfies PermissionDefs
