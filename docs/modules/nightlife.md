@@ -34,6 +34,8 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Given away:** comps, tokens, staff discounts and prices brought down count against one nightly limit per person who allowed them.
 - **Closing:** card holds typed by hand show as unconfirmed, with notices saying what to take or release. Tabs from last night are settled, carried over or written off before a drawer closes. At night venues, money taken after closing into last night's open shift belongs to that night.
 
+- **Valet** (`/pos/valet`): a car gets a number and a plate, and the guest a link (`/car/<branch>/<token>`, shown as a code) with "Bring my car". The door staff are told. A car can be tied to a bill, where the till sees it and can ask for it. The guest's bill page does not link to it yet, and parking is not charged.
+
 ## Decisions
 
 - Entry age comes from `doorAge` in uae-rules: 21 everywhere. Ras Al Khaimah's reported 18 only when the owner ticks it.

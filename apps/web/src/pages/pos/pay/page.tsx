@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { BillCar } from '@/features/nightlife/bill-car.tsx'
 import { PendingTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
@@ -82,6 +83,7 @@ export default function PayPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
         <PendingTerminalTasks />
+        {view.data && <BillCar orderId={view.data.orderId} />}
         <QueryView query={view}>
           {(data) =>
             data.status === 'paid' ? (

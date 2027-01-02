@@ -1,4 +1,4 @@
-import { Armchair, CloudFog, DoorOpen, Martini, Shirt } from 'lucide-react'
+import { Armchair, Car, CloudFog, DoorOpen, Martini, Shirt } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -23,6 +23,7 @@ export function NightHeader({ title, children }: { title: string; children?: Rea
     { to: '/pos/vip', label: t('nav.vip'), icon: Armchair, show: can('nightlife.floor') },
     { to: '/pos/shisha', label: t('nav.shisha'), icon: CloudFog, show: shisha && can('nightlife.floor') },
     { to: '/pos/cloakroom', label: t('nav.cloakroom'), icon: Shirt, show: can('nightlife.floor') },
+    { to: '/pos/valet', label: t('nav.valet'), icon: Car, show: can('nightlife.door') },
   ].filter((p) => p.show)
   return (
     <>

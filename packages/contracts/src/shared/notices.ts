@@ -340,6 +340,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Take held money on the card terminal',
     ar: 'خذ المبلغ المحجوز على جهاز الدفع',
   },
+  'nightlife.car_asked': {
+    permission: 'nightlife.door',
+    en: 'A guest asks for their car',
+    ar: 'ضيف يطلب سيارته',
+  },
   'nightlife.walkout': {
     permission: 'nightlife.manage',
     en: 'A table left without paying',

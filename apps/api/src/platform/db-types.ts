@@ -3534,6 +3534,25 @@ export interface NightlifeTicketTier {
   rowNode: string | null
 }
 
+export interface NightlifeValetTicket {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  number: number
+  plate: string
+  car: string | null
+  orderId: string | null
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  parkedAt: string
+  askedAt: string | null
+  returnedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeVipBooking {
   id: string
   companyId: string
@@ -7779,6 +7798,7 @@ export interface DB {
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.terminalTask': NightlifeTerminalTask
   'nightlife.ticketTier': NightlifeTicketTier
+  'nightlife.valetTicket': NightlifeValetTicket
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport

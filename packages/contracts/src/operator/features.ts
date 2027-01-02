@@ -337,6 +337,8 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['beach', 'hotel'],
   ['beach-book', 'hotel'],
   ['tickets', 'nightlife'],
+  ['car', 'nightlife'],
+  ['pos/valet', 'nightlife'],
   ['hotel', 'hotel'],
   ['pos/room', 'hotel'],
   ['buffet', 'buffet'],

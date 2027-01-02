@@ -11,6 +11,7 @@ const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
 export * from './tickets.ts'
+export * from './valet.ts'
 
 export const NightSettings = z.object({
   /** An open-price dish the cover charge and entry tickets are sold as. */

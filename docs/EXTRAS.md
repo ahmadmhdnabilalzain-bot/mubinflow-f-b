@@ -20,7 +20,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E7 | Ask the menu: "something light without nuts under 60 dirhams", in any of the offered languages, answers only from real recipes | Sells more, helps tourists | idea |
 | E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | idea |
 | E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | idea |
-| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | idea |
+| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | partly there |
 
 ## Regulars
 
