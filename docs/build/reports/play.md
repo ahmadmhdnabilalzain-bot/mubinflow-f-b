@@ -62,6 +62,8 @@ How bad: **M** money or money figures, **G** guest harmed (food not made, made t
 | 331 | G | An own-driver order with no address is accepted and never reaches the driver list | V6 |
 | 332 | L | Guest basket says a 7% fee "is added" when prices include it | V5 |
 | 369 | M L | Bills paid after the business day changes count as money one day and as sales the next | V8 |
+| 374 | G | A driver can press "I have left" or "Delivered" while the food is still cooking | V11 |
+| 375 | G | After "Could not deliver" the order looks new again; no sign it failed for driver or guest | V11 |
 
 ## What confused a person who never saw the system (most common)
 
@@ -121,6 +123,8 @@ Steps are in the venue section named.
 | 371 | Double press makes two valet cars with one plate — **gone** (fc271147) | V8 |
 | 372 | "Ask a manager on their phone" from a venue server never reaches a manager away from the venue | V9 |
 | 373 | The double-spent gift card notice shows braces and no amount — text corrected in fc271147 (read, not replayed); the notice still names no amount | V9 |
+| 376 | A driver signing in by e-mail lands on the office Home, not "My deliveries" | V11 |
+| 377 | "My deliveries" offers Till and Counter sale, which refuse the driver | V11 |
 
 Numbers 334, 339 and 341 are not used.
 
@@ -698,3 +702,33 @@ Both sides: 1637 invoices 398,490.00 total; payments since the start card 290,63
 
 ### Not tried
 Online bookings during the cut (known 272), paying online, real kitchen screen during the cut, card terminal, printing, loyalty points on both sides, venue menu-price change, a long outage over a business-day change.
+
+## Venue 11: online shop with own drivers, and the owner's first hour (fc271147)
+
+### Faults
+- **#374** (guest harmed) Delivered before it is cooked. Steps: guest orders delivery on /order/<branch>; Drivers > give to a driver; driver, My deliveries, card says "Still cooking" > "I have left" or "Delivered". Expected: refused, or asked "the kitchen has not finished, sure?". Happened: accepted at once; tracking page says "on the way" / "delivered", kitchen ticket stays unstarted, driver now "carrying" the cash, guest's order page still "Received". Seen twice (#3, #5).
+- **#375** (guest harmed, annoying) After "Could not deliver" the driver's card looks like a new delivery ("Still cooking" / "Food is ready", "I have left"), with no word that it failed. The typed reason is not on the Drivers page either (only "Not delivered"; it goes out as a notification, read in code, not opened). Guest's order page does not change. Seen twice (#1, #4).
+- **#376** (annoying) A driver who signs in with e-mail lands on the office Home ("Hello Driver Dan", "Your first ten steps") instead of My deliveries (known 169's fix does not list the driver: work-screen.ts). Seen twice.
+- **#377** (annoying) My deliveries shows "Till" and "Counter sale" links to the driver; both answer "You are not allowed to do this". Seen twice.
+
+Same family as known, not numbered: a wholly cancelled online order stays in "Bills to pay" with AED 0.00 (302).
+
+### Confusing for a newcomer
+- First hour: after "Take the sample menu" the guide still says Menu "Needed"; the till says "Nothing on the menu yet. Add items and a menu in the back office" without saying a draft waits to be published. The publish button sits under the 17-dish table.
+- "Open shift" accepts an empty float as 0.00 without asking.
+- "Take the cash" says "Open your shift first" even when your shift is open.
+- The guest who has ordered cannot change or cancel, and the order page gives no phone number or tracking link (the link is copied by staff by hand).
+- Under the area's smallest order the "Place the order" button stays active; the reason appears only after pressing.
+- Hand-in of driver cash is on "Drivers and papers", not on "Deliveries" where the amount is shown.
+
+### Taps (excluding typing)
+- Owner first hour: sign-up 1 type of place + 1 emirate + create (6 fields); guide: Check VAT 1, These are right 1, Add a menu 1, Take the sample menu 1, publish 1; open shift 2; first sale 4 (section, dish, Take payment, Exact amount); close 2 + counting. About 16 taps from sign-up to closed shift. Arabic phone sign-up and guide: fine, no sideways scroll.
+- Guest delivery order, 2 dishes: dish + Add (x2), See your order, Place = 6 + name, phone, address.
+- Driver: I have left 1; Delivered 2; Could not deliver 2 + reason.
+- Office: give to a driver 2; take the cash 3 + amount (on another tab).
+
+### Figures by hand
+Invoices 46.00 + 39.00 + 30.00 = 115.00 cash; one fee refunded 10.00; X report: float 300 + 115 - 10 = 405.00 expected. Physically 399.00, because 40.00 was handed in for 46.00 (on purpose): the shortage was announced "differs by AED -6.00" and will show at the blind count. Checkout VAT 2.19 on 46.00 and 1.43 on 30.00 correct. Delivery fee 10.00 and smallest order 20.00 applied; 18.00 refused. Double press on "Place the order" and "Confirm delivery" did it once; offline on the Arabic phone said clearly nothing was sent.
+
+### Not tried
+Online payment, areas by distance or drawn shape, ordering for later, change float for a driver, driver pay, photo as proof, courier companies, pick-up "ready" to the guest, refund of food on a delivery order, day report and VAT report for these orders, Arabic for the driver and office.
