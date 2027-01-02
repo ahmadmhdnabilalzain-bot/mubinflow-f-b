@@ -19,6 +19,7 @@ import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
 import { fixedWords } from './fixed-words.ts'
 import { ItemSheet } from './item-sheet.tsx'
+import { KioskPay } from './kiosk-pay.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MyAllergies } from './my-allergies.tsx'
@@ -316,7 +317,8 @@ function Visit({
     restart()
   }, [restart])
   // A kiosk somebody walked away from starts over for the next person.
-  useIdle(kiosk, sent ? 20 : 90, reset)
+  // After ordering there is time to pay at the screen before it starts over.
+  useIdle(kiosk, sent ? 120 : 90, reset)
 
   const closed = shop?.closed ?? null
   // Outside the shop's hours an order can still be placed for later.
@@ -351,6 +353,7 @@ function Visit({
         <h1 className="text-2xl font-bold">{x.t('kiosk.thanks')}</h1>
         <p className="text-6xl font-bold num">{sent.orderNumber}</p>
         <p className="text-xl">{x.t(sent.payBy ? 'kiosk.pay_first' : 'kiosk.pay_counter')}</p>
+        <KioskPay />
         <Button onClick={reset}>{x.t('kiosk.next')}</Button>
       </div>
     )

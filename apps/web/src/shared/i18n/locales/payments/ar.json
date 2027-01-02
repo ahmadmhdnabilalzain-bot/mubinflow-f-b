@@ -757,5 +757,7 @@
   "tip_prompt.title": "اعرض هذا على الضيف",
   "tip_prompt.question": "شكراً لزيارتكم. هل تودّون ترك إكرامية لفريقنا؟",
   "tip_prompt.no": "لا، شكراً",
-  "report.on_account": "على الحساب، لم يُدفع بعد"
+  "report.on_account": "على الحساب، لم يُدفع بعد",
+  "errors.ask_staff": "اسأل أحد الموظفين قبل الدفع مرة أخرى",
+  "errors.nothing_to_pay": "لا يوجد مبلغ للدفع"
 }

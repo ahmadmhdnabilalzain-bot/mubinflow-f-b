@@ -63,6 +63,8 @@ export const api = {
       `/guest/shop/${encodeURIComponent(branch)}/start${key ? `?key=${encodeURIComponent(key)}` : ''}`,
     ),
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
+  kioskBill: () => get<Out<'kioskBill'>>('/guest/kiosk/bill'),
+  kioskCard: () => post<Out<'kioskCard'>>('/guest/kiosk/card'),
   menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
   send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),

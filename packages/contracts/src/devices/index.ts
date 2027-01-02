@@ -149,6 +149,8 @@ export const Hardware = z.object({
   makers: z.array(TerminalMakerInfo),
   /** The paired tills, to say which one a terminal, scale or printer stands at. */
   tills: z.array(z.object({ id: Id, name: z.string() })),
+  /** Other paired tablets, such as a kiosk: a card machine may stand at one. */
+  screens: z.array(z.object({ id: Id, name: z.string() })).default([]),
 })
 export type Hardware = z.infer<typeof Hardware>
 

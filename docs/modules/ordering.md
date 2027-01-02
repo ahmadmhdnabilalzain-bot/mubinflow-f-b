@@ -142,6 +142,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
 - Weighed and open-priced dishes are ordered with staff.
 - A kiosk order waiting to be paid at the counter expires after 20 minutes like an online one.
+- After ordering, the kiosk shows the code of the bill (pay on your phone) and, where a card machine is assigned to that tablet (Settings, Printers and hardware), "Pay by card here". A kiosk never uses any other machine. A lost answer sends the guest to the staff.
 - No courses, seats or split by guest on the phone.
 
 - No printing: tickets and bills are data and a browser print page.

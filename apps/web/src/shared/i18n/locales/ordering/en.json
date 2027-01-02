@@ -908,5 +908,6 @@
   "method.owner": "Owner’s account",
   "audit.code_added": "typed a discount code",
   "takeOver.not_here": "Do this on a till or tablet that is connected to this branch.",
-  "takeOver.pin": "PIN of somebody who may take money"
+  "takeOver.pin": "PIN of somebody who may take money",
+  "errors.no_terminal": "No card machine is connected here"
 }
