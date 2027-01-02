@@ -79,6 +79,17 @@ function Choices() {
             }))}
           />
           <SelectField
+            label={t('choices.composite')}
+            hint={t('choices.composite_why')}
+            disabled={!may}
+            value={data.compositeSupply}
+            onChange={(e) => put({ compositeSupply: e.target.value as TaxChoices['compositeSupply'] })}
+            options={(['unasked', 'as_marked', 'main_part'] as const).map((v) => ({
+              value: v,
+              label: t(`choices.composite_${v}`),
+            }))}
+          />
+          <SelectField
             label={t('choices.deposit')}
             hint={t('choices.deposit_why')}
             disabled={!may}

@@ -451,6 +451,11 @@ export const TaxChoices = z.object({
   staffMealVat: z.enum(['unasked', 'charge', 'none']),
   /** When a booking deposit gets its tax invoice. Unanswered: when it is used. */
   depositInvoice: z.enum(['unasked', 'at_use', 'at_receipt']),
+  /**
+   * A set sold at one price whose parts are taxed differently. Cabinet Decision 149 of 2026 taxes an inseparable
+   * composite supply as one; how it reads for a set menu is not settled. Unanswered: as the set itself is marked.
+   */
+  compositeSupply: z.enum(['unasked', 'as_marked', 'main_part']).default('unasked'),
 })
 export type TaxChoices = z.infer<typeof TaxChoices>
 
