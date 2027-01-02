@@ -223,6 +223,7 @@ export const identityApi = {
     path: '/identity/sign-up',
     summary: 'Create a company with its first branch and owner',
     access: 'public',
+    limit: { max: 20, minutes: 60 },
     body: SignUpInput,
     response: SignedIn,
   }),
@@ -231,6 +232,7 @@ export const identityApi = {
     path: '/identity/login',
     summary: 'Sign in with email and password',
     access: 'public',
+    limit: { max: 300, minutes: 10 },
     body: z.object({
       email: z.email(),
       password: z.string().min(1).max(200),
@@ -283,7 +285,15 @@ export const identityApi = {
     path: '/identity/me/two-step',
     summary: 'Turn on two-step sign-in',
     access: 'session',
-    body: z.object({ secret: z.string(), code: z.string().regex(/^\d{6}$/) }),
+    body: z.object({
+      secret: z.string(),
+      code: z.string().regex(/^\d{6}$/),
+      /** From the phone in use now, when two-step sign-in is already on. */
+      currentCode: z
+        .string()
+        .regex(/^\d{6}$/)
+        .optional(),
+    }),
     response: Ok,
   }),
 
@@ -292,6 +302,7 @@ export const identityApi = {
     path: '/identity/devices/pair',
     summary: 'Connect this screen using a pairing code',
     access: 'public',
+    limit: { max: 60, minutes: 10 },
     body: z.object({ code: z.string().regex(/^\d{8}$/) }),
     response: z.object({ deviceToken: z.string(), device: Device }),
   }),

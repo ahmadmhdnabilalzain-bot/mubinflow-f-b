@@ -8,7 +8,7 @@ import { AppError, notFound } from '../../../platform/errors.ts'
 import type { PublicCtx } from '../../../platform/http.ts'
 import { createSession, permissionsOfUser, setSessionCookie } from '../../../platform/session.ts'
 import { toDevice } from '../infrastructure/mappers.ts'
-import { clearFailures, noteFailure, refuseIfGuessing } from './guard.ts'
+import { attempt, clearFailures, forgive } from './guard.ts'
 
 const PAIRING_MINUTES = 15
 const DEVICE_YEARS = 5
@@ -60,9 +60,9 @@ export async function revokeDevice(ctx: Ctx, id: string) {
 
 /** The code is single-use and short-lived. Guesses are limited per address. */
 export async function pairDevice(ctx: PublicCtx, code: string) {
-  const { db } = ctx.services
+  const { db, side } = ctx.services
   const subject = `pair:${ctx.request.ip}`
-  await refuseIfGuessing(db, subject, ctx.now)
+  await attempt(side, [{ subject, day: 100 }], ctx.now)
   const device = await withSystem(db, (tx) =>
     tx
       .updateTable('identity.device')
@@ -74,10 +74,9 @@ export async function pairDevice(ctx: PublicCtx, code: string) {
       .executeTakeFirst(),
   )
   if (!device) {
-    await noteFailure(db, subject, ctx.now)
     throw new AppError(401, 'wrong_code', 'This code is not right or has expired')
   }
-  await clearFailures(db, subject)
+  await clearFailures(side, subject)
   const expiresAt = new Date(ctx.now.getTime() + DEVICE_YEARS * 365 * 86_400_000)
   const deviceToken = await withSystem(db, (tx) =>
     createSession(tx, {
@@ -119,9 +118,9 @@ export async function pinLogin(
   input: BodyOf<typeof identityApi.pinLogin>,
   http: { request: PublicCtx['request']; reply: PublicCtx['reply'] },
 ): Promise<ResponseInput<typeof identityApi.pinLogin>> {
-  const { db } = ctx.services
+  const { side } = ctx.services
   const subject = `pin:${input.userId}`
-  await refuseIfGuessing(db, subject, ctx.now)
+  await attempt(side, [{ subject, day: 30 }], ctx.now)
   const allowed = (await deviceStaff(ctx)).some((u) => u.id === input.userId)
   const user = allowed
     ? await ctx.tx
@@ -131,10 +130,9 @@ export async function pinLogin(
         .executeTakeFirst()
     : undefined
   if (!user || !(await verifySecret(input.pin, user.pinHash))) {
-    await noteFailure(db, subject, ctx.now)
     throw new AppError(401, 'wrong_pin', 'Wrong PIN')
   }
-  await clearFailures(db, subject)
+  await clearFailures(side, subject)
   const expiresAt = new Date(ctx.now.getTime() + PIN_SESSION_HOURS * 3_600_000)
   const token = await createSession(ctx.tx, {
     id: ctx.newId(),
@@ -150,11 +148,18 @@ export async function pinLogin(
 
 /** Checks a manager's PIN and returns a token that allows one action once. */
 export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve>) {
-  const { db } = ctx.services
+  const { side } = ctx.services
   const permission = input.permission as Parameters<typeof can>[1]
   const branchId = input.branchId ?? ctx.actor.homeBranchId
-  const subject = `approve:${ctx.actor.sessionId}`
-  await refuseIfGuessing(db, subject, ctx.now)
+  // Not by session: signing in again must not give a fresh set of guesses at a manager's PIN.
+  const tries = await attempt(
+    side,
+    [
+      { subject: `approve:person:${ctx.actor.id}`, day: 30 },
+      ...(ctx.actor.deviceId ? [{ subject: `approve:device:${ctx.actor.deviceId}`, day: 100 }] : []),
+    ],
+    ctx.now,
+  )
   const people = await ctx.tx
     .selectFrom('identity.appUser')
     .select(['id', 'name', 'pinHash'])
@@ -172,7 +177,7 @@ export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve
     )
       continue
     if (!(await verifySecret(input.pin, person.pinHash))) continue
-    await clearFailures(db, subject)
+    await forgive(side, tries)
     const approvalToken = newToken()
     await ctx.tx
       .insertInto('identity.approval')
@@ -189,6 +194,5 @@ export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve
       .execute()
     return { approvalToken, approverName: person.name }
   }
-  await noteFailure(db, subject, ctx.now)
   throw new AppError(403, 'not_approved', 'This PIN cannot approve this action')
 }
