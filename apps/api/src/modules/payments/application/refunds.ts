@@ -12,6 +12,7 @@ import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
+import { refundToHand } from './hand-over.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
 import { owedOnCheck } from './owed.ts'
@@ -120,6 +121,7 @@ export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundVie
     givenBackFils:
       sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0) - (await owedOnCheck(ctx, checkId)),
     owedFils: await owedOnCheck(ctx, checkId),
+    handOver: await refundToHand(ctx, checkId),
   }
 }
 
