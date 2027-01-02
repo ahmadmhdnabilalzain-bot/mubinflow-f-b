@@ -97,3 +97,24 @@ Proof on the merged code is in section 9.
 - `bash deploy/test.sh mubinflow:test` ended "All good", on the image built from 13ddac95, before the last merge of stage 4.
 - The new pages were looked at in both languages (gift card page and its status), and the till settings card in English.
 - CI has not run: it runs only on `main` and pull requests.
+
+## 10. Audit faults after stage 5
+
+Each with a test that failed first.
+
+| Fault | What happens now |
+| --- | --- |
+| Audit 2, day 4 #4: "Refund" in Money, Invoices gave no money back | The money is recorded as owed and listed on Money, Payments with "Give back". The till does not offer it twice |
+| Audit 2, day 3 #6: a refund took a stamp card below zero | A refund takes back at most what is still held; the rest is forgiven as its own entry |
+| Audit 3 #17: a code was shown once, with no copy, share or print | All three; a lost code is found by the buyer's phone and shown with a manager's approval |
+| Audit 3 #28: a drawer open past closing, neither day report added up | The drawer is told by the day's shifts; open drawers and cash counted with another day are named |
+| Audit 3 #35: "Open shift" offered a drawer somebody else had open | It offers a free one |
+
+- Migrations `2131_payments_owed_refunds.sql`, `2132_payments_value_buyer.sql`.
+- New permission `payments.find_code` (managers).
+- Outside my modules: `'supplier'` added to `PAGE_PATHS` (the plan-lists test failed on stage 5); the invoice panel in `features/tax` calls payments.
+- `taxApi.createCreditNote` on its own still records nothing as owed. No screen calls it any more.
+- An owed refund cannot be withdrawn, as a credit note cannot.
+- A code sold before this change is found only through its guest or its online payment.
+
+Proof on 91366597 (`claude/stage-5` up to 6529f4ef merged in): `db:types` without a diff, `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 334 files and 2663 tests passed, `pnpm build`, `pnpm e2e --trace off` 268 passed. `deploy/test.sh` and CI were not run on it. The new back office list and the code screens were looked at (both languages for the list, English for the codes); the day report warnings were not looked at.

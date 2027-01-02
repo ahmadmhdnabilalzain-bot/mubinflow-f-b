@@ -1,4 +1,4 @@
-import type { CreditNoteDocument, InvoiceDocument } from '@mubinflow/contracts'
+import type { CreditNoteDocument, EventPayload, InvoiceDocument } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { previousMonth } from '../domain/time.ts'
@@ -106,6 +106,27 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
       serviceChargeFils: invoice.totals.serviceChargeFils,
       // Cash tips stay with whoever received them. Card and other tips reach the company first.
       tipFils: tipped.filter((p) => p.method !== 'cash').reduce((sum, p) => sum + p.tipFils, 0),
+    })
+    .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
+    .execute()
+}
+
+/** A tip keyed in after the invoice was made is not on it. A second delivery adds nothing. */
+export async function noteAddedTip(ctx: Ctx, tip: EventPayload<'payments.captured'>): Promise<void> {
+  if (!tip.tipOf) return
+  await ctx.tx
+    .insertInto('people.sale')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      sourceId: tip.paymentId,
+      invoiceId: tip.invoiceId ?? tip.paymentId,
+      userId: tip.staffId,
+      businessDay: tip.businessDay,
+      netFils: 0,
+      serviceChargeFils: 0,
+      tipFils: tip.tipFils,
     })
     .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
     .execute()

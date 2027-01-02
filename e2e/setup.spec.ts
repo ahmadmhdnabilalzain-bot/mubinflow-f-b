@@ -132,3 +132,30 @@ test('the equipment page says what this venue needs, in both languages', async (
   await expect(page.getByRole('heading', { name: 'المعدات والكهرباء والإنترنت' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('a bar without the licence ticked is told why its sample has no drinks with alcohol', async ({
+  page,
+}) => {
+  await signUp(page, { venueTypes: ['bar'] })
+  await page.goto('/setup')
+  await page.locator('#step-menu').click()
+  await expect(page.getByText('not marked as licensed for alcohol', { exact: false })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('a first cash sale: the shift is opened from the bill and comes back to it', async ({ page }) => {
+  const { branchId } = await signUp(page, { venueTypes: ['cafe'] })
+  await api(page.request, setupApi.takeSample, { branchId })
+  await api(page.request, setupApi.publishSample, { branchId })
+  await page.goto('/pos/counter')
+  await page.getByRole('button', { name: /^Espresso/ }).click()
+  await page.getByRole('button', { name: 'Take payment' }).click()
+  // A café has no rooms to charge.
+  await expect(page.getByRole('button', { name: 'Bank transfer' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Charge to room' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open shift' }).click()
+  await page.getByRole('button', { name: 'Open shift' }).click()
+  await expect(page).toHaveURL(/\/pos\/pay\//)
+  await page.getByRole('button', { name: 'Exact amount' }).click()
+  await expect(page.getByRole('link', { name: 'Back to the till' })).toBeVisible()
+})

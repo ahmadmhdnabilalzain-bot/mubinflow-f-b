@@ -28,6 +28,16 @@ export const stockPermissions = {
     roles: ['manager', 'store_keeper', 'kitchen'],
   },
   'stock.approve_count': { en: 'Approve stock counts', ar: 'اعتماد الجرد', roles: ['manager'] },
+  'stock.recipe_book': {
+    en: 'Read the recipe book, without costs',
+    ar: 'قراءة كتاب الوصفات دون التكاليف',
+    roles: ['manager', 'kitchen'],
+  },
+  'stock.approve_recipes': {
+    en: 'Approve recipes and unlock them',
+    ar: 'اعتماد الوصفات وفك قفلها',
+    roles: ['manager'],
+  },
   'stock.waste': {
     en: 'Record waste, staff meals and preparation',
     ar: 'تسجيل الهدر ووجبات الموظفين والتحضير',

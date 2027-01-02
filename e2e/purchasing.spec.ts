@@ -343,6 +343,11 @@ test('a dearer bill is warned about while it is typed, and suppliers are compare
   await expect(page.getByRole('row', { name: /Emirates Poultry.*Cheapest/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /Dear Foods.*33% dearer/ })).toBeVisible()
   await expectGoodPage(page)
+  // The buyer may put the dearer one first, and the choice is kept.
+  await page.getByLabel('Chicken from Dear Foods').selectOption('preferred')
+  await expect(page.getByLabel('Chicken from Dear Foods')).toHaveValue('preferred')
+  await page.reload()
+  await expect(page.getByLabel('Chicken from Dear Foods')).toHaveValue('preferred')
 
   await page.goto('/purchasing/bills')
   await page.getByRole('button', { name: 'Enter a bill' }).click()

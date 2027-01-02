@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import path from 'node:path'
+import { decryptFile, isEncrypted } from './copy.ts'
 import { folders, type Settings } from './settings.ts'
 
 export interface Ran {
@@ -138,7 +139,15 @@ const drop = (s: Settings, name: string) =>
 export async function restoreInto(s: Settings, file: string, name: string): Promise<void> {
   await drop(s, name)
   await query(s, `create database "${name}" ${SORTING}`, 'postgres')
-  await pg(s, 'pg_restore', ['--exit-on-error', '--no-owner', `--dbname=${name}`, file], name)
+  const sealed = await isEncrypted(file)
+  // pg_restore reads a file of its own. It is removed whatever happens.
+  const open = sealed ? `${file}.plain` : file
+  try {
+    if (sealed) await decryptFile(file, open, s.secretKey)
+    await pg(s, 'pg_restore', ['--exit-on-error', '--no-owner', `--dbname=${name}`, open], name)
+  } finally {
+    if (sealed) rmSync(open, { force: true })
+  }
 }
 
 /** The real database goes only once the backup was read completely into another one. */

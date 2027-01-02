@@ -161,6 +161,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'The bank got another amount',
     ar: 'المبلغ المودع مختلف',
   },
+  'channels.order_escalated': {
+    permission: 'channels.manage',
+    en: 'A delivery order is still unanswered',
+    ar: 'طلب توصيل ما زال دون رد',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',

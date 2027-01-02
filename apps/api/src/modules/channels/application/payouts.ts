@@ -550,10 +550,19 @@ export async function profit(ctx: Ctx, query: { from: string; to: string }): Pro
   const booked = new Map<string, number>()
   for (const l of lines)
     booked.set(l.appOrderId as string, (booked.get(l.appOrderId as string) ?? 0) + l.feeFils)
+  const ads = await ctx.tx
+    .selectFrom('channels.adSpend')
+    .select((eb) => ['appId', eb.fn.sum<string>('amountFils').as('fils')])
+    .where('day', '>=', query.from)
+    .where('day', '<=', query.to)
+    .groupBy('appId')
+    .execute()
+  const adsOf = new Map(ads.map((a) => [a.appId, Number(a.fils)]))
   const out: ProfitRow[] = []
   for (const app of apps) {
     const own = rows.filter((r) => r.appId === app.id)
-    if (own.length === 0) continue
+    // Advertising with nothing sold is a loss that has to show.
+    if (own.length === 0 && !adsOf.get(app.id)) continue
     const total: ProfitRow = {
       appId: app.id,
       appName: app.name,
@@ -563,6 +572,7 @@ export async function profit(ctx: Ctx, query: { from: string; to: string }): Pro
       commissionFils: 0,
       packagingFils: own.length * app.rules.packagingFils,
       foodFils: 0,
+      adsFils: adsOf.get(app.id) ?? 0,
       profitFils: 0,
       costIncomplete: false,
     }
@@ -578,7 +588,8 @@ export async function profit(ctx: Ctx, query: { from: string; to: string }): Pro
       total.foodFils += cost.costFils
       total.costIncomplete ||= cost.lines.some((l) => l.incomplete)
     }
-    total.profitFils = total.salesFils - total.commissionFils - total.packagingFils - total.foodFils
+    total.profitFils =
+      total.salesFils - total.commissionFils - total.packagingFils - total.foodFils - total.adsFils
     out.push(total)
   }
   return out

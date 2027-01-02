@@ -20,7 +20,9 @@ export const GuestMode = z.enum(['look', 'order', 'pay', 'pay_only'])
 export type GuestMode = z.infer<typeof GuestMode>
 
 /** The extra check before a phone may order: none, staff open the table first, or today's code. */
-export const GuestTableCheck = z.enum(['none', 'staff_opens', 'daily_code'])
+export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
+
+export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
 export const GuestSettings = z.object({
@@ -31,6 +33,26 @@ export const GuestSettings = z.object({
   callWaiter: z.boolean().default(true),
   /** A kiosk order is made once it is paid at the counter. */
   kioskPayFirst: z.boolean().default(false),
+  /** The venue's page on a public review site, offered after the guest has answered us. */
+  reviewUrl: z
+    .url({ protocol: /^https$/ })
+    .max(500)
+    .nullable()
+    .default(null),
+  /**
+   * Who is shown it. Review sites, Google among them, forbid asking only those who were pleased, so everybody is
+   * the usual choice.
+   */
+  reviewFor: z.enum(['everyone', 'happy']).default('everyone'),
+  /**
+   * The venue's own computer on its Wi-Fi, such as http://192.168.1.10. Cards then carry a second code for a guest
+   * who has the Wi-Fi and no internet. Plain http is usual inside a venue.
+   */
+  venueUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(200)
+    .nullable()
+    .default(null),
 })
 export type GuestSettings = z.infer<typeof GuestSettings>
 
@@ -642,7 +664,7 @@ export const guestOrderingApi = {
     ...guest,
     limit: { max: 10, minutes: 10 },
     body: GuestRating,
-    response: Ok,
+    response: Rated,
   }),
   rateReceipt: endpoint({
     method: 'POST',
@@ -652,7 +674,7 @@ export const guestOrderingApi = {
     limit: { max: 30, minutes: 10 },
     params: z.object({ token: z.string().min(20).max(200) }),
     body: GuestRating,
-    response: Ok,
+    response: Rated,
   }),
   phoneCode: endpoint({
     method: 'POST',

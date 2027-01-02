@@ -54,3 +54,29 @@ The Arabic texts added here are written by a machine.
 New pages and panels were looked at in English and Arabic on the demo restaurant. Not looked at as pictures: the recall's list of guests, the till's offer line and the version history; they are covered by tests.
 
 Building the image behind a proxy needs `--network host --build-arg HTTPS_PROXY=…` besides the `ca` secret.
+
+### Proof after joining `claude/stage-5`
+
+| Check | Result |
+| --- | --- |
+| lint, typecheck, build, `db:types` on a fresh database | pass (on `72beef23`) |
+| `npx vitest run` | 334 files, 2668 tests passed (on `72beef23`) |
+| `pnpm e2e --trace off` | 266 passed, 1 failed: the opening journey expected a confirm step on a first publish. Fixed in `170b9d8e` and run alone: passed |
+| `bash deploy/test.sh` | all good (image built from `170b9d8e`) |
+
+## Audit: a guest with a strict allergy, and the menu changing during service
+
+The rows named for this round (7.4.1, 3, 4, 5, 6, 8, 9, 10 and 7.20.5) were already done. Each fault below has a test in `apps/api/test/menu-changes-in-service.test.ts` that failed first.
+
+| What went wrong | Now |
+| --- | --- |
+| An allergen added to a dish did not reach an order that had it saved or held: no question, no warning | Asked again before it goes to the kitchen, and on the ticket |
+| The same, for a dish the kitchen already had | The line, the ticket and the kitchen printer say it |
+| Ending an offer took its discount off dishes already ordered, at the next change to the order | What was ordered while it was on keeps it |
+| Changing an offer re-priced dishes already ordered | New terms count from the change |
+| Offer hours were judged by the database's clock, not the app's | By the app's |
+| A recall read only today's recipes, so a dish whose recipe had changed was ruled out | Every version and every stand-in used is read |
+
+Allergens are only ever added to a line: taking one off the menu does not remove a warning already given.
+
+Still open, for a person to decide: a dish already marked ready gets no new warning, and a recall reads the extras a dish offers now, not those it offered then.

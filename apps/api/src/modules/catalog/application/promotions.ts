@@ -18,17 +18,21 @@ const rows = (ctx: Ctx) => ctx.tx.selectFrom('catalog.promotion').selectAll()
 
 /** How often each offer has been given, in all and today, leaving out one order. */
 async function usage(ctx: Ctx, exceptOrderId?: string) {
+  // Older terms count towards the offer that replaced them.
   let query = ctx.tx
-    .selectFrom('catalog.promotionUse')
+    .selectFrom('catalog.promotionUse as u')
+    .innerJoin('catalog.promotion as p', 'p.id', 'u.promotionId')
     .select((eb) => [
-      'promotionId',
-      eb.fn.sum<string>('times').as('total'),
+      eb.fn.coalesce('p.replacedBy', 'p.id').as('promotionId'),
+      eb.fn.sum<string>('u.times').as('total'),
       eb.fn
-        .sum<string>(eb.case().when('usedOn', '=', localDate(ctx.now)).then(eb.ref('times')).else(0).end())
+        .sum<string>(
+          eb.case().when('u.usedOn', '=', localDate(ctx.now)).then(eb.ref('u.times')).else(0).end(),
+        )
         .as('today'),
     ])
-    .groupBy('promotionId')
-  if (exceptOrderId) query = query.where('orderId', '!=', exceptOrderId)
+    .groupBy((eb) => eb.fn.coalesce('p.replacedBy', 'p.id'))
+  if (exceptOrderId) query = query.where('u.orderId', '!=', exceptOrderId)
   return new Map(
     (await query.execute()).map((u) => [u.promotionId, { total: Number(u.total), today: Number(u.today) }]),
   )
@@ -36,7 +40,8 @@ async function usage(ctx: Ctx, exceptOrderId?: string) {
 
 export async function listPromotions(ctx: Ctx): Promise<PromotionRow[]> {
   const used = await usage(ctx)
-  return (await rows(ctx).orderBy('status').orderBy('name').execute()).map((r) => ({
+  const offers = await rows(ctx).where('replacedBy', 'is', null).orderBy('status').orderBy('name').execute()
+  return offers.map((r) => ({
     id: r.id,
     name: r.name,
     nameAr: r.nameAr,
@@ -59,6 +64,18 @@ export async function listPromotions(ctx: Ctx): Promise<PromotionRow[]> {
     status: r.status,
     used: used.get(r.id)?.total ?? 0,
   }))
+}
+
+/** Everything that decides what an offer gives. A new name changes nothing anybody pays. */
+function termsOf(p: Record<string, unknown>): string {
+  const keys = ['kind', 'buyItemIds', 'buyQty', 'getItemIds', 'getQty', 'percentOff', 'amountOff', 'code']
+  const limits = ['maxPerOrder', 'maxPerDay', 'maxTotal', 'stackable', 'priority', 'branchIds', 'channels']
+  const schedule = p.schedule as WeeklySchedule | null
+  return JSON.stringify([
+    ...[...keys, ...limits].map((k) => p[k]),
+    schedule &&
+      [schedule.days, schedule.from, schedule.to, schedule.startsOn, schedule.endsOn].map((x) => x ?? null),
+  ])
 }
 
 export async function savePromotion(ctx: Ctx, id: string, input: z.output<typeof PromotionInput>) {
@@ -96,10 +113,37 @@ export async function savePromotion(ctx: Ctx, id: string, input: z.output<typeof
     schedule: input.schedule ? json(input.schedule) : null,
     status: 'active' as const,
   }
+  const before = await rows(ctx).where('id', '=', id).executeTakeFirst()
+  // New terms count from now. What was ordered under the old ones keeps them.
+  const changed =
+    before?.status === 'active' && termsOf(before) !== termsOf({ ...values, schedule: input.schedule })
+  if (before && changed) {
+    const {
+      id: _,
+      createdAt,
+      updatedAt,
+      rowVersion,
+      rowNode,
+      schedule,
+      ...old
+    } = before as typeof before & Record<string, unknown>
+    await ctx.tx
+      .insertInto('catalog.promotion')
+      .values({
+        ...old,
+        id: ctx.newId(),
+        schedule: schedule ? json(schedule) : null,
+        status: 'archived',
+        endedAt: ctx.now.toISOString(),
+        replacedBy: id,
+      })
+      .execute()
+  }
+  const since = changed || before?.status === 'archived' ? ctx.now.toISOString() : (before?.since ?? null)
   await ctx.tx
     .insertInto('catalog.promotion')
-    .values({ id, companyId: ctx.companyId, ...values })
-    .onConflict((c) => c.column('id').doUpdateSet(values))
+    .values({ id, companyId: ctx.companyId, ...values, since })
+    .onConflict((c) => c.column('id').doUpdateSet({ ...values, since, endedAt: null }))
     .execute()
   await ctx.audit('catalog.offer_saved', { entity: 'promotion', entityId: id, details: { name: input.name } })
   await menuChanged(ctx, id)
@@ -110,7 +154,7 @@ export async function archivePromotion(ctx: Ctx, id: string) {
   await lockMenus(ctx)
   const row = await ctx.tx
     .updateTable('catalog.promotion')
-    .set({ status: 'archived' })
+    .set({ status: 'archived', endedAt: ctx.now.toISOString() })
     .where('id', '=', id)
     .returning('name')
     .executeTakeFirst()
@@ -165,15 +209,21 @@ export async function offersFor(
   lines: readonly OfferLine[],
 ): Promise<{ discounts: OfferDiscount[]; times: Map<string, number> }> {
   const none = { discounts: [], times: new Map<string, number>() }
-  const active = await rows(ctx).where('status', '=', 'active').execute()
-  if (active.length === 0 || lines.length === 0) return none
+  if (lines.length === 0) return none
+  // Those on now, and those that ended while something here could still have been ordered under them.
+  const first = new Date(Math.min(...lines.map((l) => l.at.getTime()))).toISOString()
+  const active = await rows(ctx)
+    .where((eb) => eb.or([eb('status', '=', 'active'), eb('endedAt', '>', first)]))
+    .execute()
+  if (active.length === 0) return none
   // Caps are counted under one lock, so that two tills cannot both give the last one.
   if (active.some((p) => p.maxPerDay !== null || p.maxTotal !== null))
     await ctx.lock('catalog.promotion_caps')
   const used = await usage(ctx, order.id)
   const byId = new Map(active.map((p) => [p.id, p]))
   const promotions: Promotion[] = active.map((p) => {
-    const before = used.get(p.id) ?? { total: 0, today: 0 }
+    const family = p.replacedBy ?? p.id
+    const before = used.get(family) ?? { total: 0, today: 0 }
     const left = [
       p.maxPerOrder,
       p.maxPerDay === null ? null : p.maxPerDay - before.today,
@@ -182,6 +232,7 @@ export async function offersFor(
     return {
       ...p,
       kind: p.kind as PromotionKind,
+      family,
       timesLeft: left.length ? Math.max(0, Math.min(...left)) : null,
     }
   })
@@ -195,8 +246,11 @@ export async function offersFor(
       ...line,
       onFor: (id) => {
         const p = byId.get(id)
+        const at = line.at.toISOString()
         return Boolean(
           p &&
+            (!p.since || at >= new Date(p.since).toISOString()) &&
+            (!p.endedAt || at < new Date(p.endedAt).toISOString()) &&
             appliesHere(
               { branchIds: p.branchIds, channels: p.channels, schedule: p.schedule as WeeklySchedule | null },
               { branchId: ctx.branch, channel: order.channel, at: line.at },

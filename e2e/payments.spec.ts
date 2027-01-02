@@ -1012,3 +1012,125 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByTestId('open')).toContainText('0.00')
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the closing papers after midnight show the day that is closing (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const opened = await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.sellValue, {
+      body: {
+        paymentId: crypto.randomUUID(),
+        kind: 'pass',
+        amountFils: 15_000,
+        uses: 10,
+        menuItemIds: [menu.items.latte],
+        method: 'cash',
+      },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    await api(page.request, paymentsApi.pay, {
+      params: { id: order.checks[0]?.id ?? '' },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: 4_500 },
+      branchId,
+    })
+    // Five dirhams short, and most of it to the safe.
+    await api(page.request, paymentsApi.countShift, {
+      params: { id: opened.id },
+      body: { notes: [{ fils: 100, count: 390 }] },
+      branchId,
+    })
+    await api(page.request, paymentsApi.closeShift, {
+      params: { id: opened.id },
+      body: { toSafeFils: 15_000, reason: 'Gave wrong change' },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            day: 'Day report',
+            float: 'Started with',
+            atClosing: 'Moved to the safe at closing',
+            difference: 'Difference',
+            pass: 'Prepaid pass sold',
+          }
+        : {
+            day: 'تقرير اليوم',
+            float: 'رصيد البداية',
+            atClosing: 'نُقل إلى الخزنة عند الإغلاق',
+            difference: 'الفرق',
+            pass: 'بيع اشتراك مدفوع مسبقًا',
+          }
+    if (lang === 'ar') await useArabic(page)
+    // Half past three in the morning, after the trading day the sales belong to.
+    const next = new Date(Date.parse(`${opened.businessDay}T00:00:00Z`) + 86_400_000).toISOString()
+    await page.clock.setFixedTime(new Date(`${next.slice(0, 10)}T03:30:00+04:00`))
+
+    await page.goto('/money/shifts')
+    await button(page, words.day).click()
+    const report = page.getByRole('dialog')
+    await expect(report.getByText(words.atClosing)).toBeVisible()
+    await expect(report.getByText(words.difference, { exact: true }).first()).toBeVisible()
+    await expect(report).toContainText('150.00')
+    await expect(report).toContainText('Gave wrong change')
+    await expect(report.getByText(words.float).first()).toBeVisible()
+    // Nothing in English is left beside an Arabic line.
+    if (lang === 'ar') await expect(report).not.toContainText('Opening float')
+    await expectGoodPage(page)
+
+    await page.goto('/money/payments')
+    await expect(page.getByRole('cell', { name: words.pass })).toBeVisible()
+    await expectGoodPage(page)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a tip written on the card slip is keyed in afterwards (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const paymentId = crypto.randomUUID()
+    await api(page.request, paymentsApi.startCard, {
+      params: { id: order.checks[0]?.id ?? '' },
+      body: { paymentId, amountFils: 4_500 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            section: 'Tips on card slips',
+            add: 'Add the tip',
+            amount: 'Tip written on the slip',
+            done: 'Tip added',
+            soFar: /Tip AED\s5\.00/,
+          }
+        : {
+            section: 'إكراميات قسائم البطاقة',
+            add: 'أضف الإكرامية',
+            amount: 'الإكرامية المكتوبة على القسيمة',
+            done: 'أُضيفت الإكرامية',
+            soFar: /الإكرامية .*5\.00/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/pos/shift')
+    const slips = page.getByRole('region', { name: words.section })
+    await slips.getByRole('button', { name: words.add }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(words.amount).fill('5')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.add }).click()
+    await expect(page.getByText(words.done).first()).toBeVisible()
+    await expect(slips).toContainText(words.soFar)
+    await expectGoodPage(page)
+  })
+}

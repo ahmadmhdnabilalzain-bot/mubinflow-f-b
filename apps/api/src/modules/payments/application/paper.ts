@@ -59,12 +59,27 @@ function rowsOf(report: MoneyReport): Row[] {
     line('report.dropped', formatAed(cash.droppedFils)),
     line('report.expected', formatAed(cash.expectedFils)),
     ...(cash.countedFils === null ? [] : [line('report.counted', formatAed(cash.countedFils))]),
+    ...(cash.closingDropFils ? [line('report.closing_drop', formatAed(cash.closingDropFils))] : []),
+    ...(cash.differenceFils === null ? [] : [line('report.difference', formatAed(cash.differenceFils))]),
+    ...report.differences.map(
+      (d): Row => ({
+        type: 'line',
+        en: [d.drawer, d.name, d.reason].filter(Boolean).join(' · '),
+        ar: null,
+        value: formatAed(d.differenceFils),
+      }),
+    ),
     line('report.no_sales', String(report.noSales)),
     ...(report.movements.length
       ? [
           heading('report.movements'),
           ...report.movements.map((m) =>
-            line(`drawer.${m.kind}`, formatAed(m.amountFils), `${time(m.at)} · `, ` · ${m.by} · ${m.reason}`),
+            line(
+              `drawer.${m.kind}`,
+              formatAed(m.amountFils),
+              `${time(m.at)} · `,
+              ` · ${[m.by, m.reason].filter(Boolean).join(' · ')}`,
+            ),
           ),
         ]
       : []),

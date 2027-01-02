@@ -769,3 +769,63 @@ describe('the same undo twice at once', () => {
     expect(both.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'already_reversed' } })
   })
 })
+
+describe('budget against actual', () => {
+  const rows = async (company: TestCompany, month: string, branchId?: string) =>
+    Object.fromEntries(
+      (
+        await company.owner.call(ledgerApi.budget, { query: { month, ...(branchId ? { branchId } : {}) } })
+      ).map((r) => [r.group, { budget: r.budgetFils, actual: r.actualFils }]),
+    )
+
+  it('sets each plan beside what the books hold for that month and branch', async () => {
+    // Earlier tests in this file move the clock: this one is about January.
+    t.clock.set('2027-01-15T08:00:00Z')
+    const company = await registered()
+    await sell(company, 10_500)
+    await t.drainEvents()
+    // Nothing planned yet: the actual figures show all the same, and no budget is made up.
+    expect((await rows(company, '2027-01')).sales).toEqual({ budget: null, actual: 10_000 })
+
+    await company.owner.call(ledgerApi.saveBudget, {
+      body: {
+        month: '2027-01',
+        branchId: null,
+        rows: [
+          { group: 'sales', amountFils: 500_000 },
+          { group: 'food', amountFils: 150_000 },
+        ],
+      },
+    })
+    await company.owner.call(ledgerApi.saveBudget, {
+      body: { month: '2027-01', branchId: company.branchId, rows: [{ group: 'sales', amountFils: 200_000 }] },
+    })
+    expect(await rows(company, '2027-01')).toMatchObject({
+      sales: { budget: 500_000, actual: 10_000 },
+      food: { budget: 150_000, actual: 0 },
+      staff: { budget: null },
+    })
+    // The branch has its own plan, and another month has none.
+    expect((await rows(company, '2027-01', company.branchId)).sales).toEqual({
+      budget: 200_000,
+      actual: 10_000,
+    })
+    expect((await rows(company, '2027-02')).sales).toEqual({ budget: null, actual: 0 })
+
+    // Saving again replaces the plan, and an empty amount takes it away.
+    await company.owner.call(ledgerApi.saveBudget, {
+      body: {
+        month: '2027-01',
+        branchId: null,
+        rows: [
+          { group: 'sales', amountFils: 400_000 },
+          { group: 'food', amountFils: null },
+        ],
+      },
+    })
+    expect(await rows(company, '2027-01')).toMatchObject({
+      sales: { budget: 400_000 },
+      food: { budget: null },
+    })
+  })
+})
