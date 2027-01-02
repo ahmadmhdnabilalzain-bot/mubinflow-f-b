@@ -751,6 +751,16 @@ export async function warnOverdue(ctx: Ctx): Promise<void> {
 }
 
 /** Accounts with this name or tax number, as buyers for an invoice. */
+/** The name of one account, for whoever is asked to approve money on it. */
+export async function houseAccountName(ctx: Ctx, id: string): Promise<string | null> {
+  const row = await ctx.tx
+    .selectFrom('ledger.houseAccount')
+    .select('name')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  return row?.name ?? null
+}
+
 export async function houseAccountCompanies(ctx: Ctx, search: string): Promise<Buyer[]> {
   const wanted = search.toLowerCase()
   return (await allAccounts(ctx))

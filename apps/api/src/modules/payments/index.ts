@@ -2,6 +2,7 @@ import type { Ctx } from '../../platform/context.ts'
 import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import { guardSplit } from '../ordering/index.ts'
+import { describePaymentsApprovals } from './application/approval-subjects.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { reservedFils } from './application/money.ts'
@@ -78,6 +79,8 @@ async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)
   await checkBack(ctx)
 }
+
+describePaymentsApprovals()
 
 export const paymentsModule: AppModule = {
   name: 'payments',

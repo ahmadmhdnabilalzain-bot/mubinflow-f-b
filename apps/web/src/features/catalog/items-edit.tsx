@@ -17,7 +17,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { PRICE_REFRESHES } from './price-refreshes.ts'
-import { NOW, type When, WhenFields, whenBody } from './when-fields.tsx'
+import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 /** One change to several dishes, made now or on a day to come. */
 export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
@@ -37,6 +37,7 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
   const edit = useAction(catalogApi.editItems, {
     refreshes: PRICE_REFRESHES,
     onDone: ({ changed, planned }) => {
+      if (planned) plannedArrived()
       toast('done', t(planned ? 'several.planned' : 'several.done', { count: changed }))
       onClose()
     },
@@ -66,7 +67,7 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
           <Button
             disabled={!ready}
             busy={edit.isPending}
-            onClick={() => edit.mutate({ body: { itemIds: chosen, changes, ...whenBody(when) } })}
+            onClick={() => edit.mutate({ body: onceOnly({ itemIds: chosen, changes, ...whenBody(when) }) })}
           >
             {when.date
               ? t('several.plan', { count: chosen.length })

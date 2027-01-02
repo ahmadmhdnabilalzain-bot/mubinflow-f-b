@@ -16,12 +16,15 @@ interface Moved {
 }
 
 /** The unsent lines whose dish costs something else now. A price chosen by a person is theirs to keep. */
-async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly LineRow[]): Promise<Moved[]> {
+export async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly LineRow[]): Promise<Moved[]> {
+  // Most sendings have nothing saved: nothing is read for them.
+  const open = lines.filter((l) => !l.priceSet && l.soldBy !== 'open')
+  if (open.length === 0) return []
   const state = await loadState(ctx, order)
   const paid = new Set(
     state.checks.filter((c) => c.paidFils > 0).flatMap((c) => c.shares.map((s) => s.lineId)),
   )
-  const held = lines.filter((l) => !l.priceSet && l.soldBy !== 'open' && !paid.has(l.id))
+  const held = open.filter((l) => !paid.has(l.id))
   if (held.length === 0) return []
   const who = {
     channel: order.channel as Channel,

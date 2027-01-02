@@ -16,8 +16,9 @@ import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 import { branchChanges } from './branch-menu.ts'
+import { loadRules } from './price-history.ts'
 import { stockAllergens } from './stock-allergens.ts'
-import { stockFacts } from './stock-follow.ts'
+import { followsStock, stockFacts } from './stock-follow.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -99,6 +100,8 @@ export async function sellableMenu(
 }
 
 async function hiddenByStock(ctx: Ctx, items: readonly SellableItem[]): Promise<ReadonlySet<string>> {
+  // A branch whose menu does not follow its stock hides nothing, and an order is not the place to read stock figures.
+  if (!(await followsStock(ctx))) return new Set()
   const stock = await stockFacts(ctx)
   if (stock.settings.show !== 'hide') return new Set()
   const emptied = (item: SellableItem) =>
@@ -195,15 +198,7 @@ async function loadItems(
           .where('status', '=', 'active')
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
-  const rules = (
-    await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
-  ).map(
-    (r): PriceRule => ({
-      ...r,
-      kind: r.kind as PriceRule['kind'],
-      schedule: r.schedule as WeeklySchedule | null,
-    }),
-  )
+  const rules = await loadRules(ctx)
   const pictures = new Map(
     (
       await tx

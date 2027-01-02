@@ -1,6 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { addSettleGuard, onGiveAway, onOrderChanged } from '../ordering/index.ts'
 import { guardReopen, guardShiftClose, referToDeposits } from '../payments/index.ts'
+import { describeNightlifeApprovals } from './application/approval-subjects.ts'
 import { assertNoTabsLeft } from './application/closing.ts'
 import { followOrder } from './application/follow.ts'
 import { noteGiven, takeBack } from './application/given.ts'
@@ -23,6 +24,8 @@ referToDeposits('nightlife.bookings', bookingsOfOrder)
 // The debt of a walk-out follows the invoice it was written for.
 guardReopen('nightlife.walk_outs', assertNotWalkedOut)
 guardShiftClose('nightlife.open_tabs', assertNoTabsLeft)
+
+describeNightlifeApprovals()
 
 export const nightlifeModule: AppModule = {
   name: 'nightlife',

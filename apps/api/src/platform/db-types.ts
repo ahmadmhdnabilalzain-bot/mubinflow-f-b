@@ -262,11 +262,12 @@ export interface CatalogPriceChange {
   newFils: number
   at: string
   byName: string
-  source: 'edit' | 'bulk' | 'import'
+  source: 'edit' | 'bulk' | 'import' | 'offer' | 'planned'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: NullableJson
 }
 
 export interface CatalogPriceRule {
@@ -2653,6 +2654,19 @@ export interface LedgerAccount {
   grp: 'sales' | 'food' | 'staff' | 'other' | 'balance'
   key: string | null
   money: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerAccrualAnswer {
+  id: string
+  companyId: string
+  month: string
+  fils: number
+  answeredBy: string | null
+  answeredAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7541,6 +7555,7 @@ export interface DB {
   'integrations.delivery': IntegrationsDelivery
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
+  'ledger.accrualAnswer': LedgerAccrualAnswer
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.assetCredit': LedgerAssetCredit
