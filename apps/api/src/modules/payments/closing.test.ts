@@ -149,3 +149,15 @@ describe('the day report while a drawer is still open', () => {
     expect(closed.cash.stillOpenFils).toBe(0)
   })
 })
+
+describe('what the till itself moves to the safe', () => {
+  it('stands on the report as its own figure, with no English words beside it (open fault 124)', async () => {
+    await openShift()
+    const { due } = await sell()
+    const shiftId = await closeShift(5_000, 20_000 + due)
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shiftId } })
+    expect(report.cash.closingDropFils).toBe(5_000)
+    // The till's own move is no movement somebody typed a reason for.
+    expect(report.movements.map((m) => [m.kind, m.reason])).toEqual([['float', '']])
+  })
+})
