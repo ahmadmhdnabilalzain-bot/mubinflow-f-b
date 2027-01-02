@@ -112,3 +112,25 @@ for (const language of ['en', 'ar'] as const) {
     expect(view.givenBackFils).toBe(0)
   })
 }
+
+test('a card deposit is given back with one manager PIN too', async ({ page, browser }) => {
+  const { till, branchId } = await cardBill(page, browser, 'en')
+  await api(page.request, paymentsApi.takeDeposit, {
+    body: { paymentId: crypto.randomUUID(), method: 'card', amountFils: 5_000, detail: 'Mariam, Saturday' },
+    branchId,
+  })
+  await till.goto('/pos/deposits')
+  await till.getByRole('button', { name: 'Give back', exact: true }).click()
+  const dialog = till.getByRole('dialog', { name: 'Give back' })
+  await dialog.getByRole('textbox').fill('Booking cancelled')
+  await dialog.getByRole('button').last().click()
+  const pin = till.getByRole('button', { name: 'Confirm', exact: true })
+  await expect(pin).toBeVisible()
+  await till.keyboard.type('9753')
+  await till.keyboard.press('Enter')
+  await expect(pin).toHaveCount(0)
+  // Now the terminal: saying it is done asks for nobody again.
+  await dialog.getByRole('button').last().click()
+  await expect(till.getByRole('dialog')).toHaveCount(0)
+  expect(await api(page.request, paymentsApi.deposits, { branchId })).toEqual([])
+})
