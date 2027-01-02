@@ -603,5 +603,15 @@
   "problem.refused": "رُفض عند الاستلام",
   "problem.expired": "منتهي الصلاحية",
   "problem.supplier_licence": "رخصة المورد كانت منتهية",
-  "problem.too_long": "مدة طويلة دون تحكم بالحرارة"
+  "problem.too_long": "مدة طويلة دون تحكم بالحرارة",
+  "notice.ramadan_confirm": "يبدأ رمضان حوالي {from}. أدخل تواريخ وساعات هذا العام من تعميم الجهة المختصة.",
+  "ramadan.title": "رمضان",
+  "ramadan.hint": "أدخل ما ينص عليه تعميم هذا العام. لا يُمنع شيء قبل حفظ التواريخ.",
+  "ramadan.from": "أول يوم",
+  "ramadan.to": "آخر يوم",
+  "ramadan.no_music": "لا موسيقى حية ولا دي جي",
+  "ramadan.closed_from": "لا تناول في المكان من",
+  "ramadan.closed_to": "لا تناول في المكان حتى",
+  "ramadan.closed_hint": "خلال النهار. تتطلب الطلبات الخارجية والتوصيل حينها تصريح نهار رمضان المسجل.",
+  "ramadan.ask": "يبدأ رمضان حوالي {date}. أكّد قواعده أدناه."
 }

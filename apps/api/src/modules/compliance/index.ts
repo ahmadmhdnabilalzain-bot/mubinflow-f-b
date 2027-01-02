@@ -19,6 +19,7 @@ export {
   mayServe,
   porkStatusHere,
   porkStatusOf,
+  ramadanStop,
 } from './application/serving.ts'
 export { setUpCompliance, storedAnswers } from './application/setup.ts'
 export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'

@@ -1,4 +1,6 @@
+import { type Emirate, ServingSettings } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
+import { ramadanAsks, ramadanToConfirm } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { entityAt, listBranches, listLegalEntities } from '../../identity/index.ts'
@@ -56,6 +58,8 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
         })
       }
     }
+
+    await askForRamadan(ctx, branch.id, branch.emirate)
 
     const violations = await ctx.tx
       .selectFrom('compliance.violation')
@@ -130,4 +134,27 @@ async function warnOverdueFood(ctx: Ctx, branchId: string): Promise<void> {
       dedupeKey: `compliance.food_overdue:${timer.logId}`,
     })
   }
+}
+
+/** Asks, ahead of Ramadan, for the dates and hours of this year's circular. */
+async function askForRamadan(ctx: Ctx, branchId: string, emirate: Emirate): Promise<void> {
+  const season = ramadanToConfirm(today(ctx))
+  if (!season || ramadanAsks(emirate).length === 0) return
+  const row = await ctx.tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('key', '=', 'compliance.serving')
+    .where('branchId', '=', branchId)
+    .executeTakeFirst()
+  const saved = ServingSettings.safeParse(row?.value ?? {}).data?.ramadan
+  if (saved && saved.to >= season.validFrom) return
+  await ctx.notify({
+    kind: 'compliance.ramadan_confirm',
+    severity: 'warning',
+    params: { from: season.validFrom },
+    link: '/compliance/alcohol',
+    permission: 'compliance.manage',
+    branchId,
+    dedupeKey: `compliance.ramadan:${branchId}:${season.validFrom}`,
+  })
 }

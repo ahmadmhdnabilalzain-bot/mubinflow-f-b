@@ -656,6 +656,19 @@ export const ServingSettings = z.object({
   shishaFrom: Hhmm.nullable().default(null),
   shishaTo: Hhmm.nullable().default(null),
   shishaAreas: z.string().max(500).default(''),
+  /** This year's Ramadan as the circular announced it. Null: not confirmed, nothing is applied. */
+  ramadan: z
+    .object({
+      from: IsoDate,
+      to: IsoDate,
+      /** Dubai: no live music or DJ. */
+      noLiveMusic: z.boolean().default(false),
+      /** Sharjah: no dine-in between these hours (the fast), and takeaway only with the permit. */
+      dineInClosedFrom: Hhmm.nullable().default(null),
+      dineInClosedTo: Hhmm.nullable().default(null),
+    })
+    .nullable()
+    .default(null),
 })
 export type ServingSettings = z.infer<typeof ServingSettings>
 

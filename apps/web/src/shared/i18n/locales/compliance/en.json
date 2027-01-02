@@ -559,5 +559,15 @@
   "problem.refused": "Refused at the door",
   "problem.expired": "Past its date",
   "problem.supplier_licence": "Supplier licence had run out",
-  "problem.too_long": "Too long without temperature control"
+  "problem.too_long": "Too long without temperature control",
+  "notice.ramadan_confirm": "Ramadan starts around {from}. Type in this year’s dates and hours from the authority’s circular.",
+  "ramadan.title": "Ramadan",
+  "ramadan.hint": "Type what this year’s circular says. Nothing is stopped until the dates are saved.",
+  "ramadan.from": "First day",
+  "ramadan.to": "Last day",
+  "ramadan.no_music": "No live music or DJ",
+  "ramadan.closed_from": "No dine-in from",
+  "ramadan.closed_to": "No dine-in until",
+  "ramadan.closed_hint": "By day. Takeaway and delivery then need the daytime permit on file.",
+  "ramadan.ask": "Ramadan starts around {date}. Confirm its rules below."
 }

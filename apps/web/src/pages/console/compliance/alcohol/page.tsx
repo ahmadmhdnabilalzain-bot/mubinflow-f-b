@@ -70,6 +70,9 @@ export default function ServingPage() {
                 <Verdict name={t('serve.shisha')} verdict={data.shisha} />
               </div>
               {licensed && can('compliance.manage') && <Settings settings={data.settings} />}
+              {(branch.emirate === 'DXB' || branch.emirate === 'SHJ') && can('compliance.manage') && (
+                <Ramadan settings={data.settings} />
+              )}
               <h2 className="font-semibold">{t('serving.log')}</h2>
               {data.checks.length === 0 ? (
                 <EmptyState title={t('serving.log_empty')} body={t('serving.log_empty_body')} />
@@ -248,6 +251,84 @@ function Settings({ settings }: { settings: ServingSettings }) {
         <dd>{values.alcoholAreas}</dd>
         <dd>{values.shishaAreas}</dd>
       </dl>
+    </Card>
+  )
+}
+
+/** Only in Dubai and Sharjah: what this year's circular says about Ramadan. */
+function Ramadan({ settings }: { settings: ServingSettings }) {
+  const t = useT('compliance')
+  const toast = useToast()
+  const errorText = useErrorText('compliance')
+  const { branch } = useSession()
+  const [values, setValues] = useState(
+    settings.ramadan ?? {
+      from: '',
+      to: '',
+      noLiveMusic: false,
+      dineInClosedFrom: null as string | null,
+      dineInClosedTo: null as string | null,
+    },
+  )
+  const save = useAction(complianceApi.saveServing, {
+    refreshes: [complianceApi.serving],
+    onDone: () => toast('done', t('saved')),
+  })
+  return (
+    <Card title={t('ramadan.title')}>
+      <form
+        className="grid gap-4 print:hidden"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ body: { ...settings, ramadan: values.from && values.to ? values : null } })
+        }}
+      >
+        <p className="text-ink-soft">{t('ramadan.hint')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            type="date"
+            label={t('ramadan.from')}
+            value={values.from}
+            onChange={(e) => setValues({ ...values, from: e.target.value })}
+          />
+          <TextField
+            type="date"
+            label={t('ramadan.to')}
+            value={values.to}
+            onChange={(e) => setValues({ ...values, to: e.target.value })}
+          />
+        </div>
+        {branch.emirate === 'DXB' ? (
+          <Toggle
+            label={t('ramadan.no_music')}
+            checked={values.noLiveMusic}
+            onChange={(noLiveMusic) => setValues({ ...values, noLiveMusic })}
+          />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(['dineInClosedFrom', 'dineInClosedTo'] as const).map((key) => (
+              <TextField
+                key={key}
+                type="time"
+                label={t(key === 'dineInClosedFrom' ? 'ramadan.closed_from' : 'ramadan.closed_to')}
+                hint={t('ramadan.closed_hint')}
+                value={values[key] ?? ''}
+                onChange={(e) => setValues({ ...values, [key]: e.target.value || null })}
+              />
+            ))}
+          </div>
+        )}
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div>
+          <Button type="submit" busy={save.isPending}>
+            {t('serving.save')}
+          </Button>
+        </div>
+      </form>
     </Card>
   )
 }

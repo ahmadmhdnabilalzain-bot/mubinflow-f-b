@@ -9,7 +9,7 @@ import {
   ServingSettings,
 } from '@mubinflow/contracts'
 import { businessDay, isOn, localDate } from '@mubinflow/core'
-import { type PorkStatus, porkStatus, SERVING } from '@mubinflow/uae-rules'
+import { type PorkStatus, porkStatus, ramadanAsks, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { currentBranch } from './shared.ts'
 
@@ -142,3 +142,39 @@ export async function porkStatusOf(ctx: Ctx, branch: Branch): Promise<PorkStatus
 }
 
 export const porkStatusHere = async (ctx: Ctx) => porkStatusOf(ctx, await currentBranch(ctx))
+
+const OFF_BY_DAY: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator']
+
+/** The venue's confirmed Ramadan, when this moment falls inside it. */
+export async function ramadanAt(ctx: Ctx, at: Date) {
+  const { ramadan } = await settingsOf(ctx)
+  const day = localDate(at)
+  return ramadan && day >= ramadan.from && day <= ramadan.to ? ramadan : null
+}
+
+/**
+ * Sharjah in Ramadan: no dine-in by day, and takeaway or delivery only with the daytime permit. Null: nothing
+ * stops it.
+ */
+export async function ramadanStop(
+  ctx: Ctx,
+  input: { channel: Channel; at: Date },
+): Promise<'ramadan_dine_in' | 'ramadan_permit' | null> {
+  const branch = await currentBranch(ctx)
+  if (!ramadanAsks(branch.emirate).includes('no_daytime_dine_in')) return null
+  const ramadan = await ramadanAt(ctx, input.at)
+  const { dineInClosedFrom: from, dineInClosedTo: to } = ramadan ?? {}
+  if (!from || !to || !isOn({ from, to }, input.at)) return null
+  if (!OFF_BY_DAY.includes(input.channel)) return 'ramadan_dine_in'
+  const permit = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select('r.expiresOn')
+    .where('i.branchId', '=', branch.id)
+    .where('i.ruleKey', '=', 'ramadan_daytime_shj')
+    .orderBy('r.recordedAt', 'desc')
+    .orderBy('r.id', 'desc')
+    .executeTakeFirst()
+  const valid = permit && (!permit.expiresOn || permit.expiresOn >= localDate(input.at))
+  return valid ? null : 'ramadan_permit'
+}
