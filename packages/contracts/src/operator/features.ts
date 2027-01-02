@@ -60,6 +60,10 @@ const API_PATHS: [string, PlanFeature][] = [
 const PAGE_PATHS: [string, PlanFeature][] = [
   ['team/payroll', 'payroll'],
   ['team', 'staff'],
+  ['my', 'staff'],
+  ['host', 'reservations'],
+  ['find-guest', 'guests'],
+  ['safety', 'compliance'],
   ['stock', 'stock'],
   ['purchasing', 'stock'],
   ['compliance', 'compliance'],

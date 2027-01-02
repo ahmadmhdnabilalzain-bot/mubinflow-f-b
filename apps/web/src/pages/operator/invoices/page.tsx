@@ -23,7 +23,7 @@ export default function OpenInvoicesPage() {
   const format = useFormat()
   const [paying, setPaying] = useState<OpenCharge | null>(null)
   const [cancelling, setCancelling] = useState<OpenCharge | null>(null)
-  const query = useApi(customersApi.openCharges)
+  const query = useApi(customersApi.openCharges, { every: 30_000 })
   const today = new Date().toISOString().slice(0, 10)
   return (
     <>

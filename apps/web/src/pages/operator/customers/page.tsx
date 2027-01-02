@@ -33,7 +33,8 @@ export default function CustomersPage() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
-  const query = useApi(customersApi.listCustomers)
+  // The console has no live line, so it asks again by itself.
+  const query = useApi(customersApi.listCustomers, { every: 30_000 })
   const add = can('customers_create') && (
     <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)}>
       {t('customers.add')}

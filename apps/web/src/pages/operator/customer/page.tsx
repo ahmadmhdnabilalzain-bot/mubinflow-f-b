@@ -30,7 +30,7 @@ import {
 
 export default function CustomerPage() {
   const { id = '' } = useParams()
-  const query = useApi(customersApi.customer, { params: { id } })
+  const query = useApi(customersApi.customer, { params: { id }, every: 30_000 })
   return <QueryView query={query}>{(c) => <Customer customer={c} />}</QueryView>
 }
 
