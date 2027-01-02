@@ -253,3 +253,32 @@ test.describe('with a finger', () => {
     await expectGoodPage(page)
   })
 })
+
+test('photos of an area are added with words in both languages, and people need consent', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
+    branchId,
+  })
+  await page.goto('/floor')
+  const photo = await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 300 } })
+  await page
+    .getByLabel('Add a photo: Photos of Hall')
+    .setInputFiles({ name: 'hall.png', mimeType: 'image/png', buffer: photo })
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What it shows, in English').fill('The hall by the windows')
+  await dialog.getByLabel('What it shows, in Arabic').fill('الصالة بجانب النوافذ')
+  await dialog.getByText('People on this photo can be recognised').click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('agreement')
+  await dialog.getByText('Everybody who can be recognised agreed').click()
+  await expectGoodPage(page)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('picture')).toHaveCount(1)
+  await expect(page.getByRole('img', { name: 'The hall by the windows' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove photo' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove photo' }).click()
+  await expect(page.getByTestId('picture')).toHaveCount(0)
+})

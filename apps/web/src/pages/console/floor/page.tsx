@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { AreaDialog } from '@/features/floor/area-dialog'
+import { PicturesPanel } from '@/features/floor/pictures-panel'
 import { QuickSetup, QuickSetupDialog } from '@/features/floor/quick-setup'
 import { ElementPanel, RoomPanel } from '@/features/floor/room-panel'
 import { TableEditor } from '@/features/floor/table-editor'
@@ -267,6 +268,22 @@ function AreaPlan({ area, areas, tables }: Data & { area: Data['areas'][number] 
             {t('table.choose')}
           </p>
         )}
+        {chosen && (
+          <PicturesPanel
+            key={`pictures-${chosen.id}`}
+            title={t('picture.of_table', { name: chosen.name })}
+            subject="table"
+            subjectId={chosen.id}
+            branchId={branch.id}
+          />
+        )}
+        <PicturesPanel
+          title={t('picture.of_area', { name: localName(area) })}
+          subject="area"
+          subjectId={area.id}
+          branchId={branch.id}
+        />
+        <PicturesPanel title={t('picture.of_venue')} subject="venue" branchId={branch.id} />
         <RoomPanel
           room={room}
           venues={branch.venueTypes}

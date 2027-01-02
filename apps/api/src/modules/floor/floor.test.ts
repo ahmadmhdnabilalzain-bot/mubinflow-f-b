@@ -1,8 +1,9 @@
 import { floorApi } from '@mubinflow/contracts'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { nextNames, placeInRows } from './domain/layout.ts'
-import { tableByQrToken } from './index.ts'
+import { guestPictures, setRoomPictureMaker, tableByQrToken } from './index.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -277,5 +278,103 @@ describe('the room', () => {
     await expect(
       waiter.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
     ).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('pictures', () => {
+  const png = async () =>
+    sharp({ create: { width: 40, height: 30, channels: 3, background: '#aa5522' } })
+      .png()
+      .toBuffer()
+  const upload = async (company: TestCompany, publish: boolean) => {
+    const boundary = 'x-boundary'
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\ncontent-disposition: form-data; name="file"; filename="p.png"\r\ncontent-type: image/png\r\n\r\n`,
+      ),
+      await png(),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ])
+    const answer = await t.app.http.inject({
+      method: 'POST',
+      url: `/api/files?public=${publish}`,
+      headers: {
+        authorization: `Bearer ${company.owner.token}`,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: body,
+    })
+    return answer.json().id as string
+  }
+  const words = { altEn: 'The hall', altAr: 'الصالة الرئيسية', view: false, showsPeople: false }
+
+  it('adds, sorts and removes pictures, and asks for consent when people are on them', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const add = async (altEn: string, more: Partial<Parameters<typeof base>[0]> = {}) =>
+      company.owner.call(floorApi.addPicture, {
+        body: {
+          ...words,
+          ...more,
+          altEn,
+          subject: 'area',
+          subjectId: hall?.id,
+          fileId: await upload(company, true),
+        },
+      })
+    const base = (x: typeof words) => x
+    await expect(add('People', { showsPeople: true })).rejects.toMatchObject({ code: 'consent_needed' })
+    const one = await add('First')
+    const two = await add('Second', { showsPeople: true, consent: true } as never)
+    await company.owner.call(floorApi.sortPictures, { body: { ids: [two.id, one.id] } })
+    const list = async () => (await company.owner.call(floorApi.pictures)).pictures.map((p) => p.altEn)
+    expect(await list()).toEqual(['Second', 'First'])
+    await company.owner.call(floorApi.removePicture, { params: { id: two.id } })
+    expect(await list()).toEqual(['First'])
+  })
+
+  it('takes no private file, no file of another company and no picture for a table that is not there', async () => {
+    const company = await venue()
+    const rival = await venue()
+    const add = (fileId: string, subjectId?: string) =>
+      company.owner.call(floorApi.addPicture, {
+        body: { ...words, subject: subjectId ? 'table' : 'venue', subjectId, fileId },
+      })
+    await expect(add(await upload(company, false))).rejects.toMatchObject({ code: 'picture_missing' })
+    await expect(add(await upload(rival, true))).rejects.toMatchObject({ code: 'picture_missing' })
+    const [table] = (await rival.owner.call(floorApi.getPlan)).tables
+    await expect(add(await upload(company, true), table?.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps a made picture private until it is approved, and needs a model and a real photo to make one', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const id = hall?.id ?? ''
+    const make = () => company.owner.call(floorApi.makeAreaPicture, { params: { id } })
+    await expect(make()).rejects.toMatchObject({ code: 'no_image_maker' })
+    const seen: string[] = []
+    setRoomPictureMaker({
+      make: async ({ photos, layout }) => {
+        seen.push(`${photos.length} ${layout}`)
+        return { data: await png(), mime: 'image/png' }
+      },
+    })
+    try {
+      await expect(make()).rejects.toMatchObject({ code: 'needs_photo' })
+      await company.owner.call(floorApi.addPicture, {
+        body: { ...words, subject: 'area', subjectId: id, fileId: await upload(company, true) },
+      })
+      const made = await make()
+      expect(made).toMatchObject({ source: 'made', status: 'waiting' })
+      expect(seen[0]).toMatch(/^1 An indoor dining area.*12 tables/)
+      const anonymous = await t.app.http.inject(`/api/files/${made.fileId}`)
+      expect(anonymous.statusCode).toBe(404)
+      expect(await t.as(company, (ctx) => guestPictures(ctx.inBranch(company.branchId)))).toHaveLength(1)
+      const shown = await company.owner.call(floorApi.approvePicture, { params: { id: made.id } })
+      expect((await t.app.http.inject(`/api/files/${shown.fileId}`)).statusCode).toBe(200)
+      expect(await t.as(company, (ctx) => guestPictures(ctx.inBranch(company.branchId)))).toHaveLength(2)
+    } finally {
+      setRoomPictureMaker(null)
+    }
   })
 })

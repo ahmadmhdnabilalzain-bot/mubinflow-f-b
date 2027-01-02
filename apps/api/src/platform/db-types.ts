@@ -1264,6 +1264,27 @@ export interface FloorDiningTable {
   features: Generated<string[]>
 }
 
+export interface FloorPicture {
+  id: string
+  companyId: string
+  branchId: string
+  subject: 'venue' | 'area' | 'table'
+  subjectId: string
+  fileId: string
+  altEn: string
+  altAr: string
+  position: Generated<number>
+  view: Generated<boolean>
+  source: Generated<'photo' | 'made'>
+  status: Generated<'approved' | 'waiting'>
+  peopleConsent: Generated<boolean>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface FloorSection {
   id: string
   companyId: string
@@ -6934,6 +6955,7 @@ export interface DB {
   'devices.peripheral': DevicesPeripheral
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
+  'floor.picture': FloorPicture
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
   'guests.appSubscription': GuestsAppSubscription

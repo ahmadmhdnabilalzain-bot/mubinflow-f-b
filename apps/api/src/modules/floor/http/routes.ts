@@ -11,6 +11,15 @@ import {
   saveRoom,
   saveTable,
 } from '../application/editing.ts'
+import {
+  addPicture,
+  approvePicture,
+  makeAreaPicture,
+  pictures,
+  removePicture,
+  savePicture,
+  sortPictures,
+} from '../application/pictures.ts'
 import { qrCards, replaceCode } from '../application/qr.ts'
 import {
   assignSection,
@@ -32,6 +41,13 @@ export function floorRoutes(implement: Implement): void {
   implement(floorApi.saveLayout, (ctx, { body }) => saveLayout(ctx, body))
   implement(floorApi.saveRoom, (ctx, { params, body }) => saveRoom(ctx, params.id, body))
   implement(floorApi.copyTable, (ctx, { params }) => copyTable(ctx, params.id))
+  implement(floorApi.pictures, pictures)
+  implement(floorApi.addPicture, (ctx, { body }) => addPicture(ctx, body))
+  implement(floorApi.sortPictures, (ctx, { body }) => sortPictures(ctx, body))
+  implement(floorApi.savePicture, (ctx, { params, body }) => savePicture(ctx, params.id, body))
+  implement(floorApi.removePicture, (ctx, { params }) => removePicture(ctx, params.id))
+  implement(floorApi.makeAreaPicture, (ctx, { params }) => makeAreaPicture(ctx, params.id))
+  implement(floorApi.approvePicture, (ctx, { params }) => approvePicture(ctx, params.id))
   implement(floorApi.removeTable, (ctx, { params }) => removeTable(ctx, params.id))
   implement(floorApi.qrCards, qrCards)
   implement(floorApi.replaceCode, (ctx, { params }) => replaceCode(ctx, params.id))

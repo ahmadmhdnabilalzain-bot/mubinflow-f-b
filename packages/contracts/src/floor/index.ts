@@ -163,6 +163,42 @@ export const QrCard = z.object({
 })
 export type QrCard = z.infer<typeof QrCard>
 
+export const PictureSubject = z.enum(['venue', 'area', 'table'])
+export type PictureSubject = z.infer<typeof PictureSubject>
+
+const Alt = z.string().trim().min(3).max(200)
+
+export const VenuePicture = z.object({
+  id: Id,
+  subject: PictureSubject,
+  subjectId: Id,
+  fileId: Id,
+  altEn: z.string(),
+  altAr: z.string(),
+  position: z.int(),
+  /** What is seen from the table, not the table itself. */
+  view: z.boolean(),
+  /** "made": an illustration by an image model, and said to be one wherever it shows. */
+  source: z.enum(['photo', 'made']),
+  status: z.enum(['approved', 'waiting']),
+})
+export type VenuePicture = z.infer<typeof VenuePicture>
+
+export const AddPictureInput = z.object({
+  subject: PictureSubject,
+  /** The area or table. Left out for the venue itself. */
+  subjectId: Id.optional(),
+  fileId: Id,
+  altEn: Alt,
+  altAr: Alt,
+  view: z.boolean().default(false),
+  /** People can be recognised on it. */
+  showsPeople: z.boolean(),
+  /** They agreed to being shown. Needed when people can be recognised. */
+  consent: z.boolean().default(false),
+})
+export type AddPictureInput = z.infer<typeof AddPictureInput>
+
 export const SHIFTS = ['morning', 'afternoon', 'evening'] as const
 export const FloorShift = z.enum(SHIFTS)
 export type FloorShift = z.infer<typeof FloorShift>
@@ -272,6 +308,69 @@ export const floorApi = {
     scope: 'branch',
     params: IdParams,
     response: PlanTable,
+  }),
+  pictures: endpoint({
+    method: 'GET',
+    path: '/floor/pictures',
+    summary: 'Pictures of the venue, its areas and tables',
+    access: 'floor.manage',
+    scope: 'branch',
+    response: z.object({ pictures: z.array(VenuePicture), canMake: z.boolean() }),
+  }),
+  addPicture: endpoint({
+    method: 'POST',
+    path: '/floor/pictures',
+    summary: 'Add a photo of the venue, an area or a table',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: AddPictureInput,
+    response: VenuePicture,
+  }),
+  savePicture: endpoint({
+    method: 'PUT',
+    path: '/floor/pictures/:id',
+    summary: 'Change what a picture is said to show',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ altEn: Alt, altAr: Alt, view: z.boolean() }),
+    response: VenuePicture,
+  }),
+  sortPictures: endpoint({
+    method: 'PUT',
+    path: '/floor/pictures/order',
+    summary: 'Put the pictures of one subject in order',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: z.object({ ids: z.array(Id).min(1).max(100) }),
+    response: Ok,
+  }),
+  removePicture: endpoint({
+    method: 'DELETE',
+    path: '/floor/pictures/:id',
+    summary: 'Take a picture away',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  makeAreaPicture: endpoint({
+    method: 'POST',
+    path: '/floor/areas/:id/made-picture',
+    summary: 'Have an image model make an illustration of an area from its photos and plan',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: VenuePicture,
+  }),
+  approvePicture: endpoint({
+    method: 'POST',
+    path: '/floor/pictures/:id/approve',
+    summary: 'Show a made picture to guests, after looking at it',
+    access: 'floor.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: VenuePicture,
   }),
   removeTable: endpoint({
     method: 'DELETE',
