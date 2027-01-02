@@ -4749,6 +4749,8 @@ export interface PeopleNote {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  toDay: string | null
+  toUserId: string | null
 }
 
 export interface PeopleNoteTranslation {
