@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 10:10 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 11:20 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -9,7 +9,7 @@
 | 0 Foundation | On `main` |
 | 1 Core | On `main` since pull request 4 |
 | 2 Front line | On `main` since pull request 6 (07:38 UTC): till, table QR ordering, phone and WhatsApp, printers, nightlife, owner reports, guest pages, security, allergies and ID |
-| 3 Ready to sell | **On `main`** since 09:49 (pull request 7). The next round, 242 of 298 checklist points done, is in pull request 9 (`claude/round-4`, draft until everything has run) |
+| 3 Ready to sell | **On `main`** since 09:49 (pull request 7). Round 4 followed at 10:57 (pull request 9), 242 of 298 checklist points done. The joined next round stands at 252 done, 44 partly, 2 missing |
 | 4 Look | After every function is proven: theme, components, pictures, every screen again |
 | 5 Pilot | Needs a venue, a hosting place and the accounts listed below |
 
@@ -21,12 +21,13 @@ Nothing is hosted anywhere yet. No customer uses the system.
 
 | Branch | What it holds | State |
 | --- | --- | --- |
-| `main` | Always what may be deployed | Stages 0 to 3, at 9a324da0 |
+| `main` | Always what may be deployed | Stages 0 to 3 and round 4, at 1fc896ac. Types, unit, install and both Windows checks green on it, browser tests still running at 11:20 |
 | `claude/stage-3`, `claude/stage-3-orders` | Merged with pull request 6 | Finished |
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
-| `claude/round-4` | A frozen copy of stage 5 at c9f8f650, for pull request 9. Only corrections go in | All tests running, here and on GitHub |
+| `claude/round-4` | Merged with pull request 9 | Finished |
+| `claude/urgent` | Security corrections alone, pull request 10. The double order after a lost answer (`claude/urgent-guest`, ordering-faults) follows as soon as it is pushed | Checks running |
 | `claude/stage-5` | `main` plus the next round of everybody. **New work starts from it** | Went on after round 4 was taken |
-| The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults` (each after `claude/`) | Their next round, each from stage 5 | Being built |
+| The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
 
