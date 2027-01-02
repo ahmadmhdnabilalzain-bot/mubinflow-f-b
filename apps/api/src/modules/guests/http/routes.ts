@@ -188,6 +188,7 @@ export function guestsRoutes(implement: Implement): void {
   implement.public(guestsApi.mySubscription, (ctx, { params }) =>
     subscriptions.mySubscription(ctx, params.token),
   )
+  implement.public(guestsApi.myPlanWallet, (ctx, { params }) => subscriptions.myPlanWallet(ctx, params.token))
   implement.public(guestsApi.changeSubscription, (ctx, { params, body }) =>
     subscriptions.changeMySubscription(ctx, params.token, body.action),
   )

@@ -17,6 +17,7 @@
 - Campaign email is sent by this module through the company's mail account (`application/email-campaigns.ts`); WhatsApp and SMS by the inbox.
 
 - A coffee or meal plan is sold a month at a time, each month a prepaid pass (`application/subscriptions.ts`), so money, books and VAT on each use are a pass's. Pausing holds the pass and keeps its days; the guest does it from `/meal-plan/<token>`.
+- A guest keeps cards in the phone's wallet (`platform/wallet`, `application/wallet.ts`): the member card once the sign-up page has proven the number, a coffee or meal plan from its own page, a gift card from the buyer's page, a booking from its page. The barcode of a member card or plan is the regular number. No card carries a balance.
 
 ## With a server in the venue
 
@@ -30,6 +31,7 @@
 
 ## Open
 
+- Wallet cards are made once and not updated: changing them needs Apple's and Google's update services and the seller's keys (`docs/INSTALL.md`). A member card is offered only where the sign-up code can be sent.
 - The guest is attached to an order, not to one seat. Their card code is read by a barcode reader, not by a camera.
 - A subscription renews when staff take the money: charging by itself needs a payment company that keeps the card. The guest cannot pay the next month online.
 - A card sale prints no receipt. VAT on what expires unused is not charged; ask a tax agent.
