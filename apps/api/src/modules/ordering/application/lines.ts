@@ -400,6 +400,18 @@ export async function removeLine(ctx: Ctx, lineId: string): Promise<string> {
   return order.id
 }
 
+/** Who a dish is for. It only says where to put the plate and how to split, so it can change after sending. */
+export async function setSeat(ctx: Ctx, lineId: string, seat: number | null): Promise<string> {
+  const { order, line } = await lockLine(ctx, lineId)
+  if (line.state === 'cancelled' || line.state === 'removed') throw notFound('Item')
+  const state = await loadState(ctx, order)
+  assertUnpaid(state, [lineId])
+  await resetSplit(ctx, state)
+  await ctx.tx.updateTable('ordering.orderLine').set({ seat }).where('id', '=', lineId).execute()
+  await touched(ctx, order.id)
+  return order.id
+}
+
 /** Splits `qty` off a sent line, so that part of it can be cancelled on its own. Returns the new line. */
 async function splitOff(ctx: Ctx, line: LineRow, qty: number): Promise<LineRow> {
   const [kept = 0, taken = 0] = allocate(line.grossFils, [line.qty - qty, qty])

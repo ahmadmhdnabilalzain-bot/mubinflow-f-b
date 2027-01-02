@@ -400,6 +400,8 @@ export type Ticket = z.infer<typeof Ticket>
 export const KitchenBoard = z.object({
   stations: z.array(Station),
   tickets: z.array(Ticket),
+  /** Ready and not yet taken to anybody: what the person at the pass sends out. */
+  toHandOut: z.array(Ticket),
   /** Bumped off in the last while, newest first, so a mistake can be recalled. */
   done: z.array(Ticket),
   /** What is still to be made, added up. */
@@ -554,6 +556,15 @@ export const orderingApi = {
       course: Course.optional(),
       inMinutes: z.int().min(1).max(240).optional(),
     }),
+    response: Order,
+  }),
+  setSeat: endpoint({
+    method: 'PUT',
+    path: '/ordering/lines/:id/seat',
+    summary: 'Who a dish is for, also after it was sent',
+    ...take,
+    params: IdParams,
+    body: z.object({ seat: Seat }),
     response: Order,
   }),
   tableCleared: endpoint({

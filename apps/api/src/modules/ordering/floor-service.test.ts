@@ -105,3 +105,39 @@ describe('what a table is up to (7.2.2)', () => {
     expect((await board()).toClear).toEqual([])
   })
 })
+
+describe('seats (7.2.5)', () => {
+  it('moves a sent dish to another seat, on the ticket and on a split by seat', async () => {
+    const order = await open(tables.T6)
+    const view = await add(order.id, [
+      line(menu.items.latte, { seat: 1 }),
+      line(menu.items.margherita, { seat: 1 }),
+    ])
+    const latte = view.lines[0]?.id ?? ''
+    const moved = await waiter.call(orderingApi.setSeat, { params: { id: latte }, body: { seat: 2 } })
+    expect(moved.lines.map((l) => l.seat)).toEqual([2, 1])
+    expect((await ticketsOf(order.id))[0]?.lines.map((l) => l.seat)).toEqual([2, 1])
+    const split = await waiter.call(orderingApi.split, { params: { id: order.id }, body: { by: 'seat' } })
+    expect(split.checks.map((c) => c.totals.totalFils).sort()).toEqual([2_000, 4_500])
+  })
+})
+
+describe('the pass (7.6.4)', () => {
+  it('keeps ready food in front of the expeditor until it is handed out, and counts what is still to make', async () => {
+    const order = await open(tables.B1)
+    const board = () => kitchen.call(orderingApi.kitchen, { query: {} })
+    const allDay = async () => (await board()).allDay.find((a) => a.name === 'Latte')?.qty ?? 0
+    // Other tables' drinks are on the count too.
+    const before = await allDay()
+    await add(order.id, [line(menu.items.latte, { qty: 3_000 }), line(menu.items.margherita)])
+    expect(await allDay()).toBe(before + 3_000)
+    const [ticket] = await ticketsOf(order.id)
+    for (const from of ['new', 'preparing'] as const) {
+      await kitchen.call(orderingApi.bumpTicket, { params: { id: ticket?.id ?? '' }, body: { from } })
+    }
+    expect(await allDay()).toBe(before)
+    expect((await board()).toHandOut.map((k) => k.id)).toContain(ticket?.id)
+    await waiter.call(orderingApi.serve, { params: { id: order.id } })
+    expect((await board()).toHandOut.map((k) => k.id)).not.toContain(ticket?.id)
+  })
+})

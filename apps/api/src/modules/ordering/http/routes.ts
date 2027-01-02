@@ -16,7 +16,7 @@ import {
   rushOrder,
   serveOrder,
 } from '../application/kitchen.ts'
-import { cancelLine, changeLine, removeLine, repeatRound } from '../application/lines.ts'
+import { cancelLine, changeLine, removeLine, repeatRound, setSeat } from '../application/lines.ts'
 import {
   activeStaff,
   attachFound,
@@ -73,6 +73,9 @@ export function orderingRoutes(implement: Implement): void {
     await fireHeld(ctx, await lockOpenOrder(ctx, params.id), body)
     return orderView(ctx, params.id)
   })
+  implement(api.setSeat, async (ctx, { params, body }) =>
+    orderView(ctx, await setSeat(ctx, params.id, body.seat)),
+  )
   implement(api.tableCleared, async (ctx, { params }) => {
     await clearTable(ctx, params.id)
     return ok

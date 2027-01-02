@@ -630,6 +630,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
         a.course - b.course ||
         stationAt(a.stationId) - stationAt(b.stationId),
     ),
+    toHandOut: done.filter((t) => t.state === 'ready').reverse(),
     done: done.slice(0, 20),
     allDay: [...allDay.values()].sort((a, b) => b.qty - a.qty),
   }

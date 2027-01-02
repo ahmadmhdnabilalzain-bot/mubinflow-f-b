@@ -272,6 +272,7 @@
   "id.document.gcc_id": "بطاقة هوية خليجية",
   "id.no_id": "لا توجد هوية صالحة، لا تقديم",
   "id.under_age": "أقل من {age}، لا تقديم",
+  "kds.hand_out": "جاهز للتقديم",
   "kds.title": "المطبخ",
   "kds.station": "المحطة",
   "kds.expeditor": "كل المحطات",

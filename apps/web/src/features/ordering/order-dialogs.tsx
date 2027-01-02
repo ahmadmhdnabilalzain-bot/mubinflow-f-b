@@ -115,6 +115,36 @@ function DiscountForm({ order, line, onDone }: { order: Order; line: OrderLine |
   )
 }
 
+/** Who the dish is for. Saved at once. */
+function SeatPicker({ order, line }: { order: Order; line: OrderLine }) {
+  const t = useT('ordering')
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const save = useAction(orderingApi.setSeat, { refreshes: REFRESH })
+  const [seat, setSeat] = useState(line.seat)
+  const choose = (next: number | null) => {
+    setSeat(next)
+    save.mutate(
+      { params: { id: line.id }, body: { seat: next } },
+      { onError: (e) => toast('error', errorText(e)) },
+    )
+  }
+  const seats = Math.max(order.covers ?? 4, 4)
+  return (
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="mb-2 font-semibold">{t('seat.label')}</legend>
+      <Chip on={seat === null} onClick={() => choose(null)}>
+        {t('seat.none')}
+      </Chip>
+      {Array.from({ length: seats }, (_, i) => i + 1).map((n) => (
+        <Chip key={n} on={seat === n} onClick={() => choose(n)}>
+          {n}
+        </Chip>
+      ))}
+    </fieldset>
+  )
+}
+
 /** What can be done with one item that is already on the order. */
 export function LineDialog({ order, line, onClose }: { order: Order; line: OrderLine; onClose: () => void }) {
   const t = useT('ordering')
@@ -143,6 +173,7 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
             </Chip>
           </div>
         )}
+        {line.state !== 'cancelled' && <SeatPicker order={order} line={line} />}
         {view === 'discount' && <DiscountForm order={order} line={line} onDone={onClose} />}
         {view === 'cancel' && sent && (
           <>

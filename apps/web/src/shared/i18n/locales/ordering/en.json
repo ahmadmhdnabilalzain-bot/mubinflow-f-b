@@ -272,6 +272,7 @@
   "id.document.gcc_id": "GCC ID card",
   "id.no_id": "No valid ID, do not serve",
   "id.under_age": "Under {age}, do not serve",
+  "kds.hand_out": "Ready to hand out",
   "kds.title": "Kitchen",
   "kds.station": "Station",
   "kds.expeditor": "All stations",
