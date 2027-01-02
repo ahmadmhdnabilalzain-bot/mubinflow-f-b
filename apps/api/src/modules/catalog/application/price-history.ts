@@ -1,6 +1,7 @@
 import type { Channel, ItemType, PriceWhere, WeeklySchedule } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { type PriceRule, ruledPrice, standingPrice } from '../domain/pricing.ts'
+import { branchChanges } from './branch-menu.ts'
 import { type PriceChange, recordPrices } from './shared.ts'
 
 // An offer or a branch or channel price changes what a guest pays without touching the usual price. It is written into
@@ -42,6 +43,15 @@ async function effectsOf(
     .where('status', '=', 'active')
     .where('soldBy', '!=', 'open')
     .execute()
+  const ownIn = new Map<string, Awaited<ReturnType<typeof branchChanges>>>()
+  // An offer for every branch is also told for each branch that has its own price for a dish.
+  const asked = await ctx.tx
+    .selectFrom('catalog.branchItem')
+    .select(['branchId', 'itemId', 'priceFils'])
+    .execute()
+  const priced = new Set(asked.flatMap((a) => (a.priceFils === null ? [] : [`${a.itemId}|${a.branchId}`])))
+  const branches = rule.branchIds ?? [...new Set(asked.map((a) => a.branchId))]
+  for (const branchId of branches) ownIn.set(branchId, await branchChanges(ctx, branchId))
   const held = new Map<string, Held>()
   for (const item of items) {
     const sectionIds = (sectionsOf.get(item.id) ?? []).map((p) => p.sectionId)
@@ -50,14 +60,18 @@ async function effectsOf(
       rule.itemTypes.includes(item.type) ||
       rule.sectionIds.some((s) => sectionIds.includes(s))
     if (!covered) continue
-    for (const branchId of rule.branchIds ?? [null]) {
-      const base = standingPrice({ ...item, type: item.type as ItemType, sectionIds }, others, {
+    const named = rule.branchIds ?? [null, ...branches.filter((b) => priced.has(`${item.id}|${b}`))]
+    for (const branchId of named) {
+      // A branch with its own price for the dish starts from that one.
+      const own = branchId ? ownIn.get(branchId)?.priceOf(item.id, item.priceFils) : undefined
+      const here = { ...item, priceFils: own ?? item.priceFils, type: item.type as ItemType, sectionIds }
+      const base = standingPrice(here, others, {
         branchId: branchId ?? '',
         channel: (rule.channels.length === 1 ? rule.channels[0] : '') as Channel,
         areaId: rule.areaIds?.length === 1 ? rule.areaIds[0] : undefined,
       })
       // A standing price replaces the usual one. A timed one is counted from what holds in that place.
-      const from = rule.schedule ? base : item.priceFils
+      const from = rule.schedule ? base : here.priceFils
       held.set(`${item.id}|${branchId}`, {
         itemId: item.id,
         itemName: item.name,

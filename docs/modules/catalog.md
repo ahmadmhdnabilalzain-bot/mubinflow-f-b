@@ -69,3 +69,9 @@ Off until a branch switches it on (the sold-out screen, or the stock step of set
 - When and why a dish went and came is kept in `catalog.stock_outage`, for the lost-sales figures later.
 
 Limits: a larger size is not stopped by itself when only it cannot be made; lines typed but not yet sent are not counted; guest phones ask every 6 seconds.
+
+## What a branch may change
+
+- Head office (`catalog.manage_prices` for the whole company, in the cloud) sets per branch a price band and whether dishes may be taken off.
+- The branch changes them at Menu, This branch. A branch price replaces the company price before offers are taken off, and is held inside today's band, so narrowing it or moving the company price needs no cleaning up.
+- `sellableMenu` and the printed menu both apply it. A hidden dish counts only while head office still allows hiding.

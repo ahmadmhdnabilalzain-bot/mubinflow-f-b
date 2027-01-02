@@ -84,6 +84,9 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  // The venue's own front door for guests. What a plan leaves out is not offered on it.
+  '/public-page',
+  '/public-page-settings',
   '/tax',
   '/sync',
   '/operator',
@@ -138,6 +141,8 @@ const API_PATHS: [string, PlanFeature][] = [
 
 /** Pages are listed one by one, as they are written in their route.ts: a new page is a new decision. */
 export const EVERY_PLAN_PAGES: readonly string[] = [
+  'v/:slug',
+  'settings/public-page',
   // Learning the system is not something a plan withholds.
   'guide',
   '',
@@ -167,6 +172,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'menu/photos',
   'offers',
   'menu/prices',
+  'menu/branch',
   'menu/suggestions',
   'menu/translations',
   'money/e-invoicing',
@@ -195,6 +201,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/quote/:id',
   'quote/:branchId/:token',
   'pos',
+  'pos/calls',
   'pos/counter',
   'pos/deposits',
   'pos/doubts',
@@ -262,10 +269,8 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['purchasing', 'stock'],
   ['kitchen-orders', 'stock'],
   ['supplier', 'stock'],
-  ['weigh', 'stock'],
+  ['portion-check', 'stock'],
   ['supplier-order', 'stock'],
-  ['supplier', 'stock'],
-  ['supplier', 'stock'],
   ['print/purchase-order', 'stock'],
   ['compliance', 'compliance'],
   ['safety', 'compliance'],

@@ -12,6 +12,7 @@ import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
 import {
   Badge,
   Button,
@@ -176,6 +177,10 @@ function Delivery({
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
+  const sending = `receive:${order?.id ?? 'no-order'}`
+  const [changed, setChanged] = useState(false)
+  /** Saved the first time, and the form was changed since: say what is there. */
+  const [kept, setKept] = useState<{ number: number; lines: string[] } | null>(null)
   const save = useAction(purchasingApi.receive, {
     refreshes: [
       purchasingApi.receiving,
@@ -183,7 +188,9 @@ function Delivery({
       purchasingApi.orders,
       purchasingApi.suggestions,
     ],
-    onDone: () => {
+    onDone: ({ already }) => {
+      sendingDone(sending)
+      if (already && changed) return setKept(already)
       toast('done', t('receive.done'))
       onDone()
     },
@@ -217,15 +224,11 @@ function Delivery({
   const submit = async () => {
     let photoFileId: string | null = null
     if (photo) photoFileId = (await uploadFile(photo, { origin: 'document' })).id
-    save.mutate({
-      body: {
-        supplierId,
-        orderId: order?.id ?? null,
-        reference: reference || null,
-        photoFileId,
-        lines: ready,
-      },
-    })
+    const said = { supplierId, orderId: order?.id ?? null, reference: reference || null, lines: ready }
+    const form = formKey(sending, said)
+    setChanged(form.changed)
+    setKept(null)
+    save.mutate({ body: { ...said, sendingKey: form.key, photoFileId } })
   }
   return (
     <div className="grid gap-4">
@@ -277,7 +280,21 @@ function Delivery({
           {errorText(save.error)}
         </p>
       )}
-      <Button size="lg" busy={save.isPending} disabled={!supplierId || ready.length === 0} onClick={submit}>
+      {kept && (
+        <div role="alert" className="grid gap-1 rounded-card border border-warn bg-warn-soft p-3">
+          <p className="font-medium">{t('receive.already', { number: kept.number })}</p>
+          {kept.lines.map((line) => (
+            <bdi key={line}>{line}</bdi>
+          ))}
+          <p>{t('receive.already_then')}</p>
+        </div>
+      )}
+      <Button
+        size="lg"
+        busy={save.isPending}
+        disabled={!supplierId || ready.length === 0 || kept !== null}
+        onClick={submit}
+      >
         {t('receive.save')}
       </Button>
       <Button size="lg" variant="quiet" onClick={onDone}>

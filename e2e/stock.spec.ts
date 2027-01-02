@@ -453,7 +453,7 @@ test('a portion is weighed at the pass and the difference shows by dish', async 
     params: { kind: 'item', id: dish },
     body: { outputQty: 1_000, lines: [{ ingredientId: chickenId, qty: 200_000 }] },
   })
-  await page.goto('/weigh')
+  await page.goto('/portion-check')
   await page.getByLabel('Weight (g)').fill('240')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('40 g more than the recipe')).toBeVisible()

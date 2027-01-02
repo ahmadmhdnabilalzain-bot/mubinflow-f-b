@@ -1,12 +1,29 @@
 import { createContext, useContext } from 'react'
-import ar from '../../../shared/i18n/locales/guest/ar.json'
-import en from '../../../shared/i18n/locales/guest/en.json'
+import type en from '../../../shared/i18n/locales/guest/en.json'
 
 export type Lang = 'en' | 'ar'
 type Text = keyof typeof en
 /** "cart.open" stands for cart.open_one, cart.open_few and so on. */
 type Key = Text | (Text extends infer K ? (K extends `${infer Base}_other` ? Base : never) : never)
-const texts: Record<Lang, Record<string, string>> = { en, ar }
+/** Each language is a file of its own: a phone loads the one it reads. */
+const files: Record<Lang, () => Promise<{ default: Record<string, string> }>> = {
+  en: () => import('../../../shared/i18n/locales/guest/en.json'),
+  ar: () => import('../../../shared/i18n/locales/guest/ar.json'),
+}
+const texts: Partial<Record<Lang, Record<string, string>>> = {}
+
+export const hasTexts = (lang: Lang) => lang in texts
+
+/** Resolves once the texts are here. A line that drops is asked again, as there is nothing to show without them. */
+export async function loadTexts(lang: Lang): Promise<void> {
+  while (!texts[lang]) {
+    try {
+      texts[lang] = (await files[lang]()).default
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+    }
+  }
+}
 
 export function firstLanguage(): Lang {
   const saved = localStorage.getItem('mf.lang')
@@ -16,7 +33,7 @@ export function firstLanguage(): Lang {
 
 /** `over` replaces texts, which the further menu languages do for allergens and warnings. */
 export function tools(lang: Lang, over: Record<string, string> = {}) {
-  const table = { ...texts[lang], ...over }
+  const table: Record<string, string> = { ...texts[lang], ...over }
   const locale = lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-AE'
   const amount = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'Asia/Dubai' })

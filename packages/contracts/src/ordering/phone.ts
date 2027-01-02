@@ -48,7 +48,14 @@ export const GuestBill = z.object({
   brand: GuestBrand,
   orderNumber: z.int(),
   lines: z.array(
-    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), amountFils: z.int() }),
+    z.object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      amountFils: z.int(),
+      /** Sold by weight: the quantity is grams. */
+      weighed: z.boolean().optional(),
+    }),
   ),
   totals: InvoiceTotals,
   openFils: z.int(),

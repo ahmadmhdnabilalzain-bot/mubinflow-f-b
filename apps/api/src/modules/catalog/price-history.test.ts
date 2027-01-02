@@ -158,6 +158,49 @@ describe('price history', () => {
   })
 })
 
+describe('a branch’s own price', () => {
+  const free = (priceBandBp: number) => {
+    t.clock.advance({ minutes: 1 })
+    return company.owner.call(catalogApi.saveBranchFreedom, {
+      body: { branchId: company.branchId, priceBandBp, mayHide: false },
+    })
+  }
+  const ask = (priceFils: number | null) => {
+    t.clock.advance({ minutes: 1 })
+    return company.owner.call(catalogApi.saveBranchItem, {
+      params: { id: latte() },
+      body: { priceFils, hidden: false },
+      branchId: company.branchId,
+    })
+  }
+
+  it('is in the history, also when head office takes the freedom back, and a happy hour counts from it', async () => {
+    const usualFils = await usual()
+    const own = usualFils + usualFils / 2
+    await free(5_000)
+    await ask(own)
+    await save(newId(), happyHour())
+    t.clock.set('2027-01-01T18:00:00+04:00')
+    expect(await onTill()).toBe(own / 2)
+    const rows = await history()
+    const told = rows.map((r) => [r.where?.branchId ?? null, r.oldFils, r.newFils, r.source])
+    expect(told.slice(0, 2)).toEqual(
+      expect.arrayContaining([
+        [null, usualFils, usualFils / 2, 'offer'],
+        [company.branchId, own, own / 2, 'offer'],
+      ]),
+    )
+    expect(told[2]).toEqual([company.branchId, usualFils, own, 'edit'])
+    await free(0)
+    expect((await history())[0]).toMatchObject({
+      oldFils: own,
+      newFils: usualFils,
+      byName: 'Owner',
+      where: { branchId: company.branchId },
+    })
+  })
+})
+
 describe('a happy hour percentage', () => {
   it('is taken off the price the guest would otherwise pay in that branch', async () => {
     await save(newId())

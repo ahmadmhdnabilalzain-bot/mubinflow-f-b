@@ -226,3 +226,44 @@ test('a guest is put on an order in two taps, and by their own card', async ({ p
   await expect(page.getByText('Layla Hassan')).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('the owner says one sentence, sees who and what, and approves', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  for (const [i, name] of ['Sara', 'Omar'].entries()) {
+    const guest = await api(page.request, guestsApi.create, {
+      body: { name, phones: [`050123000${i}`] },
+      branchId,
+    })
+    await api(page.request, guestsApi.setMarketing, {
+      params: { id: guest.id },
+      body: { channels: ['whatsapp'] },
+      branchId,
+    })
+  }
+  await api(page.request, guestsApi.saveMarketingSettings, {
+    body: { from: '09:00', to: '18:00', maxPerWeek: 2, approvalConfirmed: true },
+    branchId,
+  })
+  await page.goto('/guests/marketing')
+  await page.getByRole('button', { name: 'Ask the assistant' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Quiet Mondays' }).click()
+  await dialog.getByRole('button', { name: 'Propose' }).click()
+  await expect(dialog.getByText('To whom: 2 of 2')).toBeVisible()
+  await expect(dialog.getByLabel('Message in English')).toHaveValue(/Monday/)
+  await dialog.getByRole('checkbox', { name: 'Omar' }).click()
+  await expect(dialog.getByText('To whom: 1 of 2')).toBeVisible()
+  await expectGoodPage(page)
+  await dialog.getByRole('button', { name: 'Approve and send to 1' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Quiet Mondays')).toBeVisible()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await useArabic(page)
+  await page.reload()
+  await page.getByRole('button', { name: 'اسأل المساعد' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'يوم الاثنين هادئ' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'اقترح' }).click()
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Sara' })).toBeVisible()
+  await expectGoodPage(page)
+})
