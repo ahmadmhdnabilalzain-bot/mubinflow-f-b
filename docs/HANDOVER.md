@@ -59,6 +59,26 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | audit | Four people who never saw the system: waiter, guest, accountant, bar owner |
 | security | Guests who are staff earn nothing; review of what joins |
 
+### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
+
+| Session | Extras, in this order |
+| --- | --- |
+| guest-rest | E4, E5, E3 |
+| venue-booking | E1, E2, E9, E8 |
+| ordering-faults | E6, E21, E7 |
+| supply-rest | E15, E16, E17, E18, E19 |
+| accounts-rest | E23, E24, E35, E27 |
+| insights | E22, E25, E11, E26 |
+| people-rest | E30, E29, E28, E31 |
+| segments | E33, E32, E34, E14 |
+| nightlife | E36, E37, E38, E10 |
+| guest-money | E12, E13 |
+| installer | E20 |
+| operator | E39 |
+| setup | E40 |
+
+What the second sweep of competitors finds missing goes before these.
+
 ## Rules agreed with the owner of the project
 
 - Done means tested, proven and merged to `main` with every check green. The lead session may open and merge pull requests for that.
