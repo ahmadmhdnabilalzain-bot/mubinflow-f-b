@@ -5,6 +5,7 @@ import { alertSettings, saveAlertRule } from '../application/alerts.ts'
 import { ask } from '../application/ask.ts'
 import { branchCauses } from '../application/branches.ts'
 import { cameraSettings, camerasHere, openCameras, saveCameraSettings } from '../application/cameras.ts'
+import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
@@ -58,6 +59,16 @@ export function insightsRoutes(implement: Implement): void {
   })
   implement(insightsApi.camerasHere, (ctx) => camerasHere(ctx))
   implement(insightsApi.openCameras, (ctx, { body }) => openCameras(ctx, body))
+  implement(insightsApi.contests, (ctx) => contests(ctx))
+  implement(insightsApi.saveContest, async (ctx, { params, body }) => {
+    await saveContest(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(insightsApi.removeContest, async (ctx, { params }) => {
+    await removeContest(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(insightsApi.myContests, (ctx) => myContests(ctx))
   implement(insightsApi.ask, (ctx, { query }) => ask(ctx, query.q))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)

@@ -58,3 +58,7 @@ A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`):
 ## Cameras
 
 From a cancelled item, a refund, an opened drawer or a cash difference, one tap opens the venue's own camera system at that minute (`application/cameras.ts`). The owner writes one address per camera with `[start]`, `[end]`, `[date]` or `[time]` in it. Right `insights.cameras`; every opening is in the activity log; no picture is stored or passed on, no face recognition. An address with a password in it is refused. Never tried with a real camera system.
+
+## Staff contests
+
+A manager names a prize and the days, on sales without VAT or on portions of chosen dishes (`application/contests.ts`). Standings are read from the invoices each time, so a refund takes its share back. Alcohol cannot be chosen and counts for nothing. Staff see them on their own page; in a sales contest only their own money, with everyone’s places.

@@ -521,7 +521,77 @@ export const CameraEvent = z.object({
 })
 export type CameraEvent = z.infer<typeof CameraEvent>
 
+export const ContestInput = z.object({
+  name: z.string().trim().min(2).max(80),
+  prize: z.string().trim().min(2).max(120),
+  /** sales: money sold without VAT. dishes: portions of the chosen dishes. Alcohol counts in neither. */
+  metric: z.enum(['sales', 'dishes']),
+  itemIds: z.array(Id).max(100).default([]),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+})
+export type ContestInput = z.input<typeof ContestInput>
+
+const Place = z.object({ place: z.int(), name: z.string(), nameAr: z.string().nullable() })
+const contestFields = {
+  id: Id,
+  name: z.string(),
+  prize: z.string(),
+  metric: z.enum(['sales', 'dishes']),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+  state: z.enum(['coming', 'running', 'over']),
+}
+export const Contest = z.object({
+  ...contestFields,
+  itemIds: z.array(Id),
+  standings: z.array(Place.extend({ userId: Id, score: z.number() })),
+})
+export type Contest = z.infer<typeof Contest>
+export const MyContest = z.object({
+  ...contestFields,
+  mine: z.object({ place: z.int(), score: z.number() }).nullable(),
+  /** Null: a colleague's money, which only the manager sees. */
+  places: z.array(Place.extend({ score: z.number().nullable() })),
+})
+export type MyContest = z.infer<typeof MyContest>
+
 export const insightsApi = {
+  contests: endpoint({
+    method: 'GET',
+    path: '/insights/contests',
+    summary: 'The staff contests of this branch and their standings',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    response: z.array(Contest),
+  }),
+  saveContest: endpoint({
+    method: 'PUT',
+    path: '/insights/contests/:id',
+    summary: 'Start or change a staff contest',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    params: IdParams,
+    body: ContestInput,
+    response: Ok,
+  }),
+  removeContest: endpoint({
+    method: 'DELETE',
+    path: '/insights/contests/:id',
+    summary: 'Remove a staff contest',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  myContests: endpoint({
+    method: 'GET',
+    path: '/insights/my-contests',
+    summary: 'The contests I am in, and my place',
+    access: 'session',
+    scope: 'branch',
+    response: z.array(MyContest),
+  }),
   cameraSettings: endpoint({
     method: 'GET',
     path: '/insights/cameras',

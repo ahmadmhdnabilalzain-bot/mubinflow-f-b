@@ -22,4 +22,9 @@ export const insightsPermissions = {
     ar: 'مشاهدة الكاميرات من إلغاء أو استرداد أو فرق نقدي',
     roles: ['manager'],
   },
+  'insights.manage_contests': {
+    en: 'Run sales contests for the staff',
+    ar: 'إدارة مسابقات المبيعات للموظفين',
+    roles: ['manager'],
+  },
 } satisfies PermissionDefs

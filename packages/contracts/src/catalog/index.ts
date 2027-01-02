@@ -181,6 +181,8 @@ export type SellableMenu = z.infer<typeof SellableMenu>
 
 /** A short list of everything on the menus, for pages of other modules that link to menu items. */
 export const IndexedItem = z.object({
+  /** Left out of staff contests, among other things. */
+  containsAlcohol: z.boolean(),
   id: Id,
   brandId: Id,
   name: z.string(),
