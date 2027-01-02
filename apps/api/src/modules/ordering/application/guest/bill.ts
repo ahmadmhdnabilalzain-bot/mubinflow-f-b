@@ -5,6 +5,7 @@ import type { PublicCtx } from '../../../../platform/http.ts'
 import { createSession, setSessionCookie } from '../../../../platform/session.ts'
 import { getBranch, getCompany } from '../../../identity/index.ts'
 import {
+  heldForBill,
   onlinePayment,
   onlinePaymentsOn,
   otherWays,
@@ -68,7 +69,9 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
       throw conflict('check_changed', 'The bill was split again. Ask our staff for the new one')
     }
     const totals = sumTotals(checks)
-    const openFils = order.status === 'open' ? checks.reduce((s, c) => s + c.openFils, 0) : 0
+    // What the order's own deposit covers is not asked of the guest.
+    const owed = order.status === 'open' ? checks.reduce((s, c) => s + c.openFils, 0) : 0
+    const openFils = Math.max(0, owed - (await heldForBill(inside, orderId)))
     const brand = await guestBrand(inside, { itemIds: state.lines.map((l) => l.menuItemId) })
     const branch = await getBranch(inside)
     const company = await getCompany(inside)
@@ -96,7 +99,7 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
           ),
       totals,
       openFils,
-      state: order.status === 'cancelled' ? 'cancelled' : openFils > 0 ? 'open' : 'paid',
+      state: order.status === 'cancelled' ? 'cancelled' : owed > 0 ? 'open' : 'paid',
       payBy: order.status === 'open' ? order.payBy : null,
       dueAt: order.dueAt,
       canPay,

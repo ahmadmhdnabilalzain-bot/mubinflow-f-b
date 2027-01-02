@@ -35,8 +35,12 @@ export {
   startCard,
 } from './application/card.ts'
 export {
+  answerDeposits,
+  assertDepositAnswered,
   depositLeftFor,
+  depositUnansweredFils,
   describeDeposits,
+  heldForBill,
   openDeposits,
   referToDeposits,
   takeDeposit,

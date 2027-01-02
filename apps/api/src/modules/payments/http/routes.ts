@@ -14,7 +14,13 @@ import {
   listChargebacks,
   recordChargeback,
 } from '../application/chargebacks.ts'
-import { depositList, depositsToReturn, openDeposits, takeDeposit } from '../application/deposits.ts'
+import {
+  answerDeposits,
+  depositList,
+  depositsToReturn,
+  openDeposits,
+  takeDeposit,
+} from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
 import { feeCheck, feeRules, removeFeeRule, saveFeeClaim, saveFeeRule } from '../application/fee-check.ts'
 import {
@@ -191,6 +197,10 @@ export function paymentsRoutes(register: Implement): void {
     return ok
   })
   implement(api.deposits, async (ctx) => depositList(ctx, await openDeposits(ctx)))
+  implement(api.answerDeposit, async (ctx, { params, body }) => {
+    await answerDeposits(ctx, params.id, body)
+    return ok
+  })
   implement(api.refundDeposit, async (ctx, { params, body }) => {
     await refundDeposit(ctx, params.id, body)
     return ok

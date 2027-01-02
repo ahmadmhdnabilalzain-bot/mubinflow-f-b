@@ -5187,6 +5187,23 @@ export interface PaymentsChargeback {
   rowNode: string | null
 }
 
+export interface PaymentsDepositAnswer {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  depositId: string
+  useOnBill: boolean
+  choice: 'keep' | 'give_back'
+  reason: string
+  byName: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsDepositInvoice {
   id: string
   companyId: string
@@ -9009,6 +9026,7 @@ export interface DB {
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositAnswer': PaymentsDepositAnswer
   'payments.depositInvoice': PaymentsDepositInvoice
   'payments.depositSlip': PaymentsDepositSlip
   'payments.feeClaim': PaymentsFeeClaim

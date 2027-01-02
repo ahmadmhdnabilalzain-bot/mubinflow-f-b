@@ -311,6 +311,10 @@ export const Attempt = z.object({
 })
 export type Attempt = z.infer<typeof Attempt>
 
+/** What becomes of deposit money a bill does not use. */
+export const DepositChoiceKind = z.enum(['keep', 'give_back'])
+export type DepositChoiceKind = z.infer<typeof DepositChoiceKind>
+
 export const Deposit = z.object({
   id: Id,
   leftFils: z.int(),
@@ -325,6 +329,12 @@ export const Deposit = z.object({
   forAt: IsoDateTime.nullable().default(null),
   /** The bill it was for is paid, and this much was not needed: it is the guest's. */
   toReturn: z.boolean().default(false),
+  /** Somebody at the till said it is to be given back. */
+  returnAsked: z.boolean().default(false),
+  /** Held for this very order: it comes off its bill before any other money. */
+  own: z.boolean().default(false),
+  /** Somebody set it aside on this bill, on purpose. */
+  setAside: DepositChoiceKind.nullable().default(null),
 })
 export type Deposit = z.infer<typeof Deposit>
 
@@ -361,6 +371,8 @@ export const PayView = z.object({
   /** Change of the last cash taken on this bill, still this cashier's to hand over. */
   change: z.object({ paymentId: Id, fils: z.int() }).nullable(),
   deposits: z.array(Deposit),
+  /** Of what is free to pay, what the order's own deposit takes: nobody is asked for it again. */
+  heldFils: z.int().default(0),
   /** Passes of the guest on the bill that cover something on it. */
   passes: z.array(z.object({ accountId: Id, usesLeft: z.int(), label: z.string().nullable() })),
   /** Store credit of the guest on the bill. */
@@ -1182,6 +1194,21 @@ export const paymentsApi = {
     approval: true,
     params: IdParams,
     body: z.object({ refundId: Id, reason: Reason, cardDone: z.boolean().default(false) }),
+    response: Ok,
+  }),
+  answerDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/orders/:id/deposit-answer',
+    summary: 'Say what happens to the deposit held for an order',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      /** False sets the deposit aside: the bill is paid without it. */
+      useOnBill: z.boolean(),
+      choice: DepositChoiceKind,
+      reason: Reason,
+    }),
     response: Ok,
   }),
   giftPage: endpoint({

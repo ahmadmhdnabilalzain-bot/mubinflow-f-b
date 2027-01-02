@@ -18,8 +18,9 @@ import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { linkKey } from './address-key.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, QR_REFERENCE, received } from './attempts.ts'
+import { heldForBill } from './deposits.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
-import { assertInvoiceable } from './pay.ts'
+import { applyHeldDeposits, assertInvoiceable } from './pay.ts'
 import { sendBackSurplus } from './surplus.ts'
 
 /** The smallest card payment we send to a company. */
@@ -120,7 +121,8 @@ export async function startOnlinePayment(
   ctx: Ctx,
   input: OnlinePaymentRequest,
 ): Promise<{ paymentId: string; payUrl: string }> {
-  const { purpose, amountFils, tipFils, language } = input
+  const { purpose, tipFils, language } = input
+  let { amountFils } = input
   if (!Number.isInteger(amountFils) || !Number.isInteger(tipFils) || amountFils <= 0 || tipFils < 0) {
     throw invalid('bad_amount', 'The amount must be more than nothing')
   }
@@ -162,6 +164,17 @@ export async function startOnlinePayment(
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
     assertInvoiceable(check)
     await assertMaySettle(ctx, check.orderId)
+    // The order's own deposit comes off first: a guest is never asked for it again.
+    const held = await heldForBill(ctx, check.orderId)
+    if (held > 0) {
+      if (held >= check.openFils) {
+        throw conflict('deposit_covers_bill', 'The deposit already covers this bill')
+      }
+      await applyHeldDeposits(ctx, input.checkId)
+      const left = await checkForPayment(ctx, input.checkId)
+      amountFils = Math.min(amountFils, left?.openFils ?? 0)
+      check.openFils = left?.openFils ?? 0
+    }
 
     // The same person pressing Pay again.
     const open = await samePage(
