@@ -33,7 +33,11 @@ test('a guest is told the minimum charge, agrees about allergies and can read th
   await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
   await api(page.request, guestOrderingApi.saveShop, { body: { enabled: true }, branchId })
   await api(page.request, guestOrderingApi.saveConsumerNotice, {
-    body: { minimumChargeFils: 5_000, termsEn: 'Orders are cooked when paid.', termsAr: 'يطهى الطلب عند الدفع.' },
+    body: {
+      minimumChargeFils: 5_000,
+      termsEn: 'Orders are cooked when paid.',
+      termsAr: 'يطهى الطلب عند الدفع.',
+    },
     branchId,
   })
 
