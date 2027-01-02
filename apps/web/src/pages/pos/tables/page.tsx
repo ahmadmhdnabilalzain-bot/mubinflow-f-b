@@ -108,7 +108,7 @@ export default function TablesPage() {
               {rest.map((order) => (
                 <li key={order.id}>
                   <Tile
-                    name={`#${order.number}`}
+                    name={order.servedTables.length ? order.servedTables.join(' + ') : `#${order.number}`}
                     hint={
                       order.handover
                         ? `${t(`handover.${order.handover}`)}${order.car ? ` · ${order.car}` : ''}`

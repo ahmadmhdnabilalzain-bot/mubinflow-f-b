@@ -1,4 +1,4 @@
-import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
+import type { Allergen, GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
 import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
@@ -91,6 +91,7 @@ export function Cart({
   state,
   shop,
   kiosk,
+  allergies,
   onChange,
   onSent,
   onClose,
@@ -100,6 +101,8 @@ export function Cart({
   state: GuestState
   shop: GuestShopInfo | null
   kiosk: boolean
+  /** Told on this phone for this visit, with their yes. */
+  allergies: readonly Allergen[]
   onChange: (cart: Chosen[]) => void
   onSent: (sent: { orderNumber: number; waiting: boolean; payBy: string | null }) => void
   onClose: () => void
@@ -152,6 +155,7 @@ export function Cart({
       ...(way ? { fulfilment: way } : {}),
       ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
       expectedFils: goods,
+      ...(allergies.length ? { allergies: [...allergies], allergyConsent: true as const } : {}),
     }
     const text = JSON.stringify(body)
     if (key.current.body !== text) key.current = { body: text, key: newId() }

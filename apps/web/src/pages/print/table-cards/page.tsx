@@ -8,8 +8,8 @@ import { useT } from '@/shared/i18n'
 import ar from '@/shared/i18n/locales/floor/ar.json'
 import en from '@/shared/i18n/locales/floor/en.json'
 import { cx } from '@/shared/lib/cx'
+import { qrDrawing } from '@/shared/lib/qr.ts'
 import { Button, ChipGroup, EmptyState, QueryView, SelectField } from '@/shared/ui'
-import { qrDrawing } from './qr.ts'
 
 /** Card sizes on A4. Millimetres; the gap between cards holds the cut marks. */
 const SIZES = {

@@ -256,6 +256,7 @@
   "doc.method_deposit": "Deposit",
   "doc.method_house_account": "On account",
   "doc.method_room_charge": "Room charge",
+  "doc.method_owner": "Owner’s account",
   "doc.method_staff_meal": "Staff meal",
   "doc.method_bank_transfer": "Bank transfer",
   "doc.method_other": "Other",

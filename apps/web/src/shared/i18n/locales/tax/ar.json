@@ -256,6 +256,7 @@
   "doc.method_deposit": "عربون",
   "doc.method_house_account": "على الحساب",
   "doc.method_room_charge": "على الغرفة",
+  "doc.method_owner": "حساب المالك",
   "doc.method_staff_meal": "وجبة موظف",
   "doc.method_bank_transfer": "تحويل بنكي",
   "doc.method_other": "أخرى",

@@ -1,6 +1,7 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { Services } from '../../../platform/services.ts'
+import { payPage, returnedGuest } from '../application/pay-page.ts'
 import { testPay, testPayPage } from '../application/test-pay.ts'
 import { receiveWebhook } from '../application/webhooks.ts'
 
@@ -8,7 +9,13 @@ const Params = z.object({ id: z.uuid() })
 /** A gateway sends many in a busy hour. This only stops somebody hammering with unsigned ones. */
 const LIMIT = { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }
 
-/** What gateways and their payment pages call. No sign-in: a webhook proves itself by its signature. */
+const callbackOf = (request: FastifyRequest) => ({
+  rawBody: String(request.body ?? ''),
+  headers: request.headers,
+  query: request.url.split('?')[1] ?? '',
+})
+
+/** What payment companies and their pages call. No sign-in: a callback proves itself, or is asked about. */
 export function paymentWebhooks(app: FastifyInstance, services: Services): void {
   // Signatures are over the exact bytes sent, so the body stays text here.
   app.removeContentTypeParser('application/json')
@@ -21,10 +28,42 @@ export function paymentWebhooks(app: FastifyInstance, services: Services): void 
     (_request, body, done) => done(null, body),
   )
 
-  app.post('/payments/webhooks/:id', { ...LIMIT, bodyLimit: 256 * 1024 }, async (request) => {
+  // Some companies send text/plain, or no content type at all.
+  app.addContentTypeParser('*', { parseAs: 'string' }, (_request, body, done) => done(null, body))
+
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/payments/webhooks/:id',
+    ...LIMIT,
+    bodyLimit: 256 * 1024,
+    handler: async (request) => {
+      const { id } = Params.parse(request.params)
+      await receiveWebhook(services, id, callbackOf(request))
+      return { ok: true }
+    },
+  })
+
+  app.get('/payments/pay-page/:id', LIMIT, async (request, reply) => {
     const { id } = Params.parse(request.params)
-    await receiveWebhook(services, id, String(request.body ?? ''), request.headers)
-    return { ok: true }
+    const page = await payPage(services, id)
+    return reply
+      .header('content-security-policy', page.securityPolicy)
+      .header('cache-control', 'no-store')
+      .type('text/html; charset=utf-8')
+      .send(page.html)
+  })
+
+  // Where a company sends the guest's browser back to, some of them by posting a form.
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/payments/return/:id',
+    ...LIMIT,
+    bodyLimit: 256 * 1024,
+    handler: async (request, reply) => {
+      const { id } = Params.parse(request.params)
+      const to = await returnedGuest(services, id, callbackOf(request))
+      return reply.code(303).header('location', to).send()
+    },
   })
 
   app.get('/payments/test-pay/:id', LIMIT, async (request, reply) => {

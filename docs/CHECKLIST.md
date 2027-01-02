@@ -18,7 +18,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | --- | --- | --- | --- | --- | --- |
 | 7.1 POS and order taking | 17 | 15 | 2 | 0 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
-| 7.3 Bills, payments and tips | 16 | 13 | 3 | 0 | 0 |
+| 7.3 Bills, payments and tips | 16 | 14 | 2 | 0 | 0 |
 | 7.4 Menu, pricing and images | 14 | 10 | 4 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
@@ -41,12 +41,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
-| **Total** | 298 | 249 | 47 | 2 | 0 |
+| **Total** | 298 | 250 | 46 | 2 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 122 | 25 | 1 | 0 |
+| Should | 148 | 123 | 24 | 1 | 0 |
 | Differentiator | 28 | 21 | 6 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -109,7 +109,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.8 | M | Full tax invoice with TRN, also after payment | done | bill-dialog "Invoice for a company"; web:features/tax/invoice-panel.tsx; tax.test.ts 112; e2e/tax.spec.ts 66 | After payment only from the back office, not the till. Over AED 10,000 the till takes the company address before any money (payments/company-bill.test.ts; e2e/payments.spec.ts) |
 | 7.3.9 | M | Cash rounding | done | till settings coin; till.test 73 | |
 | 7.3.10 | S | Tip pooling by role or hours | done | web:pages/console/team/payroll/rules.tsx; api:people/domain/share.ts; people.test.ts ~554; domain/pay.test.ts 334 | "Role" is points per person |
-| 7.3.11 | S | House accounts, corporate credit, staff meals, owner, room | partly | pos/pay room, house account (accounts with limit), staff meal; till.test 417; payments/company-and-account.test.ts; pos/room and console/hotel (segments/hotel.test); console/canteen (segments/counter.test); e2e/ledger, segments | No owner account; a meal account and a customer account are kept apart |
+| 7.3.11 | S | House accounts, corporate credit, staff meals, owner, room | done | pos/pay house account (chosen from the list), staff meal, owner, room; payments/on-account.test.ts; e2e/payments.spec "typed name" (EN, AR) | |
 | 7.3.12 | S | Deposits as liability | done | pos/deposits; till.test 376; api:ledger/domain/posting.test.ts 122 | |
 | 7.3.13 | S | WhatsApp payment links, Aani, BNPL | partly | Phone orders send a pay link: features/ordering/phone-panel.tsx; ordering/phone.test.ts:128; e2e/phone-orders.spec.ts:11 | No Aani or BNPL; link only for phone orders; never tried with a real message or payment company |
 | 7.3.14 | S | Multi-currency cash | done | payments/foreign.test.ts; e2e/payments.spec.ts; Money, Till | Owner's own rates, notes only, change in AED. Not for deposits, and refunds go back in AED. Not on the printed receipt |

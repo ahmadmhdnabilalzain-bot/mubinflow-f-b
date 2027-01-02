@@ -26,6 +26,8 @@ export const PAYMENT_METHODS = [
   'house_account',
   'room_charge',
   'staff_meal',
+  /** Eaten or taken by the owners: money they took out. */
+  'owner',
   'bank_transfer',
   /** A prepaid pass: money taken when it was sold, used a visit at a time. */
   'pass',
