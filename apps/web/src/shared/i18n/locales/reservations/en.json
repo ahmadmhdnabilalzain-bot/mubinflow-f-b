@@ -591,5 +591,8 @@
   "rules.part.whenCutOff": "Bookings while the server cannot be reached",
   "rules.part.cutOffMinutes": "Unreachable after",
   "rules.part.answerMinutes": "Time to answer a request",
-  "notice.request": "{name} asks for a table. Confirm or decline it."
+  "notice.request": "{name} asks for a table. Confirm or decline it.",
+  "ahead.add": "Add {name}",
+  "ahead.note": "Note for {name}",
+  "ahead.at_the_table": "Ask at the table"
 }

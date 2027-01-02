@@ -411,5 +411,9 @@
   "fair.confirm": "This is our table",
   "fair.who_had": "Who had what?",
   "error.split_changed": "The split was changed. Look at it once more",
-  "error.share_paid": "This share is already paid"
+  "error.share_paid": "This share is already paid",
+  "add_dish": "Add {name}",
+  "edit_dish": "Edit {name}",
+  "edit": "Edit",
+  "save_line": "Save · {amount}"
 }
