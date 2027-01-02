@@ -14,6 +14,32 @@ import { getSupplier } from './suppliers.ts'
 
 type Input = z.output<typeof ReceiptInput>
 
+/** The delivery already saved under this key, as it was saved. */
+async function savedBefore(ctx: Ctx, sendingKey: string) {
+  await ctx.lock(`purchasing.sending:${sendingKey}`)
+  const found = await ctx.tx
+    .selectFrom('purchasing.receipt')
+    .select(['id', 'number', 'valueFils'])
+    .where('sendingKey', '=', sendingKey)
+    .executeTakeFirst()
+  if (!found) return null
+  const lines = await ctx.tx
+    .selectFrom('purchasing.receiptLine')
+    .select(['id', 'ingredientName', 'packName', 'packs'])
+    .where('receiptId', '=', found.id)
+    .orderBy('position')
+    .execute()
+  return {
+    id: found.id,
+    valueFils: found.valueFils,
+    lineIds: lines.map((l) => l.id),
+    already: {
+      number: found.number,
+      lines: lines.map((l) => `${l.packs / 1_000} × ${l.packName}: ${l.ingredientName}`),
+    },
+  }
+}
+
 /** Records what actually arrived and tells stock. Orders move to partly or fully received. */
 export async function receive(
   ctx: Ctx,
@@ -21,6 +47,9 @@ export async function receive(
   /** came: the day the goods arrived, when that is not today. */
   options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
 ) {
+  // Before anything is judged: the order may have moved on because of this very delivery.
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
   const supplier = await getSupplier(ctx, input.supplierId)
   let orderLines = new Map<string, PurchaseOrder['lines'][number]>()
   if (input.orderId) {
@@ -124,6 +153,7 @@ export async function receive(
       receivedOn: options.came ?? day,
       valueFils,
       receivedByName: ctx.actor.name,
+      sendingKey: input.sendingKey ?? null,
     })
     .execute()
   const lineIds = lines.map(() => ctx.newId())
@@ -192,7 +222,7 @@ export async function receive(
   }
   await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })
   await ctx.live('purchasing')
-  return { id, valueFils, lineIds }
+  return { id, valueFils, lineIds, already: undefined }
 }
 
 export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {

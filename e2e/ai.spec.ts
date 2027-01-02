@@ -75,9 +75,9 @@ test('a note between staff is read in the reader’s own language, with the orig
   })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/my')
-  await page.getByRole('button', { name: 'Write a note' }).click()
-  await page.getByLabel('Write a note').fill('No onions today')
-  await page.getByRole('button', { name: 'Send note' }).click()
+  await page.getByRole('button', { name: 'Write a message' }).click()
+  await page.getByLabel('Write a message').fill('No onions today')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByTestId('staff-note')).toContainText('No onions today')
 
   await page.getByRole('combobox').first().selectOption('hi')

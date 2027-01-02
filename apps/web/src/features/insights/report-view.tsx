@@ -42,7 +42,7 @@ const CHARTED: Partial<Record<ReportKind, string>> = {
   weekdays: 'net',
   prime: 'prime',
 }
-const GROUPED: readonly ReportKind[] = ['items', 'sections', 'profit_dishes', 'profit_channels']
+const GROUPED: readonly ReportKind[] = ['items', 'sections', 'brands', 'profit_dishes', 'profit_channels']
 const PROFIT: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
 
 export function ReportView({

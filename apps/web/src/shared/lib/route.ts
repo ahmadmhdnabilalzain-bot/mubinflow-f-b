@@ -50,6 +50,8 @@ export interface PageRoute {
     order: number
     /** Something small beside the label, such as a count of what is unread. Shown beside a folded group too. */
     badge?: ComponentType
+    /** Used all through a shift: stays at the top, outside its group, when the menu folds. */
+    pinned?: boolean
   }
   page: () => Promise<{ default: ComponentType }>
 }

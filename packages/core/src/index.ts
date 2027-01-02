@@ -1,4 +1,5 @@
 export * from './ageing.ts'
+export * from './allergens.ts'
 export * from './allergy-words.ts'
 export * from './bill-rows.ts'
 export * from './bill-totals.ts'

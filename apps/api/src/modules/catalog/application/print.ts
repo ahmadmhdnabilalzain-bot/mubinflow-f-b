@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { type PriceRule, priceNow } from '../domain/pricing.ts'
+import { branchChanges } from './branch-menu.ts'
 import { today } from './shared.ts'
 
 /**
@@ -33,10 +34,15 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     .where('i.status', '=', 'active')
     .orderBy('p.position')
     .execute()
-  const items = rows.filter(
-    (i) =>
-      !i.notInBranches.includes(branch.id) && !(noAlcohol && (i.type === 'alcohol' || i.containsAlcohol)),
-  )
+  const own = await branchChanges(ctx)
+  const items = rows
+    .filter(
+      (i) =>
+        !i.notInBranches.includes(branch.id) &&
+        !own.hides(i.id) &&
+        !(noAlcohol && (i.type === 'alcohol' || i.containsAlcohol)),
+    )
+    .map((i) => ({ ...i, priceFils: own.priceOf(i.id, i.priceFils) }))
   const sizes =
     items.length === 0
       ? []

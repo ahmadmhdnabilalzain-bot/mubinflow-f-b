@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+import { unzip } from '../../../test/wallet-zip.ts'
 
 // A coffee or meal plan: a month at a time, each month a prepaid pass.
 
@@ -84,6 +85,11 @@ describe('a subscription', () => {
       status: 'active',
       usesLeft: 20,
     })
+    // The same plan for the phone's wallet, found at the till by the guest's regular number.
+    const card = await phone.call(guestsApi.myPlanWallet, { params: { token } })
+    const pass = unzip(card.apple ?? '')['pass.json']?.toString() ?? ''
+    expect(pass).toContain('20 lattes a month')
+    expect(pass).toContain(c.guest.regularNumber)
     const act = (action: 'pause' | 'resume' | 'end') =>
       phone.call(guestsApi.changeSubscription, { params: { token }, body: { action } })
     await act('pause')
@@ -113,6 +119,9 @@ describe('a subscription', () => {
       usesLeft: 19,
     })
     await expect(act('resume')).rejects.toMatchObject({ code: 'subscription_ended' })
+    await expect(phone.call(guestsApi.myPlanWallet, { params: { token } })).rejects.toMatchObject({
+      status: 404,
+    })
     await expect(
       phone.call(guestsApi.mySubscription, { params: { token: 'nothing-here' } }),
     ).rejects.toMatchObject({ status: 404 })
