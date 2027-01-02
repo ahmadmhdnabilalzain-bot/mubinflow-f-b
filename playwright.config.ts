@@ -58,12 +58,25 @@ export default defineConfig({
       })),
     },
   },
-  projects: [
-    {
-      name: 'desktop',
-      use: { ...devices['Desktop Chrome'], locale: 'en-AE', viewport: { width: 1366, height: 768 } },
-    },
-  ],
+  projects: process.env.MF_E2E_WEBKIT
+    ? [
+        {
+          name: 'safari',
+          use: {
+            ...devices['Desktop Safari'],
+            locale: 'en-AE',
+            viewport: { width: 1366, height: 768 },
+            // Playwright's WebKit cannot watch a page that a service worker serves.
+            serviceWorkers: 'block',
+          },
+        },
+      ]
+    : [
+        {
+          name: 'desktop',
+          use: { ...devices['Desktop Chrome'], locale: 'en-AE', viewport: { width: 1366, height: 768 } },
+        },
+      ],
   // The cloud, and next to it fresh servers as they would stand in a venue. A server is connected only once, so each
   // journey that connects one has its own: sync the first, the team the second.
   webServer: [

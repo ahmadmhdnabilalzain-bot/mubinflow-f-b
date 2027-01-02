@@ -82,10 +82,13 @@ export async function expectGoodPage(page: Page) {
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(0)
 }
 
+/** What WebKit logs for a request or a piece of the app still on its way when the page is left. */
+const LEFT_BEHIND = /due to access control checks|Importing a module script failed/
+
 /** Fails a test when the page logs an error, which includes every missing text. */
 export const test = base.extend<{ noConsoleErrors: undefined }>({
   noConsoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
       const errors: string[] = []
       page.on('console', (message) => {
         // The browser logs every 4xx answer by itself. Those are checked by the tests, not here.
@@ -94,7 +97,7 @@ export const test = base.extend<{ noConsoleErrors: undefined }>({
       })
       page.on('pageerror', (error) => errors.push(String(error)))
       await use(undefined)
-      expect(errors).toEqual([])
+      expect(errors.filter((e) => !(browserName === 'webkit' && LEFT_BEHIND.test(e)))).toEqual([])
     },
     { auto: true },
   ],

@@ -588,7 +588,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
               ))}
             </div>
           )}
-        <div className="flex items-center gap-2">
+        {/* Wraps: on a narrow phone these do not fit in one row, and Send must never be pushed off the screen. */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             size="lg"
             variant="secondary"
