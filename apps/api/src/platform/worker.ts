@@ -200,7 +200,7 @@ export class Worker {
       .filter((d): d is { schedule: Schedule; period: string } => d.period !== null)
     if (due.length === 0) return
     for (const { companyId, branches, runsCompanyWork } of await this.#responsibilities()) {
-      const jobs = due.flatMap(
+      const planned = due.flatMap(
         ({ schedule, period }): { schedule: Schedule; period: string; branchId: string | null }[] => {
           if (schedule.each === 'branch') {
             return branches.map((branchId) => ({ schedule, period: `${period}/${branchId}`, branchId }))
@@ -208,6 +208,22 @@ export class Worker {
           return schedule.each === 'server' || runsCompanyWork ? [{ schedule, period, branchId: null }] : []
         },
       )
+      // One look tells which already ran, which is nearly all of them: claiming each would be a transaction apiece.
+      const ran = planned.length
+        ? await runAs(this.#services, { companyId, branchId: null, actor: SYSTEM_ACTOR }, (ctx) =>
+            ctx.tx
+              .selectFrom('platform.jobRun')
+              .select(['job', 'period'])
+              .where(
+                'period',
+                'in',
+                planned.map((job) => job.period),
+              )
+              .execute(),
+          )
+        : []
+      const done = new Set(ran.map((r) => `${r.job} ${r.period}`))
+      const jobs = planned.filter((job) => !done.has(`${job.schedule.name} ${job.period}`))
       for (const { schedule, period, branchId } of jobs) {
         const as = { companyId, branchId, actor: SYSTEM_ACTOR }
         const claimed = await runAs(this.#services, as, (ctx) =>

@@ -1,4 +1,5 @@
 import type {
+  Allergen,
   EventPayload,
   KitchenBoard,
   KitchenState,
@@ -12,20 +13,16 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { getBranch } from '../../identity/index.ts'
-import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
+import { itemIndex } from '../../catalog/index.ts'
+import { getBranch, listBrands } from '../../identity/index.ts'
+import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
+import { assertIdChecked } from './id-check.ts'
+import { assertPacked, stillToPack } from './packing.ts'
+import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { readSettings } from './settings.ts'
-import { about, guestOf, tableIdsOf, tableNames, touched } from './shared.ts'
-import {
-  assertInCharge,
-  knownAllergies,
-  type LineRow,
-  lockOrder,
-  type OrderRow,
-  optionsOf,
-  partsOf,
-} from './state.ts'
+import { about, allergiesOf, tableIdsOf, tableNames, touched } from './shared.ts'
+import { assertInCharge, type LineRow, lockOrder, type OrderRow, optionsOf, partsOf } from './state.ts'
 
 export async function listStations(ctx: Ctx): Promise<Station[]> {
   const rows = await ctx.tx
@@ -57,8 +54,8 @@ export function soldItems(line: LineRow): SoldItem[] {
   ]
 }
 
-const plainOptions = (list: { name: string; nameAr: string | null; qty: number }[]) =>
-  list.map(({ name, nameAr, qty }) => ({ name, nameAr, qty }))
+const plainOptions = (list: { name: string; nameAr: string | null; qty: number; onSide?: boolean }[]) =>
+  list.map(({ name, nameAr, qty, onSide }) => ({ name, nameAr, qty, ...(onSide ? { onSide } : {}) }))
 
 /** What has to be made for a line, and where. A set menu is made dish by dish. */
 function dishesOf(line: LineRow) {
@@ -95,10 +92,23 @@ export async function sendLines(
   ctx: Ctx,
   order: OrderRow,
   lines: readonly LineRow[],
-  options: { holdCourses?: readonly number[]; rush?: boolean } = {},
+  options: {
+    holdCourses?: readonly number[]
+    rush?: boolean
+    /** Staff sending, as opposed to food already paid for: the ID question must have been answered. */
+    askId?: boolean
+    /** Already paid, so an order that waits for its payment may go in. */
+    paid?: boolean
+  } = {},
 ): Promise<void> {
   if (lines.length === 0) return
+  // The one way into the kitchen, so an order that waits for payment cannot slip in by another door.
+  if (order.payBy && !options.paid) {
+    throw conflict('waiting_for_payment', 'This order goes to the kitchen once it is paid')
+  }
   await checkServing(ctx, order, order.channel, lines)
+  // After the law's own "no": nobody is asked for an ID for what may not be sold anyway.
+  if (options.askId) assertIdChecked(ctx, order, lines)
   const stations = await listStations(ctx)
   const { releaseLeadMinutes } = await readSettings(ctx)
   const releaseAt = order.dueAt
@@ -108,6 +118,7 @@ export async function sendLines(
   const dishes = lines.flatMap(dishesOf).filter((d) => d.area !== 'none')
   const groups = Map.groupBy(dishes, (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}`)
   const now = ctx.now.toISOString()
+  const fired: string[] = []
   for (const group of groups.values()) {
     const first = group[0]
     if (!first) continue
@@ -131,6 +142,7 @@ export async function sendLines(
         firedAt: held ? null : now,
       })
       .execute()
+    if (!held) fired.push(ticketId)
     await ctx.tx
       .insertInto('ordering.ticketLine')
       .values(
@@ -156,7 +168,11 @@ export async function sendLines(
     .where('id', 'in', ids)
     .execute()
   const tables = await tableIdsOf(ctx, order.id)
-  await ctx.emit('ordering.lines_sent', { ...about(order, tables), lines: lines.flatMap(soldItems) })
+  const sent = { ...about(order, tables), lines: lines.flatMap(soldItems) }
+  await announce(ctx, order, 'ordering.lines_sent', sent)
+  if (fired.length) {
+    await announce(ctx, order, 'ordering.tickets_fired', { orderId: order.id, ticketIds: fired })
+  }
   await ctx.audit('ordering.sent', {
     entity: 'order',
     entityId: order.id,
@@ -187,12 +203,50 @@ export async function fireHeld(
   if (input.course !== undefined) query = query.where('course', '=', input.course)
   const fired = await query.returning('id').execute()
   if (fired.length === 0) throw conflict('nothing_held', 'Nothing is being held')
+  if (!input.inMinutes) {
+    const ticketIds = fired.map((t) => t.id)
+    await announce(ctx, order, 'ordering.tickets_fired', { orderId: order.id, ticketIds })
+  }
   await ctx.audit('ordering.fired', {
     entity: 'order',
     entityId: order.id,
     details: { number: order.number, course: input.course ?? null, inMinutes: input.inMinutes ?? null },
   })
   await touched(ctx, order.id)
+}
+
+/** The guests are in a hurry: what the kitchen has and has not finished goes to the front of its screen. */
+export async function rushOrder(ctx: Ctx, order: OrderRow): Promise<void> {
+  const rushed = await ctx.tx
+    .updateTable('ordering.ticket')
+    .set({ rush: true })
+    .where('orderId', '=', order.id)
+    .where('state', 'in', ['held', 'new', 'preparing'])
+    .returning('id')
+    .execute()
+  if (rushed.length === 0) throw conflict('nothing_to_rush', 'The kitchen has nothing left to hurry')
+  await ctx.audit('ordering.rushed', {
+    entity: 'order',
+    entityId: order.id,
+    details: { number: order.number },
+  })
+  await touched(ctx, order.id)
+}
+
+/**
+ * Tells the kitchen's printers that an order's allergies changed. Screens show them by themselves; paper that is
+ * already out does not.
+ */
+export async function warnKitchen(ctx: Ctx, orderId: string): Promise<void> {
+  const order = await lockOrder(ctx, orderId)
+  const fired = await ctx.tx
+    .selectFrom('ordering.ticket')
+    .select('id')
+    .where('orderId', '=', orderId)
+    .where('state', 'in', ['new', 'preparing', 'ready'])
+    .execute()
+  if (fired.length === 0) return
+  await announce(ctx, order, 'ordering.allergy_told', { orderId, ticketIds: fired.map((t) => t.id) })
 }
 
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
@@ -203,10 +257,16 @@ export async function releaseDueTickets(ctx: Ctx): Promise<void> {
     .where('branchId', '=', ctx.branch)
     .where('state', '=', 'held')
     .where('releaseAt', '<=', ctx.now.toISOString())
-    .returning('orderId')
+    .returning(['id', 'orderId'])
     .execute()
-  for (const ticket of released) {
-    await ctx.live('ordering', { id: ticket.orderId })
+  for (const [orderId, tickets] of Map.groupBy(released, (t) => t.orderId)) {
+    const order = await ctx.tx
+      .selectFrom('ordering.guestOrder')
+      .select('practice')
+      .where('id', '=', orderId)
+      .executeTakeFirstOrThrow()
+    await announce(ctx, order, 'ordering.tickets_fired', { orderId, ticketIds: tickets.map((t) => t.id) })
+    await ctx.live('ordering', { id: orderId })
   }
 }
 
@@ -240,7 +300,7 @@ async function announceReady(ctx: Ctx, order: OrderRow, lineIds: string[]): Prom
     .execute()
   const ready = [...new Set(lineIds)].filter((id) => !waiting.some((w) => w.lineId === id))
   if (ready.length === 0) return
-  await ctx.emit('ordering.lines_ready', {
+  await announce(ctx, order, 'ordering.lines_ready', {
     ...about(order, await tableIdsOf(ctx, order.id)),
     lineIds: ready,
   })
@@ -270,22 +330,72 @@ const allCancelled = async (ctx: Ctx, ticketId: string) =>
     .where('cancelledAt', 'is', null)
     .executeTakeFirst())
 
+/** What a ticket must warn of: the table's allergies, and those of anybody whose dish on it was confirmed. */
+function warningsOf(
+  known: readonly Allergen[],
+  lines: readonly { allergyConflicts: string[]; cancelledAt: string | null }[],
+): Allergen[] {
+  const live = lines.filter((l) => !l.cancelledAt).flatMap((l) => l.allergyConflicts as Allergen[])
+  return [...new Set([...known, ...live])]
+}
+
+async function unseenAllergies(
+  ctx: Ctx,
+  order: OrderRow,
+  ticket: { id: string; allergySeen: string[] },
+): Promise<Allergen[]> {
+  const lines = await ctx.tx
+    .selectFrom('ordering.ticketLine as t')
+    .innerJoin('ordering.orderLine as l', 'l.id', 't.lineId')
+    .select(['l.allergyConflicts', 't.cancelledAt'])
+    .where('t.ticketId', '=', ticket.id)
+    .execute()
+  return warningsOf(await allergiesOf(ctx, order), lines).filter((a) => !ticket.allergySeen.includes(a))
+}
+
 /**
  * Moves a ticket one step on. The caller says which step it saw, so two people bumping at the same moment
  * move it once. Waiters may hand out what is ready; the rest is the kitchen's.
  */
-export async function bumpTicket(ctx: Ctx, ticketId: string, from: KitchenState): Promise<void> {
+export async function bumpTicket(
+  ctx: Ctx,
+  ticketId: string,
+  from: KitchenState,
+  sawAllergies?: readonly Allergen[],
+): Promise<void> {
   const { order, ticket } = await lockTicket(ctx, ticketId)
   if (from !== 'ready' || !ctx.can('ordering.take_orders')) ctx.require('ordering.run_kitchen')
   if (ticket.state !== from) return
-  const to = (await allCancelled(ctx, ticketId)) ? 'served' : nextState(ticket.state)
+  // A ticket whose dishes were all cancelled has nothing left to warn about.
+  const cancelled = await allCancelled(ctx, ticketId)
+  const unseen = cancelled ? [] : await unseenAllergies(ctx, order, ticket)
+  if (unseen.length > 0) {
+    ctx.require('ordering.run_kitchen')
+    if (!unseen.every((a) => sawAllergies?.includes(a))) {
+      throw conflict('allergy_unseen', 'Say first that you saw the allergy')
+    }
+    await ctx.tx
+      .updateTable('ordering.ticket')
+      .set({ allergySeen: [...ticket.allergySeen, ...unseen], allergySeenBy: ctx.actor.name })
+      .where('id', '=', ticketId)
+      .execute()
+    await ctx.audit('ordering.allergy_seen', {
+      entity: 'order',
+      entityId: order.id,
+      details: { number: order.number, allergens: unseen, by: ctx.actor.name },
+    })
+    // On food that is cooking or ready it says only that: a warning is not a "ready" or a "served".
+    if (ticket.state !== 'new') return ctx.live('ordering', { id: order.id })
+  }
+  const to = cancelled ? 'served' : nextState(ticket.state)
   if (!to) throw conflict('ticket_held', 'This ticket has not been fired yet')
+  if (to === 'served' && !cancelled) await assertPacked(ctx, order)
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.ticket')
     .set({
       state: to,
-      ...(to === 'preparing' ? { startedBy: ctx.actor.name } : {}),
+      ...(to === 'preparing' ? { startedBy: ctx.actor.name, startedAt: ticket.startedAt ?? now } : {}),
       ...(to === 'ready' ? { readyAt: now } : {}),
       ...(to === 'served' ? { servedAt: now } : {}),
     })
@@ -306,6 +416,9 @@ export async function bumpLine(ctx: Ctx, ticketLineId: string, ready: boolean): 
   const { order, ticket } = await lockTicket(ctx, found.ticketId)
   if (ticket.state === 'held') throw conflict('ticket_held', 'This ticket has not been fired yet')
   if (ticket.state === 'served') return
+  if (ready && (await unseenAllergies(ctx, order, ticket)).length > 0) {
+    throw conflict('allergy_unseen', 'Say first that you saw the allergy')
+  }
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.ticketLine')
@@ -323,7 +436,7 @@ export async function bumpLine(ctx: Ctx, ticketLineId: string, ready: boolean): 
   const state = waiting ? 'preparing' : 'ready'
   await ctx.tx
     .updateTable('ordering.ticket')
-    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now) })
+    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now), startedAt: ticket.startedAt ?? now })
     .where('id', '=', ticket.id)
     .execute()
   if (ready) await announceReady(ctx, order, [found.lineId])
@@ -353,6 +466,19 @@ export async function recallTicket(ctx: Ctx, ticketId: string): Promise<void> {
 
 /** Everything ready for one order was handed to the guest. */
 export async function serveOrder(ctx: Ctx, order: OrderRow): Promise<void> {
+  await assertPacked(ctx, order)
+  const ready = await ctx.tx
+    .selectFrom('ordering.ticket')
+    .selectAll()
+    .where('orderId', '=', order.id)
+    .where('state', '=', 'ready')
+    .execute()
+  for (const ticket of ready) {
+    if (await allCancelled(ctx, ticket.id)) continue
+    if ((await unseenAllergies(ctx, order, ticket)).length > 0) {
+      throw conflict('allergy_unseen', 'The kitchen has not seen the allergy yet')
+    }
+  }
   await ctx.tx
     .updateTable('ordering.ticket')
     .set({ state: 'served', servedAt: ctx.now.toISOString() })
@@ -360,6 +486,16 @@ export async function serveOrder(ctx: Ctx, order: OrderRow): Promise<void> {
     .where('state', '=', 'ready')
     .execute()
   await touched(ctx, order.id)
+}
+
+/** Names the brand of a ticket's dishes. With one brand there is nothing to tell apart. */
+async function brandNames(ctx: Ctx): Promise<(itemIds: string[]) => string | null> {
+  const brands = await listBrands(ctx)
+  if (brands.length < 2) return () => null
+  const names = new Map(brands.map((b) => [b.id, b.name]))
+  const brandOf = new Map((await itemIndex(ctx)).map((i) => [i.id, i.brandId]))
+  return (itemIds) =>
+    [...new Set(itemIds.map((id) => names.get(brandOf.get(id) ?? '')).filter(Boolean))].join(' · ') || null
 }
 
 async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
@@ -387,25 +523,34 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       't.readyAt',
       't.cancelledAt',
       't.position',
+      'l.menuItemId',
       'l.qty',
       'l.soldBy',
       'l.seat',
       'l.note',
       'l.leaveOut',
+      'l.allergens',
       'l.allergyConflicts',
       'l.allergyConfirmedBy',
+      'l.prepMinutes',
+      'l.parts',
     ])
     .where('t.ticketId', 'in', ticketIds)
     .orderBy('t.position')
     .orderBy('t.cancelledAt', (o) => o.asc().nullsFirst())
     .execute()
   const stations = await listStations(ctx)
+  const brandOf = await brandNames(ctx)
   const names = await tableNames(ctx)
-  const { lateAfterMinutes } = await readSettings(ctx)
+  const settings = await readSettings(ctx)
+  const { lateAfterMinutes, cookTogether } = settings
+  const unpacked = new Set<string>()
+  for (const order of settings.packCheck ? orders : []) {
+    if (await stillToPack(ctx, order, settings)) unpacked.add(order.id)
+  }
   const allergies = new Map<string, Ticket['allergies']>()
   for (const order of orders) {
-    const guest = await guestOf(ctx, order)
-    allergies.set(order.id, knownAllergies(order, guest?.allergies.map((a) => a.allergen) ?? []))
+    allergies.set(order.id, await allergiesOf(ctx, order))
   }
   const tables = await ctx.tx
     .selectFrom('ordering.orderTable')
@@ -425,18 +570,39 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   return ticketIds.flatMap((id) => {
     const ticket = ticketById.get(id)
     const order = ticket && orderById.get(ticket.orderId)
-    if (!ticket || !order) return []
+    // A practice order that was put away leaves the screen with it.
+    if (!ticket || !order || (order.practice && order.status === 'cancelled')) return []
     const station = stations.find((s) => s.id === ticket.stationId)
+    const known = allergies.get(order.id) ?? []
+    const own = linesOf.get(id) ?? []
+    const warnings = warningsOf(known, own)
+    const unseen = own.every((l) => l.cancelledAt) ? [] : warnings
+    // A dish of a set menu has its own cooking time.
+    const delays = cookTogether
+      ? startDelays(
+          own.map((l) => {
+            if (l.cancelledAt) return null
+            const part = l.setName
+              ? partsOf(l as unknown as LineRow).find((p) => p.name === l.name)
+              : undefined
+            return (part ? part.prepMinutes : l.prepMinutes) ?? null
+          }),
+        )
+      : []
     return {
       id: ticket.id,
       orderId: order.id,
       orderNumber: order.number,
       channel: order.channel as Ticket['channel'],
+      practice: order.practice,
+      brand: brandOf(own.map((l) => l.menuItemId)),
       tableNames: names(
         (tablesOf.get(order.id) ?? [])
           .filter((t) => !t.releasedAt || order.status !== 'open')
           .map((t) => t.tableId),
       ),
+      handover: order.handover as Ticket['handover'],
+      car: order.car,
       customerName: order.customerName,
       covers: order.covers,
       waiterName: order.waiterName,
@@ -445,16 +611,21 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       stationNameAr: station?.nameAr ?? null,
       course: ticket.course,
       state: ticket.state,
+      dueAt: order.dueAt,
       rush: ticket.rush,
       recalled: ticket.recalled,
-      allergies: allergies.get(order.id) ?? [],
+      allergies: warnings,
+      unseenAllergies: ticket.state === 'served' ? [] : unseen.filter((a) => !ticket.allergySeen.includes(a)),
+      allergySeenBy: ticket.allergySeenBy,
       note: order.note,
       firedAt: ticket.firedAt,
       releaseAt: ticket.releaseAt,
       readyAt: ticket.readyAt,
+      startedAt: ticket.startedAt,
+      toPack: unpacked.has(order.id),
       dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
-      lines: (linesOf.get(id) ?? []).map(
-        (l): TicketLine => ({
+      lines: own.map(
+        (l, index): TicketLine => ({
           id: l.id,
           name: l.name,
           nameAr: l.nameAr,
@@ -465,10 +636,14 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           seat: l.seat,
           note: l.note,
           leaveOut: l.leaveOut,
-          allergyConflicts: l.allergyConflicts as TicketLine['allergyConflicts'],
+          // What was confirmed, and what an allergy told since makes of this dish.
+          allergyConflicts: [
+            ...new Set([...l.allergyConflicts, ...l.allergens.filter((a) => known.includes(a as Allergen))]),
+          ] as TicketLine['allergyConflicts'],
           allergyConfirmedBy: l.allergyConfirmedBy,
           ready: l.readyAt !== null,
           cancelled: l.cancelledAt !== null,
+          startAfterMinutes: delays[index] ?? null,
         }),
       ),
     }
@@ -483,12 +658,26 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const stations = await listStations(ctx)
   const first = stations[0]?.id
   const since = new Date(ctx.now.getTime() - 18 * 3_600_000).toISOString()
+  const ahead = new Date(ctx.now.getTime() + 18 * 3_600_000).toISOString()
   const recent = new Date(ctx.now.getTime() - 30 * 60_000).toISOString()
   let query = ctx.tx
     .selectFrom('ordering.ticket')
     .select('id')
     .where('branchId', '=', ctx.branch)
-    .where('sentAt', '>', since)
+    // Age counts from when the kitchen got it, so a pre-order sent days ago is there when it is cooked.
+    // One that waits shows up on its day.
+    .where((eb) =>
+      eb.or([
+        eb.and([eb('state', '<>', 'held'), eb(eb.fn.coalesce('firedAt', 'sentAt'), '>', since)]),
+        eb.and([
+          eb('state', '=', 'held'),
+          eb.or([
+            eb('releaseAt', '<', ahead),
+            eb.and([eb('releaseAt', 'is', null), eb('sentAt', '>', since)]),
+          ]),
+        ]),
+      ]),
+    )
   if (stationId) {
     // Tickets sent before any station existed belong to the first one.
     query = query.where((eb) =>
@@ -496,16 +685,16 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
     )
   }
   const oldestFirst = [sql`coalesce(fired_at, sent_at)`, sql`id`] as const
-  const waiting = await query
-    .where('state', 'not in', ['ready', 'served'])
+  const unserved = await query
+    .where('state', '<>', 'served')
     .orderBy(oldestFirst[0])
     .orderBy(oldestFirst[1])
     .execute()
-  // Of what is finished only the newest are shown, so only they are read: at a busy hour hundreds were finished in the
+  // Of what was served only the newest are shown, so only they are read: at a busy hour hundreds were served in the
   // last half hour, and every kitchen screen built all of them at every change.
-  const finished = await query
-    .where('state', 'in', ['ready', 'served'])
-    .where((eb) => eb.or([eb('state', '=', 'ready'), eb('servedAt', '>', recent)]))
+  const served = await query
+    .where('state', '=', 'served')
+    .where('servedAt', '>', recent)
     .orderBy('readyAt', (o) => o.desc().nullsLast())
     .orderBy(oldestFirst[0])
     .orderBy(oldestFirst[1])
@@ -513,13 +702,19 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
     .execute()
   const views = await ticketViews(
     ctx,
-    [...waiting, ...finished].map((r) => r.id),
+    [...unserved, ...served].map((r) => r.id),
   )
-  const open = views.filter((t) => t.state !== 'served' && t.state !== 'ready')
-  const done = views.filter((t) => t.state === 'served' || t.state === 'ready')
+  // Ready food with an allergy the kitchen has not seen comes back in front of them.
+  const waitsForKitchen = (t: Ticket) =>
+    t.state !== 'served' && (t.state !== 'ready' || t.unseenAllergies.length > 0)
+  const open = views.filter(waitsForKitchen)
+  const done = views
+    .filter((t) => !waitsForKitchen(t))
+    .sort((a, b) => (b.readyAt ?? '').localeCompare(a.readyAt ?? ''))
   const allDay = new Map<string, { name: string; nameAr: string | null; qty: number }>()
   for (const ticket of open) {
-    if (ticket.state === 'held') continue
+    // Practice food is not cooked, and ready food is made, so neither counts towards what to make.
+    if (ticket.state === 'held' || ticket.state === 'ready' || ticket.practice) continue
     for (const line of ticket.lines.filter((l) => !l.cancelled && !l.ready)) {
       const count = allDay.get(line.name) ?? { name: line.name, nameAr: line.nameAr, qty: 0 }
       count.qty += line.soldBy === 'weight' ? 1_000 : line.qty
@@ -529,6 +724,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const stationAt = (id: string | null) => stations.findIndex((s) => s.id === id)
   const waitingSince = (t: Ticket) => t.firedAt ?? t.releaseAt ?? ''
   return {
+    recipeCards: (await readSettings(ctx)).recipeCards,
     stations,
     // Rushed tickets first, then oldest first. What is still held comes last.
     tickets: open.toSorted(
@@ -540,7 +736,8 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
         a.course - b.course ||
         stationAt(a.stationId) - stationAt(b.stationId),
     ),
-    done,
+    toHandOut: done.filter((t) => t.state === 'ready').reverse(),
+    done: done.slice(0, RECALLABLE),
     allDay: [...allDay.values()].sort((a, b) => b.qty - a.qty),
   }
 }
@@ -553,8 +750,18 @@ export async function pickupBoard(ctx: Ctx): Promise<{ preparing: number[]; read
     .innerJoin('ordering.guestOrder as o', 'o.id', 't.orderId')
     .select(['o.number', 't.state', 't.readyAt'])
     .where('o.branchId', '=', ctx.branch)
-    .where('o.businessDay', '=', businessDay(ctx.now, branch.closingHour))
+    // Today's orders, and pre-orders taken earlier that are being cooked now.
+    .where((eb) =>
+      eb.or([
+        eb('o.businessDay', '=', businessDay(ctx.now, branch.closingHour)),
+        eb.and([
+          eb('o.dueAt', 'is not', null),
+          eb('t.firedAt', '>', new Date(ctx.now.getTime() - 12 * 3_600_000).toISOString()),
+        ]),
+      ]),
+    )
     .where('o.status', '<>', 'cancelled')
+    .where('o.practice', '=', false)
     .where('t.state', 'in', ['new', 'preparing', 'ready'])
     .where((eb) =>
       eb.not(
@@ -571,4 +778,48 @@ export async function pickupBoard(ctx: Ctx): Promise<{ preparing: number[]; read
     preparing: numbers.filter((n) => cooking.has(n)),
     ready: numbers.filter((n) => !cooking.has(n)),
   }
+}
+
+/** A dish on a ticket with what printing needs beyond the kitchen screen: which line it is and who makes it. */
+export interface PrintedLine extends TicketLine {
+  lineId: string
+  area: PrepArea
+  cancelledAt: string | null
+}
+export type PrintedTicket = Omit<Ticket, 'lines'> & { lines: PrintedLine[] }
+
+/** Tickets as the printers need them. */
+export async function ticketsForPrint(ctx: Ctx, ticketIds: readonly string[]): Promise<PrintedTicket[]> {
+  const views = await ticketViews(ctx, [...ticketIds])
+  if (views.length === 0) return []
+  const rows = await ctx.tx
+    .selectFrom('ordering.ticketLine as t')
+    .innerJoin('ordering.orderLine as l', 'l.id', 't.lineId')
+    .select(['t.id', 't.lineId', 't.name', 't.cancelledAt', 'l.prepArea', 'l.parts'])
+    .where('t.ticketId', 'in', [...ticketIds])
+    .execute()
+  const byId = new Map(
+    rows.map((r) => {
+      const part = partsOf(r as unknown as LineRow).find((p) => p.name === r.name)
+      const area = (part?.prepArea ?? r.prepArea) as PrepArea
+      return [r.id, { lineId: r.lineId, area, cancelledAt: r.cancelledAt }]
+    }),
+  )
+  return views.map((view) => ({
+    ...view,
+    lines: view.lines.map((line) => ({
+      ...line,
+      ...(byId.get(line.id) as Pick<PrintedLine, 'lineId' | 'area' | 'cancelledAt'>),
+    })),
+  }))
+}
+
+/** The tickets that carry any of these lines. */
+export async function ticketIdsOfLines(ctx: Ctx, lineIds: readonly string[]): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.ticketLine')
+    .select('ticketId')
+    .where('lineId', 'in', [...lineIds])
+    .execute()
+  return [...new Set(rows.map((r) => r.ticketId))].sort()
 }

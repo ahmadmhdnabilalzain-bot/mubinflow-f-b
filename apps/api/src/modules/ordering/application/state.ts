@@ -7,6 +7,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { taxDocument } from '../../tax/index.ts'
 import { type DiscountRule, openShares, type Share } from '../domain/money.ts'
+import { assertSameMode } from './practice.ts'
 
 export type OrderRow = Selectable<DB['ordering.guestOrder']>
 export type LineRow = Selectable<DB['ordering.orderLine']>
@@ -20,6 +21,7 @@ export interface StoredOption {
   qty: number
   priceFils: number
   removesTag?: string | null
+  onSide?: boolean
 }
 export interface StoredPart {
   menuItemId: string
@@ -89,6 +91,12 @@ export function saleLine(line: LineRow, share: Share): SaleLine {
   }
 }
 
+/** Checks worth showing: those with something on them, or the only one there is. */
+export function visibleChecksOf(state: OrderState): OrderState['checks'] {
+  const full = state.checks.filter((c) => c.shares.length > 0 || c.paidFils > 0 || c.row.status === 'paid')
+  return full.length > 0 ? full : state.checks.slice(0, 1)
+}
+
 /** Locks the order until the transaction ends, so two phones change one bill one after the other. */
 export async function lockOrder(ctx: Ctx, orderId: string): Promise<OrderRow> {
   const order = await ctx.tx
@@ -109,10 +117,18 @@ export async function assertInCharge(ctx: Ctx): Promise<void> {
   }
 }
 
+/** An order that waits for its money stays in one piece: a part of it paid must not start all of it. */
+export function assertNotAwaitingPayment(order: OrderRow): void {
+  if (order.payBy && order.status === 'open') {
+    throw conflict('waiting_for_payment', 'This order goes to the kitchen once it is paid')
+  }
+}
+
 export async function lockOpenOrder(ctx: Ctx, orderId: string): Promise<OrderRow> {
   await assertInCharge(ctx)
   const order = await lockOrder(ctx, orderId)
   if (order.status !== 'open') throw conflict('order_closed', 'This order is already closed')
+  await assertSameMode(ctx, order)
   return order
 }
 
@@ -225,21 +241,29 @@ export const knownAllergies = (order: OrderRow, guest: readonly Allergen[]) => [
 ]
 
 /** Nobody may change what money has already been taken for. */
+/** Money on a check fixes what is on it, except on one that was opened again to be corrected. */
+const fixesItsLines = (c: CheckState) =>
+  c.row.status === 'paid' || (c.paidFils > 0 && !c.row.reopenedInvoiceId)
+
 export function assertUnpaid(state: OrderState, lineIds: readonly string[]): void {
-  const locked = state.checks
-    .filter((c) => c.paidFils > 0 || c.row.status === 'paid')
-    .flatMap((c) => c.shares.map((s) => s.lineId))
+  const locked = state.checks.filter(fixesItsLines).flatMap((c) => c.shares.map((s) => s.lineId))
   if (lineIds.some((id) => locked.includes(id))) {
     throw conflict('already_paid', 'Money was already taken for this')
   }
 }
 
+/** Any money at all: an order with it cannot be thrown away or merged. */
 export const hasPayments = (state: OrderState) =>
-  state.checks.some((c) => c.paidFils > 0 || c.row.status === 'paid')
+  state.checks.some((c) => c.paidFils > 0 || c.row.status === 'paid' || c.row.reopenedInvoiceId !== null)
+
+/** Money that keeps the order's discounts and charges as they are. */
+export const hasFixedPayments = (state: OrderState) => state.checks.some(fixesItsLines)
 
 /** Splits that nobody has paid are undone when prices change, because their amounts would be wrong. */
 export async function resetSplit(ctx: Ctx, state: OrderState): Promise<void> {
-  const stale = state.checks.filter((c) => !c.row.rest && c.row.status === 'open' && c.paidFils === 0)
+  const stale = state.checks.filter(
+    (c) => !c.row.rest && c.row.status === 'open' && c.paidFils === 0 && !c.row.reopenedInvoiceId,
+  )
   if (stale.length === 0) return
   await ctx.tx
     .updateTable('ordering.guestCheck')

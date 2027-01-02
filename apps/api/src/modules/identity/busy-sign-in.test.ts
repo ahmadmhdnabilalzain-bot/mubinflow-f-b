@@ -18,12 +18,20 @@ it('answers more PINs at the same moment than it has database connections, right
   })
   const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
   const till = new Client(t.app, { deviceToken })
-  const attempt = (pin: string) =>
-    till.call(identityApi.pinLogin, { body: { userId: cashier.userId, pin } }).then(
+  const attempt = (pin: string, userId = cashier.userId) =>
+    till.call(identityApi.pinLogin, { body: { userId, pin } }).then(
       () => 'in',
       (error: { code: string }) => error.code,
     )
-  const right = await Promise.all(Array.from({ length: 30 }, () => attempt('2468')))
+  // Thirty people, because one person's tries count as guesses until they turn out right.
+  // Each with a PIN of their own: no two people of a company may share one.
+  const shift: { userId: string; pin: string }[] = []
+  for (let i = 0; i < 30; i++) {
+    const pin = String(3000 + i)
+    const one = await t.person(company, 'cashier', { pin, branchId: company.branchId })
+    shift.push({ userId: one.userId, pin })
+  }
+  const right = await Promise.all(shift.map(({ userId, pin }) => attempt(pin, userId)))
   expect(new Set(right)).toEqual(new Set(['in']))
   const wrong = await Promise.all(Array.from({ length: 30 }, () => attempt('1111')))
   expect(wrong.filter((w) => w === 'wrong_pin').length).toBeGreaterThan(0)

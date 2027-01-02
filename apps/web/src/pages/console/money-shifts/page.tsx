@@ -1,6 +1,7 @@
 import { paymentsApi, type ShiftSummary } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { useState } from 'react'
+import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -17,6 +18,7 @@ import {
   Table,
   TextField,
 } from '@/shared/ui'
+import { BankDeposits } from './deposits.tsx'
 
 const weekAgo = () => localDate(new Date(Date.now() - 6 * 86_400_000))
 const differenceOf = (s: ShiftSummary) =>
@@ -125,6 +127,7 @@ export default function ShiftsPage() {
           )
         }
       </QueryView>
+      <BankDeposits from={from} to={to} />
       {shift && <ShiftDialog shift={shift} onClose={() => setShift(null)} />}
       {day && <DayDialog day={day} onClose={() => setDay(null)} />}
     </>
@@ -142,6 +145,7 @@ function ShiftDialog({ shift, onClose }: { shift: ShiftSummary; onClose: () => v
       footer={<PrintButton />}
     >
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+      <PrintReportButton of={{ shiftId: shift.id }} />
     </Dialog>
   )
 }
@@ -158,6 +162,7 @@ function DayDialog({ day, onClose }: { day: string; onClose: () => void }) {
       footer={<PrintButton />}
     >
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+      <PrintReportButton of={{ day }} />
     </Dialog>
   )
 }

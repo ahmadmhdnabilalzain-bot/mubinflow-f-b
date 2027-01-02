@@ -5,9 +5,11 @@ import type {
   PullPage,
   PushRequest,
   PushResponse,
+  RecoverRequest,
   ServerHello,
   SyncChange,
 } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { companyKey } from '../../../platform/company-key.ts'
@@ -21,7 +23,7 @@ import type { Services } from '../../../platform/services.ts'
 import { reserveSeries } from '../../tax/index.ts'
 import { applyChanges } from '../infrastructure/applier.ts'
 import { copyRows, readChanges, settledThrough } from '../infrastructure/change-log.ts'
-import { loadSyncTables, type SyncTables, splitOtherBranches } from '../infrastructure/tables.ts'
+import { loadSyncTables, type SyncTables, splitWrites } from '../infrastructure/tables.ts'
 
 /** What the cloud does when a venue server calls. */
 
@@ -32,6 +34,8 @@ export interface VenuePeer {
   nodeId: string
   state: 'copying' | 'live' | 'releasing' | 'replaced'
   name: string
+  /** Set when this server must send everything it holds. */
+  recoverId: string | null
 }
 
 const released = () => refused('released', 'This branch runs in the cloud now', 410)
@@ -100,8 +104,15 @@ export async function pair(
         version: request.version,
         clockSkewMs: Date.parse(request.clock) - now.getTime(),
         lastSeenAt: now.toISOString(),
+        recoverId: request.holds ? crypto.randomUUID() : null,
       })
       .where('pairingCodeHash', '=', hashToken(request.code))
+      // A server that still holds records may only come back to the branch they belong to.
+      .$if(request.holds !== undefined, (q) =>
+        q
+          .where('companyId', '=', request.holds?.companyId ?? '')
+          .where('branchId', '=', request.holds?.branchId ?? ''),
+      )
       .where('pairingExpiresAt', '>', now.toISOString())
       .where('revokedAt', 'is', null)
       .where('state', '=', 'waiting')
@@ -123,6 +134,9 @@ export async function pair(
 
 export async function hello(services: Services, peer: VenuePeer, about: z.output<typeof ServerHello>) {
   checkVersion(about)
+  if (peer.recoverId && !about.recovers) {
+    throw refused('venue_older', 'Update this server. The cloud needs it to send back its records.', 409)
+  }
   const now = services.clock.now()
   await asPeer(services, peer, (ctx) =>
     ctx.tx
@@ -135,7 +149,7 @@ export async function hello(services: Services, peer: VenuePeer, about: z.output
       .where('id', '=', peer.id)
       .execute(),
   )
-  return { state: peer.state }
+  return { state: peer.state, clock: now.toISOString() }
 }
 
 const busy = () => refused('busy', 'The cloud is busy. Trying again shortly.', 503)
@@ -162,10 +176,29 @@ export async function pull(
   tables: SyncTables,
   peer: VenuePeer,
   after: number,
+  confirmed: number | null,
 ): Promise<z.input<typeof PullPage>> {
   const through = await settledThrough(services.db, peer.companyId)
   return asPeer(services, peer, async (ctx) => {
     const { tx, now } = ctx
+    // A backup may have been put back without the step that says so. Then this database knows less of the venue than it
+    // once confirmed, or the venue has read further than this log goes.
+    const known = await tx
+      .selectFrom('platform.syncPeer')
+      .select('receivedPosition')
+      .where('id', '=', peer.id)
+      .executeTakeFirstOrThrow()
+    const forgot = confirmed !== null && confirmed > (known.receivedPosition ?? 0)
+    const lost = peer.state !== 'replaced' && (forgot || (through !== null && after > through))
+    const recover = peer.recoverId ?? (lost ? crypto.randomUUID() : null)
+    if (recover) {
+      await tx
+        .updateTable('platform.syncPeer')
+        .set({ recoverId: recover, ackedPosition: 0, lastSeenAt: now.toISOString() })
+        .where('id', '=', peer.id)
+        .execute()
+      return { changes: [], position: after, more: false, state: peer.state, recover }
+    }
     await tx
       .updateTable('platform.syncPeer')
       .set({ ackedPosition: after, lastSeenAt: now.toISOString() })
@@ -202,8 +235,10 @@ export async function push(
     const acked = request.received ?? row.ackedPosition
     const allowed =
       peer.state === 'replaced' ? request.changes.filter((c) => !DECIDED_HERE.test(c.table)) : request.changes
-    const { own, foreign } = await splitOtherBranches(ctx.tx, tables, allowed, peer.branchId)
-    if (foreign.length > 0) await setAside(ctx, peer, foreign)
+    const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: peer.state === 'replaced' }
+    const { own, foreign, refused } = await splitWrites(ctx.tx, tables, allowed, writer)
+    await setAside(ctx, peer, foreign, 'other_branch')
+    await setAside(ctx, peer, refused, 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own, { unsentAfter: acked })
     await ctx.tx
       .updateTable('platform.syncPeer')
@@ -233,9 +268,76 @@ export async function push(
   return { position: result.position, missingFiles: await withoutContent(services, result.files) }
 }
 
+/**
+ * Takes back what a venue server holds, after a backup was put back here. The later version of each record wins, as
+ * always, so what was changed in the cloud since the backup stays.
+ */
+export async function recover(
+  services: Services,
+  tables: SyncTables,
+  peer: VenuePeer,
+  request: z.output<typeof RecoverRequest>,
+): Promise<{ missingFiles: string[] }> {
+  mustServe(peer)
+  if (peer.recoverId !== request.recover) {
+    throw refused('not_asked', 'The cloud did not ask for these records', 409)
+  }
+  const files = await asPeer(services, peer, async (ctx) => {
+    // The same limits as for every push: a computer in a back office gains nothing by being asked.
+    const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: false }
+    const { own, foreign, refused } = await splitWrites(ctx.tx, tables, request.changes, writer)
+    // The venue also sends its copies of what others wrote. Shown to the owner is what it wrote itself, and what the
+    // cloud lost with the backup and may not simply take back.
+    const itsOwn = (changes: readonly SyncChange[]) => changes.filter((c) => c.node === peer.nodeId)
+    await setAside(ctx, peer, itsOwn(foreign), 'other_branch')
+    await setAside(ctx, peer, await newerThanHere(ctx, refused), 'not_allowed')
+    const { applied } = await applyChanges(ctx, peer, own)
+    return applied.filter((c) => c.table === 'platform.file' && c.op !== 'DELETE').map((c) => c.id)
+  })
+  // Also the content of files whose record the backup had, but whose content it did not.
+  const sent = request.changes.filter((c) => c.table === 'platform.file' && c.node === peer.nodeId)
+  return { missingFiles: await withoutContent(services, [...new Set([...files, ...sent.map((c) => c.id)])]) }
+}
+
+export async function recovered(services: Services, peer: VenuePeer, id: string): Promise<{ ok: true }> {
+  await asPeer(services, peer, async (ctx) => {
+    const done = await ctx.tx
+      .updateTable('platform.syncPeer')
+      .set({ recoverId: null })
+      .where('id', '=', peer.id)
+      .where('recoverId', '=', id)
+      .returning('id')
+      .executeTakeFirst()
+    if (done) await ctx.audit('sync.records_recovered', { details: { name: peer.name } })
+  })
+  return { ok: true }
+}
+
+/** Of records this server may not write, those the cloud has lost or holds in an older version. */
+async function newerThanHere(ctx: Ctx, changes: readonly SyncChange[]): Promise<SyncChange[]> {
+  const newer: SyncChange[] = []
+  for (const [name, group] of Map.groupBy(changes, (c) => c.table)) {
+    const { rows } = await sql<{ id: string; rowVersion: string }>`
+      select t.id, t.row_version from ${sql.table(name)} as t
+      where t.id in (${sql.join(group.map((c) => c.id))})`.execute(ctx.tx)
+    const here = new Map(rows.map((r) => [r.id, Number(r.rowVersion)]))
+    newer.push(...group.filter((c) => Number(c.data?.row_version ?? 0) > (here.get(c.id) ?? -1)))
+  }
+  return newer
+}
+
 /** Keeps records that were not accepted where the owner can see them, without holding up the rest. */
-async function setAside(ctx: Ctx, peer: VenuePeer, changes: readonly SyncChange[]): Promise<void> {
-  ctx.services.log.warn({ peer: peer.id, rows: changes.length }, 'A venue sent records of another branch')
+async function setAside(
+  ctx: Ctx,
+  peer: VenuePeer,
+  changes: readonly SyncChange[],
+  reason: 'other_branch' | 'not_allowed',
+): Promise<void> {
+  if (changes.length === 0) return
+  ctx.services.log.warn(
+    { peer: peer.id, rows: changes.length, reason },
+    'A venue sent records it may not write',
+  )
   await ctx.tx
     .insertInto('platform.syncConflict')
     .values(
@@ -245,7 +347,7 @@ async function setAside(ctx: Ctx, peer: VenuePeer, changes: readonly SyncChange[
         rowId: c.id,
         kept: null,
         dropped: json(c.data ?? {}),
-        reason: 'other_branch',
+        reason,
       })),
     )
     .execute()

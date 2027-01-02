@@ -1,7 +1,10 @@
-import { orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
+import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
-import { openCashDrawer } from '@/features/payments/printing.ts'
+import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
+import { DecimalField } from '@/features/payments/foreign.tsx'
+import { freeDrawer } from '@/features/payments/free-drawer.ts'
+import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -33,6 +36,7 @@ export default function ShiftPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           {closed && <Closed shift={closed} />}
+          <UnpaidCovers />
           <QueryView query={till}>
             {(data) =>
               data.shift ? (
@@ -50,6 +54,7 @@ export default function ShiftPage() {
 
 function Closed({ shift }: { shift: ShiftSummary }) {
   const t = useT('payments')
+  const { can } = useSession()
   const format = useFormat()
   const difference = (shift.countedCashFils ?? 0) - (shift.expectedCashFils ?? 0)
   return (
@@ -63,6 +68,7 @@ function Closed({ shift }: { shift: ShiftSummary }) {
             ? t('shift.over', { amount: format.money(difference) })
             : t('shift.short', { amount: format.money(-difference) })}
       </p>
+      {can('payments.view') && <PrintReportButton of={{ shiftId: shift.id }} />}
     </div>
   )
 }
@@ -72,8 +78,8 @@ function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
   const format = useFormat()
   const toast = useToast()
   const errorText = useErrorText('payments')
-  const [drawer, setDrawer] = useState(
-    () => localStorage.getItem(DRAWER_KEY) ?? till.drawers[0]?.drawer ?? t('shift.first_drawer'),
+  const [drawer, setDrawer] = useState(() =>
+    freeDrawer(till.drawers, localStorage.getItem(DRAWER_KEY), t('shift.first_drawer')),
   )
   const known = till.drawers.find((d) => d.drawer === drawer.trim())
   const [typed, setTyped] = useState<number | null>(null)
@@ -173,6 +179,7 @@ function XReport({ id }: { id: string }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4">
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+      <PrintReportButton of={{ shiftId: id }} />
     </div>
   )
 }
@@ -186,7 +193,6 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const move = useAction(paymentsApi.drawer, {
     refreshes: REFRESH,
     onDone: () => {
-      openCashDrawer()
       toast('done', t('drawer.done'))
       onClose()
     },
@@ -231,6 +237,15 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
   const errorText = useErrorText('payments')
   const onError = (e: unknown) => toast('error', errorText(e))
   const staff = useApi(orderingApi.staff)
+  const till = useApi(paymentsApi.till)
+  const [abroad, setAbroad] = useState<Partial<Record<Currency, number>>>({})
+  // Every currency the till takes, and any this shift holds from before the owner changed that.
+  const currencies = [
+    ...new Set([
+      ...(till.data?.settings.currencies.map((c) => c.code) ?? []),
+      ...(till.data?.foreignHeld ?? []),
+    ]),
+  ]
   const [counts, setCounts] = useState<Record<number, string>>({})
   const [other, setOther] = useState<number | null>(null)
   const [toSafe, setToSafe] = useState<number | null>(null)
@@ -252,7 +267,16 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
         className="grid gap-3 rounded-card border border-line bg-surface p-4"
         onSubmit={(event) => {
           event.preventDefault()
-          count.mutate({ params: { id: shift.id }, body: { notes } }, { onError })
+          count.mutate(
+            {
+              params: { id: shift.id },
+              body: {
+                notes,
+                foreign: currencies.map((currency) => ({ currency, minor: abroad[currency] ?? 0 })),
+              },
+            },
+            { onError },
+          )
         }}
       >
         <h3 className="text-lg font-semibold">{t('shift.count_title')}</h3>
@@ -275,6 +299,15 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
           ))}
         </div>
         <MoneyField label={t('shift.other_coins')} value={other} onChange={setOther} />
+        {currencies.map((currency) => (
+          <DecimalField
+            key={currency}
+            label={t('shift.foreign', { currency: t(`currency.${currency}`) })}
+            places={2}
+            value={abroad[currency] ?? null}
+            onChange={(minor) => setAbroad((all) => ({ ...all, [currency]: minor ?? 0 }))}
+          />
+        ))}
         <p className="flex justify-between text-xl font-semibold">
           <span>{t('report.counted')}</span>
           <span className="num">{format.money(total)}</span>

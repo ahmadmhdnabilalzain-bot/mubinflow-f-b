@@ -1,7 +1,17 @@
-import type { GuestLineStatus, GuestPayRequest, KitchenState, ShopSettings } from '@mubinflow/contracts'
+import type {
+  GuestLineStatus,
+  GuestMode,
+  GuestPayRequest,
+  KitchenState,
+  ShopSettings,
+} from '@mubinflow/contracts'
 import { isOn } from '@mubinflow/core'
 
 /** Rules of ordering by guests that need no database. */
+
+/** What each mode of a table allows. */
+export const ordersByPhone = (mode: GuestMode) => mode === 'order' || mode === 'pay'
+export const paysByPhone = (mode: GuestMode) => mode === 'pay' || mode === 'pay_only'
 
 /** Hours a visit lasts at most. The bill being paid ends a table's visit earlier. */
 export const VISIT_HOURS = { table: 4, shop: 3, kiosk: 0.25 } as const
@@ -14,14 +24,34 @@ export const LIMITS = {
   ordersPerTable: 20,
   /** Online orders one phone number can have open. */
   openPerNumber: 3,
+  /**
+   * Orders from unproven numbers that may wait for an answer at once. Past it nobody unproven can order online until
+   * staff have looked. How many go through without being looked at is a setting of the shop.
+   */
+  unprovenWaiting: 60,
+  /** Online orders of a branch waiting to be paid at once, before somebody unproven is turned away. */
+  unpaidWaiting: 40,
   /** Wrong codes: per visit, and per table per day. */
   codeTries: 5,
   codeTriesPerTable: 40,
+  /**
+   * The code is the same for every table, so wrong ones are counted for the whole branch as well. Over a few hours
+   * only: somebody guessing on purpose must not shut every guest out for the day.
+   */
+  codeTriesPerBranch: 50,
+  codeBranchHours: 3,
   /** Messages with a code to one number in an hour. */
   codesPerHour: 3,
   /** Messages cost the venue money: all guests of a branch together in an hour. */
   codesPerBranchHour: 100,
   codeMinutes: 10,
+  /** Receipts sent by message: of one invoice ever, and of a whole branch in an hour. */
+  sendsPerReceipt: 3,
+  receiptSendsPerBranchHour: 100,
+  /** How long an order that must be paid first is held. */
+  payWithinMinutes: 20,
+  /** Longer than this after that, it is given up even when the payment company does not answer. */
+  payGraceMinutes: 30,
   /** How far ahead a "later" order can be. */
   daysAhead: 7,
 } as const
@@ -80,4 +110,30 @@ export function timeProblem(
 export function canReceiveCode(typed: string, phone: string): boolean {
   if (phone.startsWith('+971')) return /^\+9715\d{8}$/.test(phone)
   return /^\s*(\+|00|\u0660\u0660)/.test(typed)
+}
+
+/** The lead and the cap that apply now. A busy kitchen takes longer and fewer at a time. */
+export const pace = (
+  shop: { leadMinutes: number; busyExtraMinutes: number; busyPerQuarter: number },
+  busy: boolean,
+) => ({
+  leadMinutes: shop.leadMinutes + (busy ? shop.busyExtraMinutes : 0),
+  perQuarter: busy ? shop.busyPerQuarter : null,
+})
+
+const QUARTER = 15 * 60_000
+const quarterOf = (time: number) => Math.floor(time / QUARTER)
+
+/**
+ * The first moment from `wanted` on whose quarter of an hour still has room. `booked` are the moments orders are
+ * already promised for. Null when a whole day of quarters is full.
+ */
+export function nextFreeTime(booked: readonly number[], wanted: number, perQuarter: number): number | null {
+  const taken = new Map<number, number>()
+  for (const time of booked) taken.set(quarterOf(time), (taken.get(quarterOf(time)) ?? 0) + 1)
+  for (let i = 0; i < 96; i++) {
+    const quarter = quarterOf(wanted) + i
+    if ((taken.get(quarter) ?? 0) < perQuarter) return i === 0 ? wanted : quarter * QUARTER
+  }
+  return null
 }

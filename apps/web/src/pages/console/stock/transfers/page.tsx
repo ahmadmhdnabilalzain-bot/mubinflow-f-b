@@ -3,8 +3,9 @@ import { newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { type Refusal, RefusalFields } from '@/features/stock/refusal'
 import { QtyField, useUnits } from '@/features/stock/units'
-import { useAction, useApi } from '@/shared/api'
+import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -141,13 +142,21 @@ function One({ transfer, from, to, date }: { transfer: Transfer; from: string; t
   const [qty, setQty] = useState<Record<string, number | null>>(
     Object.fromEntries(transfer.lines.map((l) => [l.ingredientId, sending ? l.requestedQty : l.sentQty])),
   )
-  const move = useAction(stockApi.moveTransfer, { refreshes: [stockApi.transfers, stockApi.list] })
+  const [refusing, setRefusing] = useState(false)
+  const [refusal, setRefusal] = useState<Refusal>({ reason: '', photoFileIds: [] })
+  const short = transfer.lines.some((l) => (qty[l.ingredientId] ?? 0) < (l.sentQty ?? 0))
+  const move = useAction(stockApi.moveTransfer, {
+    refreshes: [stockApi.transfers, stockApi.list],
+    onDone: () => setRefusing(false),
+  })
   const act = (action: 'send' | 'receive' | 'cancel') =>
     move.mutate({
       params: { id: transfer.id },
       body: {
         action,
         lines: transfer.lines.map((l) => ({ ingredientId: l.ingredientId, qty: qty[l.ingredientId] ?? 0 })),
+        reason: refusal.reason.trim() || null,
+        photoFileIds: refusal.photoFileIds,
       },
     })
   return (
@@ -190,6 +199,53 @@ function One({ transfer, from, to, date }: { transfer: Transfer; from: string; t
           )
         })}
       </ul>
+      {transfer.refusal && (
+        <div className="mt-3 grid gap-2 rounded-card border border-line p-3">
+          <p className="font-medium">
+            {t('transfers.refused_because', {
+              who: transfer.refusal.byName ?? to,
+              reason: transfer.refusal.reason || '–',
+            })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {transfer.refusal.photoFileIds.map((id, i) => (
+              <a key={id} href={fileUrl(id)} target="_blank" rel="noreferrer">
+                <img
+                  src={fileUrl(id, 160)}
+                  alt={t('transfers.photo', { number: i + 1 })}
+                  className="size-24 rounded-card border border-line object-cover"
+                />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+      {receiving && short && !refusing && (
+        <div className="mt-4">
+          <RefusalFields value={refusal} onChange={setRefusal} />
+        </div>
+      )}
+      {refusing && (
+        <Dialog
+          open
+          onClose={() => setRefusing(false)}
+          title={t('transfers.refuse')}
+          description={t('transfers.refuse_intro', { branch: from })}
+          footer={
+            <Button
+              size="lg"
+              variant="danger"
+              busy={move.isPending}
+              disabled={!refusal.reason.trim()}
+              onClick={() => act('cancel')}
+            >
+              {t('transfers.refuse_confirm')}
+            </Button>
+          }
+        >
+          <RefusalFields value={refusal} onChange={setRefusal} />
+        </Dialog>
+      )}
       {move.error && (
         <p role="alert" className="mt-3 text-danger">
           {errorText(move.error)}
@@ -208,7 +264,7 @@ function One({ transfer, from, to, date }: { transfer: Transfer; from: string; t
             </Button>
           )}
           {cancellable && (
-            <Button variant="quiet" onClick={() => act('cancel')}>
+            <Button variant="quiet" onClick={() => (receiving ? setRefusing(true) : act('cancel'))}>
               {receiving ? t('transfers.refuse') : t('transfers.cancel')}
             </Button>
           )}

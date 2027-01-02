@@ -7,8 +7,9 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import websocket from '@fastify/websocket'
 import type { Endpoint } from '@mubinflow/contracts'
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
+import { ownAddressPage } from './modules/ordering/index.ts'
 import { modules } from './modules.ts'
 import { compressJson } from './platform/compress.ts'
 import type { Config } from './platform/config.ts'
@@ -17,12 +18,16 @@ import { AppError } from './platform/errors.ts'
 import { FileStore } from './platform/files.ts'
 import { createImplement, openApi } from './platform/http.ts'
 import { LiveHub } from './platform/live.ts'
+import { safeUrl } from './platform/log-safe.ts'
+import { noteError } from './platform/recent-errors.ts'
 import { platformRoutes } from './platform/routes.ts'
 import type { Clock, Services } from './platform/services.ts'
 import { Worker } from './platform/worker.ts'
 
 export interface App {
   http: FastifyInstance
+  /** Every address the server answers under /api, for the test that tries each one. */
+  routes: { method: string; url: string }[]
   services: Services
   worker: Worker
   /** Starts live updates, the event worker and module services. Tests that only need requests skip this. */
@@ -32,18 +37,32 @@ export interface App {
 
 const systemClock: Clock = { now: () => new Date() }
 
-export async function buildApp(config: Config, options: { clock?: Clock } = {}): Promise<App> {
+export async function buildApp(
+  config: Config,
+  options: { clock?: Clock; prepareStatements?: boolean } = {},
+): Promise<App> {
   const http = Fastify({
     logger:
       config.logLevel === 'silent'
         ? false
-        : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
+        : {
+            level: config.logLevel,
+            // A database error repeats the values it was given, which can be a guest's name or number.
+            redact: ['req.headers.authorization', 'req.headers.cookie', 'err.detail', 'err.where'],
+            serializers: {
+              req: (request: FastifyRequest) => ({
+                method: request.method,
+                url: safeUrl(request.url),
+                remoteAddress: request.ip,
+              }),
+            },
+          },
     trustProxy: (_address, hop) => hop < config.proxies,
     bodyLimit: 2 * 1024 * 1024,
     genReqId: () => crypto.randomUUID(),
   })
-  const { db, pool } = createDatabase(config.databaseUrl)
-  const { db: aside } = createDatabase(config.databaseUrl, 2)
+  const { db, pool } = createDatabase(config.databaseUrl, 20, { prepare: options.prepareStatements ?? false })
+  const { db: side } = createDatabase(config.databaseUrl, 4)
   const handlers = modules.flatMap((m) => m.handlers ?? [])
   const schedules = modules.flatMap((m) => m.schedules ?? [])
   const { id: nodeId } = await withSystem(db, (tx) =>
@@ -52,14 +71,17 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   const services: Services = {
     config,
     db,
-    aside,
     pool,
+    side,
     clock: options.clock ?? systemClock,
     log: http.log,
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
     gate: null,
+    entitlement: null,
+    newOrder: null,
+    supportLog: null,
     guestUrl: () => config.publicUrl,
     nodeId,
   }
@@ -71,11 +93,27 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
         imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'", 'ws:', 'wss:'],
+        // A PDF attachment is shown beside its form from a blob the screen makes itself.
+        frameSrc: ["'self'", 'blob:'],
         // Venue servers are often opened by plain http on the local network.
         upgradeInsecureRequests: null,
       },
     },
     strictTransportSecurity: config.publicUrl.startsWith('https:'),
+  })
+  // A restaurant puts its booking page into its own website. Only that page: it holds no sign-in, so a frame around
+  // it can steal nothing. A guest's private link and every other page refuse to be framed.
+  const framable = /^\/book\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(\?|$)/i
+  http.addHook('onSend', async (request, reply, payload) => {
+    if (request.method === 'GET' && framable.test(request.url)) {
+      const policy = reply.getHeader('content-security-policy')
+      reply.header(
+        'content-security-policy',
+        String(policy).replace("frame-ancestors 'self'", 'frame-ancestors *'),
+      )
+      reply.removeHeader('x-frame-options')
+    }
+    return payload
   })
   await http.register(cookie)
   await http.register(rateLimit, { global: false, allowList: () => config.env === 'test' })
@@ -103,6 +141,13 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
         error: { code: db.statusCode === 429 ? 'too_many_requests' : 'bad_request', message: db.message },
       })
     }
+    noteError({
+      at: services.clock.now().toISOString(),
+      method: request.method,
+      route: request.routeOptions.url ?? '',
+      name: error instanceof Error ? error.name : 'Error',
+      code: db.code ?? null,
+    })
     request.log.error(
       { err: error },
       error instanceof ZodError ? 'Response does not match its contract' : 'Request failed',
@@ -112,6 +157,13 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   })
 
   const registry: Endpoint[] = []
+  const routes: App['routes'] = []
+  http.addHook('onRoute', (route) => {
+    if (!route.url.startsWith('/api/')) return
+    for (const method of [route.method].flat()) {
+      if (method !== 'HEAD') routes.push({ method, url: route.url })
+    }
+  })
   await http.register(
     async (api) => {
       compressJson(api)
@@ -129,6 +181,14 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     { prefix: '/api' },
   )
 
+  // A restaurant's own web address opens its shop and booking page.
+  http.addHook('onRequest', async (request, reply) => {
+    if (request.method !== 'GET') return
+    const [path = ''] = request.url.split('?')
+    const page = await ownAddressPage(services, request.hostname, path)
+    if (page) return reply.redirect(page, 302)
+  })
+
   if (config.webDir && existsSync(config.webDir)) {
     await http.register(fastifyStatic, {
       root: path.resolve(config.webDir),
@@ -140,7 +200,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       },
     })
     // Guests get their own small app (apps/web/guest.html), everybody else the main one.
-    const guestPages = /^\/(t|order|receipt)\/|^\/kiosk(\?|$)/
+    const guestPages = /^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/
     http.setNotFoundHandler((request, reply) =>
       request.method === 'GET'
         ? reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')
@@ -152,6 +212,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   const stops: (() => Promise<void>)[] = []
   return {
     http,
+    routes,
     services,
     worker,
     async startBackground() {
@@ -164,8 +225,8 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       await worker.stop()
       await services.live.stop()
       await http.close()
+      await side.destroy()
       await db.destroy()
-      await aside.destroy()
     },
   }
 }

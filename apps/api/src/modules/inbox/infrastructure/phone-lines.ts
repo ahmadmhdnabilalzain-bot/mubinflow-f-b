@@ -164,4 +164,23 @@ const yeastar: PhoneLine = {
   },
 }
 
-export const PHONE_LINES: Record<PhoneSystem, PhoneLine> = { generic, '3cx': threeCx, yeastar }
+/**
+ * A caller ID box on an ordinary telephone line. It writes lines such as "NMBR = 0501234567" to a serial port, the form
+ * caller ID modems use; the bridge posts each one as {text}. The box knows only that somebody rings, not whether the
+ * call was answered, so people mark that on the screen. It cannot sign, so the bridge sends the secret in a header.
+ */
+const Box = z.object({ text: z.string().max(500) })
+const box: PhoneLine = {
+  genuine: ({ headers }, secret) => sameText(header(headers, 'x-mf-key'), secret),
+  read: (body, now) => {
+    const heard = Box.safeParse(body)
+    // "P" and "O" stand for a withheld number and one from abroad that the line did not pass on.
+    const number = heard.success ? /\bNMBR\s*[=:]\s*(\+?[0-9]{4,20})/.exec(heard.data.text)?.[1] : undefined
+    // Boxes repeat the number between rings: within a minute it is one call.
+    return number
+      ? [{ ref: `box:${number}:${Math.floor(now.getTime() / 60_000)}`, number, state: 'ringing', at: now }]
+      : []
+  },
+}
+
+export const PHONE_LINES: Record<PhoneSystem, PhoneLine> = { generic, '3cx': threeCx, yeastar, box }

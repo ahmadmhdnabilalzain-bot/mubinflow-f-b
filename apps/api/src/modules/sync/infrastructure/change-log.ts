@@ -139,12 +139,17 @@ async function onlyFor(tx: Tx, tables: SyncTables, rows: Logged[], branchId: str
   return rows.filter((row) => keep.get(row))
 }
 
-/** One page of the first copy. The cursor is the table's place in the order and the last id sent. */
+/**
+ * One page of the first copy. The cursor is the table's place in the order and the last id sent.
+ * writtenBy: also every row this server wrote, such as a log line of no particular branch. For sending records back.
+ */
 export async function copyRows(
   tx: Tx,
   tables: SyncTables,
-  branchId: string,
+  /** Null: everything the company has, for moving it to another server. */
+  branchId: string | null,
   cursor: string | null,
+  writtenBy: string | null = null,
 ): Promise<{ rows: SyncChange[]; next: string | null }> {
   const [place = '0', last = '00000000-0000-0000-0000-000000000000'] = cursor?.split('/') ?? []
   let index = Number(place)
@@ -157,7 +162,8 @@ export async function copyRows(
     const page = (
       await sql<{ data: Record<string, unknown> }>`
         select to_jsonb(t) as data from ${sql.table(table.name)} as t
-        where t.id > ${after} and ${tables.belongsTo(table, 't', branchId)}
+        where t.id > ${after} and (${branchId ? tables.belongsTo(table, 't', branchId) : sql.lit(true)}
+          ${writtenBy ? sql`or t.row_node = ${writtenBy}` : sql``})
         order by t.id limit ${room}`.execute(tx)
     ).rows
     for (const { data } of page) {

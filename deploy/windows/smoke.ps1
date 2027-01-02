@@ -1,0 +1,58 @@
+# On a clean Windows runner: installs silently the way a customer's computer would, uses it, backs up, installs the
+# same again, and removes it. Nothing here runs on a developer's machine.
+param([Parameter(Mandatory)] [string] $Installer)
+$ErrorActionPreference = 'Stop'
+$data = Join-Path $env:ProgramData 'MubinFlow'
+$app = Join-Path $env:ProgramFiles 'MubinFlow'
+
+function Install {
+  $run = Start-Process $Installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=installer.log' -Wait -PassThru
+  if ($run.ExitCode -ne 0) {
+    Get-Content installer.log -Tail 40
+    Get-Content (Join-Path $data 'setup.log') -ErrorAction SilentlyContinue
+    throw "The installer ended with $($run.ExitCode)"
+  }
+}
+function Wait-Healthy {
+  foreach ($i in 1..120) {
+    try { return Invoke-RestMethod http://localhost/api/health -TimeoutSec 2 } catch { Start-Sleep 2 }
+  }
+  Get-Content (Join-Path $data 'logs\*.log') -Tail 40
+  throw 'The server does not answer'
+}
+
+Install
+if ((Wait-Healthy).node -ne 'venue') { throw 'Not a venue server' }
+$body = @{ companyName = 'Palm'; ownerName = 'Noura'; email = 'owner@example.com'; password = 'correct horse battery'
+  language = 'en'; branch = @{ name = 'Marina'; emirate = 'DXB'; venueTypes = @('restaurant') } } | ConvertTo-Json -Depth 4
+Invoke-RestMethod http://localhost/api/identity/sign-up -Method Post -ContentType 'application/json' -Body $body | Out-Null
+$release = (Get-Content -Raw (Join-Path $data 'current-version')).Trim()
+& (Join-Path $release 'node\node.exe') (Join-Path $release 'deploy\box\cli.ts') backup --home $data
+if ($LASTEXITCODE -ne 0) { throw 'The backup failed' }
+$status = Get-Content (Join-Path $data 'status\status.jsonl') | ForEach-Object { $_ | ConvertFrom-Json }
+foreach ($kind in 'backup', 'restore_test') {
+  if (-not ($status | Where-Object { $_.kind -eq $kind -and $_.ok })) { throw "No successful $kind" }
+}
+if ((Get-ScheduledTask MubinFlow).Principal.UserId -notmatch 'NETWORK SERVICE|S-1-5-20') { throw 'The service runs as the wrong account' }
+
+$env:PGPASSWORD = ((Get-Content (Join-Path $data 'settings.env')) -match '^MF_ADMIN_PASSWORD=') -replace '^MF_ADMIN_PASSWORD=', ''
+$provider = & (Join-Path $app 'pgsql\bin\psql.exe') -h 127.0.0.1 -p 5433 -U mubinflow -d mubinflow -tAc 'select datlocprovider from pg_database where datname = current_database()'
+if ($provider -ne 'i') { throw "The database does not sort with ICU: $provider" }
+
+# Again, as an update would: the records stay.
+Install
+Wait-Healthy | Out-Null
+
+# As after a restart of the computer.
+& (Join-Path $app 'stop.ps1') -App $app -Data $data
+Start-ScheduledTask MubinFlow
+Wait-Healthy | Out-Null
+$login = @{ email = 'owner@example.com'; password = 'correct horse battery' } | ConvertTo-Json
+Invoke-RestMethod http://localhost/api/identity/login -Method Post -ContentType 'application/json' -Body $login | Out-Null
+
+$uninstall = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
+Start-Sleep 5
+if (Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+if (-not (Test-Path (Join-Path $data 'backups'))) { throw 'Uninstalling must keep the records' }
+Write-Host 'All good'

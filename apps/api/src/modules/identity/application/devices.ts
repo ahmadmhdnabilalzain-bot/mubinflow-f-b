@@ -8,11 +8,11 @@ import { AppError, notFound } from '../../../platform/errors.ts'
 import type { PublicCtx } from '../../../platform/http.ts'
 import { createSession, permissionsOfUser, setSessionCookie } from '../../../platform/session.ts'
 import { toDevice } from '../infrastructure/mappers.ts'
-import { clearFailures, noteFailure, refuseIfGuessing } from './guard.ts'
+import { attempt, clearFailures, forgive } from './guard.ts'
 
 const PAIRING_MINUTES = 15
 const DEVICE_YEARS = 5
-const PIN_SESSION_HOURS = 16
+export const PIN_SESSION_HOURS = 16
 const APPROVAL_SECONDS = 120
 
 export async function listDevices(ctx: Ctx) {
@@ -24,6 +24,17 @@ export async function listDevices(ctx: Ctx) {
     .orderBy('createdAt')
     .execute()
   return rows.map(toDevice)
+}
+
+/** One paired device of the company, for modules that devices sign in to. Null once disconnected. */
+export async function getDevice(ctx: Ctx, id: string) {
+  const row = await ctx.tx
+    .selectFrom('identity.device')
+    .selectAll()
+    .where('id', '=', id)
+    .where('revokedAt', 'is', null)
+    .executeTakeFirst()
+  return row ? toDevice(row) : null
 }
 
 export async function createDevice(ctx: Ctx, input: BodyOf<typeof identityApi.createDevice>) {
@@ -58,11 +69,26 @@ export async function revokeDevice(ctx: Ctx, id: string) {
   return { ok: true as const }
 }
 
+/** For a screen that froze or shows something old. What was typed and not sent stays on it. */
+export async function restartScreen(ctx: Ctx, id: string) {
+  const device = await ctx.tx
+    .selectFrom('identity.device')
+    .select('name')
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .where('revokedAt', 'is', null)
+    .executeTakeFirst()
+  if (!device) throw notFound('Device')
+  await ctx.live('screen.restart', { id })
+  await ctx.audit('identity.screen_restarted', { entity: 'device', entityId: id, details: device })
+  return { ok: true as const }
+}
+
 /** The code is single-use and short-lived. Guesses are limited per address. */
 export async function pairDevice(ctx: PublicCtx, code: string) {
-  const { db } = ctx.services
+  const { db, side } = ctx.services
   const subject = `pair:${ctx.request.ip}`
-  await refuseIfGuessing(db, subject, ctx.now)
+  await attempt(side, [{ subject, day: 100 }], ctx.now)
   const device = await withSystem(db, (tx) =>
     tx
       .updateTable('identity.device')
@@ -74,10 +100,9 @@ export async function pairDevice(ctx: PublicCtx, code: string) {
       .executeTakeFirst(),
   )
   if (!device) {
-    await noteFailure(db, subject, ctx.now)
     throw new AppError(401, 'wrong_code', 'This code is not right or has expired')
   }
-  await clearFailures(db, subject)
+  await clearFailures(side, subject)
   const expiresAt = new Date(ctx.now.getTime() + DEVICE_YEARS * 365 * 86_400_000)
   const deviceToken = await withSystem(db, (tx) =>
     createSession(tx, {
@@ -93,12 +118,22 @@ export async function pairDevice(ctx: PublicCtx, code: string) {
 }
 
 /** People with a PIN who may work in this device's branch. */
-export async function deviceStaff(ctx: Ctx) {
+export const deviceStaff = (ctx: Ctx) => staffAt(ctx, { withPin: true })
+
+/** People who may sign in on this device. */
+export async function staffAt(ctx: Ctx, only: { withPin?: boolean } = {}) {
   const branchId = ctx.actor.homeBranchId
+  // A bridge or a guest display is not a place to sign in: its token must not open a list of people to guess at.
+  const device = await ctx.tx
+    .selectFrom('identity.device')
+    .select('kind')
+    .where('id', '=', ctx.actor.deviceId)
+    .executeTakeFirst()
+  if (device?.kind === 'bridge' || device?.kind === 'customer_display') return []
   return ctx.tx
     .selectFrom('identity.appUser as u')
     .select(['u.id', 'u.name', 'u.nameAr'])
-    .where('u.pinHash', 'is not', null)
+    .$if(only.withPin === true, (q) => q.where('u.pinHash', 'is not', null))
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
     .where((eb) =>
@@ -119,8 +154,9 @@ export async function pinLogin(
   input: BodyOf<typeof identityApi.pinLogin>,
   http: { request: PublicCtx['request']; reply: PublicCtx['reply'] },
 ): Promise<ResponseInput<typeof identityApi.pinLogin>> {
+  const { side } = ctx.services
   const subject = `pin:${input.userId}`
-  await refuseIfGuessing(ctx.tx, subject, ctx.now)
+  await attempt(side, [{ subject, day: 30 }], ctx.now)
   const allowed = (await deviceStaff(ctx)).some((u) => u.id === input.userId)
   const user = allowed
     ? await ctx.tx
@@ -130,10 +166,9 @@ export async function pinLogin(
         .executeTakeFirst()
     : undefined
   if (!user || !(await verifySecret(input.pin, user.pinHash))) {
-    await noteFailure(ctx.services.aside, subject, ctx.now)
     throw new AppError(401, 'wrong_pin', 'Wrong PIN')
   }
-  await clearFailures(ctx.tx, subject)
+  await clearFailures(side, subject)
   const expiresAt = new Date(ctx.now.getTime() + PIN_SESSION_HOURS * 3_600_000)
   const token = await createSession(ctx.tx, {
     id: ctx.newId(),
@@ -149,10 +184,18 @@ export async function pinLogin(
 
 /** Checks a manager's PIN and returns a token that allows one action once. */
 export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve>) {
+  const { side } = ctx.services
   const permission = input.permission as Parameters<typeof can>[1]
   const branchId = input.branchId ?? ctx.actor.homeBranchId
-  const subject = `approve:${ctx.actor.sessionId}`
-  await refuseIfGuessing(ctx.tx, subject, ctx.now)
+  // Not by session: signing in again must not give a fresh set of guesses at a manager's PIN.
+  const tries = await attempt(
+    side,
+    [
+      { subject: `approve:person:${ctx.actor.id}`, day: 30 },
+      ...(ctx.actor.deviceId ? [{ subject: `approve:device:${ctx.actor.deviceId}`, day: 100 }] : []),
+    ],
+    ctx.now,
+  )
   const people = await ctx.tx
     .selectFrom('identity.appUser')
     .select(['id', 'name', 'pinHash'])
@@ -170,7 +213,7 @@ export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve
     )
       continue
     if (!(await verifySecret(input.pin, person.pinHash))) continue
-    await clearFailures(ctx.tx, subject)
+    await forgive(side, tries)
     const approvalToken = newToken()
     await ctx.tx
       .insertInto('identity.approval')
@@ -187,6 +230,5 @@ export async function approve(ctx: Ctx, input: BodyOf<typeof identityApi.approve
       .execute()
     return { approvalToken, approverName: person.name }
   }
-  await noteFailure(ctx.services.aside, subject, ctx.now)
   throw new AppError(403, 'not_approved', 'This PIN cannot approve this action')
 }

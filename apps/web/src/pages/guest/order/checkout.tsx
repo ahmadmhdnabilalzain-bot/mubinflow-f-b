@@ -1,8 +1,9 @@
 import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
-import { type Chosen, cartTotal, lineTotal } from './cart.ts'
+import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
+import { payable, vatIsAdded } from './charges.ts'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
 
@@ -15,7 +16,9 @@ function describe(
   const item = items.get(line.input.menuItemId)
   const options = (dish: typeof item, picked: Chosen['input']['options']) =>
     (picked ?? []).flatMap((p) => {
-      const found = dish?.groups.flatMap((g) => g.options).find((o) => o.id === p.optionId)
+      const found = allGroups(dish?.groups ?? [])
+        .flatMap((g) => g.options)
+        .find((o) => o.id === p.optionId)
       return found ? [name(found)] : []
     })
   const parts = (line.input.choices ?? []).flatMap((c) => {
@@ -25,10 +28,10 @@ function describe(
   return { title: item ? name(item) : '', details: [...options(item, line.input.options), ...parts] }
 }
 
-const localNow = (minutes: number) => {
-  const at = new Date(Date.now() + minutes * 60_000)
-  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
+/** A moment as the phone's own date and time box writes it. */
+const localTime = (at: Date) =>
+  new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+const localNow = (minutes: number) => localTime(new Date(Date.now() + minutes * 60_000))
 
 /** Pick-up or delivery, when, and for whom. Only the online shop asks. */
 function useFulfilment(shop: GuestShopInfo | null) {
@@ -43,9 +46,13 @@ function useFulfilment(shop: GuestShopInfo | null) {
     address: saved.address ?? '',
   })
   const [later, setLater] = useState('')
-  const fee = kind === 'delivery' ? (shop?.zones.find((z) => z.name === zone)?.feeFils ?? 0) : 0
+  const [point, setPoint] = useState<GuestFulfilment['location']>(null)
+  const area = kind === 'delivery' ? shop?.zones.find((z) => z.name === zone) : undefined
+  const fee = area?.feeFils ?? 0
+  const leadMinutes = (shop?.leadMinutes ?? 0) + (area?.extraMinutes ?? 0)
   return {
     kind,
+    leadMinutes,
     setKind,
     zone,
     setZone,
@@ -54,6 +61,13 @@ function useFulfilment(shop: GuestShopInfo | null) {
     later,
     setLater,
     fee,
+    point,
+    /** The area their position is in is chosen for them. */
+    locate(at: NonNullable<GuestFulfilment['location']>) {
+      setPoint(at)
+      const found = areaAt(shop?.zones ?? [], shop?.location ?? null, at)
+      if (found) setZone(found.name)
+    },
     value(): GuestFulfilment | undefined {
       if (!shop) return undefined
       localStorage.setItem('mf.guest.me', JSON.stringify(form))
@@ -62,7 +76,7 @@ function useFulfilment(shop: GuestShopInfo | null) {
         name: form.name.trim(),
         phone: form.phone.trim(),
         at: later ? new Date(later).toISOString() : null,
-        ...(kind === 'delivery' ? { zone, address: form.address.trim() } : {}),
+        ...(kind === 'delivery' ? { zone, address: form.address.trim(), location: point } : {}),
       }
     },
     ready:
@@ -87,7 +101,7 @@ export function Cart({
   shop: GuestShopInfo | null
   kiosk: boolean
   onChange: (cart: Chosen[]) => void
-  onSent: (sent: { orderNumber: number; waiting: boolean }) => void
+  onSent: (sent: { orderNumber: number; waiting: boolean; payBy: string | null }) => void
   onClose: () => void
 }) {
   const x = useText()
@@ -96,15 +110,30 @@ export function Cart({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const fulfilment = useFulfilment(shop)
+  const [code, setCode] = useState('')
+  // What the server says the code is worth. Typing something else asks again.
+  const [offer, setOffer] = useState<{ code: string; percentBp: number; minOrderFils: number } | null>(null)
+  const applyCode = async () => {
+    setError(null)
+    setOffer(null)
+    try {
+      setOffer({ code: code.trim(), ...(await api.checkOffer(code.trim())) })
+    } catch (e) {
+      setError(e)
+    }
+  }
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
-  const total = cartTotal(menu, cart) + fulfilment.fee
+  // What the server compares with, so that a changed price is shown before it is sent.
+  const goods = cartTotal(menu, cart) + fulfilment.fee
+  const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
+  const payFirst = shop?.payFirst[fulfilment.kind] ?? false
   const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
   const charges = [
     serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
     municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
     vatBp > 0 &&
-      x.t(priceBasis === 'inclusive' ? 'charge.vat_included' : 'charge.vat_added', { percent: vatBp / 100 }),
+      x.t(vatIsAdded(priceBasis) ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
   ].filter(Boolean)
 
   const send = async (confirmAllergy = false) => {
@@ -116,7 +145,8 @@ export function Cart({
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
-      expectedFils: total,
+      ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
+      expectedFils: goods,
     }
     const text = JSON.stringify(body)
     if (key.current.body !== text) key.current = { body: text, key: newId() }
@@ -125,6 +155,10 @@ export function Cart({
     } catch (e) {
       setError(e)
       setBusy(false)
+      // The next time with room is put in the box, so that one more tap takes it.
+      const full = e as { code?: string; details?: { at?: string } }
+      if (full.code === 'slot_full' && full.details?.at)
+        fulfilment.setLater(localTime(new Date(full.details.at)))
     }
   }
   const allergy = (error as { code?: string } | null)?.code === 'allergy'
@@ -142,7 +176,9 @@ export function Cart({
             </Button>
           )}
           <Button wide disabled={busy || cart.length === 0 || !fulfilment.ready} onClick={() => send()}>
-            {x.t(shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', { amount: x.money(total) })}
+            {x.t(payFirst ? 'send.pay' : shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', {
+              amount: x.money(total),
+            })}
           </Button>
         </div>
       }
@@ -251,6 +287,13 @@ export function Cart({
                     ))}
                   </select>
                 </label>
+                {shop.zones.some(hasShape) && (
+                  <WhereAmI
+                    shop={shop}
+                    point={fulfilment.point ?? null}
+                    onFound={(at) => fulfilment.locate(at)}
+                  />
+                )}
                 <Field
                   area
                   label={x.t('way.address')}
@@ -264,13 +307,13 @@ export function Cart({
               {x.t('way.when')}
               <input
                 type="datetime-local"
-                min={localNow(shop.leadMinutes)}
+                min={localNow(fulfilment.leadMinutes)}
                 value={fulfilment.later}
                 onChange={(e) => fulfilment.setLater(e.target.value)}
                 className="min-h-12 rounded-control border border-line bg-surface px-2 text-base"
               />
               <span className="font-normal text-ink-soft">
-                {x.t('way.when_hint', { count: shop.leadMinutes })}
+                {x.t('way.when_hint', { count: fulfilment.leadMinutes })}
               </span>
             </label>
           </>
@@ -282,8 +325,69 @@ export function Cart({
             maxLength={30}
           />
         )}
+        {shop && (
+          <div className="grid gap-1">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Field label={x.t('offer.code')} ltr value={code} onChange={setCode} maxLength={20} />
+              </div>
+              <Button look="secondary" disabled={code.trim().length < 4} onClick={applyCode}>
+                {x.t('offer.apply')}
+              </Button>
+            </div>
+            {offer && offer.code === code.trim() && (
+              <p role="status" className="text-sm font-medium">
+                {x.t('offer.off', { percent: offer.percentBp / 100 })}
+                {offer.minOrderFils > 0 && ` ${x.t('offer.min', { amount: x.money(offer.minOrderFils) })}`}
+              </p>
+            )}
+          </div>
+        )}
+        {payFirst && <p className="font-medium">{x.t('pay_first.note')}</p>}
+        {kiosk && (
+          <p className="font-medium">{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</p>
+        )}
         {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
       </div>
     </Sheet>
+  )
+}
+
+/** The phone's own position, to see which area it is in. Asked for only when pressed. */
+function WhereAmI({
+  shop,
+  point,
+  onFound,
+}: {
+  shop: GuestShopInfo
+  point: Point | null
+  onFound: (at: Point) => void
+}) {
+  const x = useText()
+  const [state, setState] = useState<'idle' | 'looking' | 'refused'>('idle')
+  const ask = () => {
+    setState('looking')
+    navigator.geolocation.getCurrentPosition(
+      (found) => {
+        setState('idle')
+        onFound({ lat: found.coords.latitude, lng: found.coords.longitude })
+      },
+      () => setState('refused'),
+      { enableHighAccuracy: true, timeout: 15_000 },
+    )
+  }
+  const reached = point && areaAt(shop.zones, shop.location, point)
+  return (
+    <div className="grid gap-1">
+      <Button look="secondary" wide disabled={state === 'looking'} onClick={ask}>
+        {x.t('way.locate')}
+      </Button>
+      {state === 'refused' && <Problem>{x.t('way.no_location')}</Problem>}
+      {point && (
+        <p role="status" className="text-sm font-medium">
+          {reached ? x.t('way.reached', { area: x.name(reached) }) : x.t('way.not_reached')}
+        </p>
+      )}
+    </div>
   )
 }

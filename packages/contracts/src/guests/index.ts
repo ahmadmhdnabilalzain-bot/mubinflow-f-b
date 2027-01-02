@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import {
   Channel,
+  GuestBrand,
   Id,
   IdParams,
   IsoDate,
@@ -24,6 +25,8 @@ export const OrderGuest = z.object({
   regularNumber: z.string().nullable(),
   vip: z.boolean(),
   visits: z.int(),
+  /** The groups the guest is in. Some prices are for one group only. */
+  tags: z.array(z.string()).optional(),
   /** Safety warnings. An order that contains one is stopped until a person confirms. */
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   /** Wishes, applied to the order by themselves where the dish has a matching "leave out" option. */
@@ -46,7 +49,7 @@ export const CONSENT_WORDING = {
   },
 } as const
 
-export const MARKETING_CHANNELS = ['whatsapp', 'sms', 'email', 'call'] as const
+export const MARKETING_CHANNELS = ['whatsapp', 'sms', 'email', 'call', 'app'] as const
 export const MarketingChannel = z.enum(MARKETING_CHANNELS)
 export type MarketingChannel = z.infer<typeof MarketingChannel>
 
@@ -125,6 +128,10 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Their stamp cards, so that whoever serves them sees a free one coming. */
+  stamps: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+  ),
 })
 export type GuestCard = z.infer<typeof GuestCard>
 
@@ -169,8 +176,14 @@ export const ConsentRecord = z.object({
 })
 export type ConsentRecord = z.infer<typeof ConsentRecord>
 
+/** Stands for the guest's cashback among the rewards of a bill. Not a reward somebody set up. */
+export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
+
 export const LoyaltyState = z.object({
+  cashbackFils: z.int(),
   points: z.int(),
+  /** Whether the house gives points at all. */
+  pointsOn: z.boolean(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
   stamps: z.array(
@@ -320,6 +333,8 @@ export const LoyaltySettings = z.object({
   expiryMonths: z.int().min(0).max(60),
   birthdayPoints: z.int().min(0).max(100_000),
   tiers: z.array(Tier).max(5),
+  /** A share of what is paid, given back as money off a later bill. Zero: none. */
+  cashbackBp: z.int().min(0).max(2_000).default(0),
 })
 export type LoyaltySettings = z.infer<typeof LoyaltySettings>
 
@@ -344,6 +359,7 @@ export const Liability = z.object({
   pointsCount: z.int(),
   pointsFils: z.int(),
   stampsFils: z.int(),
+  cashbackFils: z.int(),
   giftCardFils: z.int(),
   storeCreditFils: z.int(),
   passFils: z.int(),
@@ -410,6 +426,8 @@ export const READY_SEGMENTS = [
   'birthdays',
   'lunch',
   'vip',
+  /** The do-not-serve list. No campaign reaches them. */
+  'blocked',
 ] as const
 export const ReadySegment = z.enum(READY_SEGMENTS)
 export type ReadySegment = z.infer<typeof ReadySegment>
@@ -423,7 +441,7 @@ export type Audience = z.infer<typeof Audience>
 export const CampaignInput = z.object({
   name: Name,
   audience: Audience,
-  channel: z.enum(['sms', 'whatsapp', 'email']),
+  channel: z.enum(['sms', 'whatsapp', 'email', 'app']),
   messageEn: short(600).min(1),
   messageAr: short(600).min(1),
   sendAt: IsoDateTime,
@@ -463,6 +481,8 @@ export const Feedback = z.object({
   handledNote: z.string().nullable(),
   handledBy: z.string().nullable(),
   handledAt: IsoDateTime.nullable(),
+  /** Credit put on the guest's account to make up for the visit. */
+  offerFils: z.int().nullable(),
 })
 export type Feedback = z.infer<typeof Feedback>
 
@@ -630,6 +650,7 @@ export const guestsApi = {
     path: '/guests/settings/rhythm',
     summary: 'Change when a regular counts as missing',
     access: 'guests.marketing',
+    wholeCompany: true,
     body: RhythmSettings,
     response: Ok,
   }),
@@ -662,6 +683,7 @@ export const guestsApi = {
     path: '/guests/loyalty/settings',
     summary: 'Change how points are earned',
     access: 'guests.loyalty',
+    wholeCompany: true,
     body: LoyaltySettings,
     response: Ok,
   }),
@@ -670,6 +692,7 @@ export const guestsApi = {
     path: '/guests/loyalty/rewards/:id',
     summary: 'Add or change a reward',
     access: 'guests.loyalty',
+    wholeCompany: true,
     params: IdParams,
     body: RewardInput,
     response: Ok,
@@ -679,6 +702,7 @@ export const guestsApi = {
     path: '/guests/:id/loyalty',
     summary: 'Correct points or stamps, with a reason',
     access: 'guests.loyalty',
+    wholeCompany: true,
     params: IdParams,
     body: z.object({
       rewardId: Id.nullish(),
@@ -741,7 +765,7 @@ export const guestsApi = {
     summary: 'How many guests match these conditions, and how many may be messaged',
     access: 'guests.marketing',
     only: 'cloud',
-    body: z.object({ audience: Audience, channel: z.enum(['sms', 'whatsapp', 'email']).optional() }),
+    body: z.object({ audience: Audience, channel: z.enum(['sms', 'whatsapp', 'email', 'app']).optional() }),
     response: z.object({ count: z.int(), reachable: z.int() }),
   }),
   saveSegment: endpoint({
@@ -749,6 +773,7 @@ export const guestsApi = {
     path: '/guests/segments/:id',
     summary: 'Save a group of guests',
     access: 'guests.marketing',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     body: z.object({ name: Name, rules: z.array(SegmentRule).min(1).max(8) }),
@@ -767,6 +792,7 @@ export const guestsApi = {
     path: '/guests/campaigns',
     summary: 'Schedule a campaign, after the legal checks',
     access: 'guests.marketing',
+    wholeCompany: true,
     only: 'cloud',
     body: CampaignInput,
     response: z.object({ id: Id }),
@@ -776,6 +802,7 @@ export const guestsApi = {
     path: '/guests/campaigns/:id/cancel',
     summary: 'Stop messages not yet sent',
     access: 'guests.marketing',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     response: Ok,
@@ -785,6 +812,7 @@ export const guestsApi = {
     path: '/guests/campaigns/:id/audience',
     summary: 'Download the people and messages of a campaign',
     access: 'guests.export',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     response: z.array(z.object({ address: z.string(), language: Language, body: z.string() })),
@@ -794,6 +822,7 @@ export const guestsApi = {
     path: '/guests/settings/marketing',
     summary: 'Sending hours, frequency and approval',
     access: 'guests.marketing',
+    wholeCompany: true,
     only: 'cloud',
     body: MarketingSettings,
     response: Ok,
@@ -830,7 +859,11 @@ export const guestsApi = {
     summary: 'Note how a complaint was answered',
     access: 'guests.view',
     params: IdParams,
-    body: z.object({ note: short(500).min(3) }),
+    body: z.object({
+      note: short(500).min(3),
+      /** Credit for the guest's next visit. Needs the right to issue credit. */
+      offerFils: z.int().min(100).max(1_000_000).optional(),
+    }),
     response: Ok,
   }),
 
@@ -839,6 +872,7 @@ export const guestsApi = {
     path: '/guests/:id/export',
     summary: 'Everything kept about one person',
     access: 'guests.privacy',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     response: z.record(z.string(), z.unknown()),
@@ -848,6 +882,7 @@ export const guestsApi = {
     path: '/guests/:id/erase',
     summary: 'Forget a person. Invoices stay',
     access: 'guests.privacy',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     response: Ok,
@@ -857,6 +892,7 @@ export const guestsApi = {
     path: '/guests/duplicates',
     summary: 'Profiles that look like the same person',
     access: 'guests.privacy',
+    wholeCompany: true,
     only: 'cloud',
     response: z.array(
       z.object({
@@ -870,6 +906,7 @@ export const guestsApi = {
     path: '/guests/merge',
     summary: 'What merging two profiles would do',
     access: 'guests.privacy',
+    wholeCompany: true,
     only: 'cloud',
     query: z.object({ fromId: Id, intoId: Id }),
     response: MergePreview,
@@ -879,6 +916,7 @@ export const guestsApi = {
     path: '/guests/merge',
     summary: 'Make two profiles one',
     access: 'guests.privacy',
+    wholeCompany: true,
     only: 'cloud',
     body: z.object({ fromId: Id, intoId: Id }),
     response: Ok,
@@ -888,6 +926,7 @@ export const guestsApi = {
     path: '/guests/import',
     summary: 'Check or import rows of a guest list',
     access: 'guests.import',
+    wholeCompany: true,
     body: z.object({
       rows: z.array(ImportRow).min(1).max(1000),
       /** Only say what would happen. */
@@ -902,6 +941,7 @@ export const guestsApi = {
     path: '/guests/export',
     summary: 'The whole guest list, for a file. Logged',
     access: 'guests.export',
+    wholeCompany: true,
     only: 'cloud',
     secret: true,
     response: z.array(ExportRow),
@@ -922,7 +962,12 @@ export const guestsApi = {
     access: 'public',
     limit: { max: 300, minutes: 5 },
     params: z.object({ code: short(20) }),
-    response: z.object({ name: z.string(), branch: z.string(), branchAr: z.string().nullable() }),
+    response: z.object({
+      name: z.string(),
+      branch: z.string(),
+      branchAr: z.string().nullable(),
+      brand: GuestBrand,
+    }),
   }),
   join: endpoint({
     method: 'POST',
@@ -940,7 +985,25 @@ export const guestsApi = {
       /** Left empty by people, filled in by robots. */
       website: short(100).default(''),
     }),
-    response: Ok,
+    /** confirm: a code was sent, and offers only count once it is entered. It says nothing about the number. */
+    response: Ok.extend({ confirm: z.boolean().optional(), testCode: z.string().optional() }),
+  }),
+  confirmJoin: endpoint({
+    method: 'POST',
+    path: '/guest/join/:code/confirm',
+    summary: 'A guest enters the code sent to their number, and agrees to offers with that',
+    access: 'public',
+    limit: { max: 40, minutes: 60 },
+    secret: true,
+    params: z.object({ code: short(20) }),
+    body: z.object({
+      phone: Phone,
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/),
+    }),
+    response: z.object({ confirmed: z.boolean() }),
   }),
   guestFeedback: endpoint({
     method: 'POST',

@@ -1,17 +1,21 @@
 import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
-import { guestForOrder } from '../../../guests/index.ts'
+import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
+import { getBranch } from '../../../identity/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
-import { lineStatus } from '../../domain/guest.ts'
+import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
+import { guestTaste } from './past.ts'
+import { notRatedYet, visitNames, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
 import {
   blockedBy,
   guestSettings,
+  isPaused,
   lockVisit,
   modeOf,
   peekVisit,
@@ -21,7 +25,12 @@ import {
 } from './visit.ts'
 
 /** The bill a guest sees: their table's, or their own. No staff names, no phone numbers, no reasons. */
-async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Promise<GuestOrder> {
+async function orderFor(
+  ctx: Ctx,
+  orderId: string,
+  visit: Visit | undefined,
+  awaitingPayment: boolean,
+): Promise<GuestOrder> {
   const order = await orderView(ctx, orderId)
   const rows = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -48,7 +57,7 @@ async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Pr
     note: mine.has(l.id) ? l.note : null,
     by: byGuest(l.id),
     mine: mine.has(l.id),
-    status: lineStatus(l.state, l.kitchen),
+    status: awaitingPayment && l.state === 'draft' ? ('unpaid' as const) : lineStatus(l.state, l.kitchen),
     amountFils: l.amountFils,
   }))
   // What staff refused is taken off the bill. Whoever asked for it is told.
@@ -103,6 +112,15 @@ async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receip
   )
 }
 
+/** What the guest has collected. Nothing is shown where the venue gives neither points nor stamps. */
+async function cardOf(ctx: Ctx, guestId: string): Promise<NonNullable<GuestState['known']>['card']> {
+  const { points, pointsValueFils, stamps, rewards } = await loyaltyFor(ctx, guestId)
+  const collects = points > 0 || stamps.length > 0 || rewards.some((r) => r.paysWith === 'points')
+  return collects
+    ? { points, pointsValueFils, stamps: stamps.map(({ rewardId: _id, ...stamp }) => stamp) }
+    : null
+}
+
 export async function guestState(ctx: Ctx): Promise<GuestState> {
   const data = visitData(ctx)
   let visit = await peekVisit(ctx)
@@ -122,25 +140,44 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   const settings = await guestSettings(ctx)
   const mode = await modeOf(ctx, data)
   const profile = await feeProfile(ctx, { channel: CHANNEL_OF[data.place] })
-  const known = visit?.guestId ? await guestForOrder(ctx, visit.guestId) : null
+  const guestId = visit ? visit.guestId : data.guestId
+  const known = guestId ? await guestForOrder(ctx, guestId) : null
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
+  const money = visit?.orderId
+    ? await ctx.tx
+        .selectFrom('ordering.guestOrder')
+        .select(['status', 'payBy'])
+        .where('id', '=', visit.orderId)
+        .where('branchId', '=', ctx.branch)
+        .executeTakeFirst()
+    : undefined
+  const payBy = money?.status === 'open' ? money.payBy : null
+  const notPaid = money?.status === 'cancelled' && money.payBy !== null
   return {
     visit: at.over ? 'over' : 'open',
     mode,
-    blocked,
+    // Said before the guest chooses anything. What the table has already had can still be seen and paid.
+    blocked:
+      (await getBranch(ctx)).status !== 'active'
+        ? 'branch_paused'
+        : (await isPaused(ctx, data.place))
+          ? 'paused'
+          : blocked,
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'
-        ? mode === 'pay'
-        : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment,
+        ? paysByPhone(mode)
+        : data.place === 'shop' && (payBy !== null || (await shopSettings(ctx)).onlinePayment),
     name: visit?.name ?? null,
     known: known
       ? {
           name: known.name,
           allergies: known.allergies.map((a) => a.allergen as Allergen),
           avoids: known.avoids,
+          ...(await guestTaste(ctx, known.id)),
+          card: await cardOf(ctx, known.id),
         }
       : null,
     canKnow: (await guestCodeSender(ctx)) !== null,
@@ -149,8 +186,23 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       municipalityFeeBp: profile.municipalityFeeBp,
       vatBp: profile.vatBp,
       priceBasis: profile.priceBasis,
+      feeOnServiceCharge: profile.feeOnServiceCharge,
+      vatOnFee: profile.vatOnFee,
     },
-    order: mayShow ? await orderFor(ctx, orderId, visit) : null,
+    // Nothing of an order that was given up is on a bill any more.
+    order:
+      mayShow && !notPaid
+        ? await orderFor(ctx, orderId, visit, payBy !== null && orderId === visit?.orderId)
+        : null,
+    payBy,
+    counterFirst: data.place === 'kiosk' && settings.kioskPayFirst,
+    notPaid,
+    // Asked once the bill is paid, which is when the visit is over.
+    canRate:
+      money?.status === 'closed' &&
+      visit?.orderId != null &&
+      (await visitOver(ctx, visit.orderId)) &&
+      (await notRatedYet(ctx, await visitNames(ctx, visit))),
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

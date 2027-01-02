@@ -3,11 +3,14 @@ import { addDays, costOf, microToFils } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { hasFile, protectFile } from '../../../platform/files.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
-import { type LoadedBook, loadBook } from './book.ts'
+import { takeFefo } from '../domain/stock.ts'
+import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
-import { type Move, post, today } from './movements.ts'
+import { lockStock, type Move, post, today } from './movements.ts'
+import { bookInUse } from './substitutes.ts'
 
 function consume(
   book: LoadedBook,
@@ -26,7 +29,7 @@ function consume(
 /** Food thrown away, or eaten by the team. Takes the ingredients out of stock and records the value. */
 export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) {
   if (input.placeId) await requirePlace(ctx, input.placeId)
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   let parts: Map<string, number>
   if (input.ingredientId) {
     if (!book.ingredients.has(input.ingredientId)) throw notFound('Ingredient')
@@ -63,6 +66,11 @@ export async function noteUsage(
   entry: Pick<z.output<typeof UsageInput>, 'kind' | 'qty'> &
     Partial<z.output<typeof UsageInput>> & { id: string; day: string; valueMicro: number; byName: string },
 ): Promise<void> {
+  // A photo of what was thrown away shows the inside of the kitchen. Taken in the cloud for a branch with its own server,
+  // it may not have reached that server yet.
+  if (entry.photoFileId && (await hasFile(ctx, entry.photoFileId))) {
+    await protectFile(ctx, entry.photoFileId, 'stock.waste')
+  }
   await ctx.tx
     .insertInto('stock.log')
     .values({
@@ -102,7 +110,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
   if (input.placeId) await requirePlace(ctx, input.placeId)
   const [item] = await ingredientIndex(ctx, [input.ingredientId])
   if (!item) throw notFound('Ingredient')
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   const recipe = book.recipe('prep', item.id)
   if (item.kind !== 'prepared' || !recipe) throw invalid('no_recipe', 'Give this item a recipe first')
   if (!item.stocked)
@@ -218,4 +226,40 @@ export async function choices(ctx: Ctx) {
     .filter((i) => i.status === 'active')
     .map((i) => ({ menuItemId: i.id, name: i.name, nameAr: i.nameAr }))
   return { ingredients, dishes }
+}
+
+/** Moves what is there from one store room to another, oldest dates first. Batches keep their numbers. */
+export async function movePlace(
+  ctx: Ctx,
+  input: { ingredientId: string; fromPlaceId: string; toPlaceId: string; qty: number },
+) {
+  if (input.fromPlaceId === input.toPlaceId) throw invalid('same_place', 'Choose another store room')
+  await requirePlace(ctx, input.fromPlaceId)
+  await requirePlace(ctx, input.toPlaceId)
+  await lockStock(ctx, [input.ingredientId])
+  const levels = await ctx.tx
+    .selectFrom('stock.level as l')
+    .leftJoin('stock.batch as b', 'b.id', 'l.batchId')
+    .select(['l.batchId', 'l.placeId', 'l.qty', 'b.expiresOn', 'b.receivedOn'])
+    .where('l.branchId', '=', ctx.branch)
+    .where('l.ingredientId', '=', input.ingredientId)
+    .where('l.placeId', '=', input.fromPlaceId)
+    .execute()
+  if (levels.reduce((s, l) => s + l.qty, 0) < input.qty) {
+    throw invalid('not_enough_there', 'There is not that much in this store room')
+  }
+  const sourceId = ctx.newId()
+  const takes = takeFefo(levels, input.qty, input.fromPlaceId)
+  await post(
+    ctx,
+    takes.flatMap((t, i) => {
+      const move = { ingredientId: input.ingredientId, batchId: t.batchId, kind: 'move' as const, sourceId }
+      return [
+        { ...move, placeId: input.fromPlaceId, qty: -t.qty, valueMicro: 0, lineKey: `out ${i}` },
+        { ...move, placeId: input.toPlaceId, qty: t.qty, valueMicro: 0, lineKey: `in ${i}` },
+      ]
+    }),
+  )
+  await ctx.audit('stock.moved', { entity: 'ingredient', entityId: input.ingredientId })
+  return { ok: true as const }
 }

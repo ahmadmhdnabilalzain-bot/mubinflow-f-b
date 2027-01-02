@@ -54,6 +54,7 @@ export const METHOD_ACCOUNT: Record<string, AccountKey> = {
   aggregator: 'aggregator_receivable',
   // Using a gift card, deposit or credit settles a debt to the guest.
   gift_card: 'gift_cards',
+  pass: 'gift_cards',
   deposit: 'deposits',
   store_credit: 'store_credit',
   house_account: 'house_receivable',
@@ -145,10 +146,10 @@ export function invoiceDrafts(invoice: InvoiceDocument, brandOf: BrandOf): Draft
     memo: { number: invoice.number },
     lines: saleLines(invoice, 1, brandOf),
   }
-  return [
-    sale,
-    ...invoice.payments.map((p) => paymentDraft({ ...p, purpose: 'check', date: invoice.businessDay })),
-  ]
+  // A replacement moves no money: each payment was booked when it was taken. Booked from here under the same id,
+  // a payment partly given back since could be written down with what was left of it.
+  const paid = invoice.replacesInvoiceId ? [] : invoice.payments
+  return [sale, ...paid.map((p) => paymentDraft({ ...p, purpose: 'check', date: invoice.businessDay }))]
 }
 
 /** Reverses the sale. The money goes back when payments.refunded says so; until then it is owed to the guest. */
@@ -180,6 +181,43 @@ const CASH_COUNTER: Record<string, AccountKey> = {
   bank_deposit: 'bank',
   pay_in: 'cash_other',
   pay_out: 'cash_other',
+}
+
+/** An unpaid bill given up: it stops being owed and becomes a cost. Sales and VAT stay as invoiced. */
+export function badDebtDraft(debt: EventPayload<'nightlife.debt_written_off'>): Draft {
+  return {
+    sourceType: 'bad_debt',
+    sourceKey: debt.debtId,
+    date: debt.businessDay,
+    memoKey: 'bad_debt',
+    memo: {},
+    lines: [debit('bad_debts', debt.amountFils), credit('house_receivable', debt.amountFils)],
+  }
+}
+
+/**
+ * A container deposit is money the supplier holds. When the container goes back the supplier owes it; when it is
+ * lost it is a cost; when they give it back it comes off what we owe them, or into the bank or the safe.
+ */
+export function returnableDraft(move: EventPayload<'purchasing.returnable_moved'>): Draft {
+  const about = { partyId: move.supplierId }
+  const back =
+    move.how === 'bill'
+      ? debit('payables', move.fils, about)
+      : debit(move.how === 'cash' ? 'cash_safe' : 'bank', move.fils)
+  const lines = {
+    returned: [debit('returnable_claims', move.fils, about), credit('returnable_deposits', move.fils, about)],
+    missing: [debit('containers_lost', move.fils, about), credit('returnable_deposits', move.fils, about)],
+    settled: [back, credit('returnable_claims', move.fils, about)],
+  }[move.type]
+  return {
+    sourceType: 'returnable',
+    sourceKey: move.moveId,
+    date: move.date,
+    memoKey: `returnable_${move.type}`,
+    memo: {},
+    lines,
+  }
 }
 
 export function cashMovedDraft(move: EventPayload<'payments.cash_moved'>): Draft {
@@ -228,6 +266,39 @@ export function settlementDraft(settlement: EventPayload<'payments.settled'>, fr
       // A payout that does not add up must still be visible.
       debit('cash_differences', grossFils - feeFils - feeVatFils - netFils),
     ],
+  }
+}
+
+/**
+ * A card company takes money back. While it is argued about it is money still owed to the business; the sale and its
+ * VAT stand either way. The company's fee is not given back.
+ */
+export function chargebackDraft(c: EventPayload<'payments.chargeback'>): Draft {
+  const lines =
+    c.stage === 'taken'
+      ? [
+          debit('chargebacks_disputed', c.amountFils),
+          debit('card_fees', c.feeFils),
+          credit('bank', c.amountFils + c.feeFils),
+        ]
+      : c.stage === 'won'
+        ? c.moneyTaken
+          ? [debit('bank', c.amountFils), credit('chargebacks_disputed', c.amountFils)]
+          : []
+        : c.moneyTaken
+          ? [debit('chargeback_losses', c.amountFils), credit('chargebacks_disputed', c.amountFils)]
+          : [
+              debit('chargeback_losses', c.amountFils),
+              debit('card_fees', c.feeFils),
+              credit('bank', c.amountFils + c.feeFils),
+            ]
+  return {
+    sourceType: 'chargeback',
+    sourceKey: `${c.chargebackId}:${c.stage}`,
+    date: c.date,
+    memoKey: `chargeback_${c.stage}`,
+    memo: {},
+    lines,
   }
 }
 
@@ -317,16 +388,22 @@ const BILL_ACCOUNT: Record<z.infer<typeof ExpenseAccount>, AccountKey> = {
   marketing: 'marketing',
   licences: 'licences',
   delivery: 'transport',
+  returnables: 'returnable_deposits',
   other: 'other_costs',
 }
 const billAccount = (name: string): AccountKey =>
-  (BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs'
+  // Not something a bill is typed against: only a supplier's credit for a rebate says it.
+  name === 'rebate' ? 'rebates' : ((BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs')
 
 /**
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
  * less, with the VAT that cannot be claimed, changes what the goods are worth.
  */
-export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
+export function billDraft(
+  bill: EventPayload<'purchasing.bill_posted'>,
+  /** VAT declared by the business itself: owed to the tax office and, in part or whole, claimed back. */
+  selfDeclared: { vatFils: number; recoverableFils: number } | null = null,
+): Draft {
   const about = { partyId: bill.supplierId }
   const lines = bill.lines.flatMap((l) => {
     const costFils = l.costFils ?? l.netFils
@@ -334,6 +411,7 @@ export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
     return [debit('grni', arrivedFils, about), debit(billAccount(l.account), costFils - arrivedFils, about)]
   })
   const booked = lines.reduce((s, l) => s + l.fils, 0)
+  const own = selfDeclared ?? { vatFils: 0, recoverableFils: 0 }
   return {
     sourceType: 'bill',
     sourceKey: bill.billId,
@@ -342,16 +420,23 @@ export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
     memo: { number: bill.number, supplier: bill.supplierName },
     lines: [
       ...lines,
-      debit('vat_input', bill.recoverableVatFils),
-      // Rounding on the supplier's paper.
-      debit('other_costs', bill.totalFils - booked - bill.recoverableVatFils),
+      debit('vat_input', bill.recoverableVatFils + own.recoverableFils),
+      credit('vat_output', own.vatFils),
+      // Rounding on the supplier's paper. What of the self-declared VAT is not claimed is in the lines' cost.
+      debit(
+        'other_costs',
+        bill.totalFils - booked - bill.recoverableVatFils + own.vatFils - own.recoverableFils,
+      ),
       credit('payables', bill.totalFils, about),
     ],
   }
 }
 
 /** Goods that went back, or a lower price agreed later: both make the stock worth less. */
-export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_credit_posted'>): Draft {
+export function supplierCreditDraft(
+  credit_: EventPayload<'purchasing.supplier_credit_posted'>,
+  selfDeclared: { vatFils: number; recoverableFils: number } | null = null,
+): Draft {
   const about = { partyId: credit_.supplierId }
   const claimedFils = credit_.recoverableVatFils ?? credit_.vatFils
   const lines = (credit_.lines ?? [{ account: 'stock', costFils: credit_.totalFils - claimedFils }]).map(
@@ -367,8 +452,40 @@ export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_c
     lines: [
       debit('payables', credit_.totalFils, about),
       ...lines,
-      credit('vat_input', claimedFils),
-      credit('other_costs', credit_.totalFils - booked - claimedFils),
+      credit('vat_input', claimedFils + (selfDeclared?.recoverableFils ?? 0)),
+      debit('vat_output', selfDeclared?.vatFils ?? 0),
+      credit(
+        'other_costs',
+        credit_.totalFils -
+          booked -
+          claimedFils +
+          (selfDeclared?.vatFils ?? 0) -
+          (selfDeclared?.recoverableFils ?? 0),
+      ),
+    ],
+  }
+}
+
+/**
+ * A rebate the supplier owed and has now given: off what is owed to them, or money in the bank. It lowers the cost of
+ * what was sold; VAT the company cannot claim stays in that figure.
+ */
+export function rebateDraft(
+  rebate: EventPayload<'purchasing.rebate_received'>,
+  claimableVatFils: number,
+): Draft {
+  const about = { partyId: rebate.supplierId }
+  const totalFils = rebate.netFils + rebate.vatFils
+  return {
+    sourceType: 'rebate',
+    sourceKey: rebate.receivedId,
+    date: rebate.date,
+    memoKey: 'rebate',
+    memo: { supplier: rebate.supplierName },
+    lines: [
+      rebate.how === 'money' ? debit('bank', totalFils) : debit('payables', totalFils, about),
+      credit('rebates', totalFils - claimableVatFils),
+      credit('vat_input', claimableVatFils),
     ],
   }
 }
@@ -458,6 +575,50 @@ export function pointsDraft(
     memoKey: value > 0 ? 'points_earned' : 'points_used',
     memo: {},
     lines: [debit('loyalty_cost', value), credit('loyalty', value, { partyId: change.guestId })],
+  }
+}
+
+/** Gift cards sold by the system used before: money already taken, still owed to whoever holds the card. */
+export function openingCreditDraft(
+  change: EventPayload<'guests.credit_changed'>,
+  eventId: string,
+  date: string,
+): Draft {
+  return {
+    sourceType: 'opening_credit',
+    sourceKey: eventId,
+    date,
+    memoKey: 'opening_credit',
+    memo: {},
+    lines: [
+      debit('opening', change.valueFils),
+      credit(change.kind === 'store_credit' ? 'store_credit' : 'gift_cards', change.valueFils),
+    ],
+  }
+}
+
+/**
+ * Gift cards, passes and credit that change without money moving: given away, run out or corrected. Selling,
+ * spending and refunding are booked with the money (see paymentDraft), so they give nothing here.
+ */
+export function creditChangeDraft(
+  change: EventPayload<'guests.credit_changed'>,
+  eventId: string,
+  date: string,
+): Draft | null {
+  // Balances brought over from another system are booked as opening balances, not here.
+  if (change.opening || change.valueFils === 0) return null
+  const given = change.reason === 'issue' && change.given === true
+  const writtenOff = change.reason === 'expire' || change.reason === 'adjust'
+  if (!given && !writtenOff) return null
+  const owed = change.kind === 'store_credit' ? 'store_credit' : 'gift_cards'
+  return {
+    sourceType: 'stored_value',
+    sourceKey: eventId,
+    date,
+    memoKey: given ? 'credit_given' : 'credit_written_off',
+    memo: {},
+    lines: [debit(given ? 'given_away' : 'other_income', change.valueFils), credit(owed, change.valueFils)],
   }
 }
 

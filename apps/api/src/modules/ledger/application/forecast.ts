@@ -182,6 +182,15 @@ export async function cashForecast(
   }
   items.push(...(await wagesDue(ctx, today)), ...(await vatDue(ctx, today, settings)))
 
+  const instalments = await ctx.tx
+    .selectFrom('ledger.instalment')
+    .selectAll()
+    .where('paidOn', 'is', null)
+    .execute()
+  for (const i of instalments) {
+    items.push({ date: i.dueDate, amountFils: -(i.principalFils + i.interestFils), kind: 'loans' })
+  }
+
   const since = addDays(today, -HISTORY_DAYS)
   const billed = await ctx.tx
     .selectFrom('ledger.bill')

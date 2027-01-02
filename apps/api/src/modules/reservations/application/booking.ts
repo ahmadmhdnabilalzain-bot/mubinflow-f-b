@@ -3,6 +3,7 @@ import type {
   BookInput,
   BookingRules,
   ChangeInput,
+  DepositRule,
   PartyInput,
   Reservation,
   Slot,
@@ -14,6 +15,8 @@ import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { blockedGuests } from '../../guests/index.ts'
+import { practiceShift } from '../../ordering/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -22,20 +25,31 @@ import {
   NO_WISH,
   paceAllows,
   periodsOn,
+  ruleFor,
   slotsOn,
   stayMinutes,
   type TableSpec,
+  termsFor,
   type Wish,
   waitMinutes,
 } from '../domain/availability.ts'
 import { nextStatus } from '../domain/status.ts'
 import { linkGuest } from '../infrastructure/guests.ts'
-import { type Row, toEvent, toReservation } from '../infrastructure/mapping.ts'
+import { type Row, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
 
 const MINUTE = 60_000
 type Changes = Updateable<ReservationsReservation>
+
+/** What a party owes, and the rule it agreed to, as stored on the booking. */
+function dueValues(rules: readonly DepositRule[], party: number, agreed?: DepositRule | null) {
+  const terms = termsFor(rules, party, agreed)
+  return {
+    ...amountsDue(rules, party, agreed),
+    depositTerms: terms ? JSON.stringify(terms) : null,
+  }
+}
 
 const newLinkKey = () => randomBytes(18).toString('base64url')
 
@@ -167,6 +181,8 @@ export interface BookOptions {
   /** Book although tables, pace or a closed day say no. The caller has checked the permission. */
   force?: boolean
   requestKey?: string
+  /** The booking site it came through, and its reference there. */
+  channel?: { id: string; name: string; ref: string }
 }
 
 export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}): Promise<Reservation> {
@@ -216,6 +232,7 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       language: input.language,
       guestId,
       notes: input.notes || null,
+      allergies: [...new Set(input.allergies)],
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,
@@ -225,8 +242,11 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       timeGivenAt: ctx.now.toISOString(),
       linkKey: newLinkKey(),
       requestKey: options.requestKey ?? null,
+      channelId: options.channel?.id ?? null,
+      channelName: options.channel?.name ?? null,
+      channelRef: options.channel?.ref ?? null,
       createdAt: ctx.now.toISOString(),
-      ...amountsDue(rules.deposits, input.partySize),
+      ...dueValues(rules.deposits, input.partySize),
     })
     .returningAll()
     .executeTakeFirstOrThrow()
@@ -239,7 +259,21 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
     })
   }
   await changed(ctx, row.id)
-  return toReservation(row)
+  return toReservation(row, { blocked: await flagBlocked(ctx, row) })
+}
+
+/** Tells the staff when somebody on the do-not-serve list is coming, however the booking was made. */
+async function flagBlocked(ctx: Ctx, row: Row): Promise<boolean> {
+  if (!row.guestId || !(await blockedGuests(ctx, [row.guestId])).has(row.guestId)) return false
+  await ctx.notify({
+    kind: 'reservations.blocked_guest',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: row.name, at: row.startsAt },
+    link: `/host?date=${row.businessDay}`,
+    dedupeKey: `reservations.blocked:${row.id}`,
+  })
+  return true
 }
 
 const OPEN = ['waiting', 'ready', 'booked', 'arrived', 'seated']
@@ -313,9 +347,10 @@ export async function change(
     ...(input.name === undefined ? {} : { name: input.name }),
     ...(input.phone === undefined ? {} : { phone: input.phone }),
     ...(input.notes === undefined ? {} : { notes: input.notes || null }),
+    ...(input.allergies === undefined ? {} : { allergies: [...new Set(input.allergies)] }),
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
-    ...(partyChanged ? amountsDue(rules.deposits, party) : {}),
+    ...(partyChanged ? dueValues(rules.deposits, party, termsOf(row)) : {}),
     ...(timeChanged ? { lateMinutes: null, timeGivenAt: ctx.now.toISOString() } : {}),
     ...(force ? { overbooked: true } : {}),
   }
@@ -323,6 +358,14 @@ export async function change(
   const tablesChanged = [...after.tableIds].sort().join() !== [...row.tableIds].sort().join()
   if ((timeChanged || partyChanged || tablesChanged) && !['waiting', 'ready'].includes(row.status)) {
     await ctx.emit('reservations.changed', toEvent(after))
+  }
+  // A table that is already eating has to hear it too.
+  if (
+    after.notes !== row.notes ||
+    after.occasion !== row.occasion ||
+    after.allergies.join() !== row.allergies.join()
+  ) {
+    await ctx.emit('reservations.noted', toEvent(after))
   }
   await ctx.audit(force ? 'reservations.overbooked' : 'reservations.changed', {
     entity: 'reservation',
@@ -419,6 +462,7 @@ export interface StatusInput {
   tableIds?: string[] | undefined
   lateMinutes?: number | undefined
   reason?: string | undefined
+  waiveFee?: boolean | undefined
 }
 
 export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promise<Reservation> {
@@ -441,6 +485,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   const now = ctx.now.toISOString()
   const values: Changes = { status }
   const booked = row.source !== 'walk_in'
+  if (input.waiveFee && (input.action === 'cancel' || input.action === 'no_show')) values.noShowFeeFils = 0
   if (input.action === 'arrive') values.arrivedAt = now
   if (input.action === 'late') values.lateMinutes = input.lateMinutes ?? 15
   if (input.action === 'finish') values.leftAt = now
@@ -458,9 +503,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     values.cancelledAt = now
     values.cancelReason = input.reason ?? null
     const rules = await loadRules(ctx)
-    const rule = rules.deposits
-      .filter((d) => row.partySize >= d.minParty)
-      .sort((a, b) => b.minParty - a.minParty)[0]
+    const rule = termsOf(row) ?? ruleFor(rules.deposits, row.partySize)
     // The fee only stands for a cancellation that came too late.
     const late = rule && ctx.now.getTime() > Date.parse(row.startsAt) - rule.lateCancelHours * 60 * MINUTE
     if (!late) values.noShowFeeFils = 0
@@ -471,7 +514,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if (!booked) values.status = 'waiting'
     else {
       const rules = await loadRules(ctx)
-      values.noShowFeeFils = amountsDue(rules.deposits, row.partySize).noShowFeeFils
+      values.noShowFeeFils = amountsDue(rules.deposits, row.partySize, termsOf(row)).noShowFeeFils
       values.tableIds = await place(ctx, {
         start: Date.parse(row.startsAt),
         minutes: row.durationMinutes,
@@ -486,8 +529,15 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   }
   const after = await update(ctx, id, values)
 
-  if (input.action === 'arrive' || (input.action === 'seat' && !row.arrivedAt)) {
-    await ctx.emit('reservations.arrived', { ...toEvent(after), orderId: after.orderId })
+  // Seated from the waiting list, or given a table only now, is the first time an order can be opened.
+  const firstTable = !after.orderId && (row.status === 'waiting' || row.tableIds.length === 0)
+  if (input.action === 'arrive' || (input.action === 'seat' && (!row.arrivedAt || firstTable))) {
+    await ctx.emit('reservations.arrived', {
+      ...toEvent(after),
+      orderId: after.orderId,
+      trainingId: await practiceShift(ctx),
+      durationMinutes: after.durationMinutes,
+    })
   } else if (input.action === 'seat' && after.tableIds.join() !== row.tableIds.join()) {
     await ctx.emit('reservations.changed', toEvent(after))
   }
@@ -579,6 +629,7 @@ async function insertNow(
       language: input.language,
       guestId,
       notes: input.notes || null,
+      allergies: [...new Set(input.allergies)],
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,
@@ -612,9 +663,14 @@ export async function walkIn(ctx: Ctx, input: PartyInput): Promise<Reservation> 
   const tableIds = await place(ctx, { ...want, minutes: input.tableIds?.length ? 1 : duration })
   await refuseIfOccupied(ctx, tableIds, ctx.newId())
   const row = await insertNow(ctx, input, { status: 'seated', tableIds, quotedMinutes: null, duration })
-  await ctx.emit('reservations.arrived', { ...toEvent(row), orderId: null })
+  await ctx.emit('reservations.arrived', {
+    ...toEvent(row),
+    orderId: null,
+    durationMinutes: row.durationMinutes,
+    trainingId: await practiceShift(ctx),
+  })
   await changed(ctx, row.id)
-  return toReservation(row)
+  return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }
 
 export async function addToWaitlist(ctx: Ctx, input: WaitlistInput): Promise<Reservation> {
@@ -628,7 +684,7 @@ export async function addToWaitlist(ctx: Ctx, input: WaitlistInput): Promise<Res
     duration: stayMinutes(rules, input.partySize),
   })
   await changed(ctx, row.id)
-  return toReservation(row)
+  return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }
 
 /** The last date the public page offers. */

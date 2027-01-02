@@ -48,3 +48,13 @@ export function billTotals(lines: readonly Billed[], registered: boolean) {
     recoverableVatFils: registered ? sum((l) => (l.claimVat ? l.vatFils : 0)) : 0,
   }
 }
+
+/** Whether a billed amount is more than `percent` above what the order's price says for the same quantity. */
+export const aboveOrder = (
+  billed: { qty: number; netFils: number },
+  ordered: { priceFils: number; packQty: number },
+  percent: number,
+) =>
+  ordered.priceFils > 0 &&
+  BigInt(billed.netFils) * BigInt(ordered.packQty) * 100n >
+    BigInt(ordered.priceFils) * BigInt(billed.qty) * BigInt(100 + percent)

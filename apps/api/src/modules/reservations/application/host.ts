@@ -1,9 +1,28 @@
 import type { HostDay, ReservationReport, ReservationSource } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { toReservation } from '../infrastructure/mapping.ts'
+import { blockedGuests } from '../../guests/index.ts'
+import { bookingMoney } from '../../payments/index.ts'
+import { type Row, toReservation } from '../infrastructure/mapping.ts'
 import { holdings, today } from './floor.ts'
 import { loadRules } from './rules.ts'
+
+async function withMoney(ctx: Ctx, rows: Row[]) {
+  const paid = await bookingMoney(
+    ctx,
+    rows.filter((r) => r.depositFils > 0).map((r) => r.id),
+  )
+  const blocked = await blockedGuests(
+    ctx,
+    rows.flatMap((r) => (r.guestId ? [r.guestId] : [])),
+  )
+  return rows.map((r) =>
+    toReservation(r, {
+      depositPaidFils: paid.get(r.id),
+      blocked: r.guestId !== null && blocked.has(r.guestId),
+    }),
+  )
+}
 
 export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
   const current = await today(ctx)
@@ -33,7 +52,7 @@ export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
     today: current,
     now: ctx.now.toISOString(),
     graceMinutes: (await loadRules(ctx)).graceMinutes,
-    reservations: rows.map(toReservation),
+    reservations: await withMoney(ctx, rows),
     occupied,
   }
 }
@@ -52,7 +71,7 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
     .orderBy('id')
     .limit(20_000)
     .execute()
-  const reservations = rows.map(toReservation)
+  const reservations = await withMoney(ctx, rows)
   // People still waiting for a table have not booked anything yet.
   const sum = (list: typeof reservations) => ({
     bookings: list.filter((r) => r.status !== 'waiting' && r.status !== 'ready').length,
@@ -65,7 +84,8 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
   const booked = reservations.filter((r) => r.source !== 'walk_in')
   const noShows = booked.filter((r) => r.status === 'no_show').length
   const expected = noShows + booked.filter((r) => CAME.includes(r.status)).length
-  const sources = [...new Set(reservations.map((r) => r.source))].sort() as ReservationSource[]
+  // One line for each way of booking, and one for each booking site among the partners.
+  const from = Map.groupBy(reservations, (r) => JSON.stringify([r.source, r.channelName]))
   const turns = reservations.flatMap((r) =>
     r.status === 'left' && r.seatedAt && r.leftAt ? [Date.parse(r.leftAt) - Date.parse(r.seatedAt)] : [],
   )
@@ -75,7 +95,11 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
       ? Math.round(turns.reduce((a, b) => a + b, 0) / turns.length / 60_000)
       : null,
     noShowRateBp: expected ? Math.round((noShows * 10_000) / expected) : 0,
-    bySource: sources.map((source) => ({ source, ...sum(reservations.filter((r) => r.source === source)) })),
+    bySource: [...from.keys()].sort().map((key) => {
+      const list = from.get(key) ?? []
+      const [first] = list
+      return { source: first?.source as ReservationSource, channel: first?.channelName ?? null, ...sum(list) }
+    }),
     reservations,
   }
 }

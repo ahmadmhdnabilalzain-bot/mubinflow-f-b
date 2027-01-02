@@ -1,11 +1,32 @@
 import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { toEvent } from '../infrastructure/mapping.ts'
 import { settleArrival } from './booking.ts'
+import { settleDeposit } from './deposits.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
 const SEATED_AFTER_ORDER_MS = 60 * 60_000
 
 export const listeners: EventHandler[] = [
+  on('reservations.cancelled', 'reservations.settle_cancelled', (ctx, e) =>
+    settleDeposit(ctx, e.reservationId),
+  ),
+  on('reservations.no_show', 'reservations.settle_no_show', (ctx, e) => settleDeposit(ctx, e.reservationId)),
+  // Money that arrives for a booking that is already off goes the same way.
+  on('payments.captured', 'reservations.late_deposit', async (ctx, payment) => {
+    if (payment.purpose === 'deposit') await settleDeposit(ctx, payment.referenceId)
+  }),
+  // A booking cancelled in the cloud for a branch with its own server: that server holds the money.
+  on('sync.rows_arrived', 'reservations.settle_arrived_deposits', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const over = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('status', 'in', ['cancelled', 'no_show'])
+      .execute()
+    for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
+  }),
   on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
     if (event.table !== 'reservations.reservation') return
     const arrived = await ctx.tx
@@ -20,6 +41,22 @@ export const listeners: EventHandler[] = [
       const branch = ctx.inBranch(branchId)
       if (!(await runsThisBranch(branch))) continue
       for (const { id } of rows) await settleArrival(branch, id)
+    }
+  }),
+
+  // Written on the other server after the party sat down here: their order has to hear of it.
+  on('sync.rows_arrived', 'reservations.pass_on_notes', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const here = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .selectAll()
+      .where('id', 'in', event.ids)
+      .where('status', 'in', ['arrived', 'seated'])
+      .orderBy('id')
+      .execute()
+    for (const row of here) {
+      const branch = ctx.inBranch(row.branchId)
+      if (await runsThisBranch(branch)) await branch.emit('reservations.noted', toEvent(row))
     }
   }),
 
@@ -140,7 +177,7 @@ export const listeners: EventHandler[] = [
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
     await ctx.tx
       .updateTable('reservations.reservation')
-      .set({ guestId: null, name: '—', phone: null, notes: null, marketingConsent: false })
+      .set({ guestId: null, name: '—', phone: null, notes: null, allergies: [], marketingConsent: false })
       .where('guestId', '=', event.guestId)
       .execute()
   }),

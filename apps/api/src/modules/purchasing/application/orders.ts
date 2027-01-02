@@ -1,5 +1,6 @@
 import {
   BuyingSettings,
+  type BuyingSettingsChange,
   type OrderInput,
   type OrderSuggestion,
   type PurchaseOrder,
@@ -10,15 +11,26 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { sendsOf } from './sending.ts'
 import { getSupplier, listSuppliers } from './suppliers.ts'
 
 const SETTINGS_KEY = 'purchasing.settings'
 export const buyingSettings = (ctx: Ctx) =>
-  ctx.setting(SETTINGS_KEY, BuyingSettings, { approvalAboveFils: null })
-export async function saveBuyingSettings(ctx: Ctx, input: z.output<typeof BuyingSettings>) {
-  await ctx.saveSetting(SETTINGS_KEY, input, null)
-  await ctx.audit('purchasing.settings_saved', { details: input })
-  return input
+  ctx.setting(SETTINGS_KEY, BuyingSettings, { approvalAboveFils: null, billAboveOrderPercent: null })
+export async function saveBuyingSettings(ctx: Ctx, change: z.output<typeof BuyingSettingsChange>) {
+  await ctx.lock('purchasing.settings')
+  const before = await buyingSettings(ctx)
+  const next = {
+    approvalAboveFils:
+      change.approvalAboveFils === undefined ? before.approvalAboveFils : change.approvalAboveFils,
+    billAboveOrderPercent:
+      change.billAboveOrderPercent === undefined
+        ? before.billAboveOrderPercent
+        : change.billAboveOrderPercent,
+  }
+  await ctx.saveSetting(SETTINGS_KEY, next, null)
+  await ctx.audit('purchasing.settings_saved', { details: next })
+  return next
 }
 
 export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]> {
@@ -53,7 +65,7 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
     .execute()
   const received = await ctx.tx
     .selectFrom('purchasing.receiptLine')
-    .select(['orderLineId', 'packQty', 'packs'])
+    .select(['orderLineId', 'ingredientId', 'ingredientName', 'ingredientNameAr', 'packQty', 'packs'])
     .where(
       'orderLineId',
       'in',
@@ -62,9 +74,11 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
     .execute()
   const receivedOf = Map.groupBy(received, (r) => r.orderLineId)
   const linesOf = Map.groupBy(lines, (l) => l.orderId)
+  const sends = await sendsOf(ctx, ids)
   return orders.map((o) => ({
     ...o,
     status: o.status as PurchaseOrder['status'],
+    sends: sends.get(o.id) ?? [],
     lines: (linesOf.get(o.id) ?? []).map((l) => ({
       id: l.id,
       ingredientId: l.ingredientId,
@@ -75,6 +89,13 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
       packs: l.packs,
       priceFils: l.priceFils,
       receivedQty: (receivedOf.get(l.id) ?? []).reduce((s, r) => s + qtyOf(r.packQty, r.packs), 0),
+      substitutes: (receivedOf.get(l.id) ?? [])
+        .filter((r) => r.ingredientId !== l.ingredientId && r.packs > 0)
+        .map((r) => ({
+          name: r.ingredientName,
+          nameAr: r.ingredientNameAr,
+          qty: qtyOf(r.packQty, r.packs),
+        })),
     })),
   }))
 }
@@ -92,7 +113,11 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
-export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>): Promise<PurchaseOrder> {
+export async function createOrder(
+  ctx: Ctx,
+  input: z.output<typeof OrderInput>,
+  { unattended = false } = {},
+): Promise<PurchaseOrder> {
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
     (
@@ -105,7 +130,9 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
   const totalFils = input.lines.reduce((s, l) => s + priceOfPacks(l.priceFils, l.packs), 0)
   const { approvalAboveFils } = await buyingSettings(ctx)
   const waits =
-    approvalAboveFils !== null && totalFils > approvalAboveFils && !ctx.can('purchasing.approve_order')
+    approvalAboveFils !== null &&
+    totalFils > approvalAboveFils &&
+    (unattended || !ctx.can('purchasing.approve_order'))
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
   await ctx.tx
@@ -164,7 +191,7 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
 export async function moveOrder(
   ctx: Ctx,
   id: string,
-  action: 'approve' | 'sent' | 'cancel',
+  action: 'approve' | 'sent' | 'cancel' | 'close',
 ): Promise<PurchaseOrder> {
   const row = await ctx.tx
     .selectFrom('purchasing.order')
@@ -178,6 +205,7 @@ export async function moveOrder(
     approve: ['awaiting_approval'],
     sent: ['approved', 'sent'],
     cancel: ['awaiting_approval', 'approved', 'sent'],
+    close: ['partly_received'],
   }[action]
   if (!allowed.includes(row.status)) throw conflict('order_state', 'The order has already moved on')
   if (action === 'approve') ctx.require('purchasing.approve_order')
@@ -186,7 +214,7 @@ export async function moveOrder(
     .set(
       action === 'approve'
         ? { status: 'approved', approvedBy: ctx.actor.id }
-        : { status: action === 'sent' ? 'sent' : 'cancelled' },
+        : { status: action === 'sent' ? 'sent' : action === 'close' ? 'received' : 'cancelled' },
     )
     .where('id', '=', id)
     .execute()
@@ -197,38 +225,71 @@ export async function moveOrder(
   return order
 }
 
+/** The words behind a suggestion: how many were compared, and what the next one would cost. `offers` is cheapest first. */
+function whyCheapest(
+  offers: readonly { supplierId: string; priceFils: number; packQty: number }[],
+  suppliers: ReadonlyMap<string, { name: string; nameAr: string | null }>,
+) {
+  const [best, next] = offers
+  if (!best) return null
+  const other = next ? suppliers.get(next.supplierId) : undefined
+  const unit = (o: typeof best) => o.priceFils / o.packQty
+  return {
+    suppliers: offers.length,
+    nextName: other?.name ?? null,
+    nextNameAr: other?.nameAr ?? null,
+    nextMorePercent: next && unit(best) > 0 ? Math.round((unit(next) / unit(best) - 1) * 100) : null,
+  }
+}
+
+/** Each supplier's newest price of each ingredient, the cheapest for the same quantity first. */
+export async function cheapestOffers(ctx: Ctx, ingredientIds: readonly string[]) {
+  const newest = await ctx.tx
+    .selectFrom('purchasing.price as p')
+    .innerJoin('purchasing.supplier as s', 's.id', 'p.supplierId')
+    .distinctOn(['p.ingredientId', 'p.supplierId'])
+    .select(['p.ingredientId', 'p.supplierId', 'p.packName', 'p.packQty', 'p.priceFils'])
+    .where('s.status', '=', 'active')
+    .where('p.ingredientId', 'in', [...ingredientIds])
+    .orderBy('p.ingredientId')
+    .orderBy('p.supplierId')
+    .orderBy('p.recordedAt', 'desc')
+    .execute()
+  const perUnit = (p: (typeof newest)[number]) => p.priceFils / p.packQty
+  return Map.groupBy(
+    newest.toSorted((a, b) => perUnit(a) - perUnit(b)),
+    (p) => p.ingredientId,
+  )
+}
+
+/** What is on approved or waiting orders and has not arrived, by ingredient. */
+export async function onOrderByIngredient(ctx: Ctx): Promise<Map<string, number>> {
+  const open = (await listOrders(ctx)).filter((o) =>
+    ['awaiting_approval', 'approved', 'sent', 'partly_received'].includes(o.status),
+  )
+  const out = new Map<string, number>()
+  for (const line of open.flatMap((o) => o.lines)) {
+    const left = Math.max(0, qtyOf(line.packQty, line.packs) - line.receivedQty)
+    out.set(line.ingredientId, (out.get(line.ingredientId) ?? 0) + left)
+  }
+  return out
+}
+
 /** What is under its level, after what is already on the way, grouped by who last sold it to us. */
 export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
   const stock = (await stockList(ctx)).filter(
     (s) => s.status === 'active' && s.kind === 'bought' && s.reorderQty !== null,
   )
-  const open = (await listOrders(ctx)).filter((o) =>
-    ['awaiting_approval', 'approved', 'sent', 'partly_received'].includes(o.status),
-  )
-  const onOrder = new Map<string, number>()
-  for (const line of open.flatMap((o) => o.lines)) {
-    const left = Math.max(0, qtyOf(line.packQty, line.packs) - line.receivedQty)
-    onOrder.set(line.ingredientId, (onOrder.get(line.ingredientId) ?? 0) + left)
-  }
+  const onOrder = await onOrderByIngredient(ctx)
   // What a recall blocked is on the shelf but cannot be cooked, so it has to be bought again.
   const have = (s: (typeof stock)[number]) => s.onHandQty - s.blockedQty
   const short = stock.filter((s) => have(s) + (onOrder.get(s.id) ?? 0) < (s.reorderQty ?? 0))
   if (short.length === 0) return []
-  const prices = await ctx.tx
-    .selectFrom('purchasing.price as p')
-    .innerJoin('purchasing.supplier as s', 's.id', 'p.supplierId')
-    .distinctOn('p.ingredientId')
-    .select(['p.ingredientId', 'p.supplierId', 'p.packName', 'p.packQty', 'p.priceFils'])
-    .where('s.status', '=', 'active')
-    .where(
-      'p.ingredientId',
-      'in',
-      short.map((s) => s.id),
-    )
-    .orderBy('p.ingredientId')
-    .orderBy('p.recordedAt', 'desc')
-    .execute()
-  const priceOf = new Map(prices.map((p) => [p.ingredientId, p]))
+  const offers = await cheapestOffers(
+    ctx,
+    short.map((s) => s.id),
+  )
+  const priceOf = new Map([...offers].map(([ingredientId, [best]]) => [ingredientId, best]))
   const use = await recentUse(ctx)
   const suppliers = new Map((await listSuppliers(ctx)).map((s) => [s.id, s]))
   const groups = Map.groupBy(short, (s) => priceOf.get(s.id)?.supplierId ?? '')
@@ -259,6 +320,7 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
         packQty: pack.qty,
         packs: packsFor(need, pack.qty),
         priceFils: price?.priceFils ?? 0,
+        why: whyCheapest(offers.get(item.id) ?? [], suppliers),
       }
     })
     return {

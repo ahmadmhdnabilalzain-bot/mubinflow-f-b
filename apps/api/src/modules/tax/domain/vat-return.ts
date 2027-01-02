@@ -21,7 +21,7 @@ export const EMIRATE_BOX: Record<Emirate, VatBox> = {
 }
 
 export interface SaleForReturn {
-  sourceType: 'invoice' | 'credit_note'
+  sourceType: 'invoice' | 'credit_note' | 'asset_sale' | 'intercompany_out'
   sourceId: string
   number: string
   date: string
@@ -32,7 +32,7 @@ export interface SaleForReturn {
 }
 
 export interface PurchaseForReturn {
-  sourceType: 'bill' | 'supplier_credit' | 'expense'
+  sourceType: 'bill' | 'supplier_credit' | 'expense' | 'settlement' | 'intercompany_in'
   sourceId: string
   number: string
   date: string
@@ -40,6 +40,9 @@ export interface PurchaseForReturn {
   netFils: number
   recoverableVatFils: number
   blockedCash: boolean
+  reverseCharge?: string | null
+  rcVatFils?: number
+  rcRecoverableFils?: number
 }
 
 export function salesEntries(
@@ -80,20 +83,32 @@ export function purchaseEntries(
   purchases: readonly PurchaseForReturn[],
   late: (date: string) => boolean,
 ): VatDocument[] {
-  return purchases
-    .filter((p) => p.recoverableVatFils !== 0)
-    .map((p) => ({
-      box: '9' as const,
+  return purchases.flatMap((p) => {
+    const about = {
       sourceType: p.sourceType,
       sourceId: p.sourceId,
       number: p.number,
       date: p.date,
       party: p.party,
       amountFils: p.netFils,
-      vatFils: p.blockedCash ? 0 : p.recoverableVatFils,
       late: late(p.date),
-      blockedCash: p.blockedCash,
-    }))
+    }
+    const entries: VatDocument[] = []
+    if (p.recoverableVatFils !== 0) {
+      const vatFils = p.blockedCash ? 0 : p.recoverableVatFils
+      entries.push({ ...about, box: '9', vatFils, blockedCash: p.blockedCash })
+    }
+    // VAT the business declares itself: owed in one box, claimed in box 10.
+    if (p.reverseCharge) {
+      // Goods brought in have their own boxes, and what changes them afterwards another.
+      const box = p.reverseCharge === 'services' ? '3' : p.sourceType === 'supplier_credit' ? '7' : '6'
+      entries.push({ ...about, box, vatFils: p.rcVatFils ?? 0, blockedCash: false })
+      if (p.rcRecoverableFils) {
+        entries.push({ ...about, box: '10', vatFils: p.rcRecoverableFils, blockedCash: false })
+      }
+    }
+    return entries
+  })
 }
 
 /** The boxes of the return, with every total worked out from the documents. */

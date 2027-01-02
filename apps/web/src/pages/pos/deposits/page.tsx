@@ -1,7 +1,7 @@
 import { type Deposit, paymentsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
-import { openCashDrawer } from '@/features/payments/printing.ts'
+import { useSearchParams } from 'react-router'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -29,7 +29,10 @@ export default function DepositsPage() {
   const errorText = useErrorText('payments')
   const onError = (e: unknown) => toast('error', errorText(e))
   const deposits = useApi(paymentsApi.deposits, { live: ['payments'] })
-  const [name, setName] = useState('')
+  // Opened from a booking: the deposit is attached to it, so the bill of that party finds it.
+  const [query, setQuery] = useSearchParams()
+  const reservationId = query.get('reservation')
+  const [name, setName] = useState(query.get('name') ?? '')
   const [amount, setAmount] = useState<number | null>(null)
   const [method, setMethod] = useState<(typeof METHODS)[number]>('cash')
   const [paymentId, setPaymentId] = useState(newId)
@@ -37,10 +40,10 @@ export default function DepositsPage() {
   const take = useAction(paymentsApi.takeDeposit, {
     refreshes: REFRESH,
     onDone: () => {
-      if (method === 'cash') openCashDrawer()
       setName('')
       setAmount(null)
       setPaymentId(newId())
+      setQuery({})
       toast('done', t('deposit.taken'))
     },
   })
@@ -54,7 +57,15 @@ export default function DepositsPage() {
             onSubmit={(event) => {
               event.preventDefault()
               take.mutate(
-                { body: { paymentId, method, amountFils: amount ?? 0, detail: name.trim() } },
+                {
+                  body: {
+                    paymentId,
+                    method,
+                    amountFils: amount ?? 0,
+                    detail: name.trim(),
+                    reservationId,
+                  },
+                },
                 { onError },
               )
             }}
@@ -124,7 +135,6 @@ function Return({ deposit, onClose }: { deposit: Deposit; onClose: () => void })
   const back = useAction(paymentsApi.refundDeposit, {
     refreshes: REFRESH,
     onDone: () => {
-      if (deposit.method === 'cash') openCashDrawer()
       onClose()
     },
   })

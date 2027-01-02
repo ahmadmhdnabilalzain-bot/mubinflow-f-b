@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useNow, useQtyText } from '@/entities/order'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
+import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
 import { TicketCard } from '@/features/ordering/ticket-card.tsx'
+import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog, EmptyState, QueryView, useErrorText, useToast } from '@/shared/ui'
@@ -22,6 +25,8 @@ export default function KitchenPage() {
   const [station, setStation] = useState(() => localStorage.getItem(STATION_KEY) ?? '')
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === 'on')
   const [view, setView] = useState<'done' | 'all_day' | null>(null)
+  const [recipe, setRecipe] = useState<{ ticketId: string; lineId: string } | null>(null)
+  const [packing, setPacking] = useState<string | null>(null)
   const board = useApi(orderingApi.kitchen, {
     query: station ? { stationId: station } : {},
     live: ['ordering'],
@@ -33,7 +38,16 @@ export default function KitchenPage() {
   const line = useAction(orderingApi.bumpLine, { refreshes })
   const recall = useAction(orderingApi.recallTicket, { refreshes, onDone: () => setView(null) })
   const bumpTicket = (ticket: Ticket) =>
-    bump.mutate({ params: { id: ticket.id }, body: { from: ticket.state } }, { onError })
+    bump.mutate(
+      {
+        params: { id: ticket.id },
+        body: {
+          from: ticket.state,
+          ...(ticket.unseenAllergies.length ? { sawAllergies: ticket.allergies } : {}),
+        },
+      },
+      { onError },
+    )
   const recallTicket = (id: string) => recall.mutate({ params: { id } }, { onError })
 
   const tickets = board.data?.tickets ?? []
@@ -76,6 +90,7 @@ export default function KitchenPage() {
     localStorage.setItem(SOUND_KEY, sound ? 'off' : 'on')
   }
   const stations = board.data?.stations ?? []
+  const cardFor = recipe ? tickets.find((ticket) => ticket.id === recipe.ticketId) : undefined
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
@@ -104,6 +119,7 @@ export default function KitchenPage() {
           {t('kds.done')}
         </Button>
       </PosHeader>
+      <SubstituteBanner />
       {stations.length > 1 && (
         <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">
           <legend className="sr-only">{t('kds.station')}</legend>
@@ -116,6 +132,12 @@ export default function KitchenPage() {
             </Chip>
           ))}
         </fieldset>
+      )}
+      {!station && (board.data?.toHandOut.length ?? 0) > 0 && (
+        <HandOut
+          tickets={board.data?.toHandOut ?? []}
+          onDone={(ticket) => (ticket.toPack ? setPacking(ticket.orderId) : bumpTicket(ticket))}
+        />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <QueryView query={board}>
@@ -133,6 +155,11 @@ export default function KitchenPage() {
                     showStation={!station}
                     onBump={() => bumpTicket(ticket)}
                     onLine={(id, ready) => line.mutate({ params: { id }, body: { ready } }, { onError })}
+                    onRecipe={
+                      board.data?.recipeCards
+                        ? (lineId) => setRecipe({ ticketId: ticket.id, lineId })
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -140,9 +167,40 @@ export default function KitchenPage() {
           }
         </QueryView>
       </div>
+      {cardFor && recipe && (
+        <RecipeDialog ticket={cardFor} lineId={recipe.lineId} onClose={() => setRecipe(null)} />
+      )}
+      {packing && <PackDialog orderId={packing} onClose={() => setPacking(null)} />}
       {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
       {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
     </div>
+  )
+}
+
+/** For the person at the pass: what is ready to go out, and to whom. */
+function HandOut({ tickets, onDone }: { tickets: readonly Ticket[]; onDone: (ticket: Ticket) => void }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const qtyText = useQtyText()
+  return (
+    <section aria-label={t('kds.hand_out')} className="border-b border-line bg-sunken p-2">
+      <ul className="flex gap-2 overflow-x-auto">
+        {tickets.map((ticket) => {
+          const where = ticket.tableNames.join(' + ') || `#${ticket.orderNumber}`
+          return (
+            <li key={ticket.id} className="shrink-0">
+              <Button size="lg" variant="secondary" onClick={() => onDone(ticket)}>
+                <span className="text-xl font-semibold">{where}</span>
+                {ticket.toPack && <span className="font-semibold">{t('pack.check')}</span>}
+                <span className="text-sm text-ink-soft">
+                  {ticket.lines.map((l) => `${qtyText(l)} ${localName(l)}`).join(t('list_comma'))}
+                </span>
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

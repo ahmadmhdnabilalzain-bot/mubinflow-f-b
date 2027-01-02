@@ -1,0 +1,123 @@
+import type {
+  LibraryCard,
+  LibraryDishDetail,
+  LibraryOwnIngredient,
+  LibraryPlan,
+  LibraryPrefill,
+} from '@mubinflow/contracts'
+import {
+  type Course,
+  factsOf,
+  ingredientOf,
+  type LibraryDish,
+  libraryDish,
+  matchIngredient,
+  pictureOf,
+  searchDishes,
+} from '@mubinflow/dish-library'
+import type { Ctx } from '../../../platform/context.ts'
+import { notFound } from '../../../platform/errors.ts'
+import { libraryItems } from '../../catalog/index.ts'
+import { ingredientIndex } from '../../stock/index.ts'
+import { ingredientsOf } from '../domain/plan.ts'
+import { licencesOf, mayOffer, requireLicence } from './licences.ts'
+import { planGroups } from './options.ts'
+import { pictureFile } from './pictures.ts'
+
+export function dishOf(key: string): LibraryDish {
+  const dish = libraryDish(key)
+  if (!dish) throw notFound('Dish')
+  return dish
+}
+
+const card = (dish: LibraryDish, onMenu: ReadonlyMap<string, string>): LibraryCard => ({
+  key: dish.key,
+  name: dish.name,
+  nameAr: dish.nameAr,
+  course: dish.course,
+  cuisine: dish.cuisine,
+  type: factsOf(dish).type,
+  pictureKey: pictureOf(dish).key,
+  itemId: onMenu.get(dish.key) ?? null,
+})
+
+const detail = (dish: LibraryDish, onMenu: ReadonlyMap<string, string>): LibraryDishDetail => {
+  const { tags: _, ...facts } = factsOf(dish)
+  return {
+    ...card(dish, onMenu),
+    ...facts,
+    description: dish.description,
+    descriptionAr: dish.descriptionAr,
+    prepArea: dish.prepArea,
+    prepMinutes: dish.prepMinutes,
+    recipe: dish.recipe.map((l) => ({ ...l })),
+  }
+}
+
+export async function search(
+  ctx: Ctx,
+  query: { brandId: string; q: string; course?: string | undefined; limit: number },
+) {
+  const licences = await licencesOf(ctx)
+  const found = searchDishes(query.q, { course: query.course as Course | undefined }).filter((d) =>
+    mayOffer(licences, d),
+  )
+  const onMenu = await libraryItems(ctx, query.brandId)
+  return { total: found.length, dishes: found.slice(0, query.limit).map((d) => card(d, onMenu)) }
+}
+
+export async function ownIngredients(ctx: Ctx): Promise<LibraryOwnIngredient[]> {
+  return (await ingredientIndex(ctx))
+    .filter((i) => i.status === 'active')
+    .map(({ id, name, nameAr, baseUnit }) => ({ id, name, nameAr, baseUnit }))
+}
+
+const ASK_FIRST = { unsure: 0, new: 1, sure: 2 } as const
+
+export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): Promise<LibraryPlan> {
+  const dishes = [...new Set(keys)].map(dishOf)
+  await requireLicence(ctx, dishes)
+  const onMenu = await libraryItems(ctx, brandId)
+  const canAddRecipes = ctx.can('stock.recipes') && ctx.can('stock.view')
+  const own = canAddRecipes ? await ownIngredients(ctx) : []
+  const groups = await planGroups(
+    ctx,
+    dishes.filter((d) => !onMenu.has(d.key)),
+  )
+  const ingredients = canAddRecipes
+    ? ingredientsOf(dishes, groups.fresh).map((key) => {
+        const of = ingredientOf(key)
+        const found = matchIngredient(of, own)
+        return {
+          key,
+          name: of.name,
+          nameAr: of.nameAr,
+          baseUnit: of.unit,
+          gramsPerPiece: of.gramsPerPiece,
+          match: found.kind,
+          candidates: found.candidates,
+        }
+      })
+    : []
+  return {
+    groups: groups.plans,
+    dishes: dishes.map((d) => detail(d, onMenu)),
+    ingredients: ingredients.sort((a, b) => ASK_FIRST[a.match] - ASK_FIRST[b.match]),
+    own,
+    canAddRecipes,
+    canCreateIngredients: ctx.can('stock.manage'),
+  }
+}
+
+export async function prefill(ctx: Ctx, brandId: string, key: string): Promise<LibraryPrefill> {
+  const dish = dishOf(key)
+  await requireLicence(ctx, [dish])
+  const picture = pictureOf(dish)
+  return {
+    ...detail(dish, await libraryItems(ctx, brandId)),
+    tags: factsOf(dish).tags,
+    fileId: await pictureFile(ctx, picture),
+    pictureOrigin: picture.kind,
+    pictureCredit: picture.credit,
+  }
+}

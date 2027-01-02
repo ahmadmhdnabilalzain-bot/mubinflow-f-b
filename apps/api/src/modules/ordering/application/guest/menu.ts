@@ -1,7 +1,8 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
-import { sellableMenu } from '../../../catalog/index.ts'
+import { approvedTranslations, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
+import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
 
 export const CHANNEL_OF = { table: 'table_qr', shop: 'web', kiosk: 'kiosk' } as const satisfies Record<
@@ -22,9 +23,12 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
   const alcohol = menu.items.some(isAlcohol) && place !== 'shop' && (await served('alcohol'))
   const shisha = menu.items.some((i) => i.type === 'shisha') && place !== 'shop' && (await served('shisha'))
 
-  const hidden = new Set(
-    place === 'shop' ? menu.items.filter((i) => isAlcohol(i) || i.type === 'shisha').map((i) => i.id) : [],
-  )
+  // An open-price item is a charge staff put on a bill, such as entry or a minimum spend: it is never offered.
+  const notForGuests = (i: SellableItem) =>
+    i.soldBy === 'open' || (place === 'shop' && (isAlcohol(i) || i.type === 'shisha'))
+  // A sunbed or a day pass is sold by booking a place: ordered here it would be charged and no place kept.
+  const booked = await offGuestMenus(ctx)
+  const hidden = new Set(menu.items.filter((i) => booked.has(i.id) || notForGuests(i)).map((i) => i.id))
   const items = menu.items
     .filter((i) => !hidden.has(i.id))
     .map((i): GuestItem => {
@@ -38,16 +42,20 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
         type: i.type,
         priceFils: i.priceFils,
         usualPriceFils: i.usualPriceFils,
+        noVat: i.vatCategory !== 'S',
         imageFileId: i.imageFileId,
+        pictureCredit: i.pictureCredit,
+        ...(i.pictureMade ? { pictureMade: true } : {}),
         allergens: i.allergens,
+        substituteAllergens: i.substituteAllergens,
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
         containsPork: i.containsPork,
         minAge: i.minAge,
         calories: i.calories,
         soldOut: i.soldOut,
-        // Weighed and open-priced things are agreed with a person.
-        askStaff: i.soldBy !== 'portion' ? 'by_weight' : notNow ? 'not_now' : null,
+        // Weighed things are agreed with a person.
+        askStaff: i.soldBy === 'weight' ? 'by_weight' : notNow ? 'not_now' : null,
         needsId: isAlcohol(i) || i.type === 'shisha' || i.minAge !== null,
         groups: i.groups.map((g) => ({
           id: g.id,
@@ -65,12 +73,18 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
       }
     })
   const shown = new Set(items.map((i) => i.id))
+  const sections = menu.menus
+    .flatMap((m) => m.sections)
+    .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
+    .filter((s) => s.itemIds.length > 0)
+  const translations = await approvedTranslations(ctx, [
+    ...sections.map((s) => s.id),
+    ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
+  ])
   return {
-    sections: menu.menus
-      .flatMap((m) => m.sections)
-      .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
-      .filter((s) => s.itemIds.length > 0),
+    sections,
     items,
+    ...(Object.keys(translations).length > 0 ? { translations } : {}),
   }
 }
 

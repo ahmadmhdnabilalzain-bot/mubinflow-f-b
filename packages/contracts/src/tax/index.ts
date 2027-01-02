@@ -27,6 +27,8 @@ export const PAYMENT_METHODS = [
   'room_charge',
   'staff_meal',
   'bank_transfer',
+  /** A prepaid pass: money taken when it was sold, used a visit at a time. */
+  'pass',
   'other',
 ] as const
 export const PaymentMethod = z.enum(PAYMENT_METHODS)
@@ -43,6 +45,10 @@ export const Buyer = z.object({
   address: z.string().trim().max(300).nullish(),
   emirate: z.string().nullish(),
   email: z.email().nullish(),
+  /** Trade licence of the buyer. E-invoices to a company without a tax number need it. */
+  tradeLicenceNo: z.string().trim().max(40).nullish(),
+  /** Who issued that licence. */
+  licenceAuthority: z.string().trim().max(120).nullish(),
 })
 export type Buyer = z.infer<typeof Buyer>
 
@@ -81,6 +87,10 @@ export const SalePayment = z.object({
   /** Towards the bill, without the tip. */
   amountFils: z.int(),
   tipFils: z.int(),
+  /** On an invoice that replaces another: this money was not on the replaced one. */
+  fresh: z.boolean().optional(),
+  /** What was given back out of it before this invoice was made. amountFils is what is left. */
+  returnedFils: z.int().optional(),
 })
 export type SalePayment = z.infer<typeof SalePayment>
 
@@ -153,6 +163,8 @@ export const CreditNoteDocument = z.object({
   reason: z.string(),
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
+  /** Who issued it. */
+  issuedByName: z.string().nullish(),
 })
 export type CreditNoteDocument = z.infer<typeof CreditNoteDocument>
 
@@ -243,6 +255,10 @@ export const InvoiceSummary = z.object({
   orderNumber: z.string().nullable(),
   buyerName: z.string().nullable(),
   netFils: z.int(),
+  serviceChargeFils: z.int(),
+  municipalityFeeFils: z.int(),
+  /** Cash rounding. Before tax, service charge, fee, VAT and this add up to the total. */
+  roundingFils: z.int(),
   vatFils: z.int(),
   totalFils: z.int(),
   creditedFils: z.int(),
@@ -345,7 +361,17 @@ export type VatBoxRow = z.infer<typeof VatBoxRow>
 
 export const VatDocument = z.object({
   box: VatBox,
-  sourceType: z.enum(['invoice', 'credit_note', 'bill', 'supplier_credit', 'expense']),
+  sourceType: z.enum([
+    'invoice',
+    'credit_note',
+    'bill',
+    'supplier_credit',
+    'expense',
+    'asset_sale',
+    'intercompany_out',
+    'intercompany_in',
+    'settlement',
+  ]),
   sourceId: Id,
   number: z.string(),
   date: IsoDate,
@@ -370,8 +396,54 @@ export const VatReturn = z.object({
   documents: z.array(VatDocument),
   /** Filed periods only: documents dated in them that arrived afterwards. The next return takes them. */
   arrivedAfterFiling: z.int().optional(),
+  /** Which of the companies it is for. Only where there is more than one. */
+  business: z
+    .object({ id: Id, name: z.string(), trn: z.string().nullable(), grouped: z.boolean() })
+    .optional(),
 })
 export type VatReturn = z.infer<typeof VatReturn>
+
+/** Whether some of the companies file as one tax group. Asked, never guessed. */
+export const TaxGroup = z.object({
+  answer: z.enum(['unasked', 'separate', 'group']),
+  trn: z
+    .string()
+    .regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+    .nullable(),
+  members: z.array(Id),
+})
+export type TaxGroup = z.infer<typeof TaxGroup>
+
+const Party = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  address: z.string().nullable(),
+  addressAr: z.string().nullable(),
+})
+
+/** Stock sent between two of the companies, as the invoice between them. */
+export const Intercompany = z.object({
+  id: Id,
+  number: z.string(),
+  date: IsoDate,
+  /** The goods came back: the amounts are negative. */
+  returned: z.boolean(),
+  fromEntityId: Id,
+  toEntityId: Id,
+  netFils: z.int(),
+  vatFils: z.int(),
+  /** Both are in one tax group: no VAT. */
+  disregarded: z.boolean(),
+  seller: Party,
+  buyer: Party,
+})
+export type Intercompany = z.infer<typeof Intercompany>
+export const IntercompanyState = z.object({
+  answer: z.enum(['unasked', 'charge', 'accountant']),
+  documents: z.array(Intercompany),
+})
+export type IntercompanyState = z.infer<typeof IntercompanyState>
 
 export const FeeStatement = z.object({
   month: z.string(),
@@ -435,9 +507,21 @@ export const EInvoiceSettings = z.object({
   /** Who issued the trade licence, as printed on it. */
   licenceAuthority: z.string().trim().max(120).nullable(),
   /** Whether meals count as goods or services is open. The owner's accountant chooses. */
-  itemType: z.enum(['G', 'S']).nullable(),
+  itemType: z.enum(['G', 'S', 'B']).nullable(),
   /** HS code for goods, service code for services. */
   itemCode: z.string().trim().max(20).nullable(),
+  /** Tax identification number (10 digits) of a business that is not registered for VAT. */
+  tin: z
+    .string()
+    .regex(/^1\d{9}$/, '10 digits, starting with 1')
+    .nullable()
+    .default(null),
+  /** Account that transfers go to, printed on invoices paid that way. */
+  iban: z
+    .string()
+    .regex(/^AE\d{21}$/, 'AE followed by 21 digits')
+    .nullable()
+    .default(null),
   /** When the accredited provider was appointed. */
   providerAppointedOn: IsoDate.nullable(),
 })
@@ -455,6 +539,15 @@ export const Readiness = z.object({
 export type Readiness = z.infer<typeof Readiness>
 
 export const taxApi = {
+  knownBuyers: endpoint({
+    method: 'GET',
+    path: '/tax/buyers',
+    summary: 'Companies invoiced before or with an account, by name or tax number',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    query: z.object({ search: z.string().trim().min(2).max(100) }),
+    response: z.array(Buyer),
+  }),
   listInvoices: endpoint({
     method: 'GET',
     path: '/tax/invoices',
@@ -544,13 +637,58 @@ export const taxApi = {
     body: FeeSettingsInput,
     response: FeeSettings,
   }),
+  taxGroup: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/group',
+    summary: 'Whether some of the companies file as one tax group',
+    access: 'tax.view',
+    response: TaxGroup,
+  }),
+  saveTaxGroup: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/group',
+    summary: 'Answer whether there is a tax group',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: TaxGroup,
+    response: TaxGroup,
+  }),
+  intercompany: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/intercompany',
+    summary: 'Stock sent between two of the companies',
+    access: 'tax.view',
+    response: IntercompanyState,
+  }),
+  saveIntercompany: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/intercompany',
+    summary: 'Answer whether VAT is charged on stock sent between the companies',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: z.object({ answer: z.enum(['charge', 'accountant']) }),
+    response: IntercompanyState,
+  }),
+  intercompanyDocument: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/intercompany/:id',
+    summary: 'One invoice between two of the companies, for printing',
+    access: 'tax.view',
+    params: IdParams,
+    response: Intercompany,
+  }),
   vatReturn: endpoint({
     only: 'cloud',
     method: 'GET',
     path: '/tax/vat-return',
     summary: 'The VAT return for a period',
     access: 'tax.view',
-    query: Period,
+    query: Period.extend({ entityId: Id.optional() }),
     response: VatReturn,
   }),
   listVatReturns: endpoint({
@@ -559,6 +697,7 @@ export const taxApi = {
     path: '/tax/vat-returns',
     summary: 'Returns already filed',
     access: 'tax.view',
+    query: z.object({ entityId: Id.optional() }),
     response: z.array(z.object({ from: IsoDate, to: IsoDate, filedAt: IsoDateTime, netFils: z.int() })),
   }),
   fileVatReturn: endpoint({
@@ -567,7 +706,7 @@ export const taxApi = {
     path: '/tax/vat-returns',
     summary: 'Mark a period as filed and lock it',
     access: 'tax.file_returns',
-    body: Period.extend({ reference: z.string().trim().max(100).nullish() }),
+    body: Period.extend({ reference: z.string().trim().max(100).nullish(), entityId: Id.nullish() }),
     response: VatReturn,
   }),
   feeStatement: endpoint({
@@ -593,6 +732,7 @@ export const taxApi = {
     path: '/tax/einvoicing/settings',
     summary: 'Change e-invoicing settings',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     body: EInvoiceSettings,
     response: Readiness,
   }),
@@ -611,6 +751,7 @@ export const taxApi = {
     path: '/tax/einvoices/:id/send',
     summary: 'Check the data again and send now',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     params: IdParams,
     response: EInvoiceRecord,
   }),
@@ -628,6 +769,7 @@ export const taxApi = {
     path: '/tax/einvoices/incoming/check',
     summary: 'Ask the provider for new supplier e-invoices',
     access: 'tax.manage_einvoicing',
+    wholeCompany: true,
     response: z.object({ received: z.int() }),
   }),
   auditFile: endpoint({
@@ -636,7 +778,7 @@ export const taxApi = {
     path: '/tax/audit-file',
     summary: 'Records for a tax audit',
     access: 'tax.file_returns',
-    query: Period,
+    query: Period.extend({ entityId: Id.optional() }),
     response: z.object({ fileName: z.string(), content: z.string(), documents: z.int() }),
   }),
 }

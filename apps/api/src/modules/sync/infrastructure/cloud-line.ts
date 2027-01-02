@@ -6,14 +6,15 @@ import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { storeCompanyKey } from '../../../platform/company-key.ts'
 import type { Ctx, LiveMessage } from '../../../platform/context.ts'
 import { seal, unseal } from '../../../platform/crypto.ts'
-import { withSystem } from '../../../platform/db.ts'
+import { type Tx, withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import { readMigrations } from '../../../platform/migrate.ts'
 import { relayHeaders } from '../../../platform/relay.ts'
 import type { BranchGate, Services } from '../../../platform/services.ts'
 import { applyChanges } from './applier.ts'
-import { readChanges, settledThrough } from './change-log.ts'
+import { keepCertificate } from './certificate-keeper.ts'
+import { copyRows, readChanges, settledThrough } from './change-log.ts'
 import { CloudClient } from './cloud-client.ts'
 import { readMessage } from './line-message.ts'
 import { loadSyncTables, type SyncTables } from './tables.ts'
@@ -44,6 +45,7 @@ export function aboutThisServer(services: Services) {
     version: process.env.MF_VERSION ?? 'development',
     migrations: readMigrations().map((m) => m.name),
     clock: services.clock.now().toISOString(),
+    recovers: true,
   }
 }
 
@@ -68,6 +70,10 @@ export class CloudLine {
   /** When this server last stopped working because the cloud asked for the branch. */
   #releasingSince = Date.now()
   #outgoing: LiveMessage[] = []
+  /** The cloud said it does not know this server. */
+  #forgotten = false
+  /** When the certificate is looked at next. */
+  #certificateDue = 0
   #copied: { tables: number; of: number } | null = null
 
   constructor(services: Services, http: FastifyInstance) {
@@ -150,9 +156,23 @@ export class CloudLine {
 
   /** Connects a fresh server with the code from the cloud. */
   async pair(cloudUrl: string, code: string) {
-    const answer = await new CloudClient(cloudUrl, null).pair({ ...aboutThisServer(this.#services), code })
+    // A server the cloud forgot keeps its records and its work: it says which branch it holds.
+    const before = this.#link
+    const holds = before ? { companyId: before.companyId, branchId: before.branchId } : undefined
+    const answer = await new CloudClient(cloudUrl, null).pair({
+      ...aboutThisServer(this.#services),
+      code,
+      ...(holds ? { holds } : {}),
+    })
     const { config, db, clock } = this.#services
     await withSystem(db, async (tx) => {
+      if (before) {
+        await tx
+          .updateTable('platform.syncPeer')
+          .set({ revokedAt: clock.now().toISOString() })
+          .where('id', '=', before.id)
+          .execute()
+      }
       await tx
         .insertInto('platform.syncPeer')
         .values({
@@ -164,7 +184,7 @@ export class CloudLine {
           name: 'Cloud',
           url: cloudUrl,
           tokenSealed: seal(answer.token, config.secretKey, answer.companyId),
-          state: 'copying',
+          state: before ? 'live' : 'copying',
           pairedAt: clock.now().toISOString(),
           ackedPosition: 0,
         })
@@ -173,6 +193,9 @@ export class CloudLine {
       const key = Buffer.from(answer.companyKey, 'base64url')
       await storeCompanyKey(tx, this.#services, answer.companyId, key)
     })
+    this.#socket?.terminate()
+    this.#forgotten = false
+    this.#failures = 0
     await this.load()
     return { companyName: answer.companyName, branchName: answer.branchName }
   }
@@ -226,15 +249,31 @@ export class CloudLine {
     await this.#copy(client)
     await this.#push(client)
     await this.#pull(client)
+    // After records were sent back to the cloud, the next round copies again before anything else.
     if (link.state === 'copying') await this.#goLive(client)
     const messages = this.#outgoing.splice(0)
     if (messages.length > 0) this.#tell({ t: 'live', messages })
     await this.#update({ lastSeenAt: this.#services.clock.now().toISOString(), lastError: null })
+    this.#lookAtCertificate(client)
   }
 
-  #as<T>(work: (ctx: Ctx) => Promise<T>): Promise<T> {
+  /** Beside the sync, never in its way: an authority can take minutes. Twice a day, and in an hour after a failure. */
+  #lookAtCertificate(client: CloudClient): void {
+    const { certDir } = this.#services.config
+    const now = this.#services.clock.now()
+    if (!certDir || now.getTime() < this.#certificateDue) return
+    this.#certificateDue = now.getTime() + 12 * 3_600_000
+    keepCertificate(client, certDir, now).catch((error) => {
+      this.#certificateDue = now.getTime() + 3_600_000
+      this.#services.log.warn({ err: error }, 'No certificate from the cloud yet')
+    })
+  }
+
+  /** inside: the use case that asks, when there is one. It holds a connection and must not ask for a second. */
+  #as<T>(work: (ctx: Ctx) => Promise<T>, inside?: Ctx): Promise<T> {
     const link = this.#link
     if (!link) throw new Error('Not connected to a cloud')
+    if (inside) return work(inside)
     return runAs(
       this.#services,
       { companyId: link.companyId, branchId: link.branchId, actor: SYSTEM_ACTOR },
@@ -247,6 +286,7 @@ export class CloudLine {
     lastSeenAt?: string
     lastError?: string | null
     copyCursor?: string | null
+    clockSkewMs?: number
   }) {
     return this.#as((ctx) =>
       ctx.tx
@@ -265,6 +305,7 @@ export class CloudLine {
   }
 
   async #noteError(error: Error): Promise<void> {
+    if (error instanceof AppError && error.code === 'unknown_server') this.#forgotten = true
     if (error instanceof AppError && error.code === 'released') {
       // The cloud runs this branch again. This server has nothing left to do.
       await this.#setState('replaced')
@@ -274,13 +315,15 @@ export class CloudLine {
     if (this.#link) await this.#update({ lastError: error.message }).catch(() => undefined)
   }
 
-  #row() {
-    return this.#as(({ tx }) =>
-      tx
-        .selectFrom('platform.syncPeer')
-        .selectAll()
-        .where('id', '=', this.#link?.id ?? '')
-        .executeTakeFirstOrThrow(),
+  #row(inside?: Ctx) {
+    return this.#as(
+      ({ tx }) =>
+        tx
+          .selectFrom('platform.syncPeer')
+          .selectAll()
+          .where('id', '=', this.#link?.id ?? '')
+          .executeTakeFirstOrThrow(),
+      inside,
     )
   }
 
@@ -340,6 +383,13 @@ export class CloudLine {
           changes: page.changes,
         })
         reached = answer.position
+        await this.#as(({ tx }) =>
+          tx
+            .updateTable('platform.syncPeer')
+            .set({ pushedPosition: answer.position })
+            .where('id', '=', row.id)
+            .execute(),
+        )
         for (const id of answer.missingFiles) await this.#upload(client, id)
       }
       if (reached !== after) {
@@ -359,8 +409,9 @@ export class CloudLine {
     for (;;) {
       const row = await this.#row()
       if (row.receivedPosition === null) return
-      const page = await client.pull(row.receivedPosition)
+      const page = await client.pull(row.receivedPosition, row.pushedPosition)
       if (page.state === 'replaced') return this.#setState('replaced')
+      if (page.recover) return this.#recover(client, page.recover, page.state)
       if (this.#link?.state === 'releasing' && Date.now() - this.#releasingSince > RELEASE_MS) {
         await this.#setState('live')
       }
@@ -378,6 +429,36 @@ export class CloudLine {
       this.#download(files)
       if (!page.more && page.changes.length === 0) return
     }
+  }
+
+  /**
+   * The cloud lost records. Sends it everything held here that a branch's server holds or wrote, then takes a new copy
+   * of the cloud's. Interrupted, it starts again: sending a record twice changes nothing.
+   */
+  async #recover(client: CloudClient, recover: string, cloudState: LinkState): Promise<void> {
+    const tables = this.#tables
+    const link = this.#link
+    if (!tables || !link) return
+    let cursor: string | null = null
+    do {
+      const page: Awaited<ReturnType<typeof copyRows>> = await this.#as(({ tx }) =>
+        copyRows(tx, tables, link.branchId, cursor, this.#services.nodeId),
+      )
+      const { missingFiles } = await client.recover({ recover, changes: page.rows })
+      for (const id of missingFiles) await this.#upload(client, id)
+      cursor = page.next
+    } while (cursor)
+    await this.#as((ctx) =>
+      ctx.tx
+        .updateTable('platform.syncPeer')
+        .set({ receivedPosition: null, pushedPosition: null, copyCursor: null, version: null })
+        .where('id', '=', link.id)
+        .execute(),
+    )
+    // The backup may be from before the cloud handed the branch over.
+    if (cloudState === 'copying' && link.state === 'live') await client.goLive()
+    await client.recovered(recover)
+    this.#again = true
   }
 
   /** Everything is here. The cloud hands the branch over, and work starts once its last changes have arrived. */
@@ -412,7 +493,9 @@ export class CloudLine {
   }
 
   async #connect(client: CloudClient): Promise<void> {
-    await client.hello(aboutThisServer(this.#services))
+    const { clock } = await client.hello(aboutThisServer(this.#services))
+    // A wrong clock puts wrong times on invoices. The health page says how far off it is.
+    if (clock) await this.#update({ clockSkewMs: this.#services.clock.now().getTime() - Date.parse(clock) })
     const recent = new Date(this.#services.clock.now().getTime() - 60 * 86_400_000).toISOString()
     const own = await this.#as(({ tx }) =>
       tx
@@ -535,35 +618,37 @@ export class CloudLine {
   }
 
   /** What is still to be sent, for the screens. */
-  async unsent(): Promise<number> {
+  async unsent(inside?: Ctx): Promise<number> {
     if (!this.#link) return 0
-    const { ackedPosition } = await this.#row()
-    const { count } = await this.#as(({ tx }) =>
-      tx
-        .selectFrom('platform.changeLog')
-        .select((eb) => eb.fn.countAll<number>().as('count'))
-        .where('originNode', '=', this.#services.nodeId)
-        .where('seq', '>', ackedPosition ?? 0)
-        .executeTakeFirstOrThrow(),
+    const { ackedPosition } = await this.#row(inside)
+    const { count } = await this.#as(
+      ({ tx }) =>
+        tx
+          .selectFrom('platform.changeLog')
+          .select((eb) => eb.fn.countAll<number>().as('count'))
+          .where('originNode', '=', this.#services.nodeId)
+          .where('seq', '>', ackedPosition ?? 0)
+          .executeTakeFirstOrThrow(),
+      inside,
     )
     return Number(count)
   }
 
-  async about(): Promise<CloudLink> {
+  async about(inside?: Ctx): Promise<CloudLink> {
     const { db, config } = this.#services
-    const row = this.#link ? await this.#row() : null
-    const company = await withSystem(db, (tx) =>
-      tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst(),
-    )
+    const row = this.#link ? await this.#row(inside) : null
+    const first = (tx: Tx) => tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst()
+    const company = inside ? await first(inside.tx) : await withSystem(db, first)
     return {
       state: this.state,
       online: this.online,
-      unsent: await this.unsent(),
+      unsent: await this.unsent(inside),
       lastSeenAt: row?.lastSeenAt ?? null,
       copied: this.state === 'copying' ? this.#copied : null,
       lastError: row?.lastError ?? null,
       isVenueServer: true,
-      canLink: !row && !company,
+      canLink: (!row && !company) || this.#forgotten,
+      forgotten: this.#forgotten,
       cloudUrl: row?.url ?? config.cloudUrl,
     }
   }

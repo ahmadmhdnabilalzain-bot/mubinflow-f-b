@@ -1,14 +1,20 @@
 import type { Allergen, SellableGroup, SellableItem } from '@mubinflow/contracts'
+import { activeGroups, settleChoices } from '@mubinflow/core'
 import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useFoodWords } from '@/entities/order'
+import { ScaleButton } from '@/features/devices/scale-button'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, Dialog, MoneyField, TextField } from '@/shared/ui'
-import { type BasketLine, conflictsOf } from './basket.ts'
+import { type BasketLine, conflictsOf, defaultOptions } from './basket.ts'
 import { Chip, Stepper } from './choice-chip.tsx'
 
 type Chosen = BasketLine['options']
+
+/** How much of the group is chosen: an extra taken twice counts twice. */
+const taken = (group: SellableGroup, chosen: Chosen) =>
+  chosen.filter((c) => group.options.some((o) => o.id === c.optionId)).reduce((sum, c) => sum + c.qty, 0)
 
 function toggle(group: SellableGroup, chosen: Chosen, optionId: string): Chosen {
   const inGroup = new Set(group.options.map((o) => o.id))
@@ -17,21 +23,16 @@ function toggle(group: SellableGroup, chosen: Chosen, optionId: string): Chosen 
     return group.min === 1 && group.max === 1 ? chosen : chosen.filter((c) => c.optionId !== optionId)
   }
   const others = group.max === 1 ? chosen.filter((c) => !inGroup.has(c.optionId)) : chosen
-  if (others.filter((c) => inGroup.has(c.optionId)).length >= group.max) return chosen
+  if (taken(group, others) >= group.max) return chosen
   return [...others, { optionId, qty: 1 }]
 }
 
-const defaults = (item: SellableItem): Chosen =>
-  item.groups.flatMap((g) =>
-    g.options
-      .filter((o) => o.isDefault && !o.soldOut)
-      .slice(0, g.max)
-      .map((o) => ({ optionId: o.id, qty: 1 })),
-  )
+const asked = (item: SellableItem, chosen: Chosen) =>
+  activeGroups(item.groups, new Set(chosen.map((c) => c.optionId)))
 
 const complete = (item: SellableItem, chosen: Chosen) =>
-  item.groups.every((g) => {
-    const count = chosen.filter((c) => g.options.some((o) => o.id === c.optionId)).length
+  asked(item, chosen).every((g) => {
+    const count = taken(g, chosen)
     return count >= g.min && count <= g.max
   })
 
@@ -47,7 +48,8 @@ function Options({
   const t = useT('ordering')
   const localName = useLocalName()
   const format = useFormat()
-  return item.groups.map((group) => (
+  const change = (next: Chosen) => onChange(settleChoices(item.groups, chosen, next))
+  return asked(item, chosen).map((group) => (
     <fieldset key={group.id} className="grid gap-2">
       <legend className="mb-2 font-semibold">
         {localName(group)}
@@ -56,19 +58,45 @@ function Options({
         )}
       </legend>
       <div className="flex flex-wrap gap-2">
-        {group.options.map((option) => (
-          <Chip
-            key={option.id}
-            on={chosen.some((c) => c.optionId === option.id)}
-            disabled={option.soldOut}
-            onClick={() => onChange(toggle(group, chosen, option.id))}
-          >
-            {localName(option)}
-            {option.priceFils > 0 && (
-              <span className="ms-2 text-sm opacity-80 num">+{format.amount(option.priceFils)}</span>
-            )}
-          </Chip>
-        ))}
+        {group.options.map((option) => {
+          const picked = chosen.find((c) => c.optionId === option.id)
+          // As many as the menu allows of this one, within what the group still has room for.
+          const most = picked ? Math.min(option.maxQty, group.max - taken(group, chosen) + picked.qty) : 0
+          return (
+            <div key={option.id} className="flex items-center gap-2">
+              <Chip
+                on={chosen.some((c) => c.optionId === option.id)}
+                disabled={option.soldOut}
+                onClick={() => change(toggle(group, chosen, option.id))}
+              >
+                {localName(option)}
+                {option.priceFils > 0 && (
+                  <span className="ms-2 text-sm opacity-80 num">+{format.amount(option.priceFils)}</span>
+                )}
+              </Chip>
+              {picked && option.maxQty > 1 && (
+                <Stepper
+                  value={picked.qty}
+                  max={most}
+                  onChange={(qty) => onChange(chosen.map((c) => (c === picked ? { ...c, qty } : c)))}
+                  label={localName(option)}
+                  less={t('sheet.less_of', { name: localName(option) })}
+                  more={t('sheet.more_of', { name: localName(option) })}
+                />
+              )}
+              {picked && (group.kind === 'extra' || group.kind === 'choice') && (
+                <Chip
+                  on={picked.onSide === true}
+                  onClick={() =>
+                    onChange(chosen.map((c) => (c === picked ? { ...c, onSide: !c.onSide } : c)))
+                  }
+                >
+                  {t('sheet.on_side', { name: localName(option) })}
+                </Chip>
+              )}
+            </div>
+          )
+        })}
       </div>
     </fieldset>
   ))
@@ -99,7 +127,7 @@ export function ItemSheet({
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
-  const [options, setOptions] = useState(() => (line.isNew ? defaults(item) : line.options))
+  const [options, setOptions] = useState(() => (line.isNew ? defaultOptions(item) : line.options))
   const [choices, setChoices] = useState(() => line.choices ?? [])
   const [qty, setQty] = useState(item.soldBy === 'weight' ? 1 : line.qty / 1000)
   const [grams, setGrams] = useState(item.soldBy === 'weight' && !line.isNew ? String(line.qty / 1000) : '')
@@ -145,7 +173,11 @@ export function ItemSheet({
     if (mine.some((c) => c.menuItemId === menuItemId)) {
       setChoices([...others, ...mine.filter((c) => c.menuItemId !== menuItemId)])
     } else if (max === 1 || mine.length < max) {
-      setChoices([...others, ...(max === 1 ? [] : mine), { stepId, menuItemId, options: defaults(dish) }])
+      setChoices([
+        ...others,
+        ...(max === 1 ? [] : mine),
+        { stepId, menuItemId, options: defaultOptions(dish) },
+      ])
     }
   }
 
@@ -164,7 +196,9 @@ export function ItemSheet({
           <Button
             size="lg"
             disabled={!ready}
-            onClick={() => onSave({ ...draft, confirmAllergy: conflicts.length > 0 })}
+            onClick={() =>
+              onSave({ ...draft, confirmAllergy: conflicts.length > 0, sawAllergens: conflicts })
+            }
           >
             {conflicts.length > 0 ? t('sheet.add_anyway') : line.isNew ? t('sheet.add') : t('common:save')}
           </Button>
@@ -172,6 +206,12 @@ export function ItemSheet({
       }
     >
       <div className="grid gap-5">
+        {(item.substituteAllergens?.length ?? 0) > 0 && (
+          <p role="note" className="flex gap-2 rounded-card border border-line p-3 font-semibold text-warn">
+            <TriangleAlert className="size-6 shrink-0" aria-hidden />
+            {t('sheet.substitute', { allergens: words.allergens(item.substituteAllergens) })}
+          </p>
+        )}
         {conflicts.length > 0 && (
           <p role="alert" className="flex gap-2 rounded-card bg-danger-soft p-3 font-semibold text-danger">
             <TriangleAlert className="size-6 shrink-0" aria-hidden />
@@ -189,6 +229,7 @@ export function ItemSheet({
             hint={t('sheet.per_kilo', { price: format.money(item.priceFils) })}
           />
         )}
+        {item.soldBy === 'weight' && <ScaleButton onWeight={(read) => setGrams(String(read))} />}
         {item.soldBy === 'open' && (
           <MoneyField label={t('sheet.price')} value={price} onChange={setPrice} autoFocus />
         )}

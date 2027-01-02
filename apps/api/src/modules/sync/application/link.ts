@@ -23,6 +23,9 @@ export async function linkToCloud(
   const existing = await withSystem(services.db, (tx) =>
     tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst(),
   )
-  if (existing || line.state !== 'unlinked') throw conflict('already_in_use', 'This server is already in use')
+  // A server the cloud no longer knows may be connected again, with everything it holds.
+  const again = (await line.about()).forgotten
+  if (!again && (existing || line.state !== 'unlinked'))
+    throw conflict('already_in_use', 'This server is already in use')
   return line.pair(url.origin, input.code)
 }

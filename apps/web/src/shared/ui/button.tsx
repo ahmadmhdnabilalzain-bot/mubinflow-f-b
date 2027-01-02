@@ -7,7 +7,7 @@ const VARIANTS = {
   primary: 'bg-brand text-on-brand hover:bg-brand-strong',
   secondary: 'bg-surface text-ink border border-line hover:bg-sunken',
   quiet: 'text-ink hover:bg-sunken',
-  danger: 'bg-danger text-white hover:opacity-90 dark:text-black',
+  danger: 'bg-danger text-on-danger hover:opacity-90',
 } as const
 const SIZES = {
   sm: 'min-h-9 px-3 py-1 text-sm gap-1.5',

@@ -13,6 +13,7 @@ import {
   Dialog,
   EmptyState,
   ExportButton,
+  MoneyField,
   PageHeader,
   PrintButton,
   QueryView,
@@ -65,6 +66,7 @@ export default function FeedbackPage() {
                 { header: t('feedback.rating'), kind: 'number', value: (f) => f.rating },
                 { header: t('feedback.comment'), value: (f) => f.comment, width: 50 },
                 { header: t('feedback.answer'), value: (f) => f.handledNote, width: 40 },
+                { header: t('feedback.offer'), value: (f) => (f.offerFils ?? 0) / 100 },
               ]}
             />
             <PrintButton />
@@ -95,6 +97,8 @@ function One({ feedback }: { feedback: Feedback }) {
   const format = useFormat()
   const errorText = useErrorText('guests')
   const [note, setNote] = useState('')
+  const [offer, setOffer] = useState<number | null>(null)
+  const { can } = useSession()
   const [open, setOpen] = useState(false)
   const handle = useAction(guestsApi.handleFeedback, {
     refreshes: [guestsApi.feedback],
@@ -120,6 +124,11 @@ function One({ feedback }: { feedback: Feedback }) {
           {feedback.comment}
         </p>
       )}
+      {feedback.offerFils !== null && (
+        <p className="text-sm font-medium">
+          {t('feedback.offered', { amount: format.money(feedback.offerFils) })}
+        </p>
+      )}
       {feedback.handledAt ? (
         <p className="text-sm text-ink-soft">
           {t('feedback.answered', { name: feedback.handledBy ?? '', note: feedback.handledNote ?? '' })}
@@ -139,13 +148,24 @@ function One({ feedback }: { feedback: Feedback }) {
           <Button
             busy={handle.isPending}
             disabled={note.trim().length < 3}
-            onClick={() => handle.mutate({ params: { id: feedback.id }, body: { note } })}
+            onClick={() =>
+              handle.mutate({
+                params: { id: feedback.id },
+                body: { note, ...(offer ? { offerFils: offer } : {}) },
+              })
+            }
           >
             {t('common:save')}
           </Button>
         }
       >
         <TextArea label={t('feedback.answer_note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        {feedback.guestId && can('guests.credit') && (
+          <div className="mt-3 grid gap-1">
+            <MoneyField label={t('feedback.offer')} value={offer} onChange={setOffer} />
+            <p className="text-sm text-ink-soft">{t('feedback.offer_note')}</p>
+          </div>
+        )}
         {handle.error && (
           <p className="text-danger" role="alert">
             {errorText(handle.error)}

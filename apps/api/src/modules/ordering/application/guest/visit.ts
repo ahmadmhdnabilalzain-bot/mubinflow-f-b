@@ -2,12 +2,15 @@ import { type GuestPlace, GuestSettings, type GuestVisit } from '@mubinflow/cont
 import { businessDay } from '@mubinflow/core'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Selectable } from 'kysely'
+import { z } from 'zod'
 import type { Ctx } from '../../../../platform/context.ts'
 import type { DB } from '../../../../platform/db-types.ts'
 import { AppError, conflict } from '../../../../platform/errors.ts'
 import { createSession, setSessionCookie } from '../../../../platform/session.ts'
-import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
+import { getBranch, getCompany } from '../../../identity/index.ts'
 import { VISIT_HOURS } from '../../domain/guest.ts'
+import { guestBrand, lookOf } from './brand.ts'
+import { CHANNEL_OF } from './menu.ts'
 
 export type Visit = Selectable<DB['ordering.guestVisit']>
 
@@ -21,6 +24,8 @@ interface VisitData {
   /** The way back to the page, for returning from a payment. */
   path: string
   startedAt: string
+  /** Who this is, when they came from a link sent to their own number. */
+  guestId?: string | undefined
 }
 
 export function visitData(ctx: Ctx): VisitData {
@@ -34,6 +39,31 @@ export function visitData(ctx: Ctx): VisitData {
 export const GUEST_SETTINGS = 'ordering.guests'
 
 export const guestSettings = (ctx: Ctx) => ctx.setting(GUEST_SETTINGS, GuestSettings, GuestSettings.parse({}))
+
+const GUEST_PAUSE = 'ordering.guest_pause'
+const GuestPause = z.object({ table: z.boolean(), kiosk: z.boolean() })
+
+/** Table codes and the kiosk can be stopped for a while. The online shop has its own switch. */
+export const guestPause = (ctx: Ctx) => ctx.setting(GUEST_PAUSE, GuestPause, { table: false, kiosk: false })
+
+export async function pauseGuests(
+  ctx: Ctx,
+  place: 'table' | 'kiosk',
+  paused: boolean,
+): Promise<{ ok: true }> {
+  await ctx.lock(`ordering.guest_pause:${ctx.branch}`)
+  await ctx.saveSetting(GUEST_PAUSE, { ...(await guestPause(ctx)), [place]: paused }, ctx.branch)
+  await ctx.audit(paused ? 'ordering.guests_paused' : 'ordering.guests_resumed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+    details: { place },
+  })
+  await ctx.live('ordering')
+  return { ok: true }
+}
+
+export const isPaused = async (ctx: Ctx, place: GuestPlace): Promise<boolean> =>
+  place !== 'shop' && (await guestPause(ctx))[place]
 
 /** What the guests of an area, the shop or a kiosk may do. */
 export async function modeOf(ctx: Ctx, data: VisitData) {
@@ -71,6 +101,7 @@ export async function lockVisit(ctx: Ctx): Promise<Visit> {
       branchId: ctx.branch,
       place: data.place,
       tableId: data.tableId,
+      guestId: data.guestId ?? null,
       startedAt: data.startedAt,
     })
     .onConflict((c) => c.doNothing())
@@ -110,6 +141,8 @@ export async function standing(ctx: Ctx, visit: Visit | undefined): Promise<Stan
     .select(['o.id', 'o.status', 't.releasedAt'])
     .where('t.branchId', '=', ctx.branch)
     .where('t.tableId', '=', data.tableId)
+    // A waiter practising on this table is none of the guest's business.
+    .where('o.practice', '=', false)
     .where((eb) => eb.or([eb('t.releasedAt', 'is', null), eb('t.releasedAt', '>=', data.startedAt)]))
     .execute()
   // A party paid and left after this phone scanned: it was their phone, or it is a stale page.
@@ -141,7 +174,7 @@ export async function startVisit(
 ): Promise<GuestVisit> {
   const branch = await getBranch(ctx)
   const company = await getCompany(ctx)
-  const [brand] = await listBrands(ctx)
+  const brand = await guestBrand(ctx, { channel: CHANNEL_OF[data.place] })
   const id = ctx.newId()
   const expiresAt = new Date(ctx.now.getTime() + VISIT_HOURS[data.place] * 3_600_000)
   const token = await createSession(ctx.tx, {
@@ -161,5 +194,6 @@ export async function startVisit(
     branchName: branch.name,
     branchNameAr: branch.nameAr,
     tableName: data.tableName,
+    brand: lookOf(brand),
   }
 }

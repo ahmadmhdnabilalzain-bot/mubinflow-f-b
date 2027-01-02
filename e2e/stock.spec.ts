@@ -1,4 +1,4 @@
-import { stockApi } from '@mubinflow/contracts'
+import { identityApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { addDish } from './support/stock-dish.ts'
 
@@ -26,6 +26,16 @@ test('an owner imports stock, costs a dish, records waste and counts', async ({ 
   await panel.getByLabel('Quantity', { exact: true }).fill('200')
   await panel.getByRole('button', { name: 'Save recipe' }).click()
   await expect(panel.getByText('Cost of one portion: AED 3.60')).toBeVisible()
+  // A change set for later waits, and can be called off.
+  await panel.getByLabel('Quantity', { exact: true }).fill('250')
+  await panel.getByLabel('Starts on').fill('2099-01-01')
+  await panel.getByRole('button', { name: 'Save recipe' }).click()
+  await panel.getByText('Other versions (1)').click()
+  await expect(panel.getByText(/^Starts .*2099/)).toBeVisible()
+  await expect(panel.getByText('Cost of one portion: AED 3.60')).toBeVisible()
+  await expectGoodPage(page)
+  await panel.getByRole('button', { name: 'Cancel this change' }).click()
+  await expect(panel.getByText(/Other versions/)).toHaveCount(0)
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('row', { name: /Chicken sandwich.*3\.60.*14\.4%/ })).toBeVisible()
 
@@ -62,6 +72,54 @@ test('an owner imports stock, costs a dish, records waste and counts', async ({ 
   expect(stock.find((s) => s.name === 'Chicken')?.onHandQty).toBe(3_500_000)
 })
 
+test('a branch refuses warm goods with a picture, and the sender sees why', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const { id: other } = await api(page.request, identityApi.createBranch, {
+    body: { name: 'Downtown', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6, openingPrice: 18 }] },
+  })
+  const [chicken] = await api(page.request, stockApi.list, { branchId })
+  await api(page.request, stockApi.createTransfer, {
+    branchId,
+    body: {
+      direction: 'send',
+      otherBranchId: other,
+      lines: [{ ingredientId: chicken?.id ?? '', qty: 2_000_000 }],
+    },
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/stock/transfers')
+  await page.evaluate((id) => localStorage.setItem('mf.branch', id), other)
+  await page.reload()
+  await page.getByRole('button', { name: 'Refuse the goods' }).click()
+  const dialog = page.getByRole('dialog')
+  const confirm = dialog.getByRole('button', { name: 'Refuse all of it' })
+  await expect(confirm).toBeDisabled()
+  await dialog.getByLabel('What is wrong?').fill('The chicken is warm')
+  await dialog.getByLabel('Take a picture').setInputFiles({
+    name: 'warm.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await expect(dialog.getByRole('img', { name: 'Picture 1' })).toBeVisible()
+  await expectGoodPage(page)
+  await confirm.click()
+  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible()
+
+  await page.evaluate((id) => localStorage.setItem('mf.branch', id), branchId)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.reload()
+  await expect(page.getByText('Huda: The chicken is warm')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Picture 1' })).toBeVisible()
+  await expectGoodPage(page)
+  const stock = await api(page.request, stockApi.list, { branchId })
+  expect(stock[0]?.onHandQty).toBe(6_000_000)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`stock pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -94,6 +152,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/stock/count',
       '/stock/log',
       '/stock/transfers',
+      '/stock/decide',
       '/stock/usage',
       '/stock/menu-engineering',
     ]
@@ -111,3 +170,161 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('an owner joins an ingredient that was entered twice under two names', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: {
+      rows: [
+        { name: 'Mozzarella', unit: 'kg', openingQty: 3, openingPrice: 30 },
+        { name: 'Mozzarella cheese', unit: 'kg', openingQty: 2, openingPrice: 30 },
+      ],
+    },
+  })
+  await page.goto('/stock/decide')
+  await expect(page.getByText('Nothing to decide')).toBeVisible()
+  await page.getByLabel('Keep', { exact: true }).selectOption({ label: 'Mozzarella' })
+  await page.getByLabel('Join into it').selectOption({ label: 'Mozzarella cheese' })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Join into one' }).click()
+  await page.goto('/stock')
+  await expect(page.getByRole('row', { name: /Mozzarella.*5\skg/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Mozzarella cheese/ })).toHaveCount(0)
+})
+
+test('the photo taken of wasted food can be seen again', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6 }] },
+  })
+  await page.goto('/stock/log')
+  await page.getByRole('button', { name: 'Record waste' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('What', { exact: true }).selectOption({ label: 'Chicken' })
+  await panel.getByLabel('How much', { exact: true }).fill('1')
+  await panel.getByLabel('Reason').selectOption('spoiled')
+  await panel.locator('input[type="file"]').setInputFiles({
+    name: 'bin.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await panel.getByRole('button', { name: 'Save' }).click()
+  const photo = page.getByRole('link', { name: 'See the photo' })
+  await expect(photo).toBeVisible()
+  const opened = await page.request.get((await photo.getAttribute('href')) ?? '')
+  expect(opened.headers()['content-type']).toContain('image/')
+  await expectGoodPage(page)
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a count on a phone keeps going without a connection and sends later, in ${lang}`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    if (lang === 'ar') await useArabic(page)
+    const t =
+      lang === 'en'
+        ? {
+            all: 'Count everything',
+            arrange: 'Change the order',
+            done: 'Done',
+            up: 'Move Rice up',
+            code: 'Barcode',
+            which: /Which item has the code/,
+            waiting: /Kept on this phone until the connection is back: 1/,
+            counted: '1 of 2 counted',
+          }
+        : {
+            all: 'جرد كل شيء',
+            arrange: 'تغيير الترتيب',
+            done: 'تم',
+            up: 'انقل Rice إلى الأعلى',
+            code: 'الباركود',
+            which: /أي صنف يحمل الرمز/,
+            waiting: /محفوظة على هذا الهاتف حتى يعود الاتصال: 1/,
+            counted: '',
+          }
+    const { branchId } = await signUp(page)
+    for (const name of ['Flour', 'Rice']) {
+      await api(page.request, stockApi.saveIngredient, {
+        branchId,
+        params: { id: crypto.randomUUID() },
+        body: { name, category: 'dry', baseUnit: 'g', storage: 'ambient' },
+      })
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/stock/count')
+    await page.getByRole('button', { name: t.all }).click()
+    const rows = page.locator('li[id^="count-"] span.text-lg')
+    await expect(rows).toHaveText(['Flour', 'Rice'])
+
+    // The walking order of the shelf.
+    await page.getByRole('button', { name: t.arrange }).click()
+    await page.getByRole('button', { name: t.up }).click()
+    await page.getByRole('button', { name: t.done, exact: true }).click()
+    await expect(rows).toHaveText(['Rice', 'Flour'])
+
+    // A code nobody knows yet is asked about once, then leads straight to its line.
+    const code = page.getByLabel(t.code, { exact: true })
+    await code.fill('6291001234567')
+    await code.press('Enter')
+    await page.getByLabel(t.which).selectOption({ label: 'Flour' })
+    await expect(page.getByLabel('Flour', { exact: true })).toBeFocused()
+    await page.getByLabel('Rice', { exact: true }).focus()
+    await code.fill('6291001234567')
+    await code.press('Enter')
+    await expect(page.getByLabel('Flour', { exact: true })).toBeFocused()
+    await expectGoodPage(page)
+
+    // Into the cold room: no signal.
+    await page.context().setOffline(true)
+    await page.getByLabel('Rice', { exact: true }).fill('4')
+    await page.getByLabel('Rice', { exact: true }).press('Enter')
+    await expect(page.getByText(t.waiting)).toBeVisible()
+    if (t.counted) await expect(page.getByText(t.counted)).toBeVisible()
+    await page.context().setOffline(false)
+    await expect(page.getByText(t.waiting)).toHaveCount(0, { timeout: 20_000 })
+    await page.reload()
+    await expect(page.getByLabel('Rice', { exact: true })).toHaveValue('4')
+  })
+}
+
+test('a substitute is agreed, put in use, and the kitchen is warned of its allergen', async ({ page }) => {
+  const { companyId, branchId } = await signUp(page)
+  const dishId = addDish(companyId, 'Latte', 'لاتيه', 2_000)
+  const ingredient = async (name: string, allergens: ('milk' | 'tree_nuts')[]) => {
+    const id = crypto.randomUUID()
+    await api(page.request, stockApi.saveIngredient, {
+      branchId,
+      params: { id },
+      body: { name, category: 'drinks', baseUnit: 'ml', allergens },
+    })
+    return id
+  }
+  const milk = await ingredient('Milk', ['milk'])
+  await ingredient('Almond drink', ['tree_nuts'])
+  await api(page.request, stockApi.saveRecipe, {
+    branchId,
+    params: { kind: 'item', id: dishId },
+    body: { outputQty: 1_000, lines: [{ ingredientId: milk, qty: 200_000 }] },
+  })
+
+  await page.goto('/stock/substitutes')
+  await page.getByRole('button', { name: 'Add a substitute' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Instead of').selectOption({ label: 'Milk' })
+  await panel.getByLabel('Use', { exact: true }).selectOption({ label: 'Almond drink' })
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/Latte: adds .*nuts/i)).toBeVisible()
+  await page.getByRole('button', { name: 'Use it now' }).click()
+  await expect(panel.getByText(/Latte: adds/)).toBeVisible()
+  await panel.getByRole('button', { name: 'Use it now' }).click()
+  await expect(page.getByText(/In use since/)).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('note').filter({ hasText: 'Almond drink instead of Milk' })).toBeVisible()
+  await expectGoodPage(page)
+})

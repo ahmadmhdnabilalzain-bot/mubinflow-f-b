@@ -8,6 +8,7 @@ import { getBranch, listBranches } from '../../identity/index.ts'
 import { rateOn, wageOf } from '../domain/pay.ts'
 import { rotaWarnings, shiftCost, shortHours } from '../domain/rota.ts'
 import { datesBetween, weekStart } from '../domain/time.ts'
+import { isExpired, needsPersonInCharge } from '../domain/training.ts'
 import { type ShiftRow, toPerson, toShift } from '../infrastructure/mappers.ts'
 import { allStaff, approvedLeave, calendar, myStaff, requireMe } from './common.ts'
 import { payrollSettings } from './settings.ts'
@@ -93,6 +94,25 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
       return found ? [{ staffId: s.id, day, kind: found.kind }] : []
     }),
   )
+  const inCharge = needsPersonInCharge(branch.emirate)
+    ? await ctx.tx
+        .selectFrom('people.document')
+        .select(['staffId', 'expiresOn'])
+        .where('kind', '=', 'food_training')
+        .where('course', '=', 'person_in_charge')
+        .where('removedAt', 'is', null)
+        .execute()
+    : []
+  const branchStaff = new Set(staff.map((s) => s.id))
+  const noPersonInCharge = (day: string) => {
+    const certified = new Set(
+      inCharge
+        .filter((c) => branchStaff.has(c.staffId) && !isExpired(c.expiresOn, day))
+        .map((c) => c.staffId),
+    )
+    const planned = here.filter((s) => s.day === day && s.staffId)
+    return certified.size > 0 && planned.length > 0 && !planned.some((s) => certified.has(s.staffId ?? ''))
+  }
   const cards = await ctx.tx
     .selectFrom('people.document')
     .select(['staffId', 'expiresOn'])
@@ -180,6 +200,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
         plannedCostFils: seeCost ? cost(date) : null,
         expectedSalesFils: seeCost ? expected(date) : null,
         short: shortHours(date, typedNeeds, shape),
+        noPersonInCharge: noPersonInCharge(date),
       }
     }),
     staff: staff.map((s) => ({ ...toPerson(s), restDay: s.restDay, weeklyHours: s.weeklyHours })),

@@ -1,9 +1,10 @@
 import { catalogApi, type ItemRow } from '@mubinflow/contracts'
-import { FileUp, Plus } from 'lucide-react'
+import { BookImage, FileUp, Images, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Can, useSession } from '@/entities/session'
 import { itemColumns } from '@/features/catalog/columns'
+import { ItemsEditDialog, PlannedChanges } from '@/features/catalog/items-edit'
 import { fileUrl, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -12,6 +13,7 @@ import {
   Button,
   EmptyState,
   ExportButton,
+  LinkButton,
   PageHeader,
   QueryView,
   Table,
@@ -28,6 +30,7 @@ export default function MenuItemsPage() {
   const { me } = useSession()
   const [search, setSearch] = useState('')
   const [archived, setArchived] = useState(false)
+  const [several, setSeveral] = useState(false)
   const items = useApi(catalogApi.listItems, { live: ['catalog'] })
   const query = search.trim().toLowerCase()
   const shown = (items.data ?? []).filter(
@@ -40,6 +43,16 @@ export default function MenuItemsPage() {
     <Button icon={plus} onClick={() => navigate('/menu/items/new')}>
       {t('items.new')}
     </Button>
+  )
+  const library = (
+    <LinkButton to="/menu/library" variant="secondary" icon={<BookImage className="size-4" aria-hidden />}>
+      {t('items.library')}
+    </LinkButton>
+  )
+  const photos = (
+    <LinkButton to="/menu/photos" variant="secondary" icon={<Images className="size-4" aria-hidden />}>
+      {t('items.photos')}
+    </LinkButton>
   )
   const importButton = (
     <Button
@@ -57,19 +70,37 @@ export default function MenuItemsPage() {
         intro={t('items.intro')}
         actions={
           <>
+            <Can permission="catalog.manage_menu">
+              <Button variant="secondary" onClick={() => setSeveral(true)}>
+                {t('several.title')}
+              </Button>
+            </Can>
             <Can permission="catalog.manage_menu">{importButton}</Can>
+            <Can permission="catalog.manage_menu">{library}</Can>
+            <Can permission="catalog.manage_menu">{photos}</Can>
             <ExportButton fileName="menu" columns={itemColumns(lang)} rows={shown} />
             <Can permission="catalog.manage_menu">{newItem}</Can>
           </>
         }
       />
+      {several && <ItemsEditDialog onClose={() => setSeveral(false)} />}
+      <div className="mb-4">
+        <PlannedChanges />
+      </div>
       <QueryView query={items}>
         {(all) =>
           all.length === 0 ? (
             <EmptyState
               title={t('items.empty')}
               body={t('items.empty_body')}
-              action={<Can permission="catalog.manage_menu">{newItem}</Can>}
+              action={
+                <Can permission="catalog.manage_menu">
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {library}
+                    {newItem}
+                  </div>
+                </Can>
+              }
             />
           ) : (
             <div className="grid gap-4">

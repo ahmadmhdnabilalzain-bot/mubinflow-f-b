@@ -1,23 +1,31 @@
-import type { Allergen, OrderLineRequest, SellableItem } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import type { Allergen, OrderLineRequest, SellableItem, TakenBasket } from '@mubinflow/contracts'
+import { activeGroups, allGroups, newId, settleChoices } from '@mubinflow/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { allergensOf } from '@/entities/order'
+
+export type ChosenOption = { optionId: string; qty: number; onSide?: boolean | undefined }
+
+/** The usual choice, made already, so most dishes are one tap. */
+export const defaultOptions = (item: SellableItem): ChosenOption[] => settleChoices(item.groups, null, [])
 
 /** What has been tapped but not sent. It stays on this device, so adding is instant and mistakes vanish. */
 export interface BasketLine {
   key: string
   menuItemId: string
   qty: number
-  options: { optionId: string; qty: number }[]
-  choices?: { stepId: string; menuItemId: string; options: { optionId: string; qty: number }[] }[] | undefined
+  options: ChosenOption[]
+  choices?: { stepId: string; menuItemId: string; options: ChosenOption[] }[] | undefined
   openPriceFils?: number | undefined
   seat: number | null
   course: number
   note: string
   confirmAllergy: boolean
+  /** What the person was shown when saying yes. */
+  sawAllergens?: Allergen[] | undefined
 }
 
-export const toRequest = ({ key: _key, ...line }: BasketLine): OrderLineRequest => ({
+/** The key goes along, so that a basket sent again after a lost answer is not taken twice. */
+export const toRequest = (line: BasketLine): OrderLineRequest => ({
   ...line,
   course: line.course,
   note: line.note || null,
@@ -48,7 +56,7 @@ const samePlain = (a: BasketLine, b: BasketLine) =>
 
 const optionKey = (line: BasketLine) =>
   line.options
-    .map((o) => `${o.optionId}:${o.qty}`)
+    .map((o) => `${o.optionId}:${o.qty}:${o.onSide ? 1 : 0}`)
     .sort()
     .join()
 
@@ -60,8 +68,43 @@ const read = (key: string): BasketLine[] => {
   }
 }
 
+/**
+ * The basket without what is on the order already. What is left over of a tapped line gets a new id, as the
+ * server counts what it has under the old one.
+ */
+export function stillToSend(
+  basket: BasketLine[],
+  ordered: readonly { key: string | null; qty: number }[],
+): BasketLine[] {
+  const taken = new Map<string, number>()
+  for (const line of ordered) {
+    if (line.key) taken.set(line.key, (taken.get(line.key) ?? 0) + line.qty)
+  }
+  if (!basket.some((l) => taken.has(l.key))) return basket
+  return basket.flatMap((l) => {
+    const have = taken.get(l.key)
+    if (have === undefined) return [l]
+    return l.qty > have ? [{ ...l, key: newId(), qty: l.qty - have }] : []
+  })
+}
+
+/** The sale on the counter screen is kept as the order 'counter'. */
+const storageOf = (orderId: string | null) => `mf.basket.${orderId ?? 'counter'}`
+
+/** Puts baskets taken over from a device that broke beside what this one holds for the same orders. */
+export function keepTaken(taken: readonly TakenBasket[]): void {
+  for (const { orderId, lines } of taken) {
+    const mine = read(storageOf(orderId))
+    const theirs = lines.map(({ key, note, ...line }) =>
+      newLine({ ...line, ...(key ? { key } : {}), note: note ?? '' }),
+    )
+    const added = theirs.filter((l) => !mine.some((m) => m.key === l.key))
+    localStorage.setItem(storageOf(orderId), JSON.stringify([...mine, ...added]))
+  }
+}
+
 export function useBasket(orderId: string) {
-  const storage = `mf.basket.${orderId}`
+  const storage = storageOf(orderId)
   const [lines, setState] = useState(() => read(storage))
   // Read and written at once, so that two quick taps both see the first one.
   const current = useRef(lines)
@@ -86,7 +129,15 @@ export function useBasket(orderId: string) {
     [setLines],
   )
   const replace = useCallback(
-    (key: string, next: BasketLine) => setLines((all) => all.map((l) => (l.key === key ? next : l))),
+    // Another quantity is more or less of the same tap. Anything else is a new one, or a sent copy would
+    // swallow the change.
+    (key: string, next: BasketLine): string => {
+      const old = current.current.find((l) => l.key === key)
+      const same = old && JSON.stringify({ ...old, qty: 0 }) === JSON.stringify({ ...next, qty: 0 })
+      const stored = same ? next : { ...next, key: newId() }
+      setLines((all) => all.map((l) => (l.key === key ? stored : l)))
+      return stored.key
+    },
     [setLines],
   )
   const remove = useCallback((key: string) => setLines((all) => all.filter((l) => l.key !== key)), [setLines])
@@ -97,7 +148,7 @@ export function useBasket(orderId: string) {
 /** An estimate for the screen. The server prices the lines when they are sent. */
 export function estimate(line: BasketLine, items: ReadonlyMap<string, SellableItem>): number {
   const priceOf = (menuItemId: string, chosen: readonly { optionId: string; qty: number }[]) => {
-    const options = items.get(menuItemId)?.groups.flatMap((g) => g.options) ?? []
+    const options = allGroups(items.get(menuItemId)?.groups ?? []).flatMap((g) => g.options)
     return chosen.reduce((s, c) => s + (options.find((o) => o.id === c.optionId)?.priceFils ?? 0) * c.qty, 0)
   }
   const item = items.get(line.menuItemId)
@@ -131,7 +182,10 @@ export function conflictsOf(
 }
 
 /** Whether a tap can add the item straight away, or something has to be chosen first. */
-export const needsChoice = (item: SellableItem) =>
-  item.soldBy !== 'portion' ||
-  item.comboSteps.length > 0 ||
-  item.groups.some((g) => g.min > g.options.filter((o) => o.isDefault && !o.soldOut).length)
+export function needsChoice(item: SellableItem): boolean {
+  if (item.soldBy !== 'portion' || item.comboSteps.length > 0) return true
+  const chosen = new Set(defaultOptions(item).map((c) => c.optionId))
+  return activeGroups(item.groups, chosen).some(
+    (g) => g.min > g.options.filter((o) => chosen.has(o.id)).length,
+  )
+}

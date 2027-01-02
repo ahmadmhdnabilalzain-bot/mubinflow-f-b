@@ -1,19 +1,25 @@
-import { type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
+import { type Allergen, type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
+import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
+import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
 
 export default function BookPage() {
   const t = useT('reservations')
   const { branchId = '' } = useParams()
   const { lang } = useI18n()
   const venue = useApi(reservationsApi.venue, { params: { branchId } })
+  // The booking page belongs to the venue's app, beside its shop.
+  useEffect(() => nameTheApp(branchId, lang), [branchId, lang])
+  useEffect(() => void keepOpenable('/book/', import.meta.env.PROD), [])
   if (venue.error) {
     return (
       <GuestShell>
@@ -33,19 +39,21 @@ export default function BookPage() {
   const pick = (en: string | null, ar: string | null) => (lang === 'ar' ? (ar ?? en) : en)
   return (
     <GuestShell>
-      <h1 className="text-2xl font-semibold">
-        <bdi>{pick(v.name, v.nameAr)}</bdi>
-      </h1>
-      <p className="mb-6 text-ink-soft">
-        <bdi>
-          {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
-        </bdi>
-      </p>
-      {v.online ? (
-        <BookForm branchId={branchId} venue={v} />
-      ) : (
-        <EmptyState title={t('guest.closed')} body={v.phone ? t('guest.call', { phone: v.phone }) : ''} />
-      )}
+      <BrandArea brand={v.brand}>
+        <h1 className="text-2xl font-semibold">
+          <bdi>{pick(v.name, v.nameAr)}</bdi>
+        </h1>
+        <p className="mb-6 text-ink-soft">
+          <bdi>
+            {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
+          </bdi>
+        </p>
+        {v.online ? (
+          <BookForm branchId={branchId} venue={v} />
+        ) : (
+          <EmptyState title={t('guest.closed')} body={v.phone ? t('guest.call', { phone: v.phone }) : ''} />
+        )}
+      </BrandArea>
     </GuestShell>
   )
 }
@@ -61,6 +69,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
+  const [allergies, setAllergies] = useState<Allergen[]>([])
   const [requestKey] = useState(newId)
   const [problem, setProblem] = useState<string>()
   const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
@@ -79,6 +88,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         {booking.depositFils > 0 && (
           <p>{t('guest.deposit', { amount: format.money(booking.depositFils) })}</p>
         )}
+        {booking.canPay && (
+          <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
+        )}
         {booking.noShowFeeFils > 0 && (
           <p>{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>
         )}
@@ -89,6 +101,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       </div>
     )
   }
+  const rule = venue.deposits.filter((d) => party >= d.minParty).sort((a, b) => b.minParty - a.minParty)[0]
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const body = OnlineBookInput.safeParse({
@@ -98,6 +111,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       name,
       phone,
       language: lang,
+      allergies,
       marketingConsent: consent,
       requestKey,
     })
@@ -148,6 +162,21 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
       />
+      <div className="grid gap-2">
+        <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
+        <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+      </div>
+      {rule && (
+        <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
+          {rule.depositPerGuestFils > 0 &&
+            `${t('guest.terms_deposit', { amount: format.money(rule.depositPerGuestFils * party) })} `}
+          {rule.noShowFeePerGuestFils > 0 &&
+            t('guest.terms_fee', {
+              amount: format.money(rule.noShowFeePerGuestFils * party),
+              hours: rule.lateCancelHours,
+            })}
+        </p>
+      )}
       <CheckboxField label={t('guest.consent')} checked={consent} onChange={setConsent} />
       {(problem || book.error) && (
         <p role="alert" className="text-danger">

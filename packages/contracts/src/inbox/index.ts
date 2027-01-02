@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { GuestCard } from '../guests/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDateTime, Language, Name, Ok } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 /** Public contract of the inbox module: endpoints, schemas and types. */
 
@@ -38,9 +39,15 @@ export const TextKind = z.enum([
   'booking_reminder',
   'table_ready',
   'order_ready',
+  'driver_on_way',
+  'receipt',
+  'payment_link',
   'missed_call',
   'sign_in_code',
   'campaign',
+  'staff_alert',
+  'quotation',
+  'gift_card',
 ])
 export type TextKind = z.infer<typeof TextKind>
 
@@ -89,6 +96,8 @@ export const BookingBrief = z.object({
   partySize: z.int(),
   name: z.string(),
   status: z.enum(['booked', 'arrived', 'cancelled', 'no_show']),
+  /** What the booked party must not eat. Empty for those who may not see health information. */
+  allergies: z.array(Allergen).default([]),
 })
 export type BookingBrief = z.infer<typeof BookingBrief>
 
@@ -167,7 +176,7 @@ export type MessageText = z.infer<typeof MessageText>
 export const EditableText = MessageText.extend({ places: z.array(z.string()) })
 export type EditableText = z.infer<typeof EditableText>
 
-export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar'])
+export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar', 'box'])
 export type PhoneSystem = z.infer<typeof PhoneSystem>
 
 export const PhoneLine = z.object({
@@ -225,6 +234,8 @@ export type MessagingAccount = z.infer<typeof MessagingAccount>
 export const InboxSettings = z.object({
   /** Answer simple booking requests on WhatsApp with buttons. */
   chatBooking: z.boolean().default(false),
+  /** Answer "order" with the shop's link and "the same again" with the last order to confirm. */
+  chatOrdering: z.boolean().default(false),
   /** Keep the address of a call recording when the phone system sends one. Callers must be told. */
   keepRecordings: z.boolean().default(false),
   menuUrl: z.union([z.url(), z.literal('')]).default(''),
@@ -391,6 +402,7 @@ export const inboxApi = {
     path: '/inbox/replies/:id',
     summary: 'Add or change a ready reply',
     access: 'inbox.settings',
+    wholeCompany: true,
     params: IdParams,
     body: QuickReply.omit({ id: true }),
     response: Ok,
@@ -400,6 +412,7 @@ export const inboxApi = {
     path: '/inbox/replies/:id',
     summary: 'Remove a ready reply',
     access: 'inbox.settings',
+    wholeCompany: true,
     params: IdParams,
     response: Ok,
   }),
@@ -416,6 +429,7 @@ export const inboxApi = {
     path: '/inbox/texts/:kind',
     summary: 'Reword a text',
     access: 'inbox.settings',
+    wholeCompany: true,
     params: z.object({ kind: TextKind }),
     body: MessageText.omit({ kind: true }),
     response: Ok,
@@ -425,6 +439,7 @@ export const inboxApi = {
     path: '/inbox/texts/:kind',
     summary: 'Go back to the wording that came with the system',
     access: 'inbox.settings',
+    wholeCompany: true,
     params: z.object({ kind: TextKind }),
     response: Ok,
   }),
@@ -509,6 +524,7 @@ export const inboxApi = {
     path: '/inbox/do-not-call',
     summary: 'Add numbers that may get no marketing, such as from the Do Not Call Register',
     access: 'inbox.settings',
+    wholeCompany: true,
     body: z.object({ numbers: z.array(Typed).min(1).max(5000), source: z.enum(['list', 'staff']) }),
     response: z.object({ added: z.int(), unreadable: z.int() }),
   }),
@@ -517,6 +533,7 @@ export const inboxApi = {
     path: '/inbox/do-not-call/:number',
     summary: 'Take a number off the list',
     access: 'inbox.settings',
+    wholeCompany: true,
     params: z.object({ number: z.string().min(5).max(20) }),
     response: Ok,
   }),

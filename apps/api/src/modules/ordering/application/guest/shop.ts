@@ -6,30 +6,43 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { json, withSystem } from '../../../../platform/db.ts'
 import { invalid, notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
-import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
-import { openAt } from '../../domain/guest.ts'
+import { getBranch, getCompany } from '../../../identity/index.ts'
+import { onlinePaymentsOn } from '../../../payments/index.ts'
+import { openAt, pace } from '../../domain/guest.ts'
+import { kitchenFull } from '../pace.ts'
+import { appInfo } from './app.ts'
+import { guestBrand, lookOf } from './brand.ts'
+import { readGuestPass } from './links.ts'
 import { startVisit } from './visit.ts'
 
 const shopRow = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('ordering.shop')
-    .select(['settings', 'paused'])
+    .select(['settings', 'paused', 'busy'])
     .where('branchId', '=', ctx.branch)
     .executeTakeFirst()
 
-export async function shopSettings(ctx: Ctx): Promise<ShopSettings & { paused: boolean }> {
+export async function shopSettings(ctx: Ctx): Promise<ShopSettings & { paused: boolean; busy: boolean }> {
   const row = await shopRow(ctx)
-  return { ...ShopSettings.parse(row?.settings ?? {}), paused: row?.paused ?? false }
+  return {
+    ...ShopSettings.parse(row?.settings ?? {}),
+    paused: row?.paused ?? false,
+    busy: row?.busy ?? false,
+  }
 }
 
 export async function shopState(ctx: Ctx): Promise<ShopState> {
   return { ...(await shopSettings(ctx)), url: `${ctx.services.guestUrl()}/order/${ctx.branch}` }
 }
 
-async function store(ctx: Ctx, change: { settings?: ShopSettings; paused?: boolean }): Promise<void> {
+async function store(
+  ctx: Ctx,
+  change: { settings?: ShopSettings; paused?: boolean; busy?: boolean },
+): Promise<void> {
   const columns = {
     ...(change.settings ? { settings: json(change.settings) } : {}),
     ...(change.paused === undefined ? {} : { paused: change.paused }),
+    ...(change.busy === undefined ? {} : { busy: change.busy }),
   }
   await ctx.tx
     .insertInto('ordering.shop')
@@ -39,6 +52,7 @@ async function store(ctx: Ctx, change: { settings?: ShopSettings; paused?: boole
       branchId: ctx.branch,
       settings: json(change.settings ?? ShopSettings.parse({})),
       paused: change.paused ?? false,
+      busy: change.busy ?? false,
     })
     .onConflict((c) => c.column('branchId').doUpdateSet(columns))
     .execute()
@@ -51,8 +65,16 @@ export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: 
   if (settings.enabled && !settings.pickup && !settings.delivery) {
     throw invalid('shop_without_way', 'Offer pick-up, delivery or both')
   }
+  if (!settings.location && settings.zones.some((z) => z.radiusKm && !z.outline)) {
+    throw invalid('branch_location_needed', 'Say where the branch is, to measure from')
+  }
   if (settings.enabled && settings.delivery && settings.zones.length === 0) {
     throw invalid('shop_without_area', 'Name at least one delivery area')
+  }
+  if (settings.enabled && (settings.payFirstPickup || settings.payFirstDelivery)) {
+    if (!(await onlinePaymentsOn(ctx))) {
+      throw invalid('online_payments_off', 'Online payment is not set up')
+    }
   }
   await store(ctx, { settings })
   await ctx.audit('ordering.shop_changed', {
@@ -66,6 +88,16 @@ export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: 
 export async function pauseShop(ctx: Ctx, paused: boolean): Promise<{ ok: true }> {
   await store(ctx, { paused })
   await ctx.audit(paused ? 'ordering.shop_paused' : 'ordering.shop_resumed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+  })
+  return { ok: true }
+}
+
+/** Slows the shop down instead of stopping it. */
+export async function slowShop(ctx: Ctx, busy: boolean): Promise<{ ok: true }> {
+  await store(ctx, { busy })
+  await ctx.audit(busy ? 'ordering.shop_slowed' : 'ordering.shop_normal', {
     entity: 'branch',
     entityId: ctx.branch,
   })
@@ -94,10 +126,12 @@ async function atShop<T>(ctx: PublicCtx, branchId: string, work: (inside: Ctx) =
 export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInfo> {
   return atShop(ctx, branchId, async (c) => {
     const shop = await shopSettings(c)
+    const busy = shop.busy || (await kitchenFull(c))
     const branch = await getBranch(c)
     const company = await getCompany(c)
-    const [brand] = await listBrands(c)
+    const brand = await guestBrand(c, { channel: 'web' })
     return {
+      app: await appInfo(c),
       name: brand?.name ?? company.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,
@@ -116,19 +150,26 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       pickup: shop.pickup,
       delivery: shop.delivery,
       zones: shop.delivery ? shop.zones : [],
-      leadMinutes: shop.leadMinutes,
+      location: shop.delivery ? shop.location : null,
+      leadMinutes: pace(shop, busy).leadMinutes,
+      busy,
       openFrom: shop.openFrom,
       openTo: shop.openTo,
+      payFirst: { pickup: shop.payFirstPickup, delivery: shop.payFirstDelivery },
+      brand: lookOf(brand),
+      coverFileId: shop.coverFileId,
     }
   })
 }
 
-export function shopStart(ctx: PublicCtx, branchId: string): Promise<GuestVisit> {
+export function shopStart(ctx: PublicCtx, branchId: string, key?: string): Promise<GuestVisit> {
   return atShop(ctx, branchId, async (c) => {
     if (!(await shopSettings(c)).enabled) throw notFound('Shop')
+    // A link too old to say who they are still opens the shop.
+    const guestId = key ? ((await readGuestPass(c, key)) ?? undefined) : undefined
     return startVisit(
       c,
-      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}` },
+      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}`, guestId },
       ctx,
     )
   })

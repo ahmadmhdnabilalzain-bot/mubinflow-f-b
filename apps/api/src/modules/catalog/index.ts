@@ -1,12 +1,25 @@
 import type { AppModule } from '../../platform/module.ts'
 import { on } from '../../platform/module.ts'
 import { endExpired, noteStock } from './application/availability.ts'
+import { applyDueChanges } from './application/items-edit.ts'
 import { catalogRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from catalog. */
-export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
-export { itemIndex } from './application/item-index.ts'
+export {
+  type PortionLine,
+  returnPortions,
+  setAvailability,
+  takePortions,
+} from './application/availability.ts'
+export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
+export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
+export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
+export { importItems } from './application/import.ts'
+export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
+export { drawnItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
+export { archivePriceRule, savePriceRule } from './application/prices.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,
@@ -14,7 +27,11 @@ export {
   resolveLines,
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
-export type { LineRequest } from './domain/selection.ts'
+export { setStockAllergens } from './application/stock-allergens.ts'
+export { approvedTranslations } from './application/translations.ts'
+export { type LineRequest, lineAmount } from './domain/selection.ts'
+export { type ImageMaker, setImageMaker } from './infrastructure/image-maker.ts'
+export { setTranslator, type Translator } from './infrastructure/translator.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',
@@ -27,5 +44,9 @@ export const catalogModule: AppModule = {
       noteStock(ctx, payload, false, event.occurredAt),
     ),
   ],
-  schedules: [{ name: 'catalog.sold_out_ends', every: { minutes: 5 }, each: 'branch', run: endExpired }],
+  schedules: [
+    { name: 'catalog.sold_out_ends', every: { minutes: 5 }, each: 'branch', run: endExpired },
+    // The menu is the company's, so the change is made once, in the cloud.
+    { name: 'catalog.planned_changes', every: { minutes: 15 }, each: 'company', run: applyDueChanges },
+  ],
 }

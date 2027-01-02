@@ -23,15 +23,36 @@ export function Known({ state, onDone }: { state: GuestState; onDone: () => void
     }
   }
   if (state.known) {
-    const { name, allergies } = state.known
+    const { name, allergies, card } = state.known
     return (
-      <p className="rounded-control bg-brand-soft p-3">
-        <span className="font-semibold">{x.t('known.hello', { name })}</span>{' '}
-        {allergies.length > 0 &&
-          x.t('known.allergies', {
-            list: allergies.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-          })}
-      </p>
+      <div className="grid gap-2 rounded-control bg-brand-soft p-3">
+        <p>
+          <span className="font-semibold">{x.t('known.hello', { name })}</span>{' '}
+          {allergies.length > 0 &&
+            x.t('known.allergies', {
+              list: allergies.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
+            })}
+        </p>
+        {card && (
+          <dl aria-label={x.t('app.card')} className="grid gap-1 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt>{x.t('card.points')}</dt>
+              <dd className="font-semibold num">
+                {card.points}
+                {card.pointsValueFils > 0 && ` · ${x.money(card.pointsValueFils)}`}
+              </dd>
+            </div>
+            {card.stamps.map((stamp) => (
+              <div key={stamp.name} className="flex justify-between gap-3">
+                <dt>{x.name(stamp)}</dt>
+                <dd className="font-semibold num" dir="ltr">
+                  {stamp.have} / {stamp.need}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
     )
   }
   if (!state.canKnow) return null

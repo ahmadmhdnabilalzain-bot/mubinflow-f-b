@@ -23,6 +23,8 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 
 ## Decisions
 
+- Health cards and training are typed once, in the staff file. Compliance adds them to the branch's list (`application/staff-certificates.ts`) on the server in charge of the branch: on `people.certificates_changed`, when rows arrive, and daily at 05:00. A newer certificate adds a record, a manual newer one stays. Numbers and scans are not copied. Someone who left, or a certificate taken off the file, no longer counts. Two people of one name get a mark each.
+
 - Every rule carries a source, a start date and how sure the research is. Unsure ones say "check with the authority".
 - A venue may make a limit or a schedule stricter, never looser than the rule.
 - Records are only added. A correction is a new record that shows the old one. The server's time is the time of the record.
@@ -44,4 +46,3 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - Temperature sensors. Readings are typed.
 - No municipal platform has an official way to send records.
 - Tracing goes by days and orders, not by ingredient: stock should export which dishes use an ingredient and how much of each batch was used.
-- Health cards and training come from the people module once it exports them. Until then they are added per person.

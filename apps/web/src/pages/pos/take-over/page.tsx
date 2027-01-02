@@ -1,0 +1,134 @@
+import { devicesApi, orderingApi, type ReplaceableDevice } from '@mubinflow/contracts'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { keepTaken } from '@/features/ordering/basket.ts'
+import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { holder } from '@/features/ordering/unsent.tsx'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { Button, ConfirmDialog, EmptyState, LinkButton, QueryView, useErrorText } from '@/shared/ui'
+
+interface Done {
+  name: string
+  orders: string[]
+  counter: boolean
+  hardware: string[]
+}
+
+/** A spare till or tablet carries on where a broken one stopped: its unsent baskets, printers and drawer. */
+export default function TakeOverPage() {
+  const t = useT('ordering')
+  const { me, can } = useSession()
+  const errorText = useErrorText('devices')
+  const devices = useApi(devicesApi.replaceable, { live: ['devices', 'identity'] })
+  const held = useApi(orderingApi.unsentByDevice, { live: ['ordering'] })
+  const [asked, setAsked] = useState<ReplaceableDevice | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
+  const baskets = useAction(orderingApi.takeOverUnsent, { refreshes: [orderingApi.unsentByDevice] })
+  const hardware = useAction(devicesApi.takeOverHardware, { refreshes: [devicesApi.replaceable] })
+  // Money and printers go to a till, moved by somebody who takes money.
+  const movesHardware = me.device?.kind === 'till' && can('payments.take')
+
+  const takeOver = async (device: ReplaceableDevice) => {
+    try {
+      const taken = await baskets.mutateAsync({ body: { deviceId: device.id, holder: holder() } })
+      keepTaken(taken)
+      const moved =
+        movesHardware && device.hardware.length
+          ? (await hardware.mutateAsync({ body: { deviceId: device.id } })).moved
+          : []
+      const orders = taken.flatMap((b) => (b.orderId ? [b.orderId] : []))
+      setDone({ name: device.name, orders, counter: orders.length < taken.length, hardware: moved })
+    } catch {
+      // The error is shown from the action that failed.
+    }
+    setAsked(null)
+  }
+  const failed = baskets.error ?? hardware.error
+
+  return (
+    <div className="min-h-dvh">
+      <PosHeader title={t('takeOver.title')} />
+      <main className="mx-auto grid max-w-2xl gap-4 p-4">
+        <p className="text-ink-soft">{t('takeOver.intro')}</p>
+        {failed && (
+          <p role="alert" className="font-medium text-danger">
+            {errorText(failed)}
+          </p>
+        )}
+        {done && (
+          <section role="status" className="grid gap-3 rounded-card border border-line bg-brand-soft p-4">
+            <h2 className="text-lg font-semibold">{t('takeOver.done', { name: done.name })}</h2>
+            {done.hardware.length > 0 && (
+              <p>{t('takeOver.moved', { list: done.hardware.join(t('takeOver.and')) })}</p>
+            )}
+            <p>{t('takeOver.baskets', { count: done.orders.length + (done.counter ? 1 : 0) })}</p>
+            <div className="flex flex-wrap gap-2">
+              {done.counter && (
+                <LinkButton size="lg" to="/pos/counter">
+                  {t('takeOver.open_counter')}
+                </LinkButton>
+              )}
+              {done.orders.map((id, index) => (
+                <LinkButton key={id} size="lg" to={`/pos/order/${id}`}>
+                  {t('takeOver.open_order', { number: index + 1 })}
+                </LinkButton>
+              ))}
+              <LinkButton size="lg" variant="secondary" to={can('payments.take') ? '/pos/till' : '/pos'}>
+                {t('takeOver.carry_on')}
+              </LinkButton>
+            </div>
+          </section>
+        )}
+        <QueryView query={devices}>
+          {(list) =>
+            list.length === 0 ? (
+              <EmptyState title={t('takeOver.none')} body={t('takeOver.none_body')} />
+            ) : (
+              <ul className="grid gap-3">
+                {list.map((device) => {
+                  const unsent = held.data?.find((h) => h.deviceId === device.id)
+                  return (
+                    <li
+                      key={device.id}
+                      aria-label={device.name}
+                      className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4"
+                    >
+                      <div className="grid min-w-0 flex-1 gap-1">
+                        <span className="text-lg font-semibold">{device.name}</span>
+                        <span>
+                          {unsent
+                            ? t('takeOver.holds', { count: unsent.items, orders: unsent.orders })
+                            : t('takeOver.holds_nothing')}
+                        </span>
+                        {device.hardware.length > 0 && (
+                          <span>
+                            {t(movesHardware ? 'takeOver.has' : 'takeOver.has_but', {
+                              list: device.hardware.join(t('takeOver.and')),
+                            })}
+                          </span>
+                        )}
+                      </div>
+                      <Button size="lg" onClick={() => setAsked(device)}>
+                        {t('takeOver.action')}
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )
+          }
+        </QueryView>
+      </main>
+      <ConfirmDialog
+        open={asked !== null}
+        onClose={() => setAsked(null)}
+        onConfirm={() => asked && void takeOver(asked)}
+        title={t('takeOver.confirm_title', { name: asked?.name ?? '' })}
+        body={t('takeOver.confirm_body')}
+        action={t('takeOver.action')}
+        busy={baskets.isPending || hardware.isPending}
+      />
+    </div>
+  )
+}

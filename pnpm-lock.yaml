@@ -17,6 +17,9 @@ importers:
       '@mubinflow/contracts':
         specifier: workspace:*
         version: link:packages/contracts
+      '@mubinflow/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
@@ -56,6 +59,9 @@ importers:
       '@mubinflow/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@mubinflow/dish-library':
+        specifier: workspace:*
+        version: link:../../packages/dish-library
       '@mubinflow/uae-rules':
         specifier: workspace:*
         version: link:../../packages/uae-rules
@@ -71,6 +77,9 @@ importers:
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@22.20.8)
+      uqr:
+        specifier: ^0.1.3
+        version: 0.1.3
       ws:
         specifier: ^8.23.4
         version: 8.23.4
@@ -84,6 +93,8 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+
+  apps/bridge: {}
 
   apps/web:
     dependencies:
@@ -168,6 +179,12 @@ importers:
         version: 4.6.7
 
   packages/core: {}
+
+  packages/dish-library:
+    dependencies:
+      '@mubinflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/uae-rules:
     dependencies:

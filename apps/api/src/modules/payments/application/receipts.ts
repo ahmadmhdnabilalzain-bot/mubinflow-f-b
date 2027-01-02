@@ -25,6 +25,13 @@ export async function saveReceipt(ctx: Ctx, checkId: string, invoiceId: string):
 
 /** The bill an invoice was paid for. An invoice that replaced another, to name the buyer, follows it back. */
 export async function checkOfInvoice(ctx: Ctx, invoiceId: string): Promise<string> {
+  const id = await tillCheckOf(ctx, invoiceId)
+  if (!id) throw notFound('Invoice')
+  return id
+}
+
+/** The bill an invoice was paid on at the till, or null for an invoice made elsewhere, such as for an event. */
+export async function tillCheckOf(ctx: Ctx, invoiceId: string): Promise<string | null> {
   let id: string | null | undefined = invoiceId
   while (id) {
     const found: { checkId: string } | undefined = await ctx.tx
@@ -36,7 +43,7 @@ export async function checkOfInvoice(ctx: Ctx, invoiceId: string): Promise<strin
     if (found) return found.checkId
     id = (await getInvoice(ctx, id)).invoice.replacesInvoiceId
   }
-  throw notFound('Invoice')
+  return null
 }
 
 export async function sales(
@@ -47,6 +54,16 @@ export async function sales(
     .selectFrom('payments.receipt')
     .select(['id', 'checkId', 'number', 'totalFils', 'at'])
     .where('branchId', '=', ctx.branch)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('payments.reopenedInvoice as o')
+            .select('o.id')
+            .whereRef('o.id', '=', 'payments.receipt.id'),
+        ),
+      ),
+    )
     .orderBy('at', 'desc')
     .orderBy('id', 'desc')
     .limit(page.limit + 1)

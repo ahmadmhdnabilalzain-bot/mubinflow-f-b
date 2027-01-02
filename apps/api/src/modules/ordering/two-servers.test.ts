@@ -1,10 +1,22 @@
-import { catalogApi, floorApi, guestOrderingApi, identityApi, orderingApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  floorApi,
+  guestOrderingApi,
+  guestsApi,
+  identityApi,
+  orderingApi,
+  phoneOrderApi,
+} from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { phoneAt } from '../../../test/guest-fixture.ts'
+import { openBill, phoneAt } from '../../../test/guest-fixture.ts'
 import { Client, type TestApp } from '../../../test/harness.ts'
+import { useTestGateway } from '../../../test/payments-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
-import { applyPayment, placeGuestOrder } from './index.ts'
+import { saveMailAccount } from '../../platform/mail/account.ts'
+import { testMail } from '../../platform/mail/sender.ts'
+import { receiptToken } from './application/guest/receipt.ts'
+import { applyPayment, placeGuestOrder, sendQueuedReceipts } from './index.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
 /** The owner at a screen that talks to the server in the venue. */
@@ -67,6 +79,10 @@ describe('an evening at a venue without internet', () => {
     const order = await till.call(orderingApi.openOrder, {
       body: { channel: 'waiter', tableIds: [tables[0] ?? ''], covers: 2 },
     })
+    await till.call(orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    })
     const sent = await till.call(orderingApi.addLines, {
       params: { id: order.id },
       body: { lines: [line(menu.items.latte, 2), line(menu.items.mojito, 2)], send: true },
@@ -128,6 +144,68 @@ describe('an evening at a venue without internet', () => {
   }, 60_000)
 })
 
+describe('an order taken on the phone at a venue', () => {
+  it('is paid from the link through the cloud, onto the venue’s bill', async () => {
+    const { company, menu } = servers
+    await useTestGateway(company)
+    await servers.settled()
+    const order = await till.call(orderingApi.openOrder, { body: { channel: 'phone', phone: '0501112222' } })
+    const latte = { ...line(menu.items.latte), options: [{ optionId: menu.options['Full fat'] ?? '' }] }
+    await till.call(orderingApi.addLines, { params: { id: order.id }, body: { lines: [latte], send: true } })
+    await servers.settled()
+    const token = await servers.cloud.as(company, async (ctx) => {
+      const { linkToken } = await import('./application/guest/links.ts')
+      return linkToken(ctx, 'bill', order.id)
+    })
+    // The caller is on mobile data: the link opens on the cloud.
+    await until('the cloud to know the bill', async () => {
+      const bill = await servers.cloud.anonymous().call(phoneOrderApi.bill, { params: { token } })
+      return bill.openFils > 0
+    })
+    const caller = await openBill(servers.cloud, token)
+    const started = await caller.call(phoneOrderApi.payBill, { body: { tipFils: 0, language: 'en' } })
+    expect(started.payUrl).toContain('/')
+    expect(
+      (await caller.call(phoneOrderApi.checkPayment, { body: { paymentId: started.paymentId } })).state,
+    ).toBe('waiting')
+  }, 60_000)
+})
+
+describe('a busy kitchen and a rating at a venue', () => {
+  it('slows the shop from the floor screen, and the rating reaches the cloud', async () => {
+    const { company, menu } = servers
+    await company.owner.call(guestOrderingApi.saveShop, { body: { enabled: true } })
+    await servers.settled()
+    // On the venue's screen, without asking the cloud.
+    await till.call(guestOrderingApi.slowShop, { body: { busy: true } })
+    await until('the cloud to hear of it', async () => {
+      const shop = await company.owner.call(guestOrderingApi.getShop)
+      return shop.busy
+    })
+
+    const guest = await phoneAt(servers.venue, { ...company, owner: till }, tables[1] ?? '')
+    const latte = { ...line(menu.items.latte), options: [{ optionId: menu.options['Full fat'] ?? '' }] }
+    await guest.call(guestOrderingApi.send, { body: { lines: [latte] } })
+    const order = (await till.call(orderingApi.board)).orders.find((o) =>
+      o.tableIds.includes(tables[1] ?? ''),
+    )
+    const full = await till.call(orderingApi.order, { params: { id: order?.id ?? '' } })
+    await servers.venue.as(company, (ctx) =>
+      applyPayment(ctx, full.checks[0]?.id ?? '', {
+        paymentId: crypto.randomUUID(),
+        method: 'cash',
+        amountFils: full.openFils,
+        tipFils: 0,
+      }),
+    )
+    await guest.call(guestOrderingApi.rate, { body: { rating: 4 } })
+    await until('the rating to reach the cloud', async () => {
+      const { items } = await company.owner.call(guestsApi.feedback, { query: { show: 'all' } })
+      return items.some((f) => f.rating === 4)
+    })
+  }, 60_000)
+})
+
 describe('a guest’s phone when the branch has its own server', () => {
   it('orders through the cloud onto the venue server, and says so kindly when the venue is offline', async () => {
     const { menu, company } = servers
@@ -155,4 +233,45 @@ describe('a guest’s phone when the branch has its own server', () => {
     servers.cable.plugIn()
     await servers.settled()
   }, 60_000)
+})
+
+describe('a receipt asked for by email on the venue server', () => {
+  it('is sent by the cloud, which holds the account, and the venue learns that it went', async () => {
+    const { cloud, venue, company } = servers
+    await cloud.as(company, (ctx) =>
+      saveMailAccount(ctx, {
+        provider: 'test',
+        url: '',
+        fromAddress: 'receipts@palm.example',
+        fromName: 'Palm',
+        token: '',
+      }),
+    )
+    const token = await venue.as(company, async (ctx) => {
+      const invoice = await ctx.tx.selectFrom('tax.invoice').select('id').limit(1).executeTakeFirstOrThrow()
+      return receiptToken(ctx.inBranch(company.branchId), invoice.id)
+    })
+    const page = () => venue.anonymous().call(guestOrderingApi.receipt, { params: { token } })
+    await until('the venue to hear that email is connected', async () => (await page()).canEmail)
+    testMail.length = 0
+    await venue.anonymous().call(guestOrderingApi.emailReceipt, {
+      params: { token },
+      body: { email: 'noor@example.com', language: 'en' },
+    })
+    // The venue has no account: its own run leaves the request waiting.
+    await venue.as(company, sendQueuedReceipts)
+    expect(testMail).toHaveLength(0)
+    await servers.settled()
+
+    // The cloud can read what the venue sealed.
+    const statusOn = async (t: TestApp) =>
+      (
+        await t.as(company, ({ tx }) => tx.selectFrom('ordering.receiptEmail').select('status').execute())
+      ).map((r) => r.status)
+    await until('the request to reach the cloud', async () => (await statusOn(cloud)).length === 1)
+    await cloud.as(company, sendQueuedReceipts)
+    expect(testMail.map((m) => m.to)).toEqual(['noor@example.com'])
+    expect(testMail[0]?.text).toContain(`/receipt/${token}`)
+    await until('the venue to hear that it went', async () => (await statusOn(venue))[0] === 'sent')
+  })
 })

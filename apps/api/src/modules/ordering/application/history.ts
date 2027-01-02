@@ -2,14 +2,15 @@ import type { HistoryRow, orderingApi, PaymentMethod, QueryOf } from '@mubinflow
 import type { Ctx } from '../../../platform/context.ts'
 import { listNames } from '../../identity/index.ts'
 import { tableNames } from './shared.ts'
-import { billable, loadStates, sumTotals } from './state.ts'
-import { orderView, visibleChecks } from './view.ts'
+import { billable, loadStates, sumTotals, visibleChecksOf } from './state.ts'
+import { orderView } from './view.ts'
 
 export async function history(ctx: Ctx, query: QueryOf<typeof orderingApi.history>) {
   let select = ctx.tx
     .selectFrom('ordering.guestOrder')
     .selectAll()
     .where('branchId', '=', ctx.branch)
+    .where('practice', '=', false)
     .orderBy('id', 'desc')
     .limit(query.limit + 1)
   if (query.cursor) select = select.where('id', '<', query.cursor)
@@ -32,12 +33,13 @@ export async function history(ctx: Ctx, query: QueryOf<typeof orderingApi.histor
   const names = await tableNames(ctx)
   const items = states.map((state): HistoryRow => {
     const { order, tableIds, lines } = state
-    const totals = sumTotals(visibleChecks(state))
+    const totals = sumTotals(visibleChecksOf(state))
     return {
       id: order.id,
       number: order.number,
       businessDay: order.businessDay,
       openedAt: order.openedAt,
+      dueAt: order.dueAt,
       closedAt: order.closedAt,
       channel: order.channel as HistoryRow['channel'],
       status: order.status,

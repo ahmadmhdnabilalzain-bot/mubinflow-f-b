@@ -4,7 +4,10 @@
 
 ## How it works
 
+- Stock moves between store rooms of a branch as two movements of kind `move`, batch by batch, oldest date first.
 - Stock only changes by adding rows to `stock.movement`. `stock.level` is a total filled by a trigger. Mistakes are corrected with new movements.
+- The weighted average speaks for: what is on the shelves, less what the new bills' own deliveries already put there, plus what earlier bills added whose delivery has not arrived yet (at most 45 days). So the order in which bills and deliveries reach the cloud does not matter (`average.test.ts`). A bill tied to no delivery is for goods already on the shelf.
+- **Low stock is said twice, on purpose.** At once when an ingredient falls through its level (`announceLow`), once for each fall, one message when one sale takes several under (`stock.low`, `stock.low_several`). And each morning at 09:00 one list of everything still to order (`stock.low_list`).
 - Selling deducts when lines are sent to the kitchen (`ordering.lines_sent`). The cost of each line is frozen in `stock.sale_line`. A set menu is announced as itself (part 0) and each dish in it (part 1 and up), all with the same line id.
 - A recipe is saved as a new version. The current one is the highest (version, id).
 - The owner chooses how a dish is costed: last bill, average of the last bills, or a moving weighted average. A delivery without a bill is costed at the delivery price.
@@ -16,17 +19,27 @@
 - Counting, waste, preparation, receiving and recipes work at the venue without a connection.
 - Bill prices (`stock.price`) reach every server. Movements, counts and logs stay with their branch.
 - The weighted average is worked out only in the cloud (or by a venue that has no cloud). A venue uses the last one it got. `stock.averaged` notes which prices are in it.
-- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent.
+- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent. The branch that refuses all or some of the goods gives a reason and pictures (`stock.transfer_refusal`, only added), and the sender is told.
 - Changing how dishes are costed is done in the cloud.
 - Each branch warns about its own expiring batches.
+- **Changed twice, or entered twice** (`/stock/decide`, cloud only, `application/decisions.ts`): two recipe versions with the same number and different content, an ingredient change that sync set aside (`platform.sync_conflict`), and active ingredients with the same name. The owner chooses; choosing a recipe saves it again as the newest. Joining sets `merged_into`: each server moves what it counts under the old one to the keeper (movements of kind `join`, value moves along, so the books do not change), recipes and price lists follow (`stock.ingredients_joined`), allergens of both are kept, and late movements under the old id are posted to the keeper.
 
 ## Recalls
 
-`compliance.blockedStock` says which batches must not be used, from rows that sync, so it also holds at a venue without internet. Blocked goods stay on the shelf (`blockedQty`) but are never cooked, eaten or sent to a branch, count as not there for the level, the order list and sold out dishes, and go back to the supplier first. "Thrown away" on the recall page takes them out as waste (`recalls.ts`). A delivery without batch code or expiry date is not kept apart, so it cannot be held back.
+`compliance.blockedStock` says which batches must not be used, from rows that sync, so it also holds at a venue without internet. Blocked goods stay on the shelf (`blockedQty`) but are never cooked, eaten or sent to a branch, count as not there for the level, the order list and sold out dishes, and go back to the supplier first. "Thrown away" on the recall page takes them out as waste (`recalls.ts`). A delivery of perishable food (cold, frozen, meat, poultry, seafood, dairy) without batch code or date is kept apart under a number of its own, `D<delivery>-<line>`, so it can be held back too. Dry goods without one are not kept apart.
 
 ## Open
 
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
-- Two servers can add an ingredient with the same name while apart. Both are kept, and somebody has to archive one.
-- The average can be slightly off when a venue's bill reaches the cloud before the delivery it covers.
-- The owner is not told when both sides changed the same recipe. Both versions are stored, no screen lists them.
+- A joined ingredient keeps its history under its old id: the weighted average of the keeper does not take in bills still filed under the old one (the other costing methods do).
+- Bought ingredients can be joined only with bought ones, prepared with prepared, in the same unit.
+
+**Swaps.** An option that takes one ingredient out altogether and puts one other of the same unit in (oat drink for milk) is a swap: the new one takes the amount the dish used of the old one, sizes included. The quantity written on the option counts only for a dish that used none. Anything else on the option (another unit, a part taken out) counts as written.
+
+**A dearer bill.** A bill line is compared with the quantity-weighted unit price of the last three bills of that ingredient. Above the set share (10% unless changed) the bill form says so before saving and a notification follows saving, naming the dishes whose food cost share at the new price is over the target. Sizes and options are not costed for this.
+
+**Counting on a phone.** Lines follow the walking order set per branch on the count sheet (`branch_ingredient.walk_order`). A code on a pack (`stock.barcode`) leads to its line: typed, from a hand scanner, or read by the camera where the browser has `BarcodeDetector` and the page is on https (Chrome on Android; not Safari, and not a venue address on plain http). Entries are kept on the phone (`features/stock/count-outbox.ts`) and sent when the connection is back, each with its age, so it is compared with what the books held then. Not covered: opening the app with no connection at all; the sheet must already be open. The camera was never tried on a real phone.
+
+**Recipe changes on a day.** A version carries `effective_from`; the recipe is the latest one to have started (company day, UAE date). A scheduled change is called off by a later row marked `withdrawn`, since versions are only added. Costs of past sales are already frozen and never change.
+
+**Substitutes** (`/stock/substitutes`). A rule says what may replace an ingredient, at which ratio, in which recipes; a cook turns it on per branch. While on, sales, waste, staff meals, preparation and jobs use it (stored recipes are unchanged). The dishes' allergens are the menu's plus everything the dish is then made of, set in `catalog` in the same transaction; they are only added, and no option can take them out. Orders not yet made get them too (`stock.substitutes_changed`), and the kitchen screen, the till's and the guest's dish sheets say so. A venue server and the cloud each apply it once the rows reach them. Not covered: printed menus and cards, and dish costs on the recipes page show the usual recipe.

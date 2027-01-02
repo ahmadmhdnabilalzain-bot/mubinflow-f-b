@@ -1,10 +1,11 @@
 import { catalogApi, type MenuDetail, type SectionItem } from '@mubinflow/contracts'
-import { ChevronLeft, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
+import { BookImage, ChevronLeft, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { CheckList } from '@/features/catalog/check-list'
 import { MenuDialog } from '@/features/catalog/menu-dialog'
+import { HistoryDialog, PublishDialog } from '@/features/catalog/menu-versions'
 import { Sortable } from '@/features/catalog/sortable'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -43,10 +44,7 @@ function Builder({ menu }: { menu: MenuDetail }) {
   const [section, setSection] = useState<Section | 'new' | null>(null)
   const checks = useApi(catalogApi.checkMenu, { params: { id: menu.id }, live: ['catalog'] })
   const onError = { onError: (e: unknown) => toast('error', errorText(e)) }
-  const publish = useAction(catalogApi.publishMenu, {
-    refreshes,
-    onDone: () => toast('done', t('menus.published')),
-  })
+  const [dialog, setDialog] = useState<'publish' | 'history' | null>(null)
   const unpublish = useAction(catalogApi.unpublishMenu, { refreshes })
   const reorder = useAction(catalogApi.reorderSections, { refreshes })
   const blocked = checks.data?.some((p) => p.severity === 'error') ?? true
@@ -85,13 +83,17 @@ function Builder({ menu }: { menu: MenuDetail }) {
             <Printer className="size-4" aria-hidden />
             {t('menus.print')}
           </Link>
+          <Button variant="secondary" onClick={() => setDialog('history')}>
+            {t('versions.history')}
+          </Button>
+          {can('catalog.manage_menu') && menu.status === 'live' && (
+            <Button variant="secondary" onClick={() => setDialog('publish')}>
+              {t('versions.since')}
+            </Button>
+          )}
           {can('catalog.manage_menu') &&
             (menu.status === 'draft' ? (
-              <Button
-                disabled={blocked}
-                busy={publish.isPending}
-                onClick={() => publish.mutate({ params: { id: menu.id } }, onError)}
-              >
+              <Button disabled={blocked} onClick={() => setDialog('publish')}>
                 {t('menus.publish')}
               </Button>
             ) : (
@@ -106,7 +108,9 @@ function Builder({ menu }: { menu: MenuDetail }) {
         </div>
       </header>
       <div className="grid gap-5">
-        {checks.data && <CheckList problems={checks.data} onMenu={() => setSettings(true)} />}
+        {checks.data && (
+          <CheckList problems={checks.data} live={menu.status === 'live'} onMenu={() => setSettings(true)} />
+        )}
         {menu.sections.length === 0 && (
           <EmptyState title={t('sections.empty')} body={t('sections.empty_body')} />
         )}
@@ -122,6 +126,7 @@ function Builder({ menu }: { menu: MenuDetail }) {
             <SectionCard
               section={s}
               brandId={menu.brandId}
+              menuId={menu.id}
               editable={editable}
               controls={controls}
               onRename={() => setSection(s)}
@@ -139,6 +144,8 @@ function Builder({ menu }: { menu: MenuDetail }) {
           </Button>
         )}
       </div>
+      {dialog === 'publish' && <PublishDialog menu={menu} onClose={() => setDialog(null)} />}
+      {dialog === 'history' && <HistoryDialog menu={menu} onClose={() => setDialog(null)} />}
       {settings && <MenuDialog menu={menu} onClose={() => setSettings(false)} />}
       {section && (
         <SectionDialog
@@ -154,12 +161,14 @@ function Builder({ menu }: { menu: MenuDetail }) {
 function SectionCard({
   section,
   brandId,
+  menuId,
   editable,
   controls,
   onRename,
 }: {
   section: Section
   brandId: string
+  menuId: string
   editable: boolean
   controls: React.ReactNode
   onRename: () => void
@@ -253,6 +262,14 @@ function SectionCard({
             onClick={() => navigate(`/menu/items/new?section=${section.id}&brand=${brandId}`)}
           >
             {t('sections.new_item')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<BookImage className="size-4" aria-hidden />}
+            onClick={() => navigate(`/menu/library?menu=${menuId}&section=${section.id}&brand=${brandId}`)}
+          >
+            {t('sections.from_library')}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
             {t('sections.existing_item')}

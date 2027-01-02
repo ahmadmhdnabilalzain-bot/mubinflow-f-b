@@ -188,8 +188,8 @@ export const RecurringInput = z.object({
   startsOn: IsoDate,
   /** The cost is spread evenly over these months. */
   months: z.int().min(1).max(120),
-  /** Equipment or fit-out: paid now from the bank and written off over the months (depreciation). */
-  asset: z.boolean().default(false),
+  /** The whole amount left the bank today, such as a licence paid for the year. */
+  paidNow: z.boolean().default(false),
   /** Cheques handed over or dates agreed. Empty: paid each month from the bank. */
   payments: z.array(ScheduledPayment).max(60).default([]),
   bankName: z.string().trim().max(80).nullish(),
@@ -208,6 +208,8 @@ export const Recurring = z.object({
   endsOn: IsoDate,
   stopped: z.boolean(),
   nextPayment: z.object({ date: IsoDate, amountFils: z.int() }).nullable(),
+  /** Not yet counted as a cost: the months still to come. */
+  leftFils: z.int(),
 })
 export type Recurring = z.infer<typeof Recurring>
 
@@ -320,6 +322,298 @@ export const Bank = z.object({
 })
 export type Bank = z.infer<typeof Bank>
 
+export const ASSET_PAID_FROM = ['bank', 'petty_cash', 'cash_safe', 'owner_capital', 'owned_before'] as const
+
+export const AssetInput = z
+  .object({
+    name: Name,
+    branchId: Id,
+    boughtOn: IsoDate,
+    /** What was paid, VAT included. */
+    grossFils: z.int().positive(),
+    /** VAT shown on the supplier's tax invoice. Zero without one. */
+    vatFils: PositiveFils.default(0),
+    months: z.int().min(1).max(240),
+    /** What it is expected to be worth at the end of that time. */
+    residualFils: PositiveFils.default(0),
+    /** owned_before: it was already there when the books started. */
+    paidFrom: z.enum(ASSET_PAID_FROM),
+    supplierName: z.string().trim().max(200).nullish(),
+  })
+  .refine((a) => a.vatFils < a.grossFils, { path: ['vatFils'], message: 'VAT is more than the amount' })
+export type AssetInput = z.infer<typeof AssetInput>
+
+export const Asset = z.object({
+  id: Id,
+  name: z.string(),
+  branchId: Id,
+  boughtOn: IsoDate,
+  costFils: z.int(),
+  monthlyFils: z.int(),
+  /** What the books still count it as worth. */
+  valueFils: z.int(),
+  months: z.int(),
+  status: z.enum(['in_use', 'sold', 'scrapped', 'returned']),
+  disposedOn: IsoDate.nullable(),
+  proceedsFils: z.int().nullable(),
+  saleNumber: z.string().nullable(),
+})
+export type Asset = z.infer<typeof Asset>
+
+export const DisposalInput = z.union([
+  z.object({ kind: z.literal('scrap'), date: IsoDate }),
+  z.object({
+    kind: z.literal('sell'),
+    date: IsoDate,
+    /** What the buyer pays, VAT included. */
+    priceFils: z.int().positive(),
+    paidTo: z.enum(['bank', 'cash_safe', 'petty_cash']),
+    buyerName: Name,
+    buyerTrn: z
+      .string()
+      .regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+      .nullish(),
+    buyerAddress: z.string().trim().max(300).nullish(),
+  }),
+])
+export type DisposalInput = z.infer<typeof DisposalInput>
+
+/** Everything on the tax invoice for a sold asset. */
+export const AssetSale = z.object({
+  number: z.string(),
+  date: IsoDate,
+  name: z.string(),
+  netFils: z.int(),
+  vatFils: z.int(),
+  totalFils: z.int(),
+  seller: z.object({
+    legalName: z.string(),
+    legalNameAr: z.string().nullable(),
+    trn: z.string().nullable(),
+    address: z.string().nullable(),
+  }),
+  buyer: z.object({ name: z.string(), trn: z.string().nullable(), address: z.string().nullable() }),
+})
+export type AssetSale = z.infer<typeof AssetSale>
+
+export const HouseAccountInput = z.object({
+  name: Name,
+  nameAr: z.string().trim().max(200).nullish(),
+  trn: z
+    .string()
+    .regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+    .nullish(),
+  address: z.string().trim().max(300).nullish(),
+  contactName: z.string().trim().max(120).nullish(),
+  phone: z.string().trim().max(40).nullish(),
+  email: z.email().nullish(),
+  /** Null: no limit. */
+  limitFils: PositiveFils.nullable(),
+  termsDays: z.int().min(0).max(365).default(30),
+  blocked: z.boolean().default(false),
+})
+export type HouseAccountInput = z.input<typeof HouseAccountInput>
+
+export const Ages = z.object({
+  notDueFils: z.int(),
+  days30Fils: z.int(),
+  days60Fils: z.int(),
+  days90Fils: z.int(),
+  olderFils: z.int(),
+})
+
+export const HouseAccount = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  address: z.string().nullable(),
+  contactName: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  limitFils: z.int().nullable(),
+  termsDays: z.int(),
+  blocked: z.boolean(),
+  /** Negative when they paid more than they owe, after a refund. */
+  owedFils: z.int(),
+  overdueFils: z.int(),
+  ages: Ages,
+  remindedAt: IsoDateTime.nullable(),
+})
+export type HouseAccount = z.infer<typeof HouseAccount>
+
+export const OpenItem = z.object({
+  chargeId: Id,
+  number: z.string(),
+  invoiceNumber: z.string().nullable(),
+  date: IsoDate,
+  dueDate: IsoDate,
+  amountFils: z.int(),
+  openFils: z.int(),
+})
+export type OpenItem = z.infer<typeof OpenItem>
+
+export const StatementLine = z.object({
+  date: IsoDate,
+  kind: z.enum(['sale', 'refund', 'opening', 'receipt', 'returned']),
+  number: z.string(),
+  /** What they owe more (positive) or less (negative). */
+  amountFils: z.int(),
+  balanceFils: z.int(),
+})
+
+export const AccountStatement = z.object({
+  account: HouseAccount,
+  seller: z.object({
+    legalName: z.string(),
+    legalNameAr: z.string().nullable(),
+    trn: z.string().nullable(),
+  }),
+  /** The companies to choose between. Empty while the business is one company. */
+  companies: z.array(z.object({ id: Id, name: z.string() })),
+  from: IsoDate,
+  to: IsoDate,
+  openingFils: z.int(),
+  lines: z.array(StatementLine),
+  closingFils: z.int(),
+  open: z.array(OpenItem),
+})
+export type AccountStatement = z.infer<typeof AccountStatement>
+
+export const AccountReceiptInput = z
+  .object({
+    date: IsoDate,
+    method: z.enum(['bank', 'cash', 'cheque']),
+    amountFils: z.int().positive(),
+    reference: z.string().trim().max(60).nullish(),
+    /** Cheques only: the date written on it. */
+    chequeDate: IsoDate.nullish(),
+    bankName: z.string().trim().max(80).nullish(),
+    /** Which invoices it pays. Left out: the oldest first. */
+    allocations: z
+      .array(z.object({ chargeId: Id, amountFils: z.int().positive() }))
+      .max(200)
+      .optional(),
+  })
+  .refine((r) => r.method !== 'cheque' || (r.chequeDate && r.reference), {
+    path: ['reference'],
+    message: 'Enter the cheque number and the date written on it',
+  })
+export type AccountReceiptInput = z.infer<typeof AccountReceiptInput>
+
+export const OpeningChargeInput = z.object({
+  number: z.string().trim().min(1).max(60),
+  date: IsoDate,
+  amountFils: z.int().positive(),
+})
+
+export const VatPaymentInput = z.object({
+  /** The last day of the filed return's period. */
+  periodTo: IsoDate,
+  /** Left out for the company itself. */
+  entityId: Id.optional(),
+  date: IsoDate,
+  /** Paid to the tax office; below zero: given back. */
+  amountFils: z.int(),
+  /** The VAT the return claimed back, which comes off what was claimed. */
+  claimedFils: z.int(),
+})
+export type VatPaymentInput = z.infer<typeof VatPaymentInput>
+
+export const VatPayment = z.object({
+  entityId: Id.nullable(),
+  periodTo: IsoDate,
+  date: IsoDate,
+  amountFils: z.int(),
+})
+export type VatPayment = z.infer<typeof VatPayment>
+
+export const LOAN_METHODS = ['equal_payments', 'equal_principal'] as const
+
+export const LoanInput = z.object({
+  lender: Name,
+  takenOn: IsoDate,
+  principalFils: z.int().positive(),
+  /** Yearly interest in basis points: 650 is 6.5 percent. */
+  rateBp: z.int().min(0).max(10_000),
+  months: z.int().min(1).max(360),
+  firstDue: IsoDate,
+  method: z.enum(LOAN_METHODS).default('equal_payments'),
+  /** False: a loan that was running before the books started. Nothing arrives in the bank. */
+  receivedInBank: z.boolean().default(true),
+  note: z.string().trim().max(300).nullish(),
+})
+export type LoanInput = z.input<typeof LoanInput>
+
+export const Instalment = z.object({
+  id: Id,
+  number: z.int(),
+  dueDate: IsoDate,
+  principalFils: z.int(),
+  interestFils: z.int(),
+  paidOn: IsoDate.nullable(),
+})
+export type Instalment = z.infer<typeof Instalment>
+
+export const Loan = z.object({
+  id: Id,
+  lender: z.string(),
+  takenOn: IsoDate,
+  principalFils: z.int(),
+  rateBp: z.int(),
+  note: z.string().nullable(),
+  /** Still to repay, without interest. */
+  owedFils: z.int(),
+  instalments: z.array(Instalment),
+})
+export type Loan = z.infer<typeof Loan>
+
+export const LateEntry = z.object({
+  id: Id,
+  originalDate: IsoDate,
+  bookedOn: IsoDate,
+  postedAt: IsoDateTime,
+  memoKey: z.string(),
+  memo: z.record(z.string(), z.union([z.string(), z.number()])),
+  note: z.string().nullable(),
+  totalFils: z.int(),
+})
+export type LateEntry = z.infer<typeof LateEntry>
+
+export const MONTH_STEPS = [
+  'over',
+  'sales_matched',
+  'bills_in',
+  'cash_explained',
+  'bank_imported',
+  'bank_matched',
+  'cheques_done',
+  'loans_paid',
+  'payroll',
+  'payouts_waiting',
+] as const
+export const MonthEnd = z.object({
+  month: z.string(),
+  from: IsoDate,
+  to: IsoDate,
+  steps: z.array(
+    z.object({
+      key: z.enum(MONTH_STEPS),
+      done: z.boolean(),
+      count: z.int(),
+      amountFils: z.int(),
+      /** Where it is done. */
+      link: z.string().nullable().optional(),
+      /** Worth knowing, nothing to do. */
+      info: z.boolean().optional(),
+    }),
+  ),
+  closedThrough: IsoDate.nullable(),
+  closed: z.boolean(),
+  canClose: z.boolean(),
+})
+export type MonthEnd = z.infer<typeof MonthEnd>
+
 export const FORECAST_KINDS = [
   'sales',
   'settlements',
@@ -327,6 +621,7 @@ export const FORECAST_KINDS = [
   'bills',
   'cheques_out',
   'rent',
+  'loans',
   'wages',
   'vat',
   'suppliers_usual',
@@ -429,7 +724,7 @@ export const ledgerApi = {
     path: '/ledger/statements',
     summary: 'Profit and loss, balance sheet, trial balance and cash flow',
     access: 'ledger.view',
-    query: Range,
+    query: Range.extend({ entityId: Id.optional() }),
     response: Statements,
   }),
   accounts: endpoint({
@@ -745,5 +1040,194 @@ export const ledgerApi = {
     access: 'ledger.manage',
     query: z.object({ from: IsoDate, to: IsoDate, format: ExportFormat }),
     response: z.object({ fileName: z.string(), content: z.string(), entries: z.int() }),
+  }),
+
+  listAssets: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/assets',
+    summary: 'Equipment and fit-out, with what each is still worth',
+    access: 'ledger.view',
+    response: z.array(Asset),
+  }),
+  addAsset: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/assets',
+    summary: 'Record equipment bought or already owned',
+    access: 'ledger.pay_suppliers',
+    body: AssetInput,
+    response: Ok,
+  }),
+  disposeAsset: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/assets/:id/dispose',
+    summary: 'Sell or throw away equipment',
+    access: 'ledger.pay_suppliers',
+    params: IdParams,
+    body: DisposalInput,
+    response: Ok,
+  }),
+  assetSale: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/assets/:id/sale',
+    summary: 'The tax invoice of a sold asset',
+    access: 'ledger.view',
+    params: IdParams,
+    response: AssetSale,
+  }),
+  vatPayments: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/vat-payments',
+    summary: 'Which filed returns have been paid or refunded',
+    access: 'ledger.view',
+    response: z.array(VatPayment),
+  }),
+  recordVatPayment: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/vat-payments',
+    summary: 'Record that the VAT of a return was paid or given back',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: VatPaymentInput,
+    response: Ok,
+  }),
+  listLoans: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/loans',
+    summary: 'Loans and their instalments',
+    access: 'ledger.view',
+    response: z.array(Loan),
+  }),
+  addLoan: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/loans',
+    summary: 'Record a loan and its instalments',
+    access: 'ledger.pay_suppliers',
+    body: LoanInput,
+    response: Ok,
+  }),
+  payInstalment: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/instalments/:id/pay',
+    summary: 'An instalment was paid from the bank',
+    access: 'ledger.pay_suppliers',
+    params: IdParams,
+    /** interestFils: what the bank really charged, when it differs from the plan. */
+    body: z.object({ date: IsoDate, interestFils: PositiveFils.optional() }),
+    response: Ok,
+  }),
+  settleLoan: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/loans/:id/settle',
+    summary: 'Repay all that is left of a loan early',
+    access: 'ledger.pay_suppliers',
+    params: IdParams,
+    body: z.object({ date: IsoDate, feeFils: PositiveFils.default(0) }),
+    response: Ok,
+  }),
+  lateEntries: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/late-entries',
+    summary: 'What arrived for days that were already closed',
+    access: 'ledger.view',
+    response: z.array(LateEntry),
+  }),
+
+  houseAccounts: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts',
+    summary: 'Customers who pay later, what they owe and how late',
+    access: 'ledger.receivables',
+    response: z.array(HouseAccount),
+  }),
+  houseAccountChoices: endpoint({
+    method: 'GET',
+    path: '/ledger/house-account-choices',
+    summary: 'Accounts a till can put a bill on, with what each may still take',
+    // Whoever takes payments: putting a bill on one still needs its own permission or a manager's PIN.
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.array(
+      z.object({
+        id: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        blocked: z.boolean(),
+        owedFils: z.int(),
+        /** Null: no limit. */
+        availableFils: z.int().nullable(),
+      }),
+    ),
+  }),
+  saveHouseAccount: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/house-accounts/:id',
+    summary: 'Add or change a customer who pays later',
+    access: 'ledger.receivables',
+    params: IdParams,
+    body: HouseAccountInput,
+    response: Ok,
+  }),
+  accountStatement: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts/:id/statement',
+    summary: 'Statement of one account',
+    access: 'ledger.receivables',
+    params: IdParams,
+    // Each company that sells has a statement of its own: left out, it is the first one's.
+    query: z.object({ from: IsoDate.optional(), to: IsoDate.optional(), entityId: Id.optional() }),
+    response: AccountStatement,
+  }),
+  receiveFromAccount: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/house-accounts/:id/receipts',
+    summary: 'Money received from an account, for one or several invoices',
+    access: 'ledger.receivables',
+    params: IdParams,
+    body: AccountReceiptInput,
+    response: Ok,
+  }),
+  addOpeningCharge: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/house-accounts/:id/charges',
+    summary: 'An invoice from before the books started that is still unpaid',
+    access: 'ledger.receivables',
+    params: IdParams,
+    body: OpeningChargeInput,
+    response: Ok,
+  }),
+  recordReminder: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/house-accounts/:id/reminders',
+    summary: 'Note that a reminder was sent',
+    access: 'ledger.receivables',
+    params: IdParams,
+    response: Ok,
+  }),
+
+  monthEnd: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/month-end',
+    summary: 'What is left to do before a month is closed',
+    access: 'ledger.view',
+    query: z.object({ month: Month }),
+    response: MonthEnd,
   }),
 }

@@ -8,12 +8,25 @@ import {
   type Swap,
 } from '@mubinflow/contracts'
 import { addDays, type Fils, newId } from '@mubinflow/core'
-import { ChevronLeft, ChevronRight, Copy, Plus, Send, Settings2, Trash2, TriangleAlert } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  GripHorizontal,
+  Plus,
+  Send,
+  Settings2,
+  Trash2,
+  TriangleAlert,
+  Wand2,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { today, useDuration } from '@/features/people/common'
+import { SuggestionDialog } from '@/features/people/rota-suggestion'
+import { useShiftMove } from '@/features/people/use-shift-move'
 import { useAction, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import {
@@ -63,9 +76,12 @@ export default function RotaPage() {
   const week = useApi(peopleApi.rotaWeek, { query: { week: day }, live: ['people.rota'], keepPrevious: true })
   const [editing, setEditing] = useState<Draft | null>(null)
   const [setup, setSetup] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
   const copy = useAction(peopleApi.copyWeek, { refreshes: REFRESH })
   const publish = useAction(peopleApi.publishWeek, { refreshes: REFRESH })
   const start = week.data?.weekStart ?? day
+  // While another week loads, the old one is still shown: nothing may be planned or published into it by mistake.
+  const ready = week.isPlaceholderData ? undefined : week.data
   return (
     <>
       <PageHeader
@@ -82,9 +98,17 @@ export default function RotaPage() {
             </Button>
             <Button
               variant="secondary"
+              icon={<Wand2 className="size-4" aria-hidden />}
+              disabled={!ready || ready.staff.length === 0}
+              onClick={() => setSuggesting(true)}
+            >
+              {t('suggest.open')}
+            </Button>
+            <Button
+              variant="secondary"
               icon={<Copy className="size-4" aria-hidden />}
               busy={copy.isPending}
-              disabled={!week.data || week.data.shifts.length > 0}
+              disabled={!ready || ready.shifts.length > 0}
               onClick={() =>
                 copy.mutate({ body: { fromWeek: addDays(start, -7), toWeek: start } }, { onError: fail })
               }
@@ -94,7 +118,7 @@ export default function RotaPage() {
             <Button
               icon={<Send className="size-4 rtl:-scale-x-100" aria-hidden />}
               busy={publish.isPending}
-              disabled={!week.data?.unpublished}
+              disabled={!ready?.unpublished}
               onClick={() =>
                 publish.mutate(
                   { body: { week: start } },
@@ -132,7 +156,10 @@ export default function RotaPage() {
             <div className="grid gap-5">
               <Money data={data} />
               <Swaps swaps={data.swaps} />
-              <Grid data={data} onEdit={setEditing} />
+              <div className="grid gap-2">
+                <p className="text-sm text-ink-soft print:hidden">{t('rota.moveHint')}</p>
+                <Grid data={data} onEdit={setEditing} />
+              </div>
               <Warnings data={data} />
             </div>
           )
@@ -141,6 +168,7 @@ export default function RotaPage() {
       {editing && week.data && (
         <ShiftDialog draft={editing} data={week.data} onClose={() => setEditing(null)} />
       )}
+      {suggesting && week.data && <SuggestionDialog data={week.data} onClose={() => setSuggesting(false)} />}
       {setup && week.data && <SetupDialog data={week.data} onClose={() => setSetup(false)} />}
     </>
   )
@@ -216,6 +244,17 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
       job: person?.job ?? 'waiter',
     }
   }
+  const { lang } = useI18n()
+  const moving = useShiftMove({
+    rows: rows.length,
+    columns: data.days.length,
+    rtl: lang === 'ar',
+    onDrop: (id, spot) => drop(id, rows[spot.row]?.id ?? null, data.days[spot.column]?.date ?? ''),
+  })
+  const nameOf = (row: number) => {
+    const person = rows[row]
+    return person ? localName(person) : t('rota.open')
+  }
   const drop = (shiftId: string, staffId: string | null, day: string) => {
     const shift = data.shifts.find((s) => s.id === shiftId)
     if (!shift || (shift.staffId === staffId && shift.day === day)) return
@@ -254,6 +293,9 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                 <span className="block text-ink-soft">{format.date(d.date)}</span>
                 {d.holiday && <Badge tone="info">{localName(d.holiday)}</Badge>}
                 {d.ramadan && <Badge tone="info">{t('rota.ramadan')}</Badge>}
+                {d.noPersonInCharge && (
+                  <span className="block text-xs font-normal text-warn">{t('rota.noPersonInCharge')}</span>
+                )}
                 {d.short.slice(0, 2).map((s) => (
                   <span key={`${s.hour}${s.job}`} className="block text-xs font-normal text-warn">
                     {t('rota.short', {
@@ -268,7 +310,7 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
           </tr>
         </thead>
         <tbody>
-          {rows.map((person) => {
+          {rows.map((person, row) => {
             const staffId = person?.id ?? null
             const name = person ? localName(person) : t('rota.open')
             return (
@@ -285,26 +327,55 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                     </span>
                   )}
                 </th>
-                {data.days.map(({ date }) => {
+                {data.days.map(({ date }, column) => {
                   const shifts = data.shifts.filter((s) => s.staffId === staffId && s.day === date)
                   const away = data.leave.find((l) => l.staffId === staffId && l.day === date)
                   return (
                     <td
                       key={date}
-                      className="px-1 py-1.5"
+                      data-spot={`${row}:${column}`}
+                      className={cx(
+                        'px-1 py-1.5',
+                        moving.held?.to.row === row &&
+                          moving.held.to.column === column &&
+                          'bg-brand-soft outline-2 outline-brand outline-dashed -outline-offset-2',
+                      )}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => drop(e.dataTransfer.getData('text/plain'), staffId, date)}
                     >
                       <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                         {away && <Badge>{t('rota.leave')}</Badge>}
                         {shifts.map((s) => (
-                          <ShiftChip
-                            key={s.id}
-                            shift={s}
-                            data={data}
-                            onEdit={() => onEdit({ ...s, exists: true })}
-                          />
+                          <div key={s.id} className="grid">
+                            <ShiftChip shift={s} data={data} onEdit={() => onEdit({ ...s, exists: true })} />
+                            <button
+                              type="button"
+                              aria-pressed={moving.held?.id === s.id}
+                              aria-label={t('rota.move', {
+                                name,
+                                day: format.date(date),
+                                time: `${s.from}–${s.to}`,
+                              })}
+                              className={cx(
+                                'grid h-7 w-full touch-none cursor-grab place-items-center rounded-control text-ink-soft hover:bg-sunken print:hidden',
+                                moving.held?.id === s.id && 'bg-brand-soft outline-2 outline-brand',
+                              )}
+                              {...moving.handle(s.id, { row, column })}
+                            >
+                              <GripHorizontal className="pointer-events-none size-5" aria-hidden />
+                            </button>
+                          </div>
                         ))}
+                        {moving.held && !moving.held.dragging && (
+                          <button
+                            type="button"
+                            className="min-h-11 w-full rounded-control border border-brand bg-surface text-sm font-medium text-brand print:hidden"
+                            aria-label={t('rota.moveHereFor', { name, day: format.date(date) })}
+                            onClick={() => moving.putDown({ row, column })}
+                          >
+                            {t('rota.moveHere')}
+                          </button>
+                        )}
                         <button
                           type="button"
                           aria-label={t('rota.add', { name, day: format.date(date) })}
@@ -322,6 +393,14 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
           })}
         </tbody>
       </table>
+      <p role="status" className="sr-only">
+        {moving.held
+          ? t('rota.holding', {
+              name: nameOf(moving.held.to.row),
+              day: format.date(data.days[moving.held.to.column]?.date ?? ''),
+            })
+          : ''}
+      </p>
     </section>
   )
 }

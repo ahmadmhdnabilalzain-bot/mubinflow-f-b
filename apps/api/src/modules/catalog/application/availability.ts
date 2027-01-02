@@ -84,12 +84,20 @@ export async function availabilityBoard(ctx: Ctx): Promise<AvailabilityBoard> {
     .where('status', '=', 'active')
     .execute()
   const byId = new Map(items.map((i) => [i.id, i]))
+  // The groups the dishes ask, and those their options ask in turn: either can run out.
+  const asked = tx.selectFrom('catalog.itemOptionGroup').select('groupId').where('itemId', 'in', ids)
+  const askedInside = tx
+    .selectFrom('catalog.option')
+    .select('followGroupId')
+    .where('groupId', 'in', asked)
+    .where('followGroupId', 'is not', null)
+    .where('status', '=', 'active')
+    .$narrowType<{ followGroupId: string }>()
   const options = await tx
-    .selectFrom('catalog.itemOptionGroup as l')
-    .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')
+    .selectFrom('catalog.optionGroup as g')
     .innerJoin('catalog.option as o', 'o.groupId', 'g.id')
     .select(['o.id', 'o.name', 'o.nameAr', 'g.name as groupName', 'g.nameAr as groupNameAr'])
-    .where('l.itemId', 'in', ids)
+    .where((eb) => eb.or([eb('g.id', 'in', asked), eb('g.id', 'in', askedInside)]))
     .where('g.kind', '!=', 'remove')
     .where('o.status', '=', 'active')
     .orderBy('g.name')
@@ -263,11 +271,12 @@ async function lockRows(ctx: Ctx, ids: readonly string[]) {
   return rows.filter((r) => !isOver(r, ctx.now))
 }
 
-async function nameOf(ctx: Ctx, id: string): Promise<string> {
+async function namesOf(ctx: Ctx, id: string): Promise<{ name: string; nameAr: string | null }> {
+  const columns = ['name', 'nameAr'] as const
   const row =
-    (await ctx.tx.selectFrom('catalog.item').select('name').where('id', '=', id).executeTakeFirst()) ??
-    (await ctx.tx.selectFrom('catalog.option').select('name').where('id', '=', id).executeTakeFirst())
-  return row?.name ?? id
+    (await ctx.tx.selectFrom('catalog.item').select(columns).where('id', '=', id).executeTakeFirst()) ??
+    (await ctx.tx.selectFrom('catalog.option').select(columns).where('id', '=', id).executeTakeFirst())
+  return row ?? { name: id, nameAr: null }
 }
 
 /**
@@ -283,9 +292,10 @@ export async function takePortions(ctx: Ctx, lines: readonly PortionLine[]): Pro
     const take = portions(total.get(id) ?? 0)
     if (take <= 0) continue
     if (row.soldOut || (row.remaining !== null && row.remaining < take)) {
-      const name = await nameOf(ctx, id)
+      const { name, nameAr } = await namesOf(ctx, id)
       throw new AppError(409, 'sold_out', `${name}: sold out`, {
         about: name,
+        aboutAr: nameAr,
         left: row.soldOut ? 0 : row.remaining,
       })
     }

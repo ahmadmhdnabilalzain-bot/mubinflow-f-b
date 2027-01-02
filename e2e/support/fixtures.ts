@@ -7,6 +7,12 @@ export { expect }
 
 const unique = () => crypto.randomUUID().slice(0, 13)
 
+/**
+ * Every test's owner signs up from an address of their own, as real owners do. Without it the whole suite looks like one
+ * visitor, and the limit on new companies from one address stops it. The test servers sit behind "one proxy".
+ */
+const visitorAddress = () => `10.${[...crypto.getRandomValues(new Uint8Array(3))].join('.')}`
+
 /** Calls the API as whoever is signed in on the page. Use it to prepare data, not to replace clicking. */
 export async function api<E extends Endpoint>(
   request: APIRequestContext,
@@ -16,6 +22,7 @@ export async function api<E extends Endpoint>(
     query?: QueryInput<E>
     body?: BodyInput<E>
     branchId?: string
+    headers?: Record<string, string>
   } = {},
 ): Promise<ResponseOf<E>> {
   const path = endpoint.path.replace(/:(\w+)/g, (_, name: string) => options.params?.[name] ?? '')
@@ -23,7 +30,7 @@ export async function api<E extends Endpoint>(
     method: endpoint.method,
     ...(options.query ? { params: options.query as Record<string, string> } : {}),
     ...(options.body === undefined ? {} : { data: options.body }),
-    headers: options.branchId ? { 'x-branch-id': options.branchId } : {},
+    headers: { ...options.headers, ...(options.branchId ? { 'x-branch-id': options.branchId } : {}) },
   })
   if (!response.ok())
     throw new Error(`${endpoint.method} ${path}: ${response.status()} ${await response.text()}`)
@@ -42,6 +49,7 @@ export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> 
   const email = `owner-${unique()}@example.com`
   const password = 'correct horse battery'
   await api(page.request, identityApi.signUp, {
+    headers: { 'x-forwarded-for': visitorAddress() },
     body: {
       companyName: 'Palm Kitchen',
       ownerName: 'Huda',
@@ -66,6 +74,15 @@ export async function openFromMenu(page: Page, group: string, name: string) {
 
 /** No accessibility violations, nothing wider than the screen. Run it on every new page in both languages. */
 export async function expectGoodPage(page: Page) {
+  // A colour halfway through its change is nobody's contrast. Endless movements, such as a spinner, are not waited for.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished),
+    ),
+  )
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([])
   const overflow = await page.evaluate(

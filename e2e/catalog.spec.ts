@@ -131,6 +131,10 @@ test('an owner builds a menu, is told what is missing and publishes it', async (
   await expect(page.getByText('Someone else changed this')).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Publish' }).click()
+  // What guests will see is listed before it is published.
+  const publishing = page.getByRole('dialog', { name: 'Publish this menu' })
+  await expect(publishing.getByRole('listitem').filter({ hasText: 'Chicken machboos' })).toBeVisible()
+  await publishing.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 
   const popup = page.waitForEvent('popup')
@@ -177,6 +181,40 @@ test('a manager runs a happy hour and raises prices after seeing them', async ({
   await expect(page.getByText('3 prices changed', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Price history' }).click()
   await expect(page.getByRole('row', { name: /Grilled hammour.*85\.75/ })).toBeVisible()
+})
+
+test('several dishes change at once, and the menu goes back to how it was published', async ({ page }) => {
+  await signUp(page)
+  await makeMenu(page)
+  await page.goto('/menu/items')
+  await page.getByRole('button', { name: 'Change several dishes' }).click()
+  const panel = page.getByRole('dialog', { name: 'Change several dishes' })
+  await panel.getByLabel('All dishes shown').check()
+  await panel.getByLabel('New price (AED)').fill('30')
+  await panel.getByRole('button', { name: 'Change 3 dishes now' }).click()
+  await expect(page.getByText('3 dishes changed', { exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Grilled hammour.*30\.00/ })).toBeVisible()
+
+  // The same again, for a day to come: it waits, and can be called off.
+  await page.getByRole('button', { name: 'Change several dishes' }).click()
+  await panel.getByLabel('All dishes shown').check()
+  await panel.getByRole('button', { name: 'Vegan', exact: true }).click()
+  await panel.getByLabel('On this day').fill('2099-01-01')
+  await panel.getByRole('button', { name: 'Plan it for 3 dishes' }).click()
+  await page.getByRole('button', { name: 'Do not make it' }).click()
+  await expect(page.getByRole('button', { name: 'Do not make it' })).toHaveCount(0)
+
+  await page.goto('/menu/menus')
+  await page.getByRole('link', { name: /Main menu/ }).click()
+  await page.getByRole('button', { name: 'What changed' }).click()
+  const changed = page.getByRole('dialog', { name: 'Changed since publishing' })
+  await expect(changed.getByRole('listitem').filter({ hasText: 'Grilled hammour' })).toContainText('78.00')
+  await changed.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Earlier versions' }).click()
+  await page.getByRole('button', { name: 'Go back to this' }).click()
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Go back to this' }).click()
+  await expect(page.getByText('The menu is back as it was').first()).toBeVisible()
+  await expect(page.getByText('AED 78.00')).toBeVisible()
 })
 
 test('a list from Excel is checked row by row before it is saved', async ({ page }) => {

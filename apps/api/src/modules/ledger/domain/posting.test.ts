@@ -412,3 +412,67 @@ describe('posting rules', () => {
     expect(book(fromPayment)).toEqual(book(fromInvoice))
   })
 })
+
+describe('rebates, free goods and consignment', () => {
+  const bill = {
+    billId: id(7),
+    supplierId: id(6),
+    supplierName: 'Farm',
+    number: 'C-1',
+    date: '2027-01-05',
+    dueDate: '2027-02-05',
+    netFils: 10_000,
+    vatFils: 500,
+    totalFils: 10_500,
+    recoverableVatFils: 500,
+  }
+
+  it('takes a rebate on goods already used off the cost of sales, and the rest off the stock', () => {
+    const draft = supplierCreditDraft({
+      creditId: id(8),
+      billId: null,
+      supplierId: id(6),
+      date: '2027-01-31',
+      netFils: 10_000,
+      vatFils: 500,
+      totalFils: 10_500,
+      recoverableVatFils: 500,
+      lines: [
+        { account: 'stock', costFils: 3_000 },
+        { account: 'rebate', costFils: 7_000 },
+      ],
+    })
+    expect(book(draft)).toEqual(
+      expect.arrayContaining(['payables 10500', '-inventory 3000', '-rebates 7000', '-vat_input 500']),
+    )
+    expect(book(draft)).toHaveLength(4)
+  })
+
+  it('puts consigned goods into the stock only when they are billed, and free goods cost nothing', () => {
+    const draft = billDraft({
+      ...bill,
+      lines: [
+        {
+          account: 'stock',
+          description: 'Used',
+          netFils: 10_000,
+          vatFils: 500,
+          costFils: 10_000,
+          receivedFils: 0,
+        },
+        { account: 'stock', description: 'Free', netFils: 0, vatFils: 0, costFils: 0, receivedFils: 0 },
+      ],
+    })
+    expect(book(draft)).toEqual(
+      expect.arrayContaining(['inventory 10000', 'vat_input 500', '-payables 10500']),
+    )
+    expect(book(draft)).toHaveLength(3)
+  })
+})
+
+describe('a replacement invoice', () => {
+  it('books the sale and no money: each payment was booked when it was taken', () => {
+    const drafts = invoiceDrafts({ ...sale, replacesInvoiceId: id(9) }, noBrand)
+    expect(drafts.map((d) => d.sourceType)).toEqual(['invoice'])
+  })
+})

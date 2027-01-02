@@ -37,6 +37,11 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
   await expect(sheet.getByRole('heading', { level: 1 })).toContainText('فاتورة ضريبية')
   await expect(sheet.getByText('100000000000003')).toBeVisible()
   await expect(sheet.getByText('AED 240.00')).toBeVisible()
+  // What was changed on a dish is on the invoice in Arabic too.
+  await expect(sheet.getByText('خبز إضافي').first()).toBeVisible()
+  // The emirate by its name, in both languages, never its code.
+  await expect(sheet.locator('header')).toContainText('Dubai / دبي')
+  await expect(sheet.locator('header')).not.toContainText('DXB')
   await expectGoodPage(sheet)
   await sheet.close()
 
@@ -53,6 +58,9 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date())
   await page.getByLabel('From').fill(`${today.slice(0, 7)}-01`)
   await page.getByLabel('To').fill(today)
+  // What is not certain is a question for a tax agent, said on the screen.
+  await expect(page.getByText(/Box 2, tourist refunds/)).toBeVisible()
+  await expect(page.getByText(/profit margin scheme/)).toBeVisible()
   await page.getByRole('button', { name: /1b/ }).click()
   await expect(page.getByRole('dialog').getByText('Invoice').first()).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
@@ -61,6 +69,19 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
     page.getByRole('button', { name: 'Download audit file' }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/\.csv$/)
+
+  // While another period is on its way, the return on the screen is the old one and cannot be filed by mistake.
+  const file = page.getByRole('button', { name: 'Mark as filed' })
+  await expect(file).toBeVisible()
+  await page.route('**/tax/vat-return**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await route.continue()
+  })
+  await page.getByLabel('From').fill(`${Number(today.slice(0, 4)) - 1}${today.slice(4, 7)}-01`)
+  const old = page.locator('[inert]').filter({ has: file })
+  await expect(old).toHaveCount(1)
+  await expect(old).toHaveCount(0)
+  await expect(file).toBeVisible()
 })
 
 test('a company invoice is made from a bill and shows on the e-invoicing page', async ({ page }) => {
@@ -119,3 +140,29 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('an owner files a return and records the money that came back', async ({ page }) => {
+  await signUp(page)
+  await register(page)
+  // Something bought last quarter, with VAT to get back.
+  const now = new Date()
+  const lastQuarterEnd = new Date(Date.UTC(now.getUTCFullYear(), Math.floor(now.getUTCMonth() / 3) * 3, 0))
+  const accounts = await api(page.request, ledgerApi.accounts)
+  await api(page.request, ledgerApi.addExpense, {
+    body: {
+      date: lastQuarterEnd.toISOString().slice(0, 10),
+      accountId: accounts.find((a) => a.key === 'cleaning')?.id ?? '',
+      grossFils: 10_500,
+      vatFils: 500,
+      paidFrom: 'bank',
+      branchId: null,
+    },
+  })
+  await page.goto('/money/vat')
+  await page.getByRole('button', { name: 'Mark as filed' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark as filed' }).click()
+  await page.getByRole('button', { name: 'Record the payment' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Record the payment' }).click()
+  await expect(page.getByText('Given back on')).toBeVisible()
+  await expectGoodPage(page)
+})

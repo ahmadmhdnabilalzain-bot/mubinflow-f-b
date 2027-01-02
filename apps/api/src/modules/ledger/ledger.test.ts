@@ -6,6 +6,7 @@ import { saveFile } from '../../platform/files.ts'
 import { feeProfile, issueCreditNote, issueInvoice } from '../tax/index.ts'
 import { accountIds } from './application/accounts.ts'
 import { closePeriod, reverse, writeEntry } from './application/journal.ts'
+import { remindOfDueBills } from './application/payables.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -145,6 +146,27 @@ describe('posting from events', () => {
   })
 })
 
+describe('a payout announced before its payments are booked', () => {
+  it('clears the account of its method all the same', async () => {
+    const company = await registered()
+    await emit(company, 'payments.settled', {
+      settlementId: ids(),
+      provider: 'Gateway',
+      method: 'online',
+      date: '2027-01-01',
+      grossFils: 10_000,
+      feeFils: 200,
+      feeVatFils: 10,
+      netFils: 9_790,
+      paymentIds: [ids()],
+    })
+    await t.drainEvents()
+    const books = await balance(company)
+    expect(books.of('1210')).toBe(-10_000)
+    expect(books.of('1200')).toBe(0)
+  })
+})
+
 describe('the books themselves', () => {
   it('cannot be unbalanced or changed, also by going past the application', async () => {
     const company = await t.company()
@@ -276,6 +298,33 @@ describe('paying suppliers', () => {
     expect(books.of('1500')).toBe(500)
   })
 
+  it('reminds of bills due soon or late, and only again when something changed', async () => {
+    const company = await registered()
+    await emit(company, 'purchasing.bill_posted', bill(10_500, { dueDate: '2027-01-03' }))
+    await emit(company, 'purchasing.bill_posted', bill(21_000, { dueDate: '2027-02-20', number: 'F-10' }))
+    await t.drainEvents()
+    const told = async () => {
+      await t.as(company, remindOfDueBills)
+      return t.as(company, (ctx) =>
+        ctx.tx
+          .selectFrom('platform.notification')
+          .select(['severity', 'params'])
+          .where('kind', '=', 'ledger.bills_due')
+          .orderBy('createdAt')
+          .orderBy('id')
+          .execute(),
+      )
+    }
+    expect(await told()).toMatchObject([
+      { severity: 'info', params: { count: 1, overdue: 0, amount: '105.00' } },
+    ])
+    expect(await told()).toHaveLength(1)
+    t.clock.advance({ days: 4 })
+    const after = await told()
+    t.clock.advance({ days: -4 })
+    expect(after).toMatchObject([{}, { severity: 'warning', params: { count: 1, overdue: 1 } }])
+  })
+
   it('leaves the bill open again when a cheque bounces', async () => {
     const company = await t.company()
     const posted = bill(10_500)
@@ -400,17 +449,15 @@ describe('money, bank and what is coming', () => {
 describe('equipment', () => {
   it('is paid once and written off month by month, with its VAT claimed once', async () => {
     const company = await registered()
-    const accounts = await company.owner.call(ledgerApi.accounts)
-    await company.owner.call(ledgerApi.addRecurring, {
+    await company.owner.call(ledgerApi.addAsset, {
       body: {
         name: 'Oven',
-        accountId: accounts.find((a) => a.code === '6900')?.id as string,
         branchId: company.branchId,
-        totalFils: 1_260_000,
+        grossFils: 1_260_000,
         vatFils: 60_000,
-        startsOn: '2027-01-01',
+        boughtOn: '2027-01-01',
         months: 60,
-        asset: true,
+        paidFrom: 'bank',
       },
     })
     const books = await balance(company)
@@ -419,8 +466,8 @@ describe('equipment', () => {
     expect(books.of('6350')).toBe(20_000)
     expect(books.of('1500')).toBe(60_000)
     expect(books.of('1100')).toBe(-1_260_000)
-    expect(await company.owner.call(ledgerApi.listRecurring)).toMatchObject([
-      { name: 'Oven', monthlyFils: 20_000, nextPayment: null },
+    expect(await company.owner.call(ledgerApi.listAssets)).toMatchObject([
+      { name: 'Oven', monthlyFils: 20_000, valueFils: 1_180_000, status: 'in_use' },
     ])
   })
 })

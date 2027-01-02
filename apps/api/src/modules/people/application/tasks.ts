@@ -1,6 +1,7 @@
 import type { Checklist, ChecklistInput, Job, TaskList } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { today } from './attendance.ts'
 import { myStaff } from './common.ts'
 
@@ -148,6 +149,8 @@ export async function tick(ctx: Ctx, itemId: string, photoFileId: string | null)
       .where('id', '=', photoFileId)
       .executeTakeFirst()
     if (!file?.mime.startsWith('image/')) throw notFound('Photo')
+    // Who checks the work may see it. It can show colleagues and guests.
+    await protectFile(ctx, photoFileId, 'people.manage_tasks')
   }
   await ctx.tx
     .insertInto('people.tick')

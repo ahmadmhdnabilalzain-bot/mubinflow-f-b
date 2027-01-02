@@ -1,10 +1,11 @@
+import type { GuestBrand } from '@mubinflow/contracts'
 import { Languages } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useI18n, useT } from '@/shared/i18n'
-import { Button } from '@/shared/ui'
+import { BrandArea, Button } from '@/shared/ui'
 
 /** The frame of the pages guests open on their own phones. */
-export function GuestPage({ children }: { children: ReactNode }) {
+export function GuestPage({ children, brand }: { children: ReactNode; brand?: GuestBrand | undefined }) {
   const t = useT('common')
   const { lang, setLang } = useI18n()
   return (
@@ -18,7 +19,9 @@ export function GuestPage({ children }: { children: ReactNode }) {
           {t('language')}
         </Button>
       </header>
-      <main className="mx-auto grid max-w-md gap-5 px-4 pb-10">{children}</main>
+      <main className="mx-auto grid max-w-md gap-5 px-4 pb-10">
+        <BrandArea brand={brand}>{children}</BrandArea>
+      </main>
     </div>
   )
 }

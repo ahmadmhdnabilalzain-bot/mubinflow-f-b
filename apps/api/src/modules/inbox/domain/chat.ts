@@ -1,10 +1,13 @@
+export { mentionsAllergy } from '@mubinflow/core'
 /**
  * Booking by chat without guessing: a fixed exchange with buttons. day, number of guests, time, yes. Anything it does not
  * understand goes to a person.
  */
-export type ChatStep = 'day' | 'party' | 'time' | 'confirm'
+export type ChatStep = 'day' | 'party' | 'time' | 'confirm' | 'reorder'
 
 export interface ChatData {
+  /** What the guest wrote about an allergy while booking. */
+  notes?: string | undefined
   language: 'en' | 'ar'
   date?: string
   party?: number
@@ -92,3 +95,20 @@ export function readYes(input: ChatInput): boolean | null {
   if (/^(no|cancel|لا|إلغاء|الغاء)$/.test(t)) return false
   return null
 }
+
+const tidy = (text: string) =>
+  text
+    .toLowerCase()
+    .trim()
+    .replace(/[.!؟?]+$/, '')
+
+/** Only a clear wish to order. "Where is my order?" is for a person. */
+export const asksToOrder = (text: string): boolean =>
+  /^(order|menu order|(i('d| would)? )?(like|want|wanna) (to )?order( please)?|can i order( please)?|order please|طلب|أطلب|اطلب|(أريد|اريد|أبي|ابي|ابغى) (أن )?(أطلب|اطلب))$/.test(
+    tidy(text),
+  )
+
+export const asksSameAgain = (text: string): boolean =>
+  /^((the )?same( order)?( again)?( please)?|same as (last time|before)( please)?|(my )?usual( please)?|نفس الطلب|(مثل|زي) (المرة الماضية|المرة اللي فاتت|آخر مرة)|نفسه|المعتاد)$/.test(
+    tidy(text),
+  )

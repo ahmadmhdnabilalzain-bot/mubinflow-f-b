@@ -1,5 +1,6 @@
 import { type Channel, catalogApi, purchasingApi, type ReceiptInput, stockApi } from '@mubinflow/contracts'
 import { addDays, daysBetween, newId } from '@mubinflow/core'
+import { Client } from '../platform/local-client.ts'
 import type { DemoDish } from './menu.ts'
 import {
   BOXES,
@@ -64,6 +65,8 @@ export class StoreRoom {
     await room.#fillShelves()
     await room.#writeRecipes()
     await room.#meetSuppliers()
+    await room.#keepContainers([...room.#suppliers.values()][0] as string)
+    await room.#dealWithSuppliers()
     return room
   }
 
@@ -154,6 +157,53 @@ export class StoreRoom {
         })
       }
     }
+  }
+
+  /** Gas bottles and crates that go back: a few are here, with no deposit on a bill. */
+  async #keepContainers(supplierId: string): Promise<void> {
+    const { owner } = this.#house.venue
+    for (const [name, nameAr, kind, qty] of [
+      ['Gas bottle 25 kg', 'أسطوانة غاز 25 كجم', 'gas', 2],
+      ['Delivery crate', 'صندوق التوريد', 'crate', 6],
+    ] as const) {
+      const returnableId = newId()
+      await owner.call(purchasingApi.saveReturnable, {
+        params: { id: returnableId },
+        body: { supplierId, name, nameAr, kind, depositFils: 0, returnDays: 30 },
+      })
+      await owner.call(purchasingApi.receiveReturnables, { body: { moveId: newId(), returnableId, qty } })
+    }
+  }
+
+  /** A rebate, a stand-in for when something runs out, and a supplier who answers from their own page. */
+  async #dealWithSuppliers(): Promise<void> {
+    const { owner, app } = this.#house.venue
+    const supplierId = this.#suppliers.get('dairy') ?? ([...this.#suppliers.values()][0] as string)
+    await owner.call(purchasingApi.addRebate, {
+      body: { supplierId, rateBp: 300, fromDate: this.#first, note: 'Paid as a credit note each quarter' },
+    })
+    // Written down, not in use: somebody starts it when the butter runs out.
+    await owner.call(stockApi.saveSubstitute, {
+      params: { id: newId() },
+      body: { ingredientId: this.#id('Olive oil'), substituteId: this.#id('Cream'), ratioBp: 10_000 },
+    })
+    const { url } = await owner.call(purchasingApi.makeSupplierLink, { params: { id: supplierId } })
+    const item = INGREDIENTS.find((i) => i.name === 'Butter') as Ingredient
+    const [packName, holds, aed] = item.pack
+    await new Client(app).call(purchasingApi.portalPrices, {
+      params: { token: url.split('/supplier/')[1] ?? '' },
+      body: {
+        lines: [
+          {
+            ingredientId: this.#id(item.name),
+            packName,
+            packQty: holds * MILLI,
+            priceFils: aed * 100 + 150,
+          },
+        ],
+        note: 'From next month',
+      },
+    })
   }
 
   async #meetSuppliers(): Promise<void> {

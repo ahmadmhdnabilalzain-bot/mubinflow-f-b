@@ -12,6 +12,7 @@ import {
   type ChatInput,
   type ChatStep,
   languageOf,
+  mentionsAllergy,
   readDay,
   readParty,
   readTime,
@@ -29,13 +30,13 @@ const STAFF_QUIET_MS = 2 * 60 * MINUTE
 /** Upcoming bookings one number can hold through chat, as on the booking page. */
 const MAX_PER_PHONE = 3
 
-interface Thread {
+export interface Thread {
   id: string
   phone: string
   name: string | null
 }
 
-async function say(ctx: Ctx, thread: Thread, body: string, extra: Extra = {}) {
+export async function say(ctx: Ctx, thread: Thread, body: string, extra: Extra = {}) {
   await queueMessage(ctx, {
     threadId: thread.id,
     channel: 'whatsapp',
@@ -46,10 +47,10 @@ async function say(ctx: Ctx, thread: Thread, body: string, extra: Extra = {}) {
   })
 }
 
-const end = (ctx: Ctx, thread: Thread) =>
+export const end = (ctx: Ctx, thread: Thread) =>
   ctx.tx.deleteFrom('inbox.chat').where('id', '=', thread.id).execute()
 
-async function keep(ctx: Ctx, thread: Thread, step: ChatStep, data: ChatData) {
+export async function keep(ctx: Ctx, thread: Thread, step: ChatStep, data: object) {
   const values = {
     step,
     data: json(data),
@@ -63,14 +64,19 @@ async function keep(ctx: Ctx, thread: Thread, step: ChatStep, data: ChatData) {
 }
 
 /** The automatic exchange did not understand, or was asked to stop: a person takes over. */
-async function handOver(ctx: Ctx, thread: Thread, language: 'en' | 'ar') {
+export async function handOver(ctx: Ctx, thread: Thread, language: 'en' | 'ar') {
   await end(ctx, thread)
+  await askForPerson(ctx, thread)
+  await say(ctx, thread, CHAT[language].person)
+}
+
+/** Marks the conversation and tells the people who answer it. */
+async function askForPerson(ctx: Ctx, thread: Thread) {
   await ctx.tx
     .updateTable('inbox.thread')
     .set({ needsPersonAt: ctx.now.toISOString() })
     .where('id', '=', thread.id)
     .execute()
-  await say(ctx, thread, CHAT[language].person)
   await ctx.notify({
     kind: 'inbox.needs_person',
     severity: 'warning',
@@ -115,7 +121,7 @@ async function askTime(ctx: Ctx, thread: Thread, data: ChatData & { date: string
   const times = await freeTimes(ctx, data.date, data.party)
   const values = { date: dayName(data.date, data.language), people: String(data.party) }
   if (times.length === 0) {
-    await keep(ctx, thread, 'day', { language: data.language })
+    await keep(ctx, thread, 'day', { language: data.language, notes: data.notes })
     await say(ctx, thread, fillMessage(t.full, values))
     return
   }
@@ -126,16 +132,8 @@ async function askTime(ctx: Ctx, thread: Thread, data: ChatData & { date: string
   })
 }
 
-/** Takes the next step of the exchange for a message that just came in. */
-export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): Promise<void> {
-  const row = await ctx.tx
-    .selectFrom('inbox.chat')
-    .select(['step', 'data', 'expiresAt'])
-    .where('id', '=', thread.id)
-    .forUpdate()
-    .executeTakeFirst()
-  const open = row && Date.parse(row.expiresAt) > ctx.now.getTime() ? row : null
-  if (!open && !asksToBook(input.text)) return
+/** While a colleague is writing with the guest, nothing automatic speaks. */
+export async function staffIsWriting(ctx: Ctx, thread: Thread): Promise<boolean> {
   const staff = await ctx.tx
     .selectFrom('inbox.message')
     .select('id')
@@ -145,15 +143,34 @@ export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): 
     .where('at', '>', new Date(ctx.now.getTime() - STAFF_QUIET_MS).toISOString())
     .limit(1)
     .executeTakeFirst()
-  if (staff) {
+  return staff !== undefined
+}
+
+/** The exchange that is open with this guest, if it has not gone stale. */
+export async function openChat(ctx: Ctx, thread: Thread) {
+  const row = await ctx.tx
+    .selectFrom('inbox.chat')
+    .select(['step', 'data', 'expiresAt'])
+    .where('id', '=', thread.id)
+    .forUpdate()
+    .executeTakeFirst()
+  return row && Date.parse(row.expiresAt) > ctx.now.getTime() ? row : null
+}
+
+/** Takes the next step of the exchange for a message that just came in. */
+export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): Promise<void> {
+  const open = await openChat(ctx, thread)
+  if (!open && !asksToBook(input.text)) return
+  if (await staffIsWriting(ctx, thread)) {
     await end(ctx, thread)
     return
   }
+  const remark = mentionsAllergy(input.text) ? input.text.trim().slice(0, 500) : undefined
   if (!open) {
-    await askDay(ctx, thread, { language: languageOf(input.text) })
+    await askDay(ctx, thread, { language: languageOf(input.text), notes: remark })
     return
   }
-  const data = open.data as ChatData
+  const data = { ...(open.data as ChatData), ...(remark ? { notes: remark } : {}) }
   const t = CHAT[data.language]
   if (asksForPerson(input.text)) return handOver(ctx, thread, data.language)
   const step = open.step as ChatStep
@@ -214,6 +231,7 @@ export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): 
     phone: thread.phone,
     language: data.language,
     source: 'whatsapp',
+    notes: data.notes,
   })
   if (!booking.success) return handOver(ctx, thread, data.language)
   try {
@@ -226,4 +244,6 @@ export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): 
   }
   // The confirmation goes out when reservations announces the booking.
   await end(ctx, thread)
+  // The allergy is on the booking; whether the kitchen can serve them safely is for a person to say.
+  if (data.notes) await askForPerson(ctx, thread)
 }

@@ -1,5 +1,12 @@
 import { SYSTEM_NAME } from '@mubinflow/contracts'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  type ExtraLanguage,
+  isExtra,
+  LOCALES,
+  loadStaffTexts,
+  type StaffLanguage,
+} from './staff-languages.ts'
 
 export type Lang = 'en' | 'ar'
 type Messages = Record<string, Record<string, string>>
@@ -12,8 +19,15 @@ const loaders: Record<Lang, () => Promise<{ default: Messages }>> = {
 const STORAGE_KEY = 'mf.lang'
 
 interface I18n {
+  /** The direction and names the screen follows. A staff language reads as Arabic when written right to left. */
   lang: Lang
   setLang: (lang: Lang) => void
+  /** For numbers and dates. */
+  locale: string
+  /** What the person on this screen reads: also one of the languages only staff screens know. */
+  reading: StaffLanguage
+  /** Only for staff screens: see useStaffLanguage. */
+  setExtra: (language: ExtraLanguage | null) => void
   translate: (namespace: string, key: string, params?: Params) => string
   /** Like translate, for texts that may not exist. */
   lookup: (namespace: string, key: string) => string | undefined
@@ -23,7 +37,7 @@ const Context = createContext<I18n | null>(null)
 /** Fills {name} placeholders. With a count, picks key_one, key_few and so on by the language's own plural rules. */
 export function format(
   messages: Messages,
-  lang: Lang,
+  lang: string,
   namespace: string,
   key: string,
   params?: Params,
@@ -50,24 +64,38 @@ function firstLanguage(): Lang {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(firstLanguage)
-  const [loaded, setLoaded] = useState<{ lang: Lang; messages: Messages } | null>(null)
+  const [extra, setExtra] = useState<ExtraLanguage | null>(null)
+  const [loaded, setLoaded] = useState<{ lang: Lang; reading: StaffLanguage; messages: Messages } | null>(
+    null,
+  )
 
   useEffect(() => {
     let current = true
-    loaders[lang]().then((m) => {
+    // A staff language lays its texts over the English ones, so that nothing is ever missing.
+    const wanted = extra
+      ? Promise.all([loaders.en(), loadStaffTexts(extra)]).then(([base, own]) => ({
+          lang: (extra === 'ur' ? 'ar' : 'en') as Lang,
+          reading: extra as StaffLanguage,
+          messages: Object.fromEntries(
+            Object.entries(base.default).map(([ns, texts]) => [ns, { ...texts, ...own[ns] }]),
+          ) as Messages,
+        }))
+      : loaders[lang]().then((m) => ({ lang, reading: lang as StaffLanguage, messages: m.default }))
+    wanted.then((next) => {
       if (!current) return
-      document.documentElement.lang = lang
-      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-      setLoaded({ lang, messages: m.default })
+      document.documentElement.lang = next.reading
+      document.documentElement.dir = next.lang === 'ar' ? 'rtl' : 'ltr'
+      setLoaded(next)
     })
     return () => {
       current = false
     }
-  }, [lang])
+  }, [lang, extra])
 
   const setLang = useCallback((next: Lang) => {
     localStorage.setItem(STORAGE_KEY, next)
     setLangState(next)
+    setExtra(null)
   }, [])
 
   const value = useMemo<I18n | null>(
@@ -75,7 +103,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       loaded && {
         lang: loaded.lang,
         setLang,
-        translate: (ns, key, params) => format(loaded.messages, loaded.lang, ns, key, params),
+        setExtra,
+        reading: loaded.reading,
+        locale: isExtra(loaded.reading)
+          ? LOCALES[loaded.reading]
+          : loaded.lang === 'ar'
+            ? 'ar-AE-u-nu-latn'
+            : 'en-AE',
+        translate: (ns, key, params) => format(loaded.messages, loaded.reading, ns, key, params),
         lookup: (ns, key) => loaded.messages[ns]?.[key],
       },
     [loaded, setLang],
@@ -115,4 +150,42 @@ export function useLocalName() {
       lang === 'ar' && item.nameAr ? item.nameAr : item.name,
     [lang],
   )
+}
+
+/**
+ * The same name in the other language, for paper and kitchen screens that carry both. Null when there is none
+ * or it is the same word.
+ */
+export function useOtherName() {
+  const { lang } = useI18n()
+  return useCallback(
+    (item: { name: string; nameAr?: string | null | undefined }) => {
+      if (!item.nameAr || item.nameAr === item.name) return null
+      return lang === 'ar' ? item.name : item.nameAr
+    },
+    [lang],
+  )
+}
+
+/**
+ * For a staff member's own screens. Their choice among nine languages, remembered on this device for them, holds
+ * while such a screen is open and no longer.
+ */
+export function useStaffLanguage(person: string | null) {
+  const { reading, setLang, setExtra } = useI18n()
+  const key = person && `mf.staffLang.${person}`
+  useEffect(() => {
+    const stored = key ? localStorage.getItem(key) : null
+    setExtra(stored && isExtra(stored) ? stored : null)
+    return () => setExtra(null)
+  }, [key, setExtra])
+  const choose = useCallback(
+    (next: StaffLanguage) => {
+      if (key) localStorage.setItem(key, next)
+      if (isExtra(next)) setExtra(next)
+      else setLang(next)
+    },
+    [key, setExtra, setLang],
+  )
+  return { reading, choose }
 }

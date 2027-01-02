@@ -1,34 +1,60 @@
 import type { GuestItem, GuestMenu, GuestShopInfo, GuestState, GuestVisit } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
+import { AppBar } from './app-bar.tsx'
 import { Bill, Pay } from './bill.tsx'
-import { type Chosen, cartTotal } from './cart.ts'
+import { BillPage } from './bill-page.tsx'
+import { Brand, useBrand } from './brand.tsx'
+import { type Chosen, cartLines } from './cart.ts'
+import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
+import { fixedWords } from './fixed-words.ts'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
-import { Menu } from './menu.tsx'
+import { Menu, picture } from './menu.tsx'
+import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
+import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
+import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
+import { Usual } from './usual.tsx'
+
+/** What each further menu language calls itself. Written out so that the guest's page ships no schema code. */
+const MENU_LANGUAGE_NAMES: Record<string, string> = {
+  ru: 'Русский',
+  hi: 'हिन्दी',
+  ur: 'اردو',
+  tl: 'Tagalog',
+  zh: '中文',
+}
 
 type Route =
   | { place: 'table'; code: string }
   | { place: 'shop'; branch: string }
   | { place: 'kiosk' }
   | { place: 'receipt'; token: string }
+  | { place: 'bill'; token: string }
 
 function routeOf(path: string): Route {
   const [, area = '', rest = ''] = path.split('/')
   if (area === 'order') return { place: 'shop', branch: rest }
   if (area === 'kiosk') return { place: 'kiosk' }
   if (area === 'receipt') return { place: 'receipt', token: rest }
+  if (area === 'bill') return { place: 'bill', token: rest }
   return { place: 'table', code: rest }
 }
 
 export function App() {
-  const [lang, setLang] = useState<Lang>(firstLanguage)
-  const x = useMemo(() => tools(lang), [lang])
+  const [chosen, setLang] = useState<Lang>(firstLanguage)
+  // A further language of the menu: the names change, and the page around them is English.
+  const [menuLang, setMenuLang] = useState(() => localStorage.getItem('mf.menu.lang') ?? '')
+  const [offered, setOffered] = useState<string[]>([])
+  const speaking = offered.includes(menuLang) ? menuLang : ''
+  const lang: Lang = speaking ? 'en' : chosen
+  const x = useMemo(() => tools(lang, fixedWords(speaking)), [lang, speaking])
   const route = useMemo(() => routeOf(location.pathname), [])
   useEffect(() => {
     document.documentElement.lang = lang
@@ -38,32 +64,59 @@ export function App() {
   const other = lang === 'ar' ? 'en' : 'ar'
   const change = () => {
     localStorage.setItem('mf.lang', other)
+    localStorage.removeItem('mf.menu.lang')
+    setMenuLang('')
     setLang(other)
+  }
+  const speak = (next: string) => {
+    localStorage.setItem('mf.menu.lang', next)
+    setMenuLang(next)
   }
   return (
     <TextContext.Provider value={x}>
       <div className={cx('mx-auto w-full px-3 pb-28', route.place === 'kiosk' ? 'max-w-4xl' : 'max-w-2xl')}>
-        <div className="flex justify-end pt-2 print:hidden">
+        <div className="flex items-center justify-end gap-2 pt-2 print:hidden">
+          {offered.length > 0 && (
+            <select
+              aria-label={x.t('menu_language')}
+              value={speaking}
+              onChange={(e) => speak(e.target.value)}
+              className="min-h-11 rounded-control border border-line bg-surface px-2"
+            >
+              <option value="">{x.t('menu_language')}</option>
+              {offered.map((code) => (
+                <option key={code} value={code} lang={code}>
+                  {MENU_LANGUAGE_NAMES[code]}
+                </option>
+              ))}
+            </select>
+          )}
           <Button look="quiet" lang={other} onClick={change}>
             {x.t('language')}
           </Button>
         </div>
         <main>
-          {route.place === 'receipt' ? <Receipt token={route.token} /> : <Ordering route={route} />}
+          {route.place === 'receipt' ? (
+            <Receipt token={route.token} />
+          ) : route.place === 'bill' ? (
+            <BillPage token={route.token} />
+          ) : (
+            <Ordering route={route} menuLang={speaking} onLanguages={setOffered} />
+          )}
         </main>
       </div>
     </TextContext.Provider>
   )
 }
 
-type Place = Exclude<Route, { place: 'receipt' }>
+type Place = Exclude<Route, { place: 'receipt' | 'bill' }>
 const VISIT_KEY = 'mf.guest.visit'
 
 const startVisit = (route: Place) =>
   route.place === 'table'
     ? api.scan(route.code)
     : route.place === 'shop'
-      ? api.shopStart(route.branch)
+      ? api.shopStart(route.branch, new URLSearchParams(location.search).get('k'))
       : api.kioskStart()
 
 interface Loaded {
@@ -88,15 +141,20 @@ function useVisit(route: Place) {
           path: string
           visit: GuestVisit
         } | null
-        let visit = !fresh && saved?.path === path ? saved.visit : null
+        // A link that says who they are starts afresh, whatever was open on this phone before.
+        const key = new URLSearchParams(location.search).has('k')
+        let visit = !fresh && !key && saved?.path === path ? saved.visit : null
         const again = visit !== null
         if (!visit) {
           visit = await startVisit(route)
           localStorage.setItem(VISIT_KEY, JSON.stringify({ path, visit }))
+          // Out of the address, so that it is not passed on with a screenshot or a share.
+          if (key) history.replaceState(null, '', path)
         }
         try {
           const [menu, state] = await Promise.all([api.menu(), api.state()])
           setLoaded({ visit, menu: menu.data, state: state.data, away: menu.copy || state.copy })
+          if (route.place !== 'kiosk') rememberMenu(visit, menu.data)
         } catch (e) {
           // The saved visit ran out: start again, once.
           if (again && e instanceof Refused && e.status === 401) return open(true)
@@ -133,16 +191,30 @@ function useVisit(route: Place) {
   return { loaded, error, refresh, restart: () => open(true) }
 }
 
-function Ordering({ route }: { route: Place }) {
+function Ordering({
+  route,
+  menuLang,
+  onLanguages,
+}: {
+  route: Place
+  menuLang: string
+  onLanguages: (codes: string[]) => void
+}) {
   const x = useText()
+  useGuestApp(route, x.lang)
   const { loaded, error, refresh, restart } = useVisit(route)
   const [shop, setShop] = useState<GuestShopInfo | null>(null)
+  const codes = Object.keys(loaded?.menu.translations ?? {}).join()
+  useEffect(() => onLanguages(codes ? codes.split(',') : []), [codes, onLanguages])
   const [shopError, setShopError] = useState<unknown>(null)
   useEffect(() => {
     if (route.place === 'shop') api.shopInfo(route.branch).then(setShop, setShopError)
   }, [route])
 
   const problem = error ?? shopError
+  const seen = problem && (problem as Refused).status === 0 && route.place !== 'kiosk' ? seenMenu() : null
+  // No connection at all: what was here last, said to be that, and nothing to order with.
+  if (seen) return <OfflineMenu seen={seen} />
   if (problem) {
     const kiosk = route.place === 'kiosk' && (problem as Refused).status === 401
     return (
@@ -166,7 +238,24 @@ function Ordering({ route }: { route: Place }) {
   }
   if (!loaded || (route.place === 'shop' && !shop))
     return <p className="py-8 text-center">{x.t('loading')}</p>
-  return <Visit {...loaded} shop={shop} refresh={refresh} restart={restart} />
+  const menu = menuLang ? translateMenu(loaded.menu, menuLang) : loaded.menu
+  return <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+}
+
+/** The shop is the venue's app: it names itself, and the pages open again without a connection. */
+function useGuestApp(route: Place, lang: Lang) {
+  useEffect(() => {
+    if (route.place === 'shop') nameTheApp(route.branch, lang)
+  }, [route, lang])
+  useEffect(() => {
+    if (route.place === 'kiosk') return
+    // Once the page has loaded what it needs, so that all of it is kept.
+    const timer = setTimeout(
+      () => keepOpenable(route.place === 'shop' ? '/order/' : '/t/', import.meta.env.PROD),
+      1500,
+    )
+    return () => clearTimeout(timer)
+  }, [route])
 }
 
 const CART_KEY = 'mf.guest.cart'
@@ -182,12 +271,19 @@ function Visit({
 }: Loaded & { shop: GuestShopInfo | null; refresh: () => Promise<void>; restart: () => Promise<void> }) {
   const x = useText()
   const kiosk = visit.place === 'kiosk'
+  const online = useOnline()
+  useBrand(shop?.brand ?? visit.brand)
+  // A kiosk can bring everything within reach of somebody seated or short: the top half is left empty.
+  const [low, setLow] = useState(false)
   const saved = `${CART_KEY}:${location.pathname}`
   const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
-  const [tab, setTab] = useState<'menu' | 'order'>('menu')
+  // Where the guest only pays, the bill is what they came for.
+  const [tab, setTab] = useState<'menu' | 'order'>(state.mode === 'pay_only' ? 'order' : 'menu')
   const [picked, setPicked] = useState<GuestItem | null>(null)
   const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
-  const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean } | null>(null)
+  const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean; payBy: string | null } | null>(
+    null,
+  )
   useEffect(() => sessionStorage.setItem(saved, JSON.stringify(cart)), [saved, cart])
 
   const reset = useCallback(() => {
@@ -196,6 +292,7 @@ function Visit({
     setSheet(null)
     setPicked(null)
     setTab('menu')
+    setLow(false)
     restart()
   }, [restart])
   // A kiosk somebody walked away from starts over for the next person.
@@ -206,8 +303,10 @@ function Visit({
   const canOrder =
     state.visit === 'open' &&
     state.mode !== 'look' &&
+    state.mode !== 'pay_only' &&
     !state.blocked &&
     !away &&
+    online &&
     (!closed || closed === 'hours')
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
@@ -218,7 +317,7 @@ function Visit({
       <div className="grid gap-4 py-16 text-center">
         <h1 className="text-2xl font-bold">{x.t('kiosk.thanks')}</h1>
         <p className="text-6xl font-bold num">{sent.orderNumber}</p>
-        <p className="text-xl">{x.t('kiosk.pay_counter')}</p>
+        <p className="text-xl">{x.t(sent.payBy ? 'kiosk.pay_first' : 'kiosk.pay_counter')}</p>
         <Button onClick={reset}>{x.t('kiosk.next')}</Button>
       </div>
     )
@@ -226,13 +325,28 @@ function Visit({
 
   return (
     // One column that may be narrower than what is in it, so that the row of sections scrolls and not the page.
-    <div className="grid grid-cols-1 gap-2">
-      <header>
-        <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
-        <p className="text-ink-soft">
-          {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
-          {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
-        </p>
+    <div className={cx('grid grid-cols-1 gap-2', low && 'pt-[40vh]')}>
+      {kiosk && (
+        <Button look="quiet" aria-pressed={low} onClick={() => setLow(!low)}>
+          {x.t(low ? 'kiosk.raise' : 'kiosk.lower')}
+        </Button>
+      )}
+      {shop?.coverFileId && (
+        <img
+          src={picture(shop.coverFileId, 640)}
+          alt=""
+          className="aspect-[5/2] w-full rounded-card object-cover"
+        />
+      )}
+      <header className="flex items-center gap-3">
+        <Brand brand={shop?.brand ?? visit.brand} />
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
+          <p className="text-ink-soft">
+            {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
+            {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
+          </p>
+        </div>
       </header>
       <PaymentReturn onPaid={refresh} />
       {state.visit === 'over' && (
@@ -243,19 +357,52 @@ function Visit({
           </Button>
         </div>
       )}
-      {away && <Problem>{x.t('away')}</Problem>}
+      {!online ? <Problem>{x.t('offline.now')}</Problem> : away && <Problem>{x.t('away')}</Problem>}
+      {shop && <AppBar shop={shop} known={state.known} />}
       {closed && (
         <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
       )}
+      {kiosk && <Note>{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</Note>}
+      {shop?.busy && !closed && <Note>{x.t('shop.busy', { count: shop.leadMinutes })}</Note>}
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
+      {state.mode === 'pay_only' && state.visit === 'open' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
+      {state.blocked === 'paused' && <Note>{x.t('blocked.paused')}</Note>}
+      {state.blocked === 'branch_paused' && <Note>{x.t('blocked.branch_paused')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
-      {sent && (
+      {state.payBy && state.order && (
+        <div role="status" className="grid gap-2 rounded-control bg-warn-soft p-3">
+          <p className="font-semibold">
+            {x.t('pay_first.banner', { number: state.order.orderNumber, time: x.time(state.payBy) })}
+          </p>
+          {state.canPayOnline && (
+            <Button wide onClick={() => setSheet('pay')}>
+              {x.t('pay.open')}
+            </Button>
+          )}
+        </div>
+      )}
+      {state.notPaid && <Problem>{x.t('pay_first.gone')}</Problem>}
+      {sent && !sent.payBy && (
         <div role="status" className="rounded-control bg-brand-soft p-3 font-semibold">
           {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
         </div>
       )}
+      {!kiosk && <Rate ask={state.canRate} onSend={(answer) => api.rate(answer).then(refresh)} />}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
+
+      {canOrder && tab === 'menu' && state.known && (
+        <Usual
+          menu={menu}
+          known={state.known}
+          onPick={setPicked}
+          onRepeat={(lines) => {
+            setCart([...here, ...lines.map((input) => ({ key: newId(), input }))])
+            setSent(null)
+            setSheet('cart')
+          }}
+        />
+      )}
 
       {!kiosk && (
         <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">
@@ -282,7 +429,7 @@ function Visit({
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
           <div className="mx-auto max-w-2xl">
             <Button wide onClick={() => setSheet('cart')}>
-              {x.t('cart.open', { count, amount: x.money(cartTotal(menu, here)) })}
+              {x.t('cart.open', { count, amount: x.money(payable(cartLines(menu, here), state.charges, 0)) })}
             </Button>
           </div>
         </div>
@@ -313,13 +460,15 @@ function Visit({
             if (next.length === 0) setSheet(null)
           }}
           onClose={() => setSheet(null)}
-          onSent={(result) => {
+          onSent={async (result) => {
             setCart([])
             setSheet(null)
             setSent(result)
             setTab('order')
-            refresh()
             scrollTo(0, 0)
+            await refresh()
+            // Nothing is made before the money, so the next step is shown without being asked for.
+            if (result.payBy && !kiosk) setSheet('pay')
           }}
         />
       )}

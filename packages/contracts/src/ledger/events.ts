@@ -24,5 +24,17 @@ export const ledgerEvents = {
     vatFils: z.int(),
     paidInCashFils: z.int(),
   }),
+  /** Equipment was sold. The VAT return declares the sale. */
+  'ledger.asset_sold': z.object({
+    assetId: Id,
+    number: z.string(),
+    date: IsoDate,
+    buyerName: z.string(),
+    buyerTrn: z.string().nullable(),
+    netFils: z.int(),
+    vatFils: z.int(),
+    emirate: z.string(),
+    branchId: Id.optional(),
+  }),
   'ledger.period_locked': z.object({ through: IsoDate }),
 } satisfies EventDefs

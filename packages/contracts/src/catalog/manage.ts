@@ -31,6 +31,15 @@ export const Picture = z
   })
 export type Picture = z.infer<typeof Picture>
 
+/**
+ * The credit to show with a picture wherever guests see it. Public-domain and CC0 photos ask for nothing; the venue's
+ * own and AI pictures have none.
+ */
+export function creditToShow(origin: string | null, credit: string | null): string | null {
+  if (origin !== 'licensed' || !credit || /\b(CC0|Public domain)\b/i.test(credit)) return null
+  return credit
+}
+
 export const ComboStepInput = z
   .object({
     id: Id,
@@ -208,6 +217,8 @@ export const GroupOption = z.object({
   removesAllergens: z.array(Allergen),
   removesTag: FoodTag.nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
+  /** One more question asked of whoever takes this option, such as the dressing of a salad. */
+  followGroupId: Id.nullable().optional(),
 })
 export type GroupOption = z.infer<typeof GroupOption>
 
@@ -246,6 +257,10 @@ const ruleShape = {
   itemTypes: z.array(ItemType),
   branchIds: z.array(Id).min(1).nullable(),
   channels: z.array(Channel),
+  /** Floor areas, such as the terrace. Null means everywhere, takeaway included. */
+  areaIds: z.array(Id).min(1).nullable().default(null),
+  /** Guest groups: only guests whose profile carries one of these. Empty means every guest. */
+  guestTags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   schedule: WeeklySchedule.nullable(),
   kind: PriceRuleKind,
   /** fils for fixed and amount_off, basis points for the percentages */
@@ -309,6 +324,53 @@ export const PriceChangeRow = z.object({
   source: z.enum(['edit', 'bulk', 'import']),
 })
 export type PriceChangeRow = z.infer<typeof PriceChangeRow>
+
+/** What differs between a menu now and as it was when last published. */
+export const MenuChange = z.object({
+  kind: z.enum(['added', 'removed', 'price', 'renamed', 'section_added', 'section_removed', 'settings']),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** For "renamed": what it was called. */
+  was: z.string().nullable().optional(),
+  oldFils: z.int().nullable().optional(),
+  newFils: z.int().nullable().optional(),
+})
+export type MenuChange = z.infer<typeof MenuChange>
+
+export const MenuVersionRow = z.object({ id: Id, at: IsoDateTime, byName: z.string(), itemCount: z.int() })
+export type MenuVersionRow = z.infer<typeof MenuVersionRow>
+
+/** One change made to several items. What is left out stays as it is. */
+export const ItemChanges = z
+  .object({
+    priceFils: Price.optional(),
+    prepArea: PrepArea.optional(),
+    vatCategory: VatCategory.optional(),
+    status: z.enum(['active', 'archived']).optional(),
+    addDiets: z.array(Diet).optional(),
+    removeDiets: z.array(Diet).optional(),
+  })
+  .refine((c) => Object.values(c).some((v) => v !== undefined), { message: 'nothing_to_change' })
+export type ItemChanges = z.infer<typeof ItemChanges>
+
+export const ItemsEdit = z.object({
+  itemIds: z.array(Id).min(1).max(500),
+  changes: ItemChanges,
+  /** Wait for this day. Without it the change is made now. */
+  onDate: z.iso.date().nullable().default(null),
+})
+export type ItemsEdit = z.infer<typeof ItemsEdit>
+
+export const PlannedChangeRow = z.object({
+  id: Id,
+  onDate: z.string(),
+  changes: ItemChanges,
+  items: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  byName: z.string(),
+  status: z.enum(['waiting', 'done', 'cancelled', 'failed']),
+  problem: z.string().nullable(),
+})
+export type PlannedChangeRow = z.infer<typeof PlannedChangeRow>
 
 export const AvailabilityState = z.object({
   status: z.enum(['available', 'counting', 'sold_out']),
@@ -414,6 +476,8 @@ export const ImportResult = z.object({
       row: z.int(),
       action: z.enum(['create', 'update', 'skip']),
       name: z.string(),
+      /** What the row says the dish costs, as it was read. */
+      priceFils: z.int().optional(),
       problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
     }),
   ),

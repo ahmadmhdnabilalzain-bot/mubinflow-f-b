@@ -1,10 +1,12 @@
 import type { GuestState } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { api } from './api.ts'
+import { ChargeRows } from './charge-rows.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem, Sheet } from './ui.tsx'
 
 const STATUS = {
+  unpaid: 'bg-warn-soft',
   waiting: 'bg-warn-soft',
   received: 'bg-info-soft',
   making: 'bg-info-soft',
@@ -29,14 +31,8 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
     }
   }
   const order = state.order
-  const totals = order?.totals
-  const rows: [string, number][] = totals
-    ? ([
-        [x.t('bill.discount'), -totals.discountFils],
-        [x.t('bill.service'), totals.serviceChargeFils],
-        [x.t('bill.municipality'), totals.municipalityFeeFils],
-      ].filter(([, v]) => v !== 0) as [string, number][])
-    : []
+  // A dish still waiting for staff is listed, and is not yet part of the total.
+  const linesFils = order?.lines.reduce((sum, l) => sum + (l.status === 'waiting' ? 0 : l.amountFils), 0) ?? 0
   return (
     <div className="grid gap-3 py-3">
       {order ? (
@@ -67,12 +63,7 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
             ))}
           </ul>
           <dl className="grid gap-1 rounded-card border border-line bg-surface p-3">
-            {rows.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-3">
-                <dt>{label}</dt>
-                <dd className="num">{x.money(value)}</dd>
-              </div>
-            ))}
+            <ChargeRows linesFils={linesFils} totals={order.totals} />
             <div className="flex justify-between gap-3 text-lg font-bold">
               <dt>{x.t('bill.total')}</dt>
               <dd className="num">{x.money(order.totals.totalFils)}</dd>
@@ -114,7 +105,8 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
       <Problem>{error ? problemText(x, error) : null}</Problem>
       {state.visit === 'open' && (
         <div className="grid gap-2">
-          {state.canPayOnline && order && order.openFils > 0 && (
+          {/* Where the order waits for its money, the button above says so already. */}
+          {state.canPayOnline && !state.payBy && order && order.openFils > 0 && (
             <Button wide onClick={onPay}>
               {x.t('pay.open')}
             </Button>
@@ -124,7 +116,7 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
               {x.t('call.waiter')}
             </Button>
           )}
-          {canCall && order && order.openFils > 0 && !state.blocked && (
+          {canCall && order && order.openFils > 0 && (!state.blocked || state.blocked === 'paused') && (
             <div className="grid grid-cols-2 gap-2">
               <Button look="secondary" onClick={() => call('bill_cash')}>
                 {x.t('call.bill_cash')}
@@ -154,7 +146,7 @@ export function Pay({ state, onClose }: { state: GuestState; onClose: () => void
   const [error, setError] = useState<unknown>(null)
   if (!order) return null
   const mine = order.lines.filter((l) => l.mine && l.amountFils > 0)
-  const all = order.lines.reduce((s, l) => s + l.amountFils, 0)
+  const all = order.lines.reduce((s, l) => s + (l.status === 'waiting' ? 0 : l.amountFils), 0)
   const amountFils = Math.round(Number(typed.replace(',', '.')) * 100) || 0
   // The same arithmetic as the server's, to name the sum on the button.
   const due = Math.min(
@@ -207,10 +199,12 @@ export function Pay({ state, onClose }: { state: GuestState; onClose: () => void
       }
     >
       <div className="grid gap-4">
-        <fieldset className="grid grid-cols-2 gap-2">
+        {/* An order that waits for its money is paid whole: there is nothing to choose. */}
+        <fieldset className="grid grid-cols-2 gap-2" hidden={Boolean(state.payBy)}>
           <legend className="mb-1 font-semibold">{x.t('pay.what')}</legend>
           {(['all', 'items', 'share', 'amount'] as const)
-            .filter((w) => w !== 'items' || mine.length > 0)
+            // Part of the money does not start an order that waits for it.
+            .filter((w) => (w === 'all' || !state.payBy) && (w !== 'items' || mine.length > 0))
             .map((w) => (
               <button
                 key={w}

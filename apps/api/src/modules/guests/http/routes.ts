@@ -1,5 +1,7 @@
 import { guestsApi } from '@mubinflow/contracts'
+import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
+import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import {
   campaignAudience,
   cancelCampaign,
@@ -34,7 +36,7 @@ import {
   setStatus,
   updateGuest,
 } from '../application/profiles.ts'
-import { guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
+import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
 import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
 import { countAudience, listSegments, narrowTo, saveSegment } from '../application/segments.ts'
@@ -87,7 +89,14 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement(guestsApi.listValue, (ctx, { query }) => listValue(ctx, query.guestId))
-  implement(guestsApi.issueValue, (ctx, { body }) => issue(ctx, body))
+  // From the back office a card is only ever given away. One that is paid for is sold at the till.
+  lookOnlyWhilePractising(implement)(guestsApi.issueValue, (ctx, { body }) => {
+    // A pass is always sold: one given for nothing could leave a bill that nobody can close.
+    if (body.paidFils || body.kind === 'pass') {
+      throw invalid('sell_at_till', 'Sell it at the till, where the money is taken')
+    }
+    return issue(ctx, { ...body, paidFils: 0 })
+  })
   implement(guestsApi.checkValue, async (ctx, { body }) => {
     const found = await balance(ctx, body)
     return {
@@ -122,8 +131,9 @@ export function guestsRoutes(implement: Implement): void {
     await addFeedback(ctx, { ...body, source: 'staff' })
     return ok
   })
-  implement(guestsApi.handleFeedback, async (ctx, { params, body }) => {
-    await handleFeedback(ctx, params.id, body.note)
+  // Credit is money: not while somebody practises.
+  lookOnlyWhilePractising(implement)(guestsApi.handleFeedback, async (ctx, { params, body }) => {
+    await handleFeedback(ctx, params.id, body.note, body.offerFils)
     return ok
   })
 
@@ -161,6 +171,7 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement.public(guestsApi.joinInfo, (ctx, { params }) => joinInfo(ctx, params.code))
+  implement.public(guestsApi.confirmJoin, (ctx, { params, body }) => confirmJoin(ctx, params.code, body))
   implement.public(guestsApi.join, (ctx, { params, body }) => join(ctx, params.code, body))
   implement.public(guestsApi.guestFeedback, (ctx, { params, body }) => guestFeedback(ctx, params.code, body))
   implement.public(guestsApi.unsubscribe, (ctx, { params }) => unsubscribe(ctx, params.token))

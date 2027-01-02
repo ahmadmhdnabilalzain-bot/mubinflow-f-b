@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { BodyOf, BookingVenue, GuestBooking, QueryOf, reservationsApi } from '@mubinflow/contracts'
-import { addDays } from '@mubinflow/core'
+import { addDays, normalisePhone } from '@mubinflow/core'
+import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
@@ -8,8 +9,9 @@ import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
-import type { Row } from '../infrastructure/mapping.ts'
+import { type Row, termsOf } from '../infrastructure/mapping.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import { loadRules } from './rules.ts'
@@ -17,6 +19,8 @@ import { loadRules } from './rules.ts'
 const MINUTE = 60_000
 /** Upcoming bookings one phone number can hold in a branch through the page. */
 const MAX_PER_PHONE = 3
+/** Bookings one number can make in a day through the page, cancelled ones too: each one sends it messages. */
+const MAX_MADE_PER_DAY = 6
 
 const token = (row: { id: string; linkKey: string }) => `${row.id}.${row.linkKey}`
 
@@ -63,6 +67,11 @@ async function companyOf(ctx: PublicCtx, branchId: string): Promise<string> {
   return row.companyId
 }
 
+/** The address of this branch's booking page, or null when guests cannot book online. */
+export async function bookingPagePath(ctx: Ctx): Promise<string | null> {
+  return (await loadRules(ctx)).online ? `/book/${ctx.branch}` : null
+}
+
 export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVenue> {
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
@@ -83,6 +92,8 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       maxParty: rules.onlineMaxParty,
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
+      deposits: rules.deposits,
+      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
     }
   })
 }
@@ -103,7 +114,7 @@ async function onlineRules(ctx: Ctx, date: string, party: number) {
   return rules
 }
 
-async function freeTimes(ctx: Ctx, date: string, party: number, ignore?: string) {
+export async function freeTimes(ctx: Ctx, date: string, party: number, ignore?: string) {
   const rules = await onlineRules(ctx, date, party)
   const earliest = ctx.now.getTime() + rules.noticeMinutes * MINUTE
   const slots = await availability(ctx, { date, partySize: party, ignore })
@@ -120,8 +131,19 @@ export async function onlineTimes(
   return inBranch(ctx, companyId, branchId, (c) => freeTimes(c, query.date, query.partySize, ignore))
 }
 
+/** Cancelling now would cost the fee, so the booking may no longer be moved or shrunk away from it. */
+function feeIsDue(row: Row, now: Date): boolean {
+  const hours = termsOf(row)?.lateCancelHours
+  return (
+    row.noShowFeeFils > 0 &&
+    hours !== undefined &&
+    now.getTime() > Date.parse(row.startsAt) - hours * 3_600_000
+  )
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
+  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
   return {
     branchId: row.branchId,
     at: row.startsAt,
@@ -131,15 +153,38 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     canChange:
       row.status === 'booked' && Date.parse(row.startsAt) - rules.noticeMinutes * MINUTE > ctx.now.getTime(),
     depositFils: row.depositFils,
+    depositPaidFils: paid,
+    canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    canMove: !feeIsDue(row, ctx.now),
+    lateCancelHours: row.noShowFeeFils > 0 ? (termsOf(row)?.lateCancelHours ?? null) : null,
   }
 }
 
 /** Refuses a time the page did not offer, whatever the request says. */
-async function mustBeOffered(ctx: Ctx, date: string, time: string, party: number, ignore?: string) {
+export async function mustBeOffered(ctx: Ctx, date: string, time: string, party: number, ignore?: string) {
   const offered = await freeTimes(ctx, date, party, ignore)
   if (!offered.some((s) => s.time === time)) {
     throw conflict('no_table_free', 'No table is free for this party at this time')
+  }
+}
+
+/** A few upcoming bookings for one number, and a few made in a day: each one sends it messages. */
+export async function limitPerPhone(ctx: Ctx, phone: string, source: 'web' | 'partner'): Promise<void> {
+  const dayAgo = new Date(ctx.now.getTime() - 86_400_000).toISOString()
+  const { upcoming, today } = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select([
+      sql<number>`count(*) filter (where status = 'booked' and starts_at > ${ctx.now.toISOString()})`.as(
+        'upcoming',
+      ),
+      sql<number>`count(*) filter (where source = ${source} and created_at > ${dayAgo})`.as('today'),
+    ])
+    .where('branchId', '=', ctx.branch)
+    .where('phone', '=', phone)
+    .executeTakeFirstOrThrow()
+  if (Number(upcoming) >= MAX_PER_PHONE || Number(today) >= MAX_MADE_PER_DAY) {
+    throw invalid('online_closed', 'We cannot take this booking online. Please call us')
   }
 }
 
@@ -161,20 +206,12 @@ export async function onlineBook(
     if (before) return { token: token(before), booking: await guestView(c, before) }
 
     await mustBeOffered(c, input.date, input.time, input.partySize)
-    const { count } = await c.tx
-      .selectFrom('reservations.reservation')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
-      .where('branchId', '=', branchId)
-      .where('phone', '=', input.phone)
-      .where('status', '=', 'booked')
-      .where('startsAt', '>', c.now.toISOString())
-      .executeTakeFirstOrThrow()
-    if (count >= MAX_PER_PHONE) {
-      throw invalid('online_closed', 'We cannot take this booking online. Please call us')
-    }
+    // One number however it is written, or "+971 50..." and "050..." would each have a limit of their own.
+    const phone = normalisePhone(input.phone) ?? input.phone
+    await limitPerPhone(c, phone, 'web')
     const made = await book(
       c,
-      { ...details, source: 'web', highChairs: 0, seating: 'any', smoking: false },
+      { ...details, phone, source: 'web', highChairs: 0, seating: 'any', smoking: false },
       { requestKey },
     )
     const row = await getRow(c, made.id)
@@ -192,13 +229,49 @@ async function onMine<T>(ctx: PublicCtx, link: string, work: (c: Ctx, row: Row) 
 }
 
 export async function myBooking(ctx: PublicCtx, token: string) {
-  return onMine(ctx, token, guestView)
+  return onMine(ctx, token, async (c, row) => {
+    // A guest coming back from the payment page: hear about it before answering.
+    await checkBookingPayments(c, row.id)
+    return guestView(c, row)
+  })
 }
 
-async function mustBeChangeable(ctx: Ctx, row: Row) {
+export async function myDeposit(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, async (c, row) => {
+    if (row.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
+    return payBookingDeposit(c, {
+      reservationId: row.id,
+      amountFils: row.depositFils,
+      returnPath: `/book/manage/${link}`,
+      language: row.language as 'en' | 'ar',
+    })
+  })
+}
+
+export async function mustBeChangeable(ctx: Ctx, row: Row) {
   if (!(await guestView(ctx, row)).canChange) {
     throw conflict('too_late_online', 'This booking can no longer be changed here. Please call us')
   }
+}
+
+/** A guest's own move of their booking: only to a time that is offered, and not once a fee would be due. */
+export async function moveByGuest(
+  ctx: Ctx,
+  row: Row,
+  input: { date: string; time: string; partySize: number },
+): Promise<void> {
+  await mustBeChangeable(ctx, row)
+  const rules = await loadRules(ctx)
+  const sameTime =
+    row.businessDay === input.date &&
+    Date.parse(row.startsAt) === instant(input.date, minutesOnDay(rules, input.date, input.time)) &&
+    slotsOn(rules, input.date).some((s) => s.time === input.time)
+  if (sameTime && row.partySize === input.partySize) return
+  if (feeIsDue(row, ctx.now)) {
+    throw conflict('too_late_online', 'This booking can no longer be changed here. Please call us')
+  }
+  await mustBeOffered(ctx, input.date, input.time, input.partySize, row.id)
+  await change(ctx, row.id, input)
 }
 
 export async function myChange(
@@ -207,16 +280,7 @@ export async function myChange(
   input: BodyOf<typeof reservationsApi.myChange>,
 ) {
   return onMine(ctx, token, async (c, row) => {
-    await mustBeChangeable(c, row)
-    const rules = await loadRules(c)
-    const sameTime =
-      row.businessDay === input.date &&
-      Date.parse(row.startsAt) === instant(input.date, minutesOnDay(rules, input.date, input.time)) &&
-      slotsOn(rules, input.date).some((s) => s.time === input.time)
-    if (!sameTime || row.partySize !== input.partySize) {
-      await mustBeOffered(c, input.date, input.time, input.partySize, row.id)
-      await change(c, row.id, input)
-    }
+    await moveByGuest(c, row, input)
     return guestView(c, await getRow(c, row.id))
   })
 }

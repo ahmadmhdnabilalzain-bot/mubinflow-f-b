@@ -1,4 +1,5 @@
 import type { GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
+import { allGroups } from '@mubinflow/core'
 
 /** What the guest has chosen and not sent yet. Kept over a reload, gone when the tab closes. */
 export interface Chosen {
@@ -11,7 +12,9 @@ export function unitPrice(menu: GuestMenu, input: GuestLineInput): number {
   const items = new Map(menu.items.map((i) => [i.id, i]))
   const optionsOf = (item: GuestItem | undefined, picked: GuestLineInput['options']) =>
     (picked ?? []).reduce((sum, p) => {
-      const option = item?.groups.flatMap((g) => g.options).find((o) => o.id === p.optionId)
+      const option = allGroups(item?.groups ?? [])
+        .flatMap((g) => g.options)
+        .find((o) => o.id === p.optionId)
       return sum + (option?.priceFils ?? 0) * (p.qty ?? 1)
     }, 0)
   const item = items.get(input.menuItemId)
@@ -28,3 +31,10 @@ export const lineTotal = (menu: GuestMenu, line: Chosen) =>
 
 export const cartTotal = (menu: GuestMenu, cart: readonly Chosen[]) =>
   cart.reduce((sum, line) => sum + lineTotal(menu, line), 0)
+
+/** The basket as the tax on it is worked out: one amount per dish, with how that dish is taxed. */
+export const cartLines = (menu: GuestMenu, cart: readonly Chosen[]) =>
+  cart.map((line) => ({
+    amountFils: lineTotal(menu, line),
+    noVat: menu.items.find((i) => i.id === line.input.menuItemId)?.noVat ?? false,
+  }))

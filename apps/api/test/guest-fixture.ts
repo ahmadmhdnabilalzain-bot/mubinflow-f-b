@@ -1,4 +1,4 @@
-import { floorApi } from '@mubinflow/contracts'
+import { floorApi, identityApi } from '@mubinflow/contracts'
 import { Client, type TestApp, type TestCompany } from './harness.ts'
 
 /** Helpers for tests in which guests order from their own phones. */
@@ -9,8 +9,13 @@ const guestCookie = (response: { cookies: { name: string; value: string }[] }) =
   return token
 }
 
-async function start(t: TestApp, url: string, payload?: object) {
-  const response = await t.app.http.inject({ method: 'POST', url, ...(payload ? { payload } : {}) })
+async function start(t: TestApp, url: string, payload?: object, headers?: Record<string, string>) {
+  const response = await t.app.http.inject({
+    method: 'POST',
+    url,
+    ...(payload ? { payload } : {}),
+    ...(headers ? { headers } : {}),
+  })
   if (response.statusCode >= 400) {
     const { error } = response.json()
     throw Object.assign(new Error(error.code), { code: error.code, status: response.statusCode })
@@ -32,3 +37,15 @@ export const phoneAt = async (t: TestApp, company: TestCompany, tableId: string)
 export const scanCode = (t: TestApp, code: string) => start(t, '/api/guest/scan', { code })
 
 export const shopVisitor = (t: TestApp, branchId: string) => start(t, `/api/guest/shop/${branchId}/start`)
+
+/** A guest at a kiosk tablet that is paired with the branch. */
+export async function kioskVisitor(t: TestApp, company: TestCompany) {
+  const { pairingCode } = await company.owner.call(identityApi.createDevice, {
+    body: { name: 'Counter tablet', kind: 'waiter' },
+  })
+  const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
+  return start(t, '/api/guest/kiosk', undefined, { 'x-device-token': deviceToken })
+}
+
+/** A caller who opened the link to their bill. */
+export const openBill = (t: TestApp, token: string) => start(t, `/api/guest/bill/${token}/open`)

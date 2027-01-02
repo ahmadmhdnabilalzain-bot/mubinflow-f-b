@@ -44,7 +44,10 @@ export async function createDatabaseIfMissing(adminUrl: string): Promise<void> {
   await client.connect()
   try {
     const { rowCount } = await client.query('select 1 from pg_database where datname = $1', [name])
-    if (!rowCount) await client.query(`create database ${client.escapeIdentifier(name)}`)
+    if (rowCount) return
+    // Lists sort the way people read, in Arabic too, whatever language the computer itself is set to.
+    const sorting = `template template0 locale_provider icu icu_locale 'en-US'`
+    await client.query(`create database ${client.escapeIdentifier(name)} ${sorting}`)
   } finally {
     await client.end()
   }

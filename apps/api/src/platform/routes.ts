@@ -2,11 +2,11 @@ import type { Permission } from '@mubinflow/contracts'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
-import { can } from './actor.ts'
+import { can, isSupport } from './actor.ts'
 import type { LiveMessage } from './context.ts'
 import { withSystem } from './db.ts'
-import { invalid, notFound, unauthenticated } from './errors.ts'
-import { MAX_UPLOAD_BYTES, saveFile } from './files.ts'
+import { forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { DOCUMENT_TYPES, MAX_UPLOAD_BYTES, saveFile } from './files.ts'
 import { identify, runAs } from './http.ts'
 import type { Services } from './services.ts'
 
@@ -15,6 +15,9 @@ const UploadQuery = z.object({
   public: z.enum(['true', 'false']).default('false'),
   attribution: z.string().max(500).optional(),
 })
+/** Who puts up pictures that guests see: dishes, and the logo. */
+const PUBLISHERS: [Permission, ...Permission[]] = ['catalog.manage_menu', 'identity.manage_company']
+
 const FileParams = z.object({ id: z.uuid() })
 
 /** Health, files and live updates: the parts that are not JSON requests and answers. */
@@ -26,12 +29,22 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
     return { ok: true, node: node.kind, time: services.clock.now().toISOString() }
   })
 
-  api.post('/files', { bodyLimit: MAX_UPLOAD_BYTES + 100_000 }, async (request) => {
+  const uploads = { rateLimit: { max: 300, timeWindow: 10 * 60_000 } }
+  api.post('/files', { bodyLimit: MAX_UPLOAD_BYTES + 100_000, config: uploads }, async (request) => {
     const who = await identify(services, request)
     if (!who) throw unauthenticated()
     const query = UploadQuery.parse(request.query)
     const part = await request.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } })
     if (!part) throw invalid('file_missing', 'No file was sent')
+    const publish = query.public === 'true'
+    if (publish) {
+      // Anybody on the internet can open a published file, so it is a picture that guests see, put there by somebody who
+      // looks after those.
+      if (!PUBLISHERS.some((p) => can(who.actor, p))) throw forbidden(PUBLISHERS[0])
+      if (!part.mimetype.startsWith('image/')) {
+        throw invalid('file_type', 'Only pictures can be published')
+      }
+    }
     const data = await part.toBuffer()
     return runAs(services, who, (ctx) =>
       saveFile(ctx, {
@@ -40,7 +53,7 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
         name: part.filename,
         origin: query.origin,
         attribution: query.attribution ?? null,
-        isPublic: query.public === 'true',
+        isPublic: publish,
       }),
     )
   })
@@ -60,11 +73,16 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
       const who = await identify(services, request, ['user', 'device'])
       if (who?.companyId !== file.companyId) throw notFound('File')
       if (file.permission && !can(who.actor, file.permission as Permission)) throw notFound('File')
+      // A protected file is somebody's papers: never support's to open.
+      if (file.permission && isSupport(who.actor)) throw notFound('File')
     }
-    const image = file.mime.startsWith('image/')
+    // Only pictures that cannot carry a script are shown by the browser. A file's type can come from a venue server, so
+    // anything else is something to save, and what is not a document has no type at all.
+    const image = /^image\/(jpeg|png|webp|avif|gif)$/.test(file.mime)
     const data = image && w ? await services.files.resized(id, w) : await services.files.read(id)
     reply
-      .type(file.mime)
+      .type(image || DOCUMENT_TYPES.test(file.mime) ? file.mime : 'application/octet-stream')
+      .header('content-security-policy', "default-src 'none'; sandbox")
       .header(
         'cache-control',
         file.isPublic

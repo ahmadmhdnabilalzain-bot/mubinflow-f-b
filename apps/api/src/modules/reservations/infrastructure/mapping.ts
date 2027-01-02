@@ -1,10 +1,16 @@
-import type { Reservation } from '@mubinflow/contracts'
+import { DepositRule, type Reservation } from '@mubinflow/contracts'
 import type { Selectable } from 'kysely'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 
 export type Row = Selectable<ReservationsReservation>
 
-export const toReservation = (r: Row): Reservation => ({
+export const termsOf = (r: Pick<Row, 'depositTerms'>): DepositRule | null =>
+  r.depositTerms ? DepositRule.parse(r.depositTerms) : null
+
+export const toReservation = (
+  r: Row,
+  about: { depositPaidFils?: number | undefined; blocked?: boolean } = {},
+): Reservation => ({
   id: r.id,
   businessDay: r.businessDay,
   at: r.startsAt,
@@ -13,17 +19,21 @@ export const toReservation = (r: Row): Reservation => ({
   tableIds: r.tableIds,
   status: r.status as Reservation['status'],
   source: r.source as Reservation['source'],
+  channelName: r.channelName,
   name: r.name,
   phone: r.phone,
   language: r.language as Reservation['language'],
   guestId: r.guestId,
   notes: r.notes,
+  allergies: r.allergies as Reservation['allergies'],
   occasion: r.occasion as Reservation['occasion'],
   highChairs: r.highChairs,
   seating: r.seating as Reservation['seating'],
   smoking: r.smoking,
   marketingConsent: r.marketingConsent,
   depositFils: r.depositFils,
+  depositPaidFils: about.depositPaidFils ?? 0,
+  blocked: about.blocked ?? false,
   noShowFeeFils: r.noShowFeeFils,
   overbooked: r.overbooked,
   lateMinutes: r.lateMinutes,
@@ -46,4 +56,7 @@ export const toEvent = (r: Row) => ({
   partySize: r.partySize,
   tableIds: r.tableIds,
   source: r.source as Reservation['source'],
+  allergies: r.allergies as Reservation['allergies'],
+  notes: r.notes,
+  occasion: r.occasion as Reservation['occasion'],
 })

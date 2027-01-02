@@ -17,10 +17,21 @@ export async function guestForOrder(ctx: Ctx, guestId: string): Promise<OrderGue
     name: guest.name,
     regularNumber: String(guest.regularNumber),
     vip: guest.vip,
+    tags: guest.tags,
     visits: habit?.visits ?? 0,
     allergies: (await readAllergies(ctx, [guest.id])).get(guest.id) ?? [],
     avoids: guest.avoids,
     note: guest.note,
     blocked: guest.blockedReason !== null,
   }
+}
+
+/** Which of these guests are on the do-not-serve list. The reason stays with the profile. */
+export async function blockedGuests(ctx: Ctx, guestIds: readonly string[]): Promise<Set<string>> {
+  const blocked = new Set<string>()
+  for (const id of new Set(guestIds)) {
+    const guest = await resolveGuest(ctx, id)
+    if (guest && guest.blockedReason !== null) blocked.add(id)
+  }
+  return blocked
 }

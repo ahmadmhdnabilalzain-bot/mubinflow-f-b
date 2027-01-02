@@ -2,11 +2,11 @@ import { EVENTS, type EventName, type EventPayload, type Permission } from '@mub
 import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
-import { type Actor, can } from './actor.ts'
+import { type Actor, can, heldEverywhere } from './actor.ts'
 import { companyKey, keyedHash } from './company-key.ts'
 import { seal, unseal } from './crypto.ts'
 import { json, type Tx } from './db.ts'
-import { forbidden, invalid } from './errors.ts'
+import { allBranchesNeeded, forbidden, invalid } from './errors.ts'
 import type { Services } from './services.ts'
 
 export interface LiveMessage {
@@ -31,6 +31,13 @@ export interface NotificationInput {
   branchId?: string | null
   /** The same key is only ever sent once. */
   dedupeKey?: string
+  /**
+   * More to say in an email, beyond the few words that may show on a locked screen. Never a guest's name, an allergy or
+   * anything else private.
+   */
+  away?: { en: string; ar: string }
+  /** A stored file that an email about this carries with it. */
+  fileId?: string
 }
 
 /**
@@ -105,6 +112,12 @@ export class Ctx {
 
   require(permission: Permission): void {
     if (!this.can(permission)) throw forbidden(permission)
+  }
+
+  /** For work on what all branches share, when only some of what an endpoint does is that. */
+  async requireEverywhere(permission: Permission): Promise<void> {
+    this.require(permission)
+    if (!(await heldEverywhere(this.tx, this.actor, permission))) throw allBranchesNeeded(permission)
   }
 
   /** Encrypts what nobody should read in the database, such as allergies or bank details. */
@@ -207,14 +220,22 @@ export class Ctx {
         permission: input.permission ?? null,
         kind: input.kind,
         severity: input.severity ?? 'info',
-        params: json(input.params ?? {}),
+        params: json({
+          ...input.params,
+          ...(input.away ? { awayEn: input.away.en, awayAr: input.away.ar } : {}),
+          ...(input.fileId ? { fileId: input.fileId } : {}),
+        }),
         link: input.link ?? null,
         dedupeKey: input.dedupeKey ?? null,
       })
       .onConflict((c) => c.columns(['companyId', 'dedupeKey']).doNothing())
       .returning('id')
       .executeTakeFirst()
-    if (inserted) await this.live('notifications', { id: inserted.id })
+    if (inserted) {
+      await this.live('notifications', { id: inserted.id })
+      // Who hears of it on their phone or by mail is worked out afterwards, so that nobody at a till waits for it.
+      await this.emit('identity.notification_raised', { notificationId: inserted.id })
+    }
   }
 
   /** Makes other transactions with the same key wait until this one ends. For rules that span several rows. */

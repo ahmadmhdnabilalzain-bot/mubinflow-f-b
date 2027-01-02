@@ -7,9 +7,11 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_EXTRA_CA_CERTS=/run/secrets/ca NODE_N
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+COPY apps/bridge/package.json apps/bridge/
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
+COPY packages/dish-library/package.json packages/dish-library/
 COPY packages/uae-rules/package.json packages/uae-rules/
 
 FROM base AS screens
@@ -27,8 +29,14 @@ COPY --from=server /app ./
 COPY scripts ./scripts
 COPY packages ./packages
 COPY apps/api ./apps/api
+# The words on receipts and tickets: printed paper says what the screens say.
+COPY apps/web/src/shared/i18n/locales ./apps/web/src/shared/i18n/locales
+# The front door for https in a venue (compose service "https-venue").
+COPY deploy/box ./deploy/box
+# The bridge to the venue's network printers (compose service "bridge").
+COPY apps/bridge ./apps/bridge
 COPY --from=screens /app/apps/web/dist ./apps/web/dist
-RUN install -d -o node -g node /data
+RUN install -d -o node -g node /data /certificates /bridge
 USER node
 VOLUME /data
 EXPOSE 4000

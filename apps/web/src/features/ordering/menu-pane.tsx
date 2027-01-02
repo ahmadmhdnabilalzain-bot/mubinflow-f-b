@@ -32,11 +32,14 @@ export function MenuPane({
   const localName = useLocalName()
   const format = useFormat()
   const popular = useApi(orderingApi.popularItems)
+  const settings = useApi(orderingApi.settings)
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
 
   const sections = menu.menus.flatMap((m) => m.sections).filter((s) => s.itemIds.length > 0)
-  const favourites = (popular.data ?? []).filter((id) => items.has(id))
+  // What the venue chose comes first, then what sells most.
+  const picked = settings.data?.favouriteItemIds ?? []
+  const favourites = [...new Set([...picked, ...(popular.data ?? [])])].filter((id) => items.has(id))
   const current = chosen ?? (favourites.length ? POPULAR : sections[0]?.id)
   const needle = fold(search.trim())
   const ids = needle
@@ -47,6 +50,9 @@ export function MenuPane({
     : current === POPULAR
       ? favourites
       : (sections.find((s) => s.id === current)?.itemIds ?? [])
+
+  // The offers that are on, so that nobody is surprised when the price goes back.
+  const offers = [...new Map(menu.items.flatMap((i) => (i.offer ? [[i.offer.name, i.offer]] : []))).values()]
 
   if (sections.length === 0) {
     return <EmptyState title={t('menu.empty')} body={t('menu.empty_hint')} />
@@ -72,7 +78,7 @@ export function MenuPane({
           <legend className="sr-only">{t('menu.sections')}</legend>
           {favourites.length > 0 && (
             <Chip on={current === POPULAR} onClick={() => setChosen(POPULAR)}>
-              {t('menu.popular')}
+              {t(picked.some((id) => items.has(id)) ? 'menu.favourites' : 'menu.popular')}
             </Chip>
           )}
           {sections.map((s) => (
@@ -82,6 +88,13 @@ export function MenuPane({
           ))}
         </fieldset>
       )}
+      {offers.map((offer) => (
+        <p key={offer.name} role="status" className="rounded-control bg-warn-soft px-3 py-2 font-semibold">
+          {offer.until
+            ? t('menu.offer_until', { name: localName(offer), time: format.time(offer.until) })
+            : localName(offer)}
+        </p>
+      ))}
       <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
         {ids.map((id) => {
           const item = items.get(id)
@@ -112,8 +125,16 @@ export function MenuPane({
                     : item.soldBy === 'open'
                       ? t('menu.open_price')
                       : format.amount(item.priceFils)}
+                  {!item.soldOut && item.usualPriceFils !== null && (
+                    <s className="ms-2">{format.amount(item.usualPriceFils)}</s>
+                  )}
                   {item.soldBy === 'weight' && ` / ${t('menu.kg')}`}
                 </span>
+                {!item.soldOut && item.remaining !== null && (
+                  <span className="text-sm font-semibold text-warn">
+                    {t('menu.left', { count: Math.max(0, item.remaining - (count ?? 0)) })}
+                  </span>
+                )}
               </button>
             </li>
           )

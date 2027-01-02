@@ -1,27 +1,36 @@
 import { type InvoiceDocument, Sale, type SaleInput } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
-import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
+import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch, getCompany, listLegalEntities } from '../../identity/index.ts'
 import { taxDocument } from '../domain/totals.ts'
-import type { Seller } from '../infrastructure/rows.ts'
+import { loadInvoice, type Seller } from '../infrastructure/rows.ts'
 import { nextDocumentNumber } from './number-series.ts'
+import { stored } from './scope.ts'
 
 /**
  * Turns a settled check into its legal document, in the same transaction that closes the check.
  * Payments must cover the total exactly: change is given before, tips are kept apart.
  */
-export function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceDocument> {
-  return writeInvoice(ctx, input, null)
+export async function issueInvoice(
+  ctx: Ctx,
+  input: SaleInput,
+  /** The credited invoice of the same sale that this one takes the place of. */
+  replacesInvoiceId?: string,
+): Promise<InvoiceDocument> {
+  if (!replacesInvoiceId) return writeInvoice(ctx, input, null)
+  const { supplyDate, seller } = await loadInvoice(ctx, replacesInvoiceId)
+  const entityId = (seller as Seller).entityId ?? null
+  return writeInvoice(ctx, input, { invoiceId: replacesInvoiceId, supplyDate, entityId })
 }
 
 /** replaces: the invoice this one corrects, which has just been credited in full. */
 export async function writeInvoice(
   ctx: Ctx,
   input: SaleInput,
-  replaces: { invoiceId: string; supplyDate: string } | null,
+  replaces: { invoiceId: string; supplyDate: string; entityId: string | null } | null,
 ): Promise<InvoiceDocument> {
   const sale = Sale.parse(input)
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
@@ -30,17 +39,22 @@ export async function writeInvoice(
   if (paid !== totals.totalFils) {
     throw invalid('payment_mismatch', `Paid ${paid} fils for a bill of ${totals.totalFils} fils`)
   }
-  // A registered buyer above the limit must get a full invoice, which needs their address.
-  if (sale.buyer?.trn && !sale.buyer.address && totals.totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils) {
+  if (needsBuyerAddress(sale.buyer, totals.totalFils)) {
     throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
   }
   const today = businessDay(ctx.now, branch.closingHour)
   const { lines: _lines, roundingFils: _rounding, ...about } = sale
+  // A correction stays with the company that wrote the original, wherever the branch belongs by now.
+  const entity = replaces
+    ? ((await listLegalEntities(ctx)).find((e) => e.id === (replaces.entityId ?? ctx.companyId)) ??
+      (await entityAt(ctx, branch.id, today)))
+    : await entityAt(ctx, branch.id, today)
+  const own = stored(ctx, entity)
   const document: InvoiceDocument = {
     ...about,
     id: ctx.newId(),
-    number: await nextDocumentNumber(ctx, 'invoice'),
-    kind: !company.trn ? 'receipt' : sale.buyer ? 'full' : 'simplified',
+    number: await nextDocumentNumber(ctx, 'invoice', entity),
+    kind: !entity.trn ? 'receipt' : sale.buyer ? 'full' : 'simplified',
     branchId: branch.id,
     businessDay: today,
     issuedAt: ctx.now.toISOString(),
@@ -50,10 +64,11 @@ export async function writeInvoice(
   }
   const seller: Seller = {
     name: company.name,
-    legalName: company.legalName,
-    legalNameAr: company.legalNameAr,
-    trn: company.trn,
-    tradeLicenceNo: branch.tradeLicenceNo ?? company.tradeLicenceNo,
+    legalName: entity.name,
+    legalNameAr: entity.nameAr,
+    trn: entity.trn,
+    tradeLicenceNo: branch.tradeLicenceNo ?? entity.tradeLicenceNo,
+    ...(own ? { entityId: own } : {}),
     branchName: branch.name,
     branchNameAr: branch.nameAr,
     address: branch.address,

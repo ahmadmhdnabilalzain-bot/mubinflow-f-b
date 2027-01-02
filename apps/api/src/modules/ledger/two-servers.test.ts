@@ -2,6 +2,7 @@ import { identityApi, ledgerApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
 import { createTwoServers, sell, until } from '../../../test/two-servers.ts'
+import { chargeHouseAccount } from './index.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
 /** The owner, talking to the server in the venue. */
@@ -189,6 +190,44 @@ describe('the books with a server in the venue', () => {
       'B2-000003',
     ])
     expect(await numbers('tax.creditNote')).toEqual(['B1-CN-000001', 'B1-CN-000002'])
+    await clean()
+  }, 60_000)
+
+  it('holds the credit limit in the venue while it is offline, and adds it all up when it returns', async () => {
+    const accountId = crypto.randomUUID()
+    const owner = await login(servers.cloud)
+    await owner.call(ledgerApi.saveHouseAccount, {
+      params: { id: accountId },
+      body: { name: 'Creek Offices', limitFils: 10_000 },
+    })
+    await until('the venue to hear of the account', async () => {
+      const found = await rows<unknown[]>(servers.venue, (ctx) =>
+        ctx.tx.selectFrom('ledger.houseAccount').select('id').where('id', '=', accountId).execute(),
+      )
+      return found.length === 1
+    })
+    await servers.unplug()
+    const charge = (t: TestApp, amountFils: number) =>
+      t.as(servers.company, (ctx) =>
+        chargeHouseAccount(ctx, {
+          accountId,
+          paymentId: crypto.randomUUID(),
+          amountFils,
+          number: '1',
+          date: '2027-01-01',
+        }),
+      )
+    await charge(servers.venue, 6_000)
+    await expect(charge(servers.venue, 6_000)).rejects.toMatchObject({ code: 'over_credit_limit' })
+    servers.cable.plugIn()
+    await servers.settled()
+    const owed = async () =>
+      (await owner.call(ledgerApi.houseAccounts)).find((a) => a.id === accountId)?.owedFils
+    await until('the cloud to add up what the venue charged', async () => (await owed()) === 6_000)
+    await servers.settled()
+    // The cloud's figure has come down, and the venue's own charge is not counted twice.
+    const choice = (await venue.call(ledgerApi.houseAccountChoices)).find((a) => a.id === accountId)
+    expect(choice?.availableFils).toBe(4_000)
     await clean()
   }, 60_000)
 

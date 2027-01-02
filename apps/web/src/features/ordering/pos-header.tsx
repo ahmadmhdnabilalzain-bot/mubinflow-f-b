@@ -1,12 +1,30 @@
 import { identityApi } from '@mubinflow/contracts'
-import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Ban,
+  Banknote,
+  ChefHat,
+  GraduationCap,
+  Languages,
+  LayoutGrid,
+  LogOut,
+  Martini,
+  Settings,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
-import { IconButton } from '@/shared/ui'
+import { hasTables } from '@/shared/lib/route'
+import { HelpButton, IconButton } from '@/shared/ui'
+import { CallBell } from './call-bell.tsx'
+import { useSoundSwitch } from './sound.ts'
+import { useIdleLock } from './use-idle-lock.ts'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -30,9 +48,14 @@ export function PosHeader({
 }) {
   const t = useT('ordering')
   const common = useT('common')
-  const { me, can } = useSession()
+  const { me, can, branch } = useSession()
+  const hasNightlife = useHasFeature()('nightlife')
+  const night =
+    hasNightlife && branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
+  useIdleLock()
+  const sound = useSoundSwitch()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
   const switchLanguage = () => {
     const next = lang === 'ar' ? 'en' : 'ar'
@@ -45,7 +68,7 @@ export function PosHeader({
         aria-label={t('nav.screens')}
         className={cx('flex gap-1', compact && 'max-sm:[&>a:not(:first-child)]:hidden')}
       >
-        {can('ordering.take_orders') && (
+        {can('ordering.take_orders') && hasTables(branch) && (
           <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
             <LayoutGrid className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nav.tables')}</span>
@@ -57,10 +80,28 @@ export function PosHeader({
             <span className="hidden lg:inline">{t('payments:nav.till')}</span>
           </NavLink>
         )}
+        {night && can('ordering.take_orders') && (
+          <NavLink to="/pos/bar" className={tab} aria-label={t('nightlife:nav.night')}>
+            <Martini className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('nightlife:nav.night')}</span>
+          </NavLink>
+        )}
         {can('ordering.run_kitchen') && (
           <NavLink to="/pos/kitchen" className={tab} aria-label={t('nav.kitchen')}>
             <ChefHat className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nav.kitchen')}</span>
+          </NavLink>
+        )}
+        {/* A screen in the kitchen has no side menu, and this is where something runs out. */}
+        {can('catalog.mark_sold_out') && (
+          <NavLink
+            to="/sold-out"
+            // A phone has no room for a fourth tab. Somebody with the side menu finds it there.
+            className={(at) => cx(tab(at), !me.device && 'max-sm:hidden')}
+            aria-label={t('catalog:nav.soldOut')}
+          >
+            <Ban className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('catalog:nav.soldOut')}</span>
           </NavLink>
         )}
       </nav>
@@ -73,9 +114,31 @@ export function PosHeader({
       >
         {title}
       </h1>
+      {can('ordering.take_orders') && <CallBell />}
       {children}
+      <HelpButton size="lg" />
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
+        {can('ordering.take_orders') && (
+          <Link
+            to="/pos/practice"
+            aria-label={t('practice.title')}
+            title={t('practice.title')}
+            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+          >
+            <GraduationCap className="size-5" aria-hidden />
+          </Link>
+        )}
+        {can('ordering.take_orders') && (me.device?.kind === 'till' || me.device?.kind === 'waiter') && (
+          <Link
+            to="/pos/take-over"
+            aria-label={t('takeOver.title')}
+            title={t('takeOver.title')}
+            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+          >
+            <ArrowLeftRight className="size-5" aria-hidden />
+          </Link>
+        )}
         {!me.device && (
           <Link
             to="/"
@@ -85,6 +148,15 @@ export function PosHeader({
           >
             <Settings className="size-5" aria-hidden />
           </Link>
+        )}
+        {can('ordering.take_orders') && (
+          <IconButton size="lg" label={t(sound.on ? 'nav.sound_off' : 'nav.sound_on')} onClick={sound.toggle}>
+            {sound.on ? (
+              <Volume2 className="size-5" aria-hidden />
+            ) : (
+              <VolumeX className="size-5" aria-hidden />
+            )}
+          </IconButton>
         )}
         <IconButton size="lg" label={common('language')} onClick={switchLanguage}>
           <Languages className="size-5" aria-hidden />

@@ -17,6 +17,8 @@ export default function JoinPage() {
   const [website, setWebsite] = useState('')
   const [agree, setAgree] = useState(false)
   const join = useAction(guestsApi.join)
+  const confirm = useAction(guestsApi.confirmJoin)
+  const [entered, setEntered] = useState('')
   const submit = (event: FormEvent) => {
     event.preventDefault()
     join.mutate({
@@ -25,14 +27,48 @@ export default function JoinPage() {
     })
   }
   return (
-    <GuestPage>
+    <GuestPage brand={info.data?.brand}>
       <QueryView query={info}>
         {(place) => (
           <>
             <p className="text-center text-ink-soft">
               {place.name} · {lang === 'ar' && place.branchAr ? place.branchAr : place.branch}
             </p>
-            {join.data ? (
+            {join.data?.confirm && !confirm.data?.confirmed ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  confirm.mutate({ params: { code }, body: { phone, code: entered } })
+                }}
+                className="grid gap-4"
+              >
+                <div className="text-center">
+                  <h1 className="text-2xl font-semibold">{t('join.confirm_title')}</h1>
+                  <p className="text-ink-soft">{t('join.confirm_body')}</p>
+                </div>
+                <TextField
+                  label={t('join.code')}
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  dir="ltr"
+                  maxLength={6}
+                  value={entered}
+                  onChange={(e) => setEntered(e.target.value.replace(/\D/g, ''))}
+                  error={
+                    confirm.error
+                      ? errorText(confirm.error)
+                      : confirm.data && !confirm.data.confirmed
+                        ? t('join.code_wrong')
+                        : undefined
+                  }
+                />
+                <Button type="submit" size="lg" busy={confirm.isPending} disabled={entered.length !== 6}>
+                  {t('join.confirm')}
+                </Button>
+                <p className="text-sm text-ink-soft">{t('join.confirm_later')}</p>
+              </form>
+            ) : join.data ? (
               <div className="grid justify-items-center gap-3 rounded-card border border-line bg-surface p-6 text-center">
                 <h1 className="text-2xl font-semibold">{t('join.done')}</h1>
                 <p className="text-ink-soft">{t('join.done_body')}</p>

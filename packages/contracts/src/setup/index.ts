@@ -1,0 +1,351 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
+
+/** Public contract of the setup module: the guide for a new venue, imports from files, and going live. */
+
+export const STEP_KEYS = [
+  'business',
+  'hours',
+  'charges',
+  'tables',
+  'kitchen',
+  'menu',
+  'extras',
+  'night',
+  'team',
+  'tills',
+  'licences',
+  'stock',
+  'practice',
+] as const
+export const StepKey = z.enum(STEP_KEYS)
+export type StepKey = z.infer<typeof StepKey>
+
+export const SetupStep = z.object({
+  key: StepKey,
+  /** not_needed: nothing to do for this kind of venue. skipped: left for later on purpose. */
+  state: z.enum(['todo', 'done', 'skipped', 'not_needed']),
+  /** Selling cannot start without it. */
+  needed: z.boolean(),
+  /** How many of the thing there are, where that says something: tables, dishes, people with a PIN. */
+  count: z.int().nullable(),
+})
+export type SetupStep = z.infer<typeof SetupStep>
+
+/** What only a person can tick off before going live. */
+export const CHECK_KEYS = ['prices', 'printer', 'float', 'table_codes', 'staff_trained', 'payment'] as const
+export const CheckKey = z.enum(CHECK_KEYS)
+export type CheckKey = z.infer<typeof CheckKey>
+
+export const SetupStatus = z.object({
+  steps: z.array(SetupStep),
+  /** The needed steps that are still to do. */
+  missing: z.array(StepKey),
+  checks: z.array(z.object({ key: CheckKey, done: z.boolean() })),
+  liveAt: IsoDateTime.nullable(),
+  /** A sample menu that is still there, and can be published or thrown away. */
+  sample: z
+    .object({ runId: Id, menuId: Id, published: z.boolean(), type: z.string(), items: z.int() })
+    .nullable(),
+})
+export type SetupStatus = z.infer<typeof SetupStatus>
+
+export const SampleDish = z.object({
+  section: z.string(),
+  sectionAr: z.string(),
+  name: z.string(),
+  nameAr: z.string(),
+  priceFils: z.int(),
+  /** What such a dish usually holds. The venue's own recipe decides. */
+  allergens: z.array(z.string()),
+  containsAlcohol: z.boolean(),
+})
+export type SampleDish = z.infer<typeof SampleDish>
+
+export const IMPORT_KINDS = [
+  'menu',
+  'suppliers',
+  'ingredients',
+  'recipes',
+  'guests',
+  'gift_cards',
+  'points',
+  'staff',
+] as const
+export const ImportKind = z.enum(IMPORT_KINDS)
+export type ImportKind = z.infer<typeof ImportKind>
+
+export interface ImportColumn {
+  key: string
+  /** A row cannot be used without it. */
+  required?: boolean
+}
+
+/** The columns of each kind of file, in the order they are offered. */
+export const IMPORT_COLUMNS: Record<ImportKind, readonly ImportColumn[]> = {
+  menu: [
+    { key: 'section' },
+    { key: 'sectionAr' },
+    { key: 'name', required: true },
+    { key: 'nameAr' },
+    { key: 'description' },
+    { key: 'price' },
+    { key: 'sizes' },
+    { key: 'choice' },
+    { key: 'extras' },
+    { key: 'type' },
+    { key: 'prepArea' },
+    { key: 'allergens' },
+    { key: 'barcode' },
+    { key: 'sku' },
+    { key: 'calories' },
+  ],
+  suppliers: [
+    { key: 'name', required: true },
+    { key: 'nameAr' },
+    { key: 'contactName' },
+    { key: 'phone' },
+    { key: 'email' },
+    { key: 'trn' },
+    { key: 'licenceNo' },
+    { key: 'licenceExpiresOn' },
+    { key: 'termsDays' },
+  ],
+  ingredients: [
+    { key: 'name', required: true },
+    { key: 'nameAr' },
+    { key: 'unit', required: true },
+    { key: 'category' },
+    { key: 'openingQty' },
+    { key: 'openingPrice' },
+    { key: 'reorderLevel' },
+    { key: 'usablePercent' },
+  ],
+  recipes: [
+    { key: 'dish', required: true },
+    { key: 'ingredient', required: true },
+    { key: 'quantity', required: true },
+    { key: 'unit', required: true },
+  ],
+  guests: [
+    { key: 'name', required: true },
+    { key: 'phone' },
+    { key: 'email' },
+    { key: 'birthday' },
+    { key: 'language' },
+    { key: 'tags' },
+    { key: 'note' },
+    { key: 'companyName' },
+    { key: 'marketing' },
+  ],
+  gift_cards: [
+    { key: 'code', required: true },
+    { key: 'balance', required: true },
+    { key: 'expiresOn' },
+    { key: 'phone' },
+  ],
+  points: [{ key: 'phone', required: true }, { key: 'points', required: true }, { key: 'name' }],
+  staff: [
+    { key: 'name', required: true },
+    { key: 'nameAr' },
+    { key: 'role' },
+    { key: 'pin' },
+    { key: 'email' },
+    { key: 'phone' },
+    { key: 'job' },
+    { key: 'startDate' },
+    { key: 'weeklyHours' },
+    { key: 'basic' },
+    { key: 'housing' },
+    { key: 'transport' },
+    { key: 'otherPay' },
+  ],
+}
+
+export const ImportInput = z.object({
+  kind: ImportKind,
+  /** false only checks the rows and says what would happen. */
+  apply: z.boolean(),
+  fileName: z.string().trim().max(200).default(''),
+  /** One object per row of the file, keyed by column. */
+  rows: z
+    .array(z.record(z.string().max(40), z.string().max(1000)))
+    .min(1)
+    .max(2000),
+  /** For menus: the menu new items are placed on. */
+  menuId: Id.nullish(),
+  /** For guests: the people in the file agreed to receive offers where the file says so. */
+  consentConfirmed: z.boolean().default(false),
+})
+export type ImportInput = z.input<typeof ImportInput>
+
+export const ImportRowResult = z.object({
+  /** Counting from 1, without the heading row. */
+  row: z.int(),
+  action: z.enum(['create', 'update', 'skip']),
+  name: z.string(),
+  /** For menus: what the row says the dish costs, as it was read. */
+  priceFils: z.int().optional(),
+  problems: z.array(z.object({ field: z.string().nullable(), code: z.string() })),
+})
+export type ImportRowResult = z.infer<typeof ImportRowResult>
+
+export const ImportOutcome = z.object({
+  applied: z.boolean(),
+  /** Set when something was taken in, and can be undone. */
+  runId: Id.nullable(),
+  rows: z.array(ImportRowResult),
+})
+export type ImportOutcome = z.infer<typeof ImportOutcome>
+
+export const ImportRun = z.object({
+  id: Id,
+  kind: ImportKind,
+  source: z.string(),
+  at: IsoDateTime,
+  by: z.string(),
+  created: z.int(),
+  updated: z.int(),
+  undoneAt: IsoDateTime.nullable(),
+})
+export type ImportRun = z.infer<typeof ImportRun>
+
+export const UndoResult = z.object({
+  removed: z.int(),
+  restored: z.int(),
+  /** What stayed because it has been used since, and why. */
+  kept: z.array(z.object({ name: z.string(), reason: z.enum(['used', 'changed']) })),
+})
+export type UndoResult = z.infer<typeof UndoResult>
+
+export const OldTillDay = z.object({
+  businessDay: IsoDate,
+  /** The day's total typed in from the old till, VAT included. Null: not entered. */
+  oldFils: z.int().nullable(),
+  /** What this system sold that day, after credit notes. */
+  newFils: z.int(),
+  note: z.string().nullable(),
+})
+export type OldTillDay = z.infer<typeof OldTillDay>
+
+export const setupApi = {
+  makeDoorItems: endpoint({
+    method: 'POST',
+    path: '/setup/door-items',
+    summary: 'Make what entry and a minimum spend shortfall are charged as',
+    access: 'setup.manage',
+    wholeCompany: true,
+    scope: 'branch',
+    response: SetupStatus,
+  }),
+  status: endpoint({
+    method: 'GET',
+    path: '/setup',
+    summary: 'How far the setup of this branch is',
+    access: 'setup.manage',
+    scope: 'branch',
+    response: SetupStatus,
+  }),
+  markStep: endpoint({
+    method: 'PUT',
+    path: '/setup/steps/:key',
+    summary: 'Leave a step for later, take it up again, or confirm it is right as it is',
+    access: 'setup.manage',
+    scope: 'branch',
+    params: z.object({ key: StepKey }),
+    body: z.object({ mark: z.enum(['skipped', 'done', 'none']) }),
+    response: SetupStatus,
+  }),
+  markCheck: endpoint({
+    method: 'PUT',
+    path: '/setup/checks/:key',
+    summary: 'Tick off a point of the go-live list',
+    access: 'setup.manage',
+    scope: 'branch',
+    params: z.object({ key: CheckKey }),
+    body: z.object({ done: z.boolean() }),
+    response: SetupStatus,
+  }),
+  goLive: endpoint({
+    method: 'POST',
+    path: '/setup/go-live',
+    summary: 'Say that the venue now sells with this system',
+    access: 'setup.manage',
+    scope: 'branch',
+    response: SetupStatus,
+  }),
+  sampleDishes: endpoint({
+    method: 'GET',
+    path: '/setup/sample-menu',
+    summary: 'The dishes of the sample menu that fits this branch',
+    access: 'setup.manage',
+    scope: 'branch',
+    response: z.object({ type: z.string(), dishes: z.array(SampleDish) }),
+  }),
+  takeSample: endpoint({
+    method: 'POST',
+    path: '/setup/sample-menu',
+    summary: 'Take the sample menu as a draft',
+    access: 'setup.manage',
+    wholeCompany: true,
+    scope: 'branch',
+    response: SetupStatus,
+  }),
+  publishSample: endpoint({
+    method: 'POST',
+    path: '/setup/sample-menu/publish',
+    summary: 'Confirm the ingredients warnings of the sample dishes and put the menu live',
+    access: 'setup.manage',
+    wholeCompany: true,
+    scope: 'branch',
+    response: SetupStatus,
+  }),
+  runImport: endpoint({
+    method: 'POST',
+    path: '/setup/imports',
+    summary: 'Check or take in a file',
+    access: 'setup.import',
+    scope: 'branch',
+    body: ImportInput,
+    response: ImportOutcome,
+  }),
+  listImports: endpoint({
+    method: 'GET',
+    path: '/setup/imports',
+    summary: 'What was brought in from files',
+    access: 'setup.import',
+    scope: 'branch',
+    response: z.array(ImportRun),
+  }),
+  undoImport: endpoint({
+    method: 'POST',
+    path: '/setup/imports/:id/undo',
+    summary: 'Take a whole import back',
+    access: 'setup.import',
+    scope: 'branch',
+    params: IdParams,
+    response: UndoResult,
+  }),
+  oldTill: endpoint({
+    method: 'GET',
+    path: '/setup/old-till',
+    summary: 'The old till beside this system, day by day',
+    access: 'setup.manage',
+    scope: 'branch',
+    response: z.array(OldTillDay),
+  }),
+  saveOldTill: endpoint({
+    method: 'PUT',
+    path: '/setup/old-till/:day',
+    summary: "Type in the old till's total of a day",
+    access: 'setup.manage',
+    scope: 'branch',
+    params: z.object({ day: IsoDate }),
+    body: z.object({
+      amountFils: z.int().min(0).max(1_000_000_000).nullable(),
+      note: z.string().max(500).nullish(),
+    }),
+    response: Ok,
+  }),
+}

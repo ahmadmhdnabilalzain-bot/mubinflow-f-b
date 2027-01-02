@@ -1,0 +1,245 @@
+import { identityApi, insightsApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import type { Page } from '@playwright/test'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
+
+/** A venue that sold a little today: one bill printed three times, then changed and paid in cash. */
+async function tradingVenue(page: Page) {
+  const company = await signUp(page, { alcoholLicensed: true })
+  const { menu } = await stockVenue(company)
+  const branchId = company.branchId
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 10_000 }, branchId })
+  const order = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+  const full = await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: {
+      lines: [
+        { menuItemId: menu.items.margherita, qty: 2_000 },
+        { menuItemId: menu.items.latte, qty: 3_000 },
+      ],
+      send: true,
+    },
+    branchId,
+  })
+  const checkId = full.checks[0]?.id as string
+  for (let i = 0; i < 3; i++) {
+    await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId })
+  }
+  await api(page.request, orderingApi.cancelLine, {
+    params: { id: full.lines.find((l) => l.name === 'Latte')?.id as string },
+    body: { reason: 'Changed their mind', made: false },
+    branchId,
+  })
+  const due = (await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })).cashDueFils
+  await api(page.request, paymentsApi.pay, {
+    params: { id: checkId },
+    body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: due },
+    branchId,
+  })
+  // The figures are filled in by background work.
+  await expect
+    .poll(async () => (await api(page.request, insightsApi.home, { query: {} })).salesFils)
+    .toBeGreaterThan(0)
+  return company
+}
+
+test('an owner sees the day on a phone, follows an alert and reads the reports', async ({ page }) => {
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
+  await expect(page.getByTestId('today')).toContainText(/AED\s[1-9]/)
+  await expect(page.getByTestId('profit')).toContainText('Net profit today')
+  await expect(page.getByTestId('sellers')).toContainText('Margherita')
+  await expectGoodPage(page)
+
+  const attention = page.getByTestId('attention')
+  await expect(attention).toContainText('cancelled after the bill was printed')
+  await attention.getByRole('link', { name: /after the bill/ }).click()
+  await expect(page).toHaveURL(/\/reports\/voids$/)
+  await expect(page.getByRole('row', { name: /Latte.*Changed their mind.*Yes/ })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByLabel('Report', { exact: true }).selectOption('days')
+  await expect(page.getByRole('row', { name: /^Total/ })).toContainText(/\d\.\d\d/)
+  await expectGoodPage(page)
+  const [excel] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Excel' }).click(),
+  ])
+  expect(excel.suggestedFilename()).toMatch(/^days-.*\.xlsx$/)
+  const [csv] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'CSV file' }).click(),
+  ])
+  expect(csv.suggestedFilename()).toMatch(/\.csv$/)
+
+  await page.goto('/reports/days?from=2026-01-01&to=2026-01-31')
+  await expect(page.getByLabel('From')).toHaveValue('2026-01-01')
+  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+  await page.goto('/reports/days')
+
+  await page.getByLabel('Compare with').selectOption('week')
+  await expect(page.getByText(/Arrows compare with/)).toBeVisible()
+
+  await page.getByLabel('Report', { exact: true }).selectOption('profit_dishes')
+  await expect(page.getByText('Some dishes have no recipe')).toBeVisible()
+  await page.getByLabel('Card payment fee (%)').fill('1.8')
+  await page.getByRole('button', { name: 'Save rates' }).click()
+  await expect(page.getByText('Rates saved').first()).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/reports/items')
+  await page.getByRole('button', { name: 'Food', exact: true }).click()
+  await expect(page.getByRole('row', { name: /^Margherita/ })).toBeVisible()
+  // The lattes were cancelled before the bill was paid, so no drink was sold.
+  await page.getByRole('button', { name: 'Drinks', exact: true }).click()
+  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+
+  await page.goto('/reports/forecast')
+  // Only today has been sold, and today teaches nothing until it is over.
+  await expect(page.getByText('Nothing to learn from yet')).toBeVisible()
+  await page.goto('/reports/refunds')
+  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+
+  for (const kind of [
+    'hours',
+    'items',
+    'methods',
+    'tax',
+    'discounts',
+    'forecast',
+    'dishes',
+    'prep',
+    'what_if',
+    'custom',
+    'prime',
+    'actions',
+    'summaries',
+  ]) {
+    await page.goto(`/reports/${kind}`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')
+    await expectGoodPage(page)
+  }
+})
+
+test('an owner changes who hears about what', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/')
+  await openFromMenu(page, 'Settings', 'Alerts')
+  const rule = page.getByTestId('rule-cash_short')
+  await page.getByRole('button', { name: 'Work out again' }).click()
+  await expect(page.getByText(/Done: 0 documents/).first()).toBeVisible()
+  await page.getByLabel('How often').selectOption('day')
+  await page.getByRole('button', { name: 'Send this report' }).click()
+  await expect(page.getByText('Every day · Huda')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByText('No report is sent by itself yet.')).toBeVisible()
+  await rule.getByLabel('From (AED)').fill('75')
+  await rule.getByRole('button', { name: 'Save rule' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  await page.reload()
+  await expect(rule.getByLabel('From (AED)')).toHaveValue('75.00')
+  await page.getByTestId('rule-low_stock').getByRole('switch').click()
+  await page.getByTestId('rule-low_stock').getByRole('button', { name: 'Save rule' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('the dashboard, reports and alerts read right in Arabic on a phone', async ({ page }) => {
+  await useArabic(page)
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByTestId('today')).toContainText('مبيعات اليوم')
+  await expectGoodPage(page)
+  for (const path of [
+    '/reports',
+    '/reports/profit_dishes',
+    '/reports/voids',
+    '/reports/forecast',
+    '/settings/alerts',
+  ]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    await expectGoodPage(page)
+  }
+})
+
+test('a person chooses how alerts reach them and when to be left alone', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/account')
+  await expect(page.getByRole('heading', { name: 'Alerts on this phone or computer' })).toBeVisible()
+  await expect(page.getByText(/Add to Home Screen/)).toBeVisible()
+  await page.getByLabel('From').fill('23:00')
+  await page.getByLabel('Until').fill('07:00')
+  await page.getByRole('button', { name: 'Save quiet hours' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  await page.getByText('Business alerts and summaries').click()
+  const drawer = page.getByTestId('choice-insights.cash_short')
+  await drawer.getByRole('button', { name: 'Email' }).click()
+  await expect(drawer.getByRole('button', { name: 'Email' })).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(page.getByLabel('Until')).toHaveValue('07:00')
+  await page.getByText('Business alerts and summaries').click()
+  await expect(drawer.getByRole('button', { name: 'Email' })).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+
+  await useArabic(page)
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await page.getByText('تنبيهات النشاط والملخصات').click()
+  await expectGoodPage(page)
+})
+
+test('the kitchen is told there is not enough yet, in both languages', async ({ page }) => {
+  await tradingVenue(page)
+  await page.goto('/reports/dishes')
+  await expect(page.getByText('Not enough yet')).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByText('البيانات لا تكفي بعد')).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('two branches are not compared before each has traded a week', async ({ page }) => {
+  await tradingVenue(page)
+  await api(page.request, identityApi.createBranch, {
+    body: { name: 'Mall', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await page.goto('/reports/why_branches')
+  await expect(page.getByText('Not enough yet')).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByText('البيانات لا تكفي بعد')).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('an owner asks in words and opens the report behind the answer', async ({ page }) => {
+  await tradingVenue(page)
+  await page.goto('/reports/ask')
+  await page.getByLabel('Your question').fill('How much were sales today?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'I understood:' })).toContainText('AED')
+  await expectGoodPage(page)
+  await page.getByLabel('Your question').fill('Is the fridge broken?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByText('I do not know that one yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Sales yesterday' }).click()
+  await page.getByRole('link', { name: 'Open the report' }).click()
+  await expect(page).toHaveURL(/reports\/days\?from=/)
+
+  await useArabic(page)
+  await page.goto('/reports/ask')
+  await page.getByLabel('سؤالك').fill('كم كانت المبيعات اليوم؟')
+  await page.getByRole('button', { name: 'اسأل', exact: true }).click()
+  await expect(page.getByText('فهمت:')).toBeVisible()
+  await expectGoodPage(page)
+})

@@ -1,0 +1,56 @@
+# Insights
+
+**Does:** the owner's home page, reports (sales, menu, profit, staff, money, branches) with Excel, CSV and print, alerts, a summary at closing time, and a sales forecast.
+
+## Where the numbers come from
+
+| Figure | Source | Table |
+| --- | --- | --- |
+| Sales, VAT, charges, discounts, refunds | `tax.invoice_issued`, `tax.credit_note_issued` | `sale`, `sale_line` |
+| How it was paid | invoice payments, `payments.refunded` | `tender` |
+| Ingredient cost | `stock.sale_costed`, `stock.value_changed` of kind `sale_reversed` | `cost`, then shared onto `sale_line` |
+| Cancellations, bill prints, discount reasons, drawer counts | events of ordering and payments | `void`, `bill_print`, `discount`, `drawer_count` |
+
+`apps/api/test/till-to-reports.test.ts` ties the reports to the ledger and the VAT return to the fils. Change a figure only with it in view.
+
+## Decisions
+
+- **The first three groups are copies.** They do not sync (`'none'`): each server works them out, from events where the sale was made and from the documents when `sync.rows_arrived`. `POST /insights/rebuild` (button under Settings, Alerts) works them out again, which also covers sales made before this module.
+- **The last group is the record itself** (`'up'`): it is not rebuilt, and travels to the cloud.
+- A cost and its sale arrive in either order. `settleCost` runs after both and shares a line's cost over the bills that sold it.
+- A credit note carries no cost: the food was used. An invoice issued again to correct its buyer carries none either, and is neither a sale nor a refund.
+- Profit per dish is net price minus ingredients (packaging is an ingredient), app commission and card fees. The two rates are the owner's own, zero until entered.
+- Net profit of the business is the ledger's figure, so it is shown only in the cloud and to people with `ledger.view`.
+- Alerts are raised only by the server where the thing happened. A second server raising the same one would clash on the notification's key.
+- Dishes to expect (`domain/demand.ts`, `/reports/dishes`): per dish and part of the day. Eid learns only from Eid and a holiday from the same holiday. Under three comparable days it says so and shows nothing. Bookings above the usual guests raise every dish; accepted catering events are added dish by dish (`eventDishes` of segments).
+- Prep and staff (`/reports/prep`): expected dishes go through `jobNeeds` and `stockList` of stock into what to make, what to fetch and what is short; the shifts the rota lacks come from `suggestedShifts` of people, which already reads bookings. Nothing is written: the person plans in the rota.
+- What if (`/reports/what_if`): `costsIf` of stock works out recipe costs with a changed buying price or portion, and insights sets them against what sold in 28 days. Same number sold is assumed and said. Under seven trading days it is called a rough guess.
+- Why branches differ (`/reports/why_branches`): each branch against the one selling most a day. Fewer bills and smaller bills add up to the gap exactly; the other causes are rates worse than the leader's, priced on the branch's own sales. Under seven trading days a branch is not judged.
+- Suggested actions (`/reports/actions`): from `dishCosts` of stock and four weeks of sales. A price goes up at most 15% in half dirhams; a dish that would still lose money is proposed for taking off. Approving uses the catalog's own rules and permissions, and is refused if the figures moved meanwhile. Decisions quiet a dish for 30 days.
+- Ask (`/reports/ask`): `domain/question.ts` reads a question into a report, days, branch and dish; `application/ask.ts` runs that report and returns its own figures, so no number can be made up and permissions are the report's. A language service replaces the reader with `setQuestionReader`.
+- Build your own (`/reports/custom`): safe choices over the existing builders.
+- Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
+
+## Alerts outside the app (`apps/api/src/platform/notices`)
+
+`ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.
+
+- **Who sends:** the cloud, or a venue that has none. A linked venue raises and the cloud plans when the row arrives, so nothing leaves twice.
+- **A locked screen** shows the kind's title from `contracts/src/shared/notices.ts` and the branch. Push, WhatsApp and text carry no more. Email adds `away`, which the caller writes and which never names a guest or an allergy. A new kind gets its two titles there, or it shows as "Something needs your attention" and cannot be chosen.
+- **Web Push** is our own (RFC 8291 and 8292, checked against the RFC's example). The server's key pair is made once and kept in `platform.server_key`: lose the database and every phone has to turn alerts on again.
+- **Quiet hours** hold back everything except `critical`.
+- **Email** is the company's one account, `platform.mail_account`, set under Purchasing. **WhatsApp and text** go through the inbox, text `staff_alert`.
+- Scheduled reports are made with the receiver's own rights (`application/schedules.ts`) and written by `infrastructure/xlsx.ts`.
+
+## Speed
+
+A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`): home 0.9 s, every report of a month under 0.4 s, two years under 0.6 s, the list of all discounted bills 2.4 s.
+
+## Open
+
+- Web Push, the email service and WhatsApp were never tried against a real service or an iPhone.
+- The WhatsApp text `staff_alert` must be approved by Meta before staff who have not written in 24 hours can be reached; text messages work without.
+- No custom report builder, questions in plain words or suggested actions.
+- A dish's section in the section report is the one it is in today.
+- A till is noticed as offline only if it has called since the screens were updated, and while orders are open.
+- Holiday dates for 2026 are estimates. A company corrects them under Team, Leave.

@@ -1,0 +1,84 @@
+# Report: setup wizard, imports and practise mode
+
+## 1. Branch and commit
+
+`claude/setup`. The checks below ran on `8d19e712`. Only this report was added after it. `claude/stage-4` had moved on
+again by the time they finished, and those newer commits are not merged here.
+
+## 2. What a user can now do
+
+- **Setup guide** (`/setup`): steps that fit the venue type, including opening hours, sample menu or dish library, venue
+  packs, night items, team, screens and printers with a test print, and a practice sale to finish. Then go live, and
+  compare each day with the old till.
+- **Imports** (`/setup/imports`): menu with sizes, choices and extras; suppliers; ingredients with opening stock;
+  recipes; guests; gift cards; points; staff with staff files and pay. Checked first, shown with prices, undone as a
+  whole. A live menu takes new dishes once their allergens are confirmed. Columns that are not brought in are named.
+- **Practise mode**: sells nothing. Once the venue sells it lasts 2 hours on one screen and the owner is told. Real
+  money and value are refused on that screen. Practice orders leave the kitchen when it ends.
+- **Help on every page of the menu**, English and Arabic, shown the first time and behind the "?" after that.
+- **A new owner with no menu** can take dishes from the library straight onto a new one.
+
+Opening a restaurant from the sign-up form to going live, with twelve dishes and one practice sale, takes **44 taps, 24
+typed fields and 7 screens** (`e2e/opening.spec.ts`, which fails if it grows past 50 taps or 25 fields). At an assumed
+6 seconds a tap, 20 a field and 45 a screen that is **about 18 minutes**. It has not been timed with a person.
+
+## 3. Proof
+
+```
+pnpm lint        Checked 1861 files. No fixes applied.
+pnpm typecheck   exit 0
+pnpm db:types    exit 0
+npx vitest run   Tests  1 failed | 2282 passed (2283)
+pnpm build       exit 0
+pnpm e2e --trace off    1 failed, 194 passed (11.1m)
+```
+
+The two failures are timing flakes in code this package did not write:
+
+- `stock/decisions.test.ts` ("asks the owner when a recipe and an ingredient were changed on both sides"): passed 3 of
+  3 runs alone, and in the full run one commit earlier.
+- `e2e/ordering.spec.ts:184`: `getByText(/^Wanted at /)` sometimes finds two elements. Passed 2 of 3 runs alone.
+
+No new `pnpm shots` of the seeded demo were taken. Help and the till were looked at in browser test screenshots, and the
+journeys check accessibility and phone width.
+
+## 4. Not done
+
+- **Ready column matches for Foodics, Sapaad, Loyverse and Petpooja:** only general headings and what search results
+  showed of the Loyverse item file. No file of any of the four was tried.
+- **Guests' table codes** are a link from the tables step to the guest ordering settings and the table cards.
+- **The practice sale** ends in a bill marked PRACTICE. There is no receipt, because no money is taken.
+- **Shared names and PINs** are refused by the guide and the staff import only. The People page still allows them:
+  other packages' tests create such people, and the rule is identity's to make. `assertTellApart` is exported for it.
+- **Sign-up still asks no phone number** (audit 2, day 5). The dish library still shows shisha dishes to a café with no
+  permit; adding one was not tried.
+- A "Variant" column is named as not brought in; it is not read as sizes.
+- No videos. Loyalty points brought over are booked as a cost of the day. Imports take 2,000 rows and that size was not
+  timed.
+
+## 5. Changes outside `setup`
+
+- **core:** `plainDecimal(text)`.
+- **contracts:** `priceFils?` on both import result rows; `setupApi.addPerson`, `makeDoorItems`; `practice` on orders,
+  tickets, bills, pay view and the customer screen; nightlife pages in the plan page list (the lead's list replaced it).
+- **ordering:** practise mode. Exports `isPractising(ctx)`, `practiceStatus(ctx)`, `hasPractisedSale(ctx)`,
+  `listStations(ctx)`, `lookOnlyWhilePractising(implement, except?)`.
+- **payments:** practice bills write no money; `takable` refuses a real bill while practising; all other money routes are
+  look-only while practising (settings excepted).
+- **guests:** `issueValue` is refused while practising. **nightlife, segments:** look-only while practising.
+- **catalog:** decimal comma in the import, price in its result and on its screen; published menu heading.
+- **identity:** exports `assertTellApart(ctx, input)`. **people:** exports `saveStaff`, `addPay`, `listStaff`,
+  `takeBackImportedStaff(ctx, staffId)`.
+- **library screen:** offers a new menu to a brand without one.
+- **Shared screens:** `shared/ui` `HelpButton`, `HelpContext` (`PageHeader` shows the button), `features/help`,
+  `app/routes.tsx`, the practice banner on office pages too.
+- **Tests:** `playwright.config.ts` starts journeys with help closed (`localStorage` `mf.help`), except
+  `e2e/help.spec.ts`.
+
+## 6. For the lead and other packages
+
+- **A new page in the side menu needs help texts** in `locales/help`, or `features/help/texts.test.ts` fails.
+- Anything that reads `ordering` tables must leave out `practice` orders.
+- Anything new that takes money or value must be refused while practising.
+- The People page should call `assertTellApart`: approvals go by PIN, and a shared one names the wrong person.
+- Needs a person: one real export file from each of the four systems, and one untrained person opening a venue.

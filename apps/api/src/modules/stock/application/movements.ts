@@ -6,6 +6,7 @@ import { getBranch } from '../../identity/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { mergedInto } from './merged.ts'
 
 export interface Move {
   ingredientId: string
@@ -89,7 +90,13 @@ const USES: ReadonlySet<MovementKind> = new Set(['sale', 'staff_meal', 'producti
 
 /** The one way stock changes: writes movements, then raises the alerts for levels that were crossed. */
 export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void> {
-  const real = moves.filter((m) => m.qty !== 0)
+  // Something still coming in or going out under a joined name belongs to the ingredient that stayed.
+  const merged = await mergedInto(ctx)
+  const real = moves
+    .filter((m) => m.qty !== 0)
+    .map((m) =>
+      m.kind === 'join' ? m : { ...m, ingredientId: merged.get(m.ingredientId) ?? m.ingredientId },
+    )
   if (real.length === 0) return
   const branchId = ctx.branch
   await lockStock(
@@ -193,7 +200,11 @@ export async function alertCrossings(
   blocked: ReadonlySet<string>,
 ): Promise<void> {
   let book: LoadedBook | undefined
+  const fallen: Fallen[] = []
+  // A joined ingredient is emptied into its keeper. That is not running low.
+  const joined = await mergedInto(ctx)
   for (const [ingredientId, was] of before) {
+    if (joined.has(ingredientId)) continue
     const { qty: now } = await usable(ctx, ingredientId, blocked)
     const level = await ctx.tx
       .selectFrom('stock.branchIngredient')
@@ -204,7 +215,7 @@ export async function alertCrossings(
     const reorderQty = level?.reorderQty ?? null
     const crossed = crossings(was, now, reorderQty)
     if (!crossed.low && !crossed.depleted && !crossed.replenished) continue
-    if (crossed.low) await announceLow(ctx, ingredientId, now, reorderQty ?? 0)
+    if (crossed.low) fallen.push({ ingredientId, now, reorderQty: reorderQty ?? 0 })
     if (crossed.depleted || crossed.replenished) {
       book ??= await loadBook(ctx)
       const dishes = await dishesWith(ctx, book, ingredientId, blocked)
@@ -215,30 +226,65 @@ export async function alertCrossings(
       }
     }
   }
+  await announceLow(ctx, fallen)
 }
 
-export async function announceLow(ctx: Ctx, ingredientId: string, now: number, reorderQty: number) {
-  const ingredient = await ctx.tx
+export interface Fallen {
+  ingredientId: string
+  now: number
+  reorderQty: number
+}
+
+/**
+ * Tells at once that ingredients fell under their level: one message, also when one sale took several under. The morning
+ * list (`alertLow`) repeats everything still to order.
+ */
+export async function announceLow(ctx: Ctx, fallen: readonly Fallen[]) {
+  if (fallen.length === 0) return
+  const rows = await ctx.tx
     .selectFrom('stock.ingredient')
-    .select(['name', 'nameAr', 'baseUnit'])
-    .where('id', '=', ingredientId)
-    .executeTakeFirstOrThrow()
-  await ctx.emit('stock.low', { ingredientId, name: ingredient.name, onHandQty: now, reorderQty })
-  const text = (qty: number) => {
-    const { value, unit } = readableQty(qty, ingredient.baseUnit as 'g' | 'ml' | 'pc')
+    .select(['id', 'name', 'nameAr', 'baseUnit'])
+    .where(
+      'id',
+      'in',
+      fallen.map((f) => f.ingredientId),
+    )
+    .execute()
+  const text = (qty: number, baseUnit: string) => {
+    const { value, unit } = readableQty(qty, baseUnit as 'g' | 'ml' | 'pc')
     return `${Math.round(value * 1_000) / 1_000} ${unit === 'pc' ? '×' : unit}`
   }
+  const items = []
+  for (const f of fallen) {
+    const row = rows.find((r) => r.id === f.ingredientId)
+    if (!row) continue
+    await ctx.emit('stock.low', {
+      ingredientId: f.ingredientId,
+      name: row.name,
+      onHandQty: f.now,
+      reorderQty: f.reorderQty,
+    })
+    items.push({
+      ...f,
+      name: row.name,
+      nameAr: row.nameAr ?? row.name,
+      onHand: text(f.now, row.baseUnit),
+      level: text(f.reorderQty, row.baseUnit),
+    })
+  }
+  const [first] = items
+  if (!first) return
+  const one = items.length === 1
   await ctx.notify({
-    kind: 'stock.low',
+    kind: one ? 'stock.low' : 'stock.low_several',
     severity: 'warning',
-    params: {
-      name: ingredient.name,
-      nameAr: ingredient.nameAr ?? ingredient.name,
-      onHand: text(now),
-      level: text(reorderQty),
-    },
-    link: `/stock?item=${ingredientId}`,
+    params: one
+      ? { name: first.name, nameAr: first.nameAr, onHand: first.onHand, level: first.level }
+      : {
+          names: items.map((i) => `${i.name} (${i.onHand})`).join(', '),
+          namesAr: items.map((i) => `${i.nameAr} (${i.onHand})`).join('، '),
+        },
+    link: one ? `/stock?item=${first.ingredientId}` : '/stock?show=low',
     permission: 'stock.manage',
-    dedupeKey: `stock.low:${ctx.branch}:${ingredientId}:${ctx.now.toISOString()}`,
   })
 }

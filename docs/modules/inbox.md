@@ -13,7 +13,8 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - Chat booking is off until switched on. It asks day, number of people, then time (free times depend on the number), with buttons, in the guest's language. Anything it does not understand goes to a person. It stays quiet while a colleague is writing.
 - Offers (campaigns of the guests module) go out in the allowed hours, by SMS from `AD-<sender>`, never to the do-not-call list. A guest who writes STOP is put on the list.
 - A message from a guest can be kept as feedback, where the guests module follows it up.
-- Other modules: `sendSignInCode(ctx, { phone, code, language })` and `deliverOutbox(services)` from `index.ts`.
+- A guest's receipt link is the text `receipt` (template name `receipt`).
+- Other modules: `sendSignInCode(ctx, { phone, code, language })`, `sendReceiptLink(ctx, { phone, link, language, key })`, `canMessageGuests(ctx)` and `deliverOutbox(services)` from `index.ts`.
 
 ## Connecting
 
@@ -26,6 +27,7 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - A recording's address is kept only when the branch switches that on.
 - An address somebody outside typed or answered with (the SMS gateway, Meta's file links) is called only through `platform/outside.ts`: https, public addresses only, checked as the socket connects, no redirects, limits on time and size. Other packages use the same.
 - The practice provider `test` exists only outside production. A saved one counts as not connected on a live system.
+- A caller ID box on an ordinary line: add it as "Caller ID box on the phone line", then on the venue computer `node src/main.ts --caller-id <port> --caller-url <address> --caller-key <secret>` (the bridge keeps these). The bridge posts each `NMBR=` line the box writes; the server reads it (`infrastructure/phone-lines.ts`). The box only says that somebody rings. **No real box was tried**; boxes that speak another way need another adapter.
 
 ## With a server in the venue
 

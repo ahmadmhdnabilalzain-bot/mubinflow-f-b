@@ -30,6 +30,7 @@ import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import {
+  Badge,
   Button,
   ConfirmDialog,
   EmptyState,
@@ -287,8 +288,16 @@ function Row({
           <span className="block truncate text-lg font-medium">
             <bdi>{shownName(r, t('source.walk_in'))}</bdi>
           </span>
+          {r.allergies.length > 0 && (
+            <span className="block font-semibold text-danger">
+              {t('allergies_of', {
+                list: r.allergies.map((a) => t(`ordering:allergen.${a}`)).join(t('list_comma')),
+              })}
+            </span>
+          )}
           <span className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
             <span>{t('guests', { count: r.partySize })}</span>
+            {r.channelName && <bdi>{r.channelName}</bdi>}
             {names.length > 0 && (
               <span>{t('table_names', { names: names.join(lang === 'ar' ? '، ' : ', ') })}</span>
             )}
@@ -299,6 +308,7 @@ function Row({
             {r.occasion && <Cake className="size-4" role="img" aria-label={t(`occasion.${r.occasion}`)} />}
             {r.notes && <StickyNote className="size-4" role="img" aria-label={r.notes} />}
             <StatusBadge reservation={r} late={isLate(r, day.now, day.graceMinutes)} />
+            {r.blocked && <Badge tone="danger">{t('blocked')}</Badge>}
           </span>
         </span>
       </button>

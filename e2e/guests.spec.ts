@@ -1,4 +1,4 @@
-import { guestsApi } from '@mubinflow/contracts'
+import { guestsApi, orderingApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('a guest is added, their allergy is recorded and whoever serves them sees it', async ({ page }) => {
@@ -51,7 +51,11 @@ test('a guest signs up from the table card, rates the visit and the manager answ
   await phone.getByLabel('Mobile number').fill('0501234567')
   await phone.getByRole('checkbox').click()
   await phone.getByRole('button', { name: 'Get my number' }).click()
-  await expect(phone.getByRole('heading', { name: 'Thank you' })).toBeVisible()
+  // Offers only count once the code sent to the number is entered.
+  await expect(phone.getByRole('heading', { name: 'Enter the code' })).toBeVisible()
+  await phone.getByLabel('Six-digit code').fill('000000')
+  await phone.getByRole('button', { name: 'Confirm' }).click()
+  await expect(phone.getByText('This code is not right or has run out.')).toBeVisible()
   // The page never says the number: the till does, once the guest gives their phone number.
   const { items } = await api(page.request, guestsApi.list, { query: {} })
   const number = items.find((g) => g.name === 'Noor')?.regularNumber
@@ -98,9 +102,9 @@ test('an owner sets up loyalty, issues a gift card and schedules a lawful campai
   await expect(page.getByRole('row', { name: /AED 20 off.*200 points/ })).toBeVisible()
 
   await page.goto('/guests/credit')
-  await page.getByRole('button', { name: 'Issue' }).first().click()
+  await page.getByRole('button', { name: 'Give one away' }).first().click()
   await dialog.getByLabel('Amount').fill('150')
-  await dialog.getByRole('button', { name: 'Issue' }).click()
+  await dialog.getByRole('button', { name: 'Give one away' }).click()
   const code = (await page.getByTestId('code').innerText()).trim()
   await dialog.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Check a code' }).click()
@@ -192,3 +196,33 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a guest is put on an order in two taps, and by their own card', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { branchId } = await signUp(page)
+  const guest = await api(page.request, guestsApi.create, {
+    branchId,
+    body: { name: 'Layla Hassan', phones: ['0501234567'] },
+  })
+  const open = () => api(page.request, orderingApi.openOrder, { branchId, body: { channel: 'counter' } })
+
+  await page.goto(`/pos/order/${(await open()).id}`)
+  await page.getByRole('button', { name: 'Guest', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Find a regular: name, phone or number').fill('Layla')
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Layla Hassan/ })
+    .click()
+  await expect(page.getByText('Layla Hassan')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guest', exact: true })).toHaveCount(0)
+
+  // Their card, read by a barcode reader, which types like a keyboard and presses Enter.
+  await page.goto(`/print/guest-cards?guest=${guest.id}`)
+  await expect(page.getByRole('img', { name: 'Card code' })).toBeVisible()
+  await page.goto(`/pos/order/${(await open()).id}`)
+  await expect(page.getByRole('button', { name: 'Guest', exact: true })).toBeVisible()
+  await page.keyboard.type(`G-${guest.regularNumber}`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Layla Hassan')).toBeVisible()
+  await expectGoodPage(page)
+})

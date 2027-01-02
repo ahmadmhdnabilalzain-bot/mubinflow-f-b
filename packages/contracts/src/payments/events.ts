@@ -40,6 +40,19 @@ export const paymentsEvents = {
     expectedCashFils: z.int(),
     countedCashFils: z.int(),
   }),
+  /**
+   * A card company takes money back (taken, or only announced when moneyTaken is false) and the case ends (won,
+   * lost). The fee is what the company charges for the case.
+   */
+  'payments.chargeback': z.object({
+    chargebackId: Id,
+    stage: z.enum(['taken', 'won', 'lost']),
+    moneyTaken: z.boolean(),
+    method: PaymentMethod,
+    amountFils: z.int(),
+    feeFils: z.int(),
+    date: IsoDate,
+  }),
   /** The gateway or acquirer paid out to the restaurant's bank. */
   'payments.settled': z.object({
     settlementId: Id,
@@ -50,5 +63,7 @@ export const paymentsEvents = {
     feeVatFils: z.int(),
     netFils: z.int(),
     paymentIds: z.array(Id),
+    /** What kind of money was paid out. Without it the reader has to find the payments, which it may not have yet. */
+    method: PaymentMethod.optional(),
   }),
 } satisfies EventDefs

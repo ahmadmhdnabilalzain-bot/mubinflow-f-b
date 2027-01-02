@@ -1,0 +1,57 @@
+# Delivery apps and own drivers
+
+**Channels** (`modules/channels`): orders from delivery apps, each app's menu, checking what the apps pay out, profit per app, and the restaurant's own drivers.
+
+**No real app is connected.** Talabat, Deliveroo, Careem and Keeta each have to approve the system as a partner first; nothing public was found for noon and Smiles. Today orders are typed in (under 20 seconds: number, tap the dishes, send), the menu is exported and uploaded on the app's site, and payouts are read from files. The test app behaves like a connected one and is refused on a live system.
+
+## How it works
+
+- What an app sends is only added (`channels.inbound`, one stable id per order and kind). What became of it (`channels.app_order`) is written by the server in charge of the branch, under a lock on the order number. Twice, late, out of order or also typed by hand: cooked once, booked once.
+- An app order is an ordinary order on the `aggregator` channel (`placeAppOrder` in ordering): kitchen, stock, tax invoice, books. Prices are the app's; no service charge is added. The sale is invoiced when the food is ready, paid with method `aggregator`, so the books show the app owing it.
+- Auto-accept only within limits; never with an unknown item, a late arrival, a closed store or (by default) a note. Unanswered orders ring on every screen and a manager is told.
+- Who sells to the guest decides who the invoice is made out to. The research is not sure (docs/research/01), so each app account must be told; nothing is pre-filled.
+- Payouts: columns are matched by a person, once per app. `domain/statement.ts` compares; `statement.test.ts` is the table for an accountant. Booking emits `payments.settled`: bank, commission as agreed, its VAT, and what is disputed stays owed by the app until it pays, is accepted as a cost, or the sale is reversed with a credit note.
+- Alcohol and shisha are off app menus (`mayServe`), pictures made by AI are never sent, weighed dishes are not listed.
+- Own drivers work on any order with an address, whichever module took it. Cash at the door is rounded to the till's coin and held by the driver until someone counts it in. Counting in takes a cash payment (`takePayment` of payments) into that person's own open shift, so it is in their blind drawer count. A short handover shows as a short drawer, and the handover record names the driver.
+- When a driver leaves, a guest with a phone number gets the tracking link by WhatsApp or SMS (`sendTrackingLink` of inbox, text `driver_on_way`), where a channel is connected. Guests of delivery apps get nothing from us. Links use the address guests can open (`services.guestUrl()`), also on a venue server.
+
+## Couriers of other companies
+
+- One adapter per company (`infrastructure/couriers.ts`): quote, order, cancel, where the rider is, proof. Only the practice courier exists; it moves by the clock, and is refused on a live system.
+- Booked per order at the price shown, or by itself when a courier is set so and no own driver is free (paid orders, about 40 minutes before a wanted time). Unpaid orders are refused: couriers here bring no cash back.
+- The delivery row is the one own drivers use, so the board and the guest's tracking page follow either. The booking keeps the sale without VAT, the food cost and the rider's price, which is the order's profit on `/drivers?tab=couriers`.
+- A courier's invoice file is compared line by line with the bookings (unknown, other amount, invoiced before). It books nothing: the invoice is entered as a supplier bill in purchasing.
+- The app profit report of insights does not include the rider's price.
+
+### What a real courier needs
+
+None of these was connected or tried; each needs an account with the company before its documents can be tested.
+
+- Uber Direct: public documentation (developer.uber.com, quote then create, proof of delivery). Whether it serves the UAE has to be confirmed with them.
+- Lalamove: public documentation (developers.lalamove.com). Whether it serves the UAE has to be confirmed with them.
+- Quiqup (Dubai): no official public documentation was found; ask them for partner access.
+- Careem and Talabat couriers: no official public documentation was found.
+
+## A driver's day
+
+- `pos/my-deliveries` is the driver's phone: start and end work, leave with one or all ready orders, map, call, what to collect, delivered with a name or picture (`channels.delivery_proof` can require one), or why not.
+- Change given to a driver is a pay-out of the giver's drawer and comes back as a pay-in when the cash is taken (`channels.driver_float`, only added).
+- Pay: a fixed amount per time out of the door (orders taken together count once) and per hour on duty, to the minute. It is a report to hand to payroll; nothing is paid or booked from it.
+- An expired licence, vehicle registration or delivery permit stops new orders being given. Insurance, visa and health card only warn.
+
+## With a server in the venue
+
+Apps can only call the cloud. An order travels to the venue by sync and is accepted there; the venue's answers travel back and the cloud sends them. While the venue has not been heard from for a minute, the cloud (by the account's setting) refuses new orders, tells the app the branch is closed, and warns the staff; the venue never cooks a refused order afterwards. At the till, orders can still be typed in from the app's tablet. When the line is back, the store is set to what the staff had last said.
+
+## Guesses, to check with each app
+
+- Deliveroo: signature headers, event names and every field in `infrastructure/apps.ts`. It is not switched on, and sending is not written.
+- Talabat, Careem, Keeta, noon: no mapping at all. Their documentation hosts could not be opened from the build machine.
+- Statement column names offered as guesses on the first import. Commission counted on the price before or after the restaurant's discount is a setting.
+
+## Open
+
+- A real connection, with a sandbox account of each app, and pushing menus and availability to it.
+- The VAT return does not yet pick up the input VAT on commission that `payments.settled` books.
+- Driver location and route order: both need the phone to report where it is. Zones and delivery fees belong to the shop that takes the order.
+- Delivery of an app order by an own driver was tried only with typed orders and the test app.

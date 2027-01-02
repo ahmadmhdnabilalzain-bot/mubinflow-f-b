@@ -1,6 +1,8 @@
 import type { BodyOf, Branch, BranchInput, Brand, Company, identityApi } from '@mubinflow/contracts'
+import { z } from 'zod'
+import { TWO_STEP_SETTING } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
-import { notFound } from '../../../platform/errors.ts'
+import { conflict, notFound } from '../../../platform/errors.ts'
 import { toBranch, toBrand, toCompany } from '../infrastructure/mappers.ts'
 
 const columns = (input: BranchInput) => ({
@@ -39,6 +41,8 @@ export async function createBranch(ctx: Ctx, input: BranchInput): Promise<Branch
 }
 
 export async function updateBranch(ctx: Ctx, id: string, input: BranchInput): Promise<Branch> {
+  // The right has to be held for the branch that is changed, not for some other one.
+  ctx.inBranch(id).require('identity.manage_company')
   const row = await ctx.tx
     .updateTable('identity.branch')
     .set(columns(input))
@@ -65,6 +69,16 @@ export async function getBranch(ctx: Ctx, id: string = ctx.branch): Promise<Bran
   return toBranch(row)
 }
 
+/**
+ * Refuses to sell anything in a paused branch. Money already owed can still be taken. A closed branch is refused by
+ * the account's own rules, which say so in their own words.
+ */
+export async function assertSelling(ctx: Ctx): Promise<void> {
+  if ((await getBranch(ctx)).status === 'paused') {
+    throw conflict('branch_paused', 'This branch is paused and is not selling')
+  }
+}
+
 export async function listBranches(ctx: Ctx): Promise<Branch[]> {
   const rows = await ctx.tx
     .selectFrom('identity.branch')
@@ -82,14 +96,14 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
     .where('id', '=', ctx.companyId)
     .executeTakeFirst()
   if (!row) throw notFound('Company')
-  return toCompany(row)
+  return toCompany(row, await ctx.setting(TWO_STEP_SETTING, z.boolean(), false))
 }
 
 export async function updateCompany(
   ctx: Ctx,
   input: BodyOf<typeof identityApi.updateCompany>,
 ): Promise<Company> {
-  const row = await ctx.tx
+  await ctx.tx
     .updateTable('identity.company')
     .set({
       name: input.name,
@@ -101,15 +115,25 @@ export async function updateCompany(
       largeTaxpayer: input.largeTaxpayer,
     })
     .where('id', '=', ctx.companyId)
-    .returningAll()
-    .executeTakeFirstOrThrow()
+    .execute()
   await ctx.audit('identity.company_updated', {
     entity: 'company',
     entityId: ctx.companyId,
     details: { ...input },
   })
   await ctx.live('identity', { branchId: null })
-  return toCompany(row)
+  return getCompany(ctx)
+}
+
+/** The company has said that it now sells with the system. Only the first time counts. */
+export async function markSetupComplete(ctx: Ctx): Promise<void> {
+  await ctx.tx
+    .updateTable('identity.company')
+    .set({ setupCompletedAt: ctx.now.toISOString() })
+    .where('id', '=', ctx.companyId)
+    .where('setupCompletedAt', 'is', null)
+    .execute()
+  await ctx.live('identity', { branchId: null })
 }
 
 export async function listBrands(ctx: Ctx): Promise<Brand[]> {

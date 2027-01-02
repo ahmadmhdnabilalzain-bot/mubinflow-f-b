@@ -1,8 +1,12 @@
 import { type ReceiptDocument, taxApi } from '@mubinflow/contracts'
+import { unitPriceSold } from '@mubinflow/core'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { ReceiptPrinterButton } from '@/features/devices/receipt-button'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import commonAr from '@/shared/i18n/locales/common/ar.json'
+import commonEn from '@/shared/i18n/locales/common/en.json'
 import ar from '@/shared/i18n/locales/tax/ar.json'
 import en from '@/shared/i18n/locales/tax/en.json'
 import { Button, PrintButton } from '@/shared/ui'
@@ -48,8 +52,11 @@ function titleKey(doc: ReceiptDocument): Key {
 export function Receipt({
   doc,
   onPrinted,
+  home = '/money/invoices',
 }: {
   doc: ReceiptDocument
+  /** Where "Close" leads when the paper was the first thing opened here. */
+  home?: string
   /** For somebody who prints but may not use the tax screens, such as a waiter who takes money. */
   onPrinted?: () => void
 }) {
@@ -58,6 +65,15 @@ export function Receipt({
   const narrow = search.get('size') === '80'
   const title = both(titleKey(doc))
   const [copy, setCopy] = useState(doc.copy)
+  const navigate = useNavigate()
+  const location = useLocation()
+  // Back to where the person came from. A browser closes only a tab that a script or a link opened, so on a till
+  // without a Back button asking it to close did nothing.
+  const close = () => {
+    if (location.key !== 'default') return navigate(-1)
+    window.close()
+    navigate(home, { replace: true })
+  }
   const mark = useAction(taxApi.markPrinted)
   const { mutate } = mark
   useEffect(() => {
@@ -70,6 +86,8 @@ export function Receipt({
     return () => window.removeEventListener('afterprint', printed)
   }, [doc.id, mutate, onPrinted])
   const { seller, buyer, totals, credit } = doc
+  const code = `emirate.${seller.emirate}` as keyof typeof commonEn
+  const emirate = { en: commonEn[code], ar: (commonAr as Record<string, string>)[code] ?? commonEn[code] }
   return (
     <main
       className={
@@ -81,7 +99,8 @@ export function Receipt({
       <style>{narrow ? '@page { size: 80mm auto; margin: 3mm }' : '@page { size: A4; margin: 12mm }'}</style>
       <div className="mb-4 flex gap-2" data-no-print>
         <PrintButton />
-        <Button variant="quiet" onClick={() => window.close()}>
+        <ReceiptPrinterButton id={doc.id} type={doc.type} />
+        <Button variant="quiet" onClick={close}>
           {t('common:close')}
         </Button>
       </div>
@@ -104,7 +123,8 @@ export function Receipt({
           </p>
         )}
         <p>
-          {[seller.branchName, seller.address].filter(Boolean).join(', ')}, {seller.emirate}
+          {[seller.branchName, seller.address].filter(Boolean).join(', ')}, {emirate.en} /{' '}
+          <bdi lang="ar">{emirate.ar}</bdi>
         </p>
         {seller.addressAr && (
           <p lang="ar" dir="rtl">
@@ -177,6 +197,12 @@ export function Receipt({
                 {line.options.map((o) => (
                   <span key={`${o.optionId}${o.name}`} className="block ps-3">
                     + {o.name}
+                    {o.nameAr && (
+                      <>
+                        {' · '}
+                        <bdi lang="ar">{o.nameAr}</bdi>
+                      </>
+                    )}
                   </span>
                 ))}
                 {line.discountFils > 0 && (
@@ -189,7 +215,7 @@ export function Receipt({
               {!narrow && (
                 <>
                   <td className="py-1 text-end num">{line.qty / 1000}</td>
-                  <td className="py-1 text-end num">{aed(line.unitPriceFils)}</td>
+                  <td className="py-1 text-end num">{aed(unitPriceSold(line))}</td>
                   <td className="py-1 text-end num">
                     <bdi>
                       {line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · {aed(line.vatFils)}

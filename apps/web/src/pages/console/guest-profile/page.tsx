@@ -7,7 +7,7 @@ import { GuestForm } from '@/features/guests/guest-form'
 import { Needs } from '@/features/guests/parts'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { Badge, Button, PageHeader, QueryView, Tabs } from '@/shared/ui'
+import { Badge, Button, LinkButton, PageHeader, QueryView, Tabs } from '@/shared/ui'
 import { AllergyDialog, StatusDialog } from './dialogs.tsx'
 import { Loyalty } from './loyalty.tsx'
 import { Overview } from './overview.tsx'
@@ -34,6 +34,9 @@ export default function GuestProfilePage() {
                     {t('profile.edit')}
                   </Button>
                 )}
+                <LinkButton variant="secondary" to={`/print/guest-cards?guest=${guest.id}`}>
+                  {t('card.print_own')}
+                </LinkButton>
                 {can('guests.health') && (
                   <Button variant="secondary" onClick={() => setDialog('allergies')}>
                     {t('profile.edit_allergies')}

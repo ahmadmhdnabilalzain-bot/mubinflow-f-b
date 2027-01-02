@@ -8,6 +8,8 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
   const x = useText()
   const items = new Map(menu.items.map((i) => [i.id, i]))
   if (menu.sections.length === 0) return <p className="py-8 text-center">{x.t('menu.empty')}</p>
+  // The small pictures in the list are credited together at the foot of the page.
+  const credited = menu.items.filter((i) => i.imageFileId && i.pictureCredit)
   return (
     <>
       <nav aria-label={x.t('menu.sections')} className="sticky top-0 z-10 -mx-3 bg-canvas px-3 py-2">
@@ -39,6 +41,18 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
           </ul>
         </section>
       ))}
+      {credited.length > 0 && (
+        <footer className="pb-4 text-xs text-ink-soft">
+          <h2 className="font-semibold">{x.t('photos')}</h2>
+          <ul>
+            {credited.map((i) => (
+              <li key={i.id}>
+                {x.name(i)}: <bdi>{i.pictureCredit}</bdi>
+              </li>
+            ))}
+          </ul>
+        </footer>
+      )}
     </>
   )
 }
@@ -78,14 +92,17 @@ function Dish({ item, onPick }: { item: GuestItem; onPick: () => void }) {
         </span>
       </span>
       {item.imageFileId && (
-        <img
-          src={picture(item.imageFileId, 160)}
-          alt=""
-          loading="lazy"
-          width={80}
-          height={80}
-          className="size-20 shrink-0 rounded-control object-cover"
-        />
+        <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
+          <img
+            src={picture(item.imageFileId, 160)}
+            alt=""
+            loading="lazy"
+            width={80}
+            height={80}
+            className="size-20 rounded-control object-cover"
+          />
+          {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
+        </span>
       )}
     </button>
   )

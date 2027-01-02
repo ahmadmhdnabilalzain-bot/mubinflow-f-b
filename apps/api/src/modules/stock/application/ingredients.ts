@@ -7,7 +7,7 @@ import {
   type StockImportRow,
   type StockRow,
 } from '@mubinflow/contracts'
-import { addDays, baseUnitOf, costOf, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
+import { addDays, baseUnitOf, costOf, localDate, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -17,8 +17,11 @@ import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
-import { announceLow, defaultPlace, post, today, usable } from './movements.ts'
+import { consignedHere } from './consigned.ts'
+import { mergedInto } from './merged.ts'
+import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
+import { refreshAllSubstituteAllergens } from './substitutes.ts'
 
 /** Every ingredient, or the ones named, with their purchase units. */
 export async function ingredientIndex(ctx: Ctx, ids?: readonly string[]): Promise<Ingredient[]> {
@@ -99,6 +102,8 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
     entityId: id,
     details: { name: data.name },
   })
+  // Its allergens may be on dishes that are using it as a stand-in.
+  await refreshAllSubstituteAllergens(ctx)
   await ctx.live('stock', { branchId: null })
   const [saved] = await ingredientIndex(ctx, [id])
   if (!saved) throw notFound('Ingredient')
@@ -107,7 +112,9 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
 
 /** What the branch has of each ingredient, with level, cost and anything that needs attention. */
 export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<StockRow[]> {
-  const ingredients = await ingredientIndex(ctx, ids)
+  // A joined ingredient lives on under its keeper. It is listed only when somebody asks for it by name.
+  const joined = ids ? new Map<string, string>() : await mergedInto(ctx)
+  const ingredients = (await ingredientIndex(ctx, ids)).filter((i) => !joined.has(i.id))
   if (ingredients.length === 0) return []
   const levels = await ctx.tx
     .selectFrom('stock.level as l')
@@ -184,10 +191,48 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
     .execute()
   if (levels.length === 0) return 0
   const book = await loadBook(ctx)
+  // Less what is still a supplier's. What of theirs was used and not yet billed counts against the value, as in the
+  // books, where its cost has gone out and its bill has not come in.
+  const theirs = await consignedHere(ctx)
   return levels.reduce((sum, { ingredientId, qty }) => {
     const unit = book.unit(ingredientId)
-    return sum + (unit.missing.length === 0 ? microToFils(costOf(Number(qty), unit.cost)) : 0)
+    const own = Number(qty) - (theirs.get(ingredientId) ?? 0)
+    return (
+      sum + (unit.missing.length === 0 ? Math.sign(own) * microToFils(costOf(Math.abs(own), unit.cost)) : 0)
+    )
   }, 0)
+}
+
+const NAMED = 5
+
+/**
+ * Once each morning, when there is still time to order: one message for the branch with everything under its level.
+ * Names the ones that have run out first, then the ones furthest under.
+ */
+export async function alertLow(ctx: Ctx): Promise<void> {
+  const low = (await stockList(ctx)).filter((s) => s.status === 'active' && s.low)
+  if (low.length === 0) return
+  const left = (s: StockRow) => Math.max(0, s.onHandQty - s.blockedQty) / (s.reorderQty || 1)
+  low.sort((a, b) => left(a) - left(b) || a.name.localeCompare(b.name))
+  const more = low.length > NAMED ? ` +${low.length - NAMED}` : ''
+  const first = low.slice(0, NAMED)
+  await ctx.notify({
+    kind: 'stock.low_list',
+    severity: 'warning',
+    params: {
+      count: low.length,
+      names: first.map((s) => s.name).join(', ') + more,
+      namesAr: first.map((s) => s.nameAr ?? s.name).join('، ') + more,
+    },
+    link: '/stock?show=low',
+    // Ingredient names are nothing private: an email may list them.
+    away: {
+      en: first.map((s) => s.name).join(', ') + more,
+      ar: first.map((s) => s.nameAr ?? s.name).join('، ') + more,
+    },
+    permission: 'stock.manage',
+    dedupeKey: `stock.low_list:${ctx.branch}:${localDate(ctx.now)}`,
+  })
 }
 
 /** Menu items whose own recipe leads to this ingredient. */
@@ -228,6 +273,31 @@ export async function recentUse(ctx: Ctx): Promise<Map<string, { qty: number; da
       },
     ]),
   )
+}
+
+/** What each ingredient was used, day by day, since a day: sold, prepared from, wasted and eaten by staff. */
+export async function dailyUse(
+  ctx: Ctx,
+  since: string,
+): Promise<Map<string, { firstUsed: string; usedOn: Map<string, number> }>> {
+  const rows = await ctx.tx
+    .selectFrom('stock.movement')
+    .select((eb) => ['ingredientId', 'businessDay', eb.fn.sum<string>('qty').as('qty')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', since)
+    .where('kind', 'in', ['sale', 'sale_reversed', 'production_out', 'waste', 'staff_meal'])
+    .groupBy(['ingredientId', 'businessDay'])
+    .orderBy('businessDay')
+    .execute()
+  const merged = await mergedInto(ctx)
+  const out = new Map<string, { firstUsed: string; usedOn: Map<string, number> }>()
+  for (const r of rows) {
+    const id = merged.get(r.ingredientId) ?? r.ingredientId
+    const use = out.get(id) ?? { firstUsed: r.businessDay, usedOn: new Map<string, number>() }
+    use.usedOn.set(r.businessDay, (use.usedOn.get(r.businessDay) ?? 0) - Number(r.qty))
+    out.set(id, use)
+  }
+  return out
 }
 
 export async function ingredientDetail(ctx: Ctx, id: string): Promise<IngredientDetail> {
@@ -322,11 +392,11 @@ export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<
     })
     .onConflict((c) => c.columns(['branchId', 'ingredientId']).doUpdateSet(values))
     .execute()
-  // Raising the level above what is there is a crossing too: the owner should hear about it now.
+  // Raising the level above what is there is a crossing too.
   const { qty: now } = await usable(ctx, ingredientId, await blockedStock(ctx))
   const was = old?.reorderQty ?? null
   if (input.reorderQty !== null && now < input.reorderQty && (was === null || now >= was)) {
-    await announceLow(ctx, ingredientId, now, input.reorderQty)
+    await announceLow(ctx, [{ ingredientId, now, reorderQty: input.reorderQty }])
   }
   await ctx.audit('stock.level_saved', { entity: 'ingredient', entityId: ingredientId, details: values })
   await ctx.live('stock')
@@ -372,8 +442,67 @@ export async function savePlace(
   return row
 }
 
+export interface ImportedIngredient {
+  id: string
+  /** As it was, when the row changed one that existed. */
+  before: Ingredient | null
+  levelBefore: number | null
+  /** The opening stock the row put in, if it did. */
+  opened: { sourceId: string; qty: number; netFils: number } | null
+}
+
+/**
+ * Takes opening stock out again, with its value, unless anything has moved the stock since: then the figure is no
+ * longer only what the file said. Says whether it did.
+ */
+export async function takeBackOpening(
+  ctx: Ctx,
+  ingredientId: string,
+  opened: NonNullable<ImportedIngredient['opened']>,
+): Promise<boolean> {
+  await lockStock(ctx, [ingredientId])
+  const since = await ctx.tx
+    .selectFrom('stock.movement')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .where('ingredientId', '=', ingredientId)
+    .where('sourceId', '!=', opened.sourceId)
+    // An earlier import that was taken back left nothing behind.
+    .where('kind', '!=', 'opening')
+    .limit(1)
+    .executeTakeFirst()
+  if (since) return false
+  const day = await today(ctx)
+  const sourceId = ctx.newId()
+  await post(
+    ctx,
+    [{ ingredientId, qty: -opened.qty, kind: 'opening', sourceId, valueMicro: -opened.netFils * 10_000 }],
+    day,
+  )
+  if (opened.netFils > 0) {
+    await ctx.emit('stock.value_changed', {
+      sourceId,
+      kind: 'opening',
+      valueFils: -opened.netFils,
+      businessDay: day,
+    })
+  }
+  return true
+}
+
+/** Whether any dish or preparation is made with it. */
+export async function usedInRecipes(ctx: Ctx, ingredientId: string): Promise<boolean> {
+  const book = await loadBook(ctx)
+  return [...book.recipes.values()].some((r) => r.lines.some((l) => l.ingredientId === ingredientId))
+}
+
 /** Rows from a spreadsheet. Names that exist are updated; opening stock is only taken once. */
-export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>[]) {
+export async function importRows(
+  ctx: Ctx,
+  rows: z.output<typeof StockImportRow>[],
+  /** Told of every ingredient written, for the caller that wants to take the import back. */
+  written?: (ingredient: ImportedIngredient) => Promise<void>,
+) {
   const existing = new Map(
     (await ingredientIndex(ctx)).filter((i) => i.status === 'active').map((i) => [i.name.toLowerCase(), i]),
   )
@@ -395,20 +524,36 @@ export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>
     })
     existing.set(row.name.toLowerCase(), saved)
     result[found ? 'updated' : 'created'] += 1
+    const about: ImportedIngredient = { id, before: found ?? null, levelBefore: null, opened: null }
+    if (written) {
+      const level = await ctx.tx
+        .selectFrom('stock.branchIngredient')
+        .select('reorderQty')
+        .where('branchId', '=', ctx.branch)
+        .where('ingredientId', '=', id)
+        .executeTakeFirst()
+      about.levelBefore = level?.reorderQty ?? null
+    }
     if (row.reorderLevel !== null && row.reorderLevel !== undefined) {
       await saveLevel(ctx, id, { reorderQty: toMilli(row.reorderLevel, row.unit), leadDays: 2 })
     }
     const qty = row.openingQty ? toMilli(row.openingQty, row.unit) : 0
-    if (qty <= 0) continue
+    if (qty <= 0) {
+      await written?.(about)
+      continue
+    }
     const opened = await ctx.tx
       .selectFrom('stock.movement')
-      .select('id')
+      .select((eb) => eb.fn.sum<string | null>('qty').as('qty'))
       .where('branchId', '=', ctx.branch)
       .where('ingredientId', '=', id)
       .where('kind', '=', 'opening')
-      .limit(1)
       .executeTakeFirst()
-    if (opened) continue
+    // Opening stock that was taken back adds up to nothing, and can be put in again.
+    if (Number(opened?.qty ?? 0) !== 0) {
+      await written?.(about)
+      continue
+    }
     // Price of one unit, turned into the price of the opening quantity.
     const unitFils = Math.round((row.openingPrice ?? 0) * 100_000)
     const netFils = Math.round((unitFils * qty) / toMilli(1, row.unit) / 1_000)
@@ -434,6 +579,7 @@ export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>
       })
     }
     result.opened += 1
+    await written?.({ ...about, opened: { sourceId, qty, netFils } })
   }
   await ctx.audit('stock.imported', { details: result })
   return result

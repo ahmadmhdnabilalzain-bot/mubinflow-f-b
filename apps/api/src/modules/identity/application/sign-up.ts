@@ -1,8 +1,9 @@
 import type { BodyOf, identityApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import type { Ctx } from '../../../platform/context.ts'
 import { hashSecret } from '../../../platform/crypto.ts'
-import { withSystem } from '../../../platform/db.ts'
+import { type Database, withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
@@ -15,10 +16,12 @@ type SignUp = BodyOf<typeof identityApi.signUp>
 export async function createCompany(
   services: Services,
   input: SignUp,
+  /** services.side when the caller already holds a connection. */
+  pool: Database = services.db,
 ): Promise<{ companyId: string; branchId: string; userId: string }> {
   const companyId = newId(services.clock.now().getTime())
   const passwordHash = await hashSecret(input.password, services.config.scryptCost)
-  return runAs(services, { companyId, actor: SYSTEM_ACTOR }, async (ctx) => {
+  const work = async (ctx: Ctx) => {
     await ctx.tx
       .insertInto('identity.company')
       .values({
@@ -40,6 +43,7 @@ export async function createCompany(
         companyId,
         name: input.ownerName,
         email: input.email,
+        phone: input.phone || null,
         language: input.language,
         passwordHash,
       })
@@ -52,7 +56,8 @@ export async function createCompany(
     const branch = await createBranch(ctx, input.branch)
     await ctx.audit('identity.company_created', { entity: 'company', entityId: companyId })
     return { companyId, branchId: branch.id, userId }
-  })
+  }
+  return runAs(services, { companyId, actor: SYSTEM_ACTOR }, work, pool)
 }
 
 export async function signUp(ctx: PublicCtx, input: SignUp) {

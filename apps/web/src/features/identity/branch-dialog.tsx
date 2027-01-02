@@ -4,6 +4,7 @@ import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
 import { Button, Dialog, SelectField, TextField, Toggle, useErrorText, useToast } from '@/shared/ui'
+import { BranchCompany } from './branch-company.tsx'
 import { BranchRuleFields } from './branch-fields.tsx'
 
 /** Adds a branch, or changes one. */
@@ -49,6 +50,11 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
         </>
       }
     >
+      {branch && (
+        <div className="mb-5">
+          <BranchCompany branchId={branch.id} />
+        </div>
+      )}
       <form noValidate onSubmit={submit} className="grid gap-5">
         {error && (
           <p role="alert" className="text-danger">
@@ -90,6 +96,7 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
         />
         <SelectField
           label={t('branch.status')}
+          hint={t('branch.status_hint')}
           options={(['active', 'paused', 'closed'] as const).map((s) => ({
             value: s,
             label: t(`branch.status.${s}`),

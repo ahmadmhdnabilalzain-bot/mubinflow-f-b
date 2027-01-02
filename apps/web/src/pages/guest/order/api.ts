@@ -1,5 +1,11 @@
 // Types only: the shared contract checks these calls without shipping its schemas to the guest's phone.
-import type { guestOrderingApi as Api, BodyInput, Endpoint, ResponseOf } from '@mubinflow/contracts'
+import type {
+  guestOrderingApi as Api,
+  BodyInput,
+  Endpoint,
+  phoneOrderApi as Phone,
+  ResponseOf,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 
 export class Refused extends Error {
@@ -51,16 +57,36 @@ const post = async <T>(path: string, body?: unknown, key?: string) =>
 export const api = {
   scan: (code: string) => post<Out<'scan'>>('/guest/scan', { code }),
   shopInfo: (branch: string) => get<Out<'shopInfo'>>(`/guest/shop/${encodeURIComponent(branch)}`),
-  shopStart: (branch: string) => post<Out<'shopStart'>>(`/guest/shop/${encodeURIComponent(branch)}/start`),
+  shopStart: (branch: string, key: string | null) =>
+    post<Out<'shopStart'>>(
+      `/guest/shop/${encodeURIComponent(branch)}/start${key ? `?key=${encodeURIComponent(key)}` : ''}`,
+    ),
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
   menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
   send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),
+  checkOffer: (code: string) => post<Out<'checkOffer'>>('/guest/offer', { code }),
   tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
   call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
+  openBill: (token: string) =>
+    post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),
+  payOpenedBill: (body: BodyInput<typeof Phone.payBill>) =>
+    post<ResponseOf<typeof Phone.payBill>>('/guest/bill-pay', body),
+  checkBillPayment: (paymentId: string) =>
+    post<ResponseOf<typeof Phone.checkPayment>>('/guest/bill-check', { paymentId }),
+  appOffers: (body: In<'appOffers'>) => post<Out<'appOffers'>>('/guest/app/offers', body),
+  stopAppOffers: (body: In<'stopAppOffers'>) => post<Out<'stopAppOffers'>>('/guest/app/offers/stop', body),
+  rate: (body: In<'rate'>) => post<Out<'rate'>>('/guest/rating', body),
+  rateReceipt: (token: string, body: In<'rateReceipt'>) =>
+    post<Out<'rateReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/rating`, body),
+  emailReceipt: (token: string, body: In<'emailReceipt'>) =>
+    post<Out<'emailReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/email`, body),
+  sendReceipt: (token: string, body: In<'sendReceipt'>) =>
+    post<Out<'sendReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/send`, body),
   phoneCode: (body: In<'phoneCode'>) => post<Out<'phoneCode'>>('/guest/phone-code', body),
   phoneVerify: (body: In<'phoneVerify'>) => post<Out<'phoneVerify'>>('/guest/phone-code/verify', body),
 }

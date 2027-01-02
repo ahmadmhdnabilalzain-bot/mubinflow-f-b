@@ -2,8 +2,37 @@ import type { AppModule } from '../../platform/module.ts'
 import { identityRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from identity. */
-export { getBranch, getCompany, listBranches, listBrands } from './application/branches.ts'
+export {
+  assertSelling,
+  createBranch,
+  getBranch,
+  getCompany,
+  listBranches,
+  listBrands,
+  markSetupComplete,
+  updateBranch,
+  updateCompany,
+} from './application/branches.ts'
+export { closeCompany } from './application/closing.ts'
+export { createDevice, getDevice, listDevices } from './application/devices.ts'
+export { attempt, clearFailures, forgive } from './application/guard.ts'
+export { entityAt, listBranchEntities, listLegalEntities } from './application/legal-entities.ts'
+export { recoverFromServer } from './application/recovery.ts'
+export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
-export { listNames } from './application/users.ts'
+export {
+  createUser,
+  listNames,
+  listUsers,
+  mayWorkAt,
+  ownerOf,
+  setOwnerSignIn,
+  updateUser,
+} from './application/users.ts'
+export {
+  type PasswordResetMessage,
+  type PasswordResetSender,
+  setPasswordResetSender,
+} from './infrastructure/reset-sender.ts'
 
 export const identityModule: AppModule = { name: 'identity', routes: identityRoutes }

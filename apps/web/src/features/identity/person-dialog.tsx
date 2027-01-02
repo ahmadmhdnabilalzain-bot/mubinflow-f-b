@@ -15,6 +15,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { PersonCards } from './person-cards.tsx'
 import type { CustomRole } from './role-dialog.tsx'
 
 /** Adds a person who can sign in, or changes one. */
@@ -38,6 +39,9 @@ export function PersonDialog({
   }
   const create = useAction(identityApi.createUser, { refreshes: [identityApi.listUsers], onDone: done })
   const update = useAction(identityApi.updateUser, { refreshes: [identityApi.listUsers], onDone: done })
+  // Somebody who runs one branch can only give roles there, so that is where a new role starts.
+  const runsAll = me.permissions.includes('identity.manage_users')
+  const startsIn = runsAll && me.branches.length === 1 ? null : branch.id
   const form = useZodForm(UserInput, 'identity', {
     name: person?.name ?? '',
     nameAr: person?.nameAr ?? '',
@@ -45,13 +49,16 @@ export function PersonDialog({
     phone: person?.phone ?? '',
     language: person?.language ?? me.company.language,
     status: person?.status ?? 'active',
-    roles: person?.roles ?? [
-      { branchId: me.branches.length > 1 ? branch.id : null, builtinRole: 'waiter', roleId: null },
-    ],
+    roles: person?.roles ?? [{ branchId: startsIn, builtinRole: 'waiter', roleId: null }],
+    reportDays: person?.reportDays ?? null,
   })
   const held = useFieldArray({ control: form.control, name: 'roles' })
   const { errors } = form.formState
-  const error = create.error ?? update.error
+  const resetStep = useAction(identityApi.resetTwoStep, {
+    refreshes: [identityApi.listUsers],
+    onDone: done,
+  })
+  const error = create.error ?? update.error ?? resetStep.error
   const empty = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
   const submit = form.handleSubmit((body) =>
     person ? update.mutate({ params: { id: person.id }, body }) : create.mutate({ body }),
@@ -81,6 +88,14 @@ export function PersonDialog({
         )}
         <TextField label={t('people.name')} error={errors.name?.message} {...form.register('name')} />
         <TextField label={t('people.nameAr')} dir="rtl" lang="ar" {...form.register('nameAr')} />
+        <TextField
+          label={t('people.report_days')}
+          hint={t('people.report_days_hint')}
+          inputMode="numeric"
+          dir="ltr"
+          error={errors.reportDays?.message}
+          {...form.register('reportDays', { setValueAs: (v) => (v === '' || v === null ? null : Number(v)) })}
+        />
         {held.fields.map((row, i) => (
           <div key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
             <Controller
@@ -132,7 +147,9 @@ export function PersonDialog({
           size="sm"
           className="justify-self-start"
           icon={<Plus className="size-4" aria-hidden />}
-          onClick={() => held.append({ branchId: null, builtinRole: 'waiter', roleId: null })}
+          onClick={() =>
+            held.append({ branchId: runsAll ? null : branch.id, builtinRole: 'waiter', roleId: null })
+          }
         >
           {t('roles.add')}
         </Button>
@@ -146,6 +163,7 @@ export function PersonDialog({
           autoComplete="off"
           {...form.register('pin', { setValueAs: empty })}
         />
+        {person && <PersonCards userId={person.id} />}
         <TextField
           label={t('people.email')}
           type="email"
@@ -163,6 +181,19 @@ export function PersonDialog({
           autoComplete="new-password"
           {...form.register('password', { setValueAs: empty })}
         />
+        {person?.hasTwoStep && person.id !== me.user.id && (
+          <div className="grid gap-2 rounded-card border border-line p-3">
+            <p>{t('people.two_step_on')}</p>
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              busy={resetStep.isPending}
+              onClick={() => resetStep.mutate({ params: { id: person.id } })}
+            >
+              {t('people.two_step_reset')}
+            </Button>
+          </div>
+        )}
         <TextField label={t('people.phone')} type="tel" dir="ltr" {...form.register('phone')} />
         <SelectField
           label={t('people.language')}

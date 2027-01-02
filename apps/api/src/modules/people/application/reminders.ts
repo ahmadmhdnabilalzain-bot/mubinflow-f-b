@@ -1,5 +1,5 @@
 import type { CreditNoteDocument, InvoiceDocument } from '@mubinflow/contracts'
-import { addDays, daysBetween, localDate } from '@mubinflow/core'
+import { addDays, daysBetween, localDate, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { previousMonth } from '../domain/time.ts'
 import { allStaff } from './common.ts'
@@ -82,8 +82,14 @@ export async function remindOpenTasks(ctx: Ctx): Promise<void> {
   })
 }
 
+const localHour = (at: string | undefined): number | null =>
+  at ? new Date(Date.parse(at) + UAE_OFFSET_MINUTES * 60_000).getUTCHours() : null
+
 /** Keeps what each person sold. A second delivery of the same event adds nothing. */
 export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void> {
+  // A replacement repeats a sale: its guests and the tips already on the old invoice are counted there.
+  const replacement = !!invoice.replacesInvoiceId
+  const tipped = replacement ? invoice.payments.filter((p) => p.fresh) : invoice.payments
   await ctx.tx
     .insertInto('people.sale')
     .values({
@@ -94,10 +100,12 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
       invoiceId: invoice.id,
       userId: invoice.staffId,
       businessDay: invoice.businessDay,
+      localHour: localHour(invoice.issuedAt),
+      covers: replacement ? null : (invoice.covers ?? null),
       netFils: invoice.totals.netFils,
       serviceChargeFils: invoice.totals.serviceChargeFils,
       // Cash tips stay with whoever received them. Card and other tips reach the company first.
-      tipFils: invoice.payments.filter((p) => p.method !== 'cash').reduce((sum, p) => sum + p.tipFils, 0),
+      tipFils: tipped.filter((p) => p.method !== 'cash').reduce((sum, p) => sum + p.tipFils, 0),
     })
     .onConflict((c) => c.columns(['companyId', 'branchId', 'sourceId']).doNothing())
     .execute()

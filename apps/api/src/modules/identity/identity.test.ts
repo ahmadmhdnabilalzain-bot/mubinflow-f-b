@@ -1,6 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { totpCode } from '../../platform/crypto.ts'
 
 let t: TestApp
@@ -255,4 +255,20 @@ describe('platform guarantees', () => {
     expect(response.statusCode).toBe(200)
     expect(Object.keys(response.json().paths)).toContain('/identity/login')
   })
+})
+
+it('keeps the number a new owner signs up with', async () => {
+  const email = 'with-number@example.com'
+  const { token } = await t.anonymous().call(identityApi.signUp, {
+    body: {
+      companyName: 'Sea View',
+      ownerName: 'Maha',
+      email,
+      password: 'correct horse battery',
+      phone: '+971 50 000 0000',
+      branch: { name: 'Main', emirate: 'DXB', venueTypes: ['cafe'] },
+    },
+  })
+  const owner = new Client(t.app, { token })
+  expect((await owner.call(identityApi.listUsers))[0]?.phone).toBe('+971 50 000 0000')
 })

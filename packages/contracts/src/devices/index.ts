@@ -1,0 +1,536 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Channel, Fils, Id, IdParams, IsoDate, IsoDateTime, Name, Ok } from '../shared/fields.ts'
+import { PrepArea } from '../shared/food.ts'
+
+/** Public contract of the devices module: printers, drawer, card terminal, scale, customer screen and the bridge. */
+
+export const PeripheralKind = z.enum(['printer', 'terminal', 'scale', 'pager'])
+export type PeripheralKind = z.infer<typeof PeripheralKind>
+
+/**
+ * network: "host:port", port 9100 by default. usb and serial: the path or port the bridge found. system: a printer the
+ * computer knows by name. test: the built-in pretend terminal or scale.
+ */
+export const Connection = z.enum(['network', 'usb', 'serial', 'system', 'test'])
+export type Connection = z.infer<typeof Connection>
+
+export const PeripheralStatus = z.enum(['unknown', 'ok', 'paper_low', 'no_paper', 'cover_open', 'offline'])
+export type PeripheralStatus = z.infer<typeof PeripheralStatus>
+
+/** What a printer is used for. */
+export const PrintUse = z.enum(['kitchen', 'receipt', 'report', 'label'])
+export type PrintUse = z.infer<typeof PrintUse>
+
+/** An empty list means "all". A dish or document goes to every route that matches, so one item can print twice. */
+export const BuzzerNumber = z.int().min(1).max(999)
+
+export const ReplaceableDevice = z.object({
+  id: Id,
+  name: z.string(),
+  kind: z.string(),
+  /** Names of the printers and other hardware set up for this device in particular. */
+  hardware: z.array(z.string()),
+})
+export type ReplaceableDevice = z.infer<typeof ReplaceableDevice>
+
+export const PrintRoute = z.object({
+  use: PrintUse,
+  stationIds: z.array(Id).default([]),
+  areas: z.array(PrepArea).default([]),
+  channels: z.array(Channel).default([]),
+  tillIds: z.array(Id).default([]),
+  copies: z.int().min(1).max(3).default(1),
+})
+export type PrintRoute = z.infer<typeof PrintRoute>
+
+export const PeripheralInput = z.object({
+  kind: PeripheralKind,
+  name: Name,
+  connection: Connection,
+  address: z.string().trim().max(200).default(''),
+  /** The bridge that reaches it. Empty: whichever bridge of the branch asks first. */
+  bridgeId: Id.nullable().default(null),
+  /** Dots across: 576 for 80 mm paper, 384 for 58 mm. */
+  widthDots: z.union([z.literal(576), z.literal(384)]).default(576),
+  cuts: z.boolean().default(true),
+  /** A cash drawer is plugged into this printer. */
+  drawer: z.boolean().default(false),
+  /** Takes over when this one fails. */
+  spareId: Id.nullable().default(null),
+  /** The till that uses this terminal or scale. Empty: every till. */
+  tillId: Id.nullable().default(null),
+  /** Card terminals only. */
+  provider: z.enum(['test', 'ngenius']).nullable().default(null),
+  routes: z.array(PrintRoute).max(20).default([]),
+})
+export type PeripheralInput = z.infer<typeof PeripheralInput>
+
+export const Peripheral = PeripheralInput.extend({
+  id: Id,
+  status: PeripheralStatus,
+  statusAt: IsoDateTime.nullable(),
+  lastPrintedAt: IsoDateTime.nullable(),
+})
+export type Peripheral = z.infer<typeof Peripheral>
+
+/** A printer the bridge can see, offered when one is added. */
+export const FoundPrinter = z.object({
+  connection: Connection,
+  address: z.string().max(200),
+  name: z.string().max(200),
+})
+export type FoundPrinter = z.infer<typeof FoundPrinter>
+
+export const Bridge = z.object({
+  id: Id,
+  /** The name given when it was connected, or the one given since. */
+  name: z.string(),
+  version: z.string().nullable(),
+  host: z.string().nullable(),
+  platform: z.string().nullable(),
+  seenAt: IsoDateTime.nullable(),
+  online: z.boolean(),
+  found: z.array(FoundPrinter),
+})
+export type Bridge = z.infer<typeof Bridge>
+
+export const Hardware = z.object({
+  peripherals: z.array(Peripheral),
+  bridges: z.array(Bridge),
+  /** The paired tills, to say which one a terminal, scale or printer stands at. */
+  tills: z.array(z.object({ id: Id, name: z.string() })),
+})
+export type Hardware = z.infer<typeof Hardware>
+
+export const JobKind = z.enum([
+  'ticket',
+  'receipt',
+  'report',
+  'label',
+  'test',
+  'drawer',
+  'terminal_sale',
+  'terminal_cancel',
+  'terminal_inquiry',
+  'weigh',
+  'page',
+])
+export type JobKind = z.infer<typeof JobKind>
+
+/** unsure: it may or may not have happened, for example when the computer stopped in the middle. */
+export const JobState = z.enum(['waiting', 'sending', 'done', 'failed', 'unsure', 'cancelled'])
+export type JobState = z.infer<typeof JobState>
+
+export const PrintJob = z.object({
+  id: Id,
+  kind: JobKind,
+  state: JobState,
+  /** What it is, such as "Order 12, Grill". */
+  title: z.string(),
+  printerId: Id.nullable(),
+  printerName: z.string().nullable(),
+  copy: z.boolean(),
+  error: z.string().nullable(),
+  createdAt: IsoDateTime,
+  finishedAt: IsoDateTime.nullable(),
+  /** Nothing has taken it for a while: the bridge is probably off. */
+  stuck: z.boolean(),
+})
+export type PrintJob = z.infer<typeof PrintJob>
+
+export const PrintResult = z.object({
+  /** Empty: no printer is set up for this, so the screen offers the browser's own printing. */
+  jobIds: z.array(Id),
+})
+export type PrintResult = z.infer<typeof PrintResult>
+
+/** A report another module wants on paper, such as a shift report. Both languages are printed. */
+export const PaperReport = z.object({
+  title: z.object({ en: z.string().max(80), ar: z.string().max(80) }),
+  rows: z
+    .array(
+      z.discriminatedUnion('type', [
+        z.object({
+          type: z.literal('line'),
+          en: z.string(),
+          ar: z.string().nullish(),
+          value: z.string().nullish(),
+        }),
+        z.object({ type: z.literal('heading'), en: z.string(), ar: z.string().nullish() }),
+        z.object({ type: z.literal('rule') }),
+      ]),
+    )
+    .max(300),
+})
+export type PaperReport = z.infer<typeof PaperReport>
+
+export const LabelInput = z.object({
+  menuItemId: Id.nullish(),
+  name: Name,
+  nameAr: z.string().trim().max(120).nullish(),
+  /** Grams. With a price per kilo this gives the label's price and barcode. */
+  grams: z.int().min(1).max(99_999),
+  pricePerKgFils: z.int().min(0).max(10_000_000),
+  /** Up to 5 digits. With it the label carries a barcode the till reads. */
+  plu: z
+    .string()
+    .regex(/^\d{1,5}$/)
+    .nullish(),
+  useBy: IsoDate.nullish(),
+  copies: z.int().min(1).max(20).default(1),
+})
+export type LabelInput = z.infer<typeof LabelInput>
+
+/** What a scanned barcode means. grams: read from a scale label. */
+export const Scanned = z.object({ menuItemId: Id, grams: z.int().nullable() })
+export type Scanned = z.infer<typeof Scanned>
+
+export const DisplayLine = z.object({
+  name: z.string().max(200),
+  nameAr: z.string().max(200).nullable(),
+  /** Thousandths of a portion, or grams x 1000 when sold by weight. */
+  qty: z.int(),
+  soldBy: z.enum(['portion', 'weight', 'open']),
+  note: z.string().max(200).nullable(),
+  amountFils: Fils,
+})
+export type DisplayLine = z.infer<typeof DisplayLine>
+
+/** What the customer screen beside a till shows. */
+export const DisplaySnapshot = z.object({
+  mode: z.enum(['idle', 'order', 'pay', 'thanks']),
+  /** Set by the server while the cashier is practising: nothing on the screen is to be paid. */
+  practice: z.boolean().optional(),
+  lines: z.array(DisplayLine).max(200).default([]),
+  totalFils: Fils.default(0),
+})
+export type DisplaySnapshot = z.infer<typeof DisplaySnapshot>
+
+export const Display = DisplaySnapshot.extend({
+  venueName: z.string(),
+  venueNameAr: z.string().nullable(),
+})
+export type Display = z.infer<typeof Display>
+
+/* The bridge. It signs in as a paired device of kind "bridge". */
+
+export const BridgeHello = z.object({
+  version: z.string().max(40),
+  host: z.string().max(100),
+  platform: z.string().max(40),
+  found: z.array(FoundPrinter).max(100).default([]),
+})
+
+export const BridgeJob = z.object({
+  id: Id,
+  /** Goes up when the server queues the same job again. */
+  attempt: z.int(),
+  kind: JobKind,
+  connection: Connection,
+  address: z.string(),
+  provider: z.string().nullable(),
+  /** Base64 of the bytes for the printer. */
+  bytes: z.string().nullable(),
+  /** Card terminal jobs. */
+  attemptId: Id.nullable(),
+  amountFils: z.int().nullable(),
+  /** Which guest buzzer to ring. */
+  buzzer: z.int().nullable(),
+})
+export type BridgeJob = z.infer<typeof BridgeJob>
+
+export const BridgeResult = z.object({
+  result: z.enum(['done', 'failed', 'unsure', 'approved', 'declined', 'cancelled']),
+  error: z.string().max(300).nullish(),
+  status: PeripheralStatus.nullish(),
+  slip: z.string().max(80).nullish(),
+  grams: z.int().min(0).max(1_000_000).nullish(),
+})
+export type BridgeResult = z.infer<typeof BridgeResult>
+
+const JobIds = z.object({ jobIds: z.array(Id) })
+
+/** Whether a receipt comes out by itself when a bill is paid at a till. */
+export const ReceiptChoice = z.enum(['always', 'ask', 'never'])
+export type ReceiptChoice = z.infer<typeof ReceiptChoice>
+
+export const ReceiptChoices = z.object({
+  /** For the till asking. */
+  mine: ReceiptChoice,
+  /** For screens that are not a paired till. */
+  others: ReceiptChoice,
+  tills: z.array(z.object({ id: Id, name: z.string(), choice: ReceiptChoice })),
+})
+export type ReceiptChoices = z.infer<typeof ReceiptChoices>
+
+export const devicesApi = {
+  receiptChoices: endpoint({
+    method: 'GET',
+    path: '/devices/receipt-choices',
+    summary: 'Whether each till prints the receipt by itself',
+    access: 'devices.print',
+    scope: 'branch',
+    response: ReceiptChoices,
+  }),
+  saveReceiptChoice: endpoint({
+    method: 'PUT',
+    path: '/devices/receipt-choices',
+    summary: 'Set whether a till prints the receipt by itself',
+    access: 'devices.manage',
+    scope: 'branch',
+    body: z.object({ tillId: Id.nullable(), choice: ReceiptChoice }),
+    response: Ok,
+  }),
+
+  hardware: endpoint({
+    method: 'GET',
+    path: '/devices/hardware',
+    summary: 'Printers, terminals, scales and bridges of this branch',
+    access: 'devices.manage',
+    scope: 'branch',
+    response: Hardware,
+  }),
+  addPeripheral: endpoint({
+    method: 'POST',
+    path: '/devices/peripherals',
+    summary: 'Add a printer, card terminal or scale',
+    access: 'devices.manage',
+    scope: 'branch',
+    body: PeripheralInput,
+    response: Peripheral,
+  }),
+  updatePeripheral: endpoint({
+    method: 'PUT',
+    path: '/devices/peripherals/:id',
+    summary: 'Change or rename a printer, card terminal or scale',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: PeripheralInput,
+    response: Peripheral,
+  }),
+  removePeripheral: endpoint({
+    method: 'DELETE',
+    path: '/devices/peripherals/:id',
+    summary: 'Take a printer, card terminal or scale away',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  testPeripheral: endpoint({
+    method: 'POST',
+    path: '/devices/peripherals/:id/test',
+    summary: 'Print a test page, or ask a terminal or scale to answer',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: IdParams,
+    response: JobIds,
+  }),
+  openDrawerTest: endpoint({
+    method: 'POST',
+    path: '/devices/peripherals/:id/drawer',
+    summary: 'Open the cash drawer on this printer',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(2).max(200) }),
+    response: JobIds,
+  }),
+  renameBridge: endpoint({
+    method: 'PUT',
+    path: '/devices/bridges/:id',
+    summary: 'Rename a bridge',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ name: Name }),
+    response: Ok,
+  }),
+
+  printReceipt: endpoint({
+    method: 'POST',
+    path: '/devices/print/receipt',
+    summary: 'Print an invoice or credit note on the receipt printer',
+    access: 'devices.print',
+    scope: 'branch',
+    // A receipt of an earlier day needs tax.view: a manager may approve it.
+    approval: true,
+    body: z.object({ invoiceId: Id.nullish(), creditNoteId: Id.nullish() }),
+    response: PrintResult,
+  }),
+  printLabel: endpoint({
+    method: 'POST',
+    path: '/devices/print/label',
+    summary: 'Print a label with weight, price and barcode',
+    access: 'devices.print',
+    scope: 'branch',
+    body: LabelInput,
+    response: PrintResult,
+  }),
+  jobs: endpoint({
+    method: 'GET',
+    path: '/devices/jobs',
+    summary: 'Recent printing, problems first',
+    access: 'devices.print',
+    scope: 'branch',
+    query: z.object({ show: z.enum(['problems', 'recent']).default('problems') }),
+    response: z.array(PrintJob),
+  }),
+  job: endpoint({
+    method: 'GET',
+    path: '/devices/jobs/:id',
+    summary: 'How one job went',
+    access: 'devices.print',
+    scope: 'branch',
+    params: IdParams,
+    response: PrintJob.extend({ grams: z.int().nullable() }),
+  }),
+  jobPicture: endpoint({
+    method: 'GET',
+    path: '/devices/jobs/:id/picture',
+    summary: 'A job as it looks on paper, for screens and the browser printer',
+    access: 'devices.print',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ title: z.string(), widthDots: z.int(), png: z.string() }),
+  }),
+  retryJob: endpoint({
+    method: 'POST',
+    path: '/devices/jobs/:id/retry',
+    summary: 'Try again, or print again as a copy',
+    access: 'devices.print',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ printerId: Id.nullish() }),
+    response: PrintResult,
+  }),
+  dismissJob: endpoint({
+    method: 'POST',
+    path: '/devices/jobs/:id/dismiss',
+    summary: 'Forget a failed job, because it was dealt with',
+    access: 'devices.print',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  weigh: endpoint({
+    method: 'POST',
+    path: '/devices/weigh',
+    summary: 'Ask the scale for the weight on it',
+    access: 'devices.print',
+    scope: 'branch',
+    body: z.object({ tillId: Id.nullish() }),
+    response: PrintResult,
+  }),
+  scanned: endpoint({
+    method: 'GET',
+    path: '/devices/barcodes/:code',
+    summary: 'The menu item a barcode stands for',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    params: z.object({ code: z.string().regex(/^[0-9A-Za-z-]{1,40}$/) }),
+    response: Scanned,
+  }),
+
+  showOnDisplay: endpoint({
+    method: 'PUT',
+    path: '/devices/display/:till',
+    summary: 'Change what the customer screen of a till shows',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    params: z.object({ till: Id }),
+    body: DisplaySnapshot,
+    response: Ok,
+  }),
+  display: endpoint({
+    method: 'GET',
+    path: '/devices/display/:till',
+    summary: 'What the customer screen shows',
+    access: 'device',
+    scope: 'branch',
+    params: z.object({ till: Id }),
+    response: Display,
+  }),
+  displayTills: endpoint({
+    method: 'GET',
+    path: '/devices/tills',
+    summary: 'Tills a customer screen can follow',
+    access: 'device',
+    scope: 'branch',
+    response: z.array(z.object({ id: Id, name: z.string() })),
+  }),
+
+  replaceable: endpoint({
+    method: 'GET',
+    path: '/devices/replaceable',
+    summary: 'Tills and tablets this one can take the place of, and the hardware each has',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.array(ReplaceableDevice),
+  }),
+  takeOverHardware: endpoint({
+    method: 'POST',
+    path: '/devices/take-over',
+    summary: 'Move the printers, drawer, card terminal and scale of a till that broke to this one',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({ deviceId: Id }),
+    response: z.object({ moved: z.array(z.string()) }),
+  }),
+  buzzers: endpoint({
+    method: 'GET',
+    path: '/devices/buzzers',
+    summary: 'Whether guest buzzers can be rung from this branch',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.object({ available: z.boolean() }),
+  }),
+  giveBuzzer: endpoint({
+    method: 'PUT',
+    path: '/devices/orders/:id/buzzer',
+    summary: 'Hand a guest buzzer out with an order. It rings when food or drinks are ready',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ number: BuzzerNumber }),
+    response: Ok,
+  }),
+  ringBuzzer: endpoint({
+    method: 'POST',
+    path: '/devices/buzzers/ring',
+    summary: 'Ring a guest buzzer again',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    body: z.object({ number: BuzzerNumber }),
+    response: Ok,
+  }),
+  bridgeHello: endpoint({
+    method: 'POST',
+    path: '/devices/bridge/hello',
+    summary: 'The bridge says it is there and what it can see',
+    access: 'device',
+    scope: 'branch',
+    body: BridgeHello,
+    response: Ok,
+  }),
+  bridgeJobs: endpoint({
+    method: 'POST',
+    path: '/devices/bridge/jobs',
+    summary: 'The bridge takes what is waiting for it',
+    access: 'device',
+    scope: 'branch',
+    response: z.object({ jobs: z.array(BridgeJob) }),
+  }),
+  bridgeResult: endpoint({
+    method: 'POST',
+    path: '/devices/bridge/jobs/:id/result',
+    summary: 'The bridge says how a job went',
+    access: 'device',
+    scope: 'branch',
+    params: IdParams,
+    body: BridgeResult,
+    response: Ok,
+  }),
+}

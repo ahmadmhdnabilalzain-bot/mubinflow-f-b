@@ -17,7 +17,7 @@ export async function followsCloud(services: Services, inside?: Tx): Promise<boo
       .where('kind', '=', 'cloud')
       .where('revokedAt', 'is', null)
       .executeTakeFirst()
-  return (inside ? await find(inside) : await withSystem(services.db, find)) !== undefined
+  return (inside ? await find(inside) : await withSystem(services.side, find)) !== undefined
 }
 
 /** For figures of the whole company that must be worked out in one place: the cloud, or a venue on its own. */
