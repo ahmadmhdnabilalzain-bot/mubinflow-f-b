@@ -344,7 +344,7 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                       <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                         {away && <Badge>{t('rota.leave')}</Badge>}
                         {shifts.map((s) => (
-                          <div key={s.id} className="grid gap-1">
+                          <div key={s.id} className="grid">
                             <ShiftChip shift={s} data={data} onEdit={() => onEdit({ ...s, exists: true })} />
                             <button
                               type="button"
@@ -355,8 +355,8 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                                 time: `${s.from}–${s.to}`,
                               })}
                               className={cx(
-                                'grid h-11 w-full touch-none cursor-grab place-items-center rounded-control border text-ink-soft print:hidden',
-                                moving.held?.id === s.id ? 'border-brand bg-brand-soft' : 'border-line',
+                                'grid h-7 w-full touch-none cursor-grab place-items-center rounded-control text-ink-soft hover:bg-sunken print:hidden',
+                                moving.held?.id === s.id && 'bg-brand-soft outline-2 outline-brand',
                               )}
                               {...moving.handle(s.id, { row, column })}
                             >
