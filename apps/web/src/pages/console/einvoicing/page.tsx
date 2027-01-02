@@ -111,6 +111,7 @@ function ReadyView({ data }: { data: Readiness }) {
               { value: '', label: t('charges.choose') },
               { value: 'G', label: t('einvoice.goods') },
               { value: 'S', label: t('einvoice.services') },
+              { value: 'B', label: t('einvoice.both') },
             ]}
           />
           <TextField
@@ -118,6 +119,23 @@ function ReadyView({ data }: { data: Readiness }) {
             dir="ltr"
             value={form.itemCode ?? ''}
             onChange={(e) => setForm({ ...form, itemCode: e.target.value || null })}
+          />
+          {!data.checks.find((c) => c.key === 'trn')?.ok && (
+            <TextField
+              label={t('einvoice.tin')}
+              dir="ltr"
+              value={form.tin ?? ''}
+              onChange={(e) => setForm({ ...form, tin: e.target.value || null })}
+            />
+          )}
+          <TextField
+            label={t('einvoice.iban')}
+            hint={t('einvoice.iban_hint')}
+            dir="ltr"
+            value={form.iban ?? ''}
+            onChange={(e) =>
+              setForm({ ...form, iban: e.target.value.replace(/\s/g, '').toUpperCase() || null })
+            }
           />
           <TextField
             label={t('einvoice.appointed_on')}

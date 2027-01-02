@@ -43,6 +43,10 @@ export const Buyer = z.object({
   address: z.string().trim().max(300).nullish(),
   emirate: z.string().nullish(),
   email: z.email().nullish(),
+  /** Trade licence of the buyer. E-invoices to a company without a tax number need it. */
+  tradeLicenceNo: z.string().trim().max(40).nullish(),
+  /** Who issued that licence. */
+  licenceAuthority: z.string().trim().max(120).nullish(),
 })
 export type Buyer = z.infer<typeof Buyer>
 
@@ -435,9 +439,21 @@ export const EInvoiceSettings = z.object({
   /** Who issued the trade licence, as printed on it. */
   licenceAuthority: z.string().trim().max(120).nullable(),
   /** Whether meals count as goods or services is open. The owner's accountant chooses. */
-  itemType: z.enum(['G', 'S']).nullable(),
+  itemType: z.enum(['G', 'S', 'B']).nullable(),
   /** HS code for goods, service code for services. */
   itemCode: z.string().trim().max(20).nullable(),
+  /** Tax identification number (10 digits) of a business that is not registered for VAT. */
+  tin: z
+    .string()
+    .regex(/^1\d{9}$/, '10 digits, starting with 1')
+    .nullable()
+    .default(null),
+  /** Account that transfers go to, printed on invoices paid that way. */
+  iban: z
+    .string()
+    .regex(/^AE\d{21}$/, 'AE followed by 21 digits')
+    .nullable()
+    .default(null),
   /** When the accredited provider was appointed. */
   providerAppointedOn: IsoDate.nullable(),
 })

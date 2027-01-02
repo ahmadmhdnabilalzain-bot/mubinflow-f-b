@@ -282,5 +282,18 @@
   "vat.late_included": "يشمل هذا الإقرار {count} من المستندات العائدة لفترة سبق تقديمها.",
   "vat.arrived_after": "وصل {count} من المستندات المؤرخة في هذه الفترة بعد تقديمها، وستظهر في الإقرار القادم.",
   "buyer.emirate": "إمارة الشركة",
-  "buyer.emirate_none": "غير معروفة"
+  "buyer.emirate_none": "غير معروفة",
+  "einvoice.tin": "رقم التعريف الضريبي (TIN)",
+  "einvoice.iban": "رقم الآيبان للتحويلات",
+  "einvoice.iban_hint": "يظهر في الفواتير الإلكترونية المدفوعة بالتحويل.",
+  "einvoice.both": "سلع وخدمات",
+  "einvoice.problem_seller_tin": "رقم التعريف الضريبي ناقص.",
+  "einvoice.problem_buyer_trn": "رقم التسجيل الضريبي للمشتري يجب أن يكون 15 رقماً ينتهي بـ 03.",
+  "einvoice.problem_buyer_licence": "رقم رخصة المشتري التجارية ناقص.",
+  "einvoice.problem_buyer_authority": "حدد الجهة التي أصدرت رخصة المشتري.",
+  "einvoice.problem_exempt_reason": "المبيعات المعفاة تحتاج رمز سبب، وهذا غير مدعوم بعد.",
+  "einvoice.problem_nothing_taxable": "تحتاج الفاتورة الضريبية إلى بند واحد على الأقل خاضع للضريبة أو بنسبة الصفر.",
+  "buyer.licence": "رقم الرخصة التجارية",
+  "buyer.licence_authority": "جهة إصدار الرخصة",
+  "buyer.licence_hint": "مطلوب للفاتورة الإلكترونية إن لم يكن للشركة رقم ضريبي."
 }

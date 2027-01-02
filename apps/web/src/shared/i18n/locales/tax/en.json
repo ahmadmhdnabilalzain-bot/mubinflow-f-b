@@ -282,5 +282,18 @@
   "vat.late_included": "{count} documents from a period already filed are included here.",
   "vat.arrived_after": "{count} documents dated in this period arrived after it was filed. They are in the next return.",
   "buyer.emirate": "Emirate of the company",
-  "buyer.emirate_none": "Not known"
+  "buyer.emirate_none": "Not known",
+  "einvoice.tin": "Your tax identification number (TIN)",
+  "einvoice.iban": "IBAN for bank transfers",
+  "einvoice.iban_hint": "Printed on e-invoices paid by transfer.",
+  "einvoice.both": "Goods and services",
+  "einvoice.problem_seller_tin": "Your tax identification number is missing.",
+  "einvoice.problem_buyer_trn": "The buyer's tax number must be 15 digits ending in 03.",
+  "einvoice.problem_buyer_licence": "The buyer's trade licence number is missing.",
+  "einvoice.problem_buyer_authority": "Say who issued the buyer's licence.",
+  "einvoice.problem_exempt_reason": "Exempt sales need a reason code, which is not supported yet.",
+  "einvoice.problem_nothing_taxable": "A tax invoice needs at least one line with VAT or zero rate.",
+  "buyer.licence": "Trade licence number",
+  "buyer.licence_authority": "Who issued the licence",
+  "buyer.licence_hint": "Needed for e-invoices if the company has no tax number."
 }
