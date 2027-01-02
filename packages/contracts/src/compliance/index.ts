@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
+import { REPORT_GROUPS } from './report-shelf.ts'
 
 /** Public contract of the compliance module: endpoints, schemas and types. */
 
@@ -692,6 +693,23 @@ export const ReportRead = z.object({
   ),
 })
 export type ReportRead = z.infer<typeof ReportRead>
+
+export const ShelfRow = z.object({
+  key: z.string(),
+  group: z.enum(REPORT_GROUPS),
+  page: z.string(),
+  goes: z.enum(['by_hand', 'shown', 'provider']),
+  /** The month, year end or tax period this is about. Null: there is no period. */
+  period: z.string().nullable(),
+  dueOn: IsoDate.nullable(),
+  status: z.enum(['done', 'due', 'late', 'no_date', 'when_asked']),
+  /** Whether the person may tick it done here. */
+  canMark: z.boolean(),
+  doneByName: z.string().nullable(),
+})
+export type ShelfRow = z.infer<typeof ShelfRow>
+
+export const ReportMark = z.object({ period: z.string().min(1).max(40), done: z.boolean() })
 
 export const ReportReading = z.object({
   id: Id,
@@ -1608,6 +1626,25 @@ export const complianceApi = {
     query: VisitSearch,
     response: z.array(Visit),
   }),
+  reportShelf: endpoint({
+    method: 'GET',
+    path: '/compliance/reports',
+    summary: 'Every ready-made report, when it is due and whether it is done',
+    access: View,
+    ...branch,
+    response: z.array(ShelfRow),
+  }),
+  markReport: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/compliance/reports/:key',
+    summary: 'Tick this period’s report as done, or take the tick back',
+    access: View,
+    ...branch,
+    params: z.object({ key: z.string().max(40) }),
+    body: ReportMark,
+    response: Ok,
+  }),
   planViolation: endpoint({
     method: 'PUT',
     path: '/compliance/violations/:id/plan',
@@ -1692,3 +1729,5 @@ export const complianceApi = {
     response: Ok,
   }),
 }
+
+export * from './report-shelf.ts'

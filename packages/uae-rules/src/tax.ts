@@ -25,6 +25,14 @@ export function needsBuyerAddress(
   return !!buyer?.trn && !buyer.address && totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils
 }
 
+/** The corporate tax return and payment are due this many months after the financial year ends. */
+export const CORPORATE_TAX_RETURN: Dated & { dueMonths: number } = {
+  dueMonths: 9,
+  validFrom: '2023-06-01',
+  source: 'Decree-Law 47 of 2022, as read in docs/research/01, section 6',
+  confidence: 'reported',
+}
+
 export const VAT_RETURN: Dated & { dueDays: number; invoiceWithinDays: number } = {
   dueDays: 28,
   invoiceWithinDays: 14,

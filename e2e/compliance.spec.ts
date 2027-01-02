@@ -145,6 +145,25 @@ test('an inspection report is read from a photo, shown in the page, found again 
   await page.screenshot({ path: '.data/shots/inspection-report-ar-phone.png', fullPage: true })
 })
 
+test('the report shelf says what is due, and a report is ticked as handed in', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/compliance/reports')
+  await expect(page.getByRole('heading', { name: 'Report shelf' })).toBeVisible()
+  const wages = page.getByRole('listitem').filter({ hasText: 'Payroll and wage file' })
+  await wages.getByRole('button', { name: 'Mark as handed in' }).click()
+  await expect(wages.getByText('Done', { exact: true })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/report-shelf-en.png', fullPage: true })
+  await wages.getByRole('link', { name: 'Open: Payroll and wage file' }).click()
+  await expect(page).toHaveURL(/team\/payroll/)
+  await useArabic(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/compliance/reports')
+  await expect(page.getByRole('heading', { name: 'رف التقارير' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/report-shelf-ar-phone.png', fullPage: true })
+})
+
 test('an allergic reaction shows what to do and is followed up', async ({ page }) => {
   await signUp(page)
   await page.goto('/compliance/incidents')
@@ -251,6 +270,7 @@ const PAGES = [
   '/compliance/trace',
   '/compliance/incidents',
   '/compliance/inspection',
+  '/compliance/reports',
   '/compliance/alcohol',
   '/print/label',
 ]

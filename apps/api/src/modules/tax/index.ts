@@ -38,6 +38,8 @@ import { warnVatHealth } from './application/vat-health.ts'
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { invoicesOfGuests } from './application/of-guest.ts'
 export { reissueInvoice } from './application/reissue.ts'
+export { vatPeriod } from './application/vat-period.ts'
+export { listVatReturns } from './application/vat-return.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
 describeTaxApprovals()

@@ -318,5 +318,7 @@
   "money/partners.body": "Each partner’s share of the profit, taken from the books month by month. Money paid out or put in is booked here, once.",
   "money/partners.first": "Add the first partner and their share",
   "money/my-share.body": "Your own statement as a partner. It shows the profit of the business, your part and what was paid to you.",
-  "money/my-share.first": "Choose a month to read its statement"
+  "money/my-share.first": "Choose a month to read its statement",
+  "compliance/reports.body": "Every report an authority may ask for, with its date and whether it is done. Open one to print or export it.",
+  "compliance/reports.first": "Open what is due this month"
 }

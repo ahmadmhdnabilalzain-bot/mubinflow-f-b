@@ -97,3 +97,11 @@ A visit keeps the authority's paper (photo or PDF, shown in the page), its words
 `Read the paper` sends the file to the company's AI account from the queue. The answer only fills empty fields of the form, and a person saves it. Without an account, typing works the same. In tests and demos a practice model answers (`MF_AI_PRACTICE`). The result of the visit (passed or not) is never taken from the paper.
 
 Open: a photo of the repair is asked for on screen but not demanded, and who fixes a remark is a name, not a staff account, so that person is not notified.
+
+## Report shelf (E91)
+
+`/compliance/reports` lists every ready-made report from one register (`packages/contracts/src/compliance/report-shelf.ts`), only those that fit the branch (emirate, licences, VAT number) and the person's rights. Dated ones show the period, the due day and whether it is done: a VAT return is done when filed, the others are ticked by hand. A fee statement whose due day no source states says "ask the authority". Nothing is sent from here.
+
+A new page of money, compliance or the team must be put on the register or named in `apps/web/src/features/compliance/report-shelf.test.ts`.
+
+Open: there is no ready-made shisha report, so none is listed. The corporate tax date assumes the return is due nine months after the year end set in the books (reported, not read in the official text).

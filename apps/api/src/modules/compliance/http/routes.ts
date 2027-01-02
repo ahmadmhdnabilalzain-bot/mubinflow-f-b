@@ -51,6 +51,7 @@ import {
   saveRating,
 } from '../application/records-book.ts'
 import { readReport, reportReading } from '../application/report-reading.ts'
+import { markReport, reportShelf } from '../application/report-shelf.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
 import { addSortedWaste, sortedWaste } from '../application/sorting.ts'
 import {
@@ -138,6 +139,8 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.addSortedWaste, (ctx, { body }) => addSortedWaste(ctx, body))
   implement(complianceApi.alcoholReport, (ctx, { query }) => alcoholReport(ctx, query))
   implement(complianceApi.visits, (ctx, { query }) => listVisits(ctx, query))
+  implement(complianceApi.reportShelf, (ctx) => reportShelf(ctx))
+  implement(complianceApi.markReport, (ctx, { params, body }) => markReport(ctx, params.key, body))
   implement(complianceApi.planViolation, (ctx, { params, body }) => planViolation(ctx, params.id, body))
   implement(complianceApi.readReport, (ctx, { body }) => readReport(ctx, body.fileId))
   implement(complianceApi.reportReading, (ctx, { params }) => reportReading(ctx, params.id))
