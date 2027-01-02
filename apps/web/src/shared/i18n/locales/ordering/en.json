@@ -584,7 +584,7 @@
   "web.title": "Your own web address",
   "web.intro": "Guests reach your shop and booking page at your own name, for example order.yourname.ae.",
   "web.host": "Web address",
-  "web.save": "Save address",
+  "web.save": "Use this address",
   "web.remove": "Remove",
   "web.records": "At the company where you bought the name, add these two records:",
   "web.cname": "A CNAME record for {host} pointing to {target}",
