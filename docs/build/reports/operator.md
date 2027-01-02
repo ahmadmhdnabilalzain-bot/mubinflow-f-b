@@ -1,5 +1,32 @@
 # Report: operator package
 
+## Fourth round: 7.24.5, 7.18.6, 7.24.13, 7.24.14, 7.25.6
+
+### What a user can now do
+
+- Backups are encrypted on the computer itself, not only in the copy. Older ones can still be put back.
+- Settings, Health warns until the disk under the database is found or said to be encrypted; `docs/INSTALL.md` says how.
+- The seller sets response times (customers see them) and a running target (the status page shows it, with announced work counted apart).
+- The seller agrees a share with each reseller, invoices what is owed from its books and marks it paid. The reseller sees it.
+- The Odoo journal export no longer splits every entry in two. Each export has a sample file.
+
+### Proof
+
+PROOF
+
+### Not done
+
+| Item | Why |
+| --- | --- |
+| The five export formats checked against the programs' published ones | Their sites are outside this session's network. The column names were not changed except Odoo's continuation lines |
+| BitLocker detection on a real Windows | No Windows here. Where it cannot be told, the health page warns |
+| Billing resellers by itself each month | A button |
+| A restaurant's product under the reseller's name and logo | Not asked for in these rows' brief |
+
+### Changes outside my package
+
+`deploy` (nightly, restore, update, recover, test, install, compose, Windows box tools and setup text), `upkeep` (disk check, uptime with announced work), ledger (`domain/export.ts`), config `MF_DISK_ENCRYPTED`, migration 2509.
+
 ## Third round: several legal entities (7.17.5)
 
 ### 1. Branch
