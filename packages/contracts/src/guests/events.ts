@@ -21,5 +21,7 @@ export const guestsEvents = {
     valueFils: z.int(),
     /** Brought over from the system used before: no money changed hands here. */
     opening: z.boolean().optional(),
+    /** Given away: nobody paid for it, so it is a cost of the business. */
+    given: z.boolean().optional(),
   }),
 } satisfies EventDefs

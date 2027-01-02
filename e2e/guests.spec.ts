@@ -98,9 +98,9 @@ test('an owner sets up loyalty, issues a gift card and schedules a lawful campai
   await expect(page.getByRole('row', { name: /AED 20 off.*200 points/ })).toBeVisible()
 
   await page.goto('/guests/credit')
-  await page.getByRole('button', { name: 'Issue' }).first().click()
+  await page.getByRole('button', { name: 'Give one away' }).first().click()
   await dialog.getByLabel('Amount').fill('150')
-  await dialog.getByRole('button', { name: 'Issue' }).click()
+  await dialog.getByRole('button', { name: 'Give one away' }).click()
   const code = (await page.getByTestId('code').innerText()).trim()
   await dialog.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Check a code' }).click()

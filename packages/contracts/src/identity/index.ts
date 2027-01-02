@@ -128,6 +128,7 @@ export const User = z.object({
   status: z.enum(['active', 'disabled']),
   hasPassword: z.boolean(),
   hasPin: z.boolean(),
+  hasTwoStep: z.boolean(),
   roles: z.array(RoleRef),
 })
 export type User = z.infer<typeof User>
@@ -236,8 +237,8 @@ export const identityApi = {
     body: z.object({
       email: z.email(),
       password: z.string().min(1).max(200),
-      /** Six digits, when two-step sign-in is on. */
-      code: z.string().optional(),
+      /** When two-step sign-in is on: the six digits from the phone, or a recovery code. */
+      code: z.string().max(40).optional(),
       /** When the same email belongs to several companies. */
       companyId: Id.optional(),
     }),
@@ -285,6 +286,7 @@ export const identityApi = {
     path: '/identity/me/two-step',
     summary: 'Turn on two-step sign-in',
     access: 'session',
+    secret: true,
     body: z.object({
       secret: z.string(),
       code: z.string().regex(/^\d{6}$/),
@@ -294,6 +296,53 @@ export const identityApi = {
         .regex(/^\d{6}$/)
         .optional(),
     }),
+    response: Ok.extend({ recoveryCodes: z.array(z.string()) }),
+  }),
+  recoveryStatus: endpoint({
+    method: 'GET',
+    path: '/identity/me/recovery-codes',
+    summary: 'How many recovery codes I have left',
+    access: 'session',
+    response: z.object({ left: z.int() }),
+  }),
+  newRecoveryCodes: endpoint({
+    method: 'POST',
+    path: '/identity/me/recovery-codes',
+    summary: 'Make new recovery codes. The old ones stop working',
+    access: 'session',
+    secret: true,
+    body: z.object({ password: z.string().min(1).max(200) }),
+    response: z.object({ codes: z.array(z.string()) }),
+  }),
+  requestPasswordReset: endpoint({
+    method: 'POST',
+    path: '/identity/password-reset',
+    summary: 'Ask for a link to set a new password',
+    access: 'public',
+    secret: true,
+    limit: { max: 30, minutes: 15 },
+    body: z.object({ email: z.email() }),
+    /** none: this server cannot send email. Never says whether the address is known. */
+    response: Ok.extend({ channel: z.enum(['email', 'none']) }),
+  }),
+  resetPassword: endpoint({
+    method: 'PUT',
+    path: '/identity/password-reset',
+    summary: 'Set a new password with the link that was sent',
+    access: 'public',
+    secret: true,
+    limit: { max: 30, minutes: 15 },
+    body: z.object({ token: z.string().max(100), password: Password }),
+    response: Ok,
+  }),
+  recover: endpoint({
+    method: 'POST',
+    path: '/identity/recover',
+    summary: 'Set a new password with a recovery code, without email',
+    access: 'public',
+    secret: true,
+    limit: { max: 30, minutes: 15 },
+    body: z.object({ email: z.email(), recoveryCode: z.string().max(40), password: Password }),
     response: Ok,
   }),
 
@@ -394,6 +443,14 @@ export const identityApi = {
     params: IdParams,
     body: UserInput,
     response: User,
+  }),
+  resetTwoStep: endpoint({
+    method: 'POST',
+    path: '/identity/users/:id/reset-two-step',
+    summary: 'Take the second step off somebody who lost their phone, and sign them out everywhere',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: Ok,
   }),
   listRoles: endpoint({
     method: 'GET',

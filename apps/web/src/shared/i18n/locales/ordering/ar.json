@@ -603,5 +603,8 @@
   "practice.across": "تدريب",
   "practice.owner_told": "بعد بدء البيع يُبلَّغ المالك عند بدئه وبما تم خلاله.",
   "notice.practice_started": "بدأ {name} وضع التدريب في {where} حتى {until}.",
-  "notice.practice_ended": "انتهى تدريب {name} في {branch}. الطلبات التدريبية: {orders}، بمبلغ {total} درهم."
+  "notice.practice_ended": "انتهى تدريب {name} في {branch}. الطلبات التدريبية: {orders}، بمبلغ {total} درهم.",
+  "method.pass": "اشتراك مدفوع مسبقاً",
+  "guest.blocked": "لا تقدّم الخدمة: راجع المدير",
+  "errors.branch_paused": "هذا الفرع متوقف مؤقتاً ولا يبيع."
 }

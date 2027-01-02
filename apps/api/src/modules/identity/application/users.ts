@@ -11,6 +11,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { hashSecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { clearFailures } from './guard.ts'
+import { endSessions } from './recovery.ts'
 
 export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
   let query = ctx.tx.selectFrom('identity.appUser').selectAll().where('deletedAt', 'is', null).orderBy('name')
@@ -36,6 +37,7 @@ export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
     status: u.status,
     hasPassword: u.passwordHash !== null,
     hasPin: u.pinHash !== null,
+    hasTwoStep: u.totpSecret !== null,
     roles: roles
       .filter((r) => r.userId === u.id)
       .map((r) => ({
@@ -80,7 +82,7 @@ const holds = (ctx: Ctx, permission: Permission, branchId: string | null) =>
  * accountant, a manager of one branch could become the manager of all, or either could set the password of somebody with
  * more rights and sign in as them.
  */
-async function requireWithin(ctx: Ctx, roles: Grant[]): Promise<void> {
+export async function requireWithin(ctx: Ctx, roles: Grant[]): Promise<void> {
   const own = roles.flatMap((r) => (r.roleId ? [r.roleId] : []))
   const defined = own.length
     ? await ctx.tx.selectFrom('identity.role').select(['id', 'permissions']).where('id', 'in', own).execute()
@@ -180,6 +182,7 @@ export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promis
     .where('id', '=', id)
     .execute()
   await saveRoles(ctx, id, input)
+  if (input.password && id !== ctx.actor.id) await endSessions(ctx, id)
   // A new PIN starts afresh: the wrong tries were at the old one.
   if (input.pin) await clearFailures(ctx.services.side, `pin:${id}`)
   if (input.status === 'disabled' || input.password || input.pin) {

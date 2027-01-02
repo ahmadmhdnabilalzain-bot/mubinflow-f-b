@@ -27,6 +27,8 @@ export const PAYMENT_METHODS = [
   'room_charge',
   'staff_meal',
   'bank_transfer',
+  /** A prepaid pass: money taken when it was sold, used a visit at a time. */
+  'pass',
   'other',
 ] as const
 export const PaymentMethod = z.enum(PAYMENT_METHODS)

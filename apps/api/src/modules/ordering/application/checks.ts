@@ -132,7 +132,13 @@ export interface CheckForPayment {
   tableNames: string[]
   invoiceId: string | null
   invoiceNumber: string | null
-  lines: { lineId: string; menuItemId: string | null; qty: number; grossFils: number }[]
+  lines: {
+    lineId: string
+    menuItemId: string | null
+    qty: number
+    grossFils: number
+    discountFils: number
+  }[]
 }
 
 /** One check of this branch, or nothing when it does not exist or was split again. */
@@ -172,6 +178,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
       menuItemId: l.menuItemId,
       qty: l.qty,
       grossFils: l.grossFils,
+      discountFils: l.discountFils,
     })),
   }
 }

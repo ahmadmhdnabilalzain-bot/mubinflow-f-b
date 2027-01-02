@@ -128,6 +128,14 @@ export const onOpeningCredit = async (
   // Every other change of stored value is booked with the money that moved it.
   if (p.opening) await post(ctx, rules.openingCreditDraft(p, event.id, localDate(new Date(event.occurredAt))))
 }
+export const onCreditChange = async (
+  ctx: Ctx,
+  p: EventPayload<'guests.credit_changed'>,
+  event: { id: string; occurredAt: string },
+) => {
+  const draft = rules.creditChangeDraft(p, event.id, localDate(new Date(event.occurredAt)))
+  if (draft) await post(ctx, draft)
+}
 export const onPoints = (
   ctx: Ctx,
   p: EventPayload<'guests.points_changed'>,

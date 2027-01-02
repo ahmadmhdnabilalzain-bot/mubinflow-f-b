@@ -89,7 +89,9 @@ async function supportMay(services: Services, request: FastifyRequest, actor: Ac
   if (request.method !== 'GET') {
     throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
   }
-  if (CLOSED_TO_SUPPORT.includes(path.slice('/api'.length))) throw forbidden('support')
+  // By the route, so that an address with an id in it can be closed too.
+  if (CLOSED_TO_SUPPORT.includes((request.routeOptions.url ?? path).slice('/api'.length)))
+    throw forbidden('support')
   if (!NOT_NOTED.includes(path))
     await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }

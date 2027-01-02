@@ -22,6 +22,15 @@ export interface NewSession {
 
 export async function createSession(tx: Tx, input: NewSession): Promise<string> {
   const token = newToken()
+  // A person's sessions can all be ended at once by moving their number on.
+  const epoch =
+    input.kind === 'user'
+      ? await tx
+          .selectFrom('identity.appUser')
+          .select('sessionEpoch')
+          .where('id', '=', input.subjectId)
+          .executeTakeFirst()
+      : undefined
   await tx
     .insertInto('platform.session')
     .values({
@@ -31,7 +40,7 @@ export async function createSession(tx: Tx, input: NewSession): Promise<string> 
       subjectId: input.subjectId,
       deviceId: input.deviceId ?? null,
       tokenHash: hashToken(token),
-      data: json(input.data ?? {}),
+      data: json({ ...input.data, ...(epoch ? { epoch: epoch.sessionEpoch } : {}) }),
       expiresAt: input.expiresAt.toISOString(),
     })
     .execute()
@@ -186,12 +195,13 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
   const user = await tx
     .selectFrom('identity.appUser as u')
     .innerJoin('identity.company as c', 'c.id', 'u.companyId')
-    .select(['u.name', 'c.status'])
+    .select(['u.name', 'u.sessionEpoch', 'c.status'])
     .where('u.id', '=', session.subjectId)
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
     .executeTakeFirst()
   if (!user || user.status === 'closed') return null
+  if (Number(session.data.epoch ?? 0) < user.sessionEpoch) return null
   let granted = await permissionsOfUser(tx, session.subjectId)
   // A session with a device was opened with a PIN.
   if (deviceId) {

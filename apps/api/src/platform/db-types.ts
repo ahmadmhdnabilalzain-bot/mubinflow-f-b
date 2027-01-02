@@ -1384,6 +1384,7 @@ export interface IdentityAppUser {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sessionEpoch: Generated<number>
 }
 
 export interface IdentityApproval {
@@ -1488,6 +1489,33 @@ export interface IdentityLoginAttempt {
   companyId: string | null
   subject: string
   at: Generated<string>
+}
+
+export interface IdentityPasswordReset {
+  id: string
+  companyId: string
+  userId: string
+  tokenHash: string
+  passwordMarkHash: string
+  expiresAt: string
+  usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityRecoveryCode {
+  id: string
+  companyId: string
+  userId: string
+  codeHash: string
+  usedAt: string | null
+  deletedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface IdentityRole {
@@ -4375,6 +4403,7 @@ export interface ReservationsReservation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositTerms: NullableJson
 }
 
 export interface ReservationsRules {
@@ -5511,6 +5540,8 @@ export interface DB {
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
   'identity.loginAttempt': IdentityLoginAttempt
+  'identity.passwordReset': IdentityPasswordReset
+  'identity.recoveryCode': IdentityRecoveryCode
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount

@@ -603,5 +603,8 @@
   "practice.across": "PRACTICE",
   "practice.owner_told": "Once you are selling, the owner is told when it starts and what was made in it.",
   "notice.practice_started": "{name} started practise mode at {where}, until {until}.",
-  "notice.practice_ended": "Practise mode of {name} at {branch} ended. Practice orders: {orders}, AED {total}."
+  "notice.practice_ended": "Practise mode of {name} at {branch} ended. Practice orders: {orders}, AED {total}.",
+  "method.pass": "Prepaid pass",
+  "guest.blocked": "Do not serve: ask a manager",
+  "errors.branch_paused": "This branch is paused and is not selling."
 }

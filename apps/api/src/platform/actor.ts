@@ -78,6 +78,8 @@ export const CLOSED_TO_SUPPORT: readonly string[] = [
   '/floor/qr-cards',
   '/ordering/guest-desk',
   '/ordering/guest-settings',
+  // A guest's private link to their booking.
+  '/reservations/:id/link',
 ]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */

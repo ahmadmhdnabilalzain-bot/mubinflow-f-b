@@ -9,7 +9,16 @@ import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, ChipGroup, Dialog, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  ChipGroup,
+  Dialog,
+  LinkButton,
+  TextArea,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 import { CAN_OVERBOOK } from './booking-dialog.tsx'
 import { clock, nextAction, StatusBadge, shownName } from './common.tsx'
 import { PartySize } from './party-size.tsx'
@@ -42,12 +51,15 @@ export function ReservationDialog({
     onDone: () => toast('done', t('common:saved')),
   })
   const next = nextAction(r)
-  const run = (action: StatusAction) =>
+  // Cancelling or not turning up can cost the guest money, so the host says which it is.
+  const [ending, setEnding] = useState<'cancel' | 'no_show' | null>(null)
+  const run = (action: StatusAction, waiveFee?: boolean) =>
     act.mutate(
       {
         params: { id: r.id },
         body: {
           action,
+          ...(waiveFee ? { waiveFee } : {}),
           ...(picked && (action === 'seat' || action === 'ready') ? { tableIds } : {}),
           ...(action === 'late' ? { lateMinutes: 15 } : {}),
         },
@@ -59,14 +71,42 @@ export function ReservationDialog({
     action: StatusAction,
     variant: 'primary' | 'secondary' | 'quiet' | 'danger' = 'secondary',
   ) => (
-    <Button key={action} size="lg" variant={variant} disabled={act.isPending} onClick={() => run(action)}>
+    <Button
+      key={action}
+      size="lg"
+      variant={variant}
+      disabled={act.isPending}
+      onClick={() =>
+        r.noShowFeeFils > 0 && (action === 'cancel' || action === 'no_show') ? setEnding(action) : run(action)
+      }
+    >
       {t(`action.${action}`)}
     </Button>
   )
   if (editing) return <EditDialog reservation={r} onClose={() => setEditing(false)} />
+  if (ending) {
+    return (
+      <Dialog open onClose={() => setEnding(null)} title={t(`action.${ending}`)}>
+        <div className="grid gap-3">
+          <p>{t('fee_choice', { amount: format.money(r.noShowFeeFils) })}</p>
+          <Button size="lg" variant="danger" disabled={act.isPending} onClick={() => run(ending)}>
+            {t('fee_keep')}
+          </Button>
+          <Button size="lg" variant="secondary" disabled={act.isPending} onClick={() => run(ending, true)}>
+            {t('fee_waive')}
+          </Button>
+        </div>
+      </Dialog>
+    )
+  }
   return (
     <Dialog open onClose={onClose} title={shownName(r, t('source.walk_in'))} kind="panel">
       <div className="grid gap-5">
+        {r.blocked && (
+          <p role="alert" className="rounded-card border-2 border-danger bg-danger-soft p-3 font-semibold">
+            {t('blocked_note')}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge reservation={r} late={late} />
           <span className="text-lg font-semibold num">
@@ -92,7 +132,12 @@ export function ReservationDialog({
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
           {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
           {r.notes && <Fact label={t('notes')} value={r.notes} />}
-          {r.depositFils > 0 && <Fact label={t('deposit')} value={format.money(r.depositFils)} />}
+          {r.depositFils > 0 && (
+            <>
+              <Fact label={t('deposit')} value={format.money(r.depositFils)} />
+              <Fact label={t('deposit_paid')} value={format.money(r.depositPaidFils)} />
+            </>
+          )}
           {r.noShowFeeFils > 0 && <Fact label={t('no_show_fee')} value={format.money(r.noShowFeeFils)} />}
           {r.overbooked && <Fact label={t('overbooked')} value={t('common:yes')} />}
           {r.quotedMinutes !== null && (
@@ -123,6 +168,7 @@ export function ReservationDialog({
             {errorText(act.error ?? move.error)}
           </p>
         )}
+        {r.status === 'booked' && r.depositPaidFils < r.depositFils && <AskForDeposit reservation={r} />}
         <div className="grid gap-2">
           {next && button(next, 'primary')}
           {(r.status === 'booked' || r.status === 'waiting') && button('seat')}
@@ -138,6 +184,38 @@ export function ReservationDialog({
         </div>
       </div>
     </Dialog>
+  )
+}
+
+/** The deposit is paid on the guest's own page, by the link, or here at the till. */
+function AskForDeposit({ reservation: r }: { reservation: Reservation }) {
+  const t = useT('reservations')
+  const toast = useToast()
+  const link = useApi(reservationsApi.guestLink, { params: { id: r.id } })
+  const till = `/pos/deposits?reservation=${r.id}&name=${encodeURIComponent(r.name)}`
+  return (
+    <div className="grid gap-2">
+      {link.data && (
+        <>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() => {
+              void navigator.clipboard?.writeText(link.data.url)
+              toast('done', t('link_copied'))
+            }}
+          >
+            {t('copy_link')}
+          </Button>
+          <p className="break-all text-sm text-ink-soft" dir="ltr" data-testid="guest-link">
+            {link.data.url}
+          </p>
+        </>
+      )}
+      <LinkButton to={till} size="lg" variant="secondary">
+        {t('deposit_at_till')}
+      </LinkButton>
+    </div>
   )
 }
 

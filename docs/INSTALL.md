@@ -39,6 +39,7 @@ Needs 64-bit Linux and [Docker](https://docs.docker.com/engine/install/).
 | Back up now (also each night at 04:30, keeps 14 days) | `./backup.sh` | Start menu, Back up now |
 | Put a backup back | `./restore.sh <name>` | Start menu, Put a backup back |
 | New version | Copy the new folder `deploy` over the old one, then `./update.sh image.tar` | Run the new installer |
+| The owner is locked out: no password, no phone, no recovery codes | `docker compose exec app node apps/api/src/cli.ts recover <email>` | `node deploy\box\cli.ts unlock --home C:\ProgramData\MubinFlow <email>` from the program folder |
 | What is wrong | Settings, Health. `docker compose ps`, `docker compose logs --tail 100` | Settings, Health. `C:\ProgramData\MubinFlow\logs` |
 
 Every night the backup is also **put back into a second database** to prove it can be, and copied, encrypted, to the copy folder. Settings, Health shows each result. The owner is told in the app when a backup or copy fails, or when there has been no good backup for a day. A venue's results travel to the cloud, which also raises the alarm when a venue has been silent for a day.

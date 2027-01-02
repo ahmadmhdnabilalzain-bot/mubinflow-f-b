@@ -160,6 +160,7 @@ export const CHART = {
   transport: a('6330', 'expense', 'other', 'Transport and fuel', 'النقل والوقود'),
   depreciation: a('6350', 'expense', 'other', 'Wear of equipment (depreciation)', 'إهلاك المعدات'),
   loyalty_cost: a('6400', 'expense', 'other', 'Loyalty rewards', 'مكافآت الولاء'),
+  given_away: a('6410', 'expense', 'other', 'Credit and gift cards given away', 'أرصدة وبطاقات هدايا مجانية'),
   other_costs: a('6900', 'expense', 'other', 'Other costs', 'مصروفات أخرى'),
   cash_differences: a('6910', 'expense', 'other', 'Cash over or short', 'عجز أو زيادة النقد'),
   corporate_tax: a('7100', 'expense', 'other', 'Corporate tax', 'ضريبة الشركات'),

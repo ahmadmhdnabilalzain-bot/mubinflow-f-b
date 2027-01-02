@@ -328,6 +328,8 @@
   "memo.payment_gift_card": "بيع بطاقة هدية",
   "memo.payment_store_credit": "إضافة رصيد ضيف",
   "memo.payment_house_account": "سداد حساب",
+  "memo.credit_given": "رصيد أو بطاقة هدية مجانية",
+  "memo.credit_written_off": "شطب رصيد أو بطاقة هدية غير مستخدمة",
   "memo.credit_note": "إشعار دائن {number} للفاتورة {invoice}",
   "memo.refund": "استرداد لضيف",
   "memo.cash_float": "عهدة الصندوق",
