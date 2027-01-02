@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `f105bfe1`, with `claude/stage-4` merged at `1bb8a1b2`. Only this report comes after it.
+`claude/supply-rest`, code at `8faccc99`, with `claude/stage-4` merged at `1da2071b`. Only this report comes after it. `stage-4` has since moved to `4199c6a4`, which was not tested here.
 
 ## 2. What a user can now do
 
@@ -21,29 +21,22 @@ Earlier on this branch, already joined: sending orders by email or WhatsApp with
 
 ## 3. Proof
 
-Run on `f105bfe1`, except where said.
+Run on `8faccc99`. **Not all green: one browser test fails.**
 
 ```
-$ pnpm lint                Checked 1817 files. No fixes applied.
+$ pnpm lint                Checked 1860 files. No fixes applied.
 $ pnpm typecheck           exit 0
 $ pnpm db:types            no change
-$ npx vitest run           three runs: 2218 passed, 2218 passed, and one run with 1 failed of 2218
+$ npx vitest run           252 files passed, 1 failed; 2277 passed, 1 skipped
+$ npx vitest run apps/bridge/test/installer.test.ts      1 passed
 $ pnpm build               exit 0
-$ pnpm e2e --trace off     on this commit: still running, result to follow.
-                           On a1438f6f (two small screen fixes earlier): 172 passed, 3 failed
+$ pnpm e2e --trace off     194 passed, 1 failed
 ```
 
-- The 3 browser failures: two-step sign-in (also fails on untouched `stage-4`), and one each in ordering and shift planning, which pass on `stage-4` and passed twice alone here.
-- **One intermittent test.** `stock/decisions.test.ts`, "asks the owner when a recipe and an ingredient were changed on both sides": failed once under the full run, passed in two more full runs and 8 times alone. I did not capture the assertion and do not know the cause.
-- New screens were looked at with `pnpm shots` on the seeded demo, English and Arabic. That found two screens with the same Arabic name and fractions of bottles, both fixed.
-
-### The supplier link's secret
-
-`purchasing.order_send` keeps `link_hash` only (migration 1352 changed in place). The link was also readable in the stored email and in the inbox's WhatsApp message, so the email is now encrypted and emptied once sent, and the inbox shows the link masked with its secret encrypted. Inbox changes: `sendSupplierMessage` takes `secret?`, templates can carry `sealedSecret`, and a supplier order cannot be resent from the inbox (sending the order again makes a new link). The practice email sender writes what it was given to `<data dir>/practice-mail.log`, never on a live system.
-
-Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
-
-Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone. That found the blank bill preview, since fixed.
+- **The browser failure:** `e2e/ordering.spec.ts`, "a lost answer does not order twice, and a pre-order shows when it is wanted". `getByText(/^Wanted at /)` finds two places, the panel and the "Pick-up or delivery" region. It failed this way in full runs here, passed twice alone, and passed once alone on an untouched `stage-4` at `1bb8a1b2`. Ordering's screen and test were not changed on this branch.
+- **The suite failure in the unit run:** `apps/bridge/test/installer.test.ts` timed out in its 10 s start-up hook under the full run and passes alone.
+- **Seen once, cause unknown:** on `f105bfe1`, `stock/decisions.test.ts` "asks the owner when a recipe and an ingredient were changed on both sides" failed in one of three full runs and passed 8 times alone. The assertion was not captured.
+- New screens were looked at with `pnpm shots` on the seeded demo, English and Arabic (before the last two merges). That found two screens with the same Arabic name and fractions of bottles, both fixed.
 
 ## 4. Not done
 
@@ -87,5 +80,6 @@ New permission `purchasing.request` (manager, store keeper, kitchen). Migrations
 ## 6. For the lead to decide
 
 - Two migrations carry the number 1354 (`purchasing_reverse_charge` and `purchasing_standing`). They apply, since they are tracked by name.
-- `e2e/identity.spec.ts` "requires two-step sign-in" fails on an untouched copy of `claude/stage-4` at `1bb8a1b2` as well as here.
+- Who takes the `Wanted at` browser test above.
+- The nightlife session asked to add returnables (7.14.13) inside `purchasing`, as new files with migrations 1380 to 1389. I agreed.
 - Which email provider to use, so that its exact format can be added.
