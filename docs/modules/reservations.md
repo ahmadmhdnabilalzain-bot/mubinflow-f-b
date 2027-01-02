@@ -130,4 +130,5 @@ Google takes bookings only through approved partners (Actions Center). It is dec
 
 An online booking asks for a code sent to the mobile when the venue's rule says so (never, when a night fills fast,
 always) and after three bookings without one from one address in a day. A booking without a code joins no guest
-profile; it joins when the party is seated or marked as arrived.
+profile. When the party is here, a number with no profile gets one; a number somebody already holds stays off the
+booking until staff add that guest, so that nobody is offered another person's passes, credit or points.

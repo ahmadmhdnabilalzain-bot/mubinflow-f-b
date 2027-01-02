@@ -507,16 +507,23 @@ describe('a number nobody has shown to be theirs', () => {
   const tried = async (work: Promise<unknown>) => codeOf(work)
   const profiles = async (v: Awaited<ReturnType<typeof venue>>) => (await v.day()).map((r) => r.guestId)
 
-  it('joins no guest’s profile until the party is here', async () => {
+  it('never joins the profile somebody else holds, and makes one of a new number once the party is here', async () => {
     const v = await venue()
     const known = await v.owner.call(guestsApi.create, {
       body: { name: 'Layla', phones: ['0501234501'] },
     })
+    // The first booking types her number, the second one nobody has.
+    await v.book('18:00')
     await v.book('20:00')
-    expect(await profiles(v)).toEqual([null])
-    const [made] = await v.day()
-    await v.owner.call(api.setStatus, { params: { id: made?.id as string }, body: { action: 'seat' } })
-    expect(await profiles(v)).toEqual([known.id])
+    expect(await profiles(v)).toEqual([null, null])
+    for (const made of await v.day()) {
+      await v.owner.call(api.setStatus, { params: { id: made.id }, body: { action: 'seat' } })
+    }
+    const [typed, fresh] = await profiles(v)
+    // Her passes, credit and points are not offered to whoever sits there.
+    expect(typed).toBeNull()
+    expect(fresh).not.toBeNull()
+    expect(fresh).not.toBe(known.id)
   })
 
   it('is asked for a code after a few bookings from one address', async () => {

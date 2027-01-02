@@ -175,7 +175,7 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 80 | Whoever asked for a remote approval could choose the sum the manager saw | High | `test/security/approvals` |
 | 81 | Food paid ahead could be refunded against the venue's refund rule | High | `reservations/order-ahead` |
 | 82 | With extra server processes, guest codes, links and gift cards failed on all but one, and restore or update left them selling | Medium | |
-| 83 | Made-up numbers could book out a night, and counted against whoever owns them; a code is now asked and the profile waits until the party is here | Medium | `reservations/layout-booking` |
+| 83 | Made-up numbers could book out a night, and counted against whoever owns them; a code is now asked, and a number not proven never joins a profile somebody holds | Medium | `reservations/layout-booking` |
 
 ## Open
 

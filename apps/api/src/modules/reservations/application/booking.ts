@@ -210,6 +210,21 @@ export interface PhoneProof {
 const profileFor = (ctx: Ctx, details: GuestDetails, proof: PhoneProof | undefined) =>
   proof && !proof.proven ? null : linkGuest(ctx, details)
 
+/**
+ * The party is here. A number nobody has a profile for gets one. A number somebody else already holds stays off the
+ * booking: its passes, credit and points would be offered at this table. Staff add the guest once they know them.
+ */
+async function newProfileFor(ctx: Ctx, row: Row): Promise<string | null> {
+  const number = row.phone ? normalisePhone(row.phone) : null
+  if (!number || (await guestByPhone(ctx, number))) return null
+  return linkGuest(ctx, {
+    name: row.name,
+    phone: number,
+    language: row.language as 'en' | 'ar',
+    source: row.source,
+  })
+}
+
 export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}): Promise<Reservation> {
   await lockBook(ctx)
   const force = options.force ?? false
@@ -611,12 +626,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     }
   }
   if ((input.action === 'seat' || input.action === 'arrive') && !row.guestId && row.phone) {
-    values.guestId = await linkGuest(ctx, {
-      name: row.name,
-      phone: row.phone,
-      language: row.language as 'en' | 'ar',
-      source: row.source,
-    })
+    values.guestId = await newProfileFor(ctx, row)
   }
   const after = await update(ctx, id, values)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
