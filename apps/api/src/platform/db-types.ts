@@ -1708,6 +1708,7 @@ export interface GuestsValueAccount {
   rowVersion: Generated<number>
   rowNode: string | null
   held: Generated<boolean>
+  paused: Generated<boolean>
 }
 
 export interface GuestsValueEntry {

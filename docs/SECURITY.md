@@ -151,6 +151,8 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 56 | A discount code typed on an order was not written down, and did not mark a bill changed after printing | Medium | `test/offer-to-bill` |
 | 57 | Cancelled and unpaid orders went on using up a capped offer, so anybody could empty a coupon | Medium | `test/offer-to-bill` |
 | 58 | A restore that failed half way could leave unpacked private files in the backup folder | Low | |
+| 59 | Renewing a subscription with another sale's payment number showed that card's code, also to a cashier | Critical | `payments/subscriptions` |
+| 60 | Pausing and resuming a pass lifted a card company's hold on it | High | `payments/subscriptions` |
 
 ## Open
 
@@ -189,6 +191,9 @@ Decisions for the owner, and work for other packages.
   manager is asked.
 - A hotel package's hours are checked against when the table was opened, not when each dish was ordered.
 
+- Pausing a pass late one day and resuming it the next gives that day back, so nightly pauses stretch the month. The
+  number of uses stays the same.
+
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the
   consent stays asked.
@@ -209,7 +214,7 @@ Decisions for the owner, and work for other packages.
 - A waiter can put a friend on a bill that has none, and the friend earns on it; four such bills in a day are reported
   to those who get alerts. Staff are recognised by their phone number only. Somebody who takes payments can spend a
   guest's cashback without proof from the guest.
-- A supplier's link does not expire. Keys of links opened before this fix may stand in old logs: make those links anew.
+- Keys of supplier links opened before the logs were cleaned may stand in old logs: make those links anew.
 - Taking over the work of a broken till does not disconnect that till: somebody does it under Devices.
 - A supplier still sees, as cancelled, an order that was cancelled before it was approved.
 
