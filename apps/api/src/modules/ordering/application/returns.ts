@@ -32,7 +32,7 @@ function requireFloorOrKitchen(ctx: Ctx): void {
 }
 
 /** What the guest had been asked to pay for that many of the line. */
-async function valueOf(ctx: Ctx, order: OrderRow, line: LineRow, qty: number): Promise<number> {
+async function priceOfPart(ctx: Ctx, order: OrderRow, line: LineRow, qty: number): Promise<number> {
   const rules = discountRules((await loadState(ctx, order)).discounts)
   const value =
     line.grossFils -
@@ -85,7 +85,7 @@ export async function recordReturn(
     .orderBy('t.id')
     .executeTakeFirst()
   const takenOff = input.outcome === 'removed' || input.outcome === 'swapped'
-  const lostFils = takenOff ? await valueOf(ctx, order, line, qty) : 0
+  const lostFils = takenOff ? await priceOfPart(ctx, order, line, qty) : 0
   if (takenOff) {
     if (!input.reason) throw invalid('reason_needed', 'Say why it is taken off')
     // The bill's own rules: who may, what has been paid, and what the kitchen and stock are told.
