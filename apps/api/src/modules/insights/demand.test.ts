@@ -236,6 +236,22 @@ describe('dishes to expect', () => {
     expect((await list()).actions).toEqual([])
   })
 
+  it('puts money on the bookings once enough guests have been counted', async () => {
+    t.clock.set('2027-01-30T12:00:00Z')
+    const early = await co.owner.call(insightsApi.forecast, { query: {} })
+    // Counter sales here name no guests, so nothing says what one spends.
+    expect(early.perGuestFils).toBeNull()
+    const friday = early.days.find((d) => d.date === '2027-02-05')
+    expect(friday).toMatchObject({ bookedValueFils: null })
+    expect(friday?.bookedGuests).toBeGreaterThan(0)
+    expect(friday?.eventsFils).toBeGreaterThan(0)
+    await t.as(co, (ctx) => ctx.tx.updateTable('insights.sale').set({ covers: 10 }).execute())
+    const later = await co.owner.call(insightsApi.forecast, { query: {} })
+    const day = later.days.find((d) => d.date === '2027-02-05')
+    expect(day?.bookedValueFils).toBe((day?.bookedGuests ?? 0) * (later.perGuestFils ?? 0))
+    expect(later.perGuestFils).toBeGreaterThan(0)
+  })
+
   it('is not shown to a waiter', async () => {
     const waiter = await t.person(co, 'waiter', { branchId: co.branchId })
     await expect(waiter.call(insightsApi.demand, { query: {} })).rejects.toMatchObject({ code: 'forbidden' })

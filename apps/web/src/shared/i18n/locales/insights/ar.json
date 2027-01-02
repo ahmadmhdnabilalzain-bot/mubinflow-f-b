@@ -405,5 +405,8 @@
   "col.staff_cost": "الأجور",
   "col.prime": "التكلفة الأولية",
   "col.prime_percent": "من المبيعات",
-  "col.overhead": "الأجور والإيجار وغيرها"
+  "col.overhead": "الأجور والإيجار وغيرها",
+  "forecast.booked": "{count} ضيفًا في الحجوزات. لم يُحصَ عدد كافٍ من الضيوف لتقدير قيمتهم.",
+  "forecast.booked_value": "{count} ضيفًا في الحجوزات، قيمتهم نحو {amount} بمعدل {each} للضيف.",
+  "forecast.events_value": "مناسبات التموين المتفق عليها: {amount}."
 }

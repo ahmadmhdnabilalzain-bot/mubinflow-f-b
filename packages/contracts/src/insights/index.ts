@@ -174,8 +174,15 @@ export const SalesForecast = z.object({
       /** How many earlier days it rests on. Few means a rough guess. */
       basedOn: z.int(),
       hours: z.array(z.object({ hour: z.int(), salesFils: z.int() })),
+      bookedGuests: z.int(),
+      /** The booked guests at what a guest usually spends. Null until enough guests have been counted. */
+      bookedValueFils: z.int().nullable(),
+      /** What catering clients agreed to pay for their events that day. */
+      eventsFils: z.int(),
     }),
   ),
+  /** One guest's usual spend without VAT, over the last four weeks. */
+  perGuestFils: z.int().nullable(),
   /** What was expected and what happened, for the last seven days. */
   lastWeek: z.array(z.object({ date: IsoDate, expectedFils: z.int(), actualFils: z.int() })),
   /** Average miss in basis points of what happened. Null without enough history. */

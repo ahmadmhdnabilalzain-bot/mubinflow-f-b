@@ -405,5 +405,8 @@
   "col.staff_cost": "Wages",
   "col.prime": "Prime cost",
   "col.prime_percent": "Of sales",
-  "col.overhead": "Wages, rent and other"
+  "col.overhead": "Wages, rent and other",
+  "forecast.booked": "{count} guests booked. Too few guests counted so far to put a value on them.",
+  "forecast.booked_value": "{count} guests booked, worth about {amount} at {each} a guest.",
+  "forecast.events_value": "Catering events agreed: {amount}."
 }
