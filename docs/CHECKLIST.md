@@ -27,33 +27,33 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.8 Own online ordering, kiosk and phone | 8 | 1 | 7 | 0 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 4 | 1 | 0 | 0 |
-| 7.11 Reservations, waitlist and events | 9 | 5 | 4 | 0 | 0 |
+| 7.11 Reservations, waitlist and events | 9 | 4 | 5 | 0 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 9 | 5 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 11 | 2 | 0 | 0 |
-| 7.16 Purchasing and suppliers | 13 | 9 | 3 | 1 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
-| 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
+| 7.18 Accounting, cash flow and tax | 14 | 10 | 4 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
-| 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
+| 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
-| 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
+| 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 197 | 92 | 7 | 2 |
+| **Total** | 298 | 195 | 93 | 8 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 86 | 35 | 0 | 1 |
-| Should | 148 | 91 | 52 | 4 | 1 |
-| Differentiator | 28 | 13 | 8 | 7 | 0 |
+| Must | 122 | 87 | 34 | 0 | 1 |
+| Should | 148 | 94 | 50 | 3 | 1 |
+| Differentiator | 28 | 14 | 9 | 5 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Customer requests (PLAN section 2) | 27 | 16 | 10 | 0 | 1 |
-| Authority rules (PLAN section 3) | 73 | 55 | 10 | 2 | 6 |
+| Authority rules (PLAN section 3) | 73 | 52 | 16 | 2 | 3 |
 | Venue type features (PLAN section 4) | 54 | 44 | 9 | 0 | 1 |
 
 ## 7.1 POS and order taking
@@ -334,7 +334,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs on a delivery, /purchasing/consignment, /purchasing/rebates; purchasing.test "free goods, consignment and rebates"; e2e/purchasing | Rebate receipts are not booked in the ledger yet. No accrual for used, unbilled consignment. On claude/supply-rest. |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill; purchasing/einvoice-bill.test.ts | A person says which line is which ingredient. Test provider only |
-| 7.16.13 | D | Supplier portal and price benchmark | missing | none | All |
+| 7.16.13 | D | Supplier portal and price benchmark | partly | /supplier/:token (link per supplier, can be withdrawn), /purchasing/from-suppliers; purchasing/portal.test.ts; e2e/purchasing "a supplier answers from their own page" | No price benchmark between customers, on purpose: it would share their data. Cloud only. On claude/supply-rest. |
 
 ## 7.17 Multi-branch, multi-brand, central kitchen and franchise
 
@@ -439,8 +439,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23.3 | M | Cash drawer, barcode scanner, customer display | partly | test/cash-to-drawer.test; e2e/devices.spec "cash at the counter prints the receipt and opens the drawer", "the guest sees the order on the customer screen" | Never on real hardware |
 | 7.23.4 | M | Integrated card terminals | partly | test/cash-to-drawer.test "a card sent to the terminal"; devices.test "charges once however often the till asks" | Only a test terminal, refused on live systems. N-Genius refuses; live venues key the amount in by hand |
 | 7.23.5 | S | Label printer, scale, bump bar, kiosk, order-ready screen | partly | e2e/devices.spec (label); e2e/guest-ordering (kiosk); ordering.test (pickup numbers); number keys as bump bar (e2e/ordering) | Label printer and scale: never on real hardware |
-| 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | Caller pop-up from phone systems: api:inbox phone webhook; inbox.test "shows who is calling" | No card or wristband login, no buzzers, no caller ID box |
-| 7.23.7 | S | Device health page, remote assistance | partly | web:pages/console/health (upkeep.test, lines.test, e2e/upkeep.spec.ts): database, disk, clock, backups, cloud line, printers, card terminal, printing computer, delivery apps, messages | No remote assistance |
+| 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | identity/cards.test; e2e/identity "a waiter gets a card"; devices/buzzers.test; e2e/devices "a guest takes a buzzer"; inbox.test "caller ID box" | Built, never tried with a real card reader, card, buzzer transmitter or caller ID box. The transmitter protocol (a number as a line of text) is an assumption |
+| 7.23.7 | S | Device health page, remote assistance | done | web:pages/console/health; upkeep.test "remote help"; operator/support.test (support sees health with the grant); e2e/upkeep "saves a file for support and restarts a screen"; devices test print | Support looks, the venue presses the buttons. No screen sharing or remote control of the computer |
 | 7.23.8 | S | UPS and 4G failover guidance | done | web:pages/print/equipment (EN, AR, printable); docs/research/04-hardware-and-power.md; e2e/setup.spec.ts | Nobody has tried it in a venue |
 | 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | partly | what each device must be able to do, by venue type: web:pages/print/equipment; features/setup/equipment.test.ts | No device tried; no models, suppliers or prices |
 
@@ -448,7 +448,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.24.1 | M | Offline: orders, kitchen print, cash, table moves, receipts on LAN | partly | ordering/two-servers.test; payments/two-servers.test; e2e/sync; devices two-servers.test (a venue prints without the cloud); e2e/devices.spec "a till keeps its open order through a reload" | Needs a venue server: a cloud-only branch stops when internet drops. Offline reload needs https, and a venue is plain http |
+| 7.24.1 | M | Offline: orders, kitchen print, cash, table moves, receipts on LAN | done | ordering/two-servers.test; payments/two-servers.test; e2e/sync; devices two-servers.test (a venue prints without the cloud); e2e/devices.spec "a till keeps its open order through a reload"; https in the venue: deploy/box/certificates.test | Needs a server in the venue: a branch that runs only in the cloud stops when the internet drops, and says so. Without https a screen cannot reopen offline; https needs the cloud's venue domain or an own name, not yet tried with a real certificate authority. Card gateways and delivery apps need the internet |
 | 7.24.2 | M | No lost/duplicated order on reconnect; visible sync status | being built | sync/chaos.test, two-servers tests; idempotency keys; widgets/server-status | Till can double an order after an allergy question or reload; fix on claude/ordering-faults |
 | 7.24.3 | M | No dependence on one main till | done | Browser tills against one server; payments/till.test "lets one of two tills take the same bill" | The venue server itself is a single point |
 | 7.24.4 | M | Automatic backup, tested restore | done | deploy/nightly.sh (tests each backup, copies it away); deploy/test.sh; deploy/box/install.test; /settings/health | Copy away needs a drive or folder to be set |
@@ -457,13 +457,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.7 | M | Data export at any time, incl. on leaving | done | operator: Settings, Subscription, Your data; leaving.test "hands over the records readable, without passwords, and nobody else’s" and "closes on the day"; zip.test (large groups) | Download tried by the test and the browser journey, never with a real large group |
 | 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh; signed licence: operator/two-servers.test "receives a signed licence when the plan changes", "loads a licence file by hand..."; standalone.test "says so, and goes on selling" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image |
 | 7.24.9 | S | Remote access for owners without router ports | done | Venue opens the line, cloud passes requests; sync.test, e2e/sync | Only for cloud-linked venues |
-| 7.24.10 | S | Hybrid; switch cloud/local later | partly | e2e/sync.spec (cloud to venue and "Move to the cloud") | A stand-alone venue with its own data cannot later move to a cloud |
+| 7.24.10 | S | Hybrid; switch cloud/local later | done | e2e/sync.spec (cloud to venue and "Move to the cloud"); apps/api/src/move.test (a venue without a cloud moves into one, with sales, books, files, invoice numbers); docs/INSTALL.md | Moving a venue without a cloud is two server commands and a file, done by whoever runs the servers, not a screen |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | missing | only /api/openapi.json (identity.test); inbound webhooks for payments/phone | No API keys, no outgoing webhooks, no sandbox |
 | 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
-| 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; operator leaving.test "keeps planned work out of service hours, and shows it to everybody until it is over" | The seller writes notices by hand. No uptime target and nothing measures it |
+| 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; upkeep/domain/uptime.test and upkeep.test "measures uptime"; operator leaving.test (planned work) | Uptime is measured by the server itself, not from outside, and counts planned work as down. No target is stated: that is the seller's promise to make. Notices are written by hand |
 | 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
 | 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
-| 7.24.16 | D | Spare till takeover under a minute | partly | Pair a new screen with a code (e2e/identity); orders live on the server | No takeover test or timing; unsent basket is lost with the device; printers/drawer not re-assigned |
+| 7.24.16 | D | Spare till takeover under a minute | done | web:pages/pos/take-over; ordering/take-over.test (unsent items, once only; printers, drawer, terminal); e2e/devices.spec "a spare till carries on from one that broke, in under a minute" (times pairing to cash in the drawer) | Timed by a script (about 3 s), not by a person. A printer cabled to the broken computer is moved by hand; the guest screen is re-pointed by hand |
 
 ## 7.25 Onboarding, migration and commercial
 

@@ -81,6 +81,7 @@ export async function claimJobs(ctx: Ctx): Promise<{ jobs: BridgeJob[] }> {
       bytes: bytes ? Buffer.from(bytes).toString('base64') : null,
       attemptId: job.kind.startsWith('terminal_') ? job.refId : null,
       amountFils: job.amountFils,
+      buzzer: job.kind === 'page' ? ((job.doc as Doc | null)?.buzzer ?? null) : null,
     })
   }
   if (rows.length) {

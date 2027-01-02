@@ -255,11 +255,11 @@ export const InvoiceSummary = z.object({
   orderNumber: z.string().nullable(),
   buyerName: z.string().nullable(),
   netFils: z.int(),
-  vatFils: z.int(),
   serviceChargeFils: z.int(),
   municipalityFeeFils: z.int(),
-  /** What cash rounding added or took off, so that the parts add up to the total. */
+  /** Cash rounding. Before tax, service charge, fee, VAT and this add up to the total. */
   roundingFils: z.int(),
+  vatFils: z.int(),
   totalFils: z.int(),
   creditedFils: z.int(),
   einvoice: EInvoiceState.nullable(),

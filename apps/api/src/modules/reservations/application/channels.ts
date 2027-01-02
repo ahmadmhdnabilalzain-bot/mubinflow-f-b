@@ -7,7 +7,7 @@ import type {
   reservationsApi,
 } from '@mubinflow/contracts'
 import { ChannelAvailability, ChannelBook, ChannelChange, ChannelRef } from '@mubinflow/contracts'
-import { addDays, normalisePhone, UAE_OFFSET_MINUTES } from '@mubinflow/core'
+import { addDays, mentionsAllergy, normalisePhone, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
@@ -15,7 +15,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { type Row, toReservation } from '../infrastructure/mapping.ts'
-import { book, getRow, lockBook, setStatus } from './booking.ts'
+import { book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import { freeTimes, limitPerPhone, manageLink, moveByGuest, mustBeOffered } from './public.ts'
 
@@ -157,7 +157,7 @@ export async function channelBook(ctx: Ctx, channel: Channel, input: ChannelBook
       phone,
       language: input.language,
       notes: input.notes,
-      allergies: [],
+      allergies: input.allergies,
       source: 'partner',
       highChairs: 0,
       seating: 'any',
@@ -166,6 +166,17 @@ export async function channelBook(ctx: Ctx, channel: Channel, input: ChannelBook
     },
     { channel: { ...channel, ref: input.ref } },
   )
+  // Words about an allergy are for a person to read, as with a booking made by chat.
+  if (input.notes && mentionsAllergy(input.notes)) {
+    await ctx.notify({
+      kind: 'reservations.allergy_to_check',
+      severity: 'warning',
+      permission: 'reservations.manage',
+      params: { name: input.name, channel: channel.name, note: input.notes },
+      link: `/host?date=${input.date}`,
+      dedupeKey: `reservations.allergy_to_check:${made.id}`,
+    })
+  }
   return answer(ctx, await getRow(ctx, made.id))
 }
 
@@ -179,6 +190,7 @@ const OPERATIONS = {
     const input = ChannelChange.parse(body)
     const row = await theirs(ctx, channel, input.ref)
     await moveByGuest(ctx, row, input)
+    if (input.allergies) await change(ctx, row.id, { allergies: input.allergies })
     return answer(ctx, await getRow(ctx, row.id))
   },
   cancel: async (ctx: Ctx, channel: Channel, body: unknown) => {
@@ -263,6 +275,7 @@ export async function practiceBooking(ctx: Ctx, id: string) {
         name: 'Practice guest',
         phone: '+971500000000',
         language: 'en',
+        allergies: [],
       },
     )
     const made = await findByRef(ctx, row, ref)

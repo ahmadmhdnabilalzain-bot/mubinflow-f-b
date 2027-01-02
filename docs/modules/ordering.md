@@ -133,6 +133,6 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - No printing: tickets and bills are data and a browser print page.
 - No training mode, upsell prompts or voice.
 - Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
-- An unsent basket stays on the device it was typed on. Others see whose it is and how many items (`ordering.unsent_basket`, not synced), not what is in it. A device that is lost or wiped leaves its note until the order ends.
+- A basket not yet sent is shown to others as whose it is and how many items. Its contents are kept on the server that takes the orders too (`ordering.unsent_basket`, never synced), so that a spare till or tablet can carry it on: Take over a broken till, on the order screens. The taps keep their ids, so a device that comes back cannot add them twice. The guest attached at the counter is not carried, and a tap made in the instant the device dies is lost.
 - A paid bill is opened again from payments (`docs/modules/payments.md`). The order's tables are not taken again.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

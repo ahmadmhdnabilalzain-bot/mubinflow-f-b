@@ -83,6 +83,7 @@
   "own.none": "Nothing",
   "own.alone": "This server works on its own, without the cloud.",
   "own.last": "Last contact",
+  "audit.company_moved_in": "Moved in from a server that ran on its own",
   "audit.backup_restored": "Backup put back",
   "own.forgotten": "The cloud does not know this server any more. Get a new code in the cloud and connect it again. Nothing on this computer is lost.",
   "own.reconnect": "Connect again",

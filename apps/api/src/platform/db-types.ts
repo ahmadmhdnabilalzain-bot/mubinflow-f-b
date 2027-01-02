@@ -1023,6 +1023,18 @@ export interface DevicesBridge {
   rowNode: string | null
 }
 
+export interface DevicesBuzzer {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  number: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesDisplay {
   id: string
   companyId: string
@@ -1039,7 +1051,7 @@ export interface DevicesJob {
   companyId: string
   branchId: string
   peripheralId: string | null
-  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh' | 'page'
   sourceKey: string | null
   title: string
   doc: NullableJson
@@ -1068,7 +1080,7 @@ export interface DevicesPeripheral {
   id: string
   companyId: string
   branchId: string
-  kind: 'printer' | 'terminal' | 'scale'
+  kind: 'printer' | 'terminal' | 'scale' | 'pager'
   name: string
   connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
   address: Generated<string>
@@ -1761,6 +1773,19 @@ export interface IdentityRole {
   rowNode: string | null
 }
 
+export interface IdentitySignInCard {
+  id: string
+  companyId: string
+  userId: string
+  codeHash: string
+  label: string
+  deletedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityUserRole {
   id: string
   companyId: string
@@ -1806,6 +1831,7 @@ export interface InboxBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allergies: Generated<string[]>
 }
 
 export interface InboxChat {
@@ -1900,7 +1926,7 @@ export interface InboxPhoneLine {
   companyId: string
   branchId: string
   name: string
-  system: 'generic' | '3cx' | 'yeastar'
+  system: 'generic' | '3cx' | 'yeastar' | 'box'
   sealedSecret: string
   lastHeardAt: string | null
   createdAt: Generated<string>
@@ -3622,7 +3648,7 @@ export interface OrderingUnsentBasket {
   id: string
   companyId: string
   branchId: string
-  orderId: string
+  orderId: string | null
   holder: string
   holderName: string
   items: number
@@ -3631,6 +3657,8 @@ export interface OrderingUnsentBasket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  deviceId: string | null
+  lines: NullableJson
 }
 
 export interface OrderingVisitRating {
@@ -6415,6 +6443,10 @@ export interface TaxVatReturnItem {
   rowNode: string | null
 }
 
+export interface UpkeepBeat {
+  minute: string
+}
+
 export interface UpkeepRun {
   id: string
   companyId: string
@@ -6488,6 +6520,7 @@ export interface DB {
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
   'devices.bridge': DevicesBridge
+  'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
   'devices.job': DevicesJob
   'devices.peripheral': DevicesPeripheral
@@ -6531,6 +6564,7 @@ export interface DB {
   'identity.passwordReset': IdentityPasswordReset
   'identity.recoveryCode': IdentityRecoveryCode
   'identity.role': IdentityRole
+  'identity.signInCard': IdentitySignInCard
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
   'inbox.booking': InboxBooking
@@ -6808,5 +6842,6 @@ export interface DB {
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
+  'upkeep.beat': UpkeepBeat
   'upkeep.run': UpkeepRun
 }

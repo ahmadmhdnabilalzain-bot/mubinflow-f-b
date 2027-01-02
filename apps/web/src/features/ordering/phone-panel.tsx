@@ -33,7 +33,9 @@ export function PhonePanel({ order, onAdd }: { order: Order; onAdd: (lines: Bask
         {/* A wanted time is already above the order, in its header. */}
         {!order.dueAt && (
           <span className="block text-sm text-ink-soft">
-            {t('phone.promise', { count: data.leadMinutes })}
+            {t('phone.promise', {
+              count: data.leadMinutes + (data.zones.find((z) => z.name === data.zone)?.extraMinutes ?? 0),
+            })}
           </span>
         )}
       </p>
@@ -206,7 +208,9 @@ function Details({ order, facts, onClose }: { order: Order; facts: PhoneOrderFac
         )}
         <TextField
           label={t('customer.due')}
-          hint={t('phone.promise', { count: facts.leadMinutes })}
+          hint={t('phone.promise', {
+            count: facts.leadMinutes + (delivery ? (zone?.extraMinutes ?? 0) : 0),
+          })}
           type="datetime-local"
           value={form.at}
           onChange={(e) => set({ at: e.target.value })}

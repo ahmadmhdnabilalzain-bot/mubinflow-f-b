@@ -136,3 +136,37 @@ pnpm e2e         195 passed (11.2m)
 ```
 
 The browser run was made before the last change, which only puts two export lines in order; the rest ran after it. The install test in containers was not run again, and GitHub CI has not run on this branch. Nothing is merged to `main`.
+
+# Third round: the branded app and booking channels
+
+## What a user can now do
+
+- **Install a venue's guest pages as its app** (7.8.7): its own name, colour and icons, opening on the shop, with the booking page and loyalty sign-up inside. Without a connection it shows the menu last seen, dated, and offers nothing that orders or sends. A guest who proved their number can ask for offers as notifications; they are ordinary campaigns (channel "Offers in the app"), inside the same consent, hours and weekly most.
+- **Connect a booking site** (7.11.6): availability, book, change, cancel and status over signed calls; the same reference books once; the site's name shows on the booking and in the report; a practice channel that does not exist on a live system.
+
+## Proof
+
+After merging `claude/stage-4` at `73bc8a60`:
+
+```
+pnpm lint        Checked 1903 files. No fixes applied.
+pnpm typecheck   passed
+vitest run       Test Files  265 passed (265)
+                      Tests  2341 passed (2341)
+pnpm build       passed
+pnpm e2e         200 passed (11.3m)
+deploy/test.sh   All good
+```
+
+The browser run and the container test were made before the last change, which adds two missing error texts; the unit run found them and passed after. GitHub CI has not run on this branch and nothing is on `main`.
+
+## Not done, and not to be claimed
+
+- No real booking service is connected or tried. Google's documentation could not be reached, so nothing follows its interface; `docs/modules/reservations.md` lists what to check with a partner account. Partners are not told when staff change a booking.
+- The app and its notifications were not tried on a real phone or push service. No page shows a guest their points. App stores: not built; what it needs is in `docs/modules/ordering.md`.
+
+## Changes outside ordering
+
+- `guests`: marketing channel `app`, `app_subscription`, `app-offers.ts`, `joinPath` (migration 2158).
+- `reservations`: channels (migration 1553), `bookingPagePath`, raw route listed in the security test.
+- `platform/notices/send.ts`: `sendPush`. The push test helpers moved to `apps/api/test/push-fixture.ts`.

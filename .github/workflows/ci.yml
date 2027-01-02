@@ -11,10 +11,11 @@ concurrency:
 permissions:
   contents: read
 
+# A named version, not "latest": its PostgreSQL 16 is the one the product runs on, and the venue computer test uses it.
 jobs:
   check:
     name: Types and lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -27,7 +28,7 @@ jobs:
 
   test:
     name: Unit and database tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services: &postgres
       postgres:
         image: postgres:16
@@ -46,7 +47,7 @@ jobs:
 
   e2e:
     name: Browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services: *postgres
     steps:
       - uses: actions/checkout@v7
@@ -63,7 +64,7 @@ jobs:
 
   package:
     name: Install, back up, restore and update
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f deploy/Dockerfile -t mubinflow:test .

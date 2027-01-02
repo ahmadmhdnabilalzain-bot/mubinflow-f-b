@@ -254,6 +254,15 @@ function Shop({ current }: { current: ShopState }) {
                       value={z.minOrderFils}
                       onChange={(v) => zone(i, { minOrderFils: v ?? 0 })}
                     />
+                    <TextField
+                      label={t('guests.zone_extra')}
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={z.extraMinutes || ''}
+                      onChange={(e) =>
+                        zone(i, { extraMinutes: Math.min(240, Number(e.target.value.replace(/\D/g, ''))) })
+                      }
+                    />
                     <IconButton
                       label={t('guests.zone_remove')}
                       onClick={() => set({ zones: form.zones.filter((_, j) => j !== i) })}
@@ -278,6 +287,7 @@ function Shop({ current }: { current: ShopState }) {
                             nameAr: null,
                             feeFils: 0,
                             minOrderFils: 0,
+                            extraMinutes: 0,
                             radiusKm: null,
                             outline: null,
                           },

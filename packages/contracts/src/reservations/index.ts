@@ -309,9 +309,18 @@ export const ChannelBook = z.object({
   phone: Phone,
   language: Language.default('en'),
   notes: z.string().trim().max(500).nullish(),
+  /** What somebody in the party cannot eat, where the partner asks for it. */
+  allergies: z.array(Allergen).max(20).default([]),
 })
 export type ChannelBook = z.infer<typeof ChannelBook>
-export const ChannelChange = z.object({ ref: PartnerRef, date: IsoDate, time: Hhmm, partySize: Party })
+export const ChannelChange = z.object({
+  ref: PartnerRef,
+  date: IsoDate,
+  time: Hhmm,
+  partySize: Party,
+  /** Left out, what the booking says stays. */
+  allergies: z.array(Allergen).max(20).optional(),
+})
 export type ChannelChange = z.infer<typeof ChannelChange>
 export const ChannelRef = z.object({ ref: PartnerRef })
 

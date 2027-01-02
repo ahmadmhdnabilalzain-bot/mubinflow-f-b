@@ -1,4 +1,4 @@
-import { guestsApi } from '@mubinflow/contracts'
+import { guestsApi, orderingApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('a guest is added, their allergy is recorded and whoever serves them sees it', async ({ page }) => {
@@ -196,3 +196,33 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a guest is put on an order in two taps, and by their own card', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { branchId } = await signUp(page)
+  const guest = await api(page.request, guestsApi.create, {
+    branchId,
+    body: { name: 'Layla Hassan', phones: ['0501234567'] },
+  })
+  const open = () => api(page.request, orderingApi.openOrder, { branchId, body: { channel: 'counter' } })
+
+  await page.goto(`/pos/order/${(await open()).id}`)
+  await page.getByRole('button', { name: 'Guest', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Find a regular: name, phone or number').fill('Layla')
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Layla Hassan/ })
+    .click()
+  await expect(page.getByText('Layla Hassan')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guest', exact: true })).toHaveCount(0)
+
+  // Their card, read by a barcode reader, which types like a keyboard and presses Enter.
+  await page.goto(`/print/guest-cards?guest=${guest.id}`)
+  await expect(page.getByRole('img', { name: 'Card code' })).toBeVisible()
+  await page.goto(`/pos/order/${(await open()).id}`)
+  await expect(page.getByRole('button', { name: 'Guest', exact: true })).toBeVisible()
+  await page.keyboard.type(`G-${guest.regularNumber}`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Layla Hassan')).toBeVisible()
+  await expectGoodPage(page)
+})

@@ -561,5 +561,10 @@
   "feedback.offered": "قُدّم: {amount}",
   "errors.offer_needs_guest": "لا يوجد ضيف على هذا التقييم لمنحه الرصيد",
   "errors.offer_made": "سبق أن قُدّم شيء عن هذه الزيارة",
-  "segment.blocked": "ممنوعون من الخدمة"
+  "segment.blocked": "ممنوعون من الخدمة",
+  "card.own": "رمز البطاقة",
+  "card.print_own": "طباعة بطاقة الضيف",
+  "loyalty.cashback": "الاسترداد النقدي (٪ من كل فاتورة)",
+  "loyalty.owed_cashback": "مستحق كاسترداد نقدي",
+  "points.cashback": "الاسترداد النقدي"
 }

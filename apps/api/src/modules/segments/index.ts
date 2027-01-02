@@ -1,6 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { leaveOffGuestMenus } from '../ordering/index.ts'
 import { guardTillMethod } from '../payments/index.ts'
-import { onBookingRefund } from './application/beach.ts'
+import { onBookingRefund, spotItemIds } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit, onEventInvoiceReplaced, onEventRefund } from './application/catering.ts'
@@ -14,9 +15,11 @@ import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
 guardTillMethod(assertTillRoomCharge)
+leaveOffGuestMenus(spotItemIds)
 guardTillMethod(assertTakesCash)
 
 /** The only file other modules may import from segments. */
+export { spotItemIds } from './application/beach.ts'
 export { type EventDish, eventDishes, eventValues } from './application/demand.ts'
 export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
 

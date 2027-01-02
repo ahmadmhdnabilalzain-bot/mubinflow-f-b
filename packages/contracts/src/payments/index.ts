@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
-import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
+import { Buyer, InvoiceTotals, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
 
@@ -242,6 +242,7 @@ export const PayView = z.object({
   /** Over AED 10,000 a company's address is needed first: no money can be taken until it is given. */
   buyerAddressMissing: z.boolean(),
   totalFils: z.int(),
+  totals: InvoiceTotals,
   openFils: z.int(),
   /** Being paid right now by a card or a guest's phone. */
   reservedFils: z.int(),
@@ -260,7 +261,14 @@ export const PayView = z.object({
   loyalty: z
     .object({
       points: z.int(),
-      rewards: z.array(z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() })),
+      rewards: z.array(
+        z.object({
+          rewardId: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          amountFils: z.int().nullable(),
+        }),
+      ),
       applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),
