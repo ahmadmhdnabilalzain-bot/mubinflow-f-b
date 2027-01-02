@@ -1,13 +1,13 @@
 import { catalogApi, type VenueType } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { tradingDay } from '@/shared/lib/trading-day.ts'
 import { SelectField, TextField } from '@/shared/ui'
 
 export const HOTEL: readonly VenueType[] = ['hotel_outlet', 'beach_club']
 
-export const todayDate = () => localDate(new Date())
+export { tradingDay as todayDate }
 
 /** A whole number typed with the digits of the keyboard; empty is nothing yet. */
 export function CountField({

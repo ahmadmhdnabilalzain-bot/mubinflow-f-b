@@ -120,8 +120,14 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       (m) => Math.abs(m.amountFils),
     )
   let expectedFils = 0
+  let stillOpenFils = 0
   for (const shift of shifts) {
-    expectedFils += shift.status === 'closed' ? (shift.expectedFils ?? 0) : await expectedCash(ctx, shift)
+    if (shift.status === 'closed') expectedFils += shift.expectedFils ?? 0
+    else {
+      const held = await expectedCash(ctx, shift)
+      expectedFils += held
+      stillOpenFils += held
+    }
   }
   const closed = shifts.filter((s) => s.status === 'closed')
   const allCounted = closed.length > 0 && closed.length === shifts.length
@@ -154,6 +160,7 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       foreignFils: sum(foreign, (f) => f.fils),
       foreign,
       expectedFils,
+      stillOpenFils,
       // Only once every drawer is counted: some of them against all would look like money missing.
       countedFils: allCounted ? sum(closed, (s) => s.countedFils ?? 0) : null,
       differenceFils: allCounted ? sum(closed, (s) => differenceOf(s)) : null,

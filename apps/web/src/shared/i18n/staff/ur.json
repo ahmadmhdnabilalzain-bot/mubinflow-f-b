@@ -203,5 +203,22 @@
   "people:weekday.3": "بدھ",
   "people:weekday.4": "جمعرات",
   "people:weekday.5": "جمعہ",
-  "people:weekday.6": "ہفتہ"
+  "people:weekday.6": "ہفتہ",
+  "people:my.swapRule": "اس سے اوقاتِ کار کا ایک اصول ٹوٹے گا۔ فیصلہ آپ کا مینیجر کرے گا۔",
+  "people:my.swapOver": "آپ کے معمول کے اوقات سے {time} زیادہ",
+  "people:my.swapRest": "اس شفٹ سے پہلے یا بعد {time} آرام",
+  "people:tips.title": "اس مہینے کی ٹپ اور سروس چارج",
+  "people:tips.how.equal": "کام کرنے والے سب میں برابر تقسیم",
+  "people:tips.how.hours": "کام کے گھنٹوں کے حساب سے تقسیم",
+  "people:tips.how.points": "کام کے گھنٹوں اور پوائنٹس کے حساب سے تقسیم",
+  "people:tips.collected": "کارڈ سے ملی ٹپ",
+  "people:tips.service": "ٹیم کے لیے سروس چارج",
+  "people:tips.myHours": "آپ کے شمار شدہ گھنٹے",
+  "people:tips.allHours": "سب کے گھنٹے",
+  "people:tips.people": "حصہ لینے والے افراد",
+  "people:tips.points": "آپ کے پوائنٹس",
+  "people:tips.mine": "اب تک آپ کی ٹپ",
+  "people:tips.myService": "اب تک آپ کا سروس چارج",
+  "people:tips.onTheDay": "ٹپ اسی دن بانٹ دی جاتی ہے۔",
+  "people:tips.soFar": "اب تک کی رقم۔ حتمی رقم آپ کی تنخواہ کی رسید میں آئے گی۔"
 }

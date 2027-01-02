@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const connect = (fields: Record<string, string> = standin.values, provider = 'stripe') =>
   company.owner.call(paymentsApi.saveGateway, { body: { provider, testMode: true, fields } })
-const check = () => company.owner.call(paymentsApi.checkGateway)
+const check = () => company.owner.call(paymentsApi.checkGateway, { body: {} })
 
 describe('the account of a payment company', () => {
   it('offers every company with its own fields, and never sends a secret back', async () => {
@@ -61,14 +61,29 @@ describe('the account of a payment company', () => {
     await expect(connect({}, 'nobody')).rejects.toMatchObject({ code: 'unknown_company' })
   })
 
+  it('turns away what cannot be the key, and names the field', async () => {
+    for (const secretKey of ['pk_live_1234567890', 'junk', 'copy this key', 'sk_test_with space']) {
+      await expect(connect({ secretKey })).rejects.toMatchObject({
+        code: 'key_shape',
+        details: { field: 'secretKey' },
+      })
+    }
+    await expect(connect({ secretKey: 'sk_test_fine', webhookSecret: 'sk_test_fine' })).rejects.toMatchObject(
+      {
+        details: { field: 'webhookSecret' },
+      },
+    )
+    expect((await company.owner.call(paymentsApi.gateway)).provider).toBeNull()
+  })
+
   it('tells in one word whether the keys work', async () => {
     await connect()
     vi.stubGlobal('fetch', standin.open().send)
-    await expect(check()).resolves.toEqual({ ok: true, problem: null })
+    await expect(check()).resolves.toEqual({ ok: true, problem: null, fields: [] })
     await connect({ secretKey: 'sk_test_wrong' })
-    await expect(check()).resolves.toEqual({ ok: false, problem: 'keys' })
+    await expect(check()).resolves.toEqual({ ok: false, problem: 'keys', fields: ['secretKey'] })
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }))
-    await expect(check()).resolves.toEqual({ ok: false, problem: 'unreachable' })
+    await expect(check()).resolves.toEqual({ ok: false, problem: 'unreachable', fields: [] })
   })
 })
 

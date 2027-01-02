@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router'
 import { call, currentBranchId, rememberBranch, useApi } from '@/shared/api'
+import { setClosingHour } from '@/shared/lib/trading-day.ts'
 import { ErrorState, Loading } from '@/shared/ui'
 
 const DEVICE_KEY = 'mf.device'
@@ -46,6 +47,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [client],
   )
+  // Before the pages below are drawn: their date fields start on the day that is still open.
+  if (branch) setClosingHour(branch.closingHour)
   const value = useMemo<Session | null>(() => {
     if (!me || !branch) return null
     const held = new Set([...me.permissions, ...(me.branchPermissions[branch.id] ?? [])])

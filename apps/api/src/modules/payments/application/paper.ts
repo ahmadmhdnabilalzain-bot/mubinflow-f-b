@@ -58,6 +58,7 @@ function rowsOf(report: MoneyReport): Row[] {
     line('report.pay_out', formatAed(cash.payOutFils)),
     line('report.dropped', formatAed(cash.droppedFils)),
     line('report.expected', formatAed(cash.expectedFils)),
+    ...(cash.stillOpenFils ? [line('report.still_open_fils', formatAed(cash.stillOpenFils))] : []),
     ...(cash.countedFils === null ? [] : [line('report.counted', formatAed(cash.countedFils))]),
     ...(cash.closingDropFils ? [line('report.closing_drop', formatAed(cash.closingDropFils))] : []),
     ...(cash.differenceFils === null ? [] : [line('report.difference', formatAed(cash.differenceFils))]),
