@@ -74,7 +74,6 @@ export default function ClockPage() {
         </ul>
       ) : (
         <>
-          {signedIn && <MyAnnouncements unreadOnly />}
           {signedIn ? (
             <ClockPanel
               onDone={(name, kind) => {
@@ -96,6 +95,7 @@ export default function ClockPage() {
               onSubmit={(pin) => login.mutate({ body: { userId: chosen.id, pin } })}
             />
           )}
+          {signedIn && <MyAnnouncements unreadOnly />}
           <Button variant="quiet" size="lg" onClick={back}>
             {t('clock.back')}
           </Button>

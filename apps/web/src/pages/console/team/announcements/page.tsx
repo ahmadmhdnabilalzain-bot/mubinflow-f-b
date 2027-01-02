@@ -92,6 +92,12 @@ export default function AnnouncementsPage() {
   )
 }
 
+/** The box is written in that language's direction; its label stays in the screen's. */
+const written = (lang: AnnouncementLanguage) => ({
+  lang,
+  dir: lang === 'ar' || lang === 'ur' ? ('rtl' as const) : ('ltr' as const),
+})
+
 interface Draft {
   lang: AnnouncementLanguage
   title: string
@@ -179,25 +185,21 @@ function Compose({ onClose }: { onClose: () => void }) {
         {texts.map((x) => (
           <fieldset key={x.lang} className="grid gap-3 rounded-card border border-line p-3">
             <legend className="px-1 font-medium">{t(`news.lang.${x.lang}`)}</legend>
-            <div
-              dir={x.lang === 'ar' || x.lang === 'ur' ? 'rtl' : 'ltr'}
-              className="grid gap-3"
-              lang={x.lang}
-            >
-              <TextField
-                label={t('news.subjectIn', { language: t(`news.lang.${x.lang}`) })}
-                maxLength={120}
-                value={x.title}
-                onChange={(e) => change(x.lang, { title: e.target.value })}
-              />
-              <TextArea
-                label={t('news.textIn', { language: t(`news.lang.${x.lang}`) })}
-                maxLength={2000}
-                rows={4}
-                value={x.body}
-                onChange={(e) => change(x.lang, { body: e.target.value })}
-              />
-            </div>
+            <TextField
+              label={t('news.subjectIn', { language: t(`news.lang.${x.lang}`) })}
+              maxLength={120}
+              value={x.title}
+              onChange={(e) => change(x.lang, { title: e.target.value })}
+              {...written(x.lang)}
+            />
+            <TextArea
+              label={t('news.textIn', { language: t(`news.lang.${x.lang}`) })}
+              maxLength={2000}
+              rows={4}
+              value={x.body}
+              onChange={(e) => change(x.lang, { body: e.target.value })}
+              {...written(x.lang)}
+            />
             {texts.length > 1 && (
               <div className="flex justify-end">
                 <IconButton
