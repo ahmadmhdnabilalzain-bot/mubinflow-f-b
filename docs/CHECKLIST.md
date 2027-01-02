@@ -17,11 +17,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Chapter | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 POS and order taking | 17 | 6 | 8 | 2 | 1 |
+| 7.1 POS and order taking | 17 | 7 | 7 | 2 | 1 |
 | 7.2 Tables and floor service | 13 | 4 | 9 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 8 | 4 | 4 | 0 |
 | 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
-| 7.5 Controls, approvals and cash | 11 | 6 | 5 | 0 | 0 |
+| 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 6 | 3 | 3 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
 | 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
@@ -42,11 +42,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 5 | 4 | 0 | 0 |
-| **Total** | 298 | 132 | 117 | 34 | 15 |
+| **Total** | 298 | 134 | 115 | 34 | 15 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 66 | 50 | 1 | 5 |
+| Must | 122 | 68 | 48 | 1 | 5 |
 | Should | 148 | 62 | 58 | 19 | 9 |
 | Differentiator | 28 | 4 | 9 | 14 | 1 |
 
@@ -60,9 +60,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.1.1 | M | Order types | partly | web:pages/pos/tables; contracts shared/fields CHANNELS; o.test 227 (pre-order); api:ordering/guest.test.ts 656 | No drive-thru or curbside |
+| 7.1.1 | M | done | partly; api:ordering/handover.test.ts; e2e/ordering "a curbside order shows the car" | Curbside and drive-thru are a takeaway with a car, switched on in the order rules. Staff enter them; guests cannot choose them on their phone | | No drive-thru or curbside |
 | 7.1.2 | M | Product grid, search, favourites, barcode | partly | web:features/ordering/menu-pane.tsx; features/devices/use-scanner.ts; e2e/devices.spec.ts "a weight label is printed and read back by the scanner on the order" | Scanning works as a keyboard. "Popular" is automatic; staff cannot pick favourites, even in the branch |
-| 7.1.3 | M | Modifiers | partly | web:features/ordering/item-sheet.tsx; api:catalog/selling.test.ts 23 | No nested options. An option cannot be taken twice (fault 6). "On the side" is only a note |
+| 7.1.3 | M | Modifiers | done | web:features/ordering/item-sheet.tsx; api:ordering/nested-options.test.ts (options inside options, one level; on the side); packages/core/test/options.test.ts; e2e/ordering "an option asks its own question at the till" | One level of nesting. Delivery apps send no inner answers |
 | 7.1.4 | M | Kitchen notes, allergy as separate flag | done | item-sheet note; order allergies; o.test 289; e2e/ordering.spec.ts (waiter test) | See faults 2-4 |
 | 7.1.5 | M | Combos with choices, upcharges, modifiers inside | done | item-sheet comboSteps; api:catalog/selling.test.ts 46; o.test 159 | |
 | 7.1.6 | M | Open price and sale by weight | partly | item-sheet (grams, MoneyField); selling.test.ts 32; e2e ordering (350 g). On claude/segments: pos/weigh; bakery.test "sells by weight, typed or from the scale" | Open price has no test. Scale is on claude/devices; the weigh screen has a practice scale only |
@@ -94,7 +94,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.2.10 | S | Call-waiter and bill alerts to handhelds | partly | web:features/ordering/guest-desk.tsx; guest.test.ts 403 | Shown only on the Tables page. No bell, sound or push on POS screens |
 | 7.2.11 | S | Service charge per area or party size | partly | api:tax/application/fee-profile.ts (per channel); api:tax/tax.test.ts 66 | No rule by area or party size |
 | 7.2.12 | S | Table time limits | partly | Order rules "Mark long stays"; tile "Long stay" | One branch-wide number, no per-table or booking limit on the till; no test |
-| 7.2.13 | D | Pace alerts | partly | tile "Food is late"; o.test 266 | Late food only; nothing for a table not yet ordered, served or billed |
+| 7.2.13 | D | Pace alerts | partly | tile "Food is late", "Waiting for food", "Waiting for the bill"; alerts after the minutes set in Order rules; api:ordering/waiting.test.ts | Nothing for a table not yet ordered. The food alert needs the kitchen screen to be in use |
 
 ## 7.3 Bills, payments and tips
 
@@ -140,7 +140,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.5.1 | M | Permissions to actions and amounts | partly | web:features/identity/role-dialog.tsx; identity.test.ts 103, 115; o.test 409 | Amount limits only for discounts (none for refunds, voids, pay-outs) |
+| 7.5.1 | M | Permissions to actions and amounts | done | web:features/identity/role-dialog.tsx; identity.test.ts 103, 115; o.test 409; refund and pay-out limits on console/money-till, api:payments/limits.test.ts | |
 | 7.5.2 | M | Void/discount/comp/refund/price override approval by PIN, card, push | partly | web:app/approval-provider.tsx; identity.test.ts 181; o.test 337, 409; till.test 335 | PIN only. No card, no remote push, no price override at all |
 | 7.5.3 | M | Mandatory reasons; void vs waste | done | order-dialogs ReasonField, MadeField; o.test 337, 868; api:stock/stock.test.ts 191 | |
 | 7.5.4 | M | Shift, float, paid-in/out, safe drop | done | web:pages/pos/shift; till.test 203, 258; e2e payments 32 | |

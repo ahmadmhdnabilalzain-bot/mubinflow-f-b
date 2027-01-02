@@ -132,6 +132,7 @@ export interface CatalogOption {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  followGroupId: string | null
 }
 
 export interface CatalogOptionGroup {
@@ -3062,6 +3063,9 @@ export interface OrderingGuestOrder {
   rowNode: string | null
   idCheckedAge: number | null
   idCheckedBy: string | null
+  handover: 'curbside' | 'drive_thru' | null
+  car: string | null
+  carHereAt: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>

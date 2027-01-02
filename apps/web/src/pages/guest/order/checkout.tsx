@@ -1,5 +1,5 @@
 import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
-import { areaAt, hasShape, newId, type Point } from '@mubinflow/core'
+import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
 import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
@@ -16,7 +16,9 @@ function describe(
   const item = items.get(line.input.menuItemId)
   const options = (dish: typeof item, picked: Chosen['input']['options']) =>
     (picked ?? []).flatMap((p) => {
-      const found = dish?.groups.flatMap((g) => g.options).find((o) => o.id === p.optionId)
+      const found = allGroups(dish?.groups ?? [])
+        .flatMap((g) => g.options)
+        .find((o) => o.id === p.optionId)
       return found ? [name(found)] : []
     })
   const parts = (line.input.choices ?? []).flatMap((c) => {

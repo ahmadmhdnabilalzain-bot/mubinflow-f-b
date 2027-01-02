@@ -21,6 +21,7 @@ export interface StoredOption {
   qty: number
   priceFils: number
   removesTag?: string | null
+  onSide?: boolean
 }
 export interface StoredPart {
   menuItemId: string
