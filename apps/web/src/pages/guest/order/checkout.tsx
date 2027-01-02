@@ -3,7 +3,7 @@ import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
 import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
-import { payable, vatIsAdded } from './charges.ts'
+import { notices, payable } from './charges.ts'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
 
@@ -139,13 +139,7 @@ export function Cart({
   const goods = cartTotal(menu, cart) + fulfilment.fee
   const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
   const payFirst = shop?.payFirst[fulfilment.kind] ?? false
-  const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
-  const charges = [
-    serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
-    municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
-    vatBp > 0 &&
-      x.t(vatIsAdded(priceBasis) ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
-  ].filter(Boolean)
+  const charges = notices(state.charges).map(([key, values]) => x.t(key, values))
 
   const send = async (confirmAllergy = false) => {
     setBusy(true)
