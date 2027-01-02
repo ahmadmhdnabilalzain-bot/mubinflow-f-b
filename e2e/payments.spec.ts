@@ -172,7 +172,7 @@ const WORDS = {
     address: 'Company address',
     save: 'Save',
     card: /^Card ·/,
-    exact: 'Exact',
+    exact: 'Exact amount',
     stuck: 'Money received, on no bill',
     apply: 'Put it on the bill',
     none: 'Nothing to decide',
@@ -352,5 +352,36 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(
       page.getByRole('alert').filter({ hasText: lang === 'en' ? 'Latte has run out' : 'نفد: لاتيه' }),
     ).toBeVisible()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`closing a receipt goes back to the till (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.latte])
+    const checkId = order.checks[0]?.id ?? ''
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? { exact: 'Exact amount', paid: 'Paid', print: 'Print receipt', close: 'Close' }
+        : { exact: 'المبلغ بالضبط', paid: 'تم الدفع', print: 'طباعة الإيصال', close: 'إغلاق' }
+    await page.goto(`/pos/pay/${checkId}`)
+    await button(page, words.exact).click()
+    await button(page, words.print).click()
+    await expect(page).toHaveURL(/\/print\/receipt\//)
+    const receipt = page.url()
+    await button(page, words.close).click()
+    await expect(page).toHaveURL(new RegExp(`/pos/pay/${checkId}$`))
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+
+    // Opened on its own, as after a reload on a screen with no Back button.
+    await page.goto(receipt)
+    await button(page, words.close).click()
+    await expect(page).toHaveURL(/\/pos\/till$/)
   })
 }

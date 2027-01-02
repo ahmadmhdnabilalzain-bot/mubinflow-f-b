@@ -1,6 +1,6 @@
 import { type ReceiptDocument, taxApi } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ReceiptPrinterButton } from '@/features/devices/receipt-button'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -49,8 +49,11 @@ function titleKey(doc: ReceiptDocument): Key {
 export function Receipt({
   doc,
   onPrinted,
+  home = '/money/invoices',
 }: {
   doc: ReceiptDocument
+  /** Where "Close" leads when the paper was the first thing opened here. */
+  home?: string
   /** For somebody who prints but may not use the tax screens, such as a waiter who takes money. */
   onPrinted?: () => void
 }) {
@@ -59,6 +62,15 @@ export function Receipt({
   const narrow = search.get('size') === '80'
   const title = both(titleKey(doc))
   const [copy, setCopy] = useState(doc.copy)
+  const navigate = useNavigate()
+  const location = useLocation()
+  // Back to where the person came from. A browser closes only a tab that a script or a link opened, so on a till
+  // without a Back button asking it to close did nothing.
+  const close = () => {
+    if (location.key !== 'default') return navigate(-1)
+    window.close()
+    navigate(home, { replace: true })
+  }
   const mark = useAction(taxApi.markPrinted)
   const { mutate } = mark
   useEffect(() => {
@@ -83,7 +95,7 @@ export function Receipt({
       <div className="mb-4 flex gap-2" data-no-print>
         <PrintButton />
         <ReceiptPrinterButton id={doc.id} type={doc.type} />
-        <Button variant="quiet" onClick={() => window.close()}>
+        <Button variant="quiet" onClick={close}>
           {t('common:close')}
         </Button>
       </div>
