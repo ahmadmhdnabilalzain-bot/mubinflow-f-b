@@ -1,4 +1,4 @@
-import type { BodyOf, complianceApi, Incident, IncidentInput } from '@mubinflow/contracts'
+import type { BodyOf, complianceApi, EventPayload, Incident, IncidentInput } from '@mubinflow/contracts'
 import { EMERGENCY_CONTACTS, INCIDENT_GUIDES, INCIDENT_KINDS } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
@@ -98,7 +98,36 @@ async function addNote(ctx: Ctx, incidentId: string, text: string, fileIds: stri
     .execute()
 }
 
-export async function reportIncident(ctx: Ctx, input: IncidentInput) {
+const RETURNED_AS = { foreign_object: 'foreign_object', allergy: 'allergic_reaction' } as const
+
+/** A dish came back with something in it, or hurt somebody with an allergy: that is an incident to follow up. */
+export async function incidentForReturn(
+  ctx: Ctx,
+  dish: EventPayload<'ordering.dish_returned'>,
+  happenedAt: string,
+): Promise<void> {
+  if (dish.problem !== 'foreign_object' && dish.problem !== 'allergy') return
+  await ctx.lock(`compliance.incident:${dish.returnId}`)
+  const opened = await ctx.tx
+    .selectFrom('compliance.incident')
+    .select('id')
+    .where('sourceId', '=', dish.returnId)
+    .executeTakeFirst()
+  if (opened) return
+  await reportIncident(
+    ctx,
+    {
+      kind: RETURNED_AS[dish.problem],
+      happenedAt: new Date(happenedAt).toISOString(),
+      // What the guest said is health data and stays with the return, where it is sealed.
+      summary: `Came back on order #${dish.orderNumber}: ${dish.name}. Recorded by ${dish.byName}.`,
+      orderRef: `#${dish.orderNumber}`,
+    },
+    dish.returnId,
+  )
+}
+
+export async function reportIncident(ctx: Ctx, input: IncidentInput, sourceId?: string) {
   const happened = new Date(input.happenedAt)
   if (happened.getTime() > ctx.now.getTime() + 60_000) {
     throw invalid('date_in_future', 'The date cannot be in the future')
@@ -120,6 +149,7 @@ export async function reportIncident(ctx: Ctx, input: IncidentInput) {
       guestPhoneSealed: input.guestPhone ? await ctx.seal(input.guestPhone) : null,
       orderRef: input.orderRef || null,
       factsSealed: await ctx.seal(JSON.stringify(input.facts ?? {})),
+      sourceId: sourceId ?? null,
     })
     .execute()
   const name = INCIDENT_GUIDES[input.kind].name
