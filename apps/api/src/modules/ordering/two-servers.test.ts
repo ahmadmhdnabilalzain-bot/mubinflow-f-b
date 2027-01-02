@@ -1,6 +1,7 @@
-import { catalogApi, floorApi, identityApi, orderingApi } from '@mubinflow/contracts'
+import { catalogApi, floorApi, guestOrderingApi, identityApi, orderingApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { phoneAt } from '../../../test/guest-fixture.ts'
 import { Client, type TestApp } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { applyPayment, placeGuestOrder } from './index.ts'
@@ -124,5 +125,34 @@ describe('an evening at a venue without internet', () => {
       sql<{ n: number }>`select count(*)::int as n from platform.sync_waiting`.execute(tx),
     )
     expect(waiting.rows[0]?.n).toBe(0)
+  }, 60_000)
+})
+
+describe('a guest’s phone when the branch has its own server', () => {
+  it('orders through the cloud onto the venue server, and says so kindly when the venue is offline', async () => {
+    const { menu, company } = servers
+    const guest = await phoneAt(servers.cloud, company, tables[2] ?? '')
+    const latte = { ...line(menu.items.latte), options: [{ optionId: menu.options['Full fat'] ?? '' }] }
+    await guest.call(guestOrderingApi.send, { body: { lines: [latte] } })
+    const board = await till.call(orderingApi.board)
+    const order = board.orders.find((o) => o.tableIds.includes(tables[2] ?? ''))
+    expect(order?.channel).toBe('table_qr')
+    // On the venue's Wi-Fi the venue server answers by itself, from the same table card.
+    await servers.settled()
+    const inside = await phoneAt(servers.venue, { ...company, owner: till }, tables[3] ?? '')
+    await inside.call(guestOrderingApi.send, { body: { lines: [latte] } })
+    expect((await till.call(orderingApi.board)).orders.some((o) => o.tableIds.includes(tables[3] ?? ''))).toBe(
+      true,
+    )
+
+    await servers.unplug()
+    expect((await guest.call(guestOrderingApi.menu)).items.length).toBeGreaterThan(0)
+    // Inside, the evening goes on without internet.
+    await inside.call(guestOrderingApi.send, { body: { lines: [latte] } })
+    await expect(guest.call(guestOrderingApi.send, { body: { lines: [latte] } })).rejects.toMatchObject({
+      code: 'venue_offline',
+    })
+    servers.cable.plugIn()
+    await servers.settled()
   }, 60_000)
 })
