@@ -149,7 +149,7 @@ async function evening() {
   await payInFull(second.checkId, 'card')
 
   // Takeaway that is refunded in full.
-  const third = await counterOrder(till, [{ menuItemId: menu.items.mojito, qty: 1_000 }])
+  const third = await counterOrder(till, [{ menuItemId: menu.items.mojito, qty: 1_000 }], { sawId: true })
   const refunded = await payInFull(third.checkId)
   await till.call(paymentsApi.refund, {
     params: { id: refunded },
