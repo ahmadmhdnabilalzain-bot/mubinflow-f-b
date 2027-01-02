@@ -18,7 +18,7 @@ a fault seen in several venues has one number.
 ## Replays
 
 A fault is marked "gone" or "still there" in the tables below, with the commit of `claude/stage-5` it was replayed on.
-273, 276, the pay-venue six and the bakery corrections had not joined at fc271147. One code on the card terminal is still
+The full replay on c18e7652f is at the end. 273 and 276 were not replayed. One code on the card terminal is still
 accepted on several separate bar tabs.
 
 ## Money and guest harm
@@ -28,43 +28,44 @@ How bad: **M** money or money figures, **G** guest harmed (food not made, made t
 
 | # | How bad | Fault | Where |
 | --- | --- | --- | --- |
-| 300 | M G | Double press on "Take payment" or "Hold for later" at the counter makes two bills and two kitchen tickets | V2, V5 (two venues) |
-| 301 | M | Cash or card button pressed offline shows nothing; a reload loses the payment, otherwise it books itself later unseen | V2, V4 (two venues) |
-| 302 | M G | "Bills to pay" lists paid bills with their amount, and part-paid bills with the full total (near known 280) | V1, V3, V4, V5 |
-| 303 | M G | Cake deposit is not taken off at pick-up: guest pays it twice | V7 |
-| 304 | M G | Pay screen offers every customer's deposit against any bill | V7 |
-| 305 | M G | A cake with a required size can never be collected; the deposit is stuck | V7 |
-| 306 | M G | Online pre-order for a later day is missing from "To make" and Advance orders | V7 |
-| 307 | M | A pre-order for days ahead is charged tonight's end-of-day price | V7 |
-| 308 | M | A deposit larger than the order is accepted | V7 |
-| 309 | M | A used deposit is counted twice in the Payments total | V7 |
-| 310 | M G | Bill smaller than the booking deposit: the rest stays held and nobody is told | V3 |
-| 311 | M G | Booking deposits carry no guest name, date or booking: the wrong guest can be refunded | V3 |
-| 312 | M | A fully refunded bill still accepts a card-slip tip | V3 |
-| 313 | M | Day report counts the float and expected cash once per shift on the same drawer (seen once in the browser, confirmed by reading `payments/application/reports.ts`) | V3 |
-| 314 | M | Double press on "Close shift" closes it and opens a new shift | V3 |
-| 315 | G | Tomorrow's booking can be seated tonight, with no way back | V3 |
-| 316 | G | Waiter's "Send" offline shows nothing; a reload then drops the order | V3, V2 |
+| 300 | M G | Double press on "Take payment" or "Hold for later" at the counter makes two bills and two kitchen tickets — **gone** (c18e7652f) | V2, V5 (two venues) |
+| 301 | M | Cash or card button pressed offline shows nothing; a reload loses the payment, otherwise it books itself later unseen — **still there** (c18e7652f) | V2, V4 (two venues) |
+| 302 | M G | "Bills to pay" lists paid bills with their amount, and part-paid bills with the full total (near known 280) — **part gone, part still there** (c18e7652f) | V1, V3, V4, V5 |
+| 303 | M G | Cake deposit is not taken off at pick-up: guest pays it twice — **still there, changed** (c18e7652f) | V7 |
+| 304 | M G | Pay screen offers every customer's deposit against any bill — **gone** (c18e7652f) | V7 |
+| 305 | M G | A cake with a required size can never be collected; the deposit is stuck — **gone** (c18e7652f) | V7 |
+| 306 | M G | Online pre-order for a later day is missing from "To make" and Advance orders — **gone** (c18e7652f) | V7 |
+| 307 | M | A pre-order for days ahead is charged tonight's end-of-day price — **gone** (c18e7652f) | V7 |
+| 308 | M | A deposit larger than the order is accepted — **gone** (c18e7652f) | V7 |
+| 309 | M | A used deposit is counted twice in the Payments total — **gone** (c18e7652f) | V7 |
+| 310 | M G | Bill smaller than the booking deposit: the rest stays held and nobody is told — **gone** (c18e7652f) | V3 |
+| 311 | M G | Booking deposits carry no guest name, date or booking: the wrong guest can be refunded — **gone** (c18e7652f) | V3 |
+| 312 | M | A fully refunded bill still accepts a card-slip tip — **gone** (c18e7652f) | V3 |
+| 313 | M | Day report counts the float and expected cash once per shift on the same drawer (seen once in the browser, confirmed by reading `payments/application/reports.ts`) — **gone** (c18e7652f) | V3 |
+| 314 | M | Double press on "Close shift" closes it and opens a new shift — **gone** (c18e7652f) | V3 |
+| 315 | G | Tomorrow's booking can be seated tonight, with no way back — **still there** (c18e7652f) | V3 |
+| 316 | G | Waiter's "Send" offline shows nothing; a reload then drops the order — **still there** (c18e7652f) | V3, V2 |
 | 317 | M | Twin bar tabs from a double press on "Open tab" record one card hold twice — **gone** (fc271147) | V4 |
-| 318 | M | Closing the empty twin tells staff to release the hold the real tab relies on — **gone** (fc271147): no twin tab is made | V4 |
-| 319 | M | Refund list shows no prices: a happy-hour and a full-price drink look the same — **still there** (fc271147, no correction joined) | V4 |
-| 320 | M | Card refund asks the manager PIN again after the terminal paid out; closing it records nothing | V1, V3, V7 |
-| 321 | M | Back button leaves the manager PIN box up; the refund is then made with no "hand over the cash" screen | V2 |
-| 322 | M | A drawer counted over or short shows on Home as "Rent and running costs" (over: listed as a cost, added to profit) | V1, V4 |
-| 323 | M | "Hand the drawer to" offers people of every branch, who cannot sign in on that till | V5 |
-| 324 | M G | Cancelled and collected app orders stay as live bags in Packing and Riders | V6 |
-| 325 | M G | Kitchen keeps an order cancelled after "Food is ready" as a live ticket | V6 |
-| 326 | M | A payout line listed twice, or on two statements, is booked twice | V6 |
-| 327 | M | Home "Net profit today" leaves out commission that the Profit page counts | V6 |
-| 328 | M | App profit ignores refunds; the refunded sum can never be settled | V6 |
-| 329 | M | A cashier alone can fully credit a finished app sale, no PIN, no reason | V6 |
-| 330 | G | An allergy on an app order is only small grey text | V6 |
-| 331 | G | An own-driver order with no address is accepted and never reaches the driver list | V6 |
-| 332 | L | Guest basket says a 7% fee "is added" when prices include it | V5 |
-| 369 | M L | Bills paid after the business day changes count as money one day and as sales the next | V8 |
-| 374 | G | A driver can press "I have left" or "Delivered" while the food is still cooking | V11 |
-| 375 | G | After "Could not deliver" the order looks new again; no sign it failed for driver or guest | V11 |
-| 378 | M | Splitting a table by dish with service charge changes the total by 1 fils | V10 |
+| 318 | M | Closing the empty twin tells staff to release the hold the real tab relies on — **done** (c18e7652f) | V4 |
+| 319 | M | Refund list shows no prices: a happy-hour and a full-price drink look the same — **still there** (c18e7652f) | V4 |
+| 320 | M | Card refund asks the manager PIN again after the terminal paid out; closing it records nothing — **still there** (c18e7652f) | V1, V3, V7 |
+| 321 | M | Back button leaves the manager PIN box up; the refund is then made with no "hand over the cash" screen — **still there** (c18e7652f) | V2 |
+| 322 | M | A drawer counted over or short shows on Home as "Rent and running costs" (over: listed as a cost, added to profit) — **still there** (c18e7652f) | V1, V4 |
+| 323 | M | "Hand the drawer to" offers people of every branch, who cannot sign in on that till — **still there** (c18e7652f) | V5 |
+| 324 | M G | Cancelled and collected app orders stay as live bags in Packing and Riders — **still there** (c18e7652f) | V6 |
+| 325 | M G | Kitchen keeps an order cancelled after "Food is ready" as a live ticket — **still there** (c18e7652f) | V6 |
+| 326 | M | A payout line listed twice, or on two statements, is booked twice — **still there** (c18e7652f) | V6 |
+| 327 | M | Home "Net profit today" leaves out commission that the Profit page counts — **still there** (c18e7652f) | V6 |
+| 328 | M | App profit ignores refunds; the refunded sum can never be settled — **still there** (c18e7652f) | V6 |
+| 329 | M | A cashier alone can fully credit a finished app sale, no PIN, no reason — **still there** (c18e7652f) | V6 |
+| 330 | G | An allergy on an app order is only small grey text — **still there** (c18e7652f) | V6 |
+| 331 | G | An own-driver order with no address is accepted and never reaches the driver list — **still there** (c18e7652f) | V6 |
+| 332 | L | Guest basket says a 7% fee "is added" when prices include it — **still there** (c18e7652f) | V5 |
+| 369 | M L | Bills paid after the business day changes count as money one day and as sales the next — **still there** (c18e7652f) | V8 |
+| 374 | G | A driver can press "I have left" or "Delivered" while the food is still cooking — **still there** (c18e7652f) | V11 |
+| 375 | G | After "Could not deliver" the order looks new again; no sign it failed for driver or guest — **still there** (c18e7652f) | V11 |
+| 383 | M | New from a correction: Day and X report print "Paid with money taken before / Deposit" twice (`features/payments/report-view.tsx` lines 71-74) | replay |
+| 378 | M | Splitting a table by dish with service charge changes the total by 1 fils — **still there** (c18e7652f) | V10 |
 
 ## What confused a person who never saw the system (most common)
 
@@ -87,49 +88,49 @@ Steps are in the venue section named.
 
 | # | Fault | Where |
 | --- | --- | --- |
-| 333 | Double press on "Start the order" makes two car orders | V1 |
-| 335 | "Split by percent" reads 12.5 as 125 | V1 |
-| 336 | A refund is missing from the guest's order page and receipt | V1 |
-| 337 | Paid bills rows carry no order number, plate, name or dishes | V1 |
-| 338 | Excel dish import leaves every row out without saying how to get through — **still there** (fc271147, no correction joined) | V1 |
-| 340 | A shift closes with unpaid bills and says nothing | V2, V5 |
-| 342 | Host is offered "Take it at the till" and is refused; cashier has no link to Reservations | V3 |
-| 343 | PIN host on a paired screen lands on an empty page | V3 |
-| 344 | A party over what tables seat sees every day struck out, no "call us" | V3 |
-| 345 | Within 24 h the guest's change button is gone with no reason (known 241 does not cover it) | V3 |
-| 346 | "N kitchen tickets are late" on Home can never be cleared | V1, V2, V4, V7 |
-| 347 | A double press on open or close shift ends in an error although it worked | V1, V2, V4 |
-| 348 | Double press on "Create 18 tables" makes 36 | V5 |
-| 349 | Open a free table and go back: it stays "Seated 0.00" | V5 |
-| 350 | Owner Home names one outlet over figures of all three | V5 |
-| 351 | Order page shows no cancellation or credit note for an app order | V6 |
-| 352 | Money > Payments lists no delivery-app money | V6 |
-| 353 | "Add an app" fails with no field marked | V6 |
-| 354 | Typing an app order offline only spins | V6 |
-| 355 | Cashier menu offers "VAT return", then refuses | V6 |
-| 356 | Statement check titles read the wrong way round | V6 |
-| 357 | Small wording on app screens ("Menu of", cancelled amounts, order count) | V6 |
-| 358 | Handing out a cake sends a new "Start" ticket to the kitchen | V7 |
-| 359 | "Call off" cancels an order with a deposit on one tap, nothing says it is owed | V7 |
-| 360 | A cake order saved offline only spins; if refused later it is lost, cash already taken (M) | V7 |
-| 361 | Cashier has no button to Advance orders | V7 |
-| 362 | Unsold bread cannot be recorded as waste without a recipe | V7 |
-| 363 | Arabic Advance orders: time and date run together | V7 |
-| 364 | Counter item box shows Seat, Course and "Remove item" before the item is added | V2 |
-| 365 | Guest menu prints a sized price twice | V2 |
-| 366 | Profit says "making money" with food cost 0.00 and no recipes | V2, V1 |
-| 367 | Refund preview lists one payment method on three lines | V2 |
-| 368 | A different statement with the same day and paid total is refused as "already read" | V6 |
-| 370 | Double press makes two cloakroom tickets for one coat — **still there, changed** (fc271147): a second press 100-250 ms later makes an extra blank ticket | V8 |
+| 333 | Double press on "Start the order" makes two car orders — **gone** (c18e7652f) | V1 |
+| 335 | "Split by percent" reads 12.5 as 125 — **gone** (c18e7652f) | V1 |
+| 336 | A refund is missing from the guest's order page and receipt — **still there** (c18e7652f) | V1 |
+| 337 | Paid bills rows carry no order number, plate, name or dishes — **still there** (c18e7652f) | V1 |
+| 338 | Excel dish import leaves every row out without saying how to get through — **gone** (c18e7652f) | V1 |
+| 340 | A shift closes with unpaid bills and says nothing — **still there** (c18e7652f) | V2, V5 |
+| 342 | Host is offered "Take it at the till" and is refused; cashier has no link to Reservations — **still there** (c18e7652f) | V3 |
+| 343 | PIN host on a paired screen lands on an empty page — **still there** (c18e7652f) | V3 |
+| 344 | A party over what tables seat sees every day struck out, no "call us" — **still there** (c18e7652f) | V3 |
+| 345 | Within 24 h the guest's change button is gone with no reason (known 241 does not cover it) — **still there** (c18e7652f) | V3 |
+| 346 | "N kitchen tickets are late" on Home can never be cleared — **still there** (c18e7652f) | V1, V2, V4, V7 |
+| 347 | A double press on open or close shift ends in an error although it worked — **gone** (c18e7652f) | V1, V2, V4 |
+| 348 | Double press on "Create 18 tables" makes 36 — **gone** (c18e7652f) | V5 |
+| 349 | Open a free table and go back: it stays "Seated 0.00" — **still there** (c18e7652f) | V5 |
+| 350 | Owner Home names one outlet over figures of all three — **gone** (c18e7652f) | V5 |
+| 351 | Order page shows no cancellation or credit note for an app order — **still there** (c18e7652f) | V6 |
+| 352 | Money > Payments lists no delivery-app money — **still there** (c18e7652f) | V6 |
+| 353 | "Add an app" fails with no field marked — **still there** (c18e7652f) | V6 |
+| 354 | Typing an app order offline only spins — **still there** (c18e7652f) | V6 |
+| 355 | Cashier menu offers "VAT return", then refuses — **still there, changed** (c18e7652f) | V6 |
+| 356 | Statement check titles read the wrong way round — **still there** (c18e7652f) | V6 |
+| 357 | Small wording on app screens ("Menu of", cancelled amounts, order count) — **partly gone** (c18e7652f) | V6 |
+| 358 | Handing out a cake sends a new "Start" ticket to the kitchen — **gone** (c18e7652f) | V7 |
+| 359 | "Call off" cancels an order with a deposit on one tap, nothing says it is owed — **gone** (c18e7652f) | V7 |
+| 360 | A cake order saved offline only spins; if refused later it is lost, cash already taken (M) — **still there** (c18e7652f) | V7 |
+| 361 | Cashier has no button to Advance orders — **gone** (c18e7652f) | V7 |
+| 362 | Unsold bread cannot be recorded as waste without a recipe — **gone** (c18e7652f) | V7 |
+| 363 | Arabic Advance orders: time and date run together — **gone** (c18e7652f) | V7 |
+| 364 | Counter item box shows Seat, Course and "Remove item" before the item is added — **still there** (c18e7652f) | V2 |
+| 365 | Guest menu prints a sized price twice — **still there** (c18e7652f) | V2 |
+| 366 | Profit says "making money" with food cost 0.00 and no recipes — **still there** (c18e7652f) | V2, V1 |
+| 367 | Refund preview lists one payment method on three lines — **still there** (c18e7652f) | V2 |
+| 368 | A different statement with the same day and paid total is refused as "already read" — **still there** (c18e7652f) | V6 |
+| 370 | Double press makes two cloakroom tickets for one coat — **still there, changed** (c18e7652f) | V8 |
 | 371 | Double press makes two valet cars with one plate — **gone** (fc271147) | V8 |
-| 372 | "Ask a manager on their phone" from a venue server never reaches a manager away from the venue | V9 |
+| 372 | "Ask a manager on their phone" from a venue server never reaches a manager away from the venue — **still there** (c18e7652f) | V9 |
 | 373 | The double-spent gift card notice shows braces and no amount — text corrected in fc271147 (read, not replayed); the notice still names no amount | V9 |
-| 376 | A driver signing in by e-mail lands on the office Home, not "My deliveries" | V11 |
-| 377 | "My deliveries" offers Till and Counter sale, which refuse the driver | V11 |
-| 379 | The app-order window and "With that?" hide every dish on a waiter's phone (extends known 108) | V10 |
-| 380 | Phone order header cuts off the order number | V10 |
-| 381 | A cancelled kitchen ticket still offers "Start" | V10 |
-| 382 | Bill numbers climb with every re-split | V10 |
+| 376 | A driver signing in by e-mail lands on the office Home, not "My deliveries" — **still there** (c18e7652f) | V11 |
+| 377 | "My deliveries" offers Till and Counter sale, which refuse the driver — **still there** (c18e7652f) | V11 |
+| 379 | The app-order window and "With that?" hide every dish on a waiter's phone (extends known 108) — **still there** (c18e7652f) | V10 |
+| 380 | Phone order header cuts off the order number — **still there** (c18e7652f) | V10 |
+| 381 | A cancelled kitchen ticket still offers "Start" — **still there** (c18e7652f) | V10 |
+| 382 | Bill numbers climb with every re-split — **still there** (c18e7652f) | V10 |
 
 Numbers 334, 339 and 341 are not used.
 
@@ -769,3 +770,98 @@ Table 1: menu 282, fee 19.74, total 301.74, VAT 14.37; after split 301.73; paid 
 
 ### Not tried
 Course hold/fire, hand over to a colleague, discounts, refund of a cash share, whole-bill refund, Arabic for waiter and kitchen, shift close (Z), online payment from the table phone (off in this venue).
+
+
+## Replay on stage-5 c18e7652f
+
+### Counter, till, deposits
+
+| # | Verdict | What happens now |
+| --- | --- | --- |
+| 300 | gone | 4 double presses (Take payment and Hold for later, 0 and 120 ms) made 4 bills, one each |
+| 301 | still there | Offline "Exact amount": no message, buttons grey. Page closed before the line returns: bill still unpaid (twice). Improvement: if the page stays or is reloaded after the line returns, the payment is now recorded |
+| 302 | part gone, part still there | Fully paid bills leave "Bills to pay"; a part-paid bill still shows its full total (19.00 with 15.00 left; 12.00 with 9.50 left) |
+| 310 | gone | Till says "AED 358.00 of the deposit is left. Give it back" (also 158.00); Deposits says "The bill is paid: give this back"; guest page says "To be given back to you" |
+| 311 | gone | Deposits rows and the give-back box name the guest, booking date and time |
+| 312 | gone | Two fully refunded card bills are not offered under "Tips on card slips"; an unrefunded one is |
+| 313 | gone | Three shifts on one drawer: "Started with 300.00", "Should be in the drawer 900.00" (see new fault below) |
+| 314 | gone | Double press on "Close shift" at 0, 250, 400 ms opened no new shift |
+| 315 | still there | /host?date=tomorrow > booking > Seat: seated tonight, table occupied, no question (3 bookings) |
+| 316 | still there | Phone offline, "Send": no message, no spinner after 6 s; basket stays, nothing sent (2 tables) |
+| 320 | still there | Card refund: PIN, "Done on the terminal", PIN again; closing it records nothing (2 lines) |
+| 321 | still there | Cash refund: Back leaves the PIN box over Paid bills; PIN then refunds 18.00 with no "hand the cash" screen (2 bills) |
+| 322 | still there | 8.00 over: Home shows "Rent and running costs AED 8.00" and adds it to net profit; Profit "Other costs -8.00" |
+| 323 | still there | Pool till offers "Roof Cashier" and "Roof Cook" to hand the drawer to |
+| 332 | still there | Guest basket: "7% municipality fee is added" beside "already in the prices" (2 loads) |
+| 333 | gone | Double press on "Start the order" made one car order each time (3 plates) |
+| 335 | gone | "By percent" keeps 12.5 and 33.33, rest 87.5 and 66.67 |
+| 336 | still there | After a full refund the guest's order page still says "Paid AED 4.00" with the receipt (2 loads) |
+| 337 | still there | Paid bills rows: number, amount, time, method only |
+| 340 | still there | Shift closes with unpaid bills; no word (2 closes) |
+| 342 | still there | Host is offered "Take it at the till" and gets "You are not allowed to do this" |
+| 343 | still there | PIN host lands on the office Home "Hello Lina Host" (2 sign-ins) |
+| 344 | still there | Party of 5, 8, 10: all days struck, "No table is free on this day... Try another day" |
+| 345 | still there | Within 24 h with a deposit rule: no "Change time or guests", no reason or phone line (2 bookings) |
+| 346 | still there | Home "1133 kitchen tickets are late" (cafeteria) |
+| 347 | gone | Double presses on open and close shift showed no error |
+| 348 | gone | Double press on "Create N tables" made 18 (hotel) and 11 (café), not double |
+| 349 | still there | Free table opened then Back: "Seated 0.00" (2 tables) |
+| 350 | gone | Home branch picker and heading both show Pool and beach |
+| 364 | still there | Unadded Spanish latte box shows Seat, Course, "Remove item" |
+| 365 | still there | Shop: "Small AED 26.00 Large AED 30.00" then "AED 26.00" again |
+| 366 | still there | Profit says "You are making money" with food cost 0.00 and no note (cafeteria) |
+| 367 | still there | Refund preview: Cash 5.50, Cash 0.50, Cash 10.00 on three lines |
+
+### Bakery and bar
+
+| # | Verdict | What happens now |
+| --- | --- | --- |
+| 303 | still there (changed) | Pay screen now shows "Deposit held: AED 40.00 / Take AED 40.00 from the deposit", but cash still asks the full 75.00; "Exact amount" pays 75.00 in full, order goes to Collected, deposit stays held, no warning. Twice (Hessa 40, Khalid 50). Taking the deposit first is correct. |
+| 304 | gone | "Deposit" offers only this order's own; another's needs "Another booking's deposit" and the name typed. Two bills. |
+| 305 | gone | New order asks the size; an order taken before the size existed says "Choose a size or option for every item", Edit offers it, then 370.00 / 220.00 charged. Mariam, Fatima. |
+| 306 | gone | Online orders for 4 and 5 Jan appear in To make and under "Ordered by phone and online". |
+| 307 | gone | Online order for a later day is priced 28.00 (398.00 with the cake). Small: after the first press the Total and button still read 389.60 while the line says 398.00. Twice. |
+| 308 | gone | 500 and 100 on a 75.00 box refused: "The deposit is more than the order costs." |
+| 309 | gone | Payments Total rose by exactly the new money (deposit 30 + card 45 = 75) and says used deposits are not counted again. Two orders. |
+| 318 remark | done | Same terminal code on a second tab: "This code is already on the open tab of Sam. Is it really the same authorisation?" Once. |
+| 319 | still there | Refund lines show no price (two bills). |
+| 338 | gone | 35 rows onto a live menu without "Allergens checked" are accepted as "Waits for your check"; second file updates them. |
+| 358 | gone | Four cakes handed out (one marked made first): no kitchen ticket. |
+| 359 | gone | "Call off order 10? AED 30.00 was paid as deposit and is owed to Reem..." Two orders. |
+| 360 | still there | Offline "Save order" spins 8 s, no message; closing the panel does not cancel, the order is saved when the line returns. Twice. The later-refusal case was not repeated. |
+| 361 | gone | Demo Cashier on a paired till has "Advance orders" in the till menu and it opens. |
+| 362 | gone | Waste of a cake and a loaf without recipe is saved (value AED 0.00). |
+| 363 | gone | Arabic: date and time separate; "2 kg please, pink roses 2" reads in order. |
+| 369 | still there | Bill paid 05:28 on 3 Jan into the 2 Jan shift: 2 Jan day report counts the cash (172.00 for three), Home counts the sale as today (3 Jan), Sales by day 2 Jan has only 86.00. |
+| 370 | still there (changed) | Second press 100/150/250 ms later makes a blank extra ticket (3 of 3); at 0 ms one. |
+
+### Apps, shop, splits
+
+| # | Verdict | What happens now |
+| --- | --- | --- |
+| 324 | still there | Cancelled app orders (T1002-T1005) stay as bags in Packing and under Riders "Being prepared"; "Rider took it" orders too |
+| 325 | still there | Orders cancelled after "Food is ready" (T1002-T1005) are live kitchen tickets with Start, no mark |
+| 326 | still there | Statement with one order twice booked without saying (27.20 against 13.60), twice; same order on a second statement booked again, twice |
+| 327 | still there | Home "Net profit today" 80.00 (Fees 0, running costs 0); Money profit, Today: 66.40 |
+| 328 | still there | Two app invoices refunded in full: app Profit stays 80.00 sales, 50.80 left over |
+| 329 | still there | Cashier cancels two ready orders "Yes, it was made": credit note, no PIN, no reason |
+| 330 | still there | "peanut allergy" is a small plain line on the kitchen ticket; no allergy choice when typing |
+| 331 | still there | Two own-driver orders with no address accepted; Drivers says "No order is waiting to be delivered" |
+| 351 | still there | Order page of a cancelled, credited app order says Paid, no cancellation (two orders) |
+| 352 | still there | Money > Payments today, every way and "Delivery app": none |
+| 353 | still there | Toast "Some fields need attention", no field marked (twice) |
+| 354 | still there | Offline: Send to kitchen only spins, no words (twice); sent when the line returns |
+| 355 | still there, changed | "VAT return" is gone from the cashier's menu, but "Find a page: VAT" still offers it and it answers "not allowed" |
+| 356 | still there | "Charged for a cancelled order" where the app paid us (two orders); "Paid less than the lines add up to" where it paid more (once here) |
+| 357 | partly | Double "Rider took it" no longer shows an error (twice). "Menu of" label, "Cancelled AED 42.00" against "AED 0.00", cancelled orders counted in Home's orders: still there |
+| 368 | still there | Another order, same day and paid total: "This statement was already read" (twice) |
+| 372 | still there | Venue server till still offers "Ask a manager on their phone"; cloud /approvals "Nothing is waiting", till waits (twice) |
+| 374 | still there | "I have left" accepted on two orders that are "Still cooking" |
+| 375 | still there | After "Could not deliver" the driver card reads "Still cooking / I have left" again; reason not on Drivers; guest page unchanged (two orders) |
+| 376 | still there | Driver signing in by e-mail lands on Home "Hello Dan Driver" (twice) |
+| 377 | still there | My deliveries links Till and Counter sale; both "not allowed" |
+| 378 | still there | Table bill 480.87 split by item into four reads 480.84 in total (twice); other splits add up |
+| 379 | still there | Waiter phone: app-order window (and now a "Planned work" notice above it) leaves no dish visible |
+| 380 | still there | Phone order header "7 · …" |
+| 381 | still there | Cancelled tickets still offer Start (two dine-in, app order cancelled before ready) |
+| 382 | still there | After re-splitting the bills are numbered 1, 5, 6 and then 1, 7 |
