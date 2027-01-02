@@ -99,6 +99,12 @@ describe('restoring the cloud while a venue is live', () => {
     await note()
     await sell(venue, company, 3_000)
     await addMenu('After the backup')
+    // "Settled" speaks of what the venue sends. What it receives has to be waited for.
+    await until(
+      'the menu in the venue',
+      async () => (await menus(venue)).includes('After the backup'),
+      30_000,
+    )
     await servers.settled()
     const sold = await invoiceNumbers(venue, company)
     expect(sold).toHaveLength(3)

@@ -24,6 +24,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/sync/node/copy',
   'GET /api/sync/node/pull',
   'POST /api/sync/node/push',
+  'POST /api/sync/node/recover', // the venue server's token, only when the cloud asked, see sync/certificate.test.ts
+  'POST /api/sync/node/recovered',
+  'POST /api/sync/node/certificate',
   'POST /api/sync/node/live',
   'GET /api/sync/node/line',
   'POST /api/sync/node/files/missing',

@@ -72,6 +72,20 @@ describe('a certificate from the cloud', () => {
     expect(JSON.parse(lines[0] ?? '').detail).toMatch(/^\d{4}-.*Z v[0-9a-f]{20}\.venues\.example\.com$/)
   })
 
+  it('and the records of a restore are refused to anybody without a venue token', async () => {
+    for (const address of ['certificate', 'recover', 'recovered']) {
+      for (const authorization of ['', 'Bearer nobody']) {
+        const answer = await servers.cloud.app.http.inject({
+          method: 'POST',
+          url: `/api/sync/node/${address}`,
+          headers: authorization ? { authorization } : {},
+          payload: { address: '192.168.1.40', recover: crypto.randomUUID(), changes: [] },
+        })
+        expect(`${address} ${answer.statusCode}`).toBe(`${address} 401`)
+      }
+    }
+  })
+
   it('is refused to a server the cloud does not know, and to an address outside a venue', async () => {
     const ask = (body: object, authorization?: string) =>
       servers.cloud.app.http.inject({
