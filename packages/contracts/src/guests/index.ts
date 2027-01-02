@@ -14,6 +14,7 @@ import {
   paged,
 } from '../shared/fields.ts'
 import { Allergen, FoodTag } from '../shared/food.ts'
+import { WalletLinks } from '../shared/wallet.ts'
 
 /** Public contract of the guests module: endpoints, schemas and types. */
 
@@ -1046,7 +1047,8 @@ export const guestsApi = {
         .trim()
         .regex(/^\d{6}$/),
     }),
-    response: z.object({ confirmed: z.boolean() }),
+    /** The member card for the phone's wallet, once the number is proven. */
+    response: z.object({ confirmed: z.boolean(), wallet: WalletLinks.optional() }),
   }),
   guestFeedback: endpoint({
     method: 'POST',
@@ -1116,6 +1118,16 @@ export const guestsApi = {
     limit: { max: 60, minutes: 60 },
     params: z.object({ token: short(60) }),
     response: MySubscription,
+  }),
+  myPlanWallet: endpoint({
+    method: 'GET',
+    path: '/guest/meal-plan/:token/wallet',
+    summary: 'A subscription as a card for the guest’s wallet',
+    access: 'public',
+    limit: { max: 60, minutes: 60 },
+    secret: true,
+    params: z.object({ token: short(60) }),
+    response: WalletLinks,
   }),
   changeSubscription: endpoint({
     method: 'POST',
