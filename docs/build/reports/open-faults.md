@@ -1,30 +1,19 @@
 # Open faults, audits 1 to 6
 
-Safety and money rows last tried on 472ddc2f, the code of `claude/round-5` 16abf469, except 2, 4, 26-28, 30-33, 44, 46, 48, 105, 107, 113, 134, 253, 254 (on ac7942e8); others on a9840e52. Rank: **S** safety, privacy or security; **M** money or stock figures; **F** something does not work; **T** text and small things. **Nothing of rank S or M may be open, or untried, when the next release goes to `main`.**
+Release gate: tried on 43096ba0 and 8955f914 (`claude/round-5`); rows not part of the gate on ac7942e8 or a9840e52. Rank: **S** safety, privacy or security; **M** money or stock figures; **F** something does not work; **T** text and small things. **Nothing of rank S or M may be open, or untried, when the next release goes to `main`.**
 
-A fault closes when it was tried on the running product and did not happen. "fix joined, not yet tried" is still counted here. `105` faults verified in earlier audits and `39` tried since are listed at the end by number only.
+A fault closes when it was tried on the running product and did not happen. "fix joined, not yet tried" is still counted here. `105` faults verified in earlier audits and `50` tried since are listed at the end by number only.
 
 | Rank | S | M | F | T |
 | --- | --- | --- | --- | --- |
-| Open or not yet tried | 0 | 14 | 71 | 25 |
+| Open or not yet tried | 0 | 11 | 73 | 25 |
 
 | # | Rank | Fault | Source | Owner | State | Test that proves it |
 | --- | --- | --- | --- | --- | --- | --- |
-| 26 | M | Typed card holds: nobody is told to take or release the money on the terminal | a5 #7 | nightlife | open: partly. Walk-out (hold 300, B777): dialog names no amount, code field empty still books 300 card + 500 account (done once on lost answer). Bell (EN/AR) reads literally "take {amount}" / "release {amount}"; nothing on the till; "Close, nothing to pay" says only "Paid" | money-rules.test.ts: 12 passed; checks params, not the text |
-| 27 | M | A bar tab on a table with a minimum gets none and the table reads "Free" | a5 #12 | nightlife | open: partly. Tab opened on a minimum table is held to it (T3 "200.00 to go", pay screen "AED 200.00 below the minimum"; one tab after lost answer). Moving the tab T3 > T4 > T2 (300 each): tab shows T2 but VIP board keeps T3 "Table Tara · 200" and T2 reads "Free" | money-rules.test.ts 12 passed (no move test); nightlife.spec.ts 3 passed |
-| 28 | M | Cancelling a bank-matched expense warns of nothing and the line stays "Matched" | a5 #15 | accounts-rest | open: partly. Expenses > Cancel warns and opens match (945.00, lost answer: cancelled once). Journal > "Reverse this entry" on matched 222.01: no warning, line stays "Matched", expense still "Cancel" then "already reversed". Bank offers and accepts "Match: Expense" to the cancelled 945.00: all lines Matched, books -131.00 vs statement -1,298.01. Dialog has two "Cancel" buttons | ledger vitest 106 passed; ledger.spec.ts 11 passed; none reverses a matched entry |
-| 30 | M | Tabs left open at closing (and their held cards) are mentioned nowhere | a5 #16 (bar #7) | till-faults | open: partly. Drawer closed with 3 tabs open (AED 3,200.00 on tables): no word in count, close, home or notices (cut on close: closed once). Back-dated a day in own database: next close refused "Tabs are still open from last night", names none in the message | money-rules.test.ts 12 passed (earlier night only) |
-| 35 | M | Waste recorded twice after a lost answer | a6 #9, storekeeper #6 | supply-rest | open: still there. Waste 1 kg, lost, Save again: two entries, stock down 2 kg. | none |
-| 36 | M | Purchase order made twice after a lost answer | a6 #9, storekeeper #7 | supply-rest | open: still there. Suggested order, lost, Save again: Order 1 and Order 2. | none |
-| 37 | M | Planned price change made twice after a lost answer | a6 #9, manager #3 | guest-money | open: still there. "Plan the price", lost, pressed again: two waiting changes, both later done. | none |
-| 39 | M | A delivery price unlike the order is accepted without a word and becomes the ingredient cost | a6 storekeeper #8 | supply-rest | open: still there. Ordered at 92.50, typed 97.50 at receiving: no word, saved, stock cost 19.50/kg. | none |
-| 40 | M | Special, branch, channel and happy-hour price changes leave no usable price history | a6 manager #4 | guest-money | open: still there. Branch price 25 then 40, happy hour, set-meal surcharge 20 to 35 (by API): Price history shows none of them ("No price changes yet"). | none |
-| 41 | M | A planned price change is recorded as made by "System", not by who planned it | a6 manager #1 | guest-money | open: still there. Price planned by the owner, made by the job: Price history "By System" (Arabic too, in English). | test/price-change.test.ts: passes; covers an immediate change only |
-| 44 | M | No standard account for accrued expenses; month end says ready without asking | a5 #20, accountant #6 | accounts-rest | open: partly. Chart has "2030 Costs owed, bill not yet in"; month end (Jan 2027, EN; Dec 2026 AR) lists no question about costs not yet billed and reads "Ready to close" | books-and-bank.test.ts + month-end.test.ts: 5 passed; no test that month end asks |
-| 47 | M | Happy-hour percentage is taken off the company price, not the branch price, and the screen does not say | a6 manager smaller | guest-money | open: still there. Company latte 20, branch price 40, happy hour 50%: till price 10.00 (usual shown 20). Offer form does not say. | catalog.test.ts "charges a branch its own price and happy hour only while it is on": pass, and asserts this behaviour |
-| 50 | M | Till payment screen opens on the full amount although a deposit is held | a6 booking smaller | till-faults | open: still there. T3 with AED 200 deposit held, bill 75: pay screen "AED 75.00 still to pay", cash and card on 75; only a "Deposit" button, no amount held. | nightlife.test.ts "ties a VIP deposit to its booking...": pass; does not cover the amount on screen |
+| 26 | M | Typed card holds: nobody is told to take or release the money on the terminal | a5 #7 | nightlife | open: partly. 43096ba0: with an answer, amounts and codes show. Typed hold 300, "Left without paying" or "Let the card go" (70) with the answer lost: the till never says take or release, even after reload; back-office bell only. | none covers the lost answer |
+| 39 | M | A delivery price unlike the order is accepted without a word and becomes the ingredient cost | a6 storekeeper #8 | supply-rest | open: partly (gone for a typed price; hole). 19.50 against ordered 18.50: both shown, asks once, manager bell names it; lost answer then Save: one receipt, +10 kg, 195.00. HOLE: clear the price field on an ordered line and Save: no question, no notice, receipt AED 0.00, order "received", stock +10 kg, no journal entry. | vitest 104/104 (6 files) pass; e2e purchasing.spec "a delivery at another price than ordered shows both and asks once" pass; no cleared-price case |
+| 44 | M | No standard account for accrued expenses; month end says ready without asking | a5 #20, accountant #6 | accounts-rest | open: partly. 43096ba0: month end asks. "Yes, book them" (4,166.67), answer lost, "Book these costs" again: booked twice (8,333.34); both entries read "Reversed", so the journal offers no reverse. | none covers the lost answer |
 | 104 | F | A terminal decline shows no message; asking the machine with no answer says nothing | a5 #8 | pay-venue | open (f4b5c28e on claude/pay-venue changes the card screen; check it) | - |
-| 105 | F | An unsure card payment is not marked on the table or bill list | a5 #10 | ordering-faults | open: partly. B1 card marked "Not sure" (answer lost): tables screen says "Payment not confirmed", order screen has a warning banner, pay screen asks to settle it; the Bill window itself still says nothing and offers "Take payment". | payments/till.test.ts (paymentUnsure on board and order); payments.spec.ts: 52 passed; nothing covers the Bill window |
 | 106 | F | Bank page shows "In the books only" as a figure with no list | a5 #15, accountant #4 | accounts-rest | open | - |
 | 108 | F | Delivery-app order window covers payment and kitchen screens and returns after "Later" | a5 #18 | operator | open | - |
 | 109 | F | Journal has no date filter | a5 accountant #7 | accounts-rest | open | - |
@@ -118,11 +107,21 @@ A fault closes when it was tried on the running product and did not happen. "fix
 | 243 | T | Bulk price change leaves extras and special prices unchanged without saying | a6 manager #8 | guest-money | fix joined, not yet tried | e2e/catalog.spec.ts (367113ae) |
 | 244 | T | "Opening float" English on Arabic Z report | a3 #25, a4 still there | till-faults | fix joined, not yet tried | no test found (reports.ts blanks the float reason) |
 | 252 | F | Till: tap a dish twice, then an extra: "A price changed" although none did, and Send is disabled | browser run on round-5 | ordering-faults | fixed on claude/audit, not in round-5 | e2e/ordering.spec.ts "a waiter takes an order on a phone..." |
-| 253 | M | A manager approving a price change on the phone sees the old price, not the new one | tried on ac7942e8 | till-faults | open | - |
-| 254 | F | An empty bar tab can be neither closed nor written off and blocks the drawer close | tried on ac7942e8 | nightlife | open | - |
+| 255 | M | After a lost answer, a real identical waste, order or delivery recorded later says saved and books nothing | gate, 43096ba0 | supply-rest | open | - |
+| 256 | M | Two planned price changes for one dish and day after a lost answer and an edit, no warning | gate, 43096ba0 | guest-money | open | - |
+| 257 | M | A venue cancelling a paid order ahead sends no money back until pressed, while the screens say it is on its way | gate walk | venue-booking | open | - |
+| 258 | M | Food cancelled before cooking does not go back to stock when the booking is cancelled | gate walk | venue-booking | open | - |
+| 259 | M | After a lost answer the till says paid without the change, or given back without the cash to hand over | gate walk | till-faults | open | - |
+| 260 | M | Till card refunds carry no shift, so the Z report leaves them out | gate walk | till-faults | open | - |
+| 261 | M | A guest with an old practice payment page can pay twice; held and refunded once, but not told | gate walk | pay-online | open | - |
+| 262 | M | identity/approval-figures.test.ts fails: a manager approving money back sees no amount | gate, 43096ba0 | till-faults | open | - |
+| 263 | F | Food already started stays on the kitchen screen, not marked cancelled, after the booking is cancelled | gate walk | ordering-faults | open | - |
+| 264 | F | Asking a manager again after a lost answer makes two requests; the first yes does nothing | gate, 43096ba0 | till-faults | open | - |
+| 265 | F | A manager can say yes to a price cut over the nightly limit, which the till then refuses | gate, 43096ba0 | till-faults | open | - |
+| 266 | F | A bar tab with no guest count cannot be moved to a per-person minimum table from the move dialog | gate, 43096ba0 | nightlife | open | - |
 
 ## Closed
 
-Tried since: 1, 2, 3, 4, 5, 6, 7, 8, 22, 23, 24, 25, 29, 31, 32, 33, 34, 38, 42, 43, 45, 46, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 107, 113, 134.
+Tried since: 1, 2, 3, 4, 5, 6, 7, 8, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 105, 107, 113, 134, 253, 254.
 
 Verified in earlier audits: 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 245, 246, 247, 248, 249, 250, 251.
