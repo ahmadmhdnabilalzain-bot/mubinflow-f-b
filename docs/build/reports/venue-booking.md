@@ -37,6 +37,10 @@ Branch `claude/venue-booking`, migrations 3100 to 3106.
 
 Typecheck and build clean. Unit and database tests: 3,624 passed, 2 failed, 1 skipped. Browser: 389 of 393. `deploy/test.sh`: all good, with migrations up to 3106. After merging the next stage-5 the 4 browser and 2 unit failures all passed (67 of 67 journeys of those files and mine; 41 of 41).
 
+### With guest-rest's hooks (3792772e, then 80512131)
+
+Unit and database tests on 3792772e: 3,694 passed, 1 failed (statement budget of sending dishes, 91 of 87; corrected on stage-5). On 80512131, after merging it: that test and the reservations tests pass (98). Browser journeys of devices, ordering, segments and venue booking: 67 of 67 before the last merge. The whole browser suite and the install test were last run on c2339132.
+
 ## Audit of the guest's page (lead, 2 January)
 
 Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. Booking and order-ahead are one thing: see below.
