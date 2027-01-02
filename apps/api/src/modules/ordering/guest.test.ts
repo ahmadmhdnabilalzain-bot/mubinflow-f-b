@@ -1091,7 +1091,7 @@ describe('the online shop', () => {
       expect((await state(guest)).order?.openFils).toBe(0)
     })
 
-    it('writes down money that arrives after the order was given up, for a person to decide', async () => {
+    it('writes down money that arrives after the order was given up, and sends it back', async () => {
       const guest = await visitor()
       await order(guest)
       const { paymentId } = await payFor(guest)
@@ -1121,7 +1121,7 @@ describe('the online shop', () => {
           .where('a.id', '=', paymentId)
           .executeTakeFirst()
       })
-      expect(late).toMatchObject({ state: 'in_doubt', problem: 'order_closed' })
+      expect(late).toMatchObject({ state: 'failed', problem: 'given_back' })
       expect(late?.amountFils).toBeGreaterThan(0)
       expect(await tickets()).toEqual([])
     })

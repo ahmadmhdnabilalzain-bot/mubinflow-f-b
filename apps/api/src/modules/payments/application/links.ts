@@ -217,6 +217,7 @@ export function payLinkPage(ctx: PublicCtx, token: string, payment?: string): Pr
   return atLink(ctx, token, async (c, link) => {
     // Asked at once, so that the page does not say "open" while the money is on its way.
     let confirming = false
+    let returned = false
     if (payment) {
       const ours = await c.tx
         .selectFrom('payments.attempt')
@@ -224,7 +225,11 @@ export function payLinkPage(ctx: PublicCtx, token: string, payment?: string): Pr
         .where('id', '=', payment)
         .where('linkId', '=', link.id)
         .executeTakeFirst()
-      if (ours) confirming = (await onlinePayment(c, payment)).state === 'waiting'
+      if (ours) {
+        const paid = await onlinePayment(c, payment)
+        confirming = paid.state === 'waiting'
+        returned = paid.returned === true
+      }
     }
     const { paidFils, remainingFils, billOpenFils, orderNumber, state } = await standing(c, link)
     const branch = await getBranch(c, c.branch)
@@ -243,6 +248,7 @@ export function payLinkPage(ctx: PublicCtx, token: string, payment?: string): Pr
       language: link.language as 'en' | 'ar',
       state,
       confirming,
+      ...(returned ? { returned: true } : {}),
     }
   })
 }

@@ -43,10 +43,28 @@ export const GuestAccount = z.object({
 })
 export type GuestAccount = z.infer<typeof GuestAccount>
 
+/** What a form or the menu can be filled in with, once the guest is signed in. */
+export const GuestPrefill = z.object({
+  name: z.string(),
+  phone: z.string(),
+  allergies: z.array(Allergen),
+})
+export type GuestPrefill = z.infer<typeof GuestPrefill>
+
 const SEND = { max: 20, minutes: 10 }
 const USE = { max: 300, minutes: 5 }
 
 export const guestAccountApi = {
+  prefill: endpoint({
+    method: 'POST',
+    path: '/my-at/:branchId',
+    summary: 'A signed-in guest fills in the booking page or the shop of a branch',
+    access: 'public',
+    limit: { max: 300, minutes: 5 },
+    params: z.object({ branchId: Id }),
+    body: Session,
+    response: GuestPrefill,
+  }),
   sendCode: endpoint({
     method: 'POST',
     path: '/my/:slug/code',

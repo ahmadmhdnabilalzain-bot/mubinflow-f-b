@@ -17,13 +17,15 @@ For showing the product: one made-up business of each kind, with weeks of trade.
 ## The tour
 
 The demo banner leads to `/guide`: ten steps for an owner, manager, cashier, waiter, cook or accountant, each opening its
-page beside a short explanation, and links to what a guest sees (booking a table, buying a gift card). Ten minutes is the
+page beside a short explanation, and the guest's side as a numbered walk (booking, the queue, the beach, the nights ahead, the shop, a gift card). Ten minutes is the
 aim; nobody was timed.
 
 ## Open
 
-- No button in the operator's console: making a demo moves a clock through past weeks and runs the timed jobs, which
-  must not happen in a database that serves real companies.
+- The console's page (`/operator/demos`) makes venues only where `MF_DEMO=1`, in a process of its own, one at a time.
+  It cannot remove or rebuild one: that is `demo-reset`.
+- The demo restaurant uses practice senders and payment companies, which a server with `NODE_ENV=production` refuses:
+  run a demo installation without it.
 - The small venues do not fill every module (no payroll, catering, delivery riders, e-invoicing); the restaurant goes
   furthest.
 - Guest-facing pages and printed papers of a demo do not say so.

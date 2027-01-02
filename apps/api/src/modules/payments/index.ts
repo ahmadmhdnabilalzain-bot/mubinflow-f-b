@@ -1,12 +1,14 @@
 import type { Ctx } from '../../platform/context.ts'
 import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
+import { runsThisBranch } from '../../platform/responsibility.ts'
 import { guardSplit } from '../ordering/index.ts'
 import { describePaymentsApprovals } from './application/approval-subjects.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { reservedFils } from './application/money.ts'
-import { checkBack } from './application/online.ts'
+import { checkBack, closeOpenPayments } from './application/online.ts'
+import { expireTreats } from './application/treats.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
@@ -46,6 +48,7 @@ export {
   receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
+export { giftCardsOffered } from './application/gift-online.ts'
 export { checkKeys } from './application/key-check.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
@@ -98,9 +101,14 @@ export const paymentsModule: AppModule = {
     onArrival(['payments.gateway_event'], 'payments.gateway_news', (ctx, { table, ids }) =>
       newsArrived(ctx, table, ids),
     ),
+    // A bill that is paid takes no more: its other payment pages are closed at the companies.
+    on('ordering.check_closed', 'payments.close_open_pages', async (ctx, { checkId }) => {
+      if (await runsThisBranch(ctx)) await closeOpenPayments(ctx, checkId)
+    }),
   ],
   schedules: [
     { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },
     { name: 'payments.deposit_slips', every: { day: '10:00' }, each: 'branch', run: remindDeposits },
+    { name: 'payments.treats_expire', every: { minutes: 60 }, each: 'branch', run: expireTreats },
   ],
 }

@@ -30,6 +30,8 @@
 - Ask (`/reports/ask`): `domain/question.ts` reads a question into a report, days, branch and dish; `application/ask.ts` runs that report and returns its own figures, so no number can be made up and permissions are the report's. A language service replaces the reader with `setQuestionReader`.
 - Build your own (`/reports/custom`): safe choices over the existing builders.
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
+- Lost sales (`/reports/lost`): three things the system sees. A dish off sale, from `insights.outage` (written from `catalog.availability_changed`): what it usually sold in those hours on that weekday over four weeks, at its own net price, leaving out days it was off too. Food cancelled after the kitchen kept it past its time plus 10 minutes (`ordering/application/lost.ts`). Parties who left the waiting list, at the usual spend per table guest. Not seen: a dish that was never marked sold out, a caller told the evening is full, a party that turned away at the door without being written down.
+- Plans (`/reports/plans`, needs `ledger.view`): against the last four full weeks of one branch's books. Opening hours are read from what sold (an hour counts when it sold on a quarter of the trading days). Wages are spread evenly over the selling hours. Earlier hours get a sales figure only from a branch already open then; otherwise only the added wages and the daily sales that pay for them. A new branch is a share of an existing one, with its own rent and set-up cost if typed. Nothing is saved.
 
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
@@ -50,7 +52,7 @@ A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`):
 
 - Web Push, the email service and WhatsApp were never tried against a real service or an iPhone.
 - The WhatsApp text `staff_alert` must be approved by Meta before staff who have not written in 24 hours can be reached; text messages work without.
-- No custom report builder, questions in plain words or suggested actions.
+- Lost sales counts only outages from the day it was installed, and dishes, not single options.
 - A dish's section in the section report is the one it is in today.
 - A till is noticed as offline only if it has called since the screens were updated, and while orders are open.
 - Holiday dates for 2026 are estimates. A company corrects them under Team, Leave.

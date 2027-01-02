@@ -116,3 +116,6 @@ export function askPrivate(ctx: PublicCtx, branchId: string, input: BodyOf<typeo
     return { ok: true as const }
   })
 }
+
+/** Whether guests can ask for a private event at this branch. */
+export const privateEventsOffered = isOpen

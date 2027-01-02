@@ -11,6 +11,8 @@ import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
+import { lostSales } from '../application/lost.ts'
+import { plan } from '../application/plan.ts'
 import { prep } from '../application/prep.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
@@ -29,6 +31,8 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
   implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
+  implement(insightsApi.plan, (ctx, { query }) => plan(ctx, query))
+  implement(insightsApi.lost, (ctx, { query }) => lostSales(ctx, query))
   implement(insightsApi.branchCauses, (ctx) => branchCauses(ctx))
   implement(insightsApi.suggestedActions, (ctx) => suggestedActions(ctx))
   implement(insightsApi.raisePrice, async (ctx, { body }) => {

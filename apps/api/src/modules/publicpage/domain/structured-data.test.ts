@@ -21,6 +21,10 @@ const page: PublicPage = {
   dineIn: true,
   delivery: false,
   pickup: true,
+  extras: [],
+  pictureFileIds: [],
+  order: [],
+  hours: [],
   whatsapp: null,
   phone: null,
 }
