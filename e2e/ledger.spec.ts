@@ -1,4 +1,4 @@
-import { identityApi, ledgerApi } from '@mubinflow/contracts'
+import { complianceApi, identityApi, ledgerApi } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { seedSales } from './support/seed.ts'
@@ -385,4 +385,31 @@ test('reversing a journal entry asks first, and is dated as the entry unless cha
   await expect
     .poll(async () => (await api(page.request, ledgerApi.journal)).items.length)
     .toBe(items.length + 1)
+})
+
+test('a permit to renew is priced on the cash flow page and taken out of its week', async ({ page }) => {
+  const who = await signUp(page)
+  const inDays = (n: number) => localDate(new Date(Date.now() + n * 86_400_000))
+  const { id } = await api(page.request, complianceApi.addItem, {
+    body: { title: 'Signboard permit' },
+    branchId: who.branchId,
+  })
+  await api(page.request, complianceApi.addRecord, {
+    params: { id },
+    body: { issuedOn: inDays(-355), expiresOn: inDays(10) },
+    branchId: who.branchId,
+  })
+  await page.goto('/money/cash-flow')
+  const row = page.getByTestId('renewal').filter({ hasText: 'Signboard permit' })
+  await row.getByLabel(/^Cost of Signboard permit/).fill('1200')
+  await row.getByRole('button', { name: 'Save cost' }).click()
+  await expect(row.getByRole('button', { name: 'Save cost' })).toBeDisabled()
+  await expect(page.getByRole('row', { name: /1,200\.00 -1,200\.00/ })).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'التجديدات خلال 13 أسبوعاً' })).toBeVisible()
+  await expectGoodPage(page)
 })

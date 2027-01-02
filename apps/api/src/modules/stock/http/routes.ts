@@ -16,6 +16,7 @@ import * as substitutes from '../application/substitutes.ts'
 import * as transfers from '../application/transfers.ts'
 import * as usage from '../application/usage.ts'
 import { useToday } from '../application/use-today.ts'
+import { applyYield, recordYield, yieldBook } from '../application/yield.ts'
 
 export function stockRoutes(implement: Implement): void {
   implement(api.list, (ctx) => ingredients.stockList(ctx))
@@ -35,6 +36,9 @@ export function stockRoutes(implement: Implement): void {
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
   implement(api.recipeBook, (ctx) => cooks.recipeBook(ctx))
   implement(api.recipeBookPage, (ctx, { params }) => cooks.recipeBookPage(ctx, params.id))
+  implement(api.yieldBook, (ctx, { params }) => yieldBook(ctx, params.id))
+  implement(api.recordYield, (ctx, { params, body }) => recordYield(ctx, params.id, body))
+  implement(api.applyYield, (ctx, { params, body }) => applyYield(ctx, params.id, body.usableBp))
   implement(api.saveRecipeSteps, (ctx, { params, body }) =>
     cooks.saveRecipeSteps(ctx, params.id, params.language, body.text),
   )

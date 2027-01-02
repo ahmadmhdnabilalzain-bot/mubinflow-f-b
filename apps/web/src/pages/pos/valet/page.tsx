@@ -75,7 +75,12 @@ function TakeIn({ onTaken }: { onTaken: (car: ValetTicket) => void }) {
     if (!plate.trim()) return
     park.mutate(
       { body: { plate, car: car || null, orderId: orderId || null } },
-      { onError: (err) => toast('error', errorText(err)) },
+      {
+        onError: (err) => {
+          const here = err.code === 'plate_here' ? Number(err.details.number) : null
+          toast('error', here === null ? errorText(err) : t('errors.plate_here', { number: here }))
+        },
+      },
     )
   }
   const bills = (board.data?.orders ?? []).map((o) => ({

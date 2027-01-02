@@ -198,6 +198,9 @@ describe('staff with a server in the venue', () => {
     })
     const next = new Client(venue.app, { token, branchId: company.branchId })
     await next.call(peopleApi.signHandover, { params: { id } })
+    // Answers with no name, whose time stamps are deliberately the start of the week, travel all the same.
+    await next.call(peopleApi.answerPulse, { body: { answer: 'hard' } })
+    await local.call(peopleApi.answerPulse, { body: { answer: 'good' } })
     servers.cable.plugIn()
     await servers.settled()
     const owner = await signInOwner(cloud, company.branchId)
@@ -205,6 +208,12 @@ describe('staff with a server in the venue', () => {
       const [first] = await owner.call(peopleApi.handoverBook)
       return first?.id === id && first.signatures.length === 1
     })
+    await until('both answers in the cloud', () =>
+      cloud.as(
+        company,
+        async (ctx) => (await ctx.tx.selectFrom('people.pulse').select('id').execute()).length === 2,
+      ),
+    )
   }, 30_000)
 
   it('clocks without internet, and hours that arrive after approval are paid in the next month', async () => {

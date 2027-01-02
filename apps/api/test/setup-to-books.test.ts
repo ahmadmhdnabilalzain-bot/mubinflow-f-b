@@ -71,7 +71,7 @@ describe('from the setup guide to the books', () => {
       'VAT collected on sales': -105,
     })
     expect((await owner.call(guestsApi.checkValue, { body: { code: 'CARD-7788' } })).balance).toBe(2_800)
-    const milk = (await owner.call(stockApi.list))[0]
+    const milk = (await owner.call(stockApi.list)).find((i) => i.name === 'Milk')
     expect(milk?.onHandQty).toBe(9_800_000)
     const today = (await owner.call(setupApi.oldTill))[0]
     expect(today?.newFils).toBe(2_200)

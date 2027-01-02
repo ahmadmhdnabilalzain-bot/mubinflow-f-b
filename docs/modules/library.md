@@ -1,6 +1,8 @@
 # Dish Library
 
-511 well-known dishes and drinks that UAE venues sell. A company picks some, sets prices, and gets menu items with both names, a description, allergens, calories, a photo where one exists, sizes and extras, and a starter recipe. Request 2 in `docs/PLAN.md`.
+542 well-known dishes and drinks that UAE venues sell. A company picks some, sets prices, and gets menu items with both names, a description, allergens, calories, a photo where one exists, sizes and extras, and a starter recipe. Request 2 in `docs/PLAN.md`.
+
+Dishes that menus in `docs/research/07-uae-menus.md` show and the library lacked are in `dishes/uae-menus.ts`: ordinary recipes written here, never a venue's own recipe or words; calories are worked out from them and are estimates to confirm. Not added: whole cakes and boxes of several portions (the library holds one portion).
 
 ## How it works
 

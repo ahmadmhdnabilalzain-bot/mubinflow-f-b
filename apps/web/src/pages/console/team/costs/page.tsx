@@ -84,7 +84,7 @@ function Costs({ data, title }: { data: StaffCosts; title: string }) {
       {data.people.length === 0 ? (
         <EmptyState title={t('costs.empty')} />
       ) : (
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <Card>
               <p className="text-sm text-ink-soft">{t('costs.toPay')}</p>
@@ -116,13 +116,13 @@ function Costs({ data, title }: { data: StaffCosts; title: string }) {
                   key: 'papers',
                   header: t('costs.papers'),
                   align: 'end',
-                  cell: (m) => format.money(total(m.items, false)),
+                  cell: (m) => format.amount(total(m.items, false)),
                 },
                 {
                   key: 'gratuity',
                   header: t('costs.gratuity'),
                   align: 'end',
-                  cell: (m) => format.money(total(m.items, true)),
+                  cell: (m) => format.amount(total(m.items, true)),
                 },
               ]}
             />
@@ -143,9 +143,11 @@ function Costs({ data, title }: { data: StaffCosts; title: string }) {
                       ))}
                     </ul>
                   )}
-                  <p className="text-sm text-ink-soft">
-                    {t('costs.gratuity')}: {format.money(total(p.items, true))}
-                  </p>
+                  {!data.noPay.some((n) => n.id === p.staff.id) && (
+                    <p className="text-sm text-ink-soft">
+                      {t('costs.gratuity')}: {format.money(total(p.items, true))}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>

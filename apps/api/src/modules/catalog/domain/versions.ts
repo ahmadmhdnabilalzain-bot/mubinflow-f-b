@@ -11,6 +11,15 @@ export interface MenuSnapshot {
     id: string
     name: string
     nameAr: string | null
+    /** Missing in versions kept before sections had one. */
+    style?: {
+      note?: string | null
+      noteAr?: string | null
+      layout?: 'list' | 'grid' | 'framed'
+      addGroupId?: string | null
+      pictureFileId?: string | null
+      featuredItemId?: string | null
+    }
     items: { id: string; name: string; nameAr: string | null; priceFils: number }[]
   }[]
 }

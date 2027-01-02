@@ -180,6 +180,7 @@ describe('a guest’s own account', () => {
       name: 'Mona',
       phone: '+971503332255',
       allergies: ['milk'],
+      needs: [],
     })
     await expect(at(other.branchId)).rejects.toMatchObject({ status: 404 })
     await expect(at(company.branchId, `${session}x`)).rejects.toMatchObject({ code: 'guest_signed_out' })

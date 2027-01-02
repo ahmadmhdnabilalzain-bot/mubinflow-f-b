@@ -27,6 +27,13 @@ export function DemandView() {
       data.seasonBp === null
         ? data.kind === 'normal' && t('demand.no_season')
         : t('demand.season', { percent: format.percent(data.seasonBp) }),
+      data.town.titles.length > 0 &&
+        (data.town.liftBp
+          ? t(data.town.liftBp < 0 ? 'forecast.town_less' : 'forecast.town_more', {
+              titles: data.town.titles.join(', '),
+              percent: format.percent(Math.abs(data.town.liftBp)),
+            })
+          : t('forecast.town', { titles: data.town.titles.join(', ') })),
       data.miss.bp === null
         ? t('demand.not_judged')
         : t('demand.miss', { percent: format.percent(data.miss.bp), count: data.miss.days }),
