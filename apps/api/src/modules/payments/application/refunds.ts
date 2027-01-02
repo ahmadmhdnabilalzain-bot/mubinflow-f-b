@@ -169,7 +169,7 @@ interface Request {
   cardDone: boolean
 }
 
-async function writeRefund(
+export async function writeRefund(
   ctx: Ctx,
   part: Part,
   request: Request,
@@ -256,12 +256,12 @@ async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | n
   return code
 }
 
-const stableId = async (ctx: Ctx, ...parts: string[]) =>
+export const stableId = async (ctx: Ctx, ...parts: string[]) =>
   (await sql<{ id: string }>`select platform.stable_id(${sql.join(parts)}) as id`.execute(ctx.tx)).rows[0]
     ?.id as string
 
 /** Asks the payment company to send money back. Null: it did not answer, or said no. */
-async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
+export async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
   const account = source.provider ? await accountOf(ctx, source.provider) : null
   if (!account || !source.providerRef) {
     throw invalid('online_payments_off', 'Online payment is not set up')
@@ -278,7 +278,7 @@ async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils
 }
 
 /** A refund the payment company did not confirm: a person looks, and asks again or ticks it off. */
-async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
+export async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
   const { source, amountFils, tipFils } = part
   await ctx.tx
     .insertInto('payments.attempt')

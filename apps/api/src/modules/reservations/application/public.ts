@@ -11,7 +11,14 @@ import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { walletLinks } from '../../../platform/wallet/index.ts'
 import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
+import { aheadOrder } from '../../ordering/index.ts'
+import {
+  bookingMoney,
+  checkBookingPayments,
+  payBookingDeposit,
+  refundOfInvoice,
+  takesOnline,
+} from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
@@ -189,6 +196,15 @@ function cancellation(row: Row, paid: number, now: Date) {
   return { cancelKeptFils: kept, cancelBackFils: paid - kept }
 }
 
+/** What became of the money for food that will not be served. */
+async function aheadRefundState(ctx: Ctx, row: Row): Promise<GuestBooking['refund']> {
+  if (!row.aheadOrderId) return null
+  // Cancelled a moment ago: the credit note is about to be made.
+  if (row.aheadRefund === 'due') return { fils: Number(row.aheadFils), state: 'sending', sentAt: null }
+  const { invoiceId } = await aheadOrder(ctx, row.aheadOrderId)
+  return invoiceId ? refundOfInvoice(ctx, invoiceId) : null
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
   const branch = await getBranch(ctx)
@@ -214,6 +230,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
     canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
     aheadFils: Number(row.aheadFils),
+    refund: await aheadRefundState(ctx, row),
     aheadBackFils: row.status === 'booked' && guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0,
     allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),

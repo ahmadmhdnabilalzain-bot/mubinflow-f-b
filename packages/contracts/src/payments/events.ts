@@ -27,6 +27,8 @@ export const paymentsEvents = {
     tipOf: Id.optional(),
     invoiceId: Id.optional(),
   }),
+  /** Owed money is to be sent back by itself. */
+  'payments.send_back': z.object({ owedId: Id }),
   'payments.refunded': Payment.extend({
     refundId: Id,
     reason: z.string(),

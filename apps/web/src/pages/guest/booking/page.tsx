@@ -31,7 +31,14 @@ import {
 export default function MyBookingPage() {
   const t = useT('reservations')
   const { token = '' } = useParams()
-  const booking = useApi(reservationsApi.myBooking, { params: { token } })
+  // Money on its way is watched until the payment company has it.
+  const [sending, setSending] = useState(false)
+  const booking = useApi(reservationsApi.myBooking, {
+    params: { token },
+    ...(sending ? { every: 15_000 } : {}),
+  })
+  const onTheWay = booking.data?.refund?.state === 'sending'
+  if (onTheWay !== sending) setSending(onTheWay)
   return (
     <GuestShell>
       <h1 className="mb-4 text-2xl font-semibold">{t('guest.yours')}</h1>
@@ -130,6 +137,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.status !== 'booked' && (
           <p role="status" className="font-medium">
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
+          </p>
+        )}
+        {booking.refund && (
+          <p role="status" className="rounded-card border border-line bg-surface p-3" data-testid="refund">
+            {t(`refund.${booking.refund.state}`, {
+              amount: format.money(booking.refund.fils),
+              date: booking.refund.sentAt ? format.date(booking.refund.sentAt) : '',
+            })}
           </p>
         )}
         {(booking.depositFils > 0 || booking.depositPaidFils > 0) && (

@@ -223,6 +223,7 @@ export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
     await creditInvoice(ctx, order.invoiceId, {
       refundId: row.aheadOrderId,
       reason: 'Booking cancelled: paid ahead',
+      byItself: true,
     })
   }
   await ctx.tx
@@ -269,6 +270,7 @@ export async function cannotServe(
     refundId: input.requestId,
     lines: input.lineIds.map((lineId) => ({ lineId })),
     reason: 'The venue cannot serve it',
+    byItself: true,
   })
   await dropAheadLines(ctx, row.aheadOrderId, input.lineIds)
   const left = (await standing(ctx, row.aheadOrderId)).totalFils
@@ -286,7 +288,7 @@ export async function cannotServe(
   })
   await ctx.emit('reservations.changed', {
     ...toEvent(after),
-    message: input.message ?? 'Something you ordered cannot be served. Its money has been sent back',
+    message: input.message ?? 'Something you ordered cannot be served. Its money is being sent back to your card',
   })
   await ctx.live('reservations', { id })
   return { ok: true as const }

@@ -1,4 +1,5 @@
 import { identityApi, ledgerApi, type OrderLineRequest, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { withSystem } from '../src/platform/db.ts'
 import type { Client, TestApp, TestCompany } from './harness.ts'
 import { idChecked } from './id-checked.ts'
 
@@ -46,3 +47,23 @@ export async function books(company: TestCompany, date: string): Promise<Record<
     trialBalance.filter((a) => a.debitFils !== a.creditFils).map((a) => [a.name, a.debitFils - a.creditFils]),
   )
 }
+
+/** What the practice payment company itself says it has sent back. */
+export async function sentBack(t: TestApp, branchId: string): Promise<number> {
+  const rows = await withSystem(t.app.services.db, (tx) =>
+    tx.selectFrom('payments.testSession').select('refunds').where('branchId', '=', branchId).execute(),
+  )
+  return rows
+    .flatMap((r) => Object.values(r.refunds as Record<string, number>))
+    .reduce((sum, fils) => sum + fils, 0)
+}
+
+/** Makes the company silent, refusing, or forgetful of its answers. */
+export const tellGateway = (
+  t: TestApp,
+  branchId: string,
+  state: 'paid' | 'unreachable' | 'refuses' | 'drops',
+) =>
+  withSystem(t.app.services.db, (tx) =>
+    tx.updateTable('payments.testSession').set({ state }).where('branchId', '=', branchId).execute(),
+  )

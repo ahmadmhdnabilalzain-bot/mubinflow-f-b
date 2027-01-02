@@ -5,13 +5,14 @@ import {
   guestOrderingApi,
   identityApi,
   orderingApi,
+  paymentsApi,
   ShopSettings,
   taxApi,
 } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import { giveTrn, payOnline, sentBack, tellGateway, useTestGateway } from '../../../test/payments-fixture.ts'
 
 // Ordering and paying ahead of a booking. The clock starts on Friday 1 January 2027, 12:00 in Dubai.
 
@@ -198,6 +199,9 @@ describe('ordering ahead', () => {
       body: { action: 'cancel', waiveFee: true },
     })
     expect(await refunds(v)).toBe(total)
+    // Not only credited: the payment company has sent it, with nobody pressing anything.
+    expect(await sentBack(t, v.company.branchId)).toBe(total)
+    expect(await v.owner.call(paymentsApi.owedRefunds)).toEqual([])
     expect((await v.booking())?.aheadFils).toBe(0)
     // Asked again, nothing is paid twice.
     await t.drainEvents()
@@ -210,6 +214,7 @@ describe('ordering ahead', () => {
     expect(mine.aheadBackFils).toBe(mine.aheadFils)
     await soft.guest.call(api.myCancel, { params: { token: soft.token } })
     expect(await refunds(soft)).toBe(mine.aheadFils)
+    expect(await sentBack(t, soft.company.branchId)).toBe(mine.aheadFils)
   })
 
   it('measures the refund rule from the time that was paid for, however the booking is moved', async () => {
@@ -292,6 +297,7 @@ describe('ordering ahead', () => {
     await v.owner.call(api.aheadCannotServe, { params: { id }, body })
     const back = await refunds(v)
     expect(back).toBeGreaterThan(0)
+    expect(await sentBack(t, v.company.branchId)).toBe(back)
     expect((await v.booking())?.aheadFils).toBe((before?.totalFils ?? 0) - back)
     const kitchen = (await v.kitchen()).tickets.flatMap((x) => x.lines.map((l) => l.name))
     expect(kitchen).not.toContain('Margherita')
@@ -308,6 +314,66 @@ describe('ordering ahead', () => {
         body: { ...body, requestId: crypto.randomUUID() },
       }),
     ).rejects.toMatchObject({ status: 403 })
+  })
+
+  const cancelled = async (v: Awaited<ReturnType<typeof venue>>) => {
+    await v.owner.call(api.setStatus, {
+      params: { id: (await v.booking())?.id as string },
+      body: { action: 'cancel', waiveFee: true },
+    })
+    await t.drainEvents()
+  }
+  const mine = (v: Awaited<ReturnType<typeof venue>>) =>
+    v.guest.call(api.myBooking, { params: { token: v.token } })
+  const everyMinute = async (minutes: number) => {
+    t.clock.advance({ minutes })
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
+  }
+
+  it('asks again while the payment company does not answer, and says so until it is sent', async () => {
+    const v = await venue()
+    await v.pay((await v.send()).payUrl)
+    const total = (await v.view()).order?.totalFils ?? 0
+    await tellGateway(t, v.company.branchId, 'unreachable')
+    await cancelled(v)
+    await everyMinute(2)
+    expect(await sentBack(t, v.company.branchId)).toBe(0)
+    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sending', sentAt: null })
+    await tellGateway(t, v.company.branchId, 'paid')
+    await everyMinute(2)
+    await everyMinute(2)
+    expect(await sentBack(t, v.company.branchId)).toBe(total)
+    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sent' })
+    expect((await mine(v)).refund?.sentAt).toBeTruthy()
+    expect(await v.notices()).not.toContain('payments.in_doubt')
+  })
+
+  it('pays once when the company did it and its answer was lost', async () => {
+    const v = await venue()
+    await v.pay((await v.send()).payUrl)
+    const total = (await v.view()).order?.totalFils ?? 0
+    await tellGateway(t, v.company.branchId, 'drops')
+    await cancelled(v)
+    await everyMinute(2)
+    expect((await mine(v)).refund).toMatchObject({ state: 'sending' })
+    await tellGateway(t, v.company.branchId, 'paid')
+    await everyMinute(2)
+    expect(await sentBack(t, v.company.branchId)).toBe(total)
+    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sent' })
+  })
+
+  it('tells a person when the company refuses, or stays silent for a day, and promises the guest nothing', async () => {
+    for (const state of ['refuses', 'unreachable'] as const) {
+      const v = await venue()
+      await v.pay((await v.send()).payUrl)
+      await tellGateway(t, v.company.branchId, state)
+      await cancelled(v)
+      if (state === 'unreachable') await everyMinute(25 * 60)
+      expect((await mine(v)).refund).toMatchObject({ state: 'problem', sentAt: null })
+      expect(await v.notices()).toContain('payments.in_doubt')
+      expect(await sentBack(t, v.company.branchId)).toBe(0)
+    }
   })
 
   it('takes alcohol ahead only with the yes, a licensed table, the age, and makes it once the ID is seen', async () => {

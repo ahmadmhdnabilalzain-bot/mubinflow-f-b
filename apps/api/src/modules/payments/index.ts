@@ -7,6 +7,7 @@ import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { reservedFils } from './application/money.ts'
 import { checkBack } from './application/online.ts'
+import { sendBack, sendBackDue } from './application/send-back.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
@@ -61,6 +62,7 @@ export { guardTillMethod, takePayment } from './application/pay.ts'
 export { lastOnlinePayment } from './application/proof.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { guardReopen } from './application/reopen.ts'
+export { type RefundState, refundOfInvoice } from './application/send-back.ts'
 export { cashRounding } from './application/settings.ts'
 /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
 export { guardShiftClose, useDrawer } from './application/shift.ts'
@@ -77,6 +79,7 @@ const holdSplit = () =>
   })
 
 async function checkOnPayments(ctx: Ctx) {
+  await sendBackDue(ctx)
   await checkSilentCards(ctx)
   await checkBack(ctx)
 }
@@ -92,6 +95,7 @@ export const paymentsModule: AppModule = {
   },
   rawRoutes: paymentWebhooks,
   handlers: [
+    on('payments.send_back', 'payments.send_back', (ctx, e) => sendBack(ctx, e.owedId)),
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
   ],
