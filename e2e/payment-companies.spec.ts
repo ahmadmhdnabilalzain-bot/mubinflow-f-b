@@ -5,7 +5,8 @@ test('the owner connects a payment company with fields of its own and checks the
 }) => {
   await signUp(page)
   await page.goto('/money/till')
-  const card = page.locator('form').filter({ has: page.getByLabel('Payment company') })
+  // The companies that sit beside the card one have forms of their own below.
+  const card = page.locator('form').filter({ has: page.getByLabel('Payment company', { exact: true }) })
   const company = card.getByLabel('Payment company', { exact: true })
 
   // Each company asks for its own things; a secret is never shown again.
@@ -29,9 +30,9 @@ test('the payment companies in Arabic', async ({ page }) => {
   await useArabic(page)
   await signUp(page)
   await page.goto('/money/till')
-  const company = page.getByLabel('شركة الدفع')
-  await company.selectOption('ziina')
-  await expect(page.getByLabel('رمز الربط (API token)')).toBeVisible()
-  await expect(page.getByText('لم تُجرَّب بعد بحساب حقيقي')).toBeVisible()
+  const card = page.locator('form').filter({ has: page.getByLabel('شركة الدفع', { exact: true }) })
+  await card.getByLabel('شركة الدفع', { exact: true }).selectOption('ziina')
+  await expect(card.getByLabel('رمز الربط (API token)')).toBeVisible()
+  await expect(card.getByText('لم تُجرَّب بعد بحساب حقيقي')).toBeVisible()
   await expectGoodPage(page)
 })

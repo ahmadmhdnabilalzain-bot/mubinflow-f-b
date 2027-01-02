@@ -1,7 +1,5 @@
 /** The Dish Library: well-known dishes and drinks, ready to copy into a menu. Data and pure rules only. */
 
-export { drawingOf, SHAPE_NAMES } from './art.ts'
-export { artKeyOf, artRule } from './art-of.ts'
 export { type DishFacts, dietsAllowed, factsOf } from './derive.ts'
 export { DISHES, libraryDish } from './dishes.ts'
 export { INGREDIENTS, ingredientOf } from './ingredients.ts'

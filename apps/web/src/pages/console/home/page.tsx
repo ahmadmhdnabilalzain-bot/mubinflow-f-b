@@ -12,7 +12,10 @@ export default function HomePage() {
     <>
       <PageHeader
         title={t('home.title', { name: me.user.name })}
-        intro={t('home.intro', { company: me.company.name, branch: localName(branch) })}
+        intro={t('home.intro', {
+          company: localName({ name: me.company.name, nameAr: me.company.legalNameAr }),
+          branch: localName(branch),
+        })}
       />
       {me.twoStep === 'suggested' && (
         <p
@@ -32,6 +35,11 @@ export default function HomePage() {
         </div>
       )}
       {can('insights.view') && <Dashboard />}
+      <p className="mt-5">
+        <Link to="/guide" className="font-semibold text-brand underline">
+          {t('guides:nav')}
+        </Link>
+      </p>
     </>
   )
 }

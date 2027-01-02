@@ -49,6 +49,35 @@ export interface AiJob {
   finish: (ctx: Ctx, input: never, answer: unknown) => Promise<unknown>
 }
 
+type Work = (services: Services, who: Who, input: never) => Promise<unknown>
+const works = new Map<string, Work>()
+/**
+ * Queued work that calls a model its own way, such as pictures: it opens its own transactions, grants and records,
+ * and makes every call outside them.
+ */
+export const aiWorkKind = (kind: string, work: Work) => {
+  works.set(kind, work)
+}
+
+export async function queueAiWork(ctx: Ctx, kind: string, input: unknown): Promise<{ id: string }> {
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('platform.aiJob')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
+      branchId: ctx.branchId,
+      kind,
+      input: json(input),
+      status: 'waiting',
+      madeBy: ctx.actor.name,
+    })
+    .execute()
+  await ctx.live('ai', { id, branchId: null })
+  return { id }
+}
+
 const kinds = new Map<string, AiJob>()
 /** Each kind of work says once how it asks and what it does with the answer. */
 export const aiJobKind = (kind: string, job: AiJob) => {
@@ -145,10 +174,15 @@ async function runNext(services: Services): Promise<boolean> {
     })
   const kind = kinds.get(job.kind)
   try {
-    if (!kind) throw new AiError('unknown_job')
-    const request = await runAs(services, as, (ctx) => kind.prepare(ctx, job.input as never))
-    const answer = await askModel(services, job, job.kind, request)
-    const result = await runAs(services, as, (ctx) => kind.finish(ctx, job.input as never, answer))
+    const work = works.get(job.kind)
+    let result: unknown
+    if (work) result = await work(services, job, job.input as never)
+    else {
+      if (!kind) throw new AiError('unknown_job')
+      const request = await runAs(services, as, (ctx) => kind.prepare(ctx, job.input as never))
+      const answer = await askModel(services, job, job.kind, request)
+      result = await runAs(services, as, (ctx) => kind.finish(ctx, job.input as never, answer))
+    }
     await done({ status: 'done', result })
   } catch (error) {
     // Only the code is kept: an error may carry what was sent.

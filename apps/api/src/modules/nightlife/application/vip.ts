@@ -217,7 +217,7 @@ export async function takeBookingDeposit(
     .set({ depositPaymentId: input.paymentId, depositFils: input.amountFils })
     .where('id', '=', id)
     .execute()
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
 }
 
 /** The bookings a table's bill belongs to: their deposits are offered on it. */
@@ -247,7 +247,7 @@ export async function seatBooking(ctx: Ctx, id: string): Promise<string> {
     .set({ status: 'seated', orderId: order.id })
     .where('id', '=', id)
     .execute()
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
   return order.id
 }
 
@@ -260,7 +260,7 @@ export async function cancelBooking(ctx: Ctx, id: string): Promise<void> {
     entityId: id,
     details: { name: booking.name },
   })
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
 }
 
 export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive') {
@@ -302,7 +302,7 @@ export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive'
     entityId: id,
     details: { name: booking.name, amountFils: remaining },
   })
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
   return { remainingFils: remainingSpend(booking.minSpendFils, await spentOn(ctx, booking.orderId)) }
 }
 

@@ -23,6 +23,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/v1/orders',
   'GET /api/v1/orders/:id',
   'POST /api/v1/orders',
+  // The venue's own assistant: an API key, and no web page (modules/integrations/http/mcp.ts).
+  'GET /api/mcp',
+  'POST /api/mcp',
   'GET /api/v1/invoices',
   'GET /api/v1/payments',
   'GET /api/v1/stock',
@@ -299,6 +302,13 @@ describe('every table', () => {
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
       'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
+      // "visa" and the like, and whether the card is from the UAE: nothing of the card itself
+      'payments.attempt.card_area',
+      'payments.attempt.card_scheme',
+      'payments.gateway_event.card_area',
+      'payments.gateway_event.card_scheme',
+      'payments.payment.card_area',
+      'payments.payment.card_scheme',
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
   })

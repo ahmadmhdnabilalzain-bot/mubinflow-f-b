@@ -7,7 +7,7 @@ import type { Services } from '../../../platform/services.ts'
 import type { Callback, PayPage } from '../infrastructure/gateway.ts'
 import { companyNamed } from '../infrastructure/registry.ts'
 import { sameSignature } from '../infrastructure/signature.ts'
-import { linkKey } from './links.ts'
+import { linkKey } from './address-key.ts'
 import { returnPath, withParam } from './online.ts'
 import { receiveWebhook } from './webhooks.ts'
 

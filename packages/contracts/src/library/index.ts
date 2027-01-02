@@ -14,8 +14,8 @@ export const LibraryCard = z.object({
   course: z.string(),
   cuisine: z.string(),
   type: ItemType,
-  /** Which picture to show, served at /api/library/pictures/<key>. */
-  pictureKey: z.string(),
+  /** The photo to show, served at /api/library/pictures/<key>. Null: there is none, and the name is shown alone. */
+  pictureKey: z.string().nullable(),
   /** The item made from it, when the brand has it already. */
   itemId: Id.nullable(),
 })
@@ -153,8 +153,8 @@ export type LibraryAdded = z.infer<typeof LibraryAdded>
 /** What the item editor fills in when a dish is picked there. */
 export const LibraryPrefill = LibraryDishDetail.extend({
   tags: z.array(z.string()),
-  fileId: Id,
-  pictureOrigin: z.enum(['own', 'licensed', 'ai']),
+  fileId: Id.nullable(),
+  pictureOrigin: z.enum(['own', 'licensed', 'ai']).nullable(),
   pictureCredit: z.string().nullable(),
 })
 export type LibraryPrefill = z.infer<typeof LibraryPrefill>

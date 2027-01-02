@@ -198,6 +198,8 @@ const PAGES = [
   '/money/bank',
   '/money/budget',
   '/money/accounts',
+  '/money/vat',
+  '/print/bank-report',
 ]
 for (const lang of ['en', 'ar'] as const) {
   test(`money screens are accessible and fit a phone (${lang})`, async ({ page }) => {
@@ -224,4 +226,54 @@ test('the budget says that its sales row holds the service charge', async ({ pag
   await page.goto('/money/budget')
   // Reports call the smaller figure without it "net sales": one word must not mean both.
   await expect(page.getByText('Sales and service charge').first()).toBeVisible()
+})
+
+test('the owner hears of a cheque that will bounce, checks the VAT and prints a report for the bank', async ({
+  page,
+}) => {
+  await signUp(page)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  const accounts = await api(page.request, ledgerApi.accounts)
+  const inAWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+  await api(page.request, ledgerApi.addRecurring, {
+    body: {
+      name: 'Landlord',
+      accountId: accounts.find((a) => a.key === 'rent')?.id ?? '',
+      branchId: null,
+      totalFils: 1_200_000,
+      startsOn: inAWeek,
+      months: 12,
+      payments: [{ date: inAWeek, amountFils: 1_200_000, number: '000123' }],
+    },
+  })
+  await page.goto('/money/cash-flow')
+  await expect(page.getByText(/The cheque to Landlord for .* will not be covered\./)).toBeVisible()
+
+  await page.goto('/money/vat')
+  await expect(page.getByText(/Nothing to put right/)).toBeVisible()
+
+  await page.goto('/money/month-end')
+  await page.getByRole('link', { name: 'Report for a bank' }).click()
+  await expect(page.getByRole('heading', { name: 'Report for a bank or investor' })).toBeVisible()
+  await expect(page.getByText(/They are not audited\./)).toBeVisible()
+})
+
+test('reversing a journal entry asks first, and is dated as the entry unless changed', async ({ page }) => {
+  await ready(page)
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Journal' }).click()
+  const { items } = await api(page.request, ledgerApi.journal)
+  await page.getByRole('row', { name: /Sale / }).first().click()
+  const dialog = page.getByRole('dialog').first()
+  await dialog.getByRole('button', { name: 'Reverse this entry' }).click()
+  const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
+  await expect(ask.getByLabel('Date of the reversal')).not.toHaveValue('')
+  // Nothing is posted until it is answered.
+  expect((await api(page.request, ledgerApi.journal)).items).toHaveLength(items.length)
+  await ask.getByRole('button', { name: 'Reverse this entry' }).click()
+  await expect
+    .poll(async () => (await api(page.request, ledgerApi.journal)).items.length)
+    .toBe(items.length + 1)
 })

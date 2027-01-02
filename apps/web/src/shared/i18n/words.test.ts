@@ -91,7 +91,7 @@ describe('the Arabic words', () => {
 
 /** Names of products, file kinds, keys and things that are typed exactly so. */
 const asWritten = new Set(
-  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude API POST Xero QuickBooks Zoho Tally Odoo Books kg ml pc dozen'.split(
+  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude API POST Xero QuickBooks Zoho Tally Odoo Books Nano Banana fal ai Anthropic Google Gemini OpenAI Fal PAX Nomod Worldline Webhook Manager kg ml pc dozen'.split(
     ' ',
   ),
 )
@@ -116,6 +116,8 @@ const onPurpose: Record<string, string> = {
   'people:rota.holding': 'the names of the keys',
   'inbox:account.sms_intro': 'the sender prefix, written exactly so',
   'guests:form.other_avoid_hint': 'the field takes an English word',
+  'integrations:assistant.intro': 'the name of the standard an assistant must speak',
+  'integrations:assistant.step_address': 'what the assistant’s own screen calls the field',
 }
 
 describe('the Arabic screens', () => {
@@ -131,7 +133,7 @@ describe('the Arabic screens', () => {
       const words = text
         .replace(/\{\w+\}/g, ' ')
         .replace(
-          /https?:\/\/\S*|\S*[\\/_@]\S*|\S+\.(jpg|png|csv|xlsx)\S*|x-mf-\S+|--[a-z-]+|caller-\w+/g,
+          /https?:\/\/\S*|\S+\.com\S*|\S*[\\/_@]\S*|\S+\.(jpg|png|csv|xlsx)\S*|x-mf-\S+|--[a-z-]+|caller-\w+/g,
           ' ',
         )
         .match(/[A-Za-z][A-Za-z-]*[A-Za-z]/g)

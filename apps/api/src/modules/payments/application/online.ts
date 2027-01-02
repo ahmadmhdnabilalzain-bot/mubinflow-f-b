@@ -16,7 +16,7 @@ import {
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
-import { linkKey } from './links.ts'
+import { linkKey } from './address-key.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
@@ -41,6 +41,8 @@ export interface OnlinePaymentRequest {
   /** Towards the bill, without the tip. */
   amountFils: number
   tipFils: number
+  /** The payment link this is paid through. */
+  linkId?: string
   /** Where the guest comes back to, starting with "/". "payment=<id>" is added to it. */
   returnPath: string
   language: 'en' | 'ar'
@@ -75,6 +77,7 @@ async function samePage(
   tipFils: number,
   checkId: string | null,
   provider: string,
+  linkId: string | null,
 ): Promise<{ paymentId: string; payUrl: string } | null> {
   if (!reference) return null
   const before = await ctx.tx
@@ -83,6 +86,8 @@ async function samePage(
     .where('checkId', checkId ? '=' : 'is', checkId)
     .where('method', '=', 'online')
     .where('reference', '=', reference)
+    // A page opened from a link counts towards that link, and no other page does.
+    .where('linkId', linkId ? '=' : 'is', linkId)
     .where('state', '=', 'waiting')
     .orderBy('startedAt', 'desc')
     .executeTakeFirst()
@@ -151,7 +156,15 @@ export async function startOnlinePayment(
     assertInvoiceable(check)
 
     // The same person pressing Pay again.
-    const open = await samePage(ctx, reference, amountFils, tipFils, input.checkId, account.provider)
+    const open = await samePage(
+      ctx,
+      reference,
+      amountFils,
+      tipFils,
+      input.checkId,
+      account.provider,
+      input.linkId ?? null,
+    )
     if (open) return open
 
     const free = check.openFils - (await reservedFils(ctx, input.checkId))
@@ -171,8 +184,16 @@ export async function startOnlinePayment(
   } else {
     if (input.checkId) throw invalid('check_not_wanted', 'Only a payment for a bill names one')
     // The same person pressing Pay again gets the same page.
-    if (purpose === 'deposit' || purpose === 'gift_card') {
-      const open = await samePage(ctx, reference, amountFils, tipFils, null, account.provider)
+    if (purpose === 'deposit' || purpose === 'gift_card' || input.linkId) {
+      const open = await samePage(
+        ctx,
+        reference,
+        amountFils,
+        tipFils,
+        null,
+        account.provider,
+        input.linkId ?? null,
+      )
       if (open) return open
     }
   }
@@ -220,6 +241,7 @@ export async function startOnlinePayment(
       checkId: input.checkId ?? null,
       referenceId: z.uuid().safeParse(reference).success ? reference : null,
       reference,
+      linkId: input.linkId ?? null,
       amountFils,
       tipFils,
       provider: account.provider,

@@ -38,7 +38,12 @@ export function BillDialog({
           {order.checks
             .filter((c) => c.lines.length > 0)
             .map((check) => (
-              <CheckCard key={check.id} check={check} count={order.checks.length} />
+              <CheckCard
+                key={check.id}
+                check={check}
+                count={order.checks.length}
+                seats={seatsOn(order, check)}
+              />
             ))}
         </ul>
         {billable.length === 0 && <p className="text-ink-soft">{t('bill.empty')}</p>}
@@ -51,7 +56,14 @@ export function BillDialog({
   )
 }
 
-function CheckCard({ check, count }: { check: Check; count: number }) {
+/** The seats whose dishes are all that is on this bill. None when dishes of no seat are on it too. */
+function seatsOn(order: Order, check: Check): number[] {
+  const seats = check.lines.map((l) => order.lines.find((line) => line.id === l.lineId)?.seat ?? null)
+  if (seats.some((seat) => seat === null)) return []
+  return [...new Set(seats as number[])].toSorted((a, b) => a - b)
+}
+
+function CheckCard({ check, count, seats }: { check: Check; count: number; seats: number[] }) {
   const t = useT('ordering')
   const localName = useLocalName()
   const format = useFormat()
@@ -76,6 +88,9 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">
           {count > 1 ? t('bill.check', { number: check.number }) : t('bill.one_check')}
+          {count > 1 &&
+            seats.length > 0 &&
+            ` · ${seats.map((seat) => t('seat.number', { seat })).join(' · ')}`}
         </h3>
         {check.status === 'paid' && (
           <Badge tone="good">{t('bill.paid', { number: check.invoiceNumber ?? '' })}</Badge>

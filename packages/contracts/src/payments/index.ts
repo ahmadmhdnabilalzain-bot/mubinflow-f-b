@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
+import { Phone } from '../reservations/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Language, Ok, Page, paged } from '../shared/fields.ts'
 import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
@@ -657,6 +658,57 @@ export const OwedRefund = z.object({
 })
 export type OwedRefund = z.infer<typeof OwedRefund>
 
+export const PayLinkState = z.enum(['open', 'part_paid', 'paid', 'expired', 'withdrawn', 'closed'])
+export type PayLinkState = z.infer<typeof PayLinkState>
+const PayLinkPurpose = z.enum(['check', 'deposit', 'house_account'])
+const PayLinkToken = z.object({ token: z.string().min(20).max(120) })
+
+export const CreatePayLink = z.object({
+  purpose: PayLinkPurpose,
+  /** The bill, the reservation or the house account. */
+  referenceId: Id,
+  amountFils: Fils.min(200),
+  /** How long it can be paid. */
+  hours: z.int().min(1).max(168),
+  language: Language,
+})
+
+export const PayLink = z.object({
+  id: Id,
+  purpose: PayLinkPurpose,
+  referenceId: Id,
+  amountFils: z.int(),
+  paidFils: z.int(),
+  state: PayLinkState,
+  url: z.string(),
+  expiresAt: IsoDateTime,
+  createdAt: IsoDateTime,
+  createdBy: z.string().nullable(),
+  /** The last digits of the phone it was sent to. */
+  sentTo: z.string().nullable(),
+})
+export type PayLink = z.infer<typeof PayLink>
+
+export const PayLinkPage = z.object({
+  venue: z.string(),
+  branch: z.string(),
+  branchAr: z.string().nullable(),
+  purpose: PayLinkPurpose,
+  orderNumber: z.int().nullable(),
+  amountFils: z.int(),
+  paidFils: z.int(),
+  /** What paying now would take. */
+  remainingFils: z.int(),
+  /** For a bill: all that is still open on it, so that a part is seen to be a part. */
+  billOpenFils: z.int().nullable(),
+  expiresAt: IsoDateTime,
+  language: Language,
+  state: PayLinkState,
+  /** The guest paid and the payment company has not confirmed it yet. */
+  confirming: z.boolean(),
+})
+export type PayLinkPage = z.infer<typeof PayLinkPage>
+
 export const CardTip = z.object({
   paymentId: Id,
   takenAt: IsoDateTime,
@@ -729,6 +781,94 @@ export const ChargebackInput = z.object({
   moneyTaken: z.boolean().default(true),
 })
 export type ChargebackInput = z.input<typeof ChargebackInput>
+
+export const CardScheme = z.enum([
+  'visa',
+  'mastercard',
+  'amex',
+  'jaywan',
+  'unionpay',
+  'diners',
+  'jcb',
+  'discover',
+  'mada',
+  'other',
+])
+export type CardScheme = z.infer<typeof CardScheme>
+/** domestic: a card issued in the UAE. */
+export const CardArea = z.enum(['domestic', 'international'])
+export type CardArea = z.infer<typeof CardArea>
+
+/** What a company agreed to charge, and by when the money is due in the bank. The most precise rule counts. */
+export const FeeRule = z.object({
+  id: Id,
+  method: z.enum(['card', 'online']),
+  /** Empty: every company. Online: its short name. Card: the name payouts are recorded under. */
+  provider: z.string().trim().max(80),
+  scheme: CardScheme.nullable(),
+  area: CardArea.nullable(),
+  /** 250 is 2.5%. Without VAT. */
+  rateBp: z.int().min(0).max(2000),
+  fixedFils: z.int().min(0).max(10_000),
+  payoutDays: z.int().min(0).max(60),
+})
+export type FeeRule = z.infer<typeof FeeRule>
+
+export const FeeClaimState = z.enum(['claimed', 'recovered', 'accepted'])
+export type FeeClaimState = z.infer<typeof FeeClaimState>
+
+export const CheckedPayout = z.object({
+  id: Id,
+  provider: z.string(),
+  method: z.enum(['card', 'online']),
+  date: IsoDate,
+  grossFils: z.int(),
+  /** Fee without VAT, as the company kept it. */
+  feeFils: z.int(),
+  feeVatFils: z.int(),
+  /** Without VAT, of the payments an agreed fee covers. */
+  expectedFeeFils: z.int(),
+  /** Payments no agreed fee covers: then nothing can be claimed for this payout. */
+  notCovered: z.int(),
+  /** Taken above the agreement, VAT included. */
+  overFils: z.int(),
+  state: FeeClaimState.nullable(),
+  /** The payments behind a claim. Empty unless something was kept above the agreement. */
+  lines: z.array(
+    z.object({
+      takenAt: IsoDateTime,
+      reference: z.string().nullable(),
+      invoiceNumber: z.string().nullable(),
+      scheme: CardScheme.nullable(),
+      amountFils: z.int(),
+      agreedFeeFils: z.int(),
+    }),
+  ),
+})
+export type CheckedPayout = z.infer<typeof CheckedPayout>
+
+/** Money that should be in the bank by now and is in no payout. */
+export const LateMoney = z.object({
+  id: Id,
+  takenAt: IsoDateTime,
+  businessDay: IsoDate,
+  dueOn: IsoDate,
+  method: z.enum(['card', 'online']),
+  provider: z.string(),
+  /** What finds it at the company: its reference or slip number. */
+  reference: z.string().nullable(),
+  invoiceNumber: z.string().nullable(),
+  amountFils: z.int(),
+})
+export type LateMoney = z.infer<typeof LateMoney>
+
+export const FeeCheckReport = z.object({
+  payouts: z.array(CheckedPayout),
+  late: z.array(LateMoney),
+  /** The companies money has come from, to choose among when writing down a fee. */
+  providers: z.array(z.string()),
+})
+export type FeeCheckReport = z.infer<typeof FeeCheckReport>
 
 export const Payout = z.object({
   id: Id,
@@ -1389,6 +1529,64 @@ export const paymentsApi = {
     body: z.object({ result: z.enum(['won', 'lost']) }),
     response: Ok,
   }),
+  payLinks: endpoint({
+    method: 'GET',
+    path: '/payments/links',
+    summary: 'The payment links of one bill, booking or account',
+    access: 'payments.take',
+    scope: 'branch',
+    query: z.object({ referenceId: Id }),
+    response: z.array(PayLink),
+  }),
+  createPayLink: endpoint({
+    method: 'POST',
+    path: '/payments/links/:id',
+    summary: 'Make a link to pay a bill, a deposit or a house account',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: CreatePayLink,
+    response: Ok,
+  }),
+  sendPayLink: endpoint({
+    method: 'POST',
+    path: '/payments/links/:id/send',
+    summary: 'Send a payment link to a phone',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ phone: Phone }),
+    response: Ok,
+  }),
+  withdrawPayLink: endpoint({
+    method: 'POST',
+    path: '/payments/links/:id/withdraw',
+    summary: 'Stop a payment link',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  publicPayLink: endpoint({
+    method: 'GET',
+    path: '/public/pay-links/:token',
+    summary: 'What a payment link asks for',
+    access: 'public',
+    limit: { max: 240, minutes: 10 },
+    params: PayLinkToken,
+    query: z.object({ payment: Id.optional() }),
+    response: PayLinkPage,
+  }),
+  publicPayLinkPay: endpoint({
+    method: 'POST',
+    path: '/public/pay-links/:token/pay',
+    summary: 'Pay what a link asks for',
+    access: 'public',
+    limit: { max: 30, minutes: 10 },
+    params: PayLinkToken,
+    body: z.object({ language: Language }),
+    response: z.object({ payUrl: z.string() }),
+  }),
   cardTips: endpoint({
     method: 'GET',
     path: '/payments/card-tips',
@@ -1437,6 +1635,54 @@ export const paymentsApi = {
     only: 'cloud',
     params: IdParams,
     body: PayoutInput,
+    response: Ok,
+  }),
+  feeRules: endpoint({
+    method: 'GET',
+    path: '/payments/fee-rules',
+    summary: 'The fees agreed with payment companies',
+    access: 'payments.settle',
+    wholeCompany: true,
+    response: z.array(FeeRule),
+  }),
+  saveFeeRule: endpoint({
+    method: 'PUT',
+    path: '/payments/fee-rules/:id',
+    summary: 'Write down an agreed fee',
+    access: 'payments.settle',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: FeeRule.omit({ id: true }),
+    response: Ok,
+  }),
+  removeFeeRule: endpoint({
+    method: 'DELETE',
+    path: '/payments/fee-rules/:id',
+    summary: 'Remove an agreed fee',
+    access: 'payments.settle',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    response: Ok,
+  }),
+  feeCheck: endpoint({
+    method: 'GET',
+    path: '/payments/fee-check',
+    summary: 'Payouts against the agreed fees, and money that has not arrived',
+    access: 'payments.settle',
+    wholeCompany: true,
+    response: FeeCheckReport,
+  }),
+  saveFeeClaim: endpoint({
+    method: 'PUT',
+    path: '/payments/fee-check/:id',
+    summary: 'Record what became of a payout that kept too much',
+    access: 'payments.settle',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ state: FeeClaimState }),
     response: Ok,
   }),
 }

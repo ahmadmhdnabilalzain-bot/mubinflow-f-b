@@ -5,6 +5,12 @@ import { useI18n, useT } from './index.tsx'
 
 const ZONE = 'Asia/Dubai'
 
+/** A day as the server sends it. */
+export const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A month as the server sends it. */
+export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+
 /** Formatting for screens. Western digits in both languages, as UAE receipts use. */
 export function useFormat() {
   const { lang, locale } = useI18n()
@@ -14,6 +20,7 @@ export function useFormat() {
     const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
     const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
     const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: ZONE })
+    const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: ZONE })
     const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: ZONE })
     const dateTime = new Intl.DateTimeFormat(locale, {
       dateStyle: 'medium',
@@ -33,6 +40,8 @@ export function useFormat() {
       number: (n: number) => number.format(n),
       percent: (bp: number) => percent.format(bp / 10_000),
       date: (iso: string) => apart(date.format(asDate(iso))),
+      /** "March 2027", from "2027-03". */
+      month: (yearMonth: string) => apart(month.format(asDate(`${yearMonth}-15`))),
       time: (iso: string) => apart(time.format(asDate(iso))),
       dateTime: (iso: string) => apart(dateTime.format(asDate(iso))),
       qty: (qty: QtyMilli, base: BaseUnit) => {
