@@ -18,6 +18,7 @@ States of a server: **waiting** (code not used yet), **copying**, **live** (in c
 
 - **The venue opens every connection.** It needs no open port and no fixed address.
 - **Entries are read only up to a point where no earlier one can still appear.** Entries get their number when written but show up when their transaction ends. Writers hold a shared lock per Company, and a reader lets the ones it sees finish first. So a detail never overtakes the record it belongs to, and nothing is skipped.
+- **A transaction travels whole.** A page grows until it ends between two of them, so an invoice never arrives without its lines. Only a job of more than 2,000 rows is cut, and the first copy goes table by table. So a check that looks at several rows, such as "an entry balances", must let arriving rows through: say so in the trigger's `when (...)`, because at commit the mark `app.sync_apply` is gone.
 - **The position is saved together with the rows.** After a crash or a cut line the same page is sent again and changes nothing twice.
 - **The later change wins**, by `row_version`, then by server. Both sides decide alike. When both changed the same record without knowing of each other, the other version is kept and shown.
 - **A row that cannot be stored yet waits** in `sync_waiting` and is tried again. It never holds up the rest.
@@ -50,7 +51,7 @@ It holds the Company's shared records, so whoever controls that computer can cha
 
 ## Testing
 
-`test/two-servers.ts` gives a cloud, a venue and a cable to pull out. `chaos.test.ts` does random work on both while the cable comes and goes. `MF_CHAOS_SEED=7 npx vitest run apps/api/src/modules/sync/chaos.test.ts` tries another order of events.
+`pages.test.ts` uses pages of three rows. `test/two-servers.ts` gives a cloud, a venue and a cable to pull out. `chaos.test.ts` does random work on both while the cable comes and goes. `MF_CHAOS_SEED=7 npx vitest run apps/api/src/modules/sync/chaos.test.ts` tries another order of events.
 
 ## Open
 

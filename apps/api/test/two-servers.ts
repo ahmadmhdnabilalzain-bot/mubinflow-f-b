@@ -50,9 +50,13 @@ export async function createTwoServers(branch: Parameters<TestApp['company']>[0]
     },
     /** Both sides have sent and received everything. */
     async settled(): Promise<void> {
+      let link: unknown
       await until('both servers to be in step', async () => {
         const state = await linkOf(venue)
+        link = state
         return state.online && state.unsent === 0
+      }).catch((error: Error) => {
+        throw new Error(`${error.message}, but the line says ${JSON.stringify(link)}`)
       })
     },
     async close(): Promise<void> {

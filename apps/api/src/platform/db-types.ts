@@ -2109,6 +2109,7 @@ export interface PlatformChangeLog {
   originNode: string
   data: NullableJson
   loggedAt: Generated<string>
+  txid: string | null
 }
 
 export interface PlatformCloudColumn {
