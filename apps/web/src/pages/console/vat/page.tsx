@@ -32,6 +32,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { PaperHead } from '@/widgets/paper-head'
 
 export default function VatPage() {
   const t = useT('tax')
@@ -258,6 +259,7 @@ function Return({ data }: { data: VatReturn }) {
   const shown = data.documents.filter((d) => d.box === box)
   return (
     <>
+      <PaperHead business={data.business} period={data} />
       {data.business && (
         <p className="mb-3 font-semibold">
           {data.business.grouped

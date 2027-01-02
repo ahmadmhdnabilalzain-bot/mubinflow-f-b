@@ -11,6 +11,7 @@ import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
+import { PaperHead } from '@/widgets/paper-head'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
 import { SideMenu } from './side-menu.tsx'
@@ -65,6 +66,7 @@ function Shell() {
         {/* Cards and money are refused while practising, here as on the till. */}
         <PracticeBanner />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+          <PaperHead />
           <Outlet />
         </main>
       </div>
