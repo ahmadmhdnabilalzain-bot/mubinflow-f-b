@@ -390,7 +390,7 @@ const promotionShape = {
   percentOff: z.int().min(0).max(10_000),
   /** A coupon may take an amount off instead. */
   amountOff: Price.nullable(),
-  code: z.string().trim().min(3).max(40).nullable(),
+  code: z.string().trim().min(4).max(20).nullable(),
   maxPerOrder: Count.nullable(),
   maxPerDay: Count.nullable(),
   maxTotal: Count.nullable(),

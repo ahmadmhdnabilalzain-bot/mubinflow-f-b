@@ -5,13 +5,15 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
-import { getCompany } from '../../identity/index.ts'
+import { entityAt } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
-import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
+import { markIncomingUsed } from '../../tax/index.ts'
 import { aboveOrder, billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
+import { checkConsigned } from './consignment.ts'
 import { useDraft } from './drafts.ts'
 import { buyingSettings } from './orders.ts'
 import { receive } from './receipts.ts'
+import { assertDepositNotRecorded } from './returnables.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
 const FIVE_YEARS = 60
@@ -32,17 +34,21 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   const key = billKey(input.number)
   const same = await ctx.tx
     .selectFrom('purchasing.bill')
-    .select('date')
+    .select(['id', 'date'])
     .where('supplierId', '=', supplier.id)
     .where('numberKey', '=', key)
     .executeTakeFirst()
+  // An e-invoice of a bill already typed in from paper is joined to it: nothing is booked a second time.
+  const joined = same ? await joinEInvoice(ctx, input, same.id) : false
+  if (same && joined) return { id: same.id }
   if (same) throw conflict('bill_duplicate', 'This bill was already entered', { date: same.date })
 
   const id = ctx.newId()
   // The picture that was read is the picture of the bill.
-  const readFile = input.draftId
+  const draft = input.draftId
     ? await useDraft(ctx, input.draftId, { id, supplierId: supplier.id, lines: input.lines })
     : null
+  const einvoiceId = input.einvoiceId ?? draft?.einvoiceId ?? null
 
   const ids = input.lines.flatMap((l) => (l.ingredientId ? [l.ingredientId] : []))
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(ids)])).map((i) => [i.id, i]))
@@ -65,6 +71,8 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
               'l.packName',
               'l.packQty',
               'l.packs',
+              'l.freePacks',
+              'l.consigned',
               'l.valueFils',
               'b.id as billed',
               'r.id as receiptId',
@@ -82,7 +90,9 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     const from = received.get(line.receiptLineId)
     if (!from || from.ingredientId !== line.ingredientId) throw notFound('Delivery line')
     if (from.billed) throw conflict('already_billed', 'These goods are already on a bill')
+    if (from.consigned) throw conflict('consigned_here', 'These goods are on consignment: bill what was used')
   }
+  await checkConsigned(ctx, supplier.id, input.lines)
 
   // A price well above what was ordered needs somebody who may approve orders, where the company asks for it.
   const { billAboveOrderPercent } = await buyingSettings(ctx)
@@ -96,13 +106,13 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     })
   if (dearer) await ctx.allow('purchasing.approve_order')
 
-  const fileId = input.fileId ?? readFile
+  const fileId = input.fileId ?? draft?.fileId ?? null
   // A scan of a bill shows prices: only people who may see bills can open it. It stays off venue servers once it is in
   // the cloud. Delivery and waste photos are left open, the venue needs those offline.
   if (fileId) await protectFile(ctx, fileId, 'purchasing.view')
 
   // VAT comes back only when both the supplier and this company are registered for it.
-  const ownTrn = (await getCompany(ctx)).trn
+  const ownTrn = (await entityAt(ctx, ctx.branchId)).trn
   const registered = Boolean(supplier.trn && ownTrn)
   // A business that is not registered declares nothing.
   const reverseCharge = ownTrn ? (input.reverseCharge ?? null) : null
@@ -132,7 +142,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     })
     .execute()
   const toReceive = input.receiveNow
-    ? input.lines.filter((l) => l.account === 'stock' && !l.receiptLineId)
+    ? input.lines.filter((l) => l.account === 'stock' && !l.receiptLineId && !l.consigned)
     : []
   // Goods taken in with the bill count as billed, so they cannot be billed a second time.
   const takenIn = new Map<(typeof toReceive)[number], string>()
@@ -150,16 +160,19 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
           packs: 1_000,
           priceFils: l.netFils,
           refusedPacks: 0,
+          freePacks: l.freeQty && l.qty ? Math.round((l.freeQty * 1_000) / l.qty) : 0,
+          consigned: false,
         })),
       },
-      // The goods were put away before the paper arrived, so there is no temperature to take.
-      { checkTemperature: false },
+      // The goods were put away before the paper arrived, so there is no temperature to take. A bill entered late says
+      // when they came: booked today, they would leave a month end asking for a bill it has.
+      { checkTemperature: false, came: input.date },
     )
     takenInReceipt = receipt.id
     for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')
   }
   // Refused when somebody already made a bill of it, which also takes back everything above.
-  if (input.einvoiceId) await markIncomingUsed(ctx, input.einvoiceId, id)
+  if (einvoiceId) await markIncomingUsed(ctx, einvoiceId, id)
   await ctx.tx
     .insertInto('purchasing.billLine')
     .values(
@@ -176,6 +189,8 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         claimVat: l.claimVat,
         writeOffMonths: writeOffOf(l),
         receiptLineId: l.receiptLineId ?? takenIn.get(l) ?? null,
+        freeQty: l.freeQty ?? null,
+        consigned: l.consigned,
         position,
       })),
     )
@@ -206,11 +221,15 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     lines: input.lines.map((l) => {
       const stock = l.account === 'stock' && l.ingredientId && l.qty
       const from = l.receiptLineId ? received.get(l.receiptLineId) : undefined
-      const delivery = from
-        ? { receiptId: from.receiptId, receivedFils: from.valueFils }
-        : takenIn.has(l)
-          ? { receiptId: takenInReceipt, receivedFils: l.netFils }
-          : {}
+      const free = from ? qtyOf(from.packQty, from.freePacks) : (l.freeQty ?? 0)
+      // Nothing was booked when consigned goods arrived, so the whole bill is their cost.
+      const delivery = l.consigned
+        ? { consigned: true, receivedFils: 0 }
+        : from
+          ? { receiptId: from.receiptId, receivedFils: from.valueFils }
+          : takenIn.has(l)
+            ? { receiptId: takenInReceipt, receivedFils: l.netFils }
+            : {}
       return {
         account: l.account,
         description: l.description,
@@ -218,7 +237,14 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         vatFils: l.vatFils,
         costFils: lineCost(l),
         ...(writeOffOf(l) ? { writeOffMonths: writeOffOf(l) ?? undefined } : {}),
-        ...(stock ? { ingredientId: l.ingredientId ?? undefined, qty: l.qty ?? undefined, ...delivery } : {}),
+        ...(stock
+          ? {
+              ingredientId: l.ingredientId ?? undefined,
+              qty: l.qty ?? undefined,
+              ...(free ? { freeQty: free } : {}),
+              ...delivery,
+            }
+          : {}),
       }
     }),
     ...totals,
@@ -375,6 +401,10 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
       throw invalid('credit_too_much', 'The credit is more than what was billed')
     }
   }
+  const deposit = credited
+    .filter((l) => l.account === 'returnables')
+    .reduce((sum, l) => sum + l.netFils + (l.claimVat ? 0 : l.vatFils), 0)
+  if (deposit > 0) await assertDepositNotRecorded(ctx, billId, deposit)
   // VAT that was never claimed with the bill is not given back either.
   const claimed = bill.recoverableVatFils > 0
   const { recoverableVatFils, ...totals } = billTotals(credited, claimed)
@@ -458,27 +488,30 @@ export async function onSupplierPaid(ctx: Ctx, event: EventPayload<'ledger.suppl
   await ctx.live('purchasing', { branchId: null })
 }
 
-/** What a received e-invoice says, ready to be checked and saved as a bill. */
-export async function billDraft(ctx: Ctx, einvoiceId: string) {
-  const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
-  if (!invoice) throw notFound('E-invoice')
-  const suppliers = await ctx.tx.selectFrom('purchasing.supplier').select(['id', 'name', 'trn']).execute()
-  const name = invoice.supplierName.trim().toLowerCase()
-  const supplier =
-    suppliers.find((s) => s.trn && s.trn === invoice.supplierTrn) ??
-    suppliers.find((s) => s.name.trim().toLowerCase() === name)
-  const given = (invoice.data as { lines?: { description: string; netFils: number; vatFils: number }[] })
-    .lines
-  return {
-    einvoiceId,
-    supplierId: supplier?.id ?? null,
-    supplierName: invoice.supplierName,
-    supplierTrn: invoice.supplierTrn,
-    number: invoice.number,
-    date: invoice.date,
-    totalFils: invoice.totalFils,
-    lines: given?.length
-      ? given
-      : [{ description: invoice.number, netFils: invoice.netFils, vatFils: invoice.vatFils }],
+async function joinEInvoice(
+  ctx: Ctx,
+  input: { einvoiceId?: string | null | undefined; draftId?: string | null | undefined },
+  billId: string,
+): Promise<boolean> {
+  const draft = input.draftId
+    ? await ctx.tx
+        .selectFrom('purchasing.billDraft')
+        .select(['id', 'einvoiceId'])
+        .where('id', '=', input.draftId)
+        .where('status', '=', 'ready')
+        .forUpdate()
+        .executeTakeFirst()
+    : undefined
+  const einvoiceId = input.einvoiceId ?? draft?.einvoiceId
+  if (!einvoiceId) return false
+  await markIncomingUsed(ctx, einvoiceId, billId)
+  if (draft) {
+    await ctx.tx
+      .updateTable('purchasing.billDraft')
+      .set({ status: 'posted', billId })
+      .where('id', '=', draft.id)
+      .execute()
   }
+  await ctx.live('purchasing')
+  return true
 }

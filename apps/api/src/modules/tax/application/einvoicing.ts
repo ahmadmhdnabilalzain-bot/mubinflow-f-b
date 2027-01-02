@@ -13,10 +13,12 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { getCompany, listBranches } from '../../identity/index.ts'
+import { entityAt, getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
 import { addBusinessDays, buildEInvoice, checkEInvoice, type EInvoiceData } from '../domain/einvoice.ts'
 import { einvoiceProvider } from '../infrastructure/einvoice-provider.ts'
 import { creditNoteDocument, loadCreditNotes, loadInvoice } from '../infrastructure/rows.ts'
+
+type IncomingFromProvider = Awaited<ReturnType<ReturnType<typeof einvoiceProvider>['receive']>>[number]
 
 const SETTINGS_KEY = 'tax.einvoicing'
 const MAX_ATTEMPTS = 8
@@ -29,6 +31,8 @@ const DEFAULTS: EInvoiceSettings = {
   tin: null,
   iban: null,
 }
+
+import { stored } from './scope.ts'
 
 const settingsOf = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, EInvoiceSettings, DEFAULTS)
 
@@ -236,15 +240,23 @@ export async function retryEInvoice(ctx: Ctx, id: string): Promise<EInvoiceRecor
 }
 
 export async function receiveEInvoices(ctx: Ctx): Promise<number> {
-  const company = await getCompany(ctx)
-  if (!company.trn || !(await settingsOf(ctx)).enabled) return 0
+  if (!(await settingsOf(ctx)).enabled) return 0
   let received = 0
-  for (const invoice of await einvoiceProvider().receive(company.trn)) {
+  // Each tax number has its own address at the authority, so each is asked for.
+  const arrived: { invoice: IncomingFromProvider; entityId: string | null }[] = []
+  for (const entity of await listLegalEntities(ctx)) {
+    if (!entity.trn) continue
+    for (const invoice of await einvoiceProvider().receive(entity.trn)) {
+      arrived.push({ invoice, entityId: stored(ctx, entity) })
+    }
+  }
+  for (const { invoice, entityId } of arrived) {
     const inserted = await ctx.tx
       .insertInto('tax.incomingEinvoice')
       .values({
         id: ctx.newId(),
         companyId: ctx.companyId,
+        legalEntityId: entityId,
         ...invoice,
         data: json(invoice.data),
         receivedAt: ctx.now.toISOString(),
@@ -262,7 +274,7 @@ export async function receiveEInvoices(ctx: Ctx): Promise<number> {
 export async function incomingEInvoices(
   ctx: Ctx,
   options: { status?: 'new' | 'used' } = {},
-): Promise<(IncomingEInvoice & { data: unknown })[]> {
+): Promise<(IncomingEInvoice & { data: unknown; entityId: string })[]> {
   let select = ctx.tx.selectFrom('tax.incomingEinvoice').selectAll().orderBy('receivedAt', 'desc')
   if (options.status) select = select.where('status', '=', options.status)
   const rows = await select.execute()
@@ -278,11 +290,22 @@ export async function incomingEInvoices(
     status: r.status,
     receivedAt: r.receivedAt,
     data: r.data,
+    entityId: r.legalEntityId ?? ctx.companyId,
   }))
 }
 
 /** Purchasing says which bill it made of a received e-invoice. */
 export async function markIncomingUsed(ctx: Ctx, id: string, billId: string): Promise<void> {
+  const invoice = await ctx.tx
+    .selectFrom('tax.incomingEinvoice')
+    .select(['legalEntityId', 'date'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  // The bill is the branch's, and its VAT is claimed by the branch's company: it must be the one invoiced. Checked
+  // here as well as when a draft is made, for a bill that names its e-invoice itself.
+  if (invoice && stored(ctx, await entityAt(ctx, ctx.branchId, invoice.date)) !== invoice.legalEntityId) {
+    throw conflict('einvoice_other_company', 'This e-invoice is for another of your companies')
+  }
   const row = await ctx.tx
     .updateTable('tax.incomingEinvoice')
     .set({ status: 'used', usedBy: billId })
@@ -316,7 +339,7 @@ export async function readiness(ctx: Ctx): Promise<Readiness> {
     ...EINVOICING[group],
     provider: einvoiceProvider().name,
     checks: [
-      { key: 'trn', ok: !!company.trn },
+      { key: 'trn', ok: (await listLegalEntities(ctx)).every((e) => !!e.trn) },
       { key: 'licence', ok: open.every((b) => b.tradeLicenceNo || company.tradeLicenceNo) },
       { key: 'authority', ok: !!settings.licenceAuthority },
       { key: 'address', ok: open.every((b) => b.address) },

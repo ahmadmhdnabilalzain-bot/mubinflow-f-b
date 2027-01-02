@@ -11,6 +11,7 @@ import { useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { EntryForm } from '@/features/nightlife/entry-form.tsx'
 import { EventForm } from '@/features/nightlife/event-form.tsx'
+import { type ReportRow, reportRows } from '@/features/nightlife/report-rows.ts'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -377,19 +378,14 @@ function Figures({ report }: { report: NightReport }) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <ExportButton<[string, number]>
+        <ExportButton<ReportRow>
           fileName={`night-${report.event.date}`}
-          rows={[
-            [t('report.takings'), report.takingsFils / 100],
-            [t('report.unpaid_cover'), report.unpaidCoverFils / 100],
-            [t('report.fee'), report.feeFils / 100],
-            [t('report.promo'), report.promoFils / 100],
-            [t('report.commission'), report.commissionFils / 100],
-            [t('report.profit'), report.profitFils / 100],
-          ]}
+          rows={reportRows(report, t)}
           columns={[
-            { header: t('report.who'), value: (r) => r[0] },
-            { header: t('report.earned'), value: (r) => r[1] },
+            { header: t('report.who'), value: (r) => r.label },
+            { header: t('report.guests'), kind: 'number', value: (r) => r.guests },
+            { header: t('report.spend'), value: (r) => (r.spendFils === undefined ? '' : r.spendFils / 100) },
+            { header: t('report.earned'), value: (r) => r.fils / 100 },
           ]}
         />
         <PrintButton />

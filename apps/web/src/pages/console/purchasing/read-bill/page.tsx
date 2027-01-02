@@ -10,6 +10,7 @@ import {
 } from '@/features/purchasing/bill-form'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { Button, Loading, PageHeader, QueryView, useErrorText } from '@/shared/ui'
 
 const amount = (fils: number | null) => (fils === null ? '' : (fils / 100).toFixed(2))
@@ -58,7 +59,7 @@ export default function ReadBillPage() {
       <QueryView query={draft}>
         {(d) => (
           <div className="grid gap-6 lg:grid-cols-2">
-            <Picture draft={d} />
+            {d.fileId ? <Picture draft={d} fileId={d.fileId} /> : <EInvoice draft={d} />}
             <div className="grid content-start gap-4">
               {d.status === 'ready' ? (
                 <>
@@ -132,24 +133,41 @@ function Actions({ draft, onDiscarded }: { draft: BillDraft; onDiscarded: () => 
   )
 }
 
-/** The paper itself, kept in view while its lines are checked. */
-function Picture({ draft }: { draft: BillDraft }) {
+/** What the supplier's e-invoice says, where a picture would be. */
+function EInvoice({ draft }: { draft: BillDraft }) {
   const t = useT('purchasing')
-  const url = fileUrl(draft.fileId)
+  const format = useFormat()
+  return (
+    <section aria-label={t('reading.the_bill')} className="grid content-start gap-2 self-start">
+      <p className="rounded-card border border-line bg-surface p-4">
+        {t('bills.from_einvoice', {
+          name: draft.printedSupplier ?? '',
+          total: draft.printed.totalFils === null ? '' : format.money(draft.printed.totalFils),
+        })}
+        {draft.supplierId ? '' : ` ${t('bills.choose_supplier', { trn: draft.printedTrn ?? '' })}`}
+      </p>
+    </section>
+  )
+}
+
+/** The paper itself, kept in view while its lines are checked. */
+function Picture({ draft, fileId }: { draft: BillDraft; fileId: string }) {
+  const t = useT('purchasing')
+  const url = fileUrl(fileId)
   const size = 'h-[50dvh] w-full rounded-card border border-line lg:h-[80dvh]'
   return (
     <section
       aria-label={t('reading.the_bill')}
       className="grid content-start gap-2 lg:sticky lg:top-4 lg:self-start"
     >
-      {draft.fileMime.startsWith('image/') ? (
+      {draft.fileMime?.startsWith('image/') ? (
         <img
           src={url}
           alt={t('reading.the_bill')}
           className="max-h-[50dvh] w-full rounded-card border border-line object-contain lg:max-h-[80dvh]"
         />
       ) : (
-        <Document url={url} mime={draft.fileMime} className={size} />
+        <Document url={url} mime={draft.fileMime ?? ''} className={size} />
       )}
       <a className="font-medium text-brand underline" href={url} target="_blank" rel="noreferrer">
         {t('bills.open_file')}

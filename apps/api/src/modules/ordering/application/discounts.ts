@@ -10,7 +10,7 @@ import {
   assertUnpaid,
   billable,
   discountRules,
-  hasPayments,
+  hasFixedPayments,
   loadState,
   lockOpenOrder,
   priced,
@@ -40,7 +40,7 @@ export async function addDiscount(
   const line = lineId ? state.lines.find((l) => l.id === lineId && billable(l)) : null
   if (lineId && !line) throw notFound('Item')
   if (line) assertUnpaid(state, [line.id])
-  else if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
+  else if (hasFixedPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
 
   const rule: DiscountRule = { lineId, kind: input.kind, value: input.value }
   const rules = [...discountRules(state.discounts).filter((d) => d.lineId !== lineId), rule]
@@ -131,7 +131,7 @@ export async function removeDiscount(ctx: Ctx, discountId: string): Promise<stri
   if (!found) throw notFound('Discount')
   const order = await lockOpenOrder(ctx, found.orderId)
   const state = await loadState(ctx, order)
-  if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
+  if (hasFixedPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
   const discount = state.discounts.find((d) => d.id === discountId)
   if (!discount) throw notFound('Discount')
   // It would only come back: an offer follows what is on the order. Another discount on the dish replaces it.

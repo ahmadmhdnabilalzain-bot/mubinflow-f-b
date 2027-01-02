@@ -15,6 +15,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
+import { stockAllergens } from './stock-allergens.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -195,7 +196,23 @@ async function loadItems(
         .execute()
     ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
+  const made = new Set(
+    (await tx.selectFrom('catalog.picture').select('fileId').where('origin', '=', 'ai').execute()).map(
+      (p) => p.fileId,
+    ),
+  )
   const stateOf = await availabilityNow(ctx)
+  const upsellRules = new Map(
+    (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [
+      r.targetId,
+      r.itemIds,
+    ]),
+  )
+  /** The dish's own suggestions, else those of the categories it is listed in. Only what is sold here. */
+  const upsellsOf = (id: string, sectionIds: readonly string[]) =>
+    [...new Set(upsellRules.get(id) ?? sectionIds.flatMap((s) => upsellRules.get(s) ?? []))].filter(
+      (other) => other !== id && sold.has(other),
+    )
   const isOut = (id: string) => stateOf(id).status === 'sold_out'
   const sectionIdsOf = groupBy(placed, 'itemId')
   const linksOf = groupBy(links, 'itemId')
@@ -230,6 +247,7 @@ async function loadItems(
   const stepsOf = groupBy(steps, 'itemId')
   const choicesOf = groupBy(choices, 'stepId')
 
+  const swapped = await stockAllergens(ctx)
   return rows.map((row) => {
     const type = row.type as ItemType
     const now = priceNow(
@@ -258,7 +276,9 @@ async function loadItems(
       prepArea: row.prepArea as PrepArea,
       imageFileId: row.imageFileId,
       pictureCredit: pictures.get(row.imageFileId ?? '') ?? null,
-      allergens: row.allergens as Allergen[],
+      ...(row.imageFileId && made.has(row.imageFileId) ? { pictureMade: true } : {}),
+      allergens: [...new Set([...(row.allergens as Allergen[]), ...(swapped.get(row.id) ?? [])])],
+      substituteAllergens: (swapped.get(row.id) ?? []).filter((a) => !row.allergens.includes(a)),
       diets: row.diets as Diet[],
       tags: row.tags,
       containsAlcohol: row.containsAlcohol || type === 'alcohol',
@@ -275,6 +295,10 @@ async function loadItems(
       barcode: row.barcode,
       soldOut: isOut(row.id),
       remaining: stateOf(row.id).remaining,
+      upsellIds: upsellsOf(
+        row.id,
+        (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+      ),
       groups: (linksOf.get(row.id) ?? []).map((g) => ({
         ...groupShape(g),
         options: (optionsOf.get(g.id) ?? []).map((o) => {

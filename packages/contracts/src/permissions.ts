@@ -7,6 +7,7 @@ import { guestsPermissions } from './guests/permissions.ts'
 import { identityPermissions } from './identity/permissions.ts'
 import { inboxPermissions } from './inbox/permissions.ts'
 import { insightsPermissions } from './insights/permissions.ts'
+import { integrationsPermissions } from './integrations/permissions.ts'
 import { ledgerPermissions } from './ledger/permissions.ts'
 import { nightlifePermissions } from './nightlife/permissions.ts'
 import { operatorPermissions } from './operator/permissions.ts'
@@ -47,6 +48,7 @@ export const PERMISSIONS = {
   ...devicesPermissions,
   ...setupPermissions,
   ...upkeepPermissions,
+  ...integrationsPermissions,
 } satisfies PermissionDefs
 export type Permission = keyof typeof PERMISSIONS
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[]

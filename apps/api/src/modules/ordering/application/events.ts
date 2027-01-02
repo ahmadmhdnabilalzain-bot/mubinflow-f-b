@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { branchesRunHere, runsThisBranch } from '../../../platform/responsibility.ts'
 import { guestForOrder } from '../../guests/index.ts'
+import { withBookingNotes } from '../domain/booking-notes.ts'
 import { attachGuest, cancelOrder, openOrder } from './orders.ts'
 
 /** A booked party sat down: their tables get an order with the guest and the number of people. */
@@ -17,21 +18,39 @@ export async function openForReservation(
     .select('id')
     .where('reservationId', '=', booking.reservationId)
     .executeTakeFirst()
-  if (done) return
-  const seated = await openOrder(ctx, {
-    channel: 'waiter',
-    tableIds: booking.tableIds,
-    covers: booking.partySize || null,
-    customerName: booking.name,
-    guestId: booking.guestId,
-    reservationId: booking.reservationId,
-  }).catch((error: unknown) => {
-    // On a stopped account the party is seated all the same; there is just no order to open for it.
-    if (error instanceof AppError && error.code === 'selling_stopped') return null
+  // Seated twice: the order is there, and may only not have heard what the booking says now.
+  if (done) return addBookingNotes(ctx, done.id, booking)
+  const seated = await openOrder(
+    ctx,
+    {
+      channel: 'waiter',
+      tableIds: booking.tableIds,
+      covers: booking.partySize || null,
+      customerName: booking.name,
+      guestId: booking.guestId,
+      reservationId: booking.reservationId,
+    },
+    { trainingId: booking.trainingId },
+  ).catch((error: unknown) => {
+    // On a stopped account the party is seated all the same; there is just no order to open for it. The same
+    // for somebody practising on a table where real guests sit: practice never touches their order.
+    if (error instanceof AppError && ['selling_stopped', 'practice_table_real'].includes(error.code)) {
+      return null
+    }
     throw error
   })
   if (!seated) return
   const { order, opened } = seated
+  const end = booking.durationMinutes ? Date.parse(booking.at) + booking.durationMinutes * 60_000 : 0
+  // A party that comes after its time was up is not told to leave at once.
+  if (end > ctx.now.getTime()) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ leaveBy: new Date(end).toISOString() })
+      .where('id', '=', order.id)
+      .execute()
+    await ctx.live('ordering', { id: order.id })
+  }
   // Somebody seated them first: the booking is added to that order.
   if (!opened) {
     if (booking.guestId) await attachGuest(ctx, order, booking.guestId)
@@ -44,8 +63,50 @@ export async function openForReservation(
       })
       .where('id', '=', order.id)
       .execute()
-    await ctx.live('ordering', { id: order.id })
   }
+  await addBookingNotes(ctx, order.id, booking)
+}
+
+/** Puts the booking's allergies and note on the party's open order, and with them on its tickets and paper. */
+async function addBookingNotes(
+  ctx: Ctx,
+  orderId: string,
+  booking: {
+    allergies?: readonly string[] | undefined
+    notes?: string | null | undefined
+    occasion?: string | null | undefined
+  },
+): Promise<void> {
+  const order = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select(['number', 'allergies', 'note'])
+    .where('id', '=', orderId)
+    .where('status', '=', 'open')
+    .forUpdate()
+    .executeTakeFirst()
+  if (!order) return
+  const next = withBookingNotes(order, booking)
+  await ctx.tx.updateTable('ordering.guestOrder').set(next).where('id', '=', orderId).execute()
+  if (next.allergies.length > order.allergies.length) {
+    await ctx.audit('ordering.allergies_set', {
+      entity: 'order',
+      entityId: orderId,
+      details: { number: order.number, allergens: next.allergies },
+    })
+  }
+  await ctx.live('ordering', { id: orderId })
+}
+
+/** The booking of a party that already sits here was written on. */
+export async function noteBooking(ctx: Ctx, booking: EventPayload<'reservations.noted'>): Promise<void> {
+  if (!ctx.branchId || !(await runsThisBranch(ctx))) return
+  const order = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select('id')
+    .where('reservationId', '=', booking.reservationId)
+    .where('status', '=', 'open')
+    .executeTakeFirst()
+  if (order) await addBookingNotes(ctx, order.id, booking)
 }
 
 /**

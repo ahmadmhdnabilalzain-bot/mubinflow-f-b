@@ -11,6 +11,7 @@ import {
   Button,
   Card,
   CheckboxField,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   MoneyField,
@@ -105,15 +106,62 @@ function Orders({ isKitchen }: { isKitchen: boolean }) {
               body={t(isKitchen ? 'kitchen.none_kitchen' : 'kitchen.none_body')}
             />
           ) : (
-            <ul className="grid gap-3 lg:grid-cols-2">
-              {rows.map((o) => (
-                <Order key={o.id} order={o} />
-              ))}
-            </ul>
+            <>
+              {which === 'open' && <SendAll orders={rows} />}
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {rows.map((o) => (
+                  <Order key={o.id} order={o} />
+                ))}
+              </ul>
+            </>
           )
         }
       </QueryView>
     </>
+  )
+}
+
+/** A morning with many branches: send everything as it was asked for, then change only the exceptions one by one. */
+function SendAll({ orders }: { orders: InternalOrder[] }) {
+  const t = useT('segments')
+  const fail = useFail()
+  const { branch } = useSession()
+  const send = useAction(groupsApi.send, { refreshes: REFRESH })
+  const [asking, setAsking] = useState(false)
+  const [sending, setSending] = useState(false)
+  const waiting = orders.filter((o) => o.kitchenBranchId === branch.id && o.status === 'requested')
+  if (waiting.length < 2) return null
+  const sendEach = async () => {
+    setSending(true)
+    try {
+      for (const o of waiting) {
+        await send.mutateAsync({
+          params: { id: o.id },
+          body: { lines: o.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })) },
+        })
+      }
+      setAsking(false)
+    } catch (error) {
+      fail(error)
+    } finally {
+      setSending(false)
+    }
+  }
+  return (
+    <div className="mb-3">
+      <Button variant="secondary" onClick={() => setAsking(true)}>
+        {t('kitchen.send_all', { count: waiting.length })}
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={sendEach}
+        title={t('kitchen.send_all', { count: waiting.length })}
+        body={t('kitchen.send_all_body')}
+        action={t('kitchen.send')}
+        busy={sending}
+      />
+    </div>
   )
 }
 

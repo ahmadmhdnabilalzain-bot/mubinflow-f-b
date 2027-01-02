@@ -1,5 +1,5 @@
 import type { Ticket } from '@mubinflow/contracts'
-import { Check, TriangleAlert, Zap } from 'lucide-react'
+import { BookOpen, Check, TriangleAlert, Zap } from 'lucide-react'
 import {
   minutesSince,
   useDueText,
@@ -19,6 +19,7 @@ export function TicketCard({
   showStation,
   onBump,
   onLine,
+  onRecipe,
 }: {
   ticket: Ticket
   now: number
@@ -26,6 +27,8 @@ export function TicketCard({
   showStation: boolean
   onBump: () => void
   onLine: (lineId: string, ready: boolean) => void
+  /** Given when the branch shows recipe cards. */
+  onRecipe?: ((lineId: string) => void) | undefined
 }) {
   const t = useT('ordering')
   const localName = useLocalName()
@@ -68,6 +71,11 @@ export function TicketCard({
         )}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-2xl font-semibold">{where}</h2>
+          {ticket.brand && (
+            <p className="truncate font-semibold">
+              <bdi>{ticket.brand}</bdi>
+            </p>
+          )}
           <p className="text-sm text-ink-soft">
             #{ticket.orderNumber}
             {ticket.course > 0 && ` · ${t(`course.${ticket.course}`)}`}
@@ -116,14 +124,14 @@ export function TicketCard({
       {ticket.note && <p className="px-3 pt-2 font-medium whitespace-pre-line">{ticket.note}</p>}
       <ul className="flex-1 divide-y divide-line">
         {ticket.lines.map((line) => (
-          <li key={line.id}>
+          <li key={line.id} className="flex items-stretch">
             <button
               type="button"
               disabled={line.cancelled || ticket.state === 'held' || unseen}
               aria-pressed={line.ready}
               onClick={() => onLine(line.id, !line.ready)}
               className={cx(
-                'flex min-h-14 w-full gap-3 px-3 py-2 text-start',
+                'flex min-h-14 min-w-0 flex-1 gap-3 px-3 py-2 text-start',
                 line.ready && 'text-ink-soft',
                 line.allergyConflicts.length > 0 && 'bg-danger-soft',
               )}
@@ -158,6 +166,12 @@ export function TicketCard({
                     })}
                   </span>
                 )}
+                {line.startAfterMinutes !== null &&
+                  !line.ready &&
+                  !line.cancelled &&
+                  ticket.state !== 'held' && (
+                    <StartWhen ticket={ticket} after={line.startAfterMinutes} now={now} />
+                  )}
                 <span className="block text-sm text-ink-soft">
                   {[line.seat && t('seat.number', { seat: line.seat }), line.setName]
                     .filter(Boolean)
@@ -167,6 +181,16 @@ export function TicketCard({
               {line.cancelled && <span className="font-semibold text-danger">{t('kds.cancelled')}</span>}
               {line.ready && <Check className="size-6 shrink-0 text-good" aria-label={t('kds.ready')} />}
             </button>
+            {onRecipe && !line.cancelled && (
+              <button
+                type="button"
+                onClick={() => onRecipe(line.id)}
+                aria-label={t('kds.recipe_of', { name: localName(line) })}
+                className="grid min-h-14 w-14 shrink-0 place-items-center border-s border-line"
+              >
+                <BookOpen className="size-6" aria-hidden />
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -187,5 +211,27 @@ export function TicketCard({
         </button>
       )}
     </article>
+  )
+}
+
+/** When to start one dish so that it is ready with the rest of its ticket. */
+function StartWhen({ ticket, after, now }: { ticket: Ticket; after: number; now: number }) {
+  const t = useT('ordering')
+  if (!ticket.startedAt) {
+    return (
+      <span className="block text-lg font-semibold">
+        {after === 0 ? t('kds.start_first') : t('kds.start_after', { count: after })}
+      </span>
+    )
+  }
+  // The screen's clock moves in steps, so it may still be a moment before the start.
+  const started = Date.parse(ticket.startedAt)
+  const left = Math.ceil((started + after * 60_000 - Math.max(now, started)) / 60_000)
+  return left > 0 ? (
+    <span className="block text-lg font-semibold">{t('kds.start_in', { count: left })}</span>
+  ) : (
+    <span className="mt-1 inline-block rounded-control bg-warn-soft px-2 text-lg font-bold">
+      {t('kds.start_now')}
+    </span>
   )
 }

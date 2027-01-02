@@ -33,6 +33,10 @@ Asked by the lead after `people-rest`. Branch `claude/people-rest`.
 - Changes in other modules: ordering (offer discounts, coupon code, area on the order), channels (rider permit), operator (legal hold), stock (`ingredientsOfDishes`), guests (tags with the order's guest).
 - Migrations: catalog 1103, 1104, 1110; compliance 1653.
 
+## Joined with `claude/stage-5`
+
+The rider permit is one field, `rider_permit`, with this package's rule; an expired vehicle registration blocks too. `ordering/application/offers.ts` is the slips of dishes, `promotions.ts` the offers on the order. Locale files were merged by key, the checklist by row.
+
 ## For a person to check
 
 The Arabic texts added here are written by a machine.

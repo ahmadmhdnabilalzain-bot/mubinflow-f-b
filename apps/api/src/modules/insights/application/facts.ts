@@ -30,8 +30,8 @@ async function insertLines(
   about: { branchId: string; businessDay: string; channel: string },
   lines: readonly InvoiceLine[],
   sign: 1 | -1,
-  /** True when no cost will ever come, so that it is not reported as missing. */
-  nothingCooked = false,
+  /** True for a line whose cost will never come here, so that it is not reported as missing. */
+  nothingCooked: (line: InvoiceLine) => boolean = () => false,
 ) {
   if (lines.length === 0) return
   await ctx.tx
@@ -56,7 +56,7 @@ async function insertLines(
         netFils: sign * line.netFils,
         vatFils: sign * line.vatFils,
         vatCategory: line.vatCategory,
-        costed: nothingCooked,
+        costed: nothingCooked(line),
       })),
     )
     .onConflict((c) => c.doNothing())
@@ -88,13 +88,26 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
     .onConflict((c) => c.column('id').doNothing())
     .execute()
   // Lines and payments are added also when the invoice is known: a venue's first copy brings them in parts.
-  await insertLines(ctx, invoice.id, invoice, invoice.lines, 1, Boolean(invoice.replacesInvoiceId))
-  // A replacement moves no money: what was paid stays with the invoice it replaces.
-  if (!invoice.replacesInvoiceId && invoice.payments.length > 0) {
+  // Lines of a replacement that the old invoice had are costed there. Ones added since are costed here.
+  const costedBefore = invoice.replacesInvoiceId
+    ? new Set(
+        (
+          await ctx.tx
+            .selectFrom('insights.saleLine')
+            .select('lineId')
+            .where('saleId', '=', invoice.replacesInvoiceId)
+            .execute()
+        ).map((l) => l.lineId),
+      )
+    : new Set<string>()
+  await insertLines(ctx, invoice.id, invoice, invoice.lines, 1, (line) => costedBefore.has(line.lineId))
+  // Money that was on the replaced invoice stays counted with it.
+  const money = invoice.replacesInvoiceId ? invoice.payments.filter((p) => p.fresh) : invoice.payments
+  if (money.length > 0) {
     await ctx.tx
       .insertInto('insights.tender')
       .values(
-        invoice.payments.map((p, i) => ({
+        money.map((p, i) => ({
           id: stableId(ctx.companyId, 'tender', invoice.id, String(i)),
           companyId: ctx.companyId,
           branchId: invoice.branchId,
@@ -102,7 +115,8 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
           sourceId: invoice.id,
           businessDay: invoice.businessDay,
           method: p.method,
-          amountFils: p.amountFils,
+          // What went back is counted by its own refund.
+          amountFils: p.amountFils + (p.returnedFils ?? 0),
           tipFils: p.tipFils,
         })),
       )
@@ -283,7 +297,21 @@ export async function settleCost(ctx: Ctx, lineIds: readonly string[]): Promise<
       costs.map((c) => c.lineId as string),
     )
     .where('s.doc', '=', 'invoice')
-    .where('s.replacesInvoiceId', 'is', null)
+    // A replacement takes the cost only of lines no earlier invoice has.
+    .where((eb) =>
+      eb.or([
+        eb('s.replacesInvoiceId', 'is', null),
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('insights.saleLine as earlier')
+              .select('earlier.id')
+              .whereRef('earlier.saleId', '=', 's.replacesInvoiceId')
+              .whereRef('earlier.lineId', '=', 'l.lineId'),
+          ),
+        ),
+      ]),
+    )
     .orderBy('s.issuedAt')
     .orderBy('s.id')
     .orderBy('l.position')

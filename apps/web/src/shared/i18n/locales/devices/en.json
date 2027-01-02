@@ -112,6 +112,8 @@
   "problem.failed": "Not printed: {title}",
   "problem.unsure": "Check the paper: {title}",
   "problem.waiting": "Still not printed: {title}",
+  "problem.page": "Buzzer not rung: {title}",
+  "problem.ring_again": "Ring again",
   "problem.on": "Printer: {name}",
   "problem.more": "{count} more",
   "problem.again": "Print again",
@@ -186,5 +188,14 @@
   "field.practice_hint": "Nothing is printed. The pages can be looked at on screen.",
   "recent": "Latest pages",
   "recent_look": "Look",
-  "labels.empty_action": "Open the menu items"
+  "labels.empty_action": "Open the menu items",
+  "paper.bag": "Bag",
+  "paper.of": "of",
+  "paper.offer_off": "{percent}% off your next order",
+  "paper.offer_until": "Use by",
+  "paper.offer_how": "Order online and type the code",
+  "audit.till_taken_over": "Moved a till’s hardware to a spare",
+  "errors.take_over_on_a_till": "Do this on the till that takes over.",
+  "kind.pager": "Buzzer transmitter",
+  "errors.no_transmitter": "No buzzer transmitter is set up here."
 }

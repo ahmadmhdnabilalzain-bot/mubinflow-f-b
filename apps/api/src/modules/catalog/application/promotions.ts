@@ -120,12 +120,20 @@ export async function archivePromotion(ctx: Ctx, id: string) {
   return { ok: true as const }
 }
 
+/** The coupon somebody typed, if this branch has one by that code. Null: the code is not a coupon. */
+export async function couponByCode(ctx: Ctx, typed: string) {
+  const offer = await rows(ctx)
+    .where('code', '=', typed.trim().toUpperCase())
+    .where('status', '=', 'active')
+    .executeTakeFirst()
+  if (!offer || (offer.branchIds && !offer.branchIds.includes(ctx.branch))) return null
+  return { percentBp: offer.amountOff === null ? offer.percentOff : 0, amountFils: offer.amountOff }
+}
+
 /** Keeps a code typed on an order, if an offer here knows it. */
 export async function addOrderCode(ctx: Ctx, orderId: string, typed: string): Promise<void> {
   const code = typed.trim().toUpperCase()
-  const offer = await rows(ctx).where('code', '=', code).where('status', '=', 'active').executeTakeFirst()
-  const here = offer && (!offer.branchIds || offer.branchIds.includes(ctx.branch))
-  if (!here) throw invalid('code_unknown', 'No offer has this code')
+  if (!(await couponByCode(ctx, code))) throw invalid('code_unknown', 'No offer has this code')
   await ctx.tx
     .insertInto('catalog.orderCode')
     .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branch, orderId, code })

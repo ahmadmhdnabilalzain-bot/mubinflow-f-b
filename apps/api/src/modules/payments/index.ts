@@ -16,8 +16,8 @@ export {
 /** The only file other modules may import from payments. */
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
-export { openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
-export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
+export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export { type BillRefund, billRefundsFor, openDrawers, paymentsOfDays } from './application/export.ts'
 export {
   type AccountPayment,
   payFromAccount,
@@ -36,7 +36,11 @@ export {
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
+export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'
+/** Cash in or out of the caller's own drawer, with the same limits as at the till. */
+export { useDrawer } from './application/shift.ts'
+export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)

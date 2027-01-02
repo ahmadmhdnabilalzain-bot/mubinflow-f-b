@@ -54,17 +54,29 @@ export function documentState(
 }
 
 /**
- * Why a driver may not be sent out today: a licence that has run out always, and from the day the law asks for
- * it, a rider permit that is missing or has run out.
+ * Why a driver may not be sent out today: a licence or vehicle registration that has run out always, and from
+ * the day the law asks for it, a rider permit that is missing or has run out.
  */
 export function dispatchBlock(
   expires: Partial<Record<DriverDocument, string | null | undefined>>,
   today: string,
   permitNeeded: boolean,
-): 'licence' | 'permit_missing' | 'permit_expired' | null {
+): 'licence' | 'registration' | 'permit_missing' | 'permit_expired' | null {
   const { expired } = documentState(expires, today)
   if (expired.includes('licence')) return 'licence'
+  if (expired.includes('registration')) return 'registration'
   if (!permitNeeded || today < RIDER_PERMIT_FROM) return null
   if (!expires.rider_permit) return 'permit_missing'
   return expired.includes('rider_permit') ? 'permit_expired' : null
+}
+
+/** Pay for trips and hours. Hours are paid to the minute. */
+export function payFor(
+  trips: number,
+  minutes: number,
+  rates: { payPerTripFils: number; payPerHourFils: number },
+): { tripFils: number; hourFils: number; totalFils: number } {
+  const tripFils = trips * rates.payPerTripFils
+  const hourFils = Math.round((minutes * rates.payPerHourFils) / 60)
+  return { tripFils, hourFils, totalFils: tripFils + hourFils }
 }

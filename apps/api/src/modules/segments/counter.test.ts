@@ -305,3 +305,26 @@ describe('food truck', () => {
     expect(await co.owner.call(popupApi.list)).toMatchObject([{ open: false, name: 'Sikka Fair 2027-01-08' }])
   })
 })
+
+describe('a stall that takes cards only', () => {
+  it('refuses cash at the till, and only there', async () => {
+    const truck = await t.company({ venueTypes: ['food_truck'] })
+    const food = await seedMenu(t, truck)
+    await truck.owner.call(popupApi.saveCashless, { body: { on: true } })
+    const order = await counterOrder(truck.owner, [{ menuItemId: food.items.latte, qty: 1_000 }])
+    await truck.owner.call(paymentsApi.openShift, { body: { drawer: 'Truck', floatFils: 0 } })
+    const pay = () =>
+      truck.owner.call(paymentsApi.pay, {
+        params: { id: order.checkId },
+        body: {
+          paymentId: crypto.randomUUID(),
+          method: 'cash',
+          amountFils: order.totalFils,
+          tenderedFils: order.totalFils,
+        },
+      })
+    await expect(pay()).rejects.toMatchObject({ code: 'cashless_here' })
+    await truck.owner.call(popupApi.saveCashless, { body: { on: false } })
+    await expect(pay()).resolves.toMatchObject({ openFils: 0 })
+  })
+})

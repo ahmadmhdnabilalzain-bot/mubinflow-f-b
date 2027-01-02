@@ -15,6 +15,7 @@ export interface Job {
   bytes: string | null
   attemptId: string | null
   amountFils: number | null
+  buzzer?: number | null
 }
 
 export interface Result {

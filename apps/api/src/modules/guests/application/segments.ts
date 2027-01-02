@@ -7,7 +7,7 @@ import { notFound } from '../../../platform/errors.ts'
 import { type GuestQuery, liveGuests } from './queries.ts'
 import { bigSpenderFrom } from './rhythm.ts'
 
-type Channel = 'sms' | 'whatsapp' | 'email'
+type Channel = 'sms' | 'whatsapp' | 'email' | 'app'
 
 /** Conditions of a segment. Allergies are health data and can never be one. */
 function byRules(query: GuestQuery, rules: readonly SegmentRule[], today: string): GuestQuery {
@@ -76,6 +76,8 @@ function byReady(query: GuestQuery, key: ReadySegment, today: string, bigSpender
       )
     case 'vip':
       return query.where('g.vip', '=', true)
+    case 'blocked':
+      return query.where('g.blockedReason', 'is not', null)
   }
 }
 
@@ -104,9 +106,11 @@ export function reachable(query: GuestQuery, channel: Channel): GuestQuery {
     .where(sql<SqlBool>`(select c.granted from guests.consent c where c.guest_id = g.id and c.purpose = 'marketing'
       and c.channel = ${channel} order by c.at desc, c.row_version desc limit 1)`)
     .where(
-      channel === 'email'
-        ? sql<SqlBool>`g.email is not null`
-        : sql<SqlBool>`exists (select 1 from guests.phone p where p.guest_id = g.id)`,
+      channel === 'app'
+        ? sql<SqlBool>`exists (select 1 from guests.app_subscription a where a.guest_id = g.id)`
+        : channel === 'email'
+          ? sql<SqlBool>`g.email is not null`
+          : sql<SqlBool>`exists (select 1 from guests.phone p where p.guest_id = g.id)`,
     )
 }
 

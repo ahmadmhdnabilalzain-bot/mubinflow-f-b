@@ -2,6 +2,7 @@ import { identityApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { listAudit, listNotifications, readNotifications } from '../application/activity.ts'
 import { createBranch, saveBrand, updateBranch, updateCompany } from '../application/branches.ts'
+import { addCard, cardLogin, listCards, removeCard } from '../application/cards.ts'
 import {
   approve,
   createDevice,
@@ -9,8 +10,15 @@ import {
   listDevices,
   pairDevice,
   pinLogin,
+  restartScreen,
   revokeDevice,
 } from '../application/devices.ts'
+import {
+  listBranchEntities,
+  listLegalEntities,
+  moveBranch,
+  saveLegalEntity,
+} from '../application/legal-entities.ts'
 import { confirmTwoStep, getMe, saveSecurity, setLanguage, signOut, startTwoStep } from '../application/me.ts'
 import {
   newRecoveryCodes,
@@ -42,6 +50,15 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.newRecoveryCodes, (ctx, { body }) => newRecoveryCodes(ctx, body.password))
   implement(identityApi.resetTwoStep, (ctx, { params }) => resetTwoStep(ctx, params.id))
 
+  implement(identityApi.legalEntities, async (ctx) => ({
+    entities: await listLegalEntities(ctx),
+    moves: await listBranchEntities(ctx),
+  }))
+  implement(identityApi.saveLegalEntity, (ctx, { params, body }) => saveLegalEntity(ctx, params.id, body))
+  implement(identityApi.moveBranch, async (ctx, { params, body }) => {
+    await moveBranch(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(identityApi.updateCompany, (ctx, { body }) => updateCompany(ctx, body))
   implement(identityApi.saveSecurity, (ctx, { body }) => saveSecurity(ctx, body))
   implement(identityApi.createBranch, (ctx, { body }) => createBranch(ctx, body))
@@ -57,8 +74,13 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.listDevices, (ctx) => listDevices(ctx))
   implement(identityApi.createDevice, (ctx, { body }) => createDevice(ctx, body))
   implement(identityApi.revokeDevice, (ctx, { params }) => revokeDevice(ctx, params.id))
+  implement(identityApi.restartScreen, (ctx, { params }) => restartScreen(ctx, params.id))
   implement(identityApi.deviceStaff, (ctx) => deviceStaff(ctx))
   implement(identityApi.pinLogin, (ctx, { body }, http) => pinLogin(ctx, body, http))
+  implement(identityApi.cardLogin, (ctx, { body }, http) => cardLogin(ctx, body.code, http))
+  implement(identityApi.listCards, (ctx, { params }) => listCards(ctx, params.id))
+  implement(identityApi.addCard, (ctx, { params, body }) => addCard(ctx, params.id, body))
+  implement(identityApi.removeCard, (ctx, { params }) => removeCard(ctx, params.id))
   implement(identityApi.approve, (ctx, { body }) => approve(ctx, body))
 
   implement(identityApi.listAudit, (ctx, { query }) => listAudit(ctx, query))

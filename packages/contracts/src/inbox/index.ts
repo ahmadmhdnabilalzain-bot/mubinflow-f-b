@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { GuestCard } from '../guests/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDateTime, Language, Name, Ok } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 /** Public contract of the inbox module: endpoints, schemas and types. */
 
@@ -46,6 +47,7 @@ export const TextKind = z.enum([
   'campaign',
   'staff_alert',
   'quotation',
+  'gift_card',
 ])
 export type TextKind = z.infer<typeof TextKind>
 
@@ -94,6 +96,8 @@ export const BookingBrief = z.object({
   partySize: z.int(),
   name: z.string(),
   status: z.enum(['booked', 'arrived', 'cancelled', 'no_show']),
+  /** What the booked party must not eat. Empty for those who may not see health information. */
+  allergies: z.array(Allergen).default([]),
 })
 export type BookingBrief = z.infer<typeof BookingBrief>
 
@@ -172,7 +176,7 @@ export type MessageText = z.infer<typeof MessageText>
 export const EditableText = MessageText.extend({ places: z.array(z.string()) })
 export type EditableText = z.infer<typeof EditableText>
 
-export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar'])
+export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar', 'box'])
 export type PhoneSystem = z.infer<typeof PhoneSystem>
 
 export const PhoneLine = z.object({

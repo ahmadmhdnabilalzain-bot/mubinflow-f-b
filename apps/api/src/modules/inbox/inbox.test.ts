@@ -1,6 +1,8 @@
 import { createHmac } from 'node:crypto'
+import type { AddressInfo } from 'node:net'
 import { floorApi, guestsApi, identityApi, inboxApi, reservationsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tell } from '../../../../bridge/src/caller-id.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { deliverOutbox, sendSignInCode } from './index.ts'
 import { failNextTestSend, type Sent, testOutbox } from './infrastructure/providers.ts'
@@ -457,6 +459,21 @@ describe('WhatsApp', () => {
     expect(sentTo(lost)).toHaveLength(2)
   })
 
+  it('puts an allergy told while booking on the booking, and asks a person to look', async () => {
+    const phone = '+971502220009'
+    await c.owner.call(inboxApi.saveSettings, { body: { chatBooking: true } })
+    await writes(phone, text('Can I book a table? My son has a nut allergy'))
+    await writes(phone, tap('day:2027-01-02'))
+    await writes(phone, tap('party:2'))
+    await writes(phone, text('1pm'))
+    await writes(phone, tap('yes'))
+    const day = await c.owner.call(reservationsApi.day, { query: { date: '2027-01-02' } })
+    expect(day.reservations.find((r) => r.phone === phone)?.notes).toBe(
+      'Can I book a table? My son has a nut allergy',
+    )
+    expect((await threadOf(phone)).thread.needsPerson).toBe(true)
+  })
+
   it('stays quiet while a colleague is writing', async () => {
     const phone = '+971502220007'
     await writes(phone, text('Hello'))
@@ -508,7 +525,13 @@ describe('phone calls', () => {
       params: { id: guest.id },
       body: { allergies: [{ allergen: 'sesame', note: null }], consent: true },
     })
-    await book({ phone: '0503330001', name: 'Yusuf Demir', date: '2027-01-01', time: '21:00' })
+    await book({
+      phone: '0503330001',
+      name: 'Yusuf Demir',
+      date: '2027-01-01',
+      time: '21:00',
+      allergies: ['peanuts'],
+    })
     await book({ phone: '0503330001', name: 'Yusuf Demir', date: '2027-01-08', time: '21:00' })
     await flush()
 
@@ -523,6 +546,8 @@ describe('phone calls', () => {
     expect(calls[0]?.caller.guest?.allergies.map((a) => a.allergen)).toEqual(['sesame'])
     expect(calls[0]?.caller.today.map((b) => b.partySize)).toEqual([2])
     expect(calls[0]?.caller.next).toHaveLength(1)
+    // Told for tonight's party, which need not be the caller's own allergy.
+    expect(calls[0]?.caller.today[0]?.allergies).toEqual(['peanuts'])
 
     const cashier = await t.person(c, 'cashier')
     const waiter = await t.person(c, 'waiter')
@@ -557,6 +582,26 @@ describe('phone calls', () => {
     t.clock.advance({ minutes: 5 })
     await ring({ callId: 'b2', from: phone, event: 'missed' })
     expect((await threads('missed')).items).toHaveLength(1)
+  })
+
+  it('shows who rings a caller ID box, read by the bridge', async () => {
+    const box = await c.owner.call(inboxApi.addLine, { body: { name: 'Counter phone', system: 'box' } })
+    await t.app.http.listen({ port: 0, host: '127.0.0.1' })
+    const { port } = t.app.http.server.address() as AddressInfo
+    const to = (key: string) => ({
+      port: '/dev/ttyUSB9',
+      url: `http://127.0.0.1:${port}/api/inbox/phone/${box.id}`,
+      key,
+    })
+    await expect(tell(to('wrong'), 'NMBR = 0503330009')).rejects.toThrow('401')
+    expect(await tell(to(box.secret), 'RING')).toBe(false)
+    expect(await tell(to(box.secret), 'NMBR = P')).toBe(true)
+    // Said again between rings: one call.
+    await tell(to(box.secret), 'NMBR = 0503330009')
+    await tell(to(box.secret), 'NMBR=0503330009')
+    const ringing = (await c.owner.call(inboxApi.ringing)).filter((x) => x.phone === '+971503330009')
+    expect(ringing).toMatchObject([{ status: 'ringing', line: 'Counter phone' }])
+    expect((await threadOf('+971503330009')).messages).toHaveLength(1)
   })
 
   it('takes 3CX and Yeastar reports, and a call typed by hand', async () => {

@@ -14,7 +14,9 @@ import {
 } from '../../ordering/index.ts'
 import { creditNoteReceipt, receiptDocument } from '../../tax/index.ts'
 import {
+  bagLabelRows,
   labelRows,
+  offerRows,
   receiptRows,
   reportRows,
   type TicketKind,
@@ -299,7 +301,13 @@ export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{
 /** A report from another module, such as a shift report. The key makes a second call print nothing new. */
 export async function printReport(
   ctx: Ctx,
-  input: { report: PaperReport; key?: string | null; tillId?: string | null },
+  input: {
+    report: PaperReport
+    key?: string | null
+    tillId?: string | null
+    /** A code that is printed where a row says {secret}. Kept sealed, and only until then. */
+    secret?: { value: string; until: Date }
+  },
 ): Promise<{ jobIds: string[] }> {
   const found =
     printerForTill(await printers(ctx), 'report', tillOf(ctx, input.tillId)) ??
@@ -310,9 +318,45 @@ export async function printReport(
     kind: 'report',
     title: input.report.title.en,
     sourceKey: input.key ? `report:${input.key}` : null,
-    doc: { rows: reportRows(input.report, ctx.now.toISOString()) },
+    doc: {
+      rows: reportRows(input.report, ctx.now.toISOString()),
+      ...(input.secret
+        ? { sealed: { value: await ctx.seal(input.secret.value), until: input.secret.until.toISOString() } }
+        : {}),
+    },
   })
   return { jobIds: [id] }
+}
+
+/** One label for each bag of a packed order, on the label printer, or the receipt printer where there is none. */
+export async function printBagLabels(ctx: Ctx, payload: EventPayload<'ordering.bag_packed'>): Promise<void> {
+  const all = await printers(ctx)
+  const found = printerForTill(all, 'label', null) ?? printerForTill(all, 'receipt', null)
+  if (!found) return
+  for (let bag = 1; bag <= payload.bags; bag++) {
+    await queue(ctx, {
+      peripheralId: found.printer.id,
+      kind: 'label',
+      title: `#${payload.orderNumber} ${bag}/${payload.bags}`,
+      sourceKey: `bag:${payload.orderId}:${payload.print}:${bag}`,
+      doc: { rows: bagLabelRows(payload, bag, words) },
+    })
+  }
+}
+
+export async function printOfferSlip(
+  ctx: Ctx,
+  payload: EventPayload<'ordering.offer_issued'>,
+): Promise<void> {
+  const found = printerForTill(await printers(ctx), 'receipt', null)
+  if (!found) return
+  await queue(ctx, {
+    peripheralId: found.printer.id,
+    kind: 'report',
+    title: `#${payload.orderNumber} ${payload.code}`,
+    sourceKey: `offer:${payload.orderId}`,
+    doc: { rows: offerRows(payload, words) },
+  })
 }
 
 export async function printLabel(ctx: Ctx, input: LabelInput): Promise<{ jobIds: string[] }> {
@@ -370,9 +414,14 @@ export async function openDrawer(
 export async function testPeripheral(ctx: Ctx, id: string): Promise<{ jobIds: string[] }> {
   const found = (await rowsOfBranch(ctx)).find((p) => p.id === id)
   if (!found) throw notFound('Printer')
-  const kind = found.kind === 'printer' ? 'test' : found.kind === 'scale' ? 'weigh' : 'terminal_inquiry'
+  const kinds = { printer: 'test', scale: 'weigh', terminal: 'terminal_inquiry', pager: 'page' } as const
+  const kind = kinds[found.kind as keyof typeof kinds]
   const doc: Doc | undefined =
-    kind === 'test' ? { rows: testRows(found.name, found.address, ctx.now.toISOString(), words) } : undefined
+    kind === 'test'
+      ? { rows: testRows(found.name, found.address, ctx.now.toISOString(), words) }
+      : kind === 'page'
+        ? { buzzer: 1 }
+        : undefined
   return {
     jobIds: [await queue(ctx, { peripheralId: id, kind, title: found.name, ...(doc ? { doc } : {}) })],
   }

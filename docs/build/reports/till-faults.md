@@ -64,3 +64,58 @@ No test was skipped or weakened for them.
 - The first run of one journey (pickup numbers, `ordering.spec`) failed once during point 4 and passed in every run
   since. The cause is not known.
 - A separate `two-servers` test was not written for the unsent note, since it is deliberately not synced.
+
+## Afterwards: four missing rows of the checklist
+
+Asked for by the lead once the seven points were in.
+
+| Row | What a user can do now | Tests |
+| --- | --- | --- |
+| 7.3.5 | Open a closed bill again with a manager's right or PIN and a reason. Credit note, correct it, pay the difference or get it back, new invoice | `payments/reopen.test.ts` (ends equal to a bill that was right the first time), `e2e/payments.spec.ts` |
+| 7.1.15 | Owner sets suggestions per dish or category; one tap at the till; never an allergen of the guest | `catalog/upsells.test.ts`, `features/ordering/suggest.test.ts`, `e2e/payments.spec.ts` |
+| 7.3.14 | Take foreign notes at the owner's rate, change in AED, counted by currency at shift close | `payments/foreign.test.ts`, `e2e/payments.spec.ts` |
+| 7.3.15 | Log chargebacks with slip, receipt, order history and files; books follow the outcome | `payments/chargeback.test.ts`, `e2e/payments.spec.ts` |
+
+**For the merge.** Migrations 1102, 2112, 2113, 2114, 2171 (and 2170 above). New permissions `payments.reopen` and
+`payments.chargebacks`. `SalePayment` has optional `fresh` and `returnedFils`; the ledger books no money from a
+replacement invoice. `OrderHistoryDetail` is now a named schema. The published `claude/stage-4` has not been merged
+into this branch.
+
+**Proof on the final code.**
+
+```
+pnpm fix, pnpm typecheck, pnpm build      clean
+npx vitest run                            Tests 5 failed | 1982 passed (1987): the five listed above
+npx playwright test e2e/{payments,ordering,identity,devices,tax,catalog,ledger}.spec.ts --trace off
+                                          65 passed
+```
+
+`sync/recovery.test.ts` fails now and then in a full run. It does so without this work too: with the CPUs kept busy it
+failed 3 of 6 times on `f1cf67a` with only the start fix, and 2 of 4 on this branch; alone it passed 4 of 4.
+
+**Not proven, and open.**
+
+- The browser specs not listed above were not run.
+- Re-opening: refused for delivery app bills and after a refund; tables are not taken again.
+- Foreign cash is not printed on the receipt; refunds of it go back in AED.
+- Chargebacks are typed in by a person. Bad-debt VAT relief on a lost one is a question for a tax agent.
+- Suggestions are on the till and order screen only, not on the guest's phone.
+- No `two-servers` test was written for re-opening, suggestions, foreign cash or chargebacks.
+
+## Merged with `claude/stage-4` (73bc8a60) and checked again
+
+Everything below was run on `5596dcd8`.
+
+```
+pnpm typecheck, pnpm build        clean
+npx vitest run                    Test Files 267 passed, Tests 2357 passed
+npx playwright test --trace off   205 passed
+docker build -f deploy/Dockerfile, bash deploy/test.sh mubinflow:test    All good
+```
+
+The five failures and the restore test reported above no longer fail. The published stage-4 is now merged.
+
+Re-opening a closed bill was checked against what came since, which found three money faults, now fixed:
+a minimum spend top-up charged on top of what was added to a re-opened bill; a walked-out bill could be re-opened
+under its debt (now refused); and any partial refund of a bill paid from a deposit failed as an unknown gift card,
+which was not only about re-opening.

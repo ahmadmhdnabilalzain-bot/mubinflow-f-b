@@ -84,7 +84,8 @@ export function PeripheralForm({
             : [...form.routes, { ...emptyRoute(use), ...change }],
     })
   const tills = hardware.tills.map((d) => ({ value: d.id, label: d.name }))
-  const connections = Connection.options
+  // A transmitter is not a printer the computer knows by name.
+  const connections = Connection.options.filter((c) => form.kind !== 'pager' || c !== 'system')
 
   return (
     <Dialog

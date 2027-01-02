@@ -1,6 +1,7 @@
 import type { HoldChange, Tab, TabInput } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } from '../../ordering/index.ts'
 import { cardResult, chargeToAccount, receiveOnAccount, startCard } from '../../payments/index.ts'
@@ -44,6 +45,7 @@ export async function listTabs(ctx: Ctx): Promise<Tab[]> {
       totalFils: view.totals.totalFils,
       openFils: view.openFils,
       holdFils: row.holdFils,
+      holds: row.holdState === 'held' ? holdsOf(row) : [],
       holdState: row.holdState as Tab['holdState'],
       overHold: row.holdState === 'held' && view.openFils > row.holdFils,
       walkoutFils: row.walkoutFils,
@@ -51,6 +53,18 @@ export async function listTabs(ctx: Ctx): Promise<Tab[]> {
     })
   }
   return tabs
+}
+
+interface Hold {
+  ref: string
+  amountFils: number
+}
+
+/** The card's holds. A tab from before they were kept one by one has only the latest code. */
+function holdsOf(tab: { holds: unknown; holdRef: string | null; holdFils: number }): Hold[] {
+  const holds = tab.holds as Hold[]
+  if (holds.length > 0) return holds
+  return tab.holdRef ? [{ ref: tab.holdRef, amountFils: tab.holdFils }] : []
 }
 
 export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
@@ -110,6 +124,10 @@ export async function holdCard(ctx: Ctx, id: string, input: z.output<typeof Hold
     .set({
       holdFils: held + input.amountFils,
       holdRef: authorised.ref,
+      holds: json([
+        ...(tab.holdState === 'held' ? holdsOf(tab) : []),
+        { ref: authorised.ref, amountFils: input.amountFils },
+      ]),
       holdProvider: hold.name,
       holdState: 'held',
     })
@@ -136,7 +154,7 @@ export async function releaseTabHold(ctx: Ctx, id: string): Promise<void> {
   const tab = await lockTab(ctx, id)
   if (tab.holdState !== 'held' || !tab.holdRef) return
   const { holdProvider } = await readSettings(ctx)
-  await cardHold(ctx.services, holdProvider).release(tab.holdRef)
+  for (const one of holdsOf(tab)) await cardHold(ctx.services, holdProvider).release(one.ref)
   await ctx.tx.updateTable('nightlife.tab').set({ holdState: 'released' }).where('id', '=', id).execute()
   await ctx.audit('nightlife.card_released', { entity: 'tab', entityId: id, details: { name: tab.name } })
   await ctx.live('nightlife')
@@ -195,25 +213,37 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
   const checks = view.checks.filter((c) => c.status === 'open' && c.openFils > 0)
   if (checks.length === 0) throw conflict('nothing_to_pay', 'There is nothing to pay on this bill')
 
-  let held = 0
-  let slip = ''
-  if (tab.holdState === 'held' && tab.holdRef) {
+  // Money is taken from each hold in the order they were made, up to what is owed.
+  const taken: { fils: number; slip: string }[] = []
+  if (tab.holdState === 'held') {
     const { holdProvider } = await readSettings(ctx)
     const hold = cardHold(ctx.services, holdProvider)
-    held = Math.min(tab.holdFils, view.openFils)
-    slip = (await hold.capture({ ref: approvalCode || tab.holdRef, amountFils: held })).slip
+    let left = view.openFils
+    for (const one of holdsOf(tab)) {
+      const fils = Math.min(one.amountFils, left)
+      if (fils === 0) await hold.release(one.ref)
+      else {
+        left -= fils
+        const { slip } = await hold.capture({ ref: approvalCode || one.ref, amountFils: fils })
+        taken.push({ fils, slip })
+      }
+    }
   }
   let captured = 0
   let outstanding = 0
   let vatFils = 0
   for (const check of checks) {
-    const byCard = Math.min(held - captured, check.openFils)
-    if (byCard > 0) {
+    let byCard = 0
+    for (const part of taken) {
+      const fils = Math.min(part.fils, check.openFils - byCard)
+      if (fils === 0) continue
       const paymentId = ctx.newId()
-      await startCard(ctx, check.id, { paymentId, amountFils: byCard, tipFils: 0 })
-      await cardResult(ctx, paymentId, 'approved', slip)
-      captured += byCard
+      await startCard(ctx, check.id, { paymentId, amountFils: fils, tipFils: 0 })
+      await cardResult(ctx, paymentId, 'approved', part.slip)
+      part.fils -= fils
+      byCard += fils
     }
+    captured += byCard
     const owed = check.openFils - byCard
     if (owed > 0) {
       await chargeToAccount(ctx, check.id, { paymentId: ctx.newId(), amountFils: owed, detail: tab.name })
@@ -329,4 +359,20 @@ export async function writeOff(ctx: Ctx, id: string): Promise<void> {
     details: { name: tab.name, amountFils: debt.amountFils },
   })
   await ctx.live('nightlife')
+}
+
+export async function assertNotWalkedOut(ctx: Ctx, orderId: string): Promise<void> {
+  const debt = await ctx.tx
+    .selectFrom('nightlife.walkOutDebt as d')
+    .innerJoin('nightlife.tab as t', 't.id', 'd.tabId')
+    .select('d.id')
+    .where('t.orderId', '=', orderId)
+    .where('t.branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (debt) {
+    throw conflict(
+      'walked_out_bill',
+      'This bill was walked out on. Settle the debt instead of opening it again',
+    )
+  }
 }

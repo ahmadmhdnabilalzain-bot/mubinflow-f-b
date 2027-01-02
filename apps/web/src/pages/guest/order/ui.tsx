@@ -42,7 +42,7 @@ export function Field({
   onChange: (value: string) => void
   type?: string
   maxLength?: number
-  inputMode?: 'numeric' | 'tel' | 'decimal'
+  inputMode?: 'numeric' | 'tel' | 'decimal' | 'email'
   autoComplete?: string
   ltr?: boolean
 }) {

@@ -31,9 +31,14 @@ async function hire(company: TestCompany, more: Partial<StaffInput> = {}, basicF
   return id
 }
 
+/** No two people of a company may share a PIN. */
+const pinOf = new Map<string, string>()
+
 /** A waiter with a sign-in, linked to a staff file. */
 async function member(company: TestCompany, name: string, more: Partial<StaffInput> = {}) {
-  const client = await t.person(company, 'waiter', { name, pin: '2468' })
+  const pin = String(2000 + pinOf.size)
+  const client = await t.person(company, 'waiter', { name, pin })
+  pinOf.set(client.userId, pin)
   const staffId = await hire(company, { name, job: 'waiter', userId: client.userId, ...more })
   return { client, staffId }
 }
@@ -44,7 +49,7 @@ async function onTill(company: TestCompany, userId: string) {
   })
   const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
   const login = await new Client(t.app, { deviceToken }).call(identityApi.pinLogin, {
-    body: { userId, pin: '2468' },
+    body: { userId, pin: pinOf.get(userId) ?? '' },
   })
   return new Client(t.app, { token: login.token, branchId: company.branchId })
 }

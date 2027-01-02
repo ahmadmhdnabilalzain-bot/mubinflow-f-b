@@ -7,7 +7,7 @@ import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
-import { Card, ChipGroup, EmptyState, LinkButton, QueryView, Stat } from '@/shared/ui'
+import { Card, ChipGroup, EmptyState, LinkButton, QueryView, SelectField, Stat } from '@/shared/ui'
 import { BarList, ColumnChart } from './charts.tsx'
 import { changeBp } from './format.ts'
 
@@ -26,7 +26,20 @@ export function Dashboard() {
   })
   return (
     <div className="grid gap-4 lg:max-w-4xl">
-      {me.branches.length > 1 && everywhere && (
+      {/* Past a handful, buttons push the day's figures off a phone: a list takes one line. */}
+      {me.branches.length > 6 && everywhere && (
+        <SelectField
+          label={t('common:branch')}
+          className="sm:max-w-xs"
+          value={branchId}
+          onChange={(e) => setBranchId(e.target.value)}
+          options={[
+            { value: '', label: t('filter.all_branches') },
+            ...me.branches.map((b) => ({ value: b.id, label: localName(b) })),
+          ]}
+        />
+      )}
+      {me.branches.length > 1 && me.branches.length <= 6 && everywhere && (
         <ChipGroup
           label={t('common:branch')}
           value={[branchId || 'all']}

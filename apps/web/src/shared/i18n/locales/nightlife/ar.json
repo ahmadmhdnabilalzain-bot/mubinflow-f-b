@@ -305,6 +305,7 @@
   "audit.token_used": "استخدم قسيمة مشروب",
   "audit.credit_used": "استخدم رصيد الدخول",
   "validation.tab_needs_name": "أدخل اسماً أو اختر طاولة",
+  "errors.walked_out_bill": "غادر هذا الضيف دون أن يدفع. سوِّ الدين بدلًا من إعادة فتح الفاتورة.",
   "errors.no_entry_item": "اختر أولاً صنف رسوم الدخول من إعدادات الليالي",
   "errors.not_tonight": "هذه الليلة ليست الليلة",
   "errors.event_not_published": "هذه الليلة غير منشورة",
@@ -429,5 +430,11 @@
   "errors.bill_closed": "هذه الفاتورة أُغلقت",
   "notice.shisha_unbilled": "انتهت جلسة {name} والشيشة ليست على فاتورة",
   "audit.credit_returned": "أُعيد رصيد الدخول",
-  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا."
+  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا.",
+  "comp.not_towards_minimum": "المشروب المجاني لا يُحتسب ضمن الحد الأدنى لإنفاق الطاولة.",
+  "bar.holds_to_take": "حُجز المبلغ على البطاقة أكثر من مرة. اسحب المبلغ من كل رمز:",
+  "notice.bottle": "قدّموا {item} إلى {name} مع مراسم التقديم",
+  "settings.token_max": "رمز المشروب يغطي مشروباً واحداً بسعر لا يتجاوز",
+  "errors.token_one_drink": "رمز المشروب يغطي مشروباً واحداً",
+  "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب"
 }

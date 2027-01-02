@@ -5,7 +5,9 @@ import { AppError } from '../../../../platform/errors.ts'
 import { guestContact } from '../../../guests/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
 import type { PastLine } from '../../domain/usual.ts'
+import { kitchenFull } from '../pace.ts'
 import { loadState, sumTotals } from '../state.ts'
+import { guestBase } from '../web-address.ts'
 import { guestPass, linkToken } from './links.ts'
 import { menuFor } from './menu.ts'
 import { pastVisits } from './past.ts'
@@ -22,7 +24,7 @@ const HOURS_A_LINK_KNOWS_THEM = 2
 /** The shop's address, which knows the guest when we do. Null: there is no shop to send them to. */
 export async function shopLink(ctx: Ctx, guestId: string | null): Promise<string | null> {
   if (!(await shopSettings(ctx)).enabled) return null
-  const base = `${ctx.services.guestUrl()}/order/${ctx.branch}`
+  const base = `${await guestBase(ctx)}/order/${ctx.branch}`
   return guestId ? `${base}?k=${await guestPass(ctx, guestId, HOURS_A_LINK_KNOWS_THEM * 60)}` : base
 }
 
@@ -119,8 +121,8 @@ async function place(ctx: Ctx, guestId: string, phone: string, last: LastOrder):
     dishes: state.lines
       .filter((l) => l.chargeable)
       .map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty })),
-    minutes: pace(shop, shop.busy).leadMinutes,
-    payLink: sent.payBy ? `${ctx.services.guestUrl()}/bill/${await linkToken(ctx, 'bill', order.id)}` : null,
+    minutes: pace(shop, shop.busy || (await kitchenFull(ctx))).leadMinutes,
+    payLink: sent.payBy ? `${await guestBase(ctx)}/bill/${await linkToken(ctx, 'bill', order.id)}` : null,
   }
 }
 

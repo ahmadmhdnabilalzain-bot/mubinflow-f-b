@@ -5,7 +5,12 @@ import { applyDueChanges } from './application/items-edit.ts'
 import { catalogRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from catalog. */
-export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
+export {
+  type PortionLine,
+  returnPortions,
+  setAvailability,
+  takePortions,
+} from './application/availability.ts'
 export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
 export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
@@ -17,6 +22,7 @@ export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export { archivePriceRule, savePriceRule } from './application/prices.ts'
 export {
   addOrderCode,
+  couponByCode,
   type OfferDiscount,
   type OfferLine,
   offerDiscountIds,
@@ -30,7 +36,11 @@ export {
   resolveLines,
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
+export { setStockAllergens } from './application/stock-allergens.ts'
+export { approvedTranslations } from './application/translations.ts'
 export { type LineRequest, lineAmount } from './domain/selection.ts'
+export { type ImageMaker, setImageMaker } from './infrastructure/image-maker.ts'
+export { setTranslator, type Translator } from './infrastructure/translator.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',

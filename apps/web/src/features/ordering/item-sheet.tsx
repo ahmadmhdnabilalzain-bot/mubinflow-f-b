@@ -206,6 +206,12 @@ export function ItemSheet({
       }
     >
       <div className="grid gap-5">
+        {(item.substituteAllergens?.length ?? 0) > 0 && (
+          <p role="note" className="flex gap-2 rounded-card border border-line p-3 font-semibold text-warn">
+            <TriangleAlert className="size-6 shrink-0" aria-hidden />
+            {t('sheet.substitute', { allergens: words.allergens(item.substituteAllergens) })}
+          </p>
+        )}
         {conflicts.length > 0 && (
           <p role="alert" className="flex gap-2 rounded-card bg-danger-soft p-3 font-semibold text-danger">
             <TriangleAlert className="size-6 shrink-0" aria-hidden />

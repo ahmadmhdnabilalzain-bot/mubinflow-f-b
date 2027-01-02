@@ -1,7 +1,7 @@
 import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
-import { guestForOrder } from '../../../guests/index.ts'
+import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
@@ -15,6 +15,7 @@ import { shopSettings } from './shop.ts'
 import {
   blockedBy,
   guestSettings,
+  isPaused,
   lockVisit,
   modeOf,
   peekVisit,
@@ -111,6 +112,15 @@ async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receip
   )
 }
 
+/** What the guest has collected. Nothing is shown where the venue gives neither points nor stamps. */
+async function cardOf(ctx: Ctx, guestId: string): Promise<NonNullable<GuestState['known']>['card']> {
+  const { points, pointsValueFils, stamps, rewards } = await loyaltyFor(ctx, guestId)
+  const collects = points > 0 || stamps.length > 0 || rewards.some((r) => r.paysWith === 'points')
+  return collects
+    ? { points, pointsValueFils, stamps: stamps.map(({ rewardId: _id, ...stamp }) => stamp) }
+    : null
+}
+
 export async function guestState(ctx: Ctx): Promise<GuestState> {
   const data = visitData(ctx)
   let visit = await peekVisit(ctx)
@@ -149,7 +159,12 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     visit: at.over ? 'over' : 'open',
     mode,
     // Said before the guest chooses anything. What the table has already had can still be seen and paid.
-    blocked: (await getBranch(ctx)).status === 'active' ? blocked : 'branch_paused',
+    blocked:
+      (await getBranch(ctx)).status !== 'active'
+        ? 'branch_paused'
+        : (await isPaused(ctx, data.place))
+          ? 'paused'
+          : blocked,
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'
@@ -162,6 +177,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
           allergies: known.allergies.map((a) => a.allergen as Allergen),
           avoids: known.avoids,
           ...(await guestTaste(ctx, known.id)),
+          card: await cardOf(ctx, known.id),
         }
       : null,
     canKnow: (await guestCodeSender(ctx)) !== null,
