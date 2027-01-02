@@ -244,7 +244,8 @@ export async function setUp(
       const staff: Staff[] = []
       for (let n = 0; n < size.screens; n++) {
         const job = SCREENS[n % SCREENS.length] as Job
-        const pin = String(1_000 + n * 7 + 1)
+        // Nobody else in the company may have the same.
+        const pin = String(100_000 + b * 1_000 + n * 7 + 1)
         const user = await owner.call(identityApi.createUser, {
           body: {
             name: `${job} ${b + 1}-${n + 1}`,
