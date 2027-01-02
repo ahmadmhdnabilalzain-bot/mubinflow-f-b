@@ -1224,6 +1224,7 @@ export interface ComplianceItemRecord {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  firm: string | null
 }
 
 export interface ComplianceOilCollection {
@@ -3779,6 +3780,23 @@ export interface NightlifeNightSale {
   rowNode: string | null
 }
 
+export interface NightlifePerformer {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  name: string
+  nameAr: string
+  nationality: string
+  profession: string
+  passportSealed: string
+  addedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifePromoter {
   id: string
   companyId: string
@@ -3831,6 +3849,7 @@ export interface NightlifeShishaSession {
   depositPaymentId: string | null
   depositFils: Generated<number>
   depositState: Generated<'none' | 'held' | 'returned' | 'kept'>
+  zone: string | null
 }
 
 export interface NightlifeTab {
@@ -8389,6 +8408,7 @@ export interface DB {
   'nightlife.listEntry': NightlifeListEntry
   'nightlife.lostItem': NightlifeLostItem
   'nightlife.nightSale': NightlifeNightSale
+  'nightlife.performer': NightlifePerformer
   'nightlife.promoter': NightlifePromoter
   'nightlife.refusal': NightlifeRefusal
   'nightlife.shishaSession': NightlifeShishaSession

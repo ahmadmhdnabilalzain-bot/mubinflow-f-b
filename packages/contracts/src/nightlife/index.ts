@@ -28,6 +28,11 @@ export const NightSettings = z.object({
   tokenMaxFils: Money.default(10_000),
   /** Seats the shisha permit allows. Zero means no shisha sessions until it is entered. */
   shishaSeats: z.int().min(0).max(2000).default(0),
+  /** Where the permit caps seats by zone of the smoking area. Empty: one cap for the branch. */
+  shishaZones: z
+    .array(z.object({ name: Name, seats: z.int().min(1).max(2000) }))
+    .max(20)
+    .default([]),
   coalEveryMinutes: z.int().min(5).max(120).default(20),
   sessionMinutes: z.int().min(15).max(600).default(90),
   /** Asked for the pipe when a session starts, and given back or kept when it ends. Zero: none is suggested. */
@@ -83,8 +88,26 @@ export const EventInput = z.object({
 })
 export type EventInput = z.infer<typeof EventInput>
 
+export const PerformerInput = z.object({
+  name: Name,
+  nameAr: Name,
+  passport: z.string().trim().min(4).max(30),
+  nationality: Name,
+  profession: Name,
+})
+export type PerformerInput = z.infer<typeof PerformerInput>
+
+export const Performer = PerformerInput.omit({ passport: true }).extend({
+  id: Id,
+  /** The last characters of the passport number, for those who plan nights. */
+  passportEnd: z.string(),
+})
+export type Performer = z.infer<typeof Performer>
+
 export const Permit = z.object({
   title: z.object({ en: z.string(), ar: z.string() }),
+  /** The permit's number, when one is written down. */
+  number: z.string().nullable(),
   ready: z.boolean(),
   blocks: z.boolean(),
   applyBy: IsoDate,
@@ -102,7 +125,15 @@ export const NightEvent = EventInput.extend({
 })
 export type NightEvent = z.infer<typeof NightEvent>
 
-export const EventDetail = z.object({ event: NightEvent, permits: z.array(Permit) })
+export const EventDetail = z.object({
+  event: NightEvent,
+  permits: z.array(Permit),
+  performers: z.array(Performer),
+  /** Publishing waits until the performers are on record. */
+  performersNeeded: z.boolean(),
+  /** The number of the ticketing or event permit, to show on the event. */
+  permitNumber: z.string().nullable(),
+})
 export type EventDetail = z.infer<typeof EventDetail>
 
 export const PromoterInput = z.object({
@@ -203,6 +234,8 @@ export const DoorBoard = z.object({
   /** People on the bills still open, to hold beside what the door counted. */
   coversOnBills: z.int(),
   /** Cover and ticket bills still to be paid. */
+  /** Abu Dhabi: guests in national dress are not admitted where alcohol is served. */
+  noNationalDress: z.boolean(),
   unpaid: z.array(
     z.object({
       /** A cover of people already inside, not a ticket bought ahead. */ letIn: z.boolean(),
@@ -400,6 +433,8 @@ export const ShishaStart = z.object({
   label: Name,
   flavour: Name,
   seats: z.int().min(1).max(30),
+  /** Which zone of the smoking area, where zones have their own caps. */
+  zone: z.string().trim().max(60).nullish(),
   /** Everyone smoking was seen to be 18 or older. */
   ageChecked: z.boolean(),
   /** A deposit for the pipe, taken now. */
@@ -421,6 +456,7 @@ export const ShishaSession = z.object({
   label: z.string(),
   flavour: z.string(),
   seats: z.int(),
+  zone: z.string().nullable(),
   startedAt: IsoDateTime,
   endsBy: IsoDateTime,
   nextCoalAt: IsoDateTime,
@@ -443,6 +479,7 @@ export const ShishaBoard = z.object({
   depositFils: Money,
   allowed: z.boolean(),
   reason: z.string().nullable(),
+  zones: z.array(z.object({ name: z.string(), seats: z.int(), used: z.int() })),
 })
 export type ShishaBoard = z.infer<typeof ShishaBoard>
 
@@ -588,6 +625,23 @@ export const nightlifeApi = {
     ...branch,
     params: IdParams,
     response: EventDetail,
+  }),
+  addPerformer: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/performers',
+    summary: 'Record a performer of a night',
+    ...manage,
+    params: IdParams,
+    body: PerformerInput,
+    response: Ok,
+  }),
+  removePerformer: endpoint({
+    method: 'DELETE',
+    path: '/nightlife/events/:id/performers/:performerId',
+    summary: 'Take a performer off a night',
+    ...manage,
+    params: IdParams.extend({ performerId: Id }),
+    response: Ok,
   }),
   createEvent: endpoint({
     method: 'POST',

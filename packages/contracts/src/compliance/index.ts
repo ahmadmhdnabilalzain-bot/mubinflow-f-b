@@ -14,6 +14,14 @@ export const Holder = z.enum(['branch', 'staff', 'vehicle', 'event'])
 
 const RenewalStepKey = z.enum(['documents', 'apply', 'pay', 'upload'])
 
+/**
+ * Something to look at on a line that is otherwise in order. refresher_due: a year since the food safety course.
+ * insurance_short: the health insurance ends before the work permit. firm_missing: the contract names no approved firm.
+ * in_charge_grace: the certified person in charge left, and the days to replace them are running.
+ */
+export const ItemWarning = z.enum(['refresher_due', 'insurance_short', 'firm_missing', 'in_charge_grace'])
+export type ItemWarning = z.infer<typeof ItemWarning>
+
 export const ComplianceItem = z.object({
   id: Id,
   branchId: Id,
@@ -35,6 +43,9 @@ export const ComplianceItem = z.object({
   responsibleUserId: Id.nullable(),
   responsibleName: z.string().nullable(),
   fileIds: z.array(Id),
+  /** The approved company, on a contract. */
+  firm: z.string().nullable(),
+  warnings: z.array(ItemWarning),
 })
 export type ComplianceItem = z.infer<typeof ComplianceItem>
 
@@ -46,6 +57,12 @@ export const ComplianceItemDetail = ComplianceItem.extend({
   source: z.string().nullable(),
   confidence: z.enum(['official', 'reported', 'unclear']).nullable(),
   renewMonths: z.number().nullable(),
+  /** The date asked is the day it was fitted: the end date is worked out from it. */
+  countsFromIssue: z.boolean(),
+  /** For the music licence: the reported fee by seats, and the most a venue with a DJ pays. */
+  musicFee: z
+    .object({ bySeats: z.array(z.object({ upTo: z.int(), fils: z.int() })), djCapFils: z.int() })
+    .nullable(),
   leadDays: z.number(),
   note: z.string().nullable(),
   records: z.array(
@@ -54,6 +71,7 @@ export const ComplianceItemDetail = ComplianceItem.extend({
       number: z.string().nullable(),
       issuedOn: IsoDate.nullable(),
       expiresOn: IsoDate.nullable(),
+      firm: z.string().nullable(),
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
@@ -91,6 +109,10 @@ export const Overview = z.object({
   readiness: BranchReadiness,
   items: z.array(ComplianceItem),
   people: z.array(z.object({ id: Id, name: z.string() })),
+  /** The grade of the last visit, when it is too low for municipality permits. */
+  lowGrade: z.string().nullable(),
+  /** People whose health insurance in the staff file ends before their work permit does. */
+  uncovered: z.array(z.object({ name: z.string(), permitUntil: IsoDate, insuredUntil: IsoDate.nullable() })),
 })
 export type Overview = z.infer<typeof Overview>
 
@@ -118,6 +140,7 @@ export const RecordInput = z
     number: OptionalText,
     issuedOn: IsoDate.nullish(),
     expiresOn: IsoDate.nullish(),
+    firm: OptionalText,
     note: OptionalText,
     fileIds: Files,
   })
@@ -791,6 +814,7 @@ export const ServeReason = z.enum([
   'dry_day',
   'not_in_delivery',
   'not_self_order',
+  'no_food',
 ])
 export type ServeReason = z.infer<typeof ServeReason>
 
@@ -805,6 +829,19 @@ export const ServingSettings = z.object({
   /** As written in the licence. Empty: no limit set. */
   alcoholFrom: Hhmm.nullable().default(null),
   alcoholTo: Hhmm.nullable().default(null),
+  /** Days of the week with hours of their own, as the licence gives them. 0 is Sunday. */
+  alcoholWeek: z
+    .array(z.object({ day: z.int().min(0).max(6), from: Hhmm, to: Hhmm }))
+    .max(7)
+    .default([]),
+  /** A later end the authority granted for one day. */
+  alcoholExtensions: z
+    .array(z.object({ date: IsoDate, until: Hhmm }))
+    .max(50)
+    .default([]),
+  /** Abu Dhabi: when food is served. Alcohol is sold only with food available. Empty: not said. */
+  foodFrom: Hhmm.nullable().default(null),
+  foodTo: Hhmm.nullable().default(null),
   /** Days the authority has announced without alcohol. */
   dryDays: z.array(IsoDate).max(100).default([]),
   /** Where it may be served, as the licence says. */
@@ -830,6 +867,10 @@ export const ServingSettings = z.object({
       /** Sharjah: no dine-in between these hours (the fast), and takeaway only with the permit. */
       dineInClosedFrom: Hhmm.nullable().default(null),
       dineInClosedTo: Hhmm.nullable().default(null),
+      /** Dubai: the circular closes nightclubs. */
+      nightclubsClosed: z.boolean().default(false),
+      /** Sharjah: sunset, from which the time food may be displayed is worked out. */
+      iftarAt: Hhmm.nullable().default(null),
     })
     .nullable()
     .default(null),
@@ -867,6 +908,10 @@ export const Serving = z.object({
   alcohol: MayServe,
   shisha: MayServe,
   settings: ServingSettings,
+  /** Sharjah in Ramadan: food may be displayed from this time, by the iftar typed in the settings. */
+  displayFrom: Hhmm.nullable(),
+  /** The closed glass cases it goes in are at least this high. */
+  displayCaseCm: z.int(),
   checks: z.array(IdCheck),
 })
 

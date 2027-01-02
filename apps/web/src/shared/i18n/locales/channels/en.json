@@ -516,5 +516,6 @@
   "dish.estimated_one": "{count} order on no payout file yet: commission from the contract",
   "dish.estimated_other": "{count} orders on no payout file yet: commission from the contract",
   "dish.from_files": "From payout files",
-  "dish.basis": "Based on"
+  "dish.basis": "Based on",
+  "errors.driver_vehicle_permit": "The vehicle of this driver has no food transport permit in date. Record it under Licences and permits"
 }

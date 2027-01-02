@@ -198,6 +198,7 @@ export const Shift = ShiftInput.extend({
 export type Shift = z.infer<typeof Shift>
 
 export const WARNING_CODES = [
+  'alcohol_training',
   'over_day',
   'over_week',
   'no_rest_day',
@@ -280,8 +281,10 @@ export const RotaWeek = z.object({
       /** Only for people who may see labour cost. */
       plannedCostFils: z.int().nullable(),
       expectedSalesFils: z.int().nullable(),
-      /** Someone is certified to be in charge, but none of them is planned this day. */
+      /** Part of the day is planned with nobody certified to be in charge. */
       noPersonInCharge: z.boolean(),
+      /** Dubai: the certified person has left, and these are the days to name and certify another by. */
+      inChargeGrace: z.object({ replaceBy: IsoDate, certifyBy: IsoDate }).nullable(),
       /** Hours where fewer are planned than needed. */
       short: z.array(z.object({ hour: z.int(), job: Job, missing: z.int() })),
     }),

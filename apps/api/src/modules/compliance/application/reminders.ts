@@ -4,6 +4,7 @@ import { RECALL_AUTHORITY, ramadanAsks, ramadanToConfirm } from '@mubinflow/uae-
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { entityAt, listBranches, listLegalEntities } from '../../identity/index.ts'
+import { permitsWithoutCover } from '../../people/index.ts'
 import { reminderFor } from '../domain/calendar.ts'
 import { openTimers, records } from './checks.ts'
 import { listItems } from './items.ts'
@@ -57,6 +58,36 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
           dedupeKey: `${key}:${item.responsibleUserId}`,
         })
       }
+    }
+
+    for (const item of items) {
+      if (item.dismissedReason) continue
+      const name = [item.title.en, item.holderName].filter(Boolean).join(': ')
+      const nameAr = [item.title.ar, item.holderName].filter(Boolean).join(': ')
+      for (const warning of item.warnings) {
+        // A missing firm is said on the list; the other two have a date somebody can miss.
+        if (warning === 'firm_missing') continue
+        await ctx.notify({
+          kind: `compliance.${warning}`,
+          severity: 'warning',
+          params: { name, nameAr },
+          link: '/compliance/licences',
+          permission: 'compliance.manage',
+          branchId: branch.id,
+          dedupeKey: `compliance.${warning}:${latest.get(item.id)}`,
+        })
+      }
+    }
+    for (const person of await permitsWithoutCover(ctx, branch.id)) {
+      await ctx.notify({
+        kind: 'compliance.insurance_short',
+        severity: 'warning',
+        params: { name: person.name, nameAr: person.name },
+        link: '/compliance/licences',
+        permission: 'compliance.manage',
+        branchId: branch.id,
+        dedupeKey: `compliance.cover:${branch.id}:${person.name}:${person.permitUntil}`,
+      })
     }
 
     await askForRamadan(ctx, branch.id, branch.emirate)

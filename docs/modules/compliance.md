@@ -59,13 +59,19 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - Food sent out for delivery has its own check, and another company's riders are held to the same 30 minutes.
 - Menu rules and the pork station are in catalog and ordering: calorie evidence, children's healthy share, recipe approval (cleared by a recipe change), Nutri-Mark.
 
+## Papers, drink and Ramadan
+
+- A line can carry a warning while in order: refresher a year on, insurance shorter than the work permit, contract with no approved firm, person in charge to replace. Dubai's 45 days are counted from when the leaving is seen.
+- A vehicle is stopped at dispatch only where the branch says it moves food in its own vehicles, the permit rule is certain (Dubai) and the driver has a plate.
+- Table code and kiosk menus leave drink out until the owner lets guests order it.
+- Alcohol hours can differ by weekday and be extended for one date. "Food available" (Abu Dhabi) is the kitchen hours the owner types. Dubai nightclubs close in Ramadan only when the owner says the circular does.
+
 ## Open
 
 - Zadna level names, FoodWatch's record layout, the MoHAP sodium, sugar and fat figures and the camera programme's own flags: not available.
 - The inspection page does not yet gather the HACCP plan, visits or camera flags. They print from their tabs.
 
 - Temperature sensors. Readings are typed.
-- Rota warnings for a certified person in charge (Dubai), the food safety in-charge (RAK) and two managers with GHP (Sharjah) are not built: they belong to the rota.
 - Courier riders' time on the way is not watched, only our own drivers.
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.

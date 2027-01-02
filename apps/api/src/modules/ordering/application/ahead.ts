@@ -35,7 +35,7 @@ export interface AheadAllows {
  * things and what needs a person are ordered at the table.
  */
 export async function aheadMenu(ctx: Ctx, allows: AheadAllows): Promise<GuestMenu> {
-  const menu = await menuFor(ctx, 'table')
+  const menu = await menuFor(ctx, 'table', undefined, allows.alcohol)
   const items = menu.items.flatMap((i) => {
     const alcohol = i.containsAlcohol || i.type === 'alcohol'
     const shisha = i.type === 'shisha'

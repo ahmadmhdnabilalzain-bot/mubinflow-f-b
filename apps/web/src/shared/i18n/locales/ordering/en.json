@@ -971,5 +971,6 @@
   "audit.surplus_offered": "Offered a leftover",
   "audit.surplus_closed": "Withdrew a leftover offer",
   "audit.surplus_switched": "Switched leftovers on or off",
-  "stations.pork": "Pork station: every dish with pork is made here, with its own utensils"
+  "stations.pork": "Pork station: every dish with pork is made here, with its own utensils",
+  "errors.serve_no_food": "Alcohol is sold only while food is served"
 }

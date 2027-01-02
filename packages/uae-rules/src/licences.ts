@@ -28,6 +28,8 @@ export const ACTIVITY_QUESTIONS = [
   'marketing',
   'tourism_licence',
   'ramadan_daytime',
+  'extended_hours',
+  'ramadan_display',
 ] as const
 export type ActivityQuestion = (typeof ACTIVITY_QUESTIONS)[number]
 export type Activity = ActivityQuestion | 'alcohol' | 'shisha'
@@ -121,6 +123,8 @@ export interface Requirement extends Dated {
   essential?: boolean
   /** The renewal cycle was not confirmed, so the product says to check it. */
   cycleAssumed?: boolean
+  /** The date entered is when it was fitted or done: it runs out renewMonths later. */
+  countsFromIssue?: boolean
 }
 
 const R = 'Research 02'
@@ -174,6 +178,7 @@ interface Make {
   note?: Text
   essential?: boolean
   cycleAssumed?: boolean
+  countsFromIssue?: boolean
   validFrom?: string
 }
 const rule = (m: Make): Requirement => ({
@@ -284,8 +289,8 @@ export const REQUIREMENTS: readonly Requirement[] = [
     applies: { emirates: ['DXB'] },
     documents: ['contract', 'floor_plan', 'service_report'],
     note: t(
-      'Keep 31 days of recording. Cover entrances, exits, cash desk and seating. No sound without approval.',
-      'احتفظ بالتسجيلات 31 يوماً. غطِّ المداخل والمخارج والصندوق والجلسات. لا تسجيل للصوت دون موافقة.',
+      'Keep 31 days of recording at 10 pictures a second or more. Cover entrances, exits, reception, cash desk and seating, and where you sell alcohol, its service and store. No sound without approval.',
+      'احتفظ بالتسجيلات 31 يوماً بمعدل 10 صور في الثانية على الأقل. غطِّ المداخل والمخارج والاستقبال والصندوق والجلسات، وإن كنت تبيع المشروبات الكحولية فمكان تقديمها ومخزنها. لا تسجيل للصوت دون موافقة.',
     ),
     essential: true,
     source: `${R} §2.1, §2.3; SIRA restaurant requirements and 2025 manual`,
@@ -622,6 +627,22 @@ export const REQUIREMENTS: readonly Requirement[] = [
     documents: ['contract', 'fee_receipt'],
     essential: true,
     source: `${R} §2.1`,
+    confidence: 'official',
+  }),
+  rule({
+    key: 'fire_alarm_replacement',
+    category: 'safety',
+    name: t('Replacing the Hassantuk alarm equipment', 'استبدال أجهزة إنذار "حصنتك"'),
+    authority: EM.civil,
+    renewMonths: 60,
+    countsFromIssue: true,
+    leadDays: 90,
+    documents: ['service_report', 'fee_receipt'],
+    note: t(
+      'Enter the day the equipment was fitted. It is replaced 5 years later.',
+      'أدخل يوم تركيب الأجهزة. تستبدل بعد 5 سنوات.',
+    ),
+    source: `${R} §2.1; Dubai Civil Defence`,
     confidence: 'official',
   }),
   rule({
@@ -1040,6 +1061,42 @@ export const REQUIREMENTS: readonly Requirement[] = [
     confidence: 'official',
   }),
 
+  rule({
+    key: 'extended_hours_shj',
+    category: 'business',
+    name: t(
+      'Extended or 24-hour opening permit (also Ramadan and Eid)',
+      'تصريح تمديد ساعات العمل أو العمل 24 ساعة (ويشمل رمضان والعيد)',
+    ),
+    authority: EM.municipality,
+    applies: { emirates: ['SHJ'], allOf: ['extended_hours'] },
+    documents: ['trade_licence', 'fee_receipt'],
+    note: t(
+      'Issued per season or per year. Check which one with the municipality.',
+      'يصدر للموسم أو للسنة. تأكد من البلدية.',
+    ),
+    source: `${R} §2.1: Sharjah issues Ramadan and Eid extensions`,
+    confidence: 'unclear',
+    cycleAssumed: true,
+  }),
+
+  rule({
+    key: 'ramadan_display_shj',
+    category: 'food',
+    name: t('Ramadan food display permit', 'تصريح عرض الطعام في رمضان'),
+    authority: EM.municipality,
+    applies: { emirates: ['SHJ'], allOf: ['ramadan_display'] },
+    leadDays: 45,
+    documents: ['trade_licence', 'fee_receipt'],
+    note: t(
+      'AED 500. From 3 hours before iftar, in closed glass cases at least 100 cm high.',
+      '500 درهم. قبل الإفطار بثلاث ساعات وفي خزائن زجاجية مغلقة بارتفاع 100 سم على الأقل.',
+    ),
+    essential: true,
+    source: `${R} §9: Sharjah 24, 2026`,
+    confidence: 'official',
+  }),
+
   // ----- Contracts and routine services -----
   rule({
     key: 'pest_contract',
@@ -1260,7 +1317,8 @@ export const REQUIREMENTS: readonly Requirement[] = [
     category: 'business',
     name: t('DCT tourism restaurant licence', 'رخصة المطعم السياحي'),
     authority: EM.dct,
-    applies: { emirates: ['AUH'], allOf: ['tourism_licence'] },
+    // The department's alcohol rules are for its tourism establishments, so an alcohol licence asks for it too.
+    applies: { emirates: ['AUH'], anyOf: ['tourism_licence', 'alcohol'] },
     documents: ['trade_licence', 'floor_plan', 'fee_receipt'],
     essential: true,
     source: `${R} §4 T2`,
@@ -1363,6 +1421,24 @@ export const REQUIREMENTS: readonly Requirement[] = [
     renewMonths: 36,
     documents: ['certificate'],
     essential: true,
+    source: `${R} §2.2; Sharjah Food Control Manual`,
+    confidence: 'official',
+    cycleAssumed: true,
+  }),
+  rule({
+    key: 'ghp_managers_shj',
+    category: 'staff',
+    name: t('Two managers trained in good hygiene practice', 'مديران مدربان على الممارسات الصحية الجيدة'),
+    authority: EM.municipality,
+    who: t('At least 2 managers, besides every handler', 'مديران على الأقل إضافة إلى كل من يتعامل مع الطعام'),
+    applies: { emirates: ['SHJ'] },
+    renewMonths: 36,
+    documents: ['certificate'],
+    essential: true,
+    note: t(
+      'Taken from the training of managers in the staff files.',
+      'تؤخذ من تدريب المديرين المسجل في ملفات الموظفين.',
+    ),
     source: `${R} §2.2; Sharjah Food Control Manual`,
     confidence: 'official',
     cycleAssumed: true,

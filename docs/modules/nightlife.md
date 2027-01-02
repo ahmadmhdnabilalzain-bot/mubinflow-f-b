@@ -4,7 +4,7 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 
 ## How it works
 
-- **A night** is an event with date, doors, capacity, cover, drink credit and costs. It is published only when compliance says the permits for its show (`entertainment`), its one-off event (`special`) and its tickets are held. A change of date, name or show takes it back to draft.
+- **A night** is an event with date, doors, capacity, cover, drink credit and costs. It is published only when compliance says the permits for its show (`entertainment`), its one-off event (`special`) and its tickets are held. A change of date, name or show takes it back to draft. An Abu Dhabi show and a Dubai one-off event with a show also wait for the performers (passport sealed). No ticket is sold on a draft night. Shisha seats can be capped by zone.
 - **The door** admits, takes back in, lets out and refuses. Headcount is the sum of an append-only log, and one lock per night keeps capacity and wristbands right with several doors. The trading day decides which night is "tonight", so 2 a.m. belongs to the night before.
 - **Every charge is a normal bill.** Cover, tickets and a minimum spend shortfall are open-price menu items named in Night settings (no kitchen station), so tax, invoices, till and books treat them like any sale.
 - **Drink credit** of a paid cover or ticket is an amount discount on a bill, capped to its drink lines.

@@ -22,6 +22,7 @@ const WHY: Record<ServeReason, string> = {
   dry_day: 'No alcohol may be sold today',
   not_in_delivery: 'This may only be sold at the table',
   not_self_order: 'Please ask a member of staff for this',
+  no_food: 'Alcohol is sold only while food is served',
 }
 
 /**
