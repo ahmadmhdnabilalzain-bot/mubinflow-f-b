@@ -41,7 +41,8 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
         ? false
         : {
             level: config.logLevel,
-            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            // A database error repeats the values it was given, which can be a guest's name or number.
+            redact: ['req.headers.authorization', 'req.headers.cookie', 'err.detail', 'err.where'],
             serializers: {
               req: (request: FastifyRequest) => ({
                 method: request.method,

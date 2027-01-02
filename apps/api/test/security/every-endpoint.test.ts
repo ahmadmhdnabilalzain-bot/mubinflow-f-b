@@ -246,4 +246,21 @@ describe('every table', () => {
       from pg_roles r where r.rolname = current_user`)
     expect(rows).toEqual([{ rolsuper: false, rolbypassrls: false, owned: 0 }])
   })
+
+  it('keeps secrets as fingerprints or encrypted, except those listed with their reason', async () => {
+    const { rows } = await t.app.services.pool.query<{ name: string }>(`
+      select table_schema || '.' || table_name || '.' || column_name as name from information_schema.columns
+      where table_schema not in ('pg_catalog', 'information_schema')
+        and column_name ~ '(secret|token|password|iban|passport|card|link_key|pin_)'
+        and column_name !~ '(_hash|_sealed|^sealed_)' and data_type = 'text'
+      order by 1`)
+    expect(rows.map((r) => r.name)).toEqual([
+      'floor.dining_table.qr_token', // printed on the table, and replaced there
+      'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
+      'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
+      'identity.operator_user.totp_secret', // no operator sign-in exists yet
+      'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
+      'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
+    ])
+  })
 })

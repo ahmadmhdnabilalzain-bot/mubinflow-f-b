@@ -104,3 +104,30 @@ describe('the request log', () => {
     expect(safeUrl(`/api/catalog/items/${id}`)).toBe(`/api/catalog/items/${id}`)
   })
 })
+
+describe('what the browser is told', () => {
+  it('runs no script from elsewhere, guesses no file types, and is not framed', async () => {
+    const { headers } = await t.app.http.inject('/api/health')
+    expect(headers['content-security-policy']).toContain("default-src 'self'")
+    expect(headers['content-security-policy']).toContain("script-src 'self'")
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'self'")
+    expect(headers['x-content-type-options']).toBe('nosniff')
+    expect(headers['referrer-policy']).toBe('no-referrer')
+  })
+
+  it('keeps sign-in cookies from scripts and from other sites', async () => {
+    const response = await t.app.http.inject({
+      method: 'POST',
+      url: '/api/identity/sign-up',
+      payload: {
+        companyName: 'Cookie Co',
+        ownerName: 'Owner',
+        email: 'cookie@example.com',
+        password: 'correct horse battery',
+        branch: { name: 'Main', emirate: 'DXB', venueTypes: ['cafe'] },
+      },
+    })
+    const cookie = response.cookies.find((c) => c.name === 'mf_session')
+    expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax' })
+  })
+})
