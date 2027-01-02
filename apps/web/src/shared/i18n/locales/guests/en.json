@@ -388,7 +388,7 @@
   "marketing.rules": "Sending rules",
   "marketing.none": "No campaigns yet",
   "marketing.none_body": "Write to those who have not come for a while, or wish happy birthday.",
-  "marketing.sending_note": "Sending from the system comes later. Download the list to send it yourself.",
+  "marketing.sending_note": "Campaigns are sent from here once WhatsApp, SMS or email is connected. Otherwise download the list and send it yourself.",
   "marketing.download": "Download list",
   "marketing.stop": "Stop campaign",
   "marketing.status.scheduled": "Scheduled",
