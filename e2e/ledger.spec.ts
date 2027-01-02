@@ -116,7 +116,10 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
   // Reversing the entry that the statement line is matched to says so, and frees the line.
   await page.goto('/money/accounts')
   await page.getByRole('tab', { name: 'Journal' }).click()
-  await page.getByRole('row', { name: /Bank charges/ }).first().click()
+  await page
+    .getByRole('row', { name: /Bank charges/ })
+    .first()
+    .click()
   await page.getByRole('dialog').first().getByRole('button', { name: 'Reverse this entry' }).click()
   const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
   await expect(ask.getByText(/matched to a line of the bank statement/)).toBeVisible()
