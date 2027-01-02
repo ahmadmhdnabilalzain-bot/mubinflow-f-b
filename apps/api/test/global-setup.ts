@@ -11,7 +11,7 @@ export default async function setup(project: { provide(key: 'templateDb', value:
       stdio: 'ignore',
     })
   }
-  const template = `mf_template_${migrationsHash()}`
+  const template = `mf_template_sorted_${migrationsHash()}`
   const lock = new pg.Client({ connectionString: ADMIN_URL('postgres') })
   await lock.connect()
   await lock.query('select pg_advisory_lock(727003)')
