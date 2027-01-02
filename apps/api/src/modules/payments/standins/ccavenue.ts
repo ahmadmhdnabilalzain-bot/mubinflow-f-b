@@ -77,6 +77,7 @@ const standin = {
           order_status: order.status,
           order_amt: Number(formatAed(order.amount)),
           order_currncy: 'AED',
+          ...(order.status === 'Shipped' ? { order_card_name: 'MasterCard' } : {}),
           status: 0,
           error_code: '',
         })

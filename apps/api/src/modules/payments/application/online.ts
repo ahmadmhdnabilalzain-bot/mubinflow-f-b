@@ -17,7 +17,7 @@ import {
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
 import { linkKey } from './address-key.ts'
-import { type AttemptRow, attemptRow, finish, QR_REFERENCE, received } from './attempts.ts'
+import { type AttemptRow, attemptRow, finish, noteCard, QR_REFERENCE, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
@@ -319,7 +319,7 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
       if (attempt.problem !== 'amount_differs') await finish(own, attempt, 'in_doubt', 'amount_differs')
       return
     }
-    return received(own, attempt)
+    return received(own, await noteCard(own, attempt, news.card))
   }
   if (news.state === 'failed') {
     if (attempt.state !== 'failed') await finish(own, attempt, 'failed')

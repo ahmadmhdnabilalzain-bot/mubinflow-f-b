@@ -60,6 +60,10 @@ const standin: Standin = {
         session.refunded += amount
         return { body: { id: `re_${session.refunded}`, status: 'succeeded' } }
       }
+      if (path.startsWith('/payment_intents/')) {
+        const charge = { payment_method_details: { card: { brand: 'visa', country: 'AE' } } }
+        return { body: { latest_charge: charge } }
+      }
       const [, , , id, action] = path.split('/')
       const session = sessions.get(decodeURIComponent(path.split('/')[3] ?? id ?? ''))
       if (!session) return { status: 404, body: {} }

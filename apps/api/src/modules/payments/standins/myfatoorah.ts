@@ -22,6 +22,11 @@ const standin: Standin = {
     const invoices = new Map<string, Invoice>()
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       if (headers.authorization !== `Bearer ${values.secretKey}`) return { status: 401, body: '' }
+      if (method === 'GET' && url.pathname.startsWith('/v3/payments/')) {
+        const paid = invoices.get(url.pathname.split('/').at(-1)?.replace('0707', '') ?? '')
+        if (paid?.status !== 'Paid') return no
+        return ok({ Transaction: { Card: { Brand: 'Visa', IssuerCountry: 'ARE' } } })
+      }
       if (method !== 'POST') return { status: 404, body: '' }
       const input = JSON.parse(body) as Record<string, unknown>
       if (url.pathname === '/v2/InitiatePayment') return ok({ PaymentMethods: [] })
@@ -50,7 +55,9 @@ const standin: Standin = {
           InvoiceDisplayValue: `${(invoice.amount / 100).toFixed(2)} AED`,
           ExpiryDate: day,
           ExpiryTime: time,
-          InvoiceTransactions: invoice.transaction ? [{ TransactionStatus: invoice.transaction }] : [],
+          InvoiceTransactions: invoice.transaction
+            ? [{ TransactionStatus: invoice.transaction, PaymentId: `0707${invoice.id}` }]
+            : [],
         })
       }
       if (url.pathname === '/v2/MakeRefund') {

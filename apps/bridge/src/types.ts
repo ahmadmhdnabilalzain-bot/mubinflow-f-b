@@ -26,6 +26,8 @@ export interface Result {
   error?: string
   status?: Status
   slip?: string
+  /** The card as the terminal named it: its brand, and the country that issued it. */
+  card?: { brand?: string; country?: string }
   grams?: number
 }
 

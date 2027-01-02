@@ -48,7 +48,9 @@ export default function stripe(): StandIn {
         if (intent.status === 'succeeded') return json({}, 400)
         intent.status = 'canceled'
       }
-      return json(intent)
+      if (intent.status !== 'succeeded') return json(intent)
+      const used = { card_present: { brand: 'visa', country: 'AE' } }
+      return json({ ...intent, latest_charge: { payment_method_details: used } })
     },
   }
   return stand

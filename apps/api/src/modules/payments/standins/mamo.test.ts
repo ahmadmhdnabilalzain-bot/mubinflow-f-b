@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GatewayUnreachable } from '../infrastructure/gateway.ts'
 import company from '../infrastructure/gateways/mamo.ts'
+import { cardThatPaid } from './kit.ts'
 import standin from './mamo.ts'
 
 const NOW = new Date('2027-01-01T09:00:00Z')
@@ -57,5 +58,11 @@ describe('mamo', () => {
       GatewayUnreachable,
     )
     expect(world.refundedFils(ref)).toBe(100)
+  })
+})
+
+describe('mamo card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: 'domestic' })
   })
 })

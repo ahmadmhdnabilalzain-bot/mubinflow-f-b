@@ -55,7 +55,10 @@ const standin: Standin = {
       const path = url.pathname.replace('/payment/v1', '')
       if (method === 'GET') {
         const order = orders.get(path.slice('/order/'.length))
-        return order ? yes({ order: shown(order), transactions: transactions(order) }) : no(404, 19001)
+        const paymentDetails = order?.status === 'CAPTURED' ? { brand: 'VISA', cardCountry: 'AE' } : undefined
+        return order
+          ? yes({ order: shown(order), transactions: transactions(order), paymentDetails })
+          : no(404, 19001)
       }
       const request = JSON.parse(body) as Request
       if (path !== '/order') return no(404, 1)
