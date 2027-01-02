@@ -206,5 +206,6 @@
   "terminal.test_mode": "This is a practice account: no money moves",
   "field.choose": "Choose",
   "errors.terminal_field_needed": "Fill in what the card machine needs",
-  "errors.bad_choice": "Choose one of the choices offered"
+  "errors.bad_choice": "Choose one of the choices offered",
+  "terminal.not_public": "Network International, Magnati, Mashreq NEOPAY, Geidea, Verifone, Ingenico and PAX give the way to connect their machines only under contract, and Nomod and Worldline offer none we could use here. Use those by typing the amount on the machine."
 }
