@@ -4,6 +4,7 @@ import { type Tx, withSystem } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Services } from '../../../platform/services.ts'
 import { newTableCode } from './editing.ts'
+import { endVisits } from './visits.ts'
 
 async function cards(ctx: Ctx, id?: string): Promise<QrCard[]> {
   let query = ctx.tx
@@ -30,7 +31,7 @@ async function cards(ctx: Ctx, id?: string): Promise<QrCard[]> {
 export const qrCards = (ctx: Ctx) => cards(ctx)
 
 /** For a lost or copied card: the old code stops working at once. */
-export async function replaceCode(ctx: Ctx, id: string): Promise<QrCard> {
+export async function replaceCode(ctx: Ctx, id: string, endOpen: boolean): Promise<QrCard> {
   const row = await ctx.tx
     .updateTable('floor.diningTable')
     .set({ qrToken: newTableCode() })
@@ -40,7 +41,12 @@ export async function replaceCode(ctx: Ctx, id: string): Promise<QrCard> {
     .returning('name')
     .executeTakeFirst()
   if (!row) throw notFound('Table')
-  await ctx.audit('floor.code_replaced', { entity: 'table', entityId: id, details: { name: row.name } })
+  if (endOpen) await endVisits(ctx, id)
+  await ctx.audit('floor.code_replaced', {
+    entity: 'table',
+    entityId: id,
+    details: { name: row.name, endedVisits: endOpen },
+  })
   await ctx.live('floor', { id })
   const [card] = await cards(ctx, id)
   if (!card) throw notFound('Table')
