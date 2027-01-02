@@ -141,9 +141,9 @@ describe('a guest’s phone when the branch has its own server', () => {
     await servers.settled()
     const inside = await phoneAt(servers.venue, { ...company, owner: till }, tables[3] ?? '')
     await inside.call(guestOrderingApi.send, { body: { lines: [latte] } })
-    expect((await till.call(orderingApi.board)).orders.some((o) => o.tableIds.includes(tables[3] ?? ''))).toBe(
-      true,
-    )
+    expect(
+      (await till.call(orderingApi.board)).orders.some((o) => o.tableIds.includes(tables[3] ?? '')),
+    ).toBe(true)
 
     await servers.unplug()
     expect((await guest.call(guestOrderingApi.menu)).items.length).toBeGreaterThan(0)

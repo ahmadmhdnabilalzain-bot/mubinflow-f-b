@@ -29,7 +29,11 @@ it('scan, order, pay on the phone: one invoice with no staff name, and books tha
   await guest.call(api.send, {
     body: {
       lines: [
-        { menuItemId: menu.items.margherita, qty: 2_000, options: [{ optionId: menu.options.Regular ?? '' }] },
+        {
+          menuItemId: menu.items.margherita,
+          qty: 2_000,
+          options: [{ optionId: menu.options.Regular ?? '' }],
+        },
         { menuItemId: menu.items.latte, qty: 1_000, options: [{ optionId: menu.options['Full fat'] ?? '' }] },
       ],
     },

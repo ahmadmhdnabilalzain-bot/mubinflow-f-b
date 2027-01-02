@@ -1,0 +1,66 @@
+// Types only: the shared contract checks these calls without shipping its schemas to the guest's phone.
+import type { guestOrderingApi as Api, BodyInput, Endpoint, ResponseOf } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+
+export class Refused extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details: Record<string, unknown>
+  constructor(status: number, code: string, details: Record<string, unknown> = {}) {
+    super(code)
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export interface Answer<T> {
+  data: T
+  /** The venue's own server is away and the cloud showed its copy: look, do not order. */
+  copy: boolean
+}
+
+async function request<T>(method: string, path: string, body?: unknown, key?: string): Promise<Answer<T>> {
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(method === 'GET' ? {} : { 'idempotency-key': key ?? newId() }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+  } catch {
+    throw new Refused(0, 'network')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new Refused(response.status, data?.error?.code ?? 'unexpected', data?.error?.details)
+  }
+  return { data, copy: response.headers.get('x-mf-copy') === 'true' }
+}
+
+type Out<K extends keyof typeof Api> = ResponseOf<(typeof Api)[K]>
+type In<K extends keyof typeof Api> = (typeof Api)[K] extends Endpoint ? BodyInput<(typeof Api)[K]> : never
+
+const get = async <T>(path: string) => (await request<T>('GET', path)).data
+const post = async <T>(path: string, body?: unknown, key?: string) =>
+  (await request<T>('POST', path, body, key)).data
+
+export const api = {
+  scan: (code: string) => post<Out<'scan'>>('/guest/scan', { code }),
+  shopInfo: (branch: string) => get<Out<'shopInfo'>>(`/guest/shop/${encodeURIComponent(branch)}`),
+  shopStart: (branch: string) => post<Out<'shopStart'>>(`/guest/shop/${encodeURIComponent(branch)}/start`),
+  kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
+  menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
+  state: () => request<Out<'state'>>('GET', '/guest/state'),
+  send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),
+  tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
+  call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),
+  pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
+  payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
+  receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  phoneCode: (body: In<'phoneCode'>) => post<Out<'phoneCode'>>('/guest/phone-code', body),
+  phoneVerify: (body: In<'phoneVerify'>) => post<Out<'phoneVerify'>>('/guest/phone-code/verify', body),
+}

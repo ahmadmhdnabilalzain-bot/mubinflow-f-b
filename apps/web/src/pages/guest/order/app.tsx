@@ -1,0 +1,421 @@
+import type { GuestItem, GuestMenu, GuestShopInfo, GuestState, GuestVisit } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api, Refused } from './api.ts'
+import { Bill, Pay } from './bill.tsx'
+import { type Chosen, cartTotal } from './cart.ts'
+import { Cart } from './checkout.tsx'
+import { ItemSheet } from './item-sheet.tsx'
+import { Known } from './known.tsx'
+import { Menu } from './menu.tsx'
+import { Receipt } from './receipt.tsx'
+import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
+import { Button, cx, Field, Note, Problem } from './ui.tsx'
+
+type Route =
+  | { place: 'table'; code: string }
+  | { place: 'shop'; branch: string }
+  | { place: 'kiosk' }
+  | { place: 'receipt'; token: string }
+
+function routeOf(path: string): Route {
+  const [, area = '', rest = ''] = path.split('/')
+  if (area === 'order') return { place: 'shop', branch: rest }
+  if (area === 'kiosk') return { place: 'kiosk' }
+  if (area === 'receipt') return { place: 'receipt', token: rest }
+  return { place: 'table', code: rest }
+}
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(firstLanguage)
+  const x = useMemo(() => tools(lang), [lang])
+  const route = useMemo(() => routeOf(location.pathname), [])
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    if (route.place === 'kiosk') document.documentElement.dataset.kiosk = ''
+  }, [lang, route])
+  const other = lang === 'ar' ? 'en' : 'ar'
+  const change = () => {
+    localStorage.setItem('mf.lang', other)
+    setLang(other)
+  }
+  return (
+    <TextContext.Provider value={x}>
+      <div className={cx('mx-auto w-full px-3 pb-28', route.place === 'kiosk' ? 'max-w-4xl' : 'max-w-2xl')}>
+        <div className="flex justify-end pt-2 print:hidden">
+          <Button look="quiet" lang={other} onClick={change}>
+            {x.t('language')}
+          </Button>
+        </div>
+        <main>
+          {route.place === 'receipt' ? <Receipt token={route.token} /> : <Ordering route={route} />}
+        </main>
+      </div>
+    </TextContext.Provider>
+  )
+}
+
+type Place = Exclude<Route, { place: 'receipt' }>
+const VISIT_KEY = 'mf.guest.visit'
+
+const startVisit = (route: Place) =>
+  route.place === 'table'
+    ? api.scan(route.code)
+    : route.place === 'shop'
+      ? api.shopStart(route.branch)
+      : api.kioskStart()
+
+interface Loaded {
+  visit: GuestVisit
+  menu: GuestMenu
+  state: GuestState
+  /** Shown from the cloud's copy while the venue is away. */
+  away: boolean
+}
+
+/** Keeps the visit of this phone: scans once, comes back to it, and asks every few seconds what changed. */
+function useVisit(route: Place) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [error, setError] = useState<unknown>(null)
+
+  const open = useCallback(
+    async (fresh: boolean): Promise<void> => {
+      setError(null)
+      const path = location.pathname
+      try {
+        const saved = JSON.parse(localStorage.getItem(VISIT_KEY) ?? 'null') as {
+          path: string
+          visit: GuestVisit
+        } | null
+        let visit = !fresh && saved?.path === path ? saved.visit : null
+        const again = visit !== null
+        if (!visit) {
+          visit = await startVisit(route)
+          localStorage.setItem(VISIT_KEY, JSON.stringify({ path, visit }))
+        }
+        try {
+          const [menu, state] = await Promise.all([api.menu(), api.state()])
+          setLoaded({ visit, menu: menu.data, state: state.data, away: menu.copy || state.copy })
+        } catch (e) {
+          // The saved visit ran out: start again, once.
+          if (again && e instanceof Refused && e.status === 401) return open(true)
+          throw e
+        }
+      } catch (e) {
+        setError(e)
+      }
+    },
+    [route],
+  )
+
+  const refresh = useCallback(async () => {
+    try {
+      const [state, menu] = await Promise.all([api.state(), api.menu()])
+      setLoaded((now) => now && { ...now, state: state.data, menu: menu.data, away: state.copy })
+    } catch (e) {
+      if (e instanceof Refused && e.status === 401) {
+        setLoaded((now) => now && { ...now, state: { ...now.state, visit: 'over' } })
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    open(false)
+  }, [open])
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh()
+    }, 6000)
+    return () => clearInterval(timer)
+  }, [refresh])
+
+  return { loaded, error, refresh, restart: () => open(true) }
+}
+
+function Ordering({ route }: { route: Place }) {
+  const x = useText()
+  const { loaded, error, refresh, restart } = useVisit(route)
+  const [shop, setShop] = useState<GuestShopInfo | null>(null)
+  const [shopError, setShopError] = useState<unknown>(null)
+  useEffect(() => {
+    if (route.place === 'shop') api.shopInfo(route.branch).then(setShop, setShopError)
+  }, [route])
+
+  const problem = error ?? shopError
+  if (problem) {
+    const kiosk = route.place === 'kiosk' && (problem as Refused).status === 401
+    return (
+      <div className="grid gap-3 py-8 text-center">
+        <Problem>
+          {kiosk
+            ? x.t('kiosk.connect')
+            : (problem as Refused).status === 404
+              ? x.t(route.place === 'shop' ? 'shop.none' : 'scan.unknown')
+              : problemText(x, problem)}
+        </Problem>
+        {kiosk ? (
+          <a className="font-semibold text-brand underline" href="/device">
+            {x.t('kiosk.pair')}
+          </a>
+        ) : (
+          <Button onClick={() => location.reload()}>{x.t('again')}</Button>
+        )}
+      </div>
+    )
+  }
+  if (!loaded || (route.place === 'shop' && !shop))
+    return <p className="py-8 text-center">{x.t('loading')}</p>
+  return <Visit {...loaded} shop={shop} refresh={refresh} restart={restart} />
+}
+
+const CART_KEY = 'mf.guest.cart'
+
+function Visit({
+  visit,
+  menu,
+  state,
+  away,
+  shop,
+  refresh,
+  restart,
+}: Loaded & { shop: GuestShopInfo | null; refresh: () => Promise<void>; restart: () => Promise<void> }) {
+  const x = useText()
+  const kiosk = visit.place === 'kiosk'
+  const saved = `${CART_KEY}:${location.pathname}`
+  const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
+  const [tab, setTab] = useState<'menu' | 'order'>('menu')
+  const [picked, setPicked] = useState<GuestItem | null>(null)
+  const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
+  const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean } | null>(null)
+  useEffect(() => sessionStorage.setItem(saved, JSON.stringify(cart)), [saved, cart])
+
+  const reset = useCallback(() => {
+    setCart([])
+    setSent(null)
+    setSheet(null)
+    setPicked(null)
+    setTab('menu')
+    restart()
+  }, [restart])
+  // A kiosk somebody walked away from starts over for the next person.
+  useIdle(kiosk, sent ? 20 : 90, reset)
+
+  const closed = shop?.closed ?? null
+  const canOrder = state.visit === 'open' && state.mode !== 'look' && !state.blocked && !away && !closed
+  // Dishes that left the menu since they were chosen.
+  const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
+  const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
+
+  if (kiosk && sent) {
+    return (
+      <div className="grid gap-4 py-16 text-center">
+        <h1 className="text-2xl font-bold">{x.t('kiosk.thanks')}</h1>
+        <p className="text-6xl font-bold num">{sent.orderNumber}</p>
+        <p className="text-xl">{x.t('kiosk.pay_counter')}</p>
+        <Button onClick={reset}>{x.t('kiosk.next')}</Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid gap-2">
+      <header>
+        <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
+        <p className="text-ink-soft">
+          {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
+          {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
+        </p>
+      </header>
+      <PaymentReturn onPaid={refresh} />
+      {state.visit === 'over' && (
+        <div className="grid gap-2">
+          <Note>{x.t('over')}</Note>
+          <Button wide onClick={() => restart()}>
+            {x.t('over.again')}
+          </Button>
+        </div>
+      )}
+      {away && <Problem>{x.t('away')}</Problem>}
+      {closed && (
+        <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
+      )}
+      {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
+      {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
+      {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
+      {sent && (
+        <div role="status" className="rounded-control bg-brand-soft p-3 font-semibold">
+          {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
+        </div>
+      )}
+      {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
+
+      {!kiosk && (
+        <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">
+          {(['menu', 'order'] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={tab === name}
+              onClick={() => setTab(name)}
+              className={cx('min-h-11 rounded-control font-semibold', tab === name && 'bg-surface shadow-sm')}
+            >
+              {x.t(name === 'menu' ? 'tab.menu' : visit.place === 'table' ? 'tab.table' : 'tab.order')}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'menu' ? (
+        <Menu menu={menu} onPick={setPicked} />
+      ) : (
+        <Bill state={state} canCall={visit.place === 'table' && !away} onPay={() => setSheet('pay')} />
+      )}
+
+      {canOrder && count > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
+          <div className="mx-auto max-w-2xl">
+            <Button wide onClick={() => setSheet('cart')}>
+              {x.t('cart.open', { count, amount: x.money(cartTotal(menu, here)) })}
+            </Button>
+          </div>
+        </div>
+      )}
+      {picked && (
+        <ItemSheet
+          menu={menu}
+          item={picked}
+          allergies={state.known?.allergies ?? []}
+          canOrder={canOrder}
+          onClose={() => setPicked(null)}
+          onAdd={(input) => {
+            setCart([...here, { key: newId(), input }])
+            setSent(null)
+            setPicked(null)
+          }}
+        />
+      )}
+      {sheet === 'cart' && (
+        <Cart
+          menu={menu}
+          cart={here}
+          state={state}
+          shop={shop}
+          kiosk={kiosk}
+          onChange={(next) => {
+            setCart(next)
+            if (next.length === 0) setSheet(null)
+          }}
+          onClose={() => setSheet(null)}
+          onSent={(result) => {
+            setCart([])
+            setSheet(null)
+            setSent(result)
+            setTab('order')
+            refresh()
+            scrollTo(0, 0)
+          }}
+        />
+      )}
+      {sheet === 'pay' && <Pay state={state} onClose={() => setSheet(null)} />}
+    </div>
+  )
+}
+
+function useIdle(active: boolean, seconds: number, onIdle: () => void) {
+  useEffect(() => {
+    if (!active) return
+    let timer = setTimeout(onIdle, seconds * 1000)
+    const again = () => {
+      clearTimeout(timer)
+      timer = setTimeout(onIdle, seconds * 1000)
+    }
+    const events = ['pointerdown', 'keydown', 'scroll'] as const
+    for (const name of events) addEventListener(name, again, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      for (const name of events) removeEventListener(name, again)
+    }
+  }, [active, seconds, onIdle])
+}
+
+/** The code on the card on the table, when the owner switched that check on. */
+function TableCode({ onDone }: { onDone: () => Promise<void> }) {
+  const x = useText()
+  const [code, setCode] = useState('')
+  const [message, setMessage] = useState('')
+  const check = async () => {
+    try {
+      const { ok } = await api.tableCode(code)
+      setMessage(ok ? '' : x.t('code.wrong'))
+      if (ok) await onDone()
+    } catch (e) {
+      setMessage(problemText(x, e))
+    }
+  }
+  return (
+    <div className="grid gap-2 rounded-card border border-line bg-surface p-3">
+      <Field
+        label={x.t('code.label')}
+        inputMode="numeric"
+        ltr
+        maxLength={4}
+        value={code}
+        onChange={setCode}
+      />
+      <Button disabled={code.length !== 4} onClick={check}>
+        {x.t('code.confirm')}
+      </Button>
+      <Problem>{message}</Problem>
+    </div>
+  )
+}
+
+/** Back from the gateway's page. Coming back proves nothing, so the server is asked until it knows. */
+function PaymentReturn({ onPaid }: { onPaid: () => Promise<void> }) {
+  const x = useText()
+  const [query] = useState(() => new URLSearchParams(location.search))
+  const id = query.get('payment')
+  const cancelled = query.has('cancelled')
+  const [payment, setPayment] = useState<Awaited<ReturnType<typeof api.payment>> | null>(null)
+  useEffect(() => {
+    if (!id) return
+    let timer: ReturnType<typeof setTimeout>
+    let stopped = false
+    const ask = async () => {
+      const next = await api.payment(id).catch(() => null)
+      if (stopped) return
+      if (next) setPayment(next)
+      // Somebody who went back without paying is not waited for.
+      if (!next || (next.state === 'waiting' && !cancelled)) timer = setTimeout(ask, 2000)
+      else {
+        history.replaceState(null, '', location.pathname)
+        if (next.state === 'paid') onPaid()
+      }
+    }
+    ask()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [id, cancelled, onPaid])
+  if (!id) return null
+  if (!payment) return <Note>{x.t('payment.checking')}</Note>
+  const state = payment.state === 'waiting' && cancelled ? 'cancelled' : payment.state
+  return (
+    <div role="status" className="grid gap-1 rounded-control bg-brand-soft p-3">
+      <p className="font-semibold">
+        {x.t(`payment.${state}`, { amount: x.money(payment.amountFils + payment.tipFils) })}
+      </p>
+      {payment.receiptToken && (
+        <a
+          className="font-semibold text-brand underline"
+          href={`/receipt/${payment.receiptToken}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {x.t('payment.receipt')}
+        </a>
+      )}
+    </div>
+  )
+}
