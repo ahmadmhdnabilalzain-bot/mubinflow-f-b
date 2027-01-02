@@ -21,13 +21,12 @@ export async function performance(ctx: Ctx, range: { from: string; to: string })
     const key = `${p.staffId}/${p.day}`
     groups.set(key, [...(groups.get(key) ?? []), p])
   }
-  // A day counts for the branch it started in, even when it ended in another.
-  const work = [...groups.values()]
-    .filter((list) => list[0]?.branchId === ctx.branch)
-    .map((list) => {
-      const { staffId, day } = list[0] as (typeof list)[number]
-      return { staffId, day, minutes: workOfDay(day, list).workedMinutes }
-    })
+  // Only the hours worked in this branch: a day may be split between two.
+  const work = [...groups.values()].flatMap((list) => {
+    const { staffId, day } = list[0] as (typeof list)[number]
+    const minutes = workOfDay(day, list).byBranch[ctx.branch]
+    return minutes ? [{ staffId, day, minutes }] : []
+  })
   const sales = await ctx.tx
     .selectFrom('people.sale')
     .select(['userId', 'businessDay', 'netFils', 'sourceId', 'invoiceId'])
