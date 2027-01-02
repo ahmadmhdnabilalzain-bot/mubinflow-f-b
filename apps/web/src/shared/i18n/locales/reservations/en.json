@@ -297,5 +297,8 @@
   "list_comma": ", ",
   "guest.allergies": "Is anybody in your party allergic to something?",
   "guest.allergies_hint": "Pick what they must not eat. We use it only to keep your table safe. Please also tell your waiter.",
-  "notice.allergy_to_check": "{name} wrote about an allergy in a booking from {channel}: “{note}”. Ask them and add it to the booking."
+  "notice.allergy_to_check": "{name} wrote about an allergy in a booking from {channel}: “{note}”. Ask them and add it to the booking.",
+  "rules.widget": "On your own website",
+  "rules.widget_hint": "Paste this where the booking form should appear. A deposit is paid in a new tab.",
+  "rules.widget_copy": "Copy the code"
 }
