@@ -4244,6 +4244,7 @@ export interface PlatformSyncPeer {
   version: string | null
   lastError: string | null
   recoverId: string | null
+  pushedPosition: number | null
 }
 
 export interface PlatformSyncReference {

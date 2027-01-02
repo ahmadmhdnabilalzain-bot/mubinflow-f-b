@@ -164,7 +164,12 @@ export class TestApp {
 
 /** A full server on its own database. Call close() in afterAll. */
 export async function createTestApp(
-  options: { nodeKind?: 'cloud' | 'venue'; publicUrl?: string; statusDir?: string } = {},
+  options: {
+    nodeKind?: 'cloud' | 'venue'
+    publicUrl?: string
+    statusDir?: string
+    env?: Record<string, string>
+  } = {},
 ): Promise<TestApp> {
   const name = `mf_test_${randomBytes(6).toString('hex')}`
   const admin = new pg.Client({ connectionString: ADMIN_URL('postgres') })
@@ -192,6 +197,7 @@ export async function createTestApp(
       MF_SCRYPT_COST: '1024',
       MF_PUBLIC_URL: options.publicUrl,
       MF_STATUS_DIR: options.statusDir,
+      ...options.env,
       // Every server has its own secret.
       MF_SECRET_KEY: randomBytes(32).toString('hex'),
     }),

@@ -203,6 +203,18 @@ export const PullPage = z.object({
 /** Records a venue server holds, sent again to a cloud that lost them. */
 export const RecoverRequest = z.object({ recover: Id, changes: z.array(SyncChange).max(5_000) })
 export const RecoveredRequest = z.object({ recover: Id })
+/**
+ * A venue asks the cloud for a certificate for its own name under the product's domain, so that phones open it over
+ * https with nothing to set up. Without "csr" the cloud only says the name and points it at "address". With one, it
+ * proves the name by DNS and returns the certificate. The private key never leaves the venue.
+ */
+export const CertificateRequest = z.object({
+  /** The venue computer's address in its own network. Only such addresses are accepted. */
+  address: z.string().regex(/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/),
+  csr: z.string().max(4_000).optional(),
+})
+/** name null: this cloud has no domain for venues. */
+export const CertificateAnswer = z.object({ name: z.string().nullable(), certificate: z.string().nullable() })
 export const PushRequest = z.object({
   /** Where these changes start and end in the sender's log. */
   from: Position,

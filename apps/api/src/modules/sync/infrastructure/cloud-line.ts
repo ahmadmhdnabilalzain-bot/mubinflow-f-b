@@ -13,6 +13,7 @@ import { readMigrations } from '../../../platform/migrate.ts'
 import { relayHeaders } from '../../../platform/relay.ts'
 import type { BranchGate, Services } from '../../../platform/services.ts'
 import { applyChanges } from './applier.ts'
+import { keepCertificate } from './certificate-keeper.ts'
 import { copyRows, readChanges, settledThrough } from './change-log.ts'
 import { CloudClient } from './cloud-client.ts'
 import { readMessage } from './line-message.ts'
@@ -71,6 +72,8 @@ export class CloudLine {
   #outgoing: LiveMessage[] = []
   /** The cloud said it does not know this server. */
   #forgotten = false
+  /** When the certificate is looked at next. */
+  #certificateDue = 0
   #copied: { tables: number; of: number } | null = null
 
   constructor(services: Services, http: FastifyInstance) {
@@ -251,6 +254,19 @@ export class CloudLine {
     const messages = this.#outgoing.splice(0)
     if (messages.length > 0) this.#tell({ t: 'live', messages })
     await this.#update({ lastSeenAt: this.#services.clock.now().toISOString(), lastError: null })
+    this.#lookAtCertificate(client)
+  }
+
+  /** Beside the sync, never in its way: an authority can take minutes. Twice a day, and in an hour after a failure. */
+  #lookAtCertificate(client: CloudClient): void {
+    const { certDir } = this.#services.config
+    const now = this.#services.clock.now()
+    if (!certDir || now.getTime() < this.#certificateDue) return
+    this.#certificateDue = now.getTime() + 12 * 3_600_000
+    keepCertificate(client, certDir, now).catch((error) => {
+      this.#certificateDue = now.getTime() + 3_600_000
+      this.#services.log.warn({ err: error }, 'No certificate from the cloud yet')
+    })
   }
 
   #as<T>(work: (ctx: Ctx) => Promise<T>): Promise<T> {
@@ -363,6 +379,13 @@ export class CloudLine {
           changes: page.changes,
         })
         reached = answer.position
+        await this.#as(({ tx }) =>
+          tx
+            .updateTable('platform.syncPeer')
+            .set({ pushedPosition: answer.position })
+            .where('id', '=', row.id)
+            .execute(),
+        )
         for (const id of answer.missingFiles) await this.#upload(client, id)
       }
       if (reached !== after) {
@@ -382,7 +405,7 @@ export class CloudLine {
     for (;;) {
       const row = await this.#row()
       if (row.receivedPosition === null) return
-      const page = await client.pull(row.receivedPosition)
+      const page = await client.pull(row.receivedPosition, row.pushedPosition)
       if (page.state === 'replaced') return this.#setState('replaced')
       if (page.recover) return this.#recover(client, page.recover, page.state)
       if (this.#link?.state === 'releasing' && Date.now() - this.#releasingSince > RELEASE_MS) {
@@ -424,7 +447,7 @@ export class CloudLine {
     await this.#as((ctx) =>
       ctx.tx
         .updateTable('platform.syncPeer')
-        .set({ receivedPosition: null, copyCursor: null, version: null })
+        .set({ receivedPosition: null, pushedPosition: null, copyCursor: null, version: null })
         .where('id', '=', link.id)
         .execute(),
     )
