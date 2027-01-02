@@ -9,7 +9,7 @@ import {
   type PaymentGateway,
 } from './infrastructure/gateway.ts'
 import { companies } from './infrastructure/registry.ts'
-import type { Standin } from './standins/kit.ts'
+import type { Standin, StandinWorld } from './standins/kit.ts'
 
 /** What every payment company's driver must do, each against a stand-in that behaves like that company. */
 
@@ -43,8 +43,10 @@ async function connected(company: GatewayCompany, values?: Record<string, string
   return { standin, world, connect, gateway: connect(values ?? standin.values) }
 }
 
-async function opened(gateway: PaymentGateway) {
+/** Opens a payment, and posts the form the guest's browser would post. */
+async function opened(gateway: PaymentGateway, world: StandinWorld) {
   const created = await gateway.createPayment(payment(ID))
+  if ('page' in created) world.submit?.(created.page)
   return created
 }
 
@@ -88,7 +90,7 @@ describe.each(real)('$id', (company) => {
 
   it('opens a payment of the right amount and is paid only when the company says so', async () => {
     const { gateway, world } = await connected(company)
-    const created = await opened(gateway)
+    const created = await opened(gateway, world)
     expect('payUrl' in created ? created.payUrl : created.page).toBeTruthy()
     expect(world.askedFils(created.ref)).toBe(12_345)
     await expect(gateway.status(created.ref)).resolves.toMatchObject({ state: 'pending' })
@@ -101,14 +103,14 @@ describe.each(real)('$id', (company) => {
 
   it('says failed when the card was declined', async () => {
     const { gateway, world } = await connected(company)
-    const { ref } = await opened(gateway)
+    const { ref } = await opened(gateway, world)
     world.decline(ref)
     await expect(gateway.status(ref)).resolves.toMatchObject({ state: 'failed' })
   })
 
   it('tells a silent company from one that says no, and never repeats a key in the error', async () => {
     const { standin, world, connect } = await connected(company)
-    const { ref } = await opened(connect(standin.values))
+    const { ref } = await opened(connect(standin.values), world)
     const down = (status: number) =>
       company.connect(
         { values: standin.values, testMode: true },
@@ -140,7 +142,7 @@ describe.each(real)('$id', (company) => {
 
   it('believes a callback only when it is proven, or asks the company', async () => {
     const { gateway, world } = await connected(company)
-    const { ref } = await opened(gateway)
+    const { ref } = await opened(gateway, world)
     world.pay(ref)
     const message = world.callback(ref)
     if (!message) {
@@ -153,15 +155,15 @@ describe.each(real)('$id', (company) => {
   })
 
   it('is not talked into "paid" by a forged callback', async () => {
-    const { gateway, standin } = await connected(company)
-    const { ref } = await opened(gateway)
+    const { gateway, world, standin } = await connected(company)
+    const { ref } = await opened(gateway, world)
     // The same payment at a stand-in where it was paid: its message, changed on the way or made up.
     const other = standin.open()
     const elsewhere = company.connect(
       { values: standin.values, testMode: true },
       { send: other.send, now: NOW },
     )
-    await opened(elsewhere)
+    await opened(elsewhere, other)
     other.pay(ref)
     const paid = other.callback(ref)
     if (!paid) return
@@ -178,7 +180,7 @@ describe.each(real)('$id', (company) => {
 
   it('gives money back in full and in part, as far as the company can', async () => {
     const { gateway, world } = await connected(company)
-    const { ref } = await opened(gateway)
+    const { ref } = await opened(gateway, world)
     world.pay(ref)
     if (company.can.refunds === 'none') return
     if (company.can.refunds === 'full_and_part') {

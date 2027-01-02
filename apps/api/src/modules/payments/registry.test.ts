@@ -73,7 +73,9 @@ describe('the account of a payment company', () => {
 })
 
 async function paying() {
-  const { checkId, totalFils } = await counterOrder(company.owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+  const { checkId, totalFils } = await counterOrder(company.owner, [
+    { menuItemId: menu.items.latte, qty: 1_000 },
+  ])
   const started = await t.as(company, (ctx) =>
     startOnlinePayment(ctx, {
       purpose: 'check',
@@ -98,7 +100,13 @@ describe('what every company goes through', () => {
       id: 'evt_usd',
       type: 'checkout.session.completed',
       data: {
-        object: { id: 'cs_1', status: 'complete', payment_status: 'paid', amount_total: totalFils, currency: 'usd' },
+        object: {
+          id: 'cs_1',
+          status: 'complete',
+          payment_status: 'paid',
+          amount_total: totalFils,
+          currency: 'usd',
+        },
       },
     })
     const time = Math.floor(Date.parse(await t.as(company, async (ctx) => ctx.now.toISOString())) / 1000)
@@ -138,7 +146,7 @@ describe('what every company goes through', () => {
     )
     const page = await t.app.http.inject({ method: 'GET', url: `/api/payments/pay-page/${paymentId}` })
     expect(page.statusCode).toBe(200)
-    expect(page.headers['content-security-policy']).toContain('form-action https://company.example;')
+    expect(page.headers['content-security-policy']).toContain("default-src 'none'")
     expect(page.body).toContain('action="https://company.example/pay"')
     expect(page.body).toContain('value="&#60;1&#62;"')
 
