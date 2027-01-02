@@ -830,5 +830,6 @@
   "fair.take": "Take {amount}",
   "fair.add": "Add a person",
   "fair.confirm": "This is the table",
-  "fair.who_had": "Who had what?"
+  "fair.who_had": "Who had what?",
+  "errors.tip_refunded": "This bill was given back. No tip can be added."
 }

@@ -124,6 +124,18 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
     if (shifts.length) expect(c.floatFils, `float on ${day}`).toBe(50_000 + added)
   }
 
+  // No tip is offered on a card payment that was given back.
+  for (const offered of await who.call(paymentsApi.cardTips)) {
+    const { back } = await venue.t.as(venue.company, (ctx) =>
+      ctx.tx
+        .selectFrom('payments.refund')
+        .select((eb) => eb.fn.coalesce(eb.fn.sum<string>('amountFils'), eb.lit(0)).as('back'))
+        .where('paymentId', '=', offered.paymentId)
+        .executeTakeFirstOrThrow(),
+    )
+    expect(Number(back), `tip offered on ${offered.invoiceNumber}`).toBeLessThan(offered.amountFils)
+  }
+
   // The VAT return against the papers.
   expect(vatReturn.vat, 'VAT return').toBe(net('vat'))
   expect(vatReturn.amount, 'VAT return, amounts').toBe(net('total') - net('vat') - net('rounding'))

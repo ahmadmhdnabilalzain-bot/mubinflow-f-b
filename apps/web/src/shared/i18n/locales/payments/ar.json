@@ -830,5 +830,6 @@
   "fair.take": "خذ {amount}",
   "fair.add": "أضف شخصاً",
   "fair.confirm": "هذه هي الطاولة",
-  "fair.who_had": "من شارك في ماذا؟"
+  "fair.who_had": "من شارك في ماذا؟",
+  "errors.tip_refunded": "أُعيد مبلغ هذه الفاتورة، ولا يمكن إضافة إكرامية."
 }
