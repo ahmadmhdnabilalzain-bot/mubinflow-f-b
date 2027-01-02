@@ -134,6 +134,8 @@ describe('a kiosk order', () => {
     await kiosk.call(api.kioskCard)
     await answer('declined')
     await expect(bill()).resolves.toMatchObject({ state: 'declined', openFils: 2_000 })
+    // The second try comes later. At the same instant, which try is the latest would be a toss-up.
+    t.clock.advance({ seconds: 5 })
     await kiosk.call(api.kioskCard)
     await answer('unsure')
     await expect(bill()).resolves.toMatchObject({ state: 'ask_staff' })
