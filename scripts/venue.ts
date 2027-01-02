@@ -178,7 +178,7 @@ try {
 
   // 1. An evening, connected to the cloud.
   const evening = new Stopwatch()
-  const memory = watchMemory(venue.pid, venue.admin.pool)
+  const memory = watchMemory([venue.pid], venue.admin.pool)
   say(`\nAn evening on the venue server: ${values.minutes} minutes, ${screens.length} screens`)
   const from = Date.now()
   const first = await playEvening(venue.base, evening, here, {
@@ -205,7 +205,7 @@ try {
   say(`\nThe line is out. Selling about ${orders} orders in ${minutes} minutes`)
   const day = new Stopwatch()
   const before = await counts(venue.admin.pool)
-  const dayMemory = watchMemory(venue.pid, venue.admin.pool)
+  const dayMemory = watchMemory([venue.pid], venue.admin.pool)
   const dayFrom = Date.now()
   const second: Promised = await playEvening(venue.base, day, here, {
     seconds: minutes * 60,
