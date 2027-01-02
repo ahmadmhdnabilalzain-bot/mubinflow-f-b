@@ -93,6 +93,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
     return {
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
+      whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
       name: brand?.name ?? branch.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,

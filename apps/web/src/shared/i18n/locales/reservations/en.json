@@ -414,5 +414,10 @@
   "guest.allergies_save": "Save allergies",
   "guest.allergies_saved": "The venue has your change",
   "fee_money": "Paid: {paid}. If the fee applies, {kept} is kept and {back} goes back. If not, all of it goes back.",
-  "notice.allergy_changed": "{name} changed the allergies of the booking at {at}. Open it and check."
+  "notice.allergy_changed": "{name} changed the allergies of the booking at {at}. Open it and check.",
+  "guest.whatsapp": "Ask us on WhatsApp",
+  "plan.min_short": "min {amount}",
+  "rules.whatsapp": "WhatsApp number for questions",
+  "rules.whatsapp_hint": "The booking page shows a button that opens a chat. Nobody needs it to book.",
+  "rules.part.whatsapp": "WhatsApp number"
 }

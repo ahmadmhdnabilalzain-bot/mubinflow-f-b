@@ -220,3 +220,33 @@ test('a guest corrects an allergy and is told what a cancellation gives back', a
   await guest.getByRole('button', { name: 'Cancel booking' }).click()
   await expect(guest.getByRole('dialog')).toContainText(/AED\s100\.00 you paid comes back/)
 })
+
+test('booking needs only a name and a mobile, each table says its facts, and WhatsApp is a button', async ({
+  page,
+}) => {
+  const { branchId } = await venue(page)
+  const { rules } = await api(page.request, reservationsApi.getRules, { branchId })
+  await api(page.request, reservationsApi.saveRules, {
+    body: { ...rules, whatsapp: '050 111 2222' },
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await expect(page.locator('[data-table="1"]')).toContainText('4 seats')
+  await expect(page.locator('[data-table="1"]')).toContainText('min 400')
+  await page.getByRole('button', { name: 'List' }).click()
+  const row = page.locator('[data-choice="1"]')
+  for (const fact of ['4 seats', 'Free', 'Inside', 'Non-smoking', 'Minimum spend']) {
+    await expect(row).toContainText(fact)
+  }
+  await expect(page.locator('input[type="email"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ask us on WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/971501112222',
+  )
+  await page.getByLabel('Name').fill('Noor')
+  await page.getByLabel('Phone').fill('0501230002')
+  await page.getByRole('button', { name: 'Book my table' }).click()
+  await expect(page.getByText('Your table is booked')).toBeVisible()
+})

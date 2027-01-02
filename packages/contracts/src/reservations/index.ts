@@ -125,6 +125,8 @@ export const BookingRules = z.object({
   /** How long a table is kept for a guest who is deciding or paying. */
   holdMinutes: z.int().min(3).max(60).default(10),
   spend: z.array(SpendRule).max(100).default([]),
+  /** A number guests may write to. The booking page then has a button that opens WhatsApp; booking never needs it. */
+  whatsapp: z.union([z.literal(''), Phone]).default(''),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -403,6 +405,8 @@ export const BookingVenue = z.object({
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
   pricedByTable: z.boolean().default(false),
+  /** Digits only, with the country code. */
+  whatsapp: z.string().nullable().default(null),
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
 
