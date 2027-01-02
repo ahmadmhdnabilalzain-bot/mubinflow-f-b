@@ -362,7 +362,6 @@
   "buffet.no_table": "No table",
   "buffet.left": "{count} min left",
   "buffet.over": "{count} min over",
-  "buffet.party": "{adults} adults · {children} children",
   "buffet.which_table": "Table",
   "buffet.adults": "Adults",
   "buffet.child_age": "Age of child {n}",
@@ -461,5 +460,9 @@
   "popup.emirates.AJM": "Ajman",
   "popup.emirates.UAQ": "Umm Al Quwain",
   "popup.emirates.RAK": "Ras Al Khaimah",
-  "popup.emirates.FUJ": "Fujairah"
+  "popup.emirates.FUJ": "Fujairah",
+  "buffet.grown_one": "{count} adult",
+  "buffet.grown_other": "{count} adults",
+  "buffet.young_one": "{count} child",
+  "buffet.young_other": "{count} children"
 }

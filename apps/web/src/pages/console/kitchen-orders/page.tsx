@@ -144,7 +144,10 @@ function Order({ order }: { order: InternalOrder }) {
         {order.lines.map((l) => (
           <li key={l.itemId} className="flex items-end justify-between gap-3">
             <span>
-              {format.number((l.sentQty ?? l.qty) / 1_000)} {l.unit} · {name(l)}
+              <bdi>
+                {format.number((l.sentQty ?? l.qty) / 1_000)} {l.unit}
+              </bdi>{' '}
+              · <bdi>{name(l)}</bdi>
               {l.sentQty !== null && l.sentQty !== l.qty && (
                 <span className="text-warn">
                   {' '}
@@ -241,7 +244,10 @@ function Plan() {
               {rows.map((r) => (
                 <li key={r.itemId} className="border-b border-line px-4 py-3 last:border-0">
                   <p className="text-lg font-semibold">
-                    {format.number(r.qty / 1_000)} {r.unit} · {name(r)}
+                    <bdi>
+                      {format.number(r.qty / 1_000)} {r.unit}
+                    </bdi>{' '}
+                    · <bdi>{name(r)}</bdi>
                   </p>
                   <p className="text-ink-soft">
                     {r.branches

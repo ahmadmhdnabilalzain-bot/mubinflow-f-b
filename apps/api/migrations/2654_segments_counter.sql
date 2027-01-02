@@ -31,6 +31,7 @@ create table segments.cup (
   drink text not null,
   drink_ar text,
   options text not null,
+  options_ar text not null,
   note text,
   created_at timestamptz not null,
   made_at timestamptz,

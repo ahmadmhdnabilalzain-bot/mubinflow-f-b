@@ -100,10 +100,8 @@ function Party({ sitting }: { sitting: Sitting }) {
             : t('buffet.left', { count: sitting.minutesLeft })}
         </span>
         <span className="text-ink-soft">
-          {t('buffet.party', {
-            adults: sitting.adults,
-            children: sitting.children + sitting.freeChildren,
-          })}
+          {t('buffet.grown', { count: sitting.adults })} ·{' '}
+          {t('buffet.young', { count: sitting.children + sitting.freeChildren })}
         </span>
       </button>
     </li>

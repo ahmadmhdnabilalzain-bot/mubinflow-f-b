@@ -362,7 +362,6 @@
   "buffet.no_table": "بدون طاولة",
   "buffet.left": "بقي {count} دقيقة",
   "buffet.over": "تجاوز {count} دقيقة",
-  "buffet.party": "البالغون {adults} · الأطفال {children}",
   "buffet.which_table": "الطاولة",
   "buffet.adults": "البالغون",
   "buffet.child_age": "عمر الطفل {n}",
@@ -461,5 +460,9 @@
   "popup.emirates.AJM": "عجمان",
   "popup.emirates.UAQ": "أم القيوين",
   "popup.emirates.RAK": "رأس الخيمة",
-  "popup.emirates.FUJ": "الفجيرة"
+  "popup.emirates.FUJ": "الفجيرة",
+  "buffet.grown_one": "{count} بالغ",
+  "buffet.grown_other": "{count} بالغين",
+  "buffet.young_one": "{count} طفل",
+  "buffet.young_other": "{count} أطفال"
 }

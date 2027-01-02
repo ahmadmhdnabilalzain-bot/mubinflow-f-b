@@ -71,7 +71,7 @@ function Queue({ cups }: { cups: Cup[] }) {
                     <span className="font-semibold">{name({ name: c.drink, nameAr: c.drinkAr })}</span>
                     {(c.options || c.note) && (
                       <span className="block text-ink-soft">
-                        {[c.options, c.note].filter(Boolean).join(' · ')}
+                        {[name({ name: c.options, nameAr: c.optionsAr }), c.note].filter(Boolean).join(' · ')}
                       </span>
                     )}
                   </span>

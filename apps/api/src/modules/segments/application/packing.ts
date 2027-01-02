@@ -2,7 +2,7 @@ import type { Bag, Order } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { optionText } from './tickets.ts'
+import { optionText, optionTextAr } from './tickets.ts'
 import { CLOUD_KITCHEN, requireVenue } from './venue.ts'
 
 /** Orders that leave in a bag. */
@@ -34,6 +34,7 @@ export async function updateBag(
       nameAr: l.nameAr,
       qty: l.qty,
       options: [optionText(l), l.note].filter(Boolean).join(' · '),
+      optionsAr: [optionTextAr(l), l.note].filter(Boolean).join(' · '),
       brand: brandOf(l.menuItemId),
       checked: checked.has(l.id),
     }))

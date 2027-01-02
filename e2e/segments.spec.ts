@@ -210,7 +210,7 @@ test('a buffet party is seated with its children and timed', async ({ page }) =>
   await page.getByLabel('Age of child 1').fill('7')
   await button(page, 'Start').click()
   await expect(page.getByText(/1(19|20) min left/)).toBeVisible()
-  await expect(page.getByText('2 adults · 1 children')).toBeVisible()
+  await expect(page.getByText('2 adults · 1 child')).toBeVisible()
   await goodEverywhere(page, '/buffet', { en: 'Buffet', ar: 'البوفيه' })
 })
 

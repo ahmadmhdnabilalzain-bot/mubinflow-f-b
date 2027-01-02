@@ -83,7 +83,7 @@ function BagCard({ bag }: { bag: Bag }) {
                 <span>
                   {format.number(l.qty / 1_000)} × {name(l)}
                   <span className="block text-base text-ink-soft">
-                    {[l.brand, l.options].filter(Boolean).join(' · ')}
+                    {[l.brand, name({ name: l.options, nameAr: l.optionsAr })].filter(Boolean).join(' · ')}
                   </span>
                 </span>
               }

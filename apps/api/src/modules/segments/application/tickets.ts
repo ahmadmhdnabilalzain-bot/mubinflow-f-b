@@ -8,6 +8,7 @@ import { updateBag } from './packing.ts'
 import { CAFE, CLOUD_KITCHEN } from './venue.ts'
 
 export const optionText = (line: OrderLine) => line.options.map((o) => o.name).join(' · ')
+export const optionTextAr = (line: OrderLine) => line.options.map((o) => o.nameAr || o.name).join(' · ')
 
 /** What was sent to the kitchen or cancelled shows up on cup labels and packing bags of the venues that use them. */
 export async function onOrderChanged(ctx: Ctx, orderId: string): Promise<void> {

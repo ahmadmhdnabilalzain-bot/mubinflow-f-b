@@ -89,8 +89,9 @@ export const Cup = z.object({
   name: z.string().nullable(),
   drink: z.string(),
   drinkAr: z.string().nullable(),
-  /** "Large · Oat", in the language of the menu. */
+  /** "Large · Oat". */
   options: z.string(),
+  optionsAr: z.string(),
   note: z.string().nullable(),
   index: z.int(),
   of: z.int(),
@@ -171,6 +172,7 @@ export const BagLine = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   options: z.string(),
+  optionsAr: z.string(),
   brand: z.string().nullable(),
   checked: z.boolean(),
 })

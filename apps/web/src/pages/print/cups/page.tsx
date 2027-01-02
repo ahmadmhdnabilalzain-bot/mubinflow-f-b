@@ -26,7 +26,7 @@ export default function CupLabels() {
                 <li key={c.id} className="w-56 break-inside-avoid rounded border border-line p-2 text-black">
                   <p className="text-xl font-bold">{c.name ?? `#${c.orderNumber}`}</p>
                   <p className="font-semibold">{name({ name: c.drink, nameAr: c.drinkAr })}</p>
-                  {c.options && <p>{c.options}</p>}
+                  {c.options && <p>{name({ name: c.options, nameAr: c.optionsAr })}</p>}
                   {c.note && <p>{c.note}</p>}
                   <p className="text-sm">
                     #{c.orderNumber} · {t('cafe.of', { index: c.index, of: c.of })} ·{' '}

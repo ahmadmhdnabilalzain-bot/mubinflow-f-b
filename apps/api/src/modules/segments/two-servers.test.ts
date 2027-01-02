@@ -1,11 +1,4 @@
-import {
-  bakeryApi,
-  canteenApi,
-  groupsApi,
-  hotelApi,
-  identityApi,
-  paymentsApi,
-} from '@mubinflow/contracts'
+import { bakeryApi, canteenApi, groupsApi, hotelApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { books, counterOrder, giveTrn } from '../../../test/payments-fixture.ts'

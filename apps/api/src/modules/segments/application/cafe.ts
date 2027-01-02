@@ -2,7 +2,7 @@ import type { Order } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { ingredientIndex, recordUsage } from '../../stock/index.ts'
-import { optionText } from './tickets.ts'
+import { optionText, optionTextAr } from './tickets.ts'
 import { CAFE, requireVenue, tradingDay } from './venue.ts'
 
 /** One label for each drink that was sent; cancelled drinks lose theirs. */
@@ -41,6 +41,7 @@ export async function updateCups(ctx: Ctx, order: Order): Promise<void> {
           drink: line.name,
           drinkAr: line.nameAr,
           options: optionText(line),
+          optionsAr: optionTextAr(line),
           note: line.note,
           createdAt: ctx.now.toISOString(),
         })
@@ -63,6 +64,7 @@ export async function listCups(ctx: Ctx) {
       'drink',
       'drinkAr',
       'options',
+      'optionsAr',
       'note',
       'ofTotal as of',
       'createdAt',

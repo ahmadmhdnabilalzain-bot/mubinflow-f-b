@@ -3114,6 +3114,7 @@ export interface SegmentsCup {
   drink: string
   drinkAr: string | null
   options: string
+  optionsAr: string
   note: string | null
   createdAt: string
   madeAt: string | null
