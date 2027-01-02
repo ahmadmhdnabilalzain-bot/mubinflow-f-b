@@ -2659,6 +2659,19 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAccrualAnswer {
+  id: string
+  companyId: string
+  month: string
+  fils: number
+  answeredBy: string | null
+  answeredAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAllocation {
   id: string
   companyId: string
@@ -7508,6 +7521,7 @@ export interface DB {
   'integrations.delivery': IntegrationsDelivery
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
+  'ledger.accrualAnswer': LedgerAccrualAnswer
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.assetCredit': LedgerAssetCredit
