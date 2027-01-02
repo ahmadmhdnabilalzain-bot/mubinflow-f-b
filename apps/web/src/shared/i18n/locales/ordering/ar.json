@@ -209,8 +209,6 @@
   "unsent.by_other": "{name}: {count} صنفاً لم يُرسل، {time}",
   "reopened.banner": "أُعيد فتح هذه الفاتورة. صحّحها ثم استلم الدفع.",
   "audit.reopened": "أعاد فتح فاتورة مغلقة",
-  "errors.guest_unknown": "أكّد رقم هاتفك أولًا",
-  "errors.offers_off": "العروض غير متاحة هنا",
   "errors.already_credited": "أُعيد مبلغ من هذه الفاتورة من قبل.",
   "suggest.title": "مع ذلك؟",
   "bill.title": "الحساب",

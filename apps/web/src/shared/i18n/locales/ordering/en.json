@@ -209,8 +209,6 @@
   "unsent.by_other": "{name}: {count} items not sent, {time}",
   "reopened.banner": "This bill was opened again. Correct it, then take payment.",
   "audit.reopened": "opened a closed bill again",
-  "errors.guest_unknown": "Confirm your phone number first",
-  "errors.offers_off": "Offers are not available here",
   "errors.already_credited": "Money was already given back on this bill.",
   "suggest.title": "With that?",
   "bill.title": "Bill",
