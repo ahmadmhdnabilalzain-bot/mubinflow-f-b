@@ -1,10 +1,11 @@
 /**
- * The order board and the kitchen's tickets change many times a second in a busy venue, and nobody reads them that
- * fast: thirty screens asking after every change kept the server behind. So each screen leaves this long between two
- * reads of one of them while changes keep coming. Everything else is read as soon as it changes.
+ * The order board changes many times a second in a busy venue, and nobody reads it that fast: thirty screens asking
+ * after every change kept the server behind. So each screen leaves this long between two reads of it while changes
+ * keep coming; the first change after a quiet spell is read at once. The kitchen's tickets, where an allergy or a
+ * void must not wait, and everything else are read as soon as they change.
  */
 export const LIVE_GAP_MS = 1_000
-const PACED: ReadonlySet<unknown> = new Set(['/ordering/board', '/ordering/kitchen'])
+const PACED: ReadonlySet<unknown> = new Set(['/ordering/board'])
 
 /** How long to leave between two reads of what is at this path of the API. */
 export const gapFor = (path: unknown) => (PACED.has(path) ? LIVE_GAP_MS : 0)
