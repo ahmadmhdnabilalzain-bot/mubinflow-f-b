@@ -11,6 +11,7 @@ import { invalid } from '../../../platform/errors.ts'
 import { JOURNEY_DAYS, journeyOf } from '../domain/journey.ts'
 import { inSendingHours } from '../domain/marketing.ts'
 import { createCampaign, marketingSettings } from './campaigns.ts'
+import { consentHistory, currentConsent } from './consent.ts'
 import { catchUpHabits } from './habits.ts'
 import { liveGuests } from './queries.ts'
 
@@ -58,8 +59,18 @@ async function newGuests(ctx: Ctx, sinceDays: number) {
   })
 }
 
-/** Which of these were written to already, by step. The campaigns themselves remember it. */
-async function writtenTo(ctx: Ctx): Promise<Map<string, Step>> {
+/** Which of these agreed to offers by one of these channels. Their latest answer counts. */
+async function agreed(ctx: Ctx, ids: string[], channels: ('whatsapp' | 'sms')[]): Promise<Set<string>> {
+  const may = new Set<string>()
+  for (const id of ids) {
+    const { marketing } = currentConsent(await consentHistory(ctx, id))
+    if (channels.some((channel) => marketing.includes(channel))) may.add(id)
+  }
+  return may
+}
+
+/** The steps a campaign was already made for, by guest, so that none is made twice. */
+async function picked(ctx: Ctx): Promise<Map<string, Step>> {
   const rows = await ctx.tx
     .selectFrom('guests.campaign')
     .select(['goal', sql<string[]>`coalesce(guest_ids, '{}')`.as('ids')])
@@ -67,9 +78,24 @@ async function writtenTo(ctx: Ctx): Promise<Map<string, Step>> {
     .where('createdAt', '>=', new Date(ctx.now.getTime() - 40 * 86_400_000).toISOString())
     .orderBy('goal')
     .execute()
-  const written = new Map<string, Step>()
-  for (const row of rows) for (const id of row.ids) written.set(id, row.goal?.split(':')[1] as Step)
-  return written
+  const steps = new Map<string, Step>()
+  for (const row of rows) for (const id of row.ids) steps.set(id, row.goal?.split(':')[1] as Step)
+  return steps
+}
+
+/** The last step a message really left for, or is about to: the weekly limit or a withdrawn yes can stop one. */
+async function writtenTo(ctx: Ctx, ids: string[]): Promise<Map<string, Step>> {
+  if (ids.length === 0) return new Map()
+  const rows = await ctx.tx
+    .selectFrom('guests.campaignMessage as m')
+    .innerJoin('guests.campaign as c', 'c.id', 'm.campaignId')
+    .select(['m.guestId', 'c.goal'])
+    .where('m.guestId', 'in', ids)
+    .where('m.status', 'in', ['pending', 'sent'])
+    .where('c.goal', 'in', ['journey:first', 'journey:second'])
+    .orderBy('c.goal')
+    .execute()
+  return new Map(rows.map((r) => [r.guestId, r.goal?.split(':')[1] as Step]))
 }
 
 export async function journeyOverview(ctx: Ctx): Promise<JourneyOverview> {
@@ -77,23 +103,8 @@ export async function journeyOverview(ctx: Ctx): Promise<JourneyOverview> {
   const decided = guests.filter((g) => g.journey.state !== 'on_the_way')
   const going = guests.filter((g) => g.journey.state === 'on_the_way')
   const ids = going.map((g) => g.id)
-  const may = new Set(
-    ids.length
-      ? (
-          await ctx.tx
-            .selectFrom('guests.guest as g')
-            .select('g.id')
-            .where('g.id', 'in', ids)
-            .where(
-              sql<boolean>`exists (select 1 from (select distinct on (c.channel) c.granted from guests.consent c
-                where c.guest_id = g.id and c.purpose = 'marketing' and c.channel in ('whatsapp', 'sms')
-                order by c.channel, c.at desc, c.row_version desc) latest where latest.granted)`,
-            )
-            .execute()
-        ).map((r) => r.id)
-      : [],
-  )
-  const written = await writtenTo(ctx)
+  const may = await agreed(ctx, ids, ['whatsapp', 'sms'])
+  const written = await writtenTo(ctx, ids)
   const onTheWay: JourneyGuest[] = going
     .map((g) => ({
       guestId: g.id,
@@ -125,8 +136,15 @@ export async function followNewGuests(ctx: Ctx): Promise<number> {
   if (!marketing.approvalConfirmed || !inSendingHours(ctx.now, marketing)) return 0
   await catchUpHabits(ctx)
   const today = localDate(ctx.now)
-  const written = await writtenTo(ctx)
-  const guests = (await newGuests(ctx, JOURNEY_DAYS)).filter((g) => g.journey.state === 'on_the_way')
+  const before = await picked(ctx)
+  const going = (await newGuests(ctx, JOURNEY_DAYS)).filter((g) => g.journey.state === 'on_the_way')
+  // Only those who agreed on this channel: nobody else is put on a list.
+  const may = await agreed(
+    ctx,
+    going.map((g) => g.id),
+    [settings.channel],
+  )
+  const guests = going.filter((g) => may.has(g.id))
   let count = 0
   for (const [index, step] of STEPS.entries()) {
     const { afterDays, messageEn, messageAr } = settings[step]
@@ -135,8 +153,8 @@ export async function followNewGuests(ctx: Ctx): Promise<number> {
         (g) =>
           g.journey.visits === index + 1 &&
           g.journey.lastVisit <= addDays(today, -afterDays) &&
-          written.get(g.id) !== step &&
-          !(step === 'first' && written.get(g.id) === 'second'),
+          before.get(g.id) !== step &&
+          !(step === 'first' && before.get(g.id) === 'second'),
       )
       .map((g) => g.id)
     for (let i = 0; i < ids.length; i += 2000) {

@@ -1,4 +1,12 @@
-import { type Allergen, guestsApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  type Allergen,
+  complaintsApi,
+  familyApi,
+  guestsApi,
+  identityApi,
+  paymentsApi,
+  promisesApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import type { DemoDish } from './menu.ts'
 import type { DemoVenue } from './venue.ts'
@@ -269,6 +277,30 @@ export async function hearGuests({ owner, branchId }: DemoVenue, guests: DemoGue
   for (const [name, rating, comment] of said) {
     const guestId = guests.find((g) => g.name === name)?.id ?? null
     await owner.call(guestsApi.addFeedback, { body: { guestId, rating, comment } })
+  }
+  // The complaint has somebody in charge; a regular is owed a dessert, and brings their children.
+  const me = await owner.call(identityApi.me)
+  const [complaint] = (await owner.call(guestsApi.feedback, { branchId, query: {} })).items
+  if (complaint) {
+    await owner.call(complaintsApi.take, { params: { id: complaint.id }, body: { userId: me.user.id } })
+  }
+  const khalid = guests.find((g) => g.name === 'Khalid Saeed')?.id
+  if (khalid) {
+    await owner.call(promisesApi.make, {
+      branchId,
+      body: { guestId: khalid, what: 'The next dessert is on us' },
+    })
+    await owner.call(familyApi.save, {
+      params: { id: khalid, childId: crypto.randomUUID() },
+      body: {
+        name: 'سلطان',
+        birthYear: 2020,
+        birthMonth: 1,
+        birthDay: 9,
+        allergies: ['peanuts'],
+        consent: true,
+      },
+    })
   }
   // Sold at the till, so the money is in the books.
   await owner.call(paymentsApi.sellValue, {

@@ -2,6 +2,7 @@ import { guestsApi, journeyApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { sell } from '../../../test/two-servers.ts'
+import { prepareCampaigns } from './application/campaigns.ts'
 import { followNewGuests, journeyOverview } from './application/journey.ts'
 
 let t: TestApp
@@ -58,15 +59,21 @@ describe('the first three weeks', () => {
       { name: 'Stays', visits: 2 },
     ])
 
-    // Stays came today, Quiet never agreed: the campaign is for the two who have not come, and reaches one.
+    // Stays came today, Quiet never agreed: only Once is written to.
     await follow(company)
     await follow(company)
     const first = await campaigns(company)
     expect(first).toHaveLength(1)
     expect(first[0]?.[0]).toBe('journey:first')
-    expect([...(first[0]?.[1] ?? [])].sort()).toEqual([once, quiet].sort())
+    expect(first[0]?.[1]).toEqual([once])
+    // Said as written only once there is a message for them.
+    await t.as(company, prepareCampaigns)
     const written = await company.owner.call(journeyApi.overview)
-    expect(written.onTheWay.find((g) => g.name === 'Once')?.written).toBe('first')
+    expect(written.onTheWay.map((g) => [g.name, g.written])).toEqual([
+      ['Once', 'first'],
+      ['Quiet', null],
+      ['Stays', null],
+    ])
 
     // A week on, the second step for the guest who came twice.
     t.clock.advance({ days: 7 })
