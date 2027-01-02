@@ -77,11 +77,11 @@ export function CheckDialog({
   const showActions = outside || asked
 
   const submit = async () => {
-    let files = fileIds
+    let signatureId: string | null = null
     if (signature) {
       setUploading(true)
       try {
-        files = [...fileIds, (await uploadFile(signature, { origin: 'document' })).id]
+        signatureId = (await uploadFile(signature, { origin: 'document' })).id
       } catch (error) {
         toast('error', errorText(error))
         return
@@ -107,7 +107,8 @@ export function CheckDialog({
       roomTemperature,
       correctiveAction: action,
       note,
-      fileIds: files,
+      fileIds,
+      signatureId,
       deviceName: navigator.userAgent.includes('Mobile') ? t('device.phone') : t('device.screen'),
       deviceAt: new Date().toISOString(),
     }

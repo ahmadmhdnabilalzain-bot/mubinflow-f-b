@@ -323,6 +323,19 @@ export async function missingFiles(
   )
 }
 
+/** What a venue may fetch: files of its company, without those that only some people may open. */
+export async function mayFetchFile(services: Services, peer: VenuePeer, id: string): Promise<boolean> {
+  const row = await asPeer(services, peer, ({ tx }) =>
+    tx
+      .selectFrom('platform.file')
+      .select('id')
+      .where('id', '=', id)
+      .where('permission', 'is', null)
+      .executeTakeFirst(),
+  )
+  return row !== undefined
+}
+
 export async function ownsFile(services: Services, peer: VenuePeer, id: string): Promise<boolean> {
   const row = await asPeer(services, peer, ({ tx }) =>
     tx.selectFrom('platform.file').select('id').where('id', '=', id).executeTakeFirst(),

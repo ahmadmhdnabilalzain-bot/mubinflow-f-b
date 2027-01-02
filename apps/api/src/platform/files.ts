@@ -1,8 +1,9 @@
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { Permission } from '@mubinflow/contracts'
 import sharp from 'sharp'
 import type { Ctx } from './context.ts'
-import { invalid } from './errors.ts'
+import { invalid, notFound } from './errors.ts'
 
 export type FileOrigin =
   'own_photo' | 'enhanced_photo' | 'licensed_photo' | 'library_illustration' | 'ai_image' | 'document'
@@ -123,4 +124,19 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
     })
     .execute()
   return { id, mime }
+}
+
+/**
+ * Lets only people with this permission open a file. Call it when a record takes in an uploaded file that is nobody else's
+ * business. A file that belongs to another kind of record already is refused.
+ */
+export async function protectFile(ctx: Ctx, id: string, permission: Permission): Promise<void> {
+  const file = await ctx.tx
+    .updateTable('platform.file')
+    .set({ permission, isPublic: false })
+    .where('id', '=', id)
+    .where((eb) => eb.or([eb('permission', 'is', null), eb('permission', '=', permission)]))
+    .returning('id')
+    .executeTakeFirst()
+  if (!file) throw notFound('File')
 }

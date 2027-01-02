@@ -1,4 +1,29 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import {
+  noteCreditNote,
+  noteSale,
+  remindExpiringDocuments,
+  remindOpenTasks,
+  remindWages,
+} from './application/reminders.ts'
+import { peopleRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from people. */
-export const peopleModule: AppModule = { name: 'people' }
+export const peopleModule: AppModule = {
+  name: 'people',
+  routes: peopleRoutes,
+  handlers: [
+    on('tax.invoice_issued', 'people.note_sale', noteSale),
+    on('tax.credit_note_issued', 'people.note_credit_note', noteCreditNote),
+  ],
+  schedules: [
+    {
+      name: 'people.document_expiry',
+      every: { day: '07:00' },
+      each: 'company',
+      run: remindExpiringDocuments,
+    },
+    { name: 'people.wages_due', every: { day: '08:00' }, each: 'company', run: remindWages },
+    { name: 'people.open_tasks', every: { day: '13:00' }, each: 'branch', run: remindOpenTasks },
+  ],
+}

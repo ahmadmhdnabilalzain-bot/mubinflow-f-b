@@ -2,6 +2,7 @@ import { complianceApi, identityApi, type LogInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { saveFile } from '../../platform/files.ts'
 import { complianceStatus, eventReadiness, mayServe, setUpCompliance } from './index.ts'
 
 let t: TestApp
@@ -590,5 +591,66 @@ describe('alcohol, shisha and events', () => {
     await give(event.id)
     const after = await t.as(c, (ctx) => eventReadiness(ctx, { date: '2027-03-01', name: 'dj noor' }))
     expect(after.ok).toBe(true)
+  })
+})
+
+describe('private files', () => {
+  it('opens a health card, a doctor’s note or a signature only for those it concerns', async () => {
+    const c = await fresh()
+    const upload = async () =>
+      (
+        await t.as(c, (ctx) =>
+          saveFile(ctx, {
+            data: Buffer.from('scan'),
+            mime: 'application/pdf',
+            origin: 'document',
+            isPublic: false,
+          }),
+        )
+      ).id
+    const open = async (who: TestCompany['owner'], id: string) =>
+      (
+        await t.app.http.inject({
+          url: `/api/files/${id}`,
+          headers: { authorization: `Bearer ${who.token}` },
+        })
+      ).statusCode
+    const cook = await t.person(c, 'kitchen')
+    const manager = await t.person(c, 'manager')
+
+    const card = await upload()
+    const { id: item } = await c.owner.call(complianceApi.addItem, {
+      body: { ruleKey: 'health_card', holderName: 'Ravi' },
+    })
+    await c.owner.call(complianceApi.addRecord, {
+      params: { id: item },
+      body: { expiresOn: '2027-12-01', fileIds: [card] },
+    })
+
+    const note = await upload()
+    const { id: incident } = await c.owner.call(complianceApi.reportIncident, {
+      body: { kind: 'injury', happenedAt: '2027-01-01T04:00:00.000Z', summary: 'Burn' },
+    })
+    await c.owner.call(complianceApi.updateIncident, { params: { id: incident }, body: { fileIds: [note] } })
+
+    const signature = await upload()
+    const fridge = await addFridge(c)
+    await cook.call(complianceApi.record, {
+      body: { kind: 'fridge', equipmentId: fridge, tempTenthC: 30, signatureId: signature },
+    })
+
+    for (const id of [card, note, signature]) {
+      expect(await open(cook, id)).toBe(404)
+      expect(await open(manager, id)).toBe(200)
+    }
+
+    // The branch's own licence stays open to all, and reaches a venue server for the inspector.
+    const licence = await upload()
+    const { id: trade } = await itemOf(c, 'trade_licence_dxb')
+    await c.owner.call(complianceApi.addRecord, {
+      params: { id: trade },
+      body: { expiresOn: '2027-12-01', fileIds: [licence] },
+    })
+    expect(await open(cook, licence)).toBe(200)
   })
 })

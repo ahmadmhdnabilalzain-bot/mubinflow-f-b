@@ -3,6 +3,7 @@ import { EMERGENCY_CONTACTS, INCIDENT_GUIDES, INCIDENT_KINDS } from '@mubinflow/
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { checkFiles } from './shared.ts'
 
 export function guides() {
@@ -125,6 +126,8 @@ export async function updateIncident(
     .executeTakeFirst()
   if (!row) throw notFound('Incident')
   await checkFiles(ctx, body.fileIds)
+  // Doctor's notes and reports about a guest's or a colleague's health.
+  for (const fileId of body.fileIds) await protectFile(ctx, fileId, 'compliance.manage')
   const facts = row.facts as Record<string, string>
   const changed: string[] = []
   // The history keeps what a fact said before it was changed.

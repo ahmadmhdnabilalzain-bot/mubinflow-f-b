@@ -33,6 +33,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { slotStatus, slotsOn } from '../domain/calendar.ts'
 import { judge, missingAnswer, type Problem, RECHECKED } from '../domain/judge.ts'
 import { checkFiles, currentBranch, own, type Text, today } from './shared.ts'
@@ -250,6 +251,8 @@ export async function todayView(ctx: Ctx): Promise<Today> {
 export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.record>) {
   const branch = await currentBranch(ctx)
   await checkFiles(ctx, input.fileIds)
+  // A signature is the person's own, not for every colleague to copy.
+  if (input.signatureId) await protectFile(ctx, input.signatureId, 'compliance.view')
   const kind = input.kind
 
   const original = input.correctsId ? await oneLog(ctx, branch.id, input.correctsId) : null
@@ -404,7 +407,7 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
       problem,
       correctiveAction: input.correctiveAction || null,
       note: input.note || null,
-      fileIds: input.fileIds,
+      fileIds: input.signatureId ? [...input.fileIds, input.signatureId] : input.fileIds,
       followsId,
       correctsId: original?.id ?? null,
       correctionReason: original ? input.correctionReason : null,

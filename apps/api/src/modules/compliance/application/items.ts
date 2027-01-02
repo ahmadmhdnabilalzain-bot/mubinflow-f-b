@@ -22,6 +22,7 @@ import { sql } from 'kysely'
 import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch, listBranches, listNames } from '../../identity/index.ts'
 import { itemState } from '../domain/calendar.ts'
@@ -329,6 +330,11 @@ export async function updateItem(ctx: Ctx, id: string, body: BodyOf<typeof compl
 export async function addRecord(ctx: Ctx, id: string, body: RecordInput) {
   const row = await itemRow(ctx, id, true)
   await checkFiles(ctx, body.fileIds)
+  // Health cards and certificates of a person are private. The branch's own papers stay open, and so reach a
+  // venue server for the inspector.
+  if (row.holder === 'staff') {
+    for (const fileId of body.fileIds) await protectFile(ctx, fileId, 'compliance.manage')
+  }
   const rule = row.ruleKey ? requirement(row.ruleKey) : undefined
   // A licence that is renewed has an end date. Without one it would look valid for ever.
   if (rule && rule.kind === 'paper' && rule.renewMonths !== null && !body.expiresOn) {

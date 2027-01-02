@@ -189,6 +189,8 @@ export const LogInput = z.object({
   correctiveAction: OptionalText,
   note: OptionalText,
   fileIds: Files,
+  /** An uploaded drawing of the person's signature. Only those who may see records can open it. */
+  signatureId: Id.nullish(),
   followsId: Id.nullish(),
   recheckOf: Id.nullish(),
   correctsId: Id.nullish(),

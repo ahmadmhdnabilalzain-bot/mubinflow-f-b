@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { invoiceNumbers, sell, until } from '../../../test/two-servers.ts'
+import { protectFile, saveFile } from '../../platform/files.ts'
 import { readMigrations } from '../../platform/migrate.ts'
 
 /** A computer in a venue can be stolen or tampered with. This plays one that knows the protocol and its token. */
@@ -127,6 +128,43 @@ describe('a venue server that misbehaves', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(socket.readyState).toBe(WebSocket.OPEN)
     socket.terminate()
+  })
+
+  it('cannot fetch a protected file, nor lift the protection', async () => {
+    const save = (data: string) =>
+      cloud.as(company, async (ctx) => {
+        const file = { data: Buffer.from(data), mime: 'text/plain', origin: 'document' as const }
+        return (await saveFile(ctx, { ...file, isPublic: false })).id
+      })
+    const bill = await save('a bill')
+    const passport = await save('a passport')
+    await cloud.as(company, (ctx) => protectFile(ctx, passport, 'people.view_staff'))
+    expect((await node('GET', `files/${bill}`)).body).toBe('a bill')
+    expect((await node('GET', `files/${passport}`)).statusCode).toBe(404)
+
+    const stored = () =>
+      cloud.as(company, ({ tx }) =>
+        tx.selectFrom('platform.file').selectAll().where('id', '=', passport).executeTakeFirstOrThrow(),
+      )
+    const before = await stored()
+    const response = await push(
+      'platform.file',
+      [
+        {
+          id: before.id,
+          company_id: before.companyId,
+          mime: before.mime,
+          size: before.size,
+          origin: before.origin,
+          is_public: true,
+          permission: null,
+        },
+      ],
+      'UPDATE',
+    )
+    expect(response.statusCode).toBe(200)
+    expect(await stored()).toMatchObject({ permission: 'people.view_staff', isPublic: false })
+    expect((await node('GET', `files/${passport}`)).statusCode).toBe(404)
   })
 
   it('gets nothing and decides nothing once it was replaced, but may deliver late sales for a while', async () => {
