@@ -11,7 +11,7 @@
  * Empties and uses the database MF_LOAD_DB (mubinflow_load). Fails when anything was lost, doubled or refused.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus, totalmem } from 'node:os'
 import { parseArgs } from 'node:util'
 import { createDatabase } from '../apps/api/src/platform/db.ts'
@@ -92,6 +92,8 @@ if (restored) {
   company = await setUp(databaseUrl, dataDir, size, say)
   if (values.saved) {
     await copy(name, kept.database)
+    // A setup that uploaded nothing has no folder yet.
+    mkdirSync(dataDir, { recursive: true })
     cpSync(dataDir, `${kept.dir}/files`, { recursive: true })
     writeFileSync(`${kept.dir}/company.json`, JSON.stringify(company))
   }
