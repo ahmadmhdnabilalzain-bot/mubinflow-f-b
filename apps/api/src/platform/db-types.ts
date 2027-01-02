@@ -2573,6 +2573,18 @@ export interface OperatorPlan {
   sort: number
 }
 
+export interface OperatorReminder {
+  id: string
+  companyId: string
+  code: string
+  onDate: string
+  stage: 'week' | 'day'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OperatorReseller {
   id: string
   name: string
@@ -5562,6 +5574,7 @@ export interface DB {
   'operator.notice': OperatorNotice
   'operator.pause': OperatorPause
   'operator.plan': OperatorPlan
+  'operator.reminder': OperatorReminder
   'operator.reseller': OperatorReseller
   'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
