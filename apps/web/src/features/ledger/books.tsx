@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   Card,
+  CheckboxField,
   ConfirmDialog,
   Dialog,
   EmptyState,
@@ -34,6 +35,7 @@ import {
 } from '@/shared/ui'
 import { todayDate, useMemoText } from './common.tsx'
 import { downloadText } from './download.ts'
+import { FinancialYears } from './year-end.tsx'
 
 export function Journal() {
   const t = useT('ledger')
@@ -179,6 +181,11 @@ function ManualEntry({ onClose }: { onClose: () => void }) {
   const accounts = useApi(ledgerApi.accounts)
   const [date, setDate] = useState(todayDate)
   const [note, setNote] = useState('')
+  // A correction of a year that was closed has to be meant: it is asked for where the date falls in one.
+  const { can } = useSession()
+  const years = useApi(ledgerApi.years)
+  const closed = years.data?.some((y) => y.state === 'closed' && date >= y.from && date <= y.to) ?? false
+  const [intoClosed, setIntoClosed] = useState(false)
   const blank = { accountId: '', debit: '', credit: '' }
   const [lines, setLines] = useState([blank, blank])
   const save = useAction(ledgerApi.postJournal, {
@@ -197,7 +204,15 @@ function ManualEntry({ onClose }: { onClose: () => void }) {
   const ready = used.length >= 2 && difference === 0 && note.trim().length >= 2
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate({ body: { date, branchId: null, note, lines: used } })
+    save.mutate({
+      body: {
+        date,
+        branchId: null,
+        note,
+        lines: used,
+        ...(closed && intoClosed ? { intoClosedYear: true } : {}),
+      },
+    })
   }
   return (
     <Dialog
@@ -213,6 +228,9 @@ function ManualEntry({ onClose }: { onClose: () => void }) {
       }
     >
       <form id="manual" onSubmit={submit} className="grid gap-4">
+        {closed && can('ledger.adjust_closed') && (
+          <CheckboxField label={t('year.into_closed')} checked={intoClosed} onChange={setIntoClosed} />
+        )}
         <TextField label={t('date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         <TextField label={t('journal.note')} value={note} onChange={(e) => setNote(e.target.value)} />
         {lines.map((line, i) => (
@@ -508,6 +526,7 @@ export function CloseBooks() {
         action={t('close.action')}
         busy={close.isPending}
       />
+      <FinancialYears />
     </div>
   )
 }

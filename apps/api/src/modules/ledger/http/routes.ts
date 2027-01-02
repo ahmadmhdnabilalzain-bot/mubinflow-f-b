@@ -25,6 +25,7 @@ import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../applica
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
 import { listVatPayments, recordVatPayment } from '../application/vat-payment.ts'
+import { closeYear, fileYear, reopenYear, years } from '../application/year-end.ts'
 
 const ok = { ok: true as const }
 
@@ -176,6 +177,19 @@ export function ledgerRoutes(implement: Implement): void {
   })
   implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
+  implement(ledgerApi.years, (ctx) => years(ctx))
+  implement(ledgerApi.closeYear, async (ctx, { body }) => {
+    await closeYear(ctx, body.yearEnd)
+    return ok
+  })
+  implement(ledgerApi.reopenYear, async (ctx, { body }) => {
+    await reopenYear(ctx, body.yearEnd)
+    return ok
+  })
+  implement(ledgerApi.fileYear, async (ctx, { body }) => {
+    await fileYear(ctx, body.yearEnd)
+    return ok
+  })
   implement(ledgerApi.vatPayments, (ctx) => listVatPayments(ctx))
   implement(ledgerApi.recordVatPayment, async (ctx, { body }) => {
     await recordVatPayment(ctx, body)

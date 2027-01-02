@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
 import {
   addMonths,
+  financialYear,
   monthOf,
   monthRange,
   profitPeriods,
@@ -22,6 +23,8 @@ import {
 } from '../domain/periods.ts'
 import { ensureChart, within } from './accounts.ts'
 import { ofEntityLines } from './entity-lines.ts'
+import { ledgerSettings } from './forecast.ts'
+import { retainedAccount } from './year-end.ts'
 
 export async function today(ctx: Ctx, branchId?: string): Promise<string> {
   const branch = branchId ? await getBranch(ctx, branchId) : (await listBranches(ctx))[0]
@@ -314,6 +317,48 @@ async function balancesOfEntity(
   return rows
 }
 
+/**
+ * The accounts as they stand on a day: income and costs since the financial year began, and what the earlier years
+ * earned in the one account kept for it. Worked out when read, so that a late entry in an old year is carried too.
+ */
+async function atYearEnd(
+  ctx: Ctx,
+  query: { to: string; branchId?: string | undefined; entityId?: string | undefined },
+): Promise<Balance[]> {
+  const month = (await ledgerSettings(ctx)).yearEndMonth ?? 12
+  const start = financialYear(query.to, month).from
+  const about = { branchId: query.branchId, entityId: query.entityId }
+  const all = await balances(ctx, { to: query.to, ...about })
+  const before = await balances(ctx, { to: addDays(start, -1), ...about })
+  const isOld = (b: Balance) => b.type === 'income' || b.type === 'expense'
+  const old = new Map(before.filter(isOld).map((b) => [b.accountId, b]))
+  const carried = [...old.values()].reduce((s, b) => s + b.credit - b.debit, 0)
+  const out = all.map((b) => {
+    const past = old.get(b.accountId)
+    return past ? { ...b, debit: b.debit - past.debit, credit: b.credit - past.credit } : b
+  })
+  if (carried === 0) return out
+  const retained = await retainedAccount(ctx)
+  const held = out.find((b) => b.accountId === retained.id)
+  const add = { debit: Math.max(-carried, 0), credit: Math.max(carried, 0) }
+  if (held) {
+    held.debit += add.debit
+    held.credit += add.credit
+    return out
+  }
+  const row: Balance = {
+    accountId: retained.id,
+    code: retained.code,
+    name: retained.name,
+    nameAr: retained.nameAr,
+    type: 'equity',
+    group: 'balance',
+    money: false,
+    ...add,
+  }
+  return [...out, row].sort((a, b) => a.code.localeCompare(b.code))
+}
+
 const natural = (b: Balance) =>
   b.type === 'asset' || b.type === 'expense' ? b.debit - b.credit : b.credit - b.debit
 
@@ -338,7 +383,7 @@ export async function statements(
   const { entityId } = query
   const theirs = entityId ? await ofEntityLines(ctx, [entityId], 'l') : sql<boolean>`true`
   const period = await balances(ctx, query)
-  const ever = await balances(ctx, { to: query.to, branchId: query.branchId, entityId })
+  const ever = await atYearEnd(ctx, query)
   const before = await balances(ctx, { to: addDays(query.from, -1), branchId: query.branchId, entityId })
   const cash = (list: Balance[]) => list.filter((b) => b.money).reduce((s, b) => s + b.debit - b.credit, 0)
   const flow = await sql<{ sourceType: string; amountFils: number }>`

@@ -2894,6 +2894,21 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LedgerYearStep {
+  id: string
+  companyId: string
+  yearEnd: string
+  stepNo: number
+  step: 'closed' | 'reopened' | 'filed'
+  lockId: string | null
+  madeAt: string
+  madeBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LibraryOptionGroup {
   id: string
   companyId: string
@@ -7145,6 +7160,7 @@ export interface DB {
   'ledger.recurring': LedgerRecurring
   'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
+  'ledger.yearStep': LedgerYearStep
   'library.optionGroup': LibraryOptionGroup
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
