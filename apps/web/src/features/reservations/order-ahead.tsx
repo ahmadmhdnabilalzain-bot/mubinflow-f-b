@@ -1,6 +1,7 @@
 import { type GuestMenu, type OrderAhead, reservationsApi } from '@mubinflow/contracts'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { keptPicks } from '@/features/reservations/extras'
 import { ApiError, useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -29,7 +30,8 @@ const moments = (from: string, to: string) => {
 export function OrderAheadCard({ token }: { token: string }) {
   const t = useT('reservations')
   const view = useApi(reservationsApi.myOrderAhead, { params: { token } })
-  const [open, setOpen] = useState(false)
+  // What was chosen while booking is waiting to be paid.
+  const [open, setOpen] = useState(() => Object.values(keptPicks(token)).some((qty) => qty > 0))
   if (!view.data) return null
   const { order } = view.data
   return (
@@ -115,7 +117,9 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
   const format = useFormat()
   const errorText = useErrorText('reservations')
   const { lang } = useI18n()
-  const [lines, setLines] = useState<Record<string, Line>>({})
+  const [lines, setLines] = useState<Record<string, Line>>(() =>
+    Object.fromEntries(Object.entries(keptPicks(token)).map(([id, qty]) => [id, { qty, picks: {} }])),
+  )
   const times = moments(view.earliest, view.latest)
   const [readyAt, setReadyAt] = useState(view.earliest)
   const [agreed, setAgreed] = useState(false)
@@ -151,6 +155,8 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
     .flatMap((i) => (i.needsId ? (i.minAge ?? (i.type === 'shisha' ? 18 : 21)) : []))
   const age = ages.length ? Math.max(...ages) : null
   const [oldEnough, setOldEnough] = useState(false)
+  // Chosen while booking, but not served at this table or hour.
+  const dropped = Object.entries(lines).some(([id, line]) => line.qty > 0 && !items.has(id))
   const warned = send.error instanceof ApiError && send.error.code === 'allergy'
   const put = (id: string, change: Partial<Line>) =>
     setLines((all) => ({ ...all, [id]: { qty: 0, picks: {}, ...all[id], ...change } }))
@@ -286,6 +292,7 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
           })}
         </section>
       ))}
+      {dropped && <p role="status">{t('extras.not_here')}</p>}
       <p className="text-sm text-ink-soft">{t('ahead.at_table')}</p>
       <SelectField
         label={t('ahead.ready_at')}
