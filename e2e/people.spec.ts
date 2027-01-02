@@ -902,3 +902,25 @@ test('a new waiter’s first shift: tasks ticked on the phone, and signed once e
   await expect(page.getByRole('heading', { name: 'الوردية الأولى للموظفين الجدد' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('the year’s staff costs are listed with the owner’s own prices', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveDocument, {
+    params: { id: crypto.randomUUID() },
+    body: { staffId: sara.staffId, kind: 'visa', expiresOn: day(60) },
+  })
+  await page.goto('/team/costs')
+  await expect(page.getByText(/Not in the totals until you enter a price:.*Visa/)).toBeVisible()
+  await page.getByLabel('Visa', { exact: true }).fill('5500')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('costs-to-pay')).toContainText('5,500.00')
+  await expect(page.getByTestId('cost-person').getByText(/Visa · .*5,500\.00/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'ما سيكلّفه كل موظف' })).toBeVisible()
+  await expectGoodPage(page)
+})

@@ -17,6 +17,7 @@ Staff files, training, rota, attendance, leave, payroll, the bank's wage file, a
 | Checklists with photos | Team, Checklists |
 | Shift handover: what broke, what ran out, who is unhappy, signed by the next shift | `/my`, Team, Handovers |
 | First shift of a new person: short tasks, signed off | `/my`, Team, First shift |
+| What each person will cost in the next twelve months | Team, Cost ahead |
 | A person's own shifts, swaps, hours, leave, payslips and papers running out, as a phone app in nine languages | `/my`, `/clock`, payslip |
 
 Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `holidays.ts`.
@@ -51,6 +52,10 @@ Whoever ends a shift writes on `/my`; anyone else who comes in signs "I have rea
 ## First shift
 
 A manager starts it for a new person who has a sign-in. The list is short and depends on the job. Clocking in and, for people who take orders, ordering, sending and paying on the practice till (`practisedSteps` in ordering) tick themselves; the rest the person confirms. A manager other than that person signs when all are done. Only practice shifts started after the first shift was started count.
+
+## Cost ahead
+
+Papers fall in the month they run out (the newest of each kind; an expired one falls now), the flight ticket on the anniversary of the start date from the first full year, and end of service as what the gratuity rule grows by each month, until the last day of somebody leaving. Prices are the company's own (`people.cost_prices`); a cost without a price is listed and left out of the totals. Nothing is guessed about a paper that is not in the file. It needs pay figures, so it is cloud only and for `people.view_pay`.
 
 ## Law on working time and wages
 

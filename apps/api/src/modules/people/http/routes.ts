@@ -3,6 +3,7 @@ import type { Implement } from '../../../platform/http.ts'
 import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
+import * as costs from '../application/costs.ts'
 import * as firstDay from '../application/first-day.ts'
 import * as handover from '../application/handover.ts'
 import * as help from '../application/help.ts'
@@ -111,6 +112,8 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.firstDays, (ctx) => firstDay.firstDays(ctx))
   implement(peopleApi.startFirstDay, (ctx, { body }) => firstDay.startFirstDay(ctx, body))
   implement(peopleApi.signFirstDay, (ctx, { params }) => firstDay.signFirstDay(ctx, params.id))
+  implement(peopleApi.staffCosts, (ctx) => costs.staffCosts(ctx))
+  implement(peopleApi.saveStaffCostPrices, (ctx, { body }) => costs.saveCostPrices(ctx, body))
   implement(peopleApi.procedures, (ctx) => help.procedures(ctx))
   implement(peopleApi.saveProcedure, (ctx, { params, body }) => help.saveProcedure(ctx, params.id, body))
   implement(peopleApi.findHelp, (ctx, { query }) => help.findHelp(ctx, query.q))

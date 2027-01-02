@@ -183,6 +183,8 @@
   "team/handover.first": "Ask tonight’s closer to hand over on “My work”",
   "team/first-day.body": "The short tasks of a new person’s first day. The clock and the practice till tick themselves, and you sign when all are done.",
   "team/first-day.first": "Start the first shift of the newest person",
+  "team/costs.body": "What the team will cost in the next twelve months: renewals, flight tickets and end of service. The dates come from the staff files, the prices from you.",
+  "team/costs.first": "Enter your prices at the bottom of the page",
   "team/staff.body": "Everyone who works for you, their documents and their pay. Rota, attendance and payroll all start from here.",
   "team/staff.first": "Add the first staff member",
   "team/rota.body": "Plan who works when, a week at a time. Warnings show while you plan.",
