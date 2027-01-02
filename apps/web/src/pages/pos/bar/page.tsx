@@ -11,6 +11,7 @@ import { newId } from '@mubinflow/core'
 import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { BottleRuns } from '@/features/nightlife/bottle-runs.tsx'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
@@ -58,6 +59,7 @@ export default function BarPage() {
       </NightHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <PendingTerminalTasks />
+        <BottleRuns />
         <QueryView query={tabs}>
           {(all) => {
             const current = all.find((x) => x.id === chosen) ?? null

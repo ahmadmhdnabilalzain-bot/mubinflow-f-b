@@ -3250,6 +3250,27 @@ export interface NightlifeBottle {
   rowNode: string | null
 }
 
+export interface NightlifeBottleRun {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  lineId: string
+  itemName: string
+  itemNameAr: string | null
+  state: Generated<'waiting' | 'taken' | 'delivered'>
+  madeAt: string
+  takenAt: string | null
+  takenByName: string | null
+  deliveredAt: string | null
+  deliveredByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeCloak {
   id: string
   companyId: string
@@ -7783,6 +7804,7 @@ export interface DB {
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
   'nightlife.bottle': NightlifeBottle
+  'nightlife.bottleRun': NightlifeBottleRun
   'nightlife.cloak': NightlifeCloak
   'nightlife.coalRound': NightlifeCoalRound
   'nightlife.comp': NightlifeComp

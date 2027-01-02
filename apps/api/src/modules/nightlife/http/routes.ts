@@ -1,6 +1,7 @@
 import { nightlifeApi, ticketsApi, ticketsPublicApi, valetApi, valetPublicApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
+import * as runs from '../application/bottle-runs.ts'
 import * as cloak from '../application/cloakroom.ts'
 import * as closing from '../application/closing.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
@@ -123,6 +124,9 @@ export function nightlifeRoutes(register: Implement): void {
     valet.carStatus(ctx, params.branchId, params.token),
   )
   register.public(valetPublicApi.ask, (ctx, { params }) => valet.bringCar(ctx, params.branchId, params.token))
+  implement(api.bottleRuns, (ctx) => runs.bottleRuns(ctx))
+  implement(api.takeBottle, (ctx, { params, body }) => done(runs.takeBottle(ctx, params.id, body.code)))
+  implement(api.deliverBottle, (ctx, { params }) => done(runs.deliverBottle(ctx, params.id)))
   implement(api.cloak, (ctx) => cloak.cloakList(ctx))
   implement(api.takeCoat, (ctx, { body }) => cloak.takeCoat(ctx, body))
   implement(api.returnCoat, (ctx, { params }) => done(cloak.returnCoat(ctx, params.id)))

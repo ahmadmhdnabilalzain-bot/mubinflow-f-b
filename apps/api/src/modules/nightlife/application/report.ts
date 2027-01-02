@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
 import { firstEntries } from '../domain/rules.ts'
+import { bottlesOfNight } from './bottle-runs.ts'
 import { movementsOf, viewEvents } from './events.ts'
 import { promoterRows } from './promoters.ts'
 import { eventRow } from './shared.ts'
@@ -97,6 +98,7 @@ export async function nightReport(ctx: Ctx, eventId: string): Promise<NightRepor
         .map((w) => w.walkoutFils),
     ),
     openTabs,
+    bottles: await bottlesOfNight(ctx, day),
     profitFils: takings - row.feeFils - row.promoFils - commissionFils,
     promoters: earned,
   }

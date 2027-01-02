@@ -88,3 +88,85 @@ describe('what a promoter really brought', () => {
     expect(row?.commissionFils).toBe(2_000 + Math.round((row?.spendFils ?? 0) * 0.1))
   })
 })
+
+describe('a bottle on its way to the table', () => {
+  async function sold() {
+    const n = await night()
+    const bottle = crypto.randomUUID()
+    await t.as(n.company, async (ctx) => {
+      await ctx.tx
+        .insertInto('catalog.item')
+        .values({
+          id: bottle,
+          companyId: ctx.companyId,
+          brandId: n.menu.brandId,
+          name: 'Gin service',
+          nameAr: 'خدمة الجن',
+          priceFils: 90_000,
+          barcode: '6291000000017',
+          allergensConfirmed: true,
+          type: 'alcohol',
+          prepArea: 'bar',
+        })
+        .execute()
+      await ctx.tx
+        .insertInto('catalog.sectionItem')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          sectionId: n.menu.sectionId,
+          itemId: bottle,
+          position: 30,
+        })
+        .execute()
+    })
+    await setUpNights(n.company, n.menu.items, { packageItemIds: [bottle] })
+    const tab = await n.owner.call(nightlifeApi.openTab, { body: { name: 'Booth 3' } })
+    await idChecked(n.owner, tab.orderId)
+    await n.owner.call(nightlifeApi.sellPackage, {
+      params: { id: tab.orderId },
+      body: { menuItemId: bottle, choices: [] },
+    })
+    const runs = () => n.owner.call(nightlifeApi.bottleRuns)
+    const report = async () => (await n.owner.call(nightlifeApi.report, { params: { id: n.id } })).bottles
+    const [run] = await runs()
+    return { ...n, tab, run: run?.id ?? '', runs, report }
+  }
+
+  it('is taken by scanning that bottle, then brought to the table, each with a name', async () => {
+    const b = await sold()
+    expect(await b.runs()).toMatchObject([
+      { item: 'Gin service', where: 'Booth 3', state: 'waiting', needsCode: true },
+    ])
+    const runner = await t.person(b.company, 'waiter', { branchId: b.company.branchId, name: 'Sami' })
+    const take = (code?: string) =>
+      runner.call(nightlifeApi.takeBottle, { params: { id: b.run }, body: code ? { code } : {} })
+    await expect(take()).rejects.toMatchObject({ code: 'scan_needed' })
+    await expect(take('1111111111111')).rejects.toMatchObject({ code: 'wrong_bottle' })
+    await expect(runner.call(nightlifeApi.deliverBottle, { params: { id: b.run } })).rejects.toMatchObject({
+      code: 'not_taken',
+    })
+    await take('6291000000017')
+    expect(await b.runs()).toMatchObject([{ state: 'taken', takenBy: 'Sami' }])
+    expect(await b.report()).toMatchObject({
+      sold: 1,
+      delivered: 0,
+      missing: [{ state: 'taken', takenBy: 'Sami' }],
+    })
+    await runner.call(nightlifeApi.deliverBottle, { params: { id: b.run } })
+    expect(await b.runs()).toEqual([])
+    expect(await b.report()).toEqual({ sold: 1, delivered: 1, missing: [] })
+  })
+
+  it('stays in the night’s figures when it left the bar and was then taken off the bill', async () => {
+    const b = await sold()
+    await b.owner.call(nightlifeApi.takeBottle, { params: { id: b.run }, body: { code: '6291000000017' } })
+    const order = await b.owner.call(orderingApi.order, { params: { id: b.tab.orderId } })
+    await b.owner.call(orderingApi.cancelLine, {
+      params: { id: order.lines[0]?.id ?? '' },
+      body: { reason: 'Changed mind', made: false },
+    })
+    expect(await b.runs()).toEqual([])
+    expect(await b.report()).toMatchObject({ missing: [{ state: 'taken', offBill: true }] })
+  })
+})
