@@ -5,7 +5,12 @@ One place for keys, models, limits and cost: `apps/api/src/platform/ai`. The set
 ## How to use it
 
 - Text: `askModel(services, { companyId, branchId }, purpose, { instructions, text, files, schema })`, or queue it with `aiJobKind` and `queueAiJob` when somebody waits for the result.
-- Anything else, such as pictures: `grantFor(ctx, 'fal')` gives provider, model and key or refuses; call outside any transaction; then `recordUse(ctx, grant, purpose, { inputTokens, outputTokens, images })`.
+- Pictures, all in `platform/ai/account.ts`:
+  - `imageQuote(ctx, provider)`: price per picture, used, limit and left, whose key. Spends nothing.
+  - `reserveImages(ctx, provider, n)`: gives `{ grant, holdId }` or refuses the whole batch; two batches cannot both pass the limit. `grant.keySource` says whose key.
+  - After each call outside any transaction: `recordUse(ctx, grant, purpose, { inputTokens, outputTokens, images }, holdId)` with only the pictures that came back. A call that failed at no cost records nothing.
+  - `releaseHold(ctx, holdId)` when the batch is over. A forgotten hold lapses after 30 minutes.
+  - `sellerImageGrant(config.ai, provider)`: the seller's key outside any company, for the seller's own scripts.
 - Check the shape of every answer before using it, and show a person what was read before it is saved. The instructions are ours; whatever a file or a person wrote goes in `text` or `files` only.
 - Never send a guest's personal data.
 
@@ -29,6 +34,7 @@ A file is sent only after `protectFile` has taken it: somebody else's private up
 | --- | --- |
 | `MF_AI_ANTHROPIC_KEY`, `MF_AI_GEMINI_KEY`, `MF_AI_OPENAI_KEY`, `MF_AI_FAL_KEY` | The seller's keys |
 | `MF_AI_MODELS` | `{"provider":"model"}`: the usual model of each |
+| `MF_AI_IMAGE_MODELS` | `{"provider":"model"}` for pictures. Needed for Gemini and OpenAI, whose picture model is not their text model |
 | `MF_AI_PRICES` | `{"model":{"input":1,"output":5,"image":0.04}}`: US dollars per million tokens, and per picture |
 | `MF_AI_SELLER_LIMIT_FILS` | The most one company spends in a month on the seller's keys |
 
@@ -37,6 +43,6 @@ A model without a price is refused: its cost could not be counted.
 ## Open
 
 - No call has reached a real provider. The request and answer shapes are taken from the official SDKs; the providers' documentation sites could not be opened.
-- Two calls made at the same moment can both pass the limit.
+- Two text calls made at the same moment can both pass the limit. Batches of pictures cannot.
 - The bill reader still has its own key and a model written in code (`purchasing.reader_account`, `CLAUDE_MODEL`), from before this service. A company that has one keeps using it; moving it here would make this the only place.
 - A menu reading takes up to 300 dishes and one translating 150 texts; press again for the rest.
