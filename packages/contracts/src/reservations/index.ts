@@ -16,6 +16,7 @@ import {
 } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
+import { briefingApi } from './briefing.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -127,12 +128,20 @@ export const BookingRules = z.object({
   /** How long a table is kept for a guest who is deciding or paying. */
   holdMinutes: z.int().min(3).max(60).default(10),
   spend: z.array(SpendRule).max(100).default([]),
+  /** Guests at the door put themselves on the waiting list from their own phone. */
+  waitlistOnline: z.boolean().default(false),
   /** A number guests may write to. The booking page then has a button that opens WhatsApp; booking never needs it. */
   whatsapp: z.union([z.literal(''), Phone]).default(''),
   /** A booked guest orders and pays food and drinks before coming. */
   orderAhead: z.boolean().default(false),
   /** Cancelling this many hours before gives what was ordered ahead back. Null: no refund once paid. */
   aheadFreeHours: z.int().min(0).max(240).nullable().default(null),
+  /** Shisha ahead, at a smoking table, with the age confirmed and the ID seen at the table. */
+  aheadShisha: z.boolean().default(false),
+  /** Alcohol ahead, at a table the licence covers, with the age confirmed and the ID seen at the table. */
+  aheadAlcohol: z.boolean().default(false),
+  /** Menu items offered while booking, such as a set menu, a cake or a bottle. Paid as food ordered ahead. */
+  aheadExtras: z.array(Id).max(12).default([]),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -207,6 +216,8 @@ export const Reservation = z.object({
   minSpendFils: z.int().default(0),
   /** Food and drinks ordered and paid before coming. */
   aheadFils: z.int().default(0),
+  /** Something was ordered ahead, paid or about to be. */
+  ahead: z.boolean().default(false),
   /** The guest picked the table on the plan. */
   chosenByGuest: z.boolean().default(false),
   /** Not paid yet: the table is let go then. */
@@ -413,6 +424,21 @@ export const BookingVenue = z.object({
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
   pricedByTable: z.boolean().default(false),
+  /** What can be added while booking; empty unless ordering ahead is open. */
+  extras: z
+    .array(
+      z.object({
+        id: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        priceFils: z.int(),
+        allergens: z.array(Allergen),
+        needsId: z.boolean(),
+      }),
+    )
+    .default([]),
+  /** The waiting list can be joined from a phone now. */
+  waitlist: z.boolean().default(false),
   /** Digits only, with the country code. */
   whatsapp: z.string().nullable().default(null),
 })
@@ -446,9 +472,15 @@ export const GuestBooking = z.object({
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
+  /** For a party on the waiting list: how many wait before it, and the minutes it was told. */
+  waitAhead: z.int().nullable().default(null),
+  waitMinutes: z.int().nullable().default(null),
   /** Of what was paid, what cancelling now would keep and what would come back. */
   cancelKeptFils: z.int().default(0),
   cancelBackFils: z.int().default(0),
+  /** Paid ahead, and what of it cancelling now would give back. */
+  aheadFils: z.int().default(0),
+  aheadBackFils: z.int().default(0),
   /** Food can be ordered ahead for this booking, or has been. */
   canOrderAhead: z.boolean().default(false),
   /** What somebody in the party must not eat, as the venue has it. */
@@ -551,7 +583,7 @@ export const AheadOrder = z.object({
   state: z.enum(['unpaid', 'paid', 'cancelled']),
   totalFils: z.int(),
   readyAt: IsoDateTime.nullable(),
-  lines: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  lines: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
 })
 export type AheadOrder = z.infer<typeof AheadOrder>
 
@@ -573,6 +605,7 @@ const TokenParams = z.object({ token: z.string().min(20).max(200) })
 const Day = z.object({ date: IsoDate, partySize: z.coerce.number().int().min(1).max(500) })
 
 export const reservationsApi = {
+  ...briefingApi,
   day: endpoint({
     method: 'GET',
     path: '/reservations/day',
@@ -749,6 +782,40 @@ export const reservationsApi = {
     response: ReservationReport,
   }),
 
+  aheadOfBooking: endpoint({
+    method: 'GET',
+    path: '/reservations/:id/ahead',
+    summary: 'What a booking ordered and paid ahead',
+    access: 'reservations.view',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ order: AheadOrder.nullable(), idNeeded: z.boolean() }),
+  }),
+  aheadIdSeen: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/ahead/id-seen',
+    summary: 'The ID was seen at the table: make what waited for it',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ document: z.enum(['emirates_id', 'passport', 'driving_licence', 'gcc_id']) }),
+    response: Ok,
+  }),
+  aheadCannotServe: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/ahead/cannot-serve',
+    summary: 'The venue cannot serve something paid ahead: its money goes back at once',
+    access: 'payments.refund',
+    approval: true,
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      requestId: Id,
+      lineIds: z.array(Id).min(1).max(100),
+      message: z.string().trim().max(300).optional(),
+    }),
+    response: Ok,
+  }),
   orderSpend: endpoint({
     method: 'GET',
     path: '/reservations/orders/:id/spend',
@@ -933,6 +1000,8 @@ export const reservationsApi = {
       /** The guest has read the refund rule and agrees. */
       acceptRule: z.literal(true),
       language: Language,
+      /** The guest says everybody who has alcohol or shisha is at least this old. */
+      confirmedAge: z.int().min(0).max(99).optional(),
     }),
     response: z.object({ payUrl: z.string() }),
   }),
@@ -946,6 +1015,24 @@ export const reservationsApi = {
     body: z.object({ readyAt: IsoDateTime }),
     response: OrderAhead,
   }),
+  onlineWait: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId/wait',
+    summary: 'A guest joins the waiting list from their own phone',
+    access: 'public',
+    limit: WRITE,
+    secret: true,
+    params: BranchParams,
+    body: z.object({
+      partySize: Party,
+      name: Name,
+      phone: Phone,
+      language: Language,
+      allergies: z.array(Allergen).default([]),
+      requestKey: z.uuid(),
+    }),
+    response: z.object({ token: z.string(), booking: GuestBooking }),
+  }),
   myCancel: endpoint({
     method: 'POST',
     path: '/reservations/manage/:token/cancel',
@@ -956,3 +1043,5 @@ export const reservationsApi = {
     response: GuestBooking,
   }),
 }
+
+export * from './briefing.ts'

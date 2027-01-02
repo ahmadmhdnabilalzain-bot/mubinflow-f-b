@@ -51,7 +51,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 33 | 21 | 12 | 0 | 0 |
+| Customer requests (PLAN section 2) | 35 | 23 | 12 | 0 | 0 |
 | Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
@@ -516,7 +516,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 30 | Guest books on the layout, free or not, filters, held while deciding | done | guest/book, reservations/application/plan.ts | Yes: e2e/venue-booking; layout-booking.test "lets only one of many who tap the same table at once have it"; two-servers.test "picking a table" | Never used by a real guest |
 | 31 | Minimum spend, deposit or full prepayment by table, time, party, event night | done | reservations/domain/spend.ts, booking settings | Yes: layout-booking.test "a minimum spend, a deposit or everything ahead"; spend.test | Online payment only tried with the practice gateway. Age questions and VAT on a kept fee want a lawyer's and tax agent's look |
 | 32 | Guest's page after booking: table, pictures, map, calendar, move; staff move with a message | done | guest/booking, reservation dialog | Yes: e2e/venue-booking | The message reaches the guest as the usual "booking changed" message, with the words on their page |
-| 33 | Order and pay ahead with the booking | partly | ordering/application/ahead.ts, reservations/application/ahead.ts, features/reservations/order-ahead.tsx | Partly: order-ahead.test (kitchen only once paid, held to the time, allergy, minimum spend, refund rule); e2e/venue-booking "a booked guest orders ahead" | No alcohol, shisha or set menus; money is given back by hand; kitchen load not counted; nobody is told when a dish runs out; the tax moment wants a tax agent |
+| 33 | Order and pay ahead with the booking | partly | ordering/application/ahead.ts, reservations/application/ahead.ts, features/reservations/order-ahead.tsx, ahead-staff.tsx | Yes for the journey: order-ahead.test (paid first, held to the time, allergy, minimum spend, refunds by itself, cannot serve, alcohol held for ID, busy kitchen); e2e/venue-booking | A dish running out is not noticed by itself: staff say it on the booking. No review is asked after the visit. Refunds only tried with the practice gateway. Alcohol ahead and the tax moment want a lawyer and a tax agent |
+| 34 | Join the waiting list from one's own phone by a code at the door | done | reservations onlineWait, guest/wait, booking settings code | Yes: queue.test; e2e/venue-booking | The page shows the turn by asking again every 15 seconds; no message is sent unless the host presses the usual one |
+| 35 | Set menu, cake or bottle added while booking | done | booking rules aheadExtras, features/reservations/extras.tsx, order-ahead card | Yes: order-ahead.test; e2e/venue-booking | Paid on the screen after booking (after the deposit, where one is asked). Set menus that ask for several dishes in one step are left to the table |
 
 ## Authorities (PLAN section 3)
 

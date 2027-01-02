@@ -26,7 +26,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | idea |
+| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (people-rest) |
 | E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
 | E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
 | E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |
@@ -48,11 +48,11 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | idea |
-| E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | idea |
-| E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | idea |
+| E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
+| E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
 | E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
 | E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | idea |
-| E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | idea |
+| E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | done: `/money/month-end`, "Report for a bank" (`/print/bank-report`) |
 
 ## Staff
 
@@ -70,7 +70,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E32 | Inspector mode: one code opens exactly the papers this authority asks for, nothing else | Inspection in minutes | partly there (7.20.7) |
 | E33 | Self-inspection score: the municipality's own points answered from real data each week, with what to correct | Better grade on the door | idea |
 | E34 | Ramadan, Eid and National Day at one press: hours, menus, rota, shorter staff hours, iftar sittings, prices, and back again | Takes days elsewhere | partly there |
-| E35 | VAT health check each week: what would be asked in an audit, corrected before the return | No penalties | idea |
+| E35 | VAT health check each week: what would be asked in an audit, corrected before the return | No penalties | done: `/money/vat` (weekly health check) |
 
 ## Nights, beach and events
 
@@ -84,7 +84,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | idea |
+| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | built, never tried with a real WhatsApp account |
 | E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | built (setup); no real till’s file tried |
 
 ## Not without a clear yes

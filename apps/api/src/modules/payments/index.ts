@@ -11,7 +11,6 @@ import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
-/** The only file other modules may import from payments. */
 export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
 export { QR_REFERENCE } from './application/attempts.ts'
 export {
@@ -39,6 +38,7 @@ export {
   openDrawers,
   paymentsOfDays,
 } from './application/export.ts'
+export { type Credited, followCredit } from './application/followers.ts'
 export {
   type AccountPayment,
   payFromAccount,
@@ -56,6 +56,8 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
+/** The only file other modules may import from payments. */
+export { creditInvoice } from './application/owed-refunds.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { lastOnlinePayment } from './application/proof.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'

@@ -1,6 +1,7 @@
 import { type GuestMenu, type OrderAhead, reservationsApi } from '@mubinflow/contracts'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { keptPicks } from '@/features/reservations/extras'
 import { ApiError, useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -11,6 +12,8 @@ interface Line {
   qty: number
   /** Picked option ids by group. */
   picks: Record<string, string[]>
+  /** Picked dish by step of a set menu. */
+  steps?: Record<string, string>
 }
 
 const STEP = 15 * 60_000
@@ -27,7 +30,8 @@ const moments = (from: string, to: string) => {
 export function OrderAheadCard({ token }: { token: string }) {
   const t = useT('reservations')
   const view = useApi(reservationsApi.myOrderAhead, { params: { token } })
-  const [open, setOpen] = useState(false)
+  // What was chosen while booking is waiting to be paid.
+  const [open, setOpen] = useState(() => Object.values(keptPicks(token)).some((qty) => qty > 0))
   if (!view.data) return null
   const { order } = view.data
   return (
@@ -113,15 +117,20 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
   const format = useFormat()
   const errorText = useErrorText('reservations')
   const { lang } = useI18n()
-  const [lines, setLines] = useState<Record<string, Line>>({})
+  const [lines, setLines] = useState<Record<string, Line>>(() =>
+    Object.fromEntries(Object.entries(keptPicks(token)).map(([id, qty]) => [id, { qty, picks: {} }])),
+  )
   const times = moments(view.earliest, view.latest)
   const [readyAt, setReadyAt] = useState(view.earliest)
   const [agreed, setAgreed] = useState(false)
   const [allergyOk, setAllergyOk] = useState(false)
   const send = useAction(reservationsApi.myOrderSend)
   const name = (x: { name: string; nameAr: string | null }) => (lang === 'ar' ? (x.nameAr ?? x.name) : x.name)
-  // Set menus are chosen at the table: they are not offered here.
-  const items = new Map(view.menu.items.filter((i) => i.comboSteps.length === 0).map((i) => [i.id, i]))
+  const all = new Map(view.menu.items.map((i) => [i.id, i]))
+  // A set menu whose steps ask for more than one dish each is chosen at the table.
+  const items = new Map(
+    view.menu.items.filter((i) => i.comboSteps.every((step) => step.max === 1)).map((i) => [i.id, i]),
+  )
   const chosen = Object.entries(lines).flatMap(([id, line]) => {
     const item = items.get(id)
     return item && line.qty > 0 ? [{ item, line }] : []
@@ -132,9 +141,22 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
       .reduce((sum, o) => sum + o.priceFils, 0)
     return (item.priceFils + extra) * line.qty
   }
-  const unfinished = chosen.some(({ item, line }) =>
-    item.groups.some((g) => (line.picks[g.id]?.length ?? 0) < g.min),
+  const unfinished = chosen.some(
+    ({ item, line }) =>
+      item.groups.some((g) => (line.picks[g.id]?.length ?? 0) < g.min) ||
+      item.comboSteps.some((step) => step.min > 0 && !line.steps?.[step.id]),
   )
+  // Alcohol and shisha: the guest says the age, and the ID is seen at the table.
+  const ages = chosen
+    .flatMap(({ item, line }) => [
+      item,
+      ...Object.values(line.steps ?? {}).flatMap((id) => all.get(id) ?? []),
+    ])
+    .flatMap((i) => (i.needsId ? (i.minAge ?? (i.type === 'shisha' ? 18 : 21)) : []))
+  const age = ages.length ? Math.max(...ages) : null
+  const [oldEnough, setOldEnough] = useState(false)
+  // Chosen while booking, but not served at this table or hour.
+  const dropped = Object.entries(lines).some(([id, line]) => line.qty > 0 && !items.has(id))
   const warned = send.error instanceof ApiError && send.error.code === 'allergy'
   const put = (id: string, change: Partial<Line>) =>
     setLines((all) => ({ ...all, [id]: { qty: 0, picks: {}, ...all[id], ...change } }))
@@ -146,12 +168,22 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
           readyAt,
           acceptRule: true,
           language: lang,
+          ...(age && oldEnough ? { confirmedAge: age } : {}),
           lines: chosen.map(({ item, line }) => ({
             menuItemId: item.id,
             qty: line.qty * 1000,
             options: Object.values(line.picks)
               .flat()
               .map((optionId) => ({ optionId, qty: 1 })),
+            ...(item.comboSteps.length > 0
+              ? {
+                  choices: Object.entries(line.steps ?? {}).map(([stepId, menuItemId]) => ({
+                    stepId,
+                    menuItemId,
+                    options: [],
+                  })),
+                }
+              : {}),
             confirmAllergy: allergyOk,
           })),
         },
@@ -205,6 +237,22 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
                   )}
                 </div>
                 {line.qty > 0 &&
+                  item.comboSteps.map((step) => (
+                    <SelectField
+                      key={step.id}
+                      label={name(step)}
+                      value={line.steps?.[step.id] ?? ''}
+                      placeholder={t('ahead.choose')}
+                      onChange={(e) => put(id, { steps: { ...line.steps, [step.id]: e.target.value } })}
+                      options={step.choices.flatMap((c) => {
+                        const dish = all.get(c.itemId)
+                        if (!dish || dish.soldOut) return []
+                        const extra = c.surchargeFils ? ` (+${format.money(c.surchargeFils)})` : ''
+                        return [{ value: c.itemId, label: `${name(dish)}${extra}` }]
+                      })}
+                    />
+                  ))}
+                {line.qty > 0 &&
                   item.groups.map((g) => (
                     <fieldset key={g.id}>
                       <legend className="text-sm font-medium">{name(g)}</legend>
@@ -244,6 +292,7 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
           })}
         </section>
       ))}
+      {dropped && <p role="status">{t('extras.not_here')}</p>}
       <p className="text-sm text-ink-soft">{t('ahead.at_table')}</p>
       <SelectField
         label={t('ahead.ready_at')}
@@ -253,6 +302,12 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
       />
       <Rule freeHours={view.freeHours} />
       <CheckboxField label={t('ahead.agree')} checked={agreed} onChange={setAgreed} />
+      {age && (
+        <div className="grid gap-1">
+          <CheckboxField label={t('guest.old_enough', { age })} checked={oldEnough} onChange={setOldEnough} />
+          <p className="text-sm text-ink-soft">{t('ahead.id_at_table')}</p>
+        </div>
+      )}
       {warned && (
         <div className="grid gap-2 rounded-card border-2 border-danger bg-danger-soft p-3">
           <p>{t('ahead.allergy_warning')}</p>
@@ -267,7 +322,7 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
       <Button
         size="lg"
         busy={send.isPending}
-        disabled={chosen.length === 0 || unfinished || !agreed}
+        disabled={chosen.length === 0 || unfinished || !agreed || (age !== null && !oldEnough)}
         onClick={submit}
       >
         {t('ahead.pay', { amount: format.money(chosen.reduce((sum, c) => sum + price(c), 0)) })}

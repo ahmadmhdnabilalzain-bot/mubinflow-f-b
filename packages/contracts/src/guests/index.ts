@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import {
   Channel,
@@ -544,8 +545,31 @@ export const Feedback = z.object({
   handledAt: IsoDateTime.nullable(),
   /** Credit put on the guest's account to make up for the visit. */
   offerFils: z.int().nullable(),
+  /** A review on a public site, which can be answered there. */
+  public: z.boolean(),
+  authorName: z.string().nullable(),
+  /** The answer that stands ready for a person to read, change and approve. */
+  suggestion: z.string().nullable(),
+  replyText: z.string().nullable(),
+  replyBy: z.string().nullable(),
+  replyApprovedAt: IsoDateTime.nullable(),
+  /** Null while it is on its way. */
+  replySentAt: IsoDateTime.nullable(),
+  replyProblem: z.string().nullable(),
 })
 export type Feedback = z.infer<typeof Feedback>
+
+export const ReviewSettings = z.object({
+  provider: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
+  companies: z.array(ConnectorInfo),
+  fetchedAt: IsoDateTime.nullable(),
+  /** The site could not be read last time. */
+  problem: z.string().nullable(),
+})
+export type ReviewSettings = z.infer<typeof ReviewSettings>
 
 export const ImportRow = z.object({
   name: short(200),
@@ -647,6 +671,14 @@ export const MySubscription = z.object({
   usesLeft: z.int(),
 })
 export type MySubscription = z.infer<typeof MySubscription>
+
+export const PauseRules = z.object({
+  /** A pause lasts at least this many days before it can be taken up again. */
+  minDays: z.int().min(0).max(90),
+  /** Pauses of one subscription in twelve months. */
+  perYear: z.int().min(0).max(52),
+})
+export type PauseRules = z.infer<typeof PauseRules>
 
 export const guestsApi = {
   list: endpoint({
@@ -988,6 +1020,52 @@ export const guestsApi = {
     }),
     response: Ok,
   }),
+  reviewSettings: endpoint({
+    method: 'GET',
+    path: '/guests/reviews/account',
+    summary: 'The review site this branch is connected to',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    only: 'cloud',
+    response: ReviewSettings,
+  }),
+  saveReviewAccount: endpoint({
+    method: 'PUT',
+    path: '/guests/reviews/account',
+    summary: 'Connect or remove a review site',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    only: 'cloud',
+    secret: true,
+    body: z.object({ provider: z.string().max(40).nullable(), fields: ConnectorValues.default({}) }),
+    response: Ok,
+  }),
+  fetchReviews: endpoint({
+    method: 'POST',
+    path: '/guests/reviews/fetch',
+    summary: 'Read the newest public reviews now',
+    access: 'guests.edit',
+    scope: 'branch',
+    only: 'cloud',
+    response: Ok,
+  }),
+  draftReviewReply: endpoint({
+    method: 'POST',
+    path: '/guests/feedback/:id/draft',
+    summary: 'Ask the assistant for an answer to a review',
+    access: 'guests.edit',
+    params: IdParams,
+    response: Ok,
+  }),
+  replyToReview: endpoint({
+    method: 'POST',
+    path: '/guests/feedback/:id/reply',
+    summary: 'Approve the answer to a public review',
+    access: 'guests.edit',
+    params: IdParams,
+    body: z.object({ text: short(1500).min(2) }),
+    response: Ok,
+  }),
   handleFeedback: endpoint({
     method: 'POST',
     path: '/guests/feedback/:id',
@@ -1182,6 +1260,22 @@ export const guestsApi = {
     wholeCompany: true,
     params: IdParams,
     body: MealPlanInput,
+    response: Ok,
+  }),
+  pauseRules: endpoint({
+    method: 'GET',
+    path: '/guests/pause-rules',
+    summary: 'How short and how often a subscription may pause',
+    access: 'payments.take',
+    response: PauseRules,
+  }),
+  savePauseRules: endpoint({
+    method: 'PUT',
+    path: '/guests/pause-rules',
+    summary: 'Change how short and how often a subscription may pause',
+    access: 'guests.credit',
+    wholeCompany: true,
+    body: PauseRules,
     response: Ok,
   }),
   subscriptions: endpoint({

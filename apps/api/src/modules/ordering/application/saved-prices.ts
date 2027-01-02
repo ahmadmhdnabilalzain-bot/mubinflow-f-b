@@ -31,13 +31,25 @@ export async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly Line
     areaId: await areaOf(ctx, await tableIdsOf(ctx, order.id)),
     guestTags: (await guestOf(ctx, order))?.tags,
   }
+  const priced = async (some: readonly LineRow[]) => {
+    const now = await resolveLines(ctx, { ...who, lines: some.map((line) => requestOf(asInput(line))) })
+    return some.flatMap((line, i) => {
+      const nowFils = now[i]?.unitPriceFils
+      return nowFils === undefined || nowFils === line.unitPriceFils ? [] : [{ line, nowFils }]
+    })
+  }
+  try {
+    // All at once: pricing reads the menu, which need not be read again for every line.
+    return await priced(held)
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error
+  }
+  // One of them cannot be priced any more, such as one taken off the menu: it goes at the price it has.
   const moved: Moved[] = []
   for (const line of held) {
     try {
-      const [now] = await resolveLines(ctx, { ...who, lines: [requestOf(asInput(line))] })
-      if (now && now.unitPriceFils !== line.unitPriceFils) moved.push({ line, nowFils: now.unitPriceFils })
+      moved.push(...(await priced([line])))
     } catch (error) {
-      // A dish that can no longer be priced, such as one taken off the menu, goes at the price it has.
       if (!(error instanceof AppError)) throw error
     }
   }

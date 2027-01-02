@@ -255,6 +255,28 @@ async function twoStepRequired(tx: Tx, companyId: string): Promise<boolean> {
   return row?.value === true
 }
 
+/**
+ * A person as they are now, for a channel they linked from their own account, such as WhatsApp. Null when they may no
+ * longer sign in, or signed out everywhere since.
+ */
+export const actorOfUser = (
+  tx: Tx,
+  user: { userId: string; companyId: string; epoch: number },
+  now: Date,
+): Promise<Actor | null> =>
+  loadActor(
+    tx,
+    {
+      id: null,
+      kind: 'user',
+      subjectId: user.userId,
+      companyId: user.companyId,
+      deviceId: null,
+      data: { epoch: user.epoch },
+    } as unknown as StoredSession,
+    now,
+  )
+
 /** What a person may do: in every branch, and in single branches. */
 export async function permissionsOfUser(
   tx: Tx,

@@ -14,6 +14,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { renderSVG } from 'uqr'
 import { useSession } from '@/entities/session'
+import { CardWarning } from '@/features/ordering/card-warning.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -42,6 +43,7 @@ export default function GuestOrderingPage() {
   return (
     <>
       <PageHeader title={t('guests.title')} intro={t('guests.intro')} />
+      <CardWarning />
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>

@@ -23,9 +23,15 @@ import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 export {
+  type AheadAllows,
   type AheadOrderInput,
+  ageOfChoice,
+  aheadIdSeen,
   aheadMenu,
   aheadOrder,
+  aheadTiming,
+  aheadWaitsForId,
+  dropAheadLines,
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
@@ -101,6 +107,7 @@ export { placeStaffOrder, type StaffOrderInput } from './application/staff-order
 export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
 export { branchOfHost, ownAddressPage } from './application/web-address.ts'
+export { canReceiveCode } from './domain/guest.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'

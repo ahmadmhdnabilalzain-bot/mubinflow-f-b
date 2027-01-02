@@ -160,7 +160,11 @@ describe('a subscription', () => {
       body: { paymentId: id(), planId: c.planId, guestId: c.guest.id, method: 'card' },
     })
     await t.as(c.company, (ctx) => ctx.tx.updateTable('guests.valueAccount').set({ held: true }).execute())
-    for (const action of ['pause', 'resume'] as const) {
+    for (const [action, on] of [
+      ['pause', '2027-01-01'],
+      ['resume', '2027-01-08'],
+    ] as const) {
+      t.clock.set(`${on}T08:00:00Z`)
       await c.manager.call(guestsApi.setSubscription, {
         params: { id: sold.subscriptionId },
         body: { action },
@@ -173,5 +177,31 @@ describe('a subscription', () => {
         body: { paymentId: id(), code: sold.code },
       }),
     ).rejects.toMatchObject({ code: expect.stringMatching(/balance_too_low|card_on_hold/) })
+  })
+
+  it('is paused for at least a week, twice in twelve months, and not again on the day it went on', async () => {
+    const c = await cafe()
+    const sold = await c.manager.call(paymentsApi.subscribe, {
+      body: { paymentId: id(), planId: c.planId, guestId: c.guest.id, method: 'cash' },
+    })
+    const act = (action: 'pause' | 'resume') =>
+      c.manager.call(guestsApi.setSubscription, { params: { id: sold.subscriptionId }, body: { action } })
+    await act('pause')
+    t.clock.set('2027-01-07T08:00:00Z')
+    await expect(act('resume')).rejects.toMatchObject({ code: 'pause_too_short' })
+    t.clock.set('2027-01-08T08:00:00Z')
+    await act('resume')
+    await expect(act('pause')).rejects.toMatchObject({ code: 'pause_same_day' })
+    t.clock.set('2027-01-09T08:00:00Z')
+    await act('pause')
+    t.clock.set('2027-01-16T08:00:00Z')
+    await act('resume')
+    t.clock.set('2027-01-17T08:00:00Z')
+    await expect(act('pause')).rejects.toMatchObject({ code: 'pause_limit' })
+    // The venue sets both numbers.
+    await c.company.owner.call(guestsApi.savePauseRules, { body: { minDays: 1, perYear: 3 } })
+    await act('pause')
+    t.clock.set('2027-01-18T08:00:00Z')
+    await act('resume')
   })
 })
