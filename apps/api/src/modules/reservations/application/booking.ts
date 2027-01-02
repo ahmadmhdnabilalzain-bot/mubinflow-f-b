@@ -283,6 +283,7 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       phoneProven: options.phone?.proven ?? true,
       notes: input.notes || null,
       allergies: [...new Set(input.allergies)],
+      allergyConsentAt: input.allergies.length && input.allergyConsent ? ctx.now.toISOString() : null,
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,
@@ -408,6 +409,13 @@ export async function change(
     ...(input.phone === undefined ? {} : { phone: input.phone }),
     ...(input.notes === undefined ? {} : { notes: input.notes || null }),
     ...(input.allergies === undefined ? {} : { allergies: [...new Set(input.allergies)] }),
+    // A list that changed was not the one agreed to, unless the yes comes with it.
+    ...(input.allergyConsent
+      ? { allergyConsentAt: ctx.now.toISOString() }
+      : input.allergies !== undefined &&
+          [...new Set(input.allergies)].sort().join() !== [...row.allergies].sort().join()
+        ? { allergyConsentAt: null }
+        : {}),
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
     ...(row.status === 'booked' &&
@@ -743,6 +751,7 @@ async function insertNow(
       phoneProven: values.phone?.proven ?? true,
       notes: input.notes || null,
       allergies: [...new Set(input.allergies)],
+      allergyConsentAt: input.allergies.length && input.allergyConsent ? ctx.now.toISOString() : null,
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,

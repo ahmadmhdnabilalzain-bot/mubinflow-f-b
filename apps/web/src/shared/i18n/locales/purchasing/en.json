@@ -610,5 +610,10 @@
   "licence.suspended": "You suspended this supplier.",
   "errors.supplier_not_approved": "This supplier is not approved. Only someone who may approve orders can go on, and has to write why.",
   "audit.unapproved_supplier_accepted": "Took goods from a supplier who is not approved",
-  "errors.saved_lately": "This looks saved already."
+  "errors.saved_lately": "This looks saved already.",
+  "errors.banned_single_use": "{name} is a banned single-use item here. Only someone who may approve orders can go on, and has to write why.",
+  "audit.banned_goods_accepted": "Took in a banned single-use item",
+  "banned.override": "Why is a banned item bought all the same?",
+  "banned.blocked": "This order or delivery has a banned single-use item. Someone who may approve orders has to allow it.",
+  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}."
 }

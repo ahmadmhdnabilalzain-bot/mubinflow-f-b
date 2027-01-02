@@ -914,5 +914,7 @@
   "field.allergens_mandatory": "Must be declared: {list}.",
   "field.allergens_other": "Declare these too; the Gulf standard is reported to list them: {list}.",
   "several.replaces": "{item}: replaces {price} planned by {by} on {at}",
-  "audit.planned_replaced": "Replaced a planned price with a newer one"
+  "audit.planned_replaced": "Replaced a planned price with a newer one",
+  "print.fee_added": "A municipality fee of {percent}% is added to the bill.",
+  "print.fee_included": "Prices include a municipality fee of {percent}%."
 }

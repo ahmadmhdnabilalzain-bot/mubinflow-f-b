@@ -19,6 +19,7 @@ import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialo
 import { dubaiToday, FileLinks, FilePicker, useDegrees, useText } from '@/features/compliance/common'
 import { TemperatureChart } from '@/features/compliance/fridge-chart'
 import { HaccpTab } from '@/features/compliance/haccp-tab'
+import { SortingTab } from '@/features/compliance/sorting-tab'
 import { useAction, useApi } from '@/shared/api'
 import { fileUrl } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
@@ -95,6 +96,7 @@ export default function SafetyRecordsPage() {
           { key: 'oil', label: t('oil.tab'), content: <OilTab /> },
           ...health,
           ...cameras,
+          { key: 'sorting', label: t('sorting.tab'), content: <SortingTab /> },
           ...chemicals,
         ]}
       />

@@ -763,6 +763,10 @@ export interface ChannelsDriver {
   payPerTripFils: Generated<number>
   payPerHourFils: Generated<number>
   middayConsentOn: string | null
+  birthDate: string | null
+  vehicle: Generated<'motorcycle' | 'car' | 'bicycle'>
+  vehicleYear: number | null
+  kitCheckedOn: string | null
 }
 
 export interface ChannelsDriverDuty {
@@ -1376,6 +1380,23 @@ export interface ComplianceSentLine {
   channel: string
   businessDay: string
   sentAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceSortedWaste {
+  id: string
+  companyId: string
+  branchId: string
+  weighedOn: string
+  fraction: 'food' | 'paper_cardboard' | 'plastic' | 'glass' | 'metal' | 'general'
+  qtyMilli: number
+  collector: string | null
+  note: string | null
+  recordedByName: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4350,6 +4371,28 @@ export interface OrderingDishReturnNote {
   rowNode: string | null
 }
 
+export interface OrderingFeeRefund {
+  id: string
+  companyId: string
+  branchId: string
+  orderRef: string
+  guestName: string
+  contact: string | null
+  what: string
+  amountFils: number
+  askedOn: string
+  dueOn: string
+  state: 'open' | 'refunded' | 'declined'
+  settledOn: string | null
+  outcome: string | null
+  loggedBy: string
+  loggedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -5451,6 +5494,10 @@ export interface PeopleLeaveRequest {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  typeId: string | null
+  typeName: string | null
+  typeNameAr: string | null
+  typePaid: 'full' | 'half' | 'unpaid' | null
 }
 
 export interface PeopleLesson {
@@ -5705,6 +5752,20 @@ export interface PeopleStaffTerms {
   skilled: boolean
   tipPoints: number
   commissionBp: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleSubstituteDay {
+  id: string
+  companyId: string
+  staffId: string
+  workedOn: string
+  givenOn: string
+  recordedBy: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6326,6 +6387,7 @@ export interface PurchasingOrder {
   rowNode: string | null
   sendingKey: string | null
   sentByName: string | null
+  bannedApprovedBy: string | null
 }
 
 export interface PurchasingOrderLine {
@@ -6773,6 +6835,7 @@ export interface ReservationsReservation {
   occasionDone: Generated<string[]>
   madeFrom: string | null
   phoneProven: Generated<boolean>
+  allergyConsentAt: string | null
 }
 
 export interface ReservationsRules {
@@ -8266,6 +8329,7 @@ export interface DB {
   'compliance.renewalStep': ComplianceRenewalStep
   'compliance.safetyLog': ComplianceSafetyLog
   'compliance.sentLine': ComplianceSentLine
+  'compliance.sortedWaste': ComplianceSortedWaste
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
   'devices.bridge': DevicesBridge
@@ -8445,6 +8509,7 @@ export interface DB {
   'ordering.discount': OrderingDiscount
   'ordering.dishReturn': OrderingDishReturn
   'ordering.dishReturnNote': OrderingDishReturnNote
+  'ordering.feeRefund': OrderingFeeRefund
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
@@ -8520,6 +8585,7 @@ export interface DB {
   'people.shiftTemplate': PeopleShiftTemplate
   'people.staff': PeopleStaff
   'people.staffTerms': PeopleStaffTerms
+  'people.substituteDay': PeopleSubstituteDay
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
   'people.wageTransfer': PeopleWageTransfer

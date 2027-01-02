@@ -114,3 +114,4 @@ export const stockModule: AppModule = {
     { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },
   ],
 }
+export { refuseUnderAge as refuseUnderAgeAlcohol } from './application/under-age.ts'

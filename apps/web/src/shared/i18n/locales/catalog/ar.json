@@ -920,5 +920,7 @@
   "field.allergens_mandatory": "يجب التصريح بها: {list}.",
   "field.allergens_other": "صرّح بهذه أيضاً فقد ورد أن المواصفة الخليجية تشملها: {list}.",
   "several.replaces": "{item}: يحل محل السعر {price} الذي خطّط له {by} في {at}",
-  "audit.planned_replaced": "استبدل سعراً مخططاً له بسعر أحدث"
+  "audit.planned_replaced": "استبدل سعراً مخططاً له بسعر أحدث",
+  "print.fee_added": "تُضاف رسوم البلدية بنسبة {percent}% إلى الفاتورة.",
+  "print.fee_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%."
 }

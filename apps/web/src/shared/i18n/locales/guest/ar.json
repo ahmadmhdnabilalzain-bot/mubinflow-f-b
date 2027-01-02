@@ -402,5 +402,10 @@
   "filter.on": "تصفية ({n})",
   "filter.open": "تصفية",
   "error.serve_no_food": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً.",
-  "price_for_time": "المجموع لذلك الوقت {amount}. اضغطوا مرة أخرى للطلب بهذا السعر."
+  "price_for_time": "المجموع لذلك الوقت {amount}. اضغطوا مرة أخرى للطلب بهذا السعر.",
+  "bag.add": "أضف كيساً للطلب ({amount})",
+  "checkout.food": "المأكولات والمشروبات",
+  "checkout.delivery_fee": "التوصيل",
+  "charge.municipality_note_added": "تُضاف رسوم البلدية بنسبة {percent}% إلى الفاتورة.",
+  "charge.municipality_note_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%."
 }

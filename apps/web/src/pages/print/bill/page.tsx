@@ -123,6 +123,11 @@ function Sheet({ bill }: { bill: Bill }) {
           <QrCode value={bill.payUrl} className="w-40" />
         </div>
       )}
+      {!!bill.minimumChargeFils && (
+        <p className="text-center font-medium">
+          {t('bill.minimum', { amount: format.money(bill.minimumChargeFils) })}
+        </p>
+      )}
       <p className="text-center">{t('bill.thanks')}</p>
     </article>
   )

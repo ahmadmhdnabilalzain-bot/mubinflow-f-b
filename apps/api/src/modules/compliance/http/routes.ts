@@ -50,6 +50,7 @@ import {
   saveRating,
 } from '../application/records-book.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
+import { addSortedWaste, sortedWaste } from '../application/sorting.ts'
 import {
   batchContacts,
   batchDetail,
@@ -130,6 +131,8 @@ export function complianceRoutes(implement: Implement): void {
 
   implement(complianceApi.oilCollections, (ctx) => oilCollections(ctx))
   implement(complianceApi.addOilCollection, (ctx, { body }) => addOilCollection(ctx, body))
+  implement(complianceApi.sortedWaste, (ctx, { query }) => sortedWaste(ctx, query))
+  implement(complianceApi.addSortedWaste, (ctx, { body }) => addSortedWaste(ctx, body))
   implement(complianceApi.alcoholReport, (ctx, { query }) => alcoholReport(ctx, query))
   implement(complianceApi.visits, (ctx) => listVisits(ctx))
   implement(complianceApi.addVisit, (ctx, { body }) => addVisit(ctx, body))

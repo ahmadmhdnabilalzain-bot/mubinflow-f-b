@@ -939,6 +939,40 @@ export const OilCollection = z.object({
 })
 export type OilCollection = z.infer<typeof OilCollection>
 
+export const WASTE_FRACTIONS = ['food', 'paper_cardboard', 'plastic', 'glass', 'metal', 'general'] as const
+export const WasteFraction = z.enum(WASTE_FRACTIONS)
+export type WasteFraction = z.infer<typeof WasteFraction>
+
+export const SortedWasteInput = z
+  .object({
+    weighedOn: IsoDate,
+    fraction: WasteFraction,
+    /** In thousandths of a gram. Minus takes a wrong weight back. */
+    qtyMilli: z.int().min(-10_000_000_000).max(10_000_000_000),
+    collector: OptionalText,
+    note: OptionalText,
+  })
+  .refine((w) => w.qtyMilli !== 0, { path: ['qtyMilli'], message: 'required' })
+  .refine((w) => w.qtyMilli > 0 || !!w.note, { path: ['note'], message: 'required' })
+export type SortedWasteInput = z.input<typeof SortedWasteInput>
+
+export const SortedWaste = z.object({
+  entries: z.array(
+    z.object({
+      id: Id,
+      weighedOn: IsoDate,
+      fraction: WasteFraction,
+      qtyMilli: z.int(),
+      collector: z.string().nullable(),
+      note: z.string().nullable(),
+      recordedByName: z.string(),
+    }),
+  ),
+  /** The weight of each fraction in the period. */
+  totals: z.array(z.object({ fraction: WasteFraction, qtyMilli: z.int() })),
+})
+export type SortedWaste = z.infer<typeof SortedWaste>
+
 export const AlcoholReport = z.object({
   /** One row a line sold. Credit notes are their own rows with minus figures. Quantities in thousandths. */
   sales: z.array(
@@ -1490,6 +1524,24 @@ export const complianceApi = {
     access: Record_,
     ...branch,
     body: OilCollectionInput,
+    response: z.object({ id: Id }),
+  }),
+  sortedWaste: endpoint({
+    method: 'GET',
+    path: '/compliance/sorted-waste',
+    summary: 'Waste weighed by fraction, with the totals',
+    access: View,
+    ...branch,
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: SortedWaste,
+  }),
+  addSortedWaste: endpoint({
+    method: 'POST',
+    path: '/compliance/sorted-waste',
+    summary: 'Record a weighed bin of sorted waste',
+    access: Record_,
+    ...branch,
+    body: SortedWasteInput,
     response: z.object({ id: Id }),
   }),
   alcoholReport: endpoint({

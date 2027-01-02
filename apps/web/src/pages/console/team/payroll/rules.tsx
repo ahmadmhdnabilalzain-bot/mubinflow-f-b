@@ -1,4 +1,5 @@
-import { PayrollSettings, peopleApi } from '@mubinflow/contracts'
+import { type LeaveType, PayrollSettings, peopleApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { type ReactNode, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
@@ -122,11 +123,44 @@ function Form({ data }: { data: PayrollSettings }) {
           </>,
         )}
         {section(
+          t('payroll.leaveSection'),
+          <LeaveTypes types={form.leaveTypes} onChange={(leaveTypes) => set({ leaveTypes })} />,
+        )}
+        {section(
           t('payroll.wageSection'),
           <>
             {text('employerId', t('payroll.employerId'))}
             {text('employerRoutingCode', t('payroll.employerRouting'))}
             {text('employerReference', t('payroll.reference'))}
+            <p className="text-sm text-ink-soft">{t('payroll.layout_hint')}</p>
+            <Toggle
+              label={t('payroll.evp')}
+              checked={!!form.wpsVariableRecords}
+              onChange={(wpsVariableRecords) => set({ wpsVariableRecords })}
+            />
+            <Toggle
+              label={t('payroll.control_first')}
+              checked={!!form.wpsControlFirst}
+              onChange={(wpsControlFirst) => set({ wpsControlFirst })}
+            />
+            <SelectField
+              label={t('payroll.separator')}
+              value={form.wpsSeparator}
+              onChange={(e) => set({ wpsSeparator: e.target.value as PayrollSettings['wpsSeparator'] })}
+              options={[
+                { value: ',', label: t('payroll.separator.comma') },
+                { value: '|', label: t('payroll.separator.pipe') },
+              ]}
+            />
+            <SelectField
+              label={t('payroll.amounts')}
+              value={form.wpsAmounts}
+              onChange={(e) => set({ wpsAmounts: e.target.value as PayrollSettings['wpsAmounts'] })}
+              options={(['aed', 'fils'] as const).map((v) => ({
+                value: v,
+                label: t(`payroll.amounts.${v}`),
+              }))}
+            />
             <SelectField
               label={t('payroll.emiratiSector')}
               value={form.emiratiSector}
@@ -162,5 +196,61 @@ function Form({ data }: { data: PayrollSettings }) {
         </Button>
       )}
     </form>
+  )
+}
+
+/** Kinds of leave beyond those of the law: saved with the rest of the payroll rules. */
+function LeaveTypes({ types, onChange }: { types: LeaveType[]; onChange: (types: LeaveType[]) => void }) {
+  const t = useT('people')
+  const set = (id: string, next: Partial<LeaveType>) =>
+    onChange(types.map((type) => (type.id === id ? { ...type, ...next } : type)))
+  return (
+    <>
+      <p className="text-sm text-ink-soft">{t('payroll.leave_hint')}</p>
+      {types.map((type) => (
+        <div key={type.id} className="grid gap-2 rounded-card border border-line p-3 sm:grid-cols-2">
+          <TextField
+            label={t('payroll.leave_name')}
+            value={type.name}
+            onChange={(e) => set(type.id, { name: e.target.value })}
+          />
+          <TextField
+            label={t('payroll.leave_name_ar')}
+            dir="rtl"
+            lang="ar"
+            value={type.nameAr ?? ''}
+            onChange={(e) => set(type.id, { nameAr: e.target.value || null })}
+          />
+          <TextField
+            label={t('payroll.leave_days')}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            value={type.daysPerYear ?? ''}
+            onChange={(e) => set(type.id, { daysPerYear: e.target.value ? Number(e.target.value) : null })}
+          />
+          <SelectField
+            label={t('payroll.leave_paid')}
+            value={type.paid}
+            onChange={(e) => set(type.id, { paid: e.target.value as LeaveType['paid'] })}
+            options={(['full', 'half', 'unpaid'] as const).map((v) => ({
+              value: v,
+              label: t(`payroll.paid.${v}`),
+            }))}
+          />
+          <Button variant="quiet" onClick={() => onChange(types.filter((other) => other.id !== type.id))}>
+            {t('common:delete')}
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        onClick={() =>
+          onChange([...types, { id: newId(), name: '', nameAr: null, daysPerYear: null, paid: 'full' }])
+        }
+      >
+        {t('payroll.leave_add')}
+      </Button>
+    </>
   )
 }

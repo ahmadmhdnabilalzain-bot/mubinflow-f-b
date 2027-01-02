@@ -130,6 +130,8 @@ export const OrderInput = z.object({
   supplierId: Id,
   /** Why something is bought from a supplier whose licence has run out, where that is not allowed otherwise. */
   licenceOverride: OptionalText,
+  /** Why a single-use item that is banned here is ordered all the same. */
+  bannedOverride: OptionalText,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
   lines: z.array(PurchaseOrderLineInput).min(1).max(100),
@@ -646,6 +648,8 @@ export const ReceiptInput = z.object({
   supplierId: Id,
   /** Why goods are taken from a supplier whose licence has run out. */
   licenceOverride: OptionalText,
+  /** Why a banned single-use item is taken in, when no order already allowed it. */
+  bannedOverride: OptionalText,
   orderId: Id.nullish(),
   /** The delivery note number. */
   reference: OptionalText,

@@ -1,6 +1,6 @@
-import { LEAVE_KINDS, type LeaveInput, type LeaveKind } from '@mubinflow/contracts'
+import { LEAVE_KINDS, type LeaveInput, type LeaveKind, type LeaveType } from '@mubinflow/contracts'
 import { useState } from 'react'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { Button, SelectField, TextField, useErrorText } from '@/shared/ui'
 import { FilePick, today } from './common.tsx'
 
@@ -10,17 +10,24 @@ export function LeaveForm({
   busy,
   error,
   disabled,
+  types = [],
   onSubmit,
 }: {
   action: string
   busy: boolean
   error: unknown
   disabled?: boolean
+  /** The company's own kinds of leave. */
+  types?: readonly LeaveType[]
   onSubmit: (leave: LeaveInput) => void
 }) {
   const t = useT('people')
   const errorText = useErrorText('people')
-  const [kind, setKind] = useState<LeaveKind>('annual')
+  const localName = useLocalName()
+  // One of the law's kinds, or the id of one of the company's own.
+  const [chosen, setChosen] = useState('annual')
+  const builtIn = LEAVE_KINDS.filter((k) => k !== 'other')
+  const kind: LeaveKind = builtIn.find((k) => k === chosen) ?? 'other'
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(today)
   const [note, setNote] = useState('')
@@ -30,7 +37,8 @@ export function LeaveForm({
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit({ kind, from, to, note: note || undefined, fileId })
+        const typeId = kind === 'other' ? chosen : undefined
+        onSubmit({ kind, from, to, note: note || undefined, fileId, typeId })
       }}
     >
       {!!error && (
@@ -40,9 +48,12 @@ export function LeaveForm({
       )}
       <SelectField
         label={t('leave.kind')}
-        value={kind}
-        onChange={(e) => setKind(e.target.value as LeaveKind)}
-        options={LEAVE_KINDS.map((k) => ({ value: k, label: t(`leave.kinds.${k}`) }))}
+        value={chosen}
+        onChange={(e) => setChosen(e.target.value)}
+        options={[
+          ...builtIn.map((k) => ({ value: k, label: t(`leave.kinds.${k}`) })),
+          ...types.map((type) => ({ value: type.id, label: localName(type) })),
+        ]}
       />
       <div className="grid grid-cols-2 gap-3">
         <TextField

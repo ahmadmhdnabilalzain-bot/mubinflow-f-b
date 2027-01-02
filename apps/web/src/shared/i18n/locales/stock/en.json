@@ -620,5 +620,6 @@
   "missing.cheaper": "{percent} cheaper",
   "missing.unmarked": "No allergens are marked on it. Check its label before using it.",
   "missing.cost": "{dish}: costs {after} to make instead of {before}",
-  "missing.use": "Use this instead"
+  "missing.use": "Use this instead",
+  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}."
 }

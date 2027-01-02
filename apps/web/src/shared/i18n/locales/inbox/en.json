@@ -361,5 +361,6 @@
   "mine.link": "Link my number",
   "mine.again": "Link another number",
   "mine.unlink": "Unlink",
-  "audit.assistant_unlinked": "Unlinked a WhatsApp number from the assistant"
+  "audit.assistant_unlinked": "Unlinked a WhatsApp number from the assistant",
+  "phone_lines.recording_notice": "If you record calls, your phone system must say so before the conversation starts. Record this as its greeting: “This call is recorded.” The assistant says it by itself."
 }

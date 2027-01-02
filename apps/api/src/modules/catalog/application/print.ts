@@ -118,8 +118,11 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
         items: items.filter((i) => i.sectionId === s.id && i.containsPork === pork).map(dish),
       }))
       .filter((s) => s.items.length > 0)
+  const fees = await feeProfile(ctx, { channel: 'waiter' })
   return {
-    serviceChargeBp: (await feeProfile(ctx, { channel: 'waiter' })).serviceChargeBp,
+    serviceChargeBp: fees.serviceChargeBp,
+    municipalityFeeBp: fees.municipalityFeeBp,
+    feeInPrices: fees.priceBasis === 'all_inclusive',
     minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     name: menu.name,
     nameAr: menu.nameAr,
