@@ -77,5 +77,7 @@ export const stockEvents = {
     businessDay: IsoDate,
     /** For transfer_out: the branch the goods are sent to. */
     otherBranchId: Id.optional(),
+    /** For transfer_in: what left with the goods and did not arrive. It comes off the way as a difference. */
+    shortFils: z.int().optional(),
   }),
 } satisfies EventDefs

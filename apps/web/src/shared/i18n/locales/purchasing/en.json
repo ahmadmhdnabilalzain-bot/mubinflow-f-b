@@ -637,5 +637,7 @@
   "audit.banned_goods_accepted": "Took in a banned single-use item",
   "banned.override": "Why is a banned item bought all the same?",
   "banned.blocked": "This order or delivery has a banned single-use item. Someone who may approve orders has to allow it.",
-  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}."
+  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}.",
+  "receive.delivery": "Delivery {number}",
+  "receive.sent_back": "{packs} refused: {reason}"
 }

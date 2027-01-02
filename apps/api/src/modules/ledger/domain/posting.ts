@@ -363,7 +363,13 @@ export function stockValueDraft(change: EventPayload<'stock.value_changed'>): Dr
     date: change.businessDay,
     memoKey: `stock_${change.kind}`,
     memo: {},
-    lines: [debit('inventory', change.valueFils), credit(STOCK_COUNTER[change.kind], change.valueFils)],
+    lines: [
+      debit('inventory', change.valueFils),
+      credit(STOCK_COUNTER[change.kind], change.valueFils),
+      ...(change.shortFils
+        ? [debit('stock_differences', change.shortFils), credit('stock_transit', change.shortFils)]
+        : []),
+    ],
   }
 }
 

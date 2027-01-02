@@ -26,6 +26,17 @@ $ bash deploy/test.sh            24 ok, "All good"
 
 ---
 
+## Fault 274 and the random weeks
+
+| What | Commit |
+| --- | --- |
+| A change made in two places says which thing, field, both values, who, where and when; "Use this one" | `d6cd5734` |
+| A branch on its own server values its shelves as the books do (migration 1364) | `df4cdc9e` |
+| What is missing from a short transfer leaves "stock on the way" | `7f7fbbbe`, then the events kept as before |
+| Random weeks, checked every night (`apps/api/test/stock-weeks.test.ts`) | `80b4c586` |
+
+Not done in 274: derived records (averages, counts, transfers, balances) have no button and say to change them on their own page; settings held as structures are spelled out with their program names; only a dish price goes through its module, other fields are set directly and logged.
+
 ## Release faults 32, 35, 36, 39
 
 | Fault | What happens now | Commit |

@@ -93,6 +93,8 @@ export const BuyIngredient = z.object({
   packs: z.array(Pack),
   /** Perishable: a recall must be able to find this delivery again. */
   traceable: z.boolean(),
+  /** The newest price of each supplier who has one. Empty for whoever may not see prices. */
+  prices: z.array(z.object({ supplierId: Id, packName: z.string(), packQty: z.int(), priceFils: Money })),
 })
 export type BuyIngredient = z.infer<typeof BuyIngredient>
 
@@ -733,7 +735,16 @@ export const ReceivingBoard = z.object({
       billed: true,
     }).extend({
       valueFils: z.int().nullable(),
-      lines: z.array(ReceiptLine.pick({ refusedPacks: true, consigned: true })),
+      number: z.int(),
+      /** What came and what was sent back. */
+      lines: z.array(
+        ReceiptLine.pick({ packName: true, refuseReason: true, refusedPacks: true, consigned: true }).extend({
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          /** Packs taken in, free ones with them, in thousandths. */
+          packs: z.int(),
+        }),
+      ),
     }),
   ),
 })

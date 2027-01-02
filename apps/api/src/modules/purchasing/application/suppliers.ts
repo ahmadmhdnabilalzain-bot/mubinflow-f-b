@@ -268,7 +268,27 @@ export async function buyables(ctx: Ctx) {
         ]
       : []
   })
-  return { ingredients: all.map((i) => ({ ...i, traceable: needsBatch(i) })), banned, lapsedSuppliers }
+  // Filled in for whoever types a delivery or an order by hand.
+  const asked = ctx.can('purchasing.view')
+    ? await ctx.tx
+        .selectFrom('purchasing.price')
+        .distinctOn(['ingredientId', 'supplierId'])
+        .select(['ingredientId', 'supplierId', 'packName', 'packQty', 'priceFils'])
+        .orderBy('ingredientId')
+        .orderBy('supplierId')
+        .orderBy('recordedAt', 'desc')
+        .execute()
+    : []
+  const pricesOf = Map.groupBy(asked, (p) => p.ingredientId)
+  return {
+    ingredients: all.map((i) => ({
+      ...i,
+      traceable: needsBatch(i),
+      prices: (pricesOf.get(i.id) ?? []).map(({ ingredientId, ...p }) => p),
+    })),
+    banned,
+    lapsedSuppliers,
+  }
 }
 
 /** Once a morning: supplier licences that run out within a month. */

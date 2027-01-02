@@ -584,3 +584,33 @@ test('waste whose answer was lost is asked about when the form is opened anew', 
   await expect(panel).toBeHidden()
   expect(await booked()).toBe(3)
 })
+
+test('the photo buttons speak Arabic, and a count says what was left out', async ({ page }) => {
+  await useArabic(page)
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: {
+      rows: [
+        { name: 'Chicken', unit: 'kg', openingQty: 6 },
+        { name: 'Rice', unit: 'kg', openingQty: 2 },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/stock/log')
+  await page.getByRole('button', { name: 'تسجيل هدر' }).click()
+  const panel = page.getByRole('dialog')
+  await expect(panel.getByRole('button', { name: 'التقاط صورة' })).toBeVisible()
+  await expect(panel.locator('input[type="file"]')).toBeHidden()
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'توريد بدون أمر شراء' }).click()
+  await expect(page.getByRole('button', { name: 'التقاط صورة' })).toBeVisible()
+
+  await page.goto('/stock/count')
+  await page.getByRole('button', { name: 'جرد كل شيء' }).click()
+  await page.getByRole('textbox', { name: 'Chicken' }).fill('6')
+  await page.getByRole('textbox', { name: 'Chicken' }).press('Enter')
+  await expect(page.getByText('لم يُجرد: 1. تبقى الكمية كما هي في الدفاتر.')).toBeVisible()
+  await expectGoodPage(page)
+})

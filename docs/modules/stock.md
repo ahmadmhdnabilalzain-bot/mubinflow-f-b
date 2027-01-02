@@ -19,7 +19,7 @@
 - Counting, waste, preparation, receiving and recipes work at the venue without a connection.
 - Bill prices (`stock.price`) reach every server. Movements, counts and logs stay with their branch.
 - The weighted average is worked out only in the cloud (or by a venue that has no cloud). A venue uses the last one it got. `stock.averaged` notes which prices are in it.
-- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent. The branch that refuses all or some of the goods gives a reason and pictures (`stock.transfer_refusal`, only added), and the sender is told.
+- Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent. The branch that refuses all or some of the goods gives a reason and pictures (`stock.transfer_refusal`, only added), and the sender is told. When fewer arrive than were sent, everything sent leaves "stock on the way" and what is missing is booked as a stock difference of the receiving branch.
 - Changing how dishes are costed is done in the cloud.
 - Each branch warns about its own expiring batches.
 - **Changed twice, or entered twice** (`/stock/decide`, cloud only, `application/decisions.ts`): two recipe versions with the same number and different content, an ingredient change that sync set aside (`platform.sync_conflict`), and active ingredients with the same name. The owner chooses; choosing a recipe saves it again as the newest. Joining sets `merged_into`: each server moves what it counts under the old one to the keeper (movements of kind `join`, value moves along, so the books do not change), recipes and price lists follow (`stock.ingredients_joined`), allergens of both are kept, and late movements under the old id are posted to the keeper.
@@ -39,7 +39,7 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 ## Open
 
-- A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
+- A venue knows only its own movements. The cost of the newest delivery in any branch is passed to it (`stock.delivery_cost`, written in the cloud), so it values its shelves as the books do. Offline it uses what it had and its own deliveries.
 - A joined ingredient keeps its history under its old id: the weighted average of the keeper does not take in bills still filed under the old one (the other costing methods do).
 - Bought ingredients can be joined only with bought ones, prepared with prepared, in the same unit.
 

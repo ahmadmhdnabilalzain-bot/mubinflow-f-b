@@ -645,5 +645,6 @@
   "errors.yield_more_than_in": "No more can come out than went in.",
   "errors.yield_bought_only": "Weigh what is bought, not what you prepare.",
   "audit.yield_tested": "Weighed a yield test",
-  "audit.yield_applied": "Changed the usable share of an ingredient"
+  "audit.yield_applied": "Changed the usable share of an ingredient",
+  "count.left_out": "Not counted: {left}. They stay as the books have them."
 }

@@ -359,4 +359,28 @@ describe('stock with a server in the venue', () => {
   }, 60_000)
 })
 
+describe('a delivery the venue never saw', () => {
+  it('still gives the venue a cost, the same as the cloud uses for its books', async () => {
+    await servers.settled()
+    const flour = crypto.randomUUID()
+    await owner().call(api.saveIngredient, {
+      params: { id: flour },
+      body: { name: 'Flour', baseUnit: 'g', category: 'dry' },
+    })
+    // Delivered to the central kitchen only, at AED 3 a kilo, and not billed yet.
+    await office.call(buy.receive, {
+      body: {
+        supplierId: supplier,
+        lines: [{ ingredientId: flour, packName: '1 kg', packQty: 1_000_000, packs: 5_000, priceFils: 300 }],
+      },
+    })
+    await servers.settled()
+    const cost = async (who: Client, branchId: string) =>
+      (await who.call(api.list, { branchId })).find((i) => i.id === flour)?.unitCostMicro
+    const there = await cost(office, kitchen)
+    expect(there).toBeGreaterThan(0)
+    expect(await cost(venue, shop)).toBe(there)
+  }, 60_000)
+})
+
 const owner = () => servers.company.owner

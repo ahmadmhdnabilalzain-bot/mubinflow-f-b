@@ -656,5 +656,6 @@
   "errors.yield_more_than_in": "لا يمكن أن يزيد الناتج على ما دخل.",
   "errors.yield_bought_only": "زِن ما يُشترى لا ما تحضّره.",
   "audit.yield_tested": "سجّل اختبار صافي",
-  "audit.yield_applied": "غُيّرت نسبة الصافي لمكوّن"
+  "audit.yield_applied": "غُيّرت نسبة الصافي لمكوّن",
+  "count.left_out": "لم يُجرد: {left}. تبقى الكمية كما هي في الدفاتر."
 }

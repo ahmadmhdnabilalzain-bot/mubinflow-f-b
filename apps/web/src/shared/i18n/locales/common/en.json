@@ -170,5 +170,6 @@
   "saved_before": "Already saved at {time}. Nothing was saved twice.",
   "approval.line_down": "The line to the internet is down, so a manager away from here cannot be asked. Type a manager’s PIN.",
   "shown_of": "{shown} of {total} shown.",
-  "show_all": "Show all"
+  "show_all": "Show all",
+  "take_picture": "Take a picture"
 }

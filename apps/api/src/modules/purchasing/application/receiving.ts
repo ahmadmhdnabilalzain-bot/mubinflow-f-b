@@ -38,12 +38,21 @@ export async function receivingBoard(ctx: Ctx): Promise<ReceivingBoard> {
       id: r.id,
       supplierName: r.supplierName,
       supplierNameAr: r.supplierNameAr,
+      number: r.number,
       receivedOn: r.receivedOn,
       // A delivery note shows what the venue pays.
       photoFileId: prices ? r.photoFileId : null,
       billed: r.billed,
       valueFils: money(r.valueFils),
-      lines: r.lines.map(({ refusedPacks, consigned }) => ({ refusedPacks, consigned })),
+      lines: r.lines.map((l) => ({
+        name: l.ingredientName,
+        nameAr: l.ingredientNameAr,
+        packName: l.packName,
+        packs: l.packs + l.freePacks,
+        refusedPacks: l.refusedPacks,
+        refuseReason: l.refuseReason,
+        consigned: l.consigned,
+      })),
     })),
   }
 }

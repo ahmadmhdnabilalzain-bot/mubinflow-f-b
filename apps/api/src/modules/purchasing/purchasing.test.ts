@@ -1162,3 +1162,41 @@ describe('an equal order or delivery whose answer this screen never saw', () => 
     expect(await company.owner.call(api.receipts)).toHaveLength(2)
   })
 })
+
+describe('what the receiving screen knows', () => {
+  it('says of an earlier delivery what came, what was sent back and why', async () => {
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        lines: [received({ packs: 2_000, refusedPacks: 1_000, refuseReason: 'Crushed box' })],
+      },
+    })
+    const board = await company.owner.call(api.receiving)
+    expect(board.receipts[0]).toMatchObject({
+      number: 1,
+      lines: [
+        {
+          name: 'Chicken',
+          packName: 'Box 10 kg',
+          packs: 2_000,
+          refusedPacks: 1_000,
+          refuseReason: 'Crushed box',
+        },
+      ],
+    })
+  })
+
+  it('knows what each supplier asks, for whoever may see prices', async () => {
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_500 },
+    })
+    const mine = (await company.owner.call(api.ingredients)).ingredients.find((i) => i.id === chicken)
+    expect(mine?.prices).toEqual([
+      { supplierId: supplier, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_500 },
+    ])
+    const cook = await t.person(company, 'kitchen')
+    const theirs = (await cook.call(api.receiving)).ingredients.find((i) => i.id === chicken)
+    expect(theirs?.prices).toEqual([])
+  })
+})
