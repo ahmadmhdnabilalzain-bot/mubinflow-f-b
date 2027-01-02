@@ -67,7 +67,9 @@ export const INGREDIENTS: readonly LibraryIngredient[] = [
   meat('pork_ham', 'Pork ham', 'لحم خنزير مدخن', 145, { use: 100, s: ['meat', 'pork'], alt: ['ham'] }),
   // Poultry
   poultry('chicken_breast', 'Chicken breast', 'صدر دجاج', 120, { alt: ['chicken fillet', 'صدور دجاج'] }),
-  poultry('chicken_thigh', 'Chicken thigh, boneless', 'فخذ دجاج بدون عظم', 180),
+  poultry('chicken_thigh', 'Chicken thigh, boneless', 'فخذ دجاج بدون عظم', 180, {
+    alt: ['chicken thigh', 'فخذ دجاج'],
+  }),
   poultry('chicken_whole', 'Whole chicken', 'دجاج كامل', 170, { use: 65, alt: ['chicken', 'دجاج'] }),
   poultry('chicken_wings', 'Chicken wings', 'أجنحة دجاج', 200, { use: 85 }),
   poultry('duck', 'Duck', 'بط', 240, { use: 70 }),

@@ -37,10 +37,10 @@ test('an owner takes dishes from the library, prices them and gets a menu with r
 
   const add = page.getByRole('button', { name: 'Add 3 dishes' })
   await expect(add).toBeDisabled()
-  await page.getByLabel('Price of Margherita pizza (AED)').fill('46')
+  await page.getByLabel('Price (AED) Margherita pizza').fill('46')
   await page.getByLabel('One price for the rest (AED)').fill('12')
   await page.getByRole('button', { name: 'Fill empty prices' }).click()
-  await expect(page.getByLabel('Price of Karak tea (AED)')).toHaveValue('12.00')
+  await expect(page.getByLabel('Price (AED) Karak tea')).toHaveValue('12.00')
   // The facts of each dish can be opened and corrected.
   const margherita = page.getByRole('listitem').filter({ hasText: 'Margherita pizza' }).first()
   await margherita.getByText('about 1015 kcal').click()

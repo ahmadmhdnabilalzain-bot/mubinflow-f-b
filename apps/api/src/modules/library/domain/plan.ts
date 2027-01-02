@@ -18,11 +18,18 @@ export const COURSE_SECTIONS: Record<string, { name: string; nameAr: string }> =
   shisha: { name: 'Shisha', nameAr: 'الشيشة' },
 }
 
+/** Comes out of the tap: nobody buys or counts it, so it stays in the library's recipe and out of the venue's. */
+const FROM_THE_TAP = new Set(['water'])
+
 /** The ingredient keys the recipes of these dishes use, each once, most used first. */
 export function ingredientsOf(dishes: readonly LibraryDish[]): string[] {
   const uses = new Map<string, number>()
   for (const dish of dishes) {
-    for (const line of dish.recipe) uses.set(line.ingredient, (uses.get(line.ingredient) ?? 0) + 1)
+    for (const line of dish.recipe) {
+      if (!FROM_THE_TAP.has(line.ingredient)) {
+        uses.set(line.ingredient, (uses.get(line.ingredient) ?? 0) + 1)
+      }
+    }
   }
   return [...uses.keys()].sort((a, b) => (uses.get(b) ?? 0) - (uses.get(a) ?? 0))
 }
@@ -40,6 +47,7 @@ export function recipeFor(dish: LibraryDish, chosen: ReadonlyMap<string, Chosen>
   const lines = new Map<string, number>()
   let complete = true
   for (const line of dish.recipe) {
+    if (FROM_THE_TAP.has(line.ingredient)) continue
     const of = ingredientOf(line.ingredient)
     const pick = chosen.get(line.ingredient)
     const qty =

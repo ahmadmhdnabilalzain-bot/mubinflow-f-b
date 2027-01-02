@@ -261,8 +261,12 @@ function Review({
                   {priced && (
                     <div className="w-36">
                       <MoneyField
-                        label={t('review.price', { name: localName(d) })}
-                        hideLabel
+                        // The dish is named for screen readers; on screen it stands right beside the box.
+                        label={
+                          <>
+                            {t('review.price')} <span className="sr-only">{localName(d)}</span>
+                          </>
+                        }
                         value={entry(d).price}
                         onChange={(price) => set(d.key, { price })}
                       />

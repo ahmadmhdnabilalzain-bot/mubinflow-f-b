@@ -7,6 +7,7 @@ import { Crew } from './crew.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
+import { takeFromLibrary } from './library.ts'
 import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
@@ -64,6 +65,7 @@ export async function seedDemo(
       (day) => [...house.tills.plan(day), ...storeRoom.plan(day), ...office.plan(day)],
       say,
     )
+    await takeFromLibrary(venue)
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)

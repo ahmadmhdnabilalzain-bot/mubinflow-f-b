@@ -233,6 +233,15 @@ describe('joining recipes to the store room', () => {
     expect(recipe.lines).toHaveLength(5)
   })
 
+  it('leaves tap water out of the store room and the recipe', async () => {
+    const { company, brandId } = await venue()
+    const result = await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['americano']),
+    })
+    expect(result.incompleteRecipes).toEqual([])
+    expect((await company.owner.call(stockApi.list)).map((i) => i.name)).toEqual(['Coffee beans'])
+  })
+
   it('turns pieces into grams with the weight of one piece', async () => {
     const { company, brandId } = await venue()
     const eggs = await ingredient(company, 'Eggs', 'g')

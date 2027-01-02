@@ -30,7 +30,7 @@
   "review.same_price": "One price for the rest (AED)",
   "review.fill": "Fill empty prices",
   "review.facts_hint": "Allergens and calories come from a typical recipe. Yours may differ: open a dish to check and correct them.",
-  "review.price": "Price of {name} (AED)",
+  "review.price": "Price (AED)",
   "review.allergens": "Allergens",
   "review.none": "none in the usual recipe",
   "review.kcal": "· about {kcal} kcal",

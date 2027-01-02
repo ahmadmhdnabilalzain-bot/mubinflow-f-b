@@ -99,7 +99,7 @@ export function DishSearch({
               <p role="status" className="text-sm text-ink-soft">
                 {t('search.found', { count: total })}
               </p>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-7">
                 {dishes.map((dish) => {
                   const taken = dish.itemId !== null && !allowAdded
                   const on = chosen.has(dish.key)
