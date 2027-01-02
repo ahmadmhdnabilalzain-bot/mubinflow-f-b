@@ -237,11 +237,12 @@ export interface CatalogPriceChange {
   newFils: number
   at: string
   byName: string
-  source: 'edit' | 'bulk' | 'import'
+  source: 'edit' | 'bulk' | 'import' | 'offer' | 'planned'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: NullableJson
 }
 
 export interface CatalogPriceRule {

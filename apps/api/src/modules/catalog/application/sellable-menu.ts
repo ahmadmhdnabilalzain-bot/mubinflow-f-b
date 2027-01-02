@@ -15,6 +15,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
+import { loadRules } from './price-history.ts'
 import { stockAllergens } from './stock-allergens.ts'
 import { stockFacts } from './stock-follow.ts'
 
@@ -188,15 +189,7 @@ async function loadItems(
           .where('status', '=', 'active')
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
-  const rules = (
-    await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
-  ).map(
-    (r): PriceRule => ({
-      ...r,
-      kind: r.kind as PriceRule['kind'],
-      schedule: r.schedule as WeeklySchedule | null,
-    }),
-  )
+  const rules = await loadRules(ctx)
   const pictures = new Map(
     (
       await tx

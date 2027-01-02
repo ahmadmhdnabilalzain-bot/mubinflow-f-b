@@ -19,6 +19,8 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 - Publishing keeps a version (`menu_version`). "What changed" and going back compare with it. Changes to a live menu show to guests at once: a version is the way back, not a draft.
 - Several items are changed together, now or on a day (`planned_change`, made by the cloud).
 - A menu can be pasted as text (`packages/core/src/menu-text.ts`) and is then checked like a spreadsheet.
+- Price history tells of every price a guest could have paid: the usual price, extras, surcharges in set menus, and offers and branch or channel prices with where they hold (`application/price-history.ts`). A change planned ahead carries the name of whoever planned it.
+- A timed offer is counted from the price that holds in that place without it. A guest group's discount is not part of that base, so two discounts never add up.
 
 ## With a server in the venue
 
