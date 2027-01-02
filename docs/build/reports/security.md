@@ -2,8 +2,8 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, started from `claude/stage-2`, later based on `claude/stage-4` (6e30087f, merged). The code was last
-changed in 249433a9; the commit after it changes only this report and `docs/SECURITY.md`.
+`claude/security`, started from `claude/stage-2`, later based on `claude/stage-4` and merged with it again up to
+980f6765. The code was last changed in 4f1f3ee2; the commits after it change only this report.
 
 ## 2. What a user gets
 
@@ -41,21 +41,27 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On c1fc3fc:
+The last runs, each on the commit named. `stage-4` kept moving, so not every run is on the final commit.
 
 ```
-pnpm lint       Checked 992 files in 619ms. No fixes applied.
-pnpm typecheck  tsc -p packages/core && ... && tsc -p .        (no errors printed)
-pnpm db:types   Database is up to date / Wrote db-types.ts      (git status: clean)
-npx vitest run  Test Files  92 passed (92)
-                     Tests  851 passed (851)
-pnpm build      ✓ built in 716ms
-pnpm e2e        79 passed (5.0m)
-bash deploy/test.sh mubinflow:sec   12 ok lines, "All good"
-pnpm audit      2 vulnerabilities found. Severity: 1 low | 1 moderate
+on 3d625006 (with stage-4 up to 980f6765)
+  pnpm lint, typecheck   no errors
+  pnpm db:types          no change to db-types.ts
+  npx vitest run         Tests  2322 passed, 1 failed (2323)
+                         the one: the reviewed list in every-endpoint.test.ts had lost entries in a merge
+on 4f1f3ee2 (that list put right)
+  npx vitest run apps/api/test/security   Tests  66 passed (66)
+  pnpm build             built
+on b9b70c06 (before the last merge of stage-4)
+  pnpm e2e               195 passed (12.3m)
+  bash deploy/test.sh mubinflow:sec       21 ok lines, "All good"
+  pnpm audit             2 vulnerabilities found. Severity: 1 low | 1 moderate
 ```
 
-CI does not run on this branch: it runs on `main` and on pull requests, and none was opened.
+Not run on the final commit: the browser tests and the install test. CI does not run on this branch.
+
+Fixed on the way, from the joined branches: guest pages showed an error instead (the lead fixed it the same way), and the
+screen labels two browser tests looked for.
 
 ## 4. Not done
 
