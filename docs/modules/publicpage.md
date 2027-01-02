@@ -13,7 +13,15 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 
 ## Open
 
-- The guest's own account: sign-in by code, their details, past bookings and orders, download and deletion.
+- Account: download and deletion of the data, birthday, allergies, preferences, addresses, passes and gift cards, e-mail sign-in.
 - Own web address opening this page, link preview and search data, opening hours, pictures beyond the cover, order of the parts.
 - Gift cards, tickets, waiting list and event requests on the page.
 - `booked` is not counted yet: the booking page has to report it.
+
+## The guest's account (module `guestaccount`)
+
+- `/me/<name>`: sign in with name, mobile and a code; no password. One account per venue company, apart from the staff's sign-in. Only the cloud holds it.
+- Shows bookings (each with its own page), receipts and points of all branches; changes name and language; signs out here or everywhere.
+- Codes: 10 minutes, 5 tries, used once, 3 an hour to a number, 60 an hour per branch. Where nothing can send a code, the page says the number cannot be proved and shows only what this browser made.
+- Taking a number off the guest's profile ends every sign-in proved with it.
+- A booking made with a typed, unproved number already joins that number's profile (reservations does this), so whoever later proves the number sees it.

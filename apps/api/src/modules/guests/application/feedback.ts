@@ -3,6 +3,8 @@ import { addDays, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { getCompany } from '../../identity/index.ts'
+import { preparedAnswer } from '../domain/review-answers.ts'
 import { resolveGuest } from './profiles.ts'
 import { issue } from './value.ts'
 
@@ -70,18 +72,47 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
       'f.handledBy',
       'f.handledAt',
       'f.offerFils',
+      'f.externalId',
+      'f.authorName',
+      'f.replyDraft',
+      'f.replyText',
+      'f.replyBy',
+      'f.replyApprovedAt',
+      'f.replySentAt',
+      'f.replyProblem',
     ])
     .where('f.companyId', '=', ctx.companyId)
     .orderBy('f.at', 'desc')
     .limit(200)
-  // Open: poor ratings nobody has answered yet.
-  if (show === 'open') query = query.where('f.handledAt', 'is', null).where('f.rating', '<=', 3)
+  // Open: poor ratings nobody has answered yet, and any public review without an answer.
+  if (show === 'open') {
+    query = query
+      .where('f.handledAt', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb('f.externalId', 'is', null).and('f.rating', '<=', 3),
+          eb('f.externalId', 'is not', null).and('f.replyApprovedAt', 'is', null),
+        ]),
+      )
+  }
   if (seen) query = query.where('f.branchId', 'in', seen)
-  const items = (await query.execute()) as Feedback[]
+  const company = await getCompany(ctx)
+  const items = (await query.execute()).map(
+    ({ externalId, replyDraft, ...row }): Feedback => ({
+      ...row,
+      public: externalId !== null,
+      suggestion:
+        externalId !== null && row.replyApprovedAt === null
+          ? (replyDraft ?? preparedAnswer(row, company.name))
+          : null,
+    }),
+  )
   let figures = ctx.tx
     .selectFrom('guests.feedback')
     .select([sql<string | null>`avg(rating)`.as('average'), sql<number>`count(*)::int`.as('count')])
     .where('companyId', '=', ctx.companyId)
+    // Our own guests' marks. Public reviews are a crowd of their own and would shift the figure.
+    .where('externalId', 'is', null)
     .where('at', '>', new Date(ctx.now.getTime() - 90 * 86_400_000).toISOString())
   if (seen) figures = figures.where('branchId', 'in', seen)
   const stats = await figures.executeTakeFirstOrThrow()

@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json, withSystem } from '../../../platform/db.ts'
 import { conflict, forbidden, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import type { Services } from '../../../platform/services.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { shopWays } from '../../ordering/index.ts'
 import { bookingPagePath } from '../../reservations/index.ts'
@@ -34,9 +35,9 @@ async function offers(ctx: Ctx) {
   return { dineIn: (await bookingPagePath(ctx)) !== null, delivery, pickup }
 }
 
-/** Runs work in the branch a published page belongs to. Any other name looks the same: there is no page. */
-async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Promise<T>): Promise<T> {
-  const found = await withSystem(ctx.services.db, (tx) =>
+/** Whose page a name is. A name that is not published looks like one nobody has. */
+export async function publishedPage(services: Services, slug: string) {
+  const found = await withSystem(services.db, (tx) =>
     tx
       .selectFrom('publicpage.page')
       .select(['companyId', 'branchId'])
@@ -45,7 +46,13 @@ async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Pr
       .executeTakeFirst(),
   )
   if (!found) throw notFound('Page')
-  return runAs(ctx.services, { ...found, actor: GUEST }, work)
+  return found
+}
+
+/** Runs work in the branch a published page belongs to. */
+async function atPage<T>(ctx: PublicCtx, slug: string, work: (inside: Ctx) => Promise<T>): Promise<T> {
+  const page = await publishedPage(ctx.services, slug)
+  return runAs(ctx.services, { ...page, actor: GUEST }, work)
 }
 
 export function showPage(ctx: PublicCtx, slug: string): Promise<PublicPage> {

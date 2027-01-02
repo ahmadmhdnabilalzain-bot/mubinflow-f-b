@@ -2,6 +2,7 @@ import { BookingRules, type DepositRule, reservationsApi } from '@mubinflow/cont
 import type { Fils } from '@mubinflow/core'
 import { Copy, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import {
@@ -10,6 +11,7 @@ import {
   CheckboxField,
   MoneyField,
   PageHeader,
+  QrCode,
   QueryView,
   SelectField,
   TextField,
@@ -108,6 +110,22 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
               {t('rules.copy')}
             </Button>
           </div>
+          <Toggle
+            label={t('rules.waitlist')}
+            hint={t('rules.waitlist_hint')}
+            checked={rules.waitlistOnline}
+            onChange={(waitlistOnline) => set({ waitlistOnline })}
+          />
+          {rules.waitlistOnline && (
+            <div className="grid justify-items-start gap-2" data-testid="queue-code">
+              <p className="font-medium">{t('rules.waitlist_code')}</p>
+              <QrCode value={`${url}/wait`} className="size-56" />
+              <p dir="ltr" className="break-all text-sm text-ink-soft">{`${url}/wait`}</p>
+              <Link to="/print/queue-code" className="inline-flex min-h-11 items-center underline">
+                {t('rules.waitlist_print')}
+              </Link>
+            </div>
+          )}
           <div className="grid gap-2">
             <p className="font-medium">{t('rules.widget')}</p>
             <p className="text-sm text-ink-soft">{t('rules.widget_hint')}</p>
