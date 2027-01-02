@@ -3,6 +3,7 @@ import { floorApi, identityApi, inboxApi, reservationsApi } from '@mubinflow/con
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { createTwoServers, everything, linkOf, until } from '../../../test/two-servers.ts'
+import { deliverOutbox } from './index.ts'
 import { testOutbox } from './infrastructure/providers.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
@@ -142,7 +143,13 @@ describe('calls and messages with a server in the venue', () => {
       'the venue to hear of the other guest',
       async () => (await messagesOf(host, '+971506660003')).length > 0,
     )
+    await servers.both('the confirmation to be known as sent', async (t) => {
+      const messages = await messagesOf(t === servers.cloud ? cloud : host, phone)
+      return messages.some((m) => m.kind === 'booking_confirmed' && m.status === 'sent')
+    })
     await settle()
+    // Looks once more for anything waiting: it must not leave a second time.
+    await deliverOutbox(servers.cloud.app.services)
     expect(sent(phone)).toHaveLength(1)
     expect(await messagesOf(cloud, phone)).toMatchObject([
       { channel: 'call' },

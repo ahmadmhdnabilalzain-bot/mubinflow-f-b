@@ -11,6 +11,7 @@ export async function addFeedback(
     rating: number
     comment?: string | null | undefined
     source: string
+    invoiceId?: string | null | undefined
   },
 ): Promise<void> {
   const guest = input.guestId ? await resolveGuest(ctx, input.guestId) : null
@@ -22,6 +23,7 @@ export async function addFeedback(
       companyId: ctx.companyId,
       branchId: ctx.branch,
       guestId: guest?.id ?? null,
+      invoiceId: input.invoiceId ?? null,
       rating: input.rating,
       comment: input.comment || null,
       source: input.source,

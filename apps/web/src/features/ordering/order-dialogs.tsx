@@ -7,6 +7,7 @@ import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, Dialog, MoneyField, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
+import { useAllergyQuestion } from './allergy-question.tsx'
 import { Chip, Stepper } from './choice-chip.tsx'
 import { ReasonField } from './reason-field.tsx'
 
@@ -114,6 +115,70 @@ function DiscountForm({ order, line, onDone }: { order: Order; line: OrderLine |
   )
 }
 
+/** Another price for this dish. Somebody who may not is asked for a manager's PIN. */
+function PriceForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
+  const t = useT('ordering')
+  const action = useOrderAction(onDone)
+  const save = useAction(orderingApi.setPrice, action)
+  const [price, setPrice] = useState<number | null>(line.unitPriceFils)
+  const [reason, setReason] = useState('')
+  return (
+    <div className="grid gap-3">
+      <MoneyField label={t('price.each')} value={price} onChange={setPrice} />
+      <TextField
+        label={t('price.why')}
+        value={reason}
+        maxLength={200}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <Button
+        size="lg"
+        disabled={price === null || price === line.unitPriceFils || !reason.trim()}
+        busy={save.isPending}
+        onClick={() =>
+          price !== null &&
+          save.mutate(
+            { params: { id: line.id }, body: { unitPriceFils: price, reason: reason.trim() } },
+            { onError: action.onError },
+          )
+        }
+      >
+        {t('price.change')}
+      </Button>
+    </div>
+  )
+}
+
+/** Who the dish is for. Saved at once. */
+function SeatPicker({ order, line }: { order: Order; line: OrderLine }) {
+  const t = useT('ordering')
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const save = useAction(orderingApi.setSeat, { refreshes: REFRESH })
+  const [seat, setSeat] = useState(line.seat)
+  const choose = (next: number | null) => {
+    setSeat(next)
+    save.mutate(
+      { params: { id: line.id }, body: { seat: next } },
+      { onError: (e) => toast('error', errorText(e)) },
+    )
+  }
+  const seats = Math.max(order.covers ?? 4, 4)
+  return (
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="mb-2 font-semibold">{t('seat.label')}</legend>
+      <Chip on={seat === null} onClick={() => choose(null)}>
+        {t('seat.none')}
+      </Chip>
+      {Array.from({ length: seats }, (_, i) => i + 1).map((n) => (
+        <Chip key={n} on={seat === n} onClick={() => choose(n)}>
+          {n}
+        </Chip>
+      ))}
+    </fieldset>
+  )
+}
+
 /** What can be done with one item that is already on the order. */
 export function LineDialog({ order, line, onClose }: { order: Order; line: OrderLine; onClose: () => void }) {
   const t = useT('ordering')
@@ -123,7 +188,7 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   const action = useOrderAction(onClose)
   const remove = useAction(orderingApi.removeLine, action)
   const cancel = useAction(orderingApi.cancelLine, action)
-  const [view, setView] = useState<'cancel' | 'discount'>('cancel')
+  const [view, setView] = useState<'cancel' | 'discount' | 'price'>('cancel')
   const [reason, setReason] = useState('')
   const [made, setMade] = useState<boolean | null>(null)
   const count = Math.round(line.qty / 1000)
@@ -140,8 +205,13 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
             <Chip on={view === 'discount'} onClick={() => setView('discount')}>
               {t('discount.title')}
             </Chip>
+            <Chip on={view === 'price'} onClick={() => setView('price')}>
+              {t('price.title')}
+            </Chip>
           </div>
         )}
+        {view === 'price' && <PriceForm line={line} onDone={onClose} />}
+        {line.state !== 'cancelled' && <SeatPicker order={order} line={line} />}
         {view === 'discount' && <DiscountForm order={order} line={line} onDone={onClose} />}
         {view === 'cancel' && sent && (
           <>
@@ -211,6 +281,26 @@ export function MoreDialog({
   const [step, setStep] = useState<Step | null>(null)
   const action = useOrderAction(onClose)
   const repeat = useAction(orderingApi.repeatRound, action)
+  const question = useAllergyQuestion()
+  const usual = useAction(orderingApi.repeatLastVisit, action)
+  const repeatUsual = (confirmAllergy: boolean) =>
+    usual.mutate(
+      { params: { id: order.id }, body: { confirmAllergy } },
+      {
+        onError: (e) => {
+          if (!question.ask(e, () => repeatUsual(true))) action.onError(e)
+        },
+      },
+    )
+  const repeatRound = (confirmAllergy: boolean) =>
+    repeat.mutate(
+      { params: { id: order.id }, body: { confirmAllergy } },
+      {
+        onError: (e) => {
+          if (!question.ask(e, () => repeatRound(true))) action.onError(e)
+        },
+      },
+    )
   const askBill = useAction(orderingApi.askBill, action)
   const open = order.status === 'open'
   const choices: [Step, boolean][] = [
@@ -236,12 +326,13 @@ export function MoreDialog({
       ) : (
         <div className="grid gap-2">
           {open && order.lines.some((l) => l.sentAt) && basketEmpty && (
-            <Button
-              size="lg"
-              variant="secondary"
-              onClick={() => repeat.mutate({ params: { id: order.id } }, { onError: action.onError })}
-            >
+            <Button size="lg" variant="secondary" onClick={() => repeatRound(false)}>
               {t('more.repeat')}
+            </Button>
+          )}
+          {open && order.guest && basketEmpty && !order.lines.some((l) => l.state !== 'removed') && (
+            <Button size="lg" variant="secondary" onClick={() => repeatUsual(false)}>
+              {t('more.usual')}
             </Button>
           )}
           {open && !order.billAskedAt && (
@@ -262,6 +353,7 @@ export function MoreDialog({
             ))}
         </div>
       )}
+      {question.dialog}
     </Dialog>
   )
 }
@@ -303,10 +395,19 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const { can } = useSession()
   const action = useOrderAction(onDone)
   const update = useAction(orderingApi.updateOrder, action)
+  // Only what was changed here is saved, so another screen's changes stay.
+  const [opened] = useState(order)
   const [covers, setCovers] = useState(order.covers ?? 0)
   const [note, setNote] = useState(order.note ?? '')
   const [name, setName] = useState(order.customerName ?? '')
-  const [allergies, setAllergies] = useState(order.allergies)
+  const [added, setAdded] = useState<Allergen[]>([])
+  const [removed, setRemoved] = useState<Allergen[]>([])
+  const allergies = [...new Set([...order.allergies, ...added])].filter((a) => !removed.includes(a))
+  const toggle = (a: Allergen) => {
+    const on = allergies.includes(a)
+    setAdded(on ? added.filter((x) => x !== a) : [...added, a])
+    setRemoved(on ? [...removed, a] : removed.filter((x) => x !== a))
+  }
   return (
     <div className="grid gap-4">
       {!order.guest && can('guests.find') && <FindGuest order={order} onDone={onDone} />}
@@ -323,14 +424,7 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-2 font-semibold">{t('details.allergies')}</legend>
         {Allergen.options.map((a) => (
-          <Chip
-            key={a}
-            tone="danger"
-            on={allergies.includes(a)}
-            onClick={() =>
-              setAllergies(allergies.includes(a) ? allergies.filter((x) => x !== a) : [...allergies, a])
-            }
-          >
+          <Chip key={a} tone="danger" on={allergies.includes(a)} onClick={() => toggle(a)}>
             {t(`allergen.${a}`)}
           </Chip>
         ))}
@@ -349,7 +443,13 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
           update.mutate(
             {
               params: { id: order.id },
-              body: { covers: covers || null, note: note || null, customerName: name || null, allergies },
+              body: {
+                ...(covers !== (opened.covers ?? 0) ? { covers: covers || null } : {}),
+                ...(name !== (opened.customerName ?? '') ? { customerName: name || null } : {}),
+                ...(note !== (opened.note ?? '') ? { note: note || null, noteWas: opened.note } : {}),
+                allergies: added,
+                removeAllergies: removed,
+              },
             },
             { onError: action.onError },
           )
@@ -425,6 +525,17 @@ function MoveForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const { tables, orders } = useOtherOrders()
   const [lines, setLines] = useState<string[]>([])
   const [target, setTarget] = useState<{ toTableId?: string; toOrderId?: string } | null>(null)
+  const question = useAllergyQuestion()
+  const submit = (confirmAllergy: boolean) =>
+    target &&
+    move.mutate(
+      { params: { id: order.id }, body: { lineIds: lines, ...target, confirmAllergy } },
+      {
+        onError: (e) => {
+          if (!question.ask(e, () => submit(true))) action.onError(e)
+        },
+      },
+    )
   const movable = order.lines.filter((l) => l.state !== 'removed' && l.state !== 'cancelled')
   const seats = [...new Set(movable.map((l) => l.seat).filter((s): s is number => s !== null))].sort(
     (a, b) => a - b,
@@ -483,16 +594,11 @@ function MoveForm({ order, onDone }: { order: Order; onDone: () => void }) {
         size="lg"
         disabled={!target || lines.length === 0}
         busy={move.isPending}
-        onClick={() =>
-          target &&
-          move.mutate(
-            { params: { id: order.id }, body: { lineIds: lines, ...target } },
-            { onError: action.onError },
-          )
-        }
+        onClick={() => submit(false)}
       >
         {t('move.do')}
       </Button>
+      {question.dialog}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { identityApi, orderingApi } from '@mubinflow/contracts'
+import { catalogApi, floorApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -77,7 +77,12 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   const warning = phone.getByRole('dialog', { name: 'Allergy check' })
   await expect(warning).toContainText('nuts')
   await warning.getByRole('button', { name: 'Add anyway, guest agrees' }).click()
+  // Alcohol: the till asks for an ID before it goes on the order.
   await menuItem(phone, 'Mojito').click()
+  const idCheck = phone.getByRole('dialog', { name: 'Check the ID' })
+  await expect(idCheck).toContainText('21 or older')
+  await idCheck.getByRole('button', { name: 'Emirates ID' }).click()
+  await expect(idCheck).toHaveCount(0)
   await menuItem(phone, 'Latte').click()
   await menuItem(phone, 'Latte').click()
   await phone.getByLabel('Search the menu').fill('steak')
@@ -121,6 +126,272 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   await expect(other.getByText('Cancelled')).toBeVisible()
 })
 
+test('an allergy survives two screens, a move to another table and the kitchen', async ({ page }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  await page.setViewportSize(PHONE)
+  const openWith = async (tableId: string | undefined) => {
+    const order = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tableId ?? ''] },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+      branchId,
+    })
+    return order.id
+  }
+  const one = await openWith(tables.T1)
+
+  // Somebody else saves an allergy while this screen has the form open: neither is lost.
+  await page.goto(`/pos/order/${one}`)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Guests, allergies and notes' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'milk', exact: true }).click()
+  await api(page.request, orderingApi.updateOrder, {
+    params: { id: one },
+    body: { allergies: ['tree_nuts'] },
+    branchId,
+  })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/Allergy at this table: .*nuts/)).toContainText('milk')
+
+  // The other table's latte is on its way: bringing the allergy there has to be checked.
+  const two = await openWith(tables.T2)
+  await page.goto(`/pos/order/${two}`)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Move items to another table' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Everything' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'T1', exact: true }).click()
+  await api(page.request, orderingApi.updateOrder, {
+    params: { id: two },
+    body: { allergies: ['milk'] },
+    branchId,
+  })
+  await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click()
+
+  // In the kitchen no tap moves anything on before somebody says they saw it.
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/pos/kitchen')
+  const first = page.getByRole('article', { name: /T1/ }).first()
+  await expect(first.getByRole('button', { name: /Latte/ })).toBeDisabled()
+  await expectGoodPage(page)
+  await first.getByRole('button', { name: 'I saw the allergy, start' }).click()
+  await expect(first.getByRole('button', { name: /Latte/ })).toBeEnabled()
+})
+
+test('a lost answer does not order twice, and a pre-order shows when it is wanted', async ({ page }) => {
+  const { company, tables } = await venue(page)
+  const branchId = company.branchId
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await menuItem(page, 'Latte').click()
+
+  // The server takes the order, but the answer never arrives. The screen is reloaded and sent again.
+  await page.route('**/ordering/orders/*/lines', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await send(page).click()
+  await expect
+    .poll(async () => (await api(page.request, orderingApi.board, { branchId })).orders[0]?.state)
+    .toBe('ordered')
+  await page.unroute('**/ordering/orders/*/lines')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await menuItem(page, 'Mojito').click()
+  await page.getByRole('dialog', { name: 'Check the ID' }).getByRole('button', { name: 'Passport' }).click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  const order = (await api(page.request, orderingApi.board, { branchId })).orders.find((o) =>
+    o.tableIds.includes(tables.T1 ?? ''),
+  )
+  const detail = await api(page.request, orderingApi.order, { params: { id: order?.id ?? '' }, branchId })
+  expect(detail.lines.map((l) => l.name)).toEqual(['Latte', 'Mojito'])
+
+  await page.getByRole('button', { name: 'Phone order' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Mona')
+  const tomorrow = new Date(Date.now() + 30 * 3_600_000).toISOString().slice(0, 16)
+  await page.getByLabel('Wanted at').fill(tomorrow)
+  await page.getByRole('button', { name: 'Start the order' }).click()
+  await expect(page.getByText(/^Wanted at /)).toBeVisible()
+  await page.goto('/pos')
+  await expect(page.getByRole('button', { name: /Mona/ })).toContainText('Wanted at')
+})
+
+test('an extra is taken twice, and the kitchen marks a dish sold out from its own screen', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const branchId = company.branchId
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await menuItem(page, 'Margherita').click()
+  await page.getByRole('button', { name: /^Order \(/ }).click()
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /Margherita/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: /^Extra cheese/ }).click()
+  await page.getByRole('button', { name: 'One more Extra cheese' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  const { orders } = await api(page.request, orderingApi.board, { branchId })
+  const detail = await api(page.request, orderingApi.order, { params: { id: orders[0]?.id ?? '' }, branchId })
+  expect(detail.lines[0]?.options.map((o) => [o.name, o.qty])).toContainEqual(['Extra cheese', 2])
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Line screen', kind: 'kitchen' },
+    branchId,
+  })
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Chef',
+      pin: '1357',
+      language: 'en',
+      roles: [{ branchId, builtinRole: 'kitchen', roleId: null }],
+    },
+  })
+  const screen = await (await browser.newContext()).newPage()
+  await screen.goto('/device')
+  await screen.getByLabel('Pairing code').fill(pairingCode)
+  await screen.getByRole('button', { name: 'Connect' }).click()
+  await screen.getByRole('button', { name: 'Chef' }).click()
+  await screen.keyboard.type('1357')
+  await screen.keyboard.press('Enter')
+  await screen.getByRole('link', { name: 'Sold out' }).click()
+  await screen
+    .getByRole('listitem', { name: 'Latte' })
+    .getByRole('button', { name: 'Sold out', exact: true })
+    .click()
+  await expect(
+    screen.getByRole('listitem', { name: 'Latte' }).getByText('Sold out', { exact: true }),
+  ).toBeVisible()
+})
+
+test('a beer at the counter waits for an ID', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Mojito').click()
+  await page.getByRole('button', { name: 'Take payment' }).click()
+  const idCheck = page.getByRole('dialog', { name: 'Check the ID' })
+  await idCheck.getByRole('button', { name: 'GCC ID card' }).click()
+  await expect(page).toHaveURL(/\/pos\/pay\//)
+
+  // One held for later is asked for before it is put aside: it may be paid without being sent again.
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Mojito').click()
+  await page.getByRole('button', { name: 'Hold for later' }).click()
+  await idCheck.getByRole('button', { name: 'Passport' }).click()
+  await expect(page.getByText(/Held as order \d+/).first()).toBeVisible()
+})
+
+test('portions left show, and held courses are fired and rushed from the order', async ({ page }) => {
+  const { company, menu } = await venue(page)
+  const branchId = company.branchId
+  await api(page.request, catalogApi.setAvailability, {
+    body: { itemId: menu.items.latte, action: 'count', remaining: 3, for: 'today' },
+    branchId,
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await expect(menuItem(page, 'Latte')).toHaveCount(0)
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(menuItem(page, 'Latte')).toContainText('3 left')
+  await menuItem(page, 'Latte').click()
+  await expect(menuItem(page, 'Latte')).toContainText('2 left')
+
+  // Starters and mains entered together, both kept back, then fired and rushed.
+  await page.getByLabel('Course').selectOption({ label: 'Starters' })
+  await menuItem(page, 'Margherita').click()
+  await page.getByLabel('Course').selectOption({ label: 'Mains' })
+  await menuItem(page, 'Margherita').click()
+  await page.getByRole('button', { name: 'Hold Starters' }).click()
+  await page.getByRole('button', { name: 'Hold Mains' }).click()
+  await send(page).click()
+  await table(page, 'T1').click()
+  await page.getByRole('button', { name: 'Fire all' }).click()
+  await expect(page.getByRole('button', { name: 'Fire all' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Rush the kitchen' }).click()
+  await expect(page.getByText('The kitchen was asked to hurry').first()).toBeVisible()
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('article', { name: /T1/ }).first()).toContainText('Rush')
+})
+
+test('a call from a table reaches every till screen, and a paid table waits to be cleared', async ({
+  page,
+  browser,
+}) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const order = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T4 ?? ''] },
+    branchId,
+  })
+  const full = await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 0 }, branchId })
+  const check = full.checks[0]
+  await api(page.request, paymentsApi.pay, {
+    params: { id: check?.id ?? '' },
+    body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: check?.openFils ?? 0 },
+    branchId,
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await expect(table(page, 'T4')).toContainText('To clear')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Table T4 cleared' }).click()
+  await expect(table(page, 'T4')).toContainText('Free')
+
+  // A guest orders a drink from their phone. It waits for a waiter, whatever screen they are on.
+  const cards = await api(page.request, floorApi.qrCards, { branchId })
+  const guest = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await guest.goto(new URL(cards.find((c) => c.tableId === tables.T5)?.url ?? '').pathname)
+  await page.goto(`/pos/order/${order.id}`)
+  await guest.getByRole('button', { name: /^Mojito/ }).click()
+  await guest.getByRole('dialog').getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await guest
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await page.getByRole('link', { name: '1 table is waiting' }).click()
+  await expect(table(page, 'T5')).toBeVisible()
+})
+
+test('a counter sale is held and picked up again, and a price is changed with a manager', async ({
+  page,
+}) => {
+  const { company } = await venue(page)
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Latte').click()
+  await page.getByRole('button', { name: 'Hold for later' }).click()
+  await expect(page.getByText(/Held as order \d+/).first()).toBeVisible()
+  await page.goto('/pos')
+  await page.getByRole('button', { name: /^#1/ }).click()
+  await page.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  const dialog = page.getByRole('dialog', { name: /Latte/ })
+  await dialog.getByRole('button', { name: 'Price', exact: true }).click()
+  await dialog.getByLabel('New price for one').fill('15')
+  await dialog.getByLabel('Why').fill('Menu card')
+  await dialog.getByRole('button', { name: 'Change the price' }).click()
+  await expect(dialog).toHaveCount(0)
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(orders[0]?.totalFils).toBe(1_500)
+})
+
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
   await page.setViewportSize(PHONE)
@@ -128,6 +399,7 @@ test('the bill is split, shown and traced in the order history', async ({ page }
   await table(page, 'T3').click()
   await menuItem(page, 'Margherita').click()
   await menuItem(page, 'Mojito').click()
+  await page.getByRole('dialog', { name: 'Check the ID' }).getByRole('button', { name: 'Passport' }).click()
   await send(page).click()
   await table(page, 'T3').click()
   await page.getByRole('button', { name: 'Bill', exact: true }).click()
@@ -179,6 +451,8 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await screen.goto('/device')
   await screen.getByLabel('Pairing code').fill(pairingCode)
   await screen.getByRole('button', { name: 'Connect' }).click()
+  // Leaving the page earlier would break off the connecting.
+  await expect(screen.getByText('No till is connected yet')).toBeVisible()
   await screen.goto('/pickup')
   await expect(screen.getByRole('region', { name: 'Preparing' }).getByRole('listitem')).toHaveText(['1'])
   await page.goto('/pos/kitchen')
@@ -193,6 +467,11 @@ for (const lang of ['en', 'ar'] as const) {
     const branchId = company.branchId
     const order = await api(page.request, orderingApi.openOrder, {
       body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+      branchId,
+    })
+    await api(page.request, orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
       branchId,
     })
     const full = await api(page.request, orderingApi.addLines, {

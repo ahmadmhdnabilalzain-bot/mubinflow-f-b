@@ -87,6 +87,11 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
         await peerOf(request)
       },
     },
-    async (socket, request) => connections.open(await peerOf(request), socket),
+    async (socket, request) => {
+      const peer = await peerOf(request)
+      // A replaced server hears nothing any more. It is let in only to be told to hang up, and then asks for its state.
+      if (peer.state === 'replaced') return socket.close(4001, 'This server was replaced')
+      connections.open(peer, socket)
+    },
   )
 }

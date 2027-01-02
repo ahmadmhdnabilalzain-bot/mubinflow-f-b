@@ -5,7 +5,7 @@ import type { Services } from './services.ts'
 /** True on a venue server that works together with a cloud. It is in charge of its own branch only. */
 export async function followsCloud(services: Services): Promise<boolean> {
   if (services.config.nodeKind !== 'venue') return false
-  const cloud = await withSystem(services.db, (tx) =>
+  const cloud = await withSystem(services.side, (tx) =>
     tx
       .selectFrom('platform.syncPeer')
       .select('id')

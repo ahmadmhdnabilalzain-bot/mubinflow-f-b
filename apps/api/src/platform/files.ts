@@ -9,7 +9,7 @@ export type FileOrigin =
   'own_photo' | 'enhanced_photo' | 'licensed_photo' | 'library_illustration' | 'ai_image' | 'document'
 
 const IMAGE = /^image\/(jpeg|png|webp|avif|gif|heic|heif)$/
-const DOCUMENT =
+export const DOCUMENT_TYPES =
   /^(application\/pdf|text\/(plain|csv)|application\/vnd\.openxmlformats-officedocument\.[\w.]+)$/
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 const WIDTHS = [160, 320, 640, 1280]
@@ -104,7 +104,7 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
     } catch {
       throw invalid('file_broken', 'This picture could not be read')
     }
-  } else if (!DOCUMENT.test(mime)) {
+  } else if (!DOCUMENT_TYPES.test(mime)) {
     throw invalid('file_type', 'This kind of file is not accepted')
   }
   await ctx.services.files.write(id, data)
@@ -121,22 +121,35 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
       origin: input.origin,
       attribution: input.attribution ?? null,
       isPublic: input.isPublic,
+      uploadedBy: ctx.actor.id,
     })
     .execute()
   return { id, mime }
 }
 
+/** Whether the record of a file is here. It may still be on its way from the other server. */
+export async function hasFile(ctx: Ctx, id: string): Promise<boolean> {
+  const row = await ctx.tx.selectFrom('platform.file').select('id').where('id', '=', id).executeTakeFirst()
+  return row !== undefined
+}
+
 /**
  * Lets only people with this permission open a file. Call it when a record takes in an uploaded file that is nobody else's
- * business. A file that belongs to another kind of record already is refused.
+ * business. A file that belongs to another kind of record already is refused. So is a published picture, and a file
+ * somebody else uploaded: otherwise naming its id on one's own sick note would take it away from everybody else.
  */
 export async function protectFile(ctx: Ctx, id: string, permission: Permission): Promise<void> {
   const file = await ctx.tx
-    .updateTable('platform.file')
-    .set({ permission, isPublic: false })
+    .selectFrom('platform.file')
+    .select(['permission', 'isPublic', 'uploadedBy'])
     .where('id', '=', id)
-    .where((eb) => eb.or([eb('permission', 'is', null), eb('permission', '=', permission)]))
-    .returning('id')
+    .forUpdate()
     .executeTakeFirst()
-  if (!file) throw notFound('File')
+  // Saving the same record again, possibly by a colleague, sends the same file.
+  if (file?.permission === permission) return
+  const mine =
+    // Records of the system itself, such as media from a messaging provider, have no uploader.
+    ctx.actor.kind === 'system' || file?.uploadedBy === null || file?.uploadedBy === ctx.actor.id
+  if (!file || file.permission !== null || file.isPublic || !mine) throw notFound('File')
+  await ctx.tx.updateTable('platform.file').set({ permission }).where('id', '=', id).execute()
 }

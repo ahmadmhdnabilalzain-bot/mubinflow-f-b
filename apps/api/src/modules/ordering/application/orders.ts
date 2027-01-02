@@ -1,4 +1,4 @@
-import type { Channel, OpenOrderInput, OrderChanges, OrderSummary } from '@mubinflow/contracts'
+import type { Allergen, Channel, OpenOrderInput, OrderChanges, OrderSummary } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -9,15 +9,17 @@ import { guestForOrder } from '../../guests/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
-import { giveBack, voidSent } from './lines.ts'
+import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { readSettings } from './settings.ts'
-import { about, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
+import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
   assertInCharge,
+  assertNotAwaitingPayment,
   assertUnpaid,
   billable,
   ensureRestCheck,
   hasPayments,
+  type LineRow,
   loadState,
   loadStates,
   lockOpenOrder,
@@ -49,6 +51,8 @@ const openOn = (ctx: Ctx, tableIds: readonly string[]) =>
 
 async function seat(ctx: Ctx, orderId: string, tableIds: readonly string[]): Promise<void> {
   if (tableIds.length === 0) return
+  // Somebody sits there again, so it was cleared.
+  await markCleared(ctx, tableIds)
   await ctx.tx
     .insertInto('ordering.orderTable')
     .values(
@@ -158,14 +162,28 @@ export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderI
 
 export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
   const order = await lockOpenOrder(ctx, orderId)
-  const changes = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))
-  if (Object.keys(changes).length > 0) {
-    await ctx.tx.updateTable('ordering.guestOrder').set(changes).where('id', '=', orderId).execute()
-    if (input.allergies) {
+  const { allergies: told, removeAllergies, noteWas, ...fields } = input
+  const changes = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+  if (noteWas !== undefined && fields.note !== undefined && (order.note ?? '') !== (noteWas ?? '')) {
+    throw conflict('note_changed', 'Somebody else changed the note. Look at it again')
+  }
+  const allergies =
+    told || removeAllergies
+      ? [...new Set([...order.allergies, ...(told ?? [])])].filter(
+          (a) => !removeAllergies?.includes(a as Allergen),
+        )
+      : undefined
+  if (Object.keys(changes).length > 0 || allergies) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ ...changes, ...(allergies ? { allergies } : {}) })
+      .where('id', '=', orderId)
+      .execute()
+    if (allergies && allergies.join() !== order.allergies.join()) {
       await ctx.audit('ordering.allergies_set', {
         entity: 'order',
         entityId: orderId,
-        details: { number: order.number, allergens: input.allergies },
+        details: { number: order.number, allergens: allergies },
       })
     }
   }
@@ -189,7 +207,16 @@ export async function attachFound(ctx: Ctx, orderId: string, guestId: string): P
 }
 
 export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): Promise<void> {
-  if (order.guestId) return
+  if (order.guestId) {
+    // The order keeps its first guest, but a second one's allergy is at the table too.
+    const more = await guestAllergens(ctx, guestId)
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ allergies: [...new Set([...order.allergies, ...more])] })
+      .where('id', '=', order.id)
+      .execute()
+    return
+  }
   const allergies = [...new Set([...order.allergies, ...(await guestAllergens(ctx, guestId))])]
   await ctx.tx
     .updateTable('ordering.guestOrder')
@@ -227,18 +254,61 @@ async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<vo
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.tx
     .updateTable('ordering.guestOrder')
-    .set({ status: 'cancelled', closedAt: ctx.now.toISOString() })
+    .set({ status: 'cancelled', closedAt: ctx.now.toISOString(), payBy: null })
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
   await ctx.emit('ordering.order_cancelled', { ...about(order, tables), reason })
 }
 
+/**
+ * Whoever is allergic may be among those who move, so the allergies and notes go along with any item; a warning
+ * too many is better than one too few. Where food and allergy meet for the first time, a person is asked.
+ */
+async function carryAllergies(
+  ctx: Ctx,
+  from: OrderRow,
+  to: OrderRow,
+  moving: readonly LineRow[],
+  there: readonly LineRow[],
+  yes: boolean,
+): Promise<void> {
+  const carried = await allergiesOf(ctx, from)
+  const after = [...new Set([...carried, ...(await allergiesOf(ctx, to))])]
+  const waiting = await ctx.tx
+    .selectFrom('ordering.ticketLine as l')
+    .innerJoin('ordering.ticket as t', 't.id', 'l.ticketId')
+    .select('l.lineId')
+    .where('t.orderId', '=', to.id)
+    .where('t.state', '<>', 'served')
+    .execute()
+  const onTheWay = new Set(waiting.map((w) => w.lineId))
+  const stillToEat = there.filter(
+    (l) => l.state === 'draft' || l.state === 'pending' || (l.state === 'sent' && onTheWay.has(l.id)),
+  )
+  await confirmAllergies(ctx, to, [...moving, ...stillToEat], after, yes)
+  const note = [...new Set([...(to.note?.split('\n') ?? []), ...(from.note?.split('\n') ?? [])])]
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({
+      allergies: [...new Set([...to.allergies, ...carried])],
+      note: note.join('\n').slice(-4000) || null,
+      signedBy: [...new Set([...to.signedBy, ...from.signedBy])],
+    })
+    .where('id', '=', to.id)
+    .execute()
+}
+
 /** Moves items, with their place in the kitchen, to another order. Used to move seats and to merge tables. */
 export async function moveLines(
   ctx: Ctx,
   orderId: string,
-  input: { lineIds: string[]; toOrderId?: string | undefined; toTableId?: string | undefined },
+  input: {
+    lineIds: string[]
+    toOrderId?: string | undefined
+    toTableId?: string | undefined
+    confirmAllergy?: boolean
+  },
 ): Promise<{ fromId: string; toId: string }> {
   let toId = input.toOrderId
   if (!toId && input.toTableId) {
@@ -257,6 +327,8 @@ export async function moveLines(
   for (const id of [orderId, toId].sort()) locked.set(id, await lockOpenOrder(ctx, id))
   const from = locked.get(orderId) as OrderRow
   const to = locked.get(toId) as OrderRow
+  assertNotAwaitingPayment(from)
+  assertNotAwaitingPayment(to)
 
   const fromState = await loadState(ctx, from)
   const toState = await loadState(ctx, to)
@@ -264,6 +336,8 @@ export async function moveLines(
   const lines = movable.filter((l) => input.lineIds.includes(l.id))
   if (lines.length !== new Set(input.lineIds).size) throw notFound('Item')
   assertUnpaid(fromState, input.lineIds)
+  const everything = lines.length === movable.length && !hasPayments(fromState)
+  await carryAllergies(ctx, from, to, lines, toState.lines, input.confirmAllergy ?? false)
   await resetSplit(ctx, fromState)
   await resetSplit(ctx, toState)
 
@@ -329,7 +403,7 @@ export async function moveLines(
   await ctx.audit('ordering.items_moved', { entity: 'order', entityId: from.id, details })
   await ctx.audit('ordering.items_moved', { entity: 'order', entityId: to.id, details })
 
-  if (lines.length === movable.length && !hasPayments(fromState)) {
+  if (everything) {
     // Everything went: the parties are one now.
     if (from.covers) {
       await ctx.tx
@@ -337,6 +411,17 @@ export async function moveLines(
         .set({ covers: (to.covers ?? 0) + from.covers })
         .where('id', '=', to.id)
         .execute()
+    }
+    if (from.guestId && !to.guestId) {
+      await ctx.tx
+        .updateTable('ordering.guestOrder')
+        .set({ guestId: from.guestId })
+        .where('id', '=', to.id)
+        .execute()
+      await ctx.emit(
+        'ordering.guest_attached',
+        about({ ...to, guestId: from.guestId }, await tableIdsOf(ctx, to.id)),
+      )
     }
     await closeEmpty(ctx, from, 'merged')
   }
@@ -413,8 +498,39 @@ export async function requestBill(ctx: Ctx, orderId: string): Promise<void> {
   await touched(ctx, orderId)
 }
 
+/** Where a party paid and left in the last few hours, and nobody has sat down or cleared since. */
+async function tablesToClear(ctx: Ctx): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.orderTable as t')
+    .innerJoin('ordering.guestOrder as o', 'o.id', 't.orderId')
+    .select('t.tableId')
+    .distinct()
+    .where('t.branchId', '=', ctx.branch)
+    .where('o.status', '=', 'closed')
+    .where('t.clearedAt', 'is', null)
+    .where('t.releasedAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString())
+    .execute()
+  return rows.map((r) => r.tableId)
+}
+
+export async function clearTable(ctx: Ctx, tableId: string): Promise<void> {
+  await assertInCharge(ctx)
+  await markCleared(ctx, [tableId])
+  await ctx.live('ordering', { id: tableId })
+}
+
+const markCleared = (ctx: Ctx, tableIds: readonly string[]) =>
+  ctx.tx
+    .updateTable('ordering.orderTable')
+    .set({ clearedAt: ctx.now.toISOString() })
+    .where('branchId', '=', ctx.branch)
+    .where('tableId', 'in', [...tableIds])
+    .where('releasedAt', 'is not', null)
+    .where('clearedAt', 'is', null)
+    .execute()
+
 /** Open orders, and what has been paid but not yet handed over. */
-export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
+export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear: string[] }> {
   const orders = await ctx.tx
     .selectFrom('ordering.guestOrder')
     .selectAll()
@@ -451,6 +567,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
   const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
   const now = ctx.now.toISOString()
   return {
+    toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
       const own = tickets.filter((t) => t.orderId === order.id)
       const onBill = lines.filter(billable)
@@ -466,9 +583,11 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
           ? 'food_ready'
           : order.billAskedAt
             ? 'bill_asked'
-            : onBill.some((l) => l.state === 'sent')
-              ? 'ordered'
-              : 'seated',
+            : own.length > 0 && own.every((t) => t.state === 'served')
+              ? 'served'
+              : onBill.some((l) => l.state === 'sent')
+                ? 'ordered'
+                : 'seated',
         pending: lines.filter((l) => l.state === 'pending').length,
         late: own.some(
           (t) =>
@@ -484,6 +603,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,
         totalFils: sumTotals(checks).totalFils,
+        payBy: order.status === 'open' ? order.payBy : null,
       }
     }),
   }

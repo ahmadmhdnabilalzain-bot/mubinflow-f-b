@@ -45,6 +45,10 @@ export async function transfer(
   }
   const from = movable(input.fromAccountId)
   const to = movable(input.toAccountId)
+  // Money to or from the owner is the company's business, whichever branch the entry is tagged with.
+  if ([from, to].some((a) => a.key === 'owner_capital' || a.key === 'owner_drawings')) {
+    within(ctx, 'ledger.record_expenses', null)
+  }
   if (from.id === to.id) throw invalid('same_account', 'Choose two different accounts')
   await writeEntry(
     ctx,

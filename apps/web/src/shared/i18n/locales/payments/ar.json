@@ -106,6 +106,8 @@
   "till.bill_asked": "طلبوا الفاتورة",
   "till.bill_number": "الفاتورة {number}",
   "till.which_bill": "أي فاتورة؟",
+  "counter.held": "حُفظ كطلب رقم {number}",
+  "counter.hold": "إبقاء الطلب لاحقاً",
   "counter.basket": "هذه العملية",
   "counter.empty": "المس صنفًا للبدء.",
   "counter.total": "الإجمالي",

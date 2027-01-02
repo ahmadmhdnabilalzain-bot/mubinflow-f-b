@@ -1,6 +1,6 @@
 import { orderingApi, type ResponseOf, SYSTEM_NAME } from '@mubinflow/contracts'
 import { Link, useParams } from 'react-router'
-import { useOptionsText, useQtyText } from '@/entities/order'
+import { useDueText, useOptionsText, useQtyText } from '@/entities/order'
 import { useApi } from '@/shared/api'
 import { useActorName, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -19,6 +19,7 @@ function Detail({ data }: { data: Detail }) {
   const localName = useLocalName()
   const actorName = useActorName()
   const format = useFormat()
+  const dueText = useDueText()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
   const { order, payments, log } = data
@@ -30,7 +31,7 @@ function Detail({ data }: { data: Detail }) {
       <PageHeader
         title={t('history.order', { number: order.number })}
         // Isolated, so that a table name and a date keep their own direction inside Arabic.
-        intro={[where, format.dateTime(order.openedAt), order.waiterName]
+        intro={[where, format.dateTime(order.openedAt), order.waiterName, order.dueAt && dueText(order.dueAt)]
           .filter(Boolean)
           .map((part) => `\u2068${part}\u2069`)
           .join(' · ')}

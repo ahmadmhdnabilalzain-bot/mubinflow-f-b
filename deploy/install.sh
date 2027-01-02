@@ -68,6 +68,11 @@ elif [ -n "$address$port$domain$cloud$image$backups" ]; then
   stop 'Already installed. Change .env in this folder, then run ./install.sh without choices.'
 fi
 
+# Backups hold guests, staff and sales. The folder is for whoever installed, and closed to every other account here.
+backup_dir=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
+[ -d "$backup_dir" ] || mkdir -p "$backup_dir"
+chmod 700 "$backup_dir" 2>/dev/null || say "Close $backup_dir to other users of this computer: it holds backups."
+
 say 'Starting...'
 if ! docker compose up -d --quiet-pull; then
   docker compose logs --tail 20 migrate app >&2

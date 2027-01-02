@@ -13,7 +13,8 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - Chat booking is off until switched on. It asks day, number of people, then time (free times depend on the number), with buttons, in the guest's language. Anything it does not understand goes to a person. It stays quiet while a colleague is writing.
 - Offers (campaigns of the guests module) go out in the allowed hours, by SMS from `AD-<sender>`, never to the do-not-call list. A guest who writes STOP is put on the list.
 - A message from a guest can be kept as feedback, where the guests module follows it up.
-- Other modules: `sendSignInCode(ctx, { phone, code, language })` and `deliverOutbox(services)` from `index.ts`.
+- A guest's receipt link is the text `receipt` (template name `receipt`).
+- Other modules: `sendSignInCode(ctx, { phone, code, language })`, `sendReceiptLink(ctx, { phone, link, language, key })`, `canMessageGuests(ctx)` and `deliverOutbox(services)` from `index.ts`.
 
 ## Connecting
 

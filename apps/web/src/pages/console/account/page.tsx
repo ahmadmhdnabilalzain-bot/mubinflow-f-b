@@ -22,6 +22,7 @@ function TwoStep() {
   const toast = useToast()
   const errorText = useErrorText('identity')
   const [code, setCode] = useState('')
+  const [currentCode, setCurrentCode] = useState('')
   const start = useAction(identityApi.startTwoStep)
   const confirm = useAction(identityApi.confirmTwoStep, {
     onDone: () => {
@@ -29,6 +30,8 @@ function TwoStep() {
       start.reset()
     },
   })
+  // Already on: the server says so, and the field for the old phone appears.
+  const replacing = currentCode !== '' || confirm.error?.code === 'current_code_needed'
   if (!start.data) {
     return (
       <div className="grid justify-items-start gap-4">
@@ -42,7 +45,7 @@ function TwoStep() {
   const { secret, uri } = start.data
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    confirm.mutate({ body: { secret, code } })
+    confirm.mutate({ body: { secret, code, ...(currentCode ? { currentCode } : {}) } })
   }
   return (
     <form onSubmit={submit} className="grid gap-4">
@@ -67,6 +70,16 @@ function TwoStep() {
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
         error={confirm.error ? errorText(confirm.error) : undefined}
       />
+      {replacing && (
+        <TextField
+          label={t('account.two_step_current')}
+          inputMode="numeric"
+          dir="ltr"
+          maxLength={6}
+          value={currentCode}
+          onChange={(e) => setCurrentCode(e.target.value.replace(/\D/g, ''))}
+        />
+      )}
       <Button type="submit" busy={confirm.isPending} disabled={code.length !== 6}>
         {t('common:confirm')}
       </Button>
