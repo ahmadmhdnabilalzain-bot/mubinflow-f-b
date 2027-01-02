@@ -376,15 +376,18 @@ export interface LateEntry {
  * Everything that belongs to days that were already closed: moved to the first open day, or sent afterwards by a
  * server in a venue that had been offline and so kept its own date.
  */
-export async function lateEntries(ctx: Ctx): Promise<LateEntry[]> {
-  const { rows } = await sql<LateEntry>`
-    select e.id, coalesce(e.original_date, e.date)::text as original_date, e.date::text as booked_on,
+export async function lateEntries(ctx: Ctx, limit: number): Promise<{ items: LateEntry[]; total: number }> {
+  const { rows } = await sql<LateEntry & { total: number }>`
+    select count(*) over ()::int as total, e.id, coalesce(e.original_date, e.date)::text as original_date, e.date::text as booked_on,
            e.posted_at, e.memo_key, e.memo, e.note,
            (select sum(l.debit_fils) from ledger.line l where l.entry_id = e.id)::bigint as total_fils
       from ledger.entry e
      where e.original_date is not null
         or exists (select 1 from ledger.period_lock p where p.through >= e.date and p.locked_at < e.posted_at)
      order by e.posted_at desc, e.id desc
-     limit 500`.execute(ctx.tx)
-  return rows.map((r) => ({ ...r, postedAt: new Date(r.postedAt).toISOString() }))
+     limit ${limit}`.execute(ctx.tx)
+  return {
+    items: rows.map(({ total: _, ...r }) => ({ ...r, postedAt: new Date(r.postedAt).toISOString() })),
+    total: rows[0]?.total ?? 0,
+  }
 }

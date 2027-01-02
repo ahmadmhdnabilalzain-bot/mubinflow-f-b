@@ -143,9 +143,9 @@ export function taxRoutes(implement: Implement): void {
     wholeCompany(ctx, 'tax.manage_einvoicing')
     return retryEInvoice(ctx, params.id)
   })
-  implement(taxApi.missingEInvoices, (ctx) => {
+  implement(taxApi.missingEInvoices, (ctx, { query }) => {
     wholeCompany(ctx, 'tax.view')
-    return missingEInvoices(ctx)
+    return missingEInvoices(ctx, query.limit)
   })
   implement(taxApi.listIncoming, (ctx) => {
     wholeCompany(ctx, 'tax.manage_einvoicing')

@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { bankRows, guessColumns, type Mapping } from '@/features/ledger/bank-file'
 import { useMemoText } from '@/features/ledger/common'
-import { useAction, useApi } from '@/shared/api'
+import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { readSheetFile } from '@/shared/lib/spreadsheet'
@@ -19,10 +19,14 @@ import {
   PrintButton,
   QueryView,
   SelectField,
+  ShownOf,
   Stat,
   useErrorText,
   useToast,
 } from '@/shared/ui'
+
+/** As many as the endpoint gives at once. */
+const ALL = 100_000
 
 const REFRESH = [ledgerApi.bank]
 
@@ -31,7 +35,12 @@ export default function BankPage() {
   const errorText = useErrorText('ledger')
   const toast = useToast()
   const [sheet, setSheet] = useState<string[][] | null>(null)
-  const query = useApi(ledgerApi.bank, { live: ['ledger'] })
+  const [limit, setLimit] = useState<number>()
+  const query = useApi(ledgerApi.bank, {
+    query: limit ? { limit } : {},
+    live: ['ledger'],
+    keepPrevious: true,
+  })
   const choose = async (input: HTMLInputElement) => {
     const file = input.files?.[0]
     input.value = ''
@@ -63,7 +72,7 @@ export default function BankPage() {
           </>
         }
       />
-      <QueryView query={query}>{(bank) => <Statement bank={bank} />}</QueryView>
+      <QueryView query={query}>{(bank) => <Statement bank={bank} onAll={() => setLimit(ALL)} />}</QueryView>
       {sheet && <ImportDialog sheet={sheet} onClose={() => setSheet(null)} />}
     </>
   )
@@ -124,7 +133,7 @@ function ImportDialog({ sheet, onClose }: { sheet: string[][]; onClose: () => vo
   )
 }
 
-function Statement({ bank }: { bank: Bank }) {
+function Statement({ bank, onAll }: { bank: Bank; onAll: () => void }) {
   const t = useT('ledger')
   const format = useFormat()
   const memo = useMemoText()
@@ -148,6 +157,7 @@ function Statement({ bank }: { bank: Bank }) {
         <ExportButton
           fileName={t('bank.title')}
           rows={bank.lines}
+          all={async () => (await call(ledgerApi.bank, { query: { limit: ALL } })).lines}
           columns={[
             { header: t('date'), value: (l) => l.date, kind: 'date' },
             { header: t('what'), value: (l) => l.description },
@@ -162,6 +172,7 @@ function Statement({ bank }: { bank: Bank }) {
           <Line key={line.id} line={line} memo={memo} />
         ))}
       </ul>
+      <ShownOf shown={bank.lines.length} total={bank.totalLines} onAll={onAll} />
       {bank.notOnStatement.length > 0 && (
         <section className="grid gap-2">
           <h2 className="font-medium text-lg">{t('bank.only_books')}</h2>

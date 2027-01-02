@@ -4,7 +4,7 @@ import { Camera, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { CashLimitWarning } from '@/entities/cash-limit'
 import { useSession } from '@/entities/session'
-import { useAction, useApi } from '@/shared/api'
+import { call, useAction, useApi } from '@/shared/api'
 import { fileUrl, uploadFile } from '@/shared/api/client'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -21,11 +21,15 @@ import {
   PrintButton,
   QueryView,
   SelectField,
+  ShownOf,
   Table,
   TextField,
   useErrorText,
   useToast,
 } from '@/shared/ui'
+
+/** As many as the endpoint gives at once. */
+const ALL = 100_000
 
 const REFRESH = [ledgerApi.listExpenses, ledgerApi.money]
 
@@ -38,9 +42,12 @@ export function Expenses() {
   const { me, branch } = useSession()
   const [adding, setAdding] = useState(false)
   const [cancelling, setCancelling] = useState<Expense | null>(null)
+  const [limit, setLimit] = useState<number>()
+  const wanted = me.permissions.includes('ledger.record_expenses') ? {} : { branchId: branch.id }
   const query = useApi(ledgerApi.listExpenses, {
-    query: me.permissions.includes('ledger.record_expenses') ? {} : { branchId: branch.id },
+    query: { ...wanted, ...(limit ? { limit } : {}) },
     live: ['ledger'],
+    keepPrevious: true,
   })
   const cancel = useAction(ledgerApi.cancelExpense, {
     refreshes: REFRESH,
@@ -58,7 +65,8 @@ export function Expenses() {
         {add}
         <ExportButton
           fileName={t('expenses.title')}
-          rows={query.data ?? []}
+          rows={query.data?.items ?? []}
+          all={async () => (await call(ledgerApi.listExpenses, { query: { ...wanted, limit: ALL } })).items}
           columns={[
             { header: t('date'), value: (e) => e.date, kind: 'date' },
             { header: t('expenses.category'), value: category },
@@ -71,8 +79,13 @@ export function Expenses() {
         />
         <PrintButton />
       </div>
+      <ShownOf
+        shown={query.data?.items.length ?? 0}
+        total={query.data?.total ?? 0}
+        onAll={() => setLimit(ALL)}
+      />
       <QueryView query={query}>
-        {(items) =>
+        {({ items }) =>
           items.length === 0 ? (
             <EmptyState title={t('expenses.empty')} body={t('expenses.empty_body')} />
           ) : (

@@ -48,7 +48,7 @@ it('says that a cancelled expense was matched to the statement, and opens the ma
     { date: '2027-01-01', amountFils: -900 },
   ])
   const listed = await owner.call(ledgerApi.listExpenses, { query: {} })
-  expect(listed.find((e) => e.id === expense.id)?.bankMatched).toBe(true)
+  expect(listed.items.find((e) => e.id === expense.id)?.bankMatched).toBe(true)
   await expect(owner.call(ledgerApi.cancelExpense, { params: { id: expense.id } })).rejects.toMatchObject({
     code: 'entry_matched',
   })
@@ -150,7 +150,7 @@ it('treats reversing a matched entry from the journal as openly as cancelling th
   await reverse(true)
   // The expense is cancelled with it, the line is free again, and the cancelled entry is offered to nobody.
   expect(
-    (await owner.call(ledgerApi.listExpenses, { query: {} })).find((e) => e.id === expense.id),
+    (await owner.call(ledgerApi.listExpenses, { query: {} })).items.find((e) => e.id === expense.id),
   ).toMatchObject({
     cancelled: true,
   })

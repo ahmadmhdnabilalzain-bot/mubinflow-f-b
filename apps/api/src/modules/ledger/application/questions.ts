@@ -68,7 +68,10 @@ export async function answerQuestion(ctx: Ctx, questionId: string, answer: strin
 const NOWHERE = '00000000-0000-0000-0000-000000000000'
 
 /** The newest questions first, each with the entry it is about and its answers. */
-export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
+export async function entryQuestions(
+  ctx: Ctx,
+  limit: number,
+): Promise<{ items: EntryQuestion[]; total: number }> {
   const { rows } = await sql<{
     id: string
     entryId: string
@@ -85,10 +88,10 @@ export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
     select q.id, q.entry_id, e.branch_id, q.question, q.asked_by, q.asked_at, e.date::text as date, e.memo_key, e.memo, e.note,
            (select sum(l.debit_fils) from ledger.line l where l.entry_id = e.id)::bigint as total_fils
       from ledger.entry_question q join ledger.entry e on e.id = q.entry_id
-     order by q.asked_at desc, q.id desc
-     limit 500`.execute(ctx.tx)
+     order by q.asked_at desc, q.id desc`.execute(ctx.tx)
   // An entry of another branch, or of the company as a whole, is not for somebody of one branch.
-  const seen = rows.filter((r) => can(ctx.actor, 'ledger.view', r.branchId ?? NOWHERE))
+  const theirs = rows.filter((r) => can(ctx.actor, 'ledger.view', r.branchId ?? NOWHERE))
+  const seen = theirs.slice(0, limit)
   const answers = seen.length
     ? await ctx.tx
         .selectFrom('ledger.entryAnswer')
@@ -104,7 +107,7 @@ export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
     : []
   const names = new Map((await listNames(ctx)).map((p) => [p.id, p.name]))
   const who = (id: string | null) => (id && names.get(id)) || null
-  return seen.map((r) => ({
+  const items = seen.map((r) => ({
     id: r.id,
     entryId: r.entryId,
     entry: { date: r.date, memoKey: r.memoKey, memo: r.memo, note: r.note, totalFils: r.totalFils },
@@ -115,4 +118,5 @@ export async function entryQuestions(ctx: Ctx): Promise<EntryQuestion[]> {
       .filter((a) => a.questionId === r.id)
       .map((a) => ({ answer: a.answer, by: who(a.answeredBy), at: new Date(a.answeredAt).toISOString() })),
   }))
+  return { items, total: theirs.length }
 }

@@ -267,10 +267,16 @@ export async function profitNow(
   }
 }
 
-export async function ledgerLines(ctx: Ctx, f: Filter): Promise<LedgerLine[]> {
+export async function ledgerLines(
+  ctx: Ctx,
+  f: Filter & { limit: number },
+): Promise<{ items: LedgerLine[]; total: number }> {
   within(ctx, 'ledger.view', f.branchId)
-  const lines = await periodLines(ctx, f, 500)
-  return lines.map((l) => ({
+  const lines = await periodLines(ctx, f, f.limit)
+  const count = async (select: ReturnType<typeof onDays>) =>
+    Number((await select.select((eb) => eb.fn.countAll().as('n')).executeTakeFirstOrThrow()).n)
+  const total = (await count(onDays(ctx, f))) + (await count(overMonths(ctx, f)))
+  const items = lines.map((l) => ({
     entryId: l.entryId,
     date: l.date,
     memoKey: l.memoKey,
@@ -280,6 +286,7 @@ export async function ledgerLines(ctx: Ctx, f: Filter): Promise<LedgerLine[]> {
     accountNameAr: l.nameAr,
     amountFils: l.amountFils,
   }))
+  return { items, total }
 }
 
 interface Balance {
@@ -424,17 +431,22 @@ export async function statements(
   const ever = await atYearEnd(ctx, query)
   const before = await balances(ctx, { to: addDays(query.from, -1), branchId: query.branchId, entityId })
   const cash = (list: Balance[]) => list.filter((b) => b.money).reduce((s, b) => s + b.debit - b.credit, 0)
-  const flow = await sql<{ sourceType: string; amountFils: number }>`
-    select e.source_type, sum(l.debit_fils - l.credit_fils)::bigint as "amount_fils"
+  // Money entered against the opening balances account is what the business started with, not money that came in,
+  // also when it is dated inside the period.
+  const opening = sql<boolean>`exists (select 1 from ledger.line o join ledger.account oa on oa.id = o.account_id
+                                       where o.entry_id = e.id and oa.key = 'opening')`
+  const flow = await sql<{ sourceType: string; opening: boolean; amountFils: number }>`
+    select e.source_type, ${opening} as opening, sum(l.debit_fils - l.credit_fils)::bigint as "amount_fils"
       from ledger.line l
       join ledger.entry e on e.id = l.entry_id
       join ledger.account a on a.id = l.account_id
      where a.money and l.date between ${query.from}::date and ${query.to}::date
        and (${query.branchId ?? null}::uuid is null or l.for_branch_id = ${query.branchId ?? null}::uuid)
        and ${theirs}
-     group by e.source_type
+     group by 1, 2
     having sum(l.debit_fils - l.credit_fils) <> 0
      order by 1`.execute(ctx.tx)
+  const startedWith = flow.rows.filter((r) => r.opening).reduce((sum, r) => sum + r.amountFils, 0)
   return {
     from: query.from,
     to: query.to,
@@ -449,6 +461,12 @@ export async function statements(
         const net = b.debit - b.credit
         return { ...about, debitFils: Math.max(net, 0), creditFils: Math.max(-net, 0) }
       }),
-    cashFlow: { openingFils: cash(before), closingFils: cash(ever), rows: flow.rows },
+    cashFlow: {
+      openingFils: cash(before) + startedWith,
+      closingFils: cash(ever),
+      rows: flow.rows
+        .filter((r) => !r.opening)
+        .map(({ sourceType, amountFils }) => ({ sourceType, amountFils })),
+    },
   }
 }

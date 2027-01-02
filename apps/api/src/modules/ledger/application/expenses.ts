@@ -17,8 +17,8 @@ async function ownBranchOnly(ctx: Ctx, branchId: string | null): Promise<void> {
 
 export async function listExpenses(
   ctx: Ctx,
-  query: { from?: string | undefined; to?: string | undefined; branchId?: string | undefined },
-): Promise<Expense[]> {
+  query: { from?: string | undefined; to?: string | undefined; branchId?: string | undefined; limit: number },
+): Promise<{ items: Expense[]; total: number }> {
   within(ctx, 'ledger.record_expenses', query.branchId)
   let select = ctx.tx
     .selectFrom('ledger.expense as x')
@@ -27,11 +27,15 @@ export async function listExpenses(
     .select(['a.name as accountName', 'a.nameAr as accountNameAr'])
     .orderBy('x.date', 'desc')
     .orderBy('x.id', 'desc')
-    .limit(500)
   if (query.from) select = select.where('x.date', '>=', query.from)
   if (query.to) select = select.where('x.date', '<=', query.to)
   if (query.branchId) select = select.where('x.branchId', '=', query.branchId)
-  const rows = await select.execute()
+  const { n } = await select
+    .clearSelect()
+    .clearOrderBy()
+    .select((eb) => eb.fn.countAll().as('n'))
+    .executeTakeFirstOrThrow()
+  const rows = await select.limit(query.limit).execute()
   const matched = new Set(
     (
       await bankMatched(
@@ -40,7 +44,7 @@ export async function listExpenses(
       )
     ).map((m) => m.entryId),
   )
-  return rows.map((r) => ({
+  const items = rows.map((r) => ({
     bankMatched: matched.has(r.entryId),
     id: r.id,
     date: r.date,
@@ -56,6 +60,7 @@ export async function listExpenses(
     branchId: r.branchId,
     cancelled: r.cancelled,
   }))
+  return { items, total: Number(n) }
 }
 
 export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense> {

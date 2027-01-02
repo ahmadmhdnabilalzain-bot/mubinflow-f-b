@@ -28,8 +28,8 @@ describe('questions about entries', () => {
       params: { id: items[0]?.id ?? '' },
       body: { question: 'What is this?' },
     })
-    expect(await company.owner.call(ledgerApi.entryQuestions)).toHaveLength(1)
+    expect((await company.owner.call(ledgerApi.entryQuestions)).items).toHaveLength(1)
     const manager = await t.person(company, 'manager', { branchId: company.branchId })
-    expect(await manager.call(ledgerApi.entryQuestions)).toEqual([])
+    expect((await manager.call(ledgerApi.entryQuestions)).items).toEqual([])
   })
 })

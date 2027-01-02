@@ -98,7 +98,9 @@ describe('the books with a server in the venue', () => {
     await servers.settled()
     expect(await entries(servers.cloud, 'invoice')).toHaveLength(1)
     expect(await entries(servers.cloud, 'expense')).toHaveLength(1)
-    expect((await servers.company.owner.call(ledgerApi.listExpenses)).map((e) => e.id)).toEqual([expense.id])
+    expect((await servers.company.owner.call(ledgerApi.listExpenses)).items.map((e) => e.id)).toEqual([
+      expense.id,
+    ])
     const profit = await servers.company.owner.call(ledgerApi.profitNow)
     expect(profit.periods[0]?.current).toMatchObject({ salesFils: 10_000, otherFils: 2_000 })
     const audit = await servers.company.owner.call(taxApi.auditFile, {

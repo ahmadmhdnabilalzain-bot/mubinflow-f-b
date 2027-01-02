@@ -58,7 +58,7 @@ it('reads the books, downloads them, asks about an entry and is answered by the 
   })
   const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
   expect(items.map((n) => n.kind)).toContain('ledger.question_asked')
-  const [asked] = await company.owner.call(ledgerApi.entryQuestions)
+  const [asked] = (await company.owner.call(ledgerApi.entryQuestions)).items
   expect(asked).toMatchObject({
     entryId: entry?.id,
     entry: { note: 'Paid the sign maker', totalFils: 5_000 },
@@ -70,7 +70,7 @@ it('reads the books, downloads them, asks about an entry and is answered by the 
     params: { id: asked?.id ?? '' },
     body: { answer: 'Yes, I will attach it.' },
   })
-  expect((await outside.call(ledgerApi.entryQuestions))[0]?.answers).toMatchObject([
+  expect((await outside.call(ledgerApi.entryQuestions)).items[0]?.answers).toMatchObject([
     { answer: 'Yes, I will attach it.' },
   ])
 })

@@ -14,11 +14,15 @@ import {
   LinkButton,
   PageHeader,
   QueryView,
+  ShownOf,
   Table,
   TextField,
   useErrorText,
   useToast,
 } from '@/shared/ui'
+
+/** As many as the endpoint gives at once. */
+const ALL = 100_000
 
 /** The month before this one: what an accountant closes. */
 const lastMonth = () => {
@@ -143,15 +147,20 @@ function Late() {
   const t = useT('ledger')
   const format = useFormat()
   const memo = useMemoText()
-  const late = useApi(ledgerApi.lateEntries, { live: ['ledger'] })
-  if (!late.data?.length) return null
+  const [limit, setLimit] = useState<number>()
+  const late = useApi(ledgerApi.lateEntries, {
+    query: limit ? { limit } : {},
+    live: ['ledger'],
+    keepPrevious: true,
+  })
+  if (!late.data?.items.length) return null
   return (
     <section className="mt-6 grid gap-2">
       <h2 className="font-semibold">{t('month.late')}</h2>
       <p className="text-sm text-ink-soft">{t('month.late_intro')}</p>
       <Table
         caption={t('month.late')}
-        rows={late.data}
+        rows={late.data.items}
         rowKey={(e) => e.id}
         columns={[
           { key: 'what', header: t('what'), cell: (e) => memo(e) },
@@ -165,6 +174,7 @@ function Late() {
           },
         ]}
       />
+      <ShownOf shown={late.data.items.length} total={late.data.total} onAll={() => setLimit(ALL)} />
     </section>
   )
 }

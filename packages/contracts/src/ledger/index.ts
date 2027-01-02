@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { StaffCostKind } from '../people/costs.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import {
+  counted,
   Fils,
   Id,
   IdParams,
@@ -12,6 +13,7 @@ import {
   Page,
   PositiveFils,
   paged,
+  Shown,
 } from '../shared/fields.ts'
 
 /** Public contract of the ledger module: endpoints, schemas and types. */
@@ -339,6 +341,7 @@ export type BankLine = z.infer<typeof BankLine>
 
 export const Bank = z.object({
   lines: z.array(BankLine),
+  totalLines: z.int(),
   /** What the books say is in the bank today. */
   booksFils: z.int(),
   /** In the books but not on any imported statement. */
@@ -886,8 +889,9 @@ export const ledgerApi = {
       group: z.enum(['sales', 'food', 'staff', 'other', 'cash']).optional(),
       accountId: Id.optional(),
       brandId: Id.optional(),
+      limit: Shown.shape.limit,
     }),
-    response: z.array(LedgerLine),
+    response: counted(LedgerLine),
   }),
   statements: endpoint({
     only: 'cloud',
@@ -951,7 +955,8 @@ export const ledgerApi = {
     path: '/ledger/questions',
     summary: 'Questions asked about entries of the books, with their answers',
     access: 'ledger.view',
-    response: z.array(EntryQuestion),
+    query: Shown,
+    response: counted(EntryQuestion),
   }),
   askAboutEntry: endpoint({
     only: 'cloud',
@@ -1047,8 +1052,8 @@ export const ledgerApi = {
     path: '/ledger/expenses',
     summary: 'Expenses entered by hand',
     access: 'ledger.record_expenses',
-    query: Range.partial(),
-    response: z.array(Expense),
+    query: Range.partial().extend(Shown.shape),
+    response: counted(Expense),
   }),
   addExpense: endpoint({
     method: 'POST',
@@ -1179,6 +1184,8 @@ export const ledgerApi = {
     path: '/ledger/bank',
     summary: 'Bank statement lines and what they match',
     access: 'ledger.manage',
+    // The newest lines of the statement. The figures count every line, shown or not.
+    query: z.object({ limit: z.coerce.number().int().min(1).max(100_000).default(1_000) }),
     response: Bank,
   }),
   importBank: endpoint({
@@ -1402,7 +1409,8 @@ export const ledgerApi = {
     path: '/ledger/late-entries',
     summary: 'What arrived for days that were already closed',
     access: 'ledger.view',
-    response: z.array(LateEntry),
+    query: Shown,
+    response: counted(LateEntry),
   }),
 
   houseAccounts: endpoint({

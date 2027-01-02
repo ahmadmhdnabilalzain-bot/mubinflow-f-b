@@ -142,7 +142,7 @@ describe('posting from events', () => {
     const behind = await company.owner.call(ledgerApi.lines, {
       query: { from: '2027-01-01', to: '2027-01-01', group: 'food' },
     })
-    expect(behind.map((l) => l.amountFils)).toEqual([3_000])
+    expect(behind.items.map((l) => l.amountFils)).toEqual([3_000])
   })
 })
 

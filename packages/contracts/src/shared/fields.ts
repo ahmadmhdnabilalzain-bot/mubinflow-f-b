@@ -47,6 +47,13 @@ export const Page = z.object({
 export const paged = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() })
 
+/**
+ * For a list that is shown whole as long as it is short: how many to give, and the answer says how many there are, so
+ * that nothing is left out without being said.
+ */
+export const Shown = z.object({ limit: z.coerce.number().int().min(1).max(100_000).default(500) })
+export const counted = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), total: z.int() })
+
 export const EMIRATES = ['AUH', 'DXB', 'SHJ', 'AJM', 'UAQ', 'RAK', 'FUJ'] as const
 export const Emirate = z.enum(EMIRATES)
 export type Emirate = z.infer<typeof Emirate>
