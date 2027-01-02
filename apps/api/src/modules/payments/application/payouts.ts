@@ -22,7 +22,7 @@ export async function moneyRows(ctx: Ctx, filter: Filter): Promise<PaymentRow[]>
     ${filter.unsettled ? sql`and i.id is null and m.method in ('card', 'online')` : sql``}`
   const { rows } = await sql<PaymentRow & { referenceId: string }>`
     select m.id, m.kind, m.at as taken_at, m.business_day, m.purpose, m.reference_id, m.method, m.amount_fils, m.tip_fils,
-      r.number as invoice_number, m.by, m.detail, (i.id is not null) as settled
+      coalesce(r.number, case when m.method = 'aggregator' then m.detail end) as invoice_number, m.by, m.detail, (i.id is not null) as settled
     from (
       select id, branch_id, 'payment' as kind, taken_at as at, business_day, purpose, reference_id, method,
         amount_fils,
@@ -33,6 +33,10 @@ export async function moneyRows(ctx: Ctx, filter: Filter): Promise<PaymentRow[]>
         f.amount_fils + f.rounding_fils, f.tip_fils,
         p.check_id, f.staff_name, f.reason
       from payments.refund f join payments.payment p on p.id = f.payment_id
+      union all
+      select id, branch_id, kind, at, business_day, 'check', id, 'aggregator', amount_fils, 0, null::uuid, app_name,
+        about
+      from payments.app_money
     ) m
     left join lateral (
       select number from payments.receipt where check_id = m.check_id order by at desc limit 1

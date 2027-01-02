@@ -530,5 +530,6 @@
   "errors.allergy_unread": "اقرأ ما ورد عن الحساسية أولاً",
   "audit.allergy_read": "قرأ ملاحظة حساسية قبل قبول طلب تطبيق",
   "problem.no_address": "سائقنا يوصله لكن لا يوجد عنوان",
-  "errors.address_needed": "اكتب العنوان من التطبيق أولاً"
+  "errors.address_needed": "اكتب العنوان من التطبيق أولاً",
+  "setup.check_field": "أكمل هذا الحقل بشكل صحيح"
 }

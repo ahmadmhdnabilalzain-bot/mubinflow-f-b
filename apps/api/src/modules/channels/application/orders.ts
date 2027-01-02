@@ -512,6 +512,13 @@ async function invoice(ctx: Ctx, app: Account, row: AppOrderRow): Promise<Record
       app.vatSeller === 'app' && app.appCompany ? { buyer: app.appCompany } : {},
     )
     if (result.invoice) {
+      await ctx.emit('channels.app_sale', {
+        paymentId: i === 0 ? row.paymentId : await stableId(ctx, 'payment', row.id, String(i)),
+        appName: app.name,
+        amountFils: check.openFils,
+        invoiceNumber: result.invoice.number,
+        businessDay: result.invoice.businessDay,
+      })
       paid = {
         invoiceId: result.invoice.id,
         totalFils: result.invoice.totals.totalFils,

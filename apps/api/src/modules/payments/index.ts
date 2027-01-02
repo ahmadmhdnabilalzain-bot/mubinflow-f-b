@@ -3,6 +3,7 @@ import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { runsThisBranch } from '../../platform/responsibility.ts'
 import { guardSplit } from '../ordering/index.ts'
+import { noteAppRefund, noteAppSale } from './application/app-money.ts'
 import { describePaymentsApprovals } from './application/approval-subjects.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
@@ -97,6 +98,8 @@ export const paymentsModule: AppModule = {
   },
   rawRoutes: paymentWebhooks,
   handlers: [
+    on('channels.app_sale', 'payments.app_sale', noteAppSale),
+    on('payments.refunded', 'payments.app_refund', noteAppRefund),
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     onArrival(['payments.gateway_event'], 'payments.gateway_news', (ctx, { table, ids }) =>
       newsArrived(ctx, table, ids),

@@ -525,5 +525,6 @@
   "errors.allergy_unread": "Read what is said about an allergy first",
   "audit.allergy_read": "Read an allergy before accepting an app order",
   "problem.no_address": "Our driver takes it, but there is no address",
-  "errors.address_needed": "Type the address from the app first"
+  "errors.address_needed": "Type the address from the app first",
+  "setup.check_field": "Fill this in correctly"
 }
