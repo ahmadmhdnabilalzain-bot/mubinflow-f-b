@@ -4,23 +4,24 @@ import type { Ctx } from '../../../platform/context.ts'
 import { forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { listBranches } from '../../identity/index.ts'
 import { branchPrice, type Freedom, NONE, priceBand } from '../domain/branch.ts'
+import { recordPrices } from './shared.ts'
 
-export async function freedomOf(ctx: Ctx): Promise<Freedom> {
+export async function freedomOf(ctx: Ctx, branchId: string = ctx.branch): Promise<Freedom> {
   const row = await ctx.tx
     .selectFrom('catalog.branchFreedom')
     .select(['priceBandBp', 'mayHide'])
-    .where('branchId', '=', ctx.branch)
+    .where('branchId', '=', branchId)
     .executeTakeFirst()
   return row ?? NONE
 }
 
 /** This branch's own prices and hidden dishes, as far as head office still allows them. */
-export async function branchChanges(ctx: Ctx) {
-  const freedom = await freedomOf(ctx)
+export async function branchChanges(ctx: Ctx, branchId: string = ctx.branch) {
+  const freedom = await freedomOf(ctx, branchId)
   const rows = await ctx.tx
     .selectFrom('catalog.branchItem')
     .select(['itemId', 'priceFils', 'hidden'])
-    .where('branchId', '=', ctx.branch)
+    .where('branchId', '=', branchId)
     .execute()
   const asked = new Map(rows.map((row) => [row.itemId, row]))
   return {
@@ -28,6 +29,32 @@ export async function branchChanges(ctx: Ctx) {
       branchPrice(companyFils, asked.get(itemId)?.priceFils ?? null, freedom),
     hides: (itemId: string) => freedom.mayHide && (asked.get(itemId)?.hidden ?? false),
   }
+}
+
+/** What this branch's guests pay for the dishes it has its own price for, before any offer. */
+async function ownPrices(ctx: Ctx, branchId: string) {
+  const own = await branchChanges(ctx, branchId)
+  const rows = await ctx.tx
+    .selectFrom('catalog.branchItem as b')
+    .innerJoin('catalog.item as i', 'i.id', 'b.itemId')
+    .select(['i.id', 'i.name', 'i.priceFils'])
+    .where('b.branchId', '=', branchId)
+    .execute()
+  return new Map(
+    rows.map((i) => [i.id, { name: i.name, fils: own.priceOf(i.id, i.priceFils), companyFils: i.priceFils }]),
+  )
+}
+
+/** Writes into the price history what a change to the branch's own prices did. */
+async function recordOwn(ctx: Ctx, branchId: string, before: Awaited<ReturnType<typeof ownPrices>>) {
+  const after = await ownPrices(ctx, branchId)
+  const changes = [...after].flatMap(([itemId, now]) => {
+    const oldFils = before.get(itemId)?.fils ?? now.companyFils
+    return oldFils === now.fils
+      ? []
+      : [{ itemId, itemName: now.name, oldFils, newFils: now.fils, where: { offer: null, branchId } }]
+  })
+  await recordPrices(ctx, 'edit', changes)
 }
 
 export async function freedoms(ctx: Ctx): Promise<BranchFreedom[]> {
@@ -44,6 +71,7 @@ export async function freedoms(ctx: Ctx): Promise<BranchFreedom[]> {
 export async function saveFreedom(ctx: Ctx, input: BranchFreedom) {
   if (!(await listBranches(ctx)).some((branch) => branch.id === input.branchId)) throw notFound('Branch')
   const values = { priceBandBp: input.priceBandBp, mayHide: input.mayHide }
+  const before = await ownPrices(ctx, input.branchId)
   await ctx.tx
     .insertInto('catalog.branchFreedom')
     .values({
@@ -54,6 +82,7 @@ export async function saveFreedom(ctx: Ctx, input: BranchFreedom) {
     })
     .onConflict((c) => c.columns(['companyId', 'branchId']).doUpdateSet(values))
     .execute()
+  await recordOwn(ctx, input.branchId, before)
   await ctx.audit('catalog.branch_freedom_saved', { details: { ...input } })
   await ctx.live('catalog', { branchId: null })
   return { ok: true as const }
@@ -121,6 +150,7 @@ export async function saveBranchItem(
     priceFils: input.priceFils === item.priceFils ? null : input.priceFils,
     hidden: input.hidden,
   }
+  const before = await ownPrices(ctx, ctx.branch)
   await ctx.tx
     .insertInto('catalog.branchItem')
     .values({
@@ -132,6 +162,7 @@ export async function saveBranchItem(
     })
     .onConflict((c) => c.columns(['companyId', 'branchId', 'itemId']).doUpdateSet(values))
     .execute()
+  await recordOwn(ctx, ctx.branch, before)
   await ctx.audit('catalog.branch_item_saved', {
     entity: 'item',
     entityId: itemId,

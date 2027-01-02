@@ -85,3 +85,52 @@ test('the price box reads right in Arabic', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'سعر كرك' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the history says where an offer holds, and the offer form how a percentage counts (${lang})`, async ({
+    page,
+  }) => {
+    await signUp(page)
+    await oneDish(page)
+    const items = await api(page.request, catalogApi.listItems)
+    await api(page.request, catalogApi.savePriceRule, {
+      params: { id: crypto.randomUUID() },
+      body: {
+        name: 'Happy hour',
+        itemIds: items.map((i) => i.id),
+        sectionIds: [],
+        itemTypes: [],
+        branchIds: null,
+        channels: ['counter'],
+        schedule: { days: [], from: '17:00', to: '19:00' },
+        kind: 'percent_off',
+        value: 5_000,
+        priority: 10,
+      },
+    })
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? {
+            history: 'History',
+            where: 'Happy hour · All branches · Counter · at set times',
+            add: 'New offer or price',
+            rule: /otherwise pay in that branch and channel/,
+          }
+        : {
+            history: 'سجل الأسعار',
+            where: /Happy hour · كل الفروع · .* · في أوقات محددة/,
+            add: 'عرض أو سعر جديد',
+            rule: /في ذلك الفرع وتلك القناة/,
+          }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/menu/prices')
+    await page.getByRole('button', { name: words.add }).click()
+    await expect(page.getByRole('dialog').getByText(words.rule)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByRole('tab', { name: words.history }).click()
+    await expect(page.getByText(words.where).filter({ visible: true }).first()).toBeVisible()
+    await expectGoodPage(page)
+    await page.screenshot({ path: `.data/shots/price-history-${lang}.png`, fullPage: true })
+  })
+}
