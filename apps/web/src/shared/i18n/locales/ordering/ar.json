@@ -813,5 +813,7 @@
   "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
   "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}",
   "errors.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
-  "errors.offers_off": "العروض غير متاحة هنا."
+  "errors.offers_off": "العروض غير متاحة هنا.",
+  "guest.add": "ضيف",
+  "guest.card_unknown": "لا يوجد ضيف بهذه البطاقة"
 }
