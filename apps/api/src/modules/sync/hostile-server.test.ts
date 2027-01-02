@@ -236,6 +236,17 @@ describe('a venue server that misbehaves', () => {
     await push('payments.gateway', [gateway])
     const account = { ...common, id: crypto.randomUUID(), name: 'Made up', limit_fils: 100_000_000 }
     await push('ledger.house_account', [account])
+    // Nor where the company's news is sent.
+    const webhook = {
+      ...common,
+      id: crypto.randomUUID(),
+      url: 'https://example.com/mine',
+      events: ['order.sent'],
+      secret_sealed: 'x',
+      active: true,
+    }
+    await push('integrations.webhook', [webhook])
+    expect(await stored(company, 'integrations.webhook', webhook.id)).toBeUndefined()
     expect(await stored(company, 'ledger.house_account', account.id)).toBeUndefined()
     expect(await stored(company, 'payments.gateway_event', news.id)).toBeUndefined()
     const seen = await company.owner.call(syncApi.listConflicts)

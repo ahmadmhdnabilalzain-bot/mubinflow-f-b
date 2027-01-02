@@ -1978,6 +1978,75 @@ export interface InsightsVoid {
   rowNode: string | null
 }
 
+export interface IntegrationsApiKey {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  hint: string
+  keyHash: string
+  scopes: string[]
+  sandbox: Generated<boolean>
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  madeAt: string
+  madeBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsApiOrder {
+  id: string
+  companyId: string
+  branchId: string
+  keyId: string
+  reference: string
+  orderId: string | null
+  pretend: NullableJson
+  madeAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsDelivery {
+  id: string
+  companyId: string
+  branchId: string
+  webhookId: string
+  sourceId: string
+  event: string
+  body: Json
+  state: Generated<'waiting' | 'delivered' | 'failed'>
+  attempts: Generated<number>
+  nextAttemptAt: string | null
+  responseCode: number | null
+  queuedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsWebhook {
+  id: string
+  companyId: string
+  branchId: string
+  url: string
+  events: string[]
+  secretSealed: string
+  active: Generated<boolean>
+  removedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAccount {
   id: string
   companyId: string
@@ -5887,6 +5956,10 @@ export interface DB {
   'insights.screenSeen': InsightsScreenSeen
   'insights.tender': InsightsTender
   'insights.void': InsightsVoid
+  'integrations.apiKey': IntegrationsApiKey
+  'integrations.apiOrder': IntegrationsApiOrder
+  'integrations.delivery': IntegrationsDelivery
+  'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset

@@ -28,7 +28,13 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
-export { coversByDay, lateTickets, openOrders } from './application/export.ts'
+export {
+  coversByDay,
+  type ExportedOrder,
+  exportedOrders,
+  lateTickets,
+  openOrders,
+} from './application/export.ts'
 export {
   type LastOrder,
   lastOrder,

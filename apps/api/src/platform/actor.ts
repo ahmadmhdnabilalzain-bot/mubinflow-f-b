@@ -40,6 +40,7 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'insights.manage_alerts',
   'nightlife.reports',
   'setup.import',
+  'integrations.manage',
 ])
 
 /** Company setting: whoever holds an office right must sign in with two steps. */

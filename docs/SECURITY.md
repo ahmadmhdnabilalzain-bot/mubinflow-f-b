@@ -27,6 +27,7 @@ Weaknesses still open are described by their effect, without the way to use them
 | Another Company | Their own account | Row-level security in PostgreSQL on every table, forced for the server's account, which is neither superuser nor table owner. A test tries every address with another Company's ids |
 | Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
 | Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
+| Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
 | Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
 
 ## How the main guards work
@@ -141,6 +142,10 @@ Decisions for the owner, and work for other packages.
 - Ten unpaid online beach bookings with made-up numbers stop online booking of that Branch for about half an hour.
 - The check a venue's web server makes before it fetches a certificate has one shared limit, so a flood of made-up
   addresses could delay a real one.
+
+- An API key is a password kept in somebody else's software. Whoever gets it has its rights until it is stopped or ends.
+- Checks of a webhook's address happen when it is saved and again at every connection; what the receiver does with the
+  news is theirs.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

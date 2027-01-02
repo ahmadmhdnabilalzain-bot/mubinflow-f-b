@@ -14,6 +14,18 @@ import { seedMenu } from '../menu-fixture.ts'
 /** Addresses with no contract, each with what guards it. A new one fails this file until it is listed here. */
 const WITHOUT_CONTRACT = [
   'GET /api/health', // says nothing about anybody
+  // The public API: an API key with its scope, see public-api.test.ts. The description is for anybody.
+  'GET /api/v1',
+  'GET /api/v1/openapi.json',
+  'GET /api/v1/menu',
+  'PUT /api/v1/menu/items/:id/availability',
+  'GET /api/v1/orders',
+  'GET /api/v1/orders/:id',
+  'POST /api/v1/orders',
+  'GET /api/v1/invoices',
+  'GET /api/v1/payments',
+  'GET /api/v1/stock',
+  'GET /api/v1/guests',
   'GET /api/ready',
   'GET /api/openapi.json', // the list of operations, which the product publishes
   'POST /api/files', // signed in, see files.test.ts
