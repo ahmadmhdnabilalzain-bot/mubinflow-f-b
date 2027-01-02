@@ -219,5 +219,10 @@
   "kiosk.pay_first": "Please pay at the counter. We start making your food once it is paid.",
   "error.pay_all_first": "Pay the whole order to send it.",
   "error.not_paid_in_time": "The order was not paid in time. Please order again.",
-  "error.needs_id_ask": "Please order {about} with our staff."
+  "error.needs_id_ask": "Please order {about} with our staff.",
+  "receipt.to_phone": "Your mobile number",
+  "receipt.send": "Send it to my phone",
+  "receipt.sent": "Sent. It arrives in a moment.",
+  "error.messages_unavailable": "We cannot send messages. Please ask our staff.",
+  "error.receipt_too_often": "This receipt was sent several times. Please ask our staff."
 }

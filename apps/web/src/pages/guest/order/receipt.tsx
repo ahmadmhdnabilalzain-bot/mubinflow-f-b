@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { problemText, useText } from './text.ts'
-import { Button, Problem } from './ui.tsx'
+import { Button, Field, Problem } from './ui.tsx'
 
 /** A tax invoice by its private link. */
 export function Receipt({ token }: { token: string }) {
@@ -60,11 +60,58 @@ export function Receipt({ token }: { token: string }) {
         {receipt.kind !== 'receipt' && row(x.t('bill.vat_of_it'), totals.vatFils)}
         {receipt.payments.map((p, i) => row(`${x.t('bill.paid')} ${i + 1}`, p.amountFils + p.tipFils))}
       </dl>
+      {receipt.canSend && <Send token={token} />}
       <div className="print:hidden">
         <Button look="secondary" wide onClick={() => print()}>
           {x.t('receipt.print')}
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** To the guest's own mobile, by whatever the venue has connected. */
+function Send({ token }: { token: string }) {
+  const x = useText()
+  const [phone, setPhone] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const send = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.sendReceipt(token, { phone, language: x.lang })
+      setSent(true)
+    } catch (e) {
+      setError(e)
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="grid gap-2 rounded-card border border-line bg-surface p-3 print:hidden">
+      <Field
+        label={x.t('receipt.to_phone')}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        ltr
+        value={phone}
+        onChange={(value) => {
+          setPhone(value)
+          setSent(false)
+        }}
+        maxLength={20}
+      />
+      <Button wide disabled={busy || sent || phone.trim().length < 7} onClick={send}>
+        {x.t('receipt.send')}
+      </Button>
+      {sent && (
+        <p role="status" className="font-semibold">
+          {x.t('receipt.sent')}
+        </p>
+      )}
+      <Problem>{error ? problemText(x, error) : null}</Problem>
     </div>
   )
 }

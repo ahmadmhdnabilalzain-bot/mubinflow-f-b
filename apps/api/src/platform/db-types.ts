@@ -1792,6 +1792,19 @@ export interface OrderingReason {
   rowNode: string | null
 }
 
+export interface OrderingReceiptSend {
+  id: string
+  companyId: string
+  branchId: string
+  invoiceId: string
+  phoneHash: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingShop {
   id: string
   companyId: string
@@ -3661,6 +3674,7 @@ export interface DB {
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket

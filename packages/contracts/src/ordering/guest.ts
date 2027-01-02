@@ -328,7 +328,11 @@ export const GuestCall = z.object({
 export type GuestCall = z.infer<typeof GuestCall>
 
 /** A tax invoice as its private link shows it. */
-export const GuestReceipt = ReceiptDocument.extend({ brand: GuestBrand })
+export const GuestReceipt = ReceiptDocument.extend({
+  brand: GuestBrand,
+  /** Whether it can be sent to a phone: the venue has WhatsApp or text messages connected. */
+  canSend: z.boolean(),
+})
 export type GuestReceipt = z.infer<typeof GuestReceipt>
 
 const guest = { access: 'guest', scope: 'branch' } as const
@@ -456,6 +460,17 @@ export const guestOrderingApi = {
     limit: { max: 120, minutes: 10 },
     params: z.object({ token: z.string().min(20).max(200) }),
     response: GuestReceipt,
+  }),
+  sendReceipt: endpoint({
+    method: 'POST',
+    path: '/guest/receipt/:token/send',
+    summary: 'Send a receipt to a mobile by WhatsApp or text message',
+    access: 'public',
+    limit: { max: 30, minutes: 10 },
+    secret: true,
+    params: z.object({ token: z.string().min(20).max(200) }),
+    body: z.object({ phone: z.string().trim().min(6).max(30), language: Language }),
+    response: Ok,
   }),
   phoneCode: endpoint({
     method: 'POST',

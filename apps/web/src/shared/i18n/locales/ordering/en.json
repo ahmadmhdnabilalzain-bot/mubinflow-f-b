@@ -513,5 +513,7 @@
   "guests.pay_first_pickup": "Pick-up: paid before the kitchen starts",
   "guests.pay_first_delivery": "Delivery: paid before the kitchen starts",
   "guests.pay_first_hint": "Held for {count} minutes. An unpaid order is dropped and never reaches the kitchen. Staff do not need to accept it.",
-  "guests.kiosk_pay_first": "Kiosk: paid at the counter before the kitchen starts"
+  "guests.kiosk_pay_first": "Kiosk: paid at the counter before the kitchen starts",
+  "errors.messages_unavailable": "No messages can be sent from this branch.",
+  "errors.receipt_too_often": "This receipt was sent several times already."
 }

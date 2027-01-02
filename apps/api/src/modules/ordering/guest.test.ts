@@ -460,6 +460,31 @@ describe('an area where guests only pay', () => {
   })
 })
 
+describe('the receipt on the phone', () => {
+  const paidReceipt = async () => {
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay' })
+    const guest = await phone()
+    await send(guest)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    const paid = await guest.call(api.payment, { params: { id: started.paymentId } })
+    return paid.receiptToken ?? ''
+  }
+  const sendTo = (token: string, number: string) =>
+    t.anonymous().call(api.sendReceipt, { params: { token }, body: { phone: number, language: 'en' } })
+  it('refuses land lines and stops after a few sends', async () => {
+    const token = await paidReceipt()
+    await expect(sendTo(token, '04 333 4444')).rejects.toMatchObject({ code: 'mobile_needed' })
+    await sendTo(token, '0505111001')
+    await sendTo(token, '0505111002')
+    await sendTo(token, '0505111003')
+    await expect(sendTo(token, '0505111004')).rejects.toMatchObject({ code: 'receipt_too_often' })
+    await expect(sendTo(`${token}x`, '0505111005')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
 describe('calling staff', () => {
   it('is one call until somebody went, and the bill is marked on the table', async () => {
     const guest = await phone()

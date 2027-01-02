@@ -513,5 +513,7 @@
   "guests.pay_first_pickup": "الاستلام: الدفع قبل بدء التحضير",
   "guests.pay_first_delivery": "التوصيل: الدفع قبل بدء التحضير",
   "guests.pay_first_hint": "يُحتفظ بالطلب {count} دقيقة. الطلب غير المدفوع يُلغى ولا يصل إلى المطبخ، ولا يحتاج إلى قبول الفريق.",
-  "guests.kiosk_pay_first": "الكشك: الدفع عند الكاونتر قبل بدء التحضير"
+  "guests.kiosk_pay_first": "الكشك: الدفع عند الكاونتر قبل بدء التحضير",
+  "errors.messages_unavailable": "لا يمكن إرسال رسائل من هذا الفرع.",
+  "errors.receipt_too_often": "أُرسل هذا الإيصال عدة مرات من قبل."
 }

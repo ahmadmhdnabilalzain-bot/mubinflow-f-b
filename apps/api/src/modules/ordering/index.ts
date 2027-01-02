@@ -19,6 +19,7 @@ export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './
 export { requestBill } from './application/orders.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
+export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',
