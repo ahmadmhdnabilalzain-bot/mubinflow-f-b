@@ -54,3 +54,12 @@ The Arabic texts added here are written by a machine.
 New pages and panels were looked at in English and Arabic on the demo restaurant. Not looked at as pictures: the recall's list of guests, the till's offer line and the version history; they are covered by tests.
 
 Building the image behind a proxy needs `--network host --build-arg HTTPS_PROXY=…` besides the `ca` secret.
+
+### Proof after joining `claude/stage-5`
+
+| Check | Result |
+| --- | --- |
+| lint, typecheck, build, `db:types` on a fresh database | pass (on `72beef23`) |
+| `npx vitest run` | 334 files, 2668 tests passed (on `72beef23`) |
+| `pnpm e2e --trace off` | 266 passed, 1 failed: the opening journey expected a confirm step on a first publish. Fixed in `170b9d8e` and run alone: passed |
+| `bash deploy/test.sh` | all good (image built from `170b9d8e`) |
