@@ -3,6 +3,20 @@ import { conflict } from '../../../platform/errors.ts'
 import { moneyWaiting } from '../../payments/index.ts'
 import { loadState } from './state.ts'
 
+async function heldChecks(ctx: Ctx, orderId: string, waiting: ReadonlyMap<string, unknown>) {
+  if (waiting.size === 0) return []
+  return ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('id')
+    .where('orderId', '=', orderId)
+    .where('id', 'in', [...waiting.keys()])
+    .execute()
+}
+
+/** Whether a card machine still has part of this order's money. Nothing may change its parts by itself then. */
+export const isWaitedFor = async (ctx: Ctx, orderId: string): Promise<boolean> =>
+  (await heldChecks(ctx, orderId, await moneyWaiting(ctx))).length > 0
+
 /**
  * While a card payment waits on a bill, or nobody knows what became of it, the bill may not come to less than what is
  * paid and waited for: no discount, cancellation, move or split that would leave the money without its place.
@@ -10,13 +24,7 @@ import { loadState } from './state.ts'
  */
 export async function assertWaitingCovered(ctx: Ctx, orderId: string): Promise<void> {
   const waiting = await moneyWaiting(ctx)
-  if (waiting.size === 0) return
-  const held = await ctx.tx
-    .selectFrom('ordering.guestCheck')
-    .select('id')
-    .where('orderId', '=', orderId)
-    .where('id', 'in', [...waiting.keys()])
-    .execute()
+  const held = await heldChecks(ctx, orderId, waiting)
   if (held.length === 0) return
   const order = await ctx.tx
     .selectFrom('ordering.guestOrder')

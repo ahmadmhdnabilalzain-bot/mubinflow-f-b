@@ -1,4 +1,4 @@
-import { orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -112,6 +112,54 @@ describe('while a card payment waits at a till', () => {
     })
     await first.call(paymentsApi.cardResult, { params: { id: bill.paymentId }, body: { result: 'declined' } })
     await LOWERING['a discount']?.(bill)
+  })
+
+  it('keeps a split that an offer would undo, and the offer comes when the card is not taken (fault 278)', async () => {
+    await company.owner.call(catalogApi.savePromotion, {
+      params: { id: id() },
+      body: {
+        name: 'Latte and half a pizza',
+        nameAr: null,
+        kind: 'buy_get',
+        buyItemIds: [menu.items.latte],
+        buyQty: 1,
+        getItemIds: [menu.items.margherita],
+        getQty: 1,
+        percentOff: 5_000,
+        amountOff: null,
+        code: null,
+        maxPerOrder: null,
+        maxPerDay: null,
+        maxTotal: null,
+        stackable: false,
+        priority: 0,
+        branchIds: null,
+        channels: [],
+        schedule: null,
+      },
+    })
+    const bill = await counterOrder(first, [{ menuItemId: menu.items.margherita, qty: 2_000 }])
+    const params = { id: bill.order.id }
+    await second.call(orderingApi.split, { params, body: { by: 'even', ways: 2 } })
+    const split = await first.call(orderingApi.order, { params })
+    const [half] = split.checks.filter((c) => c.totals.totalFils > 0)
+    const paymentId = id()
+    const pay = { paymentId, amountFils: half?.totals.totalFils ?? 0 }
+    await first.call(paymentsApi.startCard, { params: { id: half?.id ?? '' }, body: pay })
+
+    const more = await second.call(orderingApi.addLines, {
+      params,
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    })
+    expect(more.checks.find((c) => c.id === half?.id)).toMatchObject({
+      status: 'open',
+      waiting: [{ till: 'Till 1' }],
+    })
+    expect(more.totals.discountFils).toBe(0)
+
+    await first.call(paymentsApi.cardResult, { params: { id: paymentId }, body: { result: 'declined' } })
+    const after = await second.call(orderingApi.order, { params })
+    expect(after.totals.discountFils).toBeGreaterThan(0)
   })
 
   it('shows on the order where it waits', async () => {

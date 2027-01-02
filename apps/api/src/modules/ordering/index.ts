@@ -102,7 +102,7 @@ export { cancelOrder, openOrder, requestBill, setTables } from './application/or
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
-export { onOrderChanged } from './application/shared.ts'
+export { onOrderChanged, paymentGone } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'

@@ -77,14 +77,27 @@ async function watch(ctx: Ctx, orderId: string): Promise<void> {
   }
 }
 
+/** A card payment came to nothing: what stood still while it waited, such as offers, follows the order again. */
+export async function paymentGone(ctx: Ctx, checkId: string): Promise<void> {
+  const check = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('orderId')
+    .where('id', '=', checkId)
+    .executeTakeFirst()
+  if (!check) return
+  await watch(ctx, check.orderId)
+  await ctx.live('ordering', { id: check.orderId })
+}
+
 export async function touched(
   ctx: Ctx,
   orderId: string,
   /** Money is being written down: the payment that settles still counts as waiting, and nothing got smaller. */
   settling = false,
 ): Promise<void> {
-  if (!settling) await assertWaitingCovered(ctx, orderId)
   await watch(ctx, orderId)
+  // After the offers and charges that follow the order: what they changed counts too.
+  if (!settling) await assertWaitingCovered(ctx, orderId)
   if (ctx.actor.kind === 'user') {
     await ctx.tx
       .updateTable('ordering.guestOrder')
