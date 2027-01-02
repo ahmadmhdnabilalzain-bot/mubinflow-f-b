@@ -10,12 +10,14 @@ export async function openOrders(ctx: Ctx): Promise<{ tables: number; orders: nu
     .selectAll()
     .where('branchId', '=', ctx.branch)
     .where('status', '=', 'open')
+    .where('practice', '=', false)
     .execute()
   const tables = await ctx.tx
     .selectFrom('ordering.orderTable')
     .select((eb) => eb.fn.count<string>('tableId').distinct().as('n'))
     .where('branchId', '=', ctx.branch)
     .where('releasedAt', 'is', null)
+    .where('orderId', 'in', orders.map((o) => o.id).concat(ctx.newId()))
     .executeTakeFirstOrThrow()
   let openFils = 0
   for (const order of orders) {
@@ -32,6 +34,9 @@ export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id:
     .selectFrom('ordering.ticket')
     .select(['id', 'firedAt', 'prepMinutes'])
     .where('branchId', '=', ctx.branch)
+    .where('orderId', 'not in', (eb) =>
+      eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
+    )
     .where('state', 'in', ['new', 'preparing'])
     .where('firedAt', 'is not', null)
     .execute()

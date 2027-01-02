@@ -400,5 +400,6 @@
   "settings.shisha_deposit": "Deposit asked for a pipe",
   "errors.deposit_decide": "Say whether the deposit goes back or is kept",
   "audit.deposit_returned": "Returned a shisha deposit",
-  "audit.deposit_kept": "Kept a shisha deposit"
+  "audit.deposit_kept": "Kept a shisha deposit",
+  "errors.practice_no_nightlife": "Not in practise mode. End practising first."
 }

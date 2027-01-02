@@ -400,5 +400,6 @@
   "settings.shisha_deposit": "التأمين المطلوب على الشيشة",
   "errors.deposit_decide": "حدّد هل يُعاد التأمين أم يُحتجز",
   "audit.deposit_returned": "أعاد تأمين شيشة",
-  "audit.deposit_kept": "احتجز تأمين شيشة"
+  "audit.deposit_kept": "احتجز تأمين شيشة",
+  "errors.practice_no_nightlife": "غير متاح في وضع التدريب. أنهِ التدريب أولًا."
 }

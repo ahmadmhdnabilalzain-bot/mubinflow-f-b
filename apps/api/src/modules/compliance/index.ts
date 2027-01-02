@@ -1,12 +1,13 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dailyReminders, followBranches, refreshList, warnMissedChecks } from './application/reminders.ts'
 import { setUpCompliance } from './application/setup.ts'
+import { followStaffCertificatesHere } from './application/staff-certificates.ts'
 import { noteSentLines, receiveGoods, settleArrivals } from './application/trace.ts'
 import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
 export { addIdCheck, mayServe } from './application/serving.ts'
-export { setUpCompliance } from './application/setup.ts'
+export { setUpCompliance, storedAnswers } from './application/setup.ts'
 export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'
 export { blockedStock } from './application/trace.ts'
 
@@ -22,13 +23,17 @@ export const complianceModule: AppModule = {
     on('identity.branch_updated', 'compliance.follow_branch', (ctx, payload) =>
       followBranches(ctx, [payload.branchId]),
     ),
+    // Health cards and training are typed in the staff file only.
+    on('people.certificates_changed', 'compliance.follow_staff', (ctx) => followStaffCertificatesHere(ctx)),
     on('purchasing.goods_received', 'compliance.note_batches', (ctx, payload) => receiveGoods(ctx, payload)),
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),
     ),
     on('sync.rows_arrived', 'compliance.settle_arrivals', async (ctx, payload) => {
       if (payload.table === 'identity.branch') await followBranches(ctx, payload.ids)
-      else await settleArrivals(ctx, payload.table, payload.ids)
+      else if (payload.table === 'people.document' || payload.table === 'people.staff') {
+        await followStaffCertificatesHere(ctx)
+      } else await settleArrivals(ctx, payload.table, payload.ids)
     }),
   ],
   schedules: [

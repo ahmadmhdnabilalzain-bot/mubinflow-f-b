@@ -364,6 +364,7 @@
   "memo.recurring_paid": "{name} paid",
   "memo.supplier_paid": "Paid {supplier}",
   "memo.cheque_received": "Cheque from {party}",
+  "memo.customer_receipt": "Account settled: {party}",
   "memo.cheque_given": "Cheque to {party}",
   "memo.cheque_clear": "Cheque of {party} cashed",
   "memo.cheque_bounce": "Cheque of {party} bounced",
@@ -416,5 +417,6 @@
   "repeat.life": "How many months will it be used?",
   "errors.asset_paid_once": "Equipment is recorded as paid from the bank in one amount.",
   "errors.expense_other_branch": "Record costs of another branch in the cloud.",
-  "memo.bad_debt": "Unpaid bill written off"
+  "memo.bad_debt": "Unpaid bill written off",
+  "memo.opening_credit": "Gift cards brought over from the old system"
 }

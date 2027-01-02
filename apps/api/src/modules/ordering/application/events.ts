@@ -1,10 +1,27 @@
 import type { EventPayload } from '@mubinflow/contracts'
+import { orderingApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { AppError } from '../../../platform/errors.ts'
 import { branchesRunHere, runsThisBranch } from '../../../platform/responsibility.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { attachGuest, cancelOrder, openOrder } from './orders.ts'
 
 /** A booked party sat down: their tables get an order with the guest and the number of people. */
+async function mayOpenOrder(ctx: Ctx): Promise<boolean> {
+  try {
+    await ctx.services.entitlement?.({
+      endpoint: orderingApi.openOrder,
+      companyId: ctx.companyId,
+      closingHour: null,
+      branchId: ctx.branch,
+    })
+    return true
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'selling_stopped') return false
+    throw error
+  }
+}
+
 export async function openForReservation(
   ctx: Ctx,
   booking: EventPayload<'reservations.arrived'>,
@@ -17,6 +34,8 @@ export async function openForReservation(
     .where('reservationId', '=', booking.reservationId)
     .executeTakeFirst()
   if (done) return
+  // Seating opens an order by itself, so the account is asked here as for any new order.
+  if (!(await mayOpenOrder(ctx))) return
   const { order, opened } = await openOrder(ctx, {
     channel: 'waiter',
     tableIds: booking.tableIds,

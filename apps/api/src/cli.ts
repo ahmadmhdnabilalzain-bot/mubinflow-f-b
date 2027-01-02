@@ -48,7 +48,24 @@ const commands: Record<string, () => Promise<void>> = {
     const venues = await afterRestore(config)
     say('Invoices go on with a new prefix, because sales after this backup may have used the next numbers.')
     if (venues.length)
-      say(`These venue servers went on working after the backup. Connect them again: ${venues.join(', ')}`)
+      say(
+        `These venue servers send back what they hold when they next connect. Leave them on: ${venues.join(', ')}`,
+      )
+  },
+  // Asked by the update tools: a new version is never put in while a till has an open shift.
+  busy: async () => {
+    const { howBusy } = await import('./busy.ts')
+    say(JSON.stringify(await howBusy(config)))
+  },
+  'operator-owner': async () => {
+    const [email, ...name] = process.argv.slice(3)
+    if (!email?.includes('@') || name.length === 0)
+      throw new Error('Give an email and a name: operator-owner a@b.ae Sara')
+    const { createOperatorOwner } = await import('./operator-account.ts')
+    say(
+      `Sign in at /operator/login with ${email} and this password: ${await createOperatorOwner(config, email, name.join(' '))}`,
+    )
+    say('Change it after signing in. Two-step sign-in is set up at the first sign-in.')
   },
   seed: async () => {
     await runMigrate()

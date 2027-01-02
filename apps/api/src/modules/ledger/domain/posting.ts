@@ -473,6 +473,25 @@ export function pointsDraft(
   }
 }
 
+/** Gift cards sold by the system used before: money already taken, still owed to whoever holds the card. */
+export function openingCreditDraft(
+  change: EventPayload<'guests.credit_changed'>,
+  eventId: string,
+  date: string,
+): Draft {
+  return {
+    sourceType: 'opening_credit',
+    sourceKey: eventId,
+    date,
+    memoKey: 'opening_credit',
+    memo: {},
+    lines: [
+      debit('opening', change.valueFils),
+      credit(change.kind === 'store_credit' ? 'store_credit' : 'gift_cards', change.valueFils),
+    ],
+  }
+}
+
 /** Adds up lines of the same account and drops empty ones. */
 export function tidy(lines: readonly DraftLine[]): DraftLine[] {
   const merged = new Map<string, DraftLine>()

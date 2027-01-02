@@ -2,11 +2,22 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
+import { clearPracticeOrders } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
+export {
+  type AppOrderInput,
+  type AppOrderPlaced,
+  type DeliveryOrder,
+  deliveryOrders,
+  handOverFood,
+  type OrderProgress,
+  orderProgress,
+  placeAppOrder,
+} from './application/app-orders.ts'
 export {
   applyPayment,
   type CheckForPayment,
@@ -28,7 +39,9 @@ export {
 export { removeLine } from './application/lines.ts'
 
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
+export { hasPractised, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
+export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'
@@ -48,6 +61,8 @@ export const orderingModule: AppModule = {
   ],
   schedules: [
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+    // Training shifts that ran out leave their orders behind.
+    { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: clearPracticeOrders },
     { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
   ],
 }

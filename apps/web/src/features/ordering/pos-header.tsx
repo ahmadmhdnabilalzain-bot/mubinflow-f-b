@@ -1,5 +1,14 @@
 import { identityApi } from '@mubinflow/contracts'
-import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Martini, Settings } from 'lucide-react'
+import {
+  Banknote,
+  ChefHat,
+  GraduationCap,
+  Languages,
+  LayoutGrid,
+  LogOut,
+  Martini,
+  Settings,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
@@ -83,6 +92,16 @@ export function PosHeader({
       {children}
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
+        {can('ordering.take_orders') && (
+          <Link
+            to="/pos/practice"
+            aria-label={t('practice.title')}
+            title={t('practice.title')}
+            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+          >
+            <GraduationCap className="size-5" aria-hidden />
+          </Link>
+        )}
         {!me.device && (
           <Link
             to="/"

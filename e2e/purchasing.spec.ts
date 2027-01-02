@@ -1,5 +1,6 @@
 import { purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { sentOrderLink } from './support/order-link.ts'
 
 const chicken = {
   name: 'Chicken',
@@ -66,6 +67,147 @@ test('an owner orders what is low, receives it and enters the bill', async ({ pa
   await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-1001.*To pay/ })).toBeVisible()
   const [stock] = await api(page.request, stockApi.list, { branchId })
   expect(stock?.onHandQty).toBeGreaterThanOrEqual(5_000_000)
+})
+
+test('an owner sends an order by email and the supplier confirms it', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry', email: 'orders@poultry.example.com', phone: '0501234567' },
+  })
+  const order = await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [{ ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 2_000 }],
+    },
+  })
+
+  await page.goto('/purchasing/orders')
+  await page.getByText('Manager approval', { exact: true }).click()
+  await page.getByLabel('Bills above the ordered price by more than (%)').fill('5')
+  await page.getByRole('button', { name: 'Save' }).first().click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByText('Manager approval', { exact: true }).click()
+  await expect(page.getByLabel('Bills above the ordered price by more than (%)')).toHaveValue('5')
+  // Nothing is connected yet: the person can still open a chat by hand.
+  await expect(page.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute(
+    'href',
+    /wa\.me\/971501234567/,
+  )
+  await page.getByText('Sending orders').click()
+  await page.getByLabel('Email service', { exact: true }).selectOption('test')
+  await page.getByLabel('Send from this email').fill('shop@palm.example.com')
+  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.getByRole('button', { name: 'Send by email' }).click()
+  await expect(page.getByText(/Email to .*: sent$/)).toBeVisible({ timeout: 15_000 })
+  await expectGoodPage(page)
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const supplier = await context.newPage()
+  await supplier.goto(new URL(sentOrderLink(order.id), page.url()).href)
+  await expect(supplier.getByRole('heading', { name: 'Order 1' })).toBeVisible()
+  await expect(supplier.getByText('2 x Box 10 kg')).toBeVisible()
+  await expectGoodPage(supplier)
+  await supplier.getByRole('button', { name: 'We have this order' }).click()
+  await expect(supplier.getByText('The restaurant can see that you have it.')).toBeVisible()
+  await context.close()
+  await expect(page.getByText(/confirmed by the supplier/)).toBeVisible({ timeout: 15_000 })
+})
+
+test('an owner photographs a bill, checks what was read and saves it', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id: ingredientId },
+    body: { ...chicken, name: 'Chicken breast' },
+  })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: crypto.randomUUID() },
+    body: { name: 'Emirates Poultry', trn: '100000000000003' },
+  })
+
+  await page.goto('/purchasing/bills')
+  await expect(page.getByText('Read from a photo or PDF')).toHaveCount(0)
+  await page.getByText('Reading bills').click()
+  await page.getByLabel('Reading service').selectOption('test')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const bill =
+    'Supplier: Emirates Poultry\nNumber: EP-9\nDate: 2026-06-01\nLine: Chicken breast | 12 | kg | 216.00 | 0\nTotal: 240.00'
+  await page
+    .getByLabel('Read from a photo or PDF')
+    .setInputFiles({ name: 'bill.txt', mimeType: 'text/plain', buffer: Buffer.from(bill) })
+
+  await expect(page.getByRole('heading', { name: 'Check the bill' })).toBeVisible()
+  await expect(page.getByLabel('Bill number')).toHaveValue('EP-9', { timeout: 20_000 })
+  await expect(page.getByLabel('Supplier')).toHaveValue(/.+/)
+  await expect(page.getByLabel('Ingredient')).toHaveValue(ingredientId)
+  // The paper says 240 but its line is 216: shown, and the person decides.
+  await expect(page.getByText(/bill total says AED.240\.00/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: /Save bill/ }).click()
+  await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-9/ })).toBeVisible()
+
+  // A PDF shows beside its reading too, and the browser's security rules allow it.
+  await page
+    .getByLabel('Read from a photo or PDF')
+    .setInputFiles({ name: 'bill.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') })
+  await expect(page.locator('iframe[title="The bill"]')).toHaveAttribute('src', /^blob:/)
+  await expect(page.getByLabel('Bill number')).toHaveValue('PRACTICE-1', { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Throw away' }).click()
+  await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-9/ })).toBeVisible()
+})
+
+test('a delivery photo can be seen again, and a suggestion says why that supplier', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, stockApi.saveLevel, {
+    branchId,
+    params: { id: ingredientId },
+    body: { reorderQty: 50_000_000 },
+  })
+  for (const [name, priceFils] of [
+    ['Emirates Poultry', 18_000],
+    ['Dear Foods', 24_000],
+  ] as const) {
+    const id = crypto.randomUUID()
+    await api(page.request, purchasingApi.saveSupplier, { branchId, params: { id }, body: { name } })
+    await api(page.request, purchasingApi.savePrice, {
+      branchId,
+      params: { id },
+      body: { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils },
+    })
+  }
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'Delivery without an order' }).click()
+  await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+  await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
+  await page.getByLabel('Packs accepted').fill('1')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Photo of the delivery note').setInputFiles({
+    name: 'note.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  const photo = page.getByRole('link', { name: 'Photo', exact: true })
+  await expect(photo).toBeVisible()
+  const opened = await page.request.get((await photo.getAttribute('href')) ?? '')
+  expect(opened.headers()['content-type']).toContain('image/')
+
+  await page.goto('/purchasing/orders')
+  await expect(page.getByText('Cheapest of 2 suppliers. Dear Foods asks 33% more.')).toBeVisible()
+  await expectGoodPage(page)
 })
 
 for (const lang of ['en', 'ar'] as const) {

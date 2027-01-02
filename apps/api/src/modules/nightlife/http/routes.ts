@@ -1,5 +1,8 @@
-import { nightlifeApi } from '@mubinflow/contracts'
+import { type Endpoint, nightlifeApi } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
+import { isPractising } from '../../ordering/index.ts'
 import * as cloak from '../application/cloakroom.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
@@ -12,7 +15,26 @@ import * as shisha from '../application/shisha.ts'
 import * as tabs from '../application/tabs.ts'
 import * as vip from '../application/vip.ts'
 
-export function nightlifeRoutes(implement: Implement): void {
+/**
+ * The door, tabs and tables of a night keep records and hold cards of their own, which are all real. Somebody
+ * practising may look at them and change none.
+ */
+const notWhilePractising = (implement: Implement): Implement =>
+  ((endpoint: Endpoint, handler: (ctx: Ctx, input: unknown) => unknown) =>
+    (implement as (e: Endpoint, h: typeof handler) => void)(
+      endpoint,
+      endpoint.method === 'GET'
+        ? handler
+        : async (ctx, input) => {
+            if (await isPractising(ctx)) {
+              throw conflict('practice_no_nightlife', 'Not in practise mode. End practising first')
+            }
+            return handler(ctx, input)
+          },
+    )) as Implement
+
+export function nightlifeRoutes(register: Implement): void {
+  const implement = notWhilePractising(register)
   const api = nightlifeApi
   const ok = { ok: true as const }
   /** For operations that only answer that they were done. */

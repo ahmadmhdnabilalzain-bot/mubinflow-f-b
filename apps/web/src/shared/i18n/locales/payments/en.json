@@ -1,4 +1,5 @@
 {
+  "errors.use_room_charge": "Use \"Charge to a room\", so that the hotel gets the charge.",
   "errors.online_payments_off": "Online payment is not set up yet.",
   "errors.test_gateway_off": "The practice gateway is not available on a live system.",
   "errors.bad_amount": "Enter an amount more than zero.",
@@ -337,5 +338,10 @@
   "errors.nothing_to_discount": "There is nothing to discount yet.",
   "errors.order_closed": "This order is closed.",
   "errors.empty_check": "There is nothing on this bill.",
-  "errors.check_changed": "The bill changed. Look at it again."
+  "errors.check_changed": "The bill changed. Look at it again.",
+  "pay.practice_done": "Practice only: no money was taken and no invoice was made.",
+  "errors.practice_order": "This is a practice bill. Start practising to pay it.",
+  "errors.practice_only": "You are practising. Real bills cannot be paid.",
+  "errors.practice_no_online": "A practice bill is not paid online.",
+  "errors.practice_no_rewards": "A practice bill cannot use points."
 }

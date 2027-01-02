@@ -141,6 +141,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     number: row.number,
     businessDay: row.businessDay,
     channel: row.channel as Order['channel'],
+    practice: row.practice,
     status: row.status,
     tableIds: state.tableIds,
     tableNames: names(state.tableIds),
