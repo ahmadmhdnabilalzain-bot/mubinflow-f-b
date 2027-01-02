@@ -1,7 +1,7 @@
 import { purchasingApi as api } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
-import { creditBill, billDraft as einvoiceDraft, getBill, listBills, postBill } from '../application/bills.ts'
+import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
 import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
@@ -60,7 +60,7 @@ export function purchasingRoutes(implement: Implement): void {
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))
-  implement(api.einvoiceDraft, (ctx, { params }) => einvoiceDraft(ctx, params.id))
+  implement(api.draftFromEInvoice, (ctx, { params }) => drafts.draftFromEInvoice(ctx, params.id))
   implement(api.postBill, (ctx, { body }) => {
     // A manager's PIN stands in for the price, not for the right to enter bills.
     ctx.require('purchasing.bills')

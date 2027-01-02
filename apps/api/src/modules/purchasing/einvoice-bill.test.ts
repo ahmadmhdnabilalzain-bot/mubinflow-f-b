@@ -50,24 +50,39 @@ describe('a supplier e-invoice', () => {
     await owner.call(taxApi.checkIncoming)
     const [incoming] = await owner.call(taxApi.listIncoming)
     const id = incoming?.id as string
-    const draft = await owner.call(purchasingApi.einvoiceDraft, { params: { id } })
-    expect(draft).toMatchObject({ supplierId, number: 'FF-9', lines: [{ netFils: 10_000 }] })
+    // The same draft as a photographed bill would give, and only one however often it is asked for.
+    const started = await owner.call(purchasingApi.draftFromEInvoice, { params: { id } })
+    expect(await owner.call(purchasingApi.draftFromEInvoice, { params: { id } })).toEqual(started)
+    const draft = await owner.call(purchasingApi.billDraft, { params: { id: started.id }, query: {} })
+    expect(draft).toMatchObject({
+      status: 'ready',
+      einvoiceId: id,
+      fileId: null,
+      supplierId,
+      number: 'FF-9',
+      date: '2027-01-01',
+      printed: { totalFils: 10_500 },
+      lines: [{ netFils: 10_000, vatFils: 500, account: 'other' }],
+    })
 
     const bill = (number: string) =>
       owner.call(purchasingApi.postBill, {
         body: {
           supplierId,
           number,
-          date: draft.date,
-          einvoiceId: id,
-          lines: draft.lines.map((l) => ({ account: 'maintenance' as const, ...l })),
+          date: '2027-01-01',
+          // The first is saved from the draft, which knows its e-invoice; the second names it itself.
+          ...(number === 'FF-9' ? { draftId: started.id } : { einvoiceId: id }),
+          lines: [
+            { account: 'maintenance', description: 'Cleaning of the hood', netFils: 10_000, vatFils: 500 },
+          ],
         },
       })
     await bill('FF-9')
     await expect(bill('FF-9b')).rejects.toMatchObject({ code: 'already_used' })
     expect(await owner.call(purchasingApi.bills)).toHaveLength(1)
     expect((await owner.call(taxApi.listIncoming))[0]?.status).toBe('used')
-    await expect(owner.call(purchasingApi.einvoiceDraft, { params: { id } })).rejects.toMatchObject({
+    await expect(owner.call(purchasingApi.draftFromEInvoice, { params: { id } })).rejects.toMatchObject({
       status: 404,
     })
   })

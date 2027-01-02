@@ -4337,8 +4337,8 @@ export interface PurchasingBillDraft {
   id: string
   companyId: string
   branchId: string
-  fileId: string
-  fileMime: string
+  fileId: string | null
+  fileMime: string | null
   status: 'waiting' | 'reading' | 'ready' | 'failed' | 'posted' | 'discarded'
   problem: string | null
   reading: NullableJson
@@ -4350,6 +4350,7 @@ export interface PurchasingBillDraft {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  einvoiceId: string | null
 }
 
 export interface PurchasingBillLine {

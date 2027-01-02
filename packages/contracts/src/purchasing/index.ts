@@ -211,8 +211,10 @@ export type BillDraftSummary = z.infer<typeof BillDraftSummary>
 
 /** What was read, joined to what is known. Money is in fils, quantities in milli base units. */
 export const BillDraft = BillDraftSummary.extend({
-  fileId: Id,
-  fileMime: z.string(),
+  /** No file: the draft came from an e-invoice. */
+  fileId: Id.nullable(),
+  fileMime: z.string().nullable(),
+  einvoiceId: Id.nullable(),
   /** Read by the practice reader, which invents an example for pictures. */
   practice: z.boolean(),
   /** No reading service: only the text the file itself carries was read. A photo or a scan gives no lines. */
@@ -961,24 +963,15 @@ export const purchasingApi = {
     params: IdParams,
     response: BillDetail,
   }),
-  einvoiceDraft: endpoint({
+  draftFromEInvoice: endpoint({
     only: 'cloud',
-    method: 'GET',
+    method: 'POST',
     path: '/purchasing/einvoice-drafts/:id',
-    summary: 'A received e-invoice as the start of a supplier bill',
+    summary: 'Start checking a received e-invoice as a supplier bill',
     access: 'purchasing.bills',
+    scope: 'branch',
     params: IdParams,
-    response: z.object({
-      einvoiceId: Id,
-      /** Null when no supplier has this tax number or name: choose or add one. */
-      supplierId: Id.nullable(),
-      supplierName: z.string(),
-      supplierTrn: z.string().nullable(),
-      number: z.string(),
-      date: IsoDate,
-      totalFils: z.int(),
-      lines: z.array(z.object({ description: z.string(), netFils: z.int(), vatFils: z.int() })),
-    }),
+    response: z.object({ id: Id }),
   }),
   postBill: endpoint({
     method: 'POST',

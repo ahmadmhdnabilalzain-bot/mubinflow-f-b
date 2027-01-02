@@ -10,6 +10,7 @@ import { runAs } from '../../../platform/http.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
 import { ingredientIndex } from '../../stock/index.ts'
+import { incomingEInvoices } from '../../tax/index.ts'
 import { joinLine, type KnownIngredient, type Learned, textKey } from '../domain/reading.ts'
 import {
   type BillDocument,
@@ -99,6 +100,59 @@ export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: stri
     })
     .execute()
   await ctx.audit('purchasing.bill_read', { entity: 'draft', entityId: id })
+  await ctx.live('purchasing')
+  return { id }
+}
+
+/**
+ * A supplier's e-invoice as a draft, checked on the same screen as a photographed bill. Asking twice gives the same
+ * draft.
+ */
+export async function draftFromEInvoice(ctx: Ctx, einvoiceId: string): Promise<{ id: string }> {
+  await ctx.lock(`purchasing.einvoice:${einvoiceId}`)
+  const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
+  if (!invoice) throw notFound('E-invoice')
+  const open = await draftsOf(ctx)
+    .where('einvoiceId', '=', einvoiceId)
+    .where('status', '=', 'ready')
+    .executeTakeFirst()
+  if (open) return { id: open.id }
+  const given = (invoice.data as { lines?: { description: string; netFils: number; vatFils: number }[] })
+    .lines
+  const lines = given?.length
+    ? given
+    : [{ description: invoice.number, netFils: invoice.netFils, vatFils: invoice.vatFils }]
+  const reading: ReadBill = {
+    supplierName: invoice.supplierName,
+    supplierTrn: invoice.supplierTrn,
+    number: invoice.number,
+    date: invoice.date,
+    netAed: invoice.netFils / 100,
+    vatAed: invoice.vatFils / 100,
+    totalAed: invoice.totalFils / 100,
+    lines: lines.map((l) => ({
+      text: l.description,
+      quantity: null,
+      unit: null,
+      netAed: l.netFils / 100,
+      vatAed: l.vatFils / 100,
+    })),
+  }
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('purchasing.billDraft')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
+      branchId: ctx.branch,
+      einvoiceId,
+      status: 'ready',
+      reader: 'einvoice',
+      reading: json(reading),
+      madeBy: ctx.actor.name,
+    })
+    .execute()
   await ctx.live('purchasing')
   return { id }
 }
@@ -214,6 +268,7 @@ export async function getDraft(ctx: Ctx, id: string, chosenSupplier?: string): P
     fileMime: row.fileMime,
     practice: row.reader === 'test',
     fromFile: row.reader === 'file',
+    einvoiceId: row.einvoiceId,
     supplierId,
     printedSupplier: reading?.supplierName ?? null,
     printedTrn: reading?.supplierTrn ?? null,
@@ -257,7 +312,7 @@ export async function useDraft(
   ctx: Ctx,
   draftId: string,
   bill: { id: string; supplierId: string; lines: readonly Chosen[] },
-): Promise<string> {
+): Promise<{ fileId: string | null; einvoiceId: string | null }> {
   const row = await draftsOf(ctx).where('id', '=', draftId).forUpdate().executeTakeFirst()
   if (!row) throw notFound('Draft')
   if (row.status === 'posted') throw conflict('draft_used', 'This bill was already saved')
@@ -294,7 +349,7 @@ export async function useDraft(
       .execute()
   }
   await ctx.live('purchasing')
-  return row.fileId
+  return { fileId: row.fileId, einvoiceId: row.einvoiceId }
 }
 
 const RETRY_MS = 30_000
@@ -351,7 +406,7 @@ async function readNext(services: Services): Promise<boolean> {
   try {
     let document: BillDocument
     try {
-      document = { data: await services.files.read(claimed.fileId), mime: claimed.fileMime }
+      document = { data: await services.files.read(claimed.fileId ?? ''), mime: claimed.fileMime ?? '' }
     } catch {
       // A venue's picture may still be on its way to the cloud. Wait a while and try again.
       await save({ status: 'waiting' })

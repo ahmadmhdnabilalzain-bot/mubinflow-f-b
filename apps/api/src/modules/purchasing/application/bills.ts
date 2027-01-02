@@ -7,7 +7,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
-import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
+import { markIncomingUsed } from '../../tax/index.ts'
 import { aboveOrder, billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
 import { useDraft } from './drafts.ts'
 import { buyingSettings } from './orders.ts'
@@ -40,9 +40,10 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
 
   const id = ctx.newId()
   // The picture that was read is the picture of the bill.
-  const readFile = input.draftId
+  const draft = input.draftId
     ? await useDraft(ctx, input.draftId, { id, supplierId: supplier.id, lines: input.lines })
     : null
+  const einvoiceId = input.einvoiceId ?? draft?.einvoiceId ?? null
 
   const ids = input.lines.flatMap((l) => (l.ingredientId ? [l.ingredientId] : []))
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(ids)])).map((i) => [i.id, i]))
@@ -96,7 +97,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     })
   if (dearer) await ctx.allow('purchasing.approve_order')
 
-  const fileId = input.fileId ?? readFile
+  const fileId = input.fileId ?? draft?.fileId ?? null
   // A scan of a bill shows prices: only people who may see bills can open it. It stays off venue servers once it is in
   // the cloud. Delivery and waste photos are left open, the venue needs those offline.
   if (fileId) await protectFile(ctx, fileId, 'purchasing.view')
@@ -159,7 +160,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')
   }
   // Refused when somebody already made a bill of it, which also takes back everything above.
-  if (input.einvoiceId) await markIncomingUsed(ctx, input.einvoiceId, id)
+  if (einvoiceId) await markIncomingUsed(ctx, einvoiceId, id)
   await ctx.tx
     .insertInto('purchasing.billLine')
     .values(
@@ -456,29 +457,4 @@ export async function onSupplierPaid(ctx: Ctx, event: EventPayload<'ledger.suppl
       .execute()
   }
   await ctx.live('purchasing', { branchId: null })
-}
-
-/** What a received e-invoice says, ready to be checked and saved as a bill. */
-export async function billDraft(ctx: Ctx, einvoiceId: string) {
-  const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
-  if (!invoice) throw notFound('E-invoice')
-  const suppliers = await ctx.tx.selectFrom('purchasing.supplier').select(['id', 'name', 'trn']).execute()
-  const name = invoice.supplierName.trim().toLowerCase()
-  const supplier =
-    suppliers.find((s) => s.trn && s.trn === invoice.supplierTrn) ??
-    suppliers.find((s) => s.name.trim().toLowerCase() === name)
-  const given = (invoice.data as { lines?: { description: string; netFils: number; vatFils: number }[] })
-    .lines
-  return {
-    einvoiceId,
-    supplierId: supplier?.id ?? null,
-    supplierName: invoice.supplierName,
-    supplierTrn: invoice.supplierTrn,
-    number: invoice.number,
-    date: invoice.date,
-    totalFils: invoice.totalFils,
-    lines: given?.length
-      ? given
-      : [{ description: invoice.number, netFils: invoice.netFils, vatFils: invoice.vatFils }],
-  }
 }
