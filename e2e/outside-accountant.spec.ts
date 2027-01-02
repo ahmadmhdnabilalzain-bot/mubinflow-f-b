@@ -29,7 +29,7 @@ const WORDS = {
     sent: 'أُرسل السؤال',
     questions: 'الأسئلة',
     answer: 'إجابتك',
-    reply: 'أجب',
+    reply: 'الرد',
     exports: 'تصدير',
     download: 'تنزيل الملف',
   },

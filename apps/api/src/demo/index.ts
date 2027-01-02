@@ -9,6 +9,7 @@ import { holdBrunch } from './brunch.ts'
 import { Crew } from './crew.ts'
 import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
+import { showExtras } from './extras.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
 import { helpTheKitchen } from './kitchen.ts'
@@ -19,12 +20,12 @@ import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { addPrinters } from './printers.ts'
 import { withoutWaiting } from './quick.ts'
-import { loseSomeSales, writeUpTheWeek } from './reports.ts'
+import { loseSomeSales, noteDecisions, writeUpTheWeek } from './reports.ts'
 import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { buyingToday } from './supply.ts'
-import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor } from './team.ts'
+import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor, teamLife } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
@@ -86,6 +87,7 @@ export async function seedDemo(
       say,
     )
     await announce(venue, team, door.read)
+    await teamLife(venue, team, today, (person) => door.signedIn(person))
     await takeFromLibrary(venue)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
@@ -94,6 +96,7 @@ export async function seedDemo(
     await venue.settle()
     await writeUpTheWeek(venue, today)
     await loseSomeSales(venue, today, dishes)
+    await noteDecisions(venue, today, dishes)
     // Before the clock goes back to now: what it set off is due a minute later.
     await venue.settle()
     // Only from here on, so that the weeks behind do not fill the print queue.
@@ -103,6 +106,7 @@ export async function seedDemo(
     await finishSetup(venue)
     await buyingToday(venue, today)
     await helpTheKitchen(venue)
+    await showExtras(venue, today)
     await venue.settle()
     const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
     if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')

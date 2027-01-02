@@ -98,6 +98,7 @@ describe('ordering without staff', { timeout: 60_000 }, () => {
   })
   const shop: ShopSettings = {
     enabled: true,
+    rounds: false,
     pickup: true,
     delivery: false,
     zones: [],

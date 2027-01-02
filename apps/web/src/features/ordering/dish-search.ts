@@ -6,6 +6,8 @@ export interface Findable {
   nameAr: string | null
   /** What a scanner reads, or the short number the venue gave the dish. */
   barcode?: string | null | undefined
+  /** The number guests order by. */
+  dishNumber?: number | undefined
 }
 
 /** Capitals, vowel marks and the ways of writing alef make no difference. Arabic digits count as digits. */
@@ -26,7 +28,7 @@ const wordsOf = (name: string) =>
 /** How good a match, lower is better; null is none. */
 function rank(item: Findable, needle: string): number | null {
   const number = item.barcode ? fold(item.barcode) : ''
-  if (number && number === needle) return 0
+  if ((number && number === needle) || String(item.dishNumber) === needle) return 0
   const names = [item.name, item.nameAr ?? ''].filter(Boolean)
   const typed = needle.split(/\s+/).map((w) => (w.length > 3 && w.startsWith('ال') ? w.slice(2) : w))
   // "fl wh" finds a flat white: each thing typed begins a word, in order.

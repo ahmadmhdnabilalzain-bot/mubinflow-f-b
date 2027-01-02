@@ -39,7 +39,7 @@ function costOfDish(book: LoadedBook, menuItemId: string, byWeight: boolean) {
 /** Every menu item with its cost today. */
 export async function dishCosts(ctx: Ctx, method?: CostingMethodInput): Promise<DishCost[]> {
   const settings = await costingSettings(ctx)
-  const book = await loadBook(ctx, method)
+  const book = await loadBook(ctx, method, { prices: true, examples: true })
   const items = await itemIndex(ctx)
   return items
     .filter((i) => i.status === 'active')
@@ -56,6 +56,9 @@ export async function dishCosts(ctx: Ctx, method?: CostingMethodInput): Promise<
         priceFils: item.priceFils,
         netPriceFils: net,
         ...cost,
+        example: [...allIngredients(book, book.recipes.get(`item:${item.id}`)?.lines ?? [])].some((id) =>
+          book.guessed.has(id),
+        ),
         unmarkedAllergens: allergensIn(book, book.recipes.get(`item:${item.id}`)?.lines ?? []).filter(
           (a) => !item.allergens.includes(a),
         ),

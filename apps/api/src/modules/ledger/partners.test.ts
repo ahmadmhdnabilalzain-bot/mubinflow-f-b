@@ -1,6 +1,7 @@
 import { ledgerApi, partnersApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { PASSWORD_ONLY } from '../../platform/actor.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -29,6 +30,10 @@ const partner = (c: TestCompany, name: string, shareBp: number, userId: string |
   c.owner.call(partnersApi.add, { body: { name, shareBp, userId, fromMonth: '2027-01' } })
 
 describe('partners', () => {
+  it('needs the password, not a till PIN, for anything of the partners', () => {
+    expect(PASSWORD_ONLY.has('ledger.partners')).toBe(true)
+  })
+
   it('shares each month’s result and keeps what was paid out', async () => {
     const c = await fresh()
     const ali = await partner(c, 'Ali', 6000)

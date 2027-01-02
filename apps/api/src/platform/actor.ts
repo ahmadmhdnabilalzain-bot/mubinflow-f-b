@@ -32,6 +32,7 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'ledger.manage',
   'ledger.pay_suppliers',
   'ledger.receivables',
+  'ledger.partners',
   'people.view_pay',
   'people.manage_pay',
   'people.run_payroll',
@@ -98,6 +99,10 @@ export const HIDDEN_FROM_SUPPORT: readonly Permission[] = [
 
 /** Reads that hand out the codes guests order with, which would still work after support has left. */
 export const CLOSED_TO_SUPPORT: readonly string[] = [
+  // Allergies, and the names and birthdays of children.
+  '/reservations/briefing',
+  '/guests/:id/children',
+  '/ordering/returns',
   '/floor/qr-cards',
   '/ordering/guest-desk',
   '/ordering/guest-settings',

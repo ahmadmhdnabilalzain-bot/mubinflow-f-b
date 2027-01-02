@@ -1,5 +1,5 @@
 import { catalogApi, insightsApi, reservationsApi } from '@mubinflow/contracts'
-import { addDays } from '@mubinflow/core'
+import { addDays, newId } from '@mubinflow/core'
 import { summarise } from '../modules/insights/index.ts'
 import type { DemoDish } from './menu.ts'
 import { at, type DemoVenue } from './venue.ts'
@@ -33,4 +33,50 @@ export async function loseSomeSales(venue: DemoVenue, today: string, dishes: Dem
   await mark('available')
   await venue.deliver()
   clock.moveTo(now)
+}
+
+/** What the owner noted: matches in town, a change to judge, what the neighbours ask and one price to try. */
+export async function noteDecisions(venue: DemoVenue, today: string, dishes: DemoDish[]): Promise<void> {
+  const { owner } = venue
+  const event = (title: string, kind: 'match' | 'concert' | 'school_holiday', from: string, to = from) =>
+    owner.call(insightsApi.saveTownEvent, {
+      params: { id: newId() },
+      body: { title, kind, from, to, branchId: null },
+    })
+  // The same weekday, three and one weeks back and next week.
+  for (const back of [21, 7]) await event('City derby', 'match', addDays(today, -back))
+  await event('City derby', 'match', addDays(today, 7))
+  await event('Spring break', 'school_holiday', addDays(today, 14), addDays(today, 27))
+  await owner.call(insightsApi.noteChange, {
+    params: { id: newId() },
+    body: { kind: 'hours', title: 'Open from 8 instead of 10', day: addDays(today, -35), branchId: null },
+  })
+  const [main, second] = dishes.filter((d) => d.course === 'main')
+  const menu = await owner.call(catalogApi.listItems)
+  for (const [dish, places] of [
+    [
+      main,
+      [
+        ['Napoli Corner', -400],
+        ['Harbour Grill', 700],
+      ],
+    ],
+    [second, [['Napoli Corner', -900]]],
+  ] as const) {
+    const price = menu.find((i) => i.id === dish?.id)?.priceFils
+    if (!dish || !price) continue
+    for (const [place, over] of places) {
+      await owner.call(insightsApi.noteNeighbourPrice, {
+        params: { id: newId() },
+        body: {
+          branchId: owner.branchId as string,
+          itemId: dish.id,
+          place,
+          priceFils: price + over,
+          seenOn: addDays(today, -6),
+        },
+      })
+    }
+  }
+  await venue.deliver()
 }

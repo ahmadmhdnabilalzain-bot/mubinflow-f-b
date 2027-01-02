@@ -55,6 +55,14 @@ function Parts({ profit, salesFils }: { profit: NonNullable<OwnerHome['profit']>
     },
     { label: t('home.part_fixed'), fils: 0 - profit.fixedFils },
     { label: t('home.part_fees') + (profit.feesEstimated ? estimate : ''), fils: 0 - profit.feesFils },
+    ...(profit.cashFils === 0
+      ? []
+      : [
+          {
+            label: t(profit.cashFils < 0 ? 'home.part_cash_over' : 'home.part_cash_short'),
+            fils: 0 - profit.cashFils,
+          },
+        ]),
   ]
   return (
     <>
@@ -112,7 +120,7 @@ export function BreakEvenClock({ home }: { home: OwnerHome }) {
           </p>
           <p className="text-sm text-ink-soft">
             {even.reachedAt
-              ? t('home.even_reached', { time: even.reachedAt })
+              ? t('clock.needed', { amount: format.money(even.salesFils) })
               : t('home.even_needs', {
                   amount: format.money(even.salesFils),
                   more: format.money(Math.max(0, even.salesFils - profit.salesFils)),

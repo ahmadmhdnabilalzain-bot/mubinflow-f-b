@@ -10,6 +10,7 @@ const Count = z.int().min(1).max(10_000)
 const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
+export * from './cloak.ts'
 export * from './tickets.ts'
 export * from './valet.ts'
 
@@ -52,6 +53,10 @@ export const NightSettings = z.object({
   walkOutVatRelief: z.boolean().default(false),
   /** People the licence allows inside at once. Zero: only each night's own number holds. */
   licensedInside: z.int().min(0).max(100_000).default(0),
+  /** How long before the licence's last hour the floor is told to call last orders. 0: nobody is told. */
+  lastCallMinutes: z.int().min(0).max(120).default(30),
+  /** The taxi or driver service the venue calls for its guests. Empty: none is offered. */
+  taxiPhone: z.string().trim().max(30).default(''),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -498,6 +503,8 @@ export const CloakInput = z.object({
   items: z.int().min(1).max(50),
   note: OptionalText,
   wristband: Wristband.nullish(),
+  /** The hook or shelf they were put on. */
+  place: z.string().trim().max(40).nullish(),
 })
 export const CloakTicket = z.object({
   id: Id,
@@ -506,6 +513,9 @@ export const CloakTicket = z.object({
   items: z.int(),
   note: z.string().nullable(),
   wristband: z.string().nullable(),
+  place: z.string().nullable(),
+  /** The guest's page for this ticket. */
+  url: z.string(),
   outAt: IsoDateTime,
   returnedAt: IsoDateTime.nullable(),
 })
@@ -594,6 +604,18 @@ export const NightReport = z.object({
   ),
 })
 export type NightReport = z.infer<typeof NightReport>
+
+/** Null where the licence names no last hour. */
+export const LastCallBoard = z
+  .object({
+    state: z.enum(['serving', 'last_call', 'closed']),
+    closesAt: z.string(),
+    minutesLeft: z.int(),
+    /** The bills to tell, once last orders have begun. */
+    bills: z.array(z.object({ orderId: Id, where: z.string(), toldBy: z.string().nullable() })),
+  })
+  .nullable()
+export type LastCallBoard = z.infer<typeof LastCallBoard>
 
 const branch = { scope: 'branch' } as const
 const manage = { access: 'nightlife.manage', ...branch } as const
@@ -891,6 +913,21 @@ export const nightlifeApi = {
     response: SpendMeter,
   }),
 
+  lastCall: endpoint({
+    method: 'GET',
+    path: '/nightlife/last-call',
+    summary: 'How long the bar may still serve, and who is still to be told',
+    ...bar,
+    response: LastCallBoard,
+  }),
+  lastCallTold: endpoint({
+    method: 'POST',
+    path: '/nightlife/last-call/:id/told',
+    summary: 'Say that a table was told about last orders',
+    ...bar,
+    params: IdParams,
+    response: Ok,
+  }),
   tabs: endpoint({
     method: 'GET',
     path: '/nightlife/tabs',

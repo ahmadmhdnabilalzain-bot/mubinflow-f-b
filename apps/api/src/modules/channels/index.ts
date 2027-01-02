@@ -17,6 +17,7 @@ import { channelsWebhooks } from './http/webhooks.ts'
 addHealthCheck((ctx) => deliveryHealth(ctx, async () => !(await venueLink(ctx.services, ctx)).online))
 
 export { courierAccounts, saveCourier } from './application/couriers.ts'
+export { commissionDue } from './application/dues.ts'
 export { lastAppOrder, lastCourierDelivery } from './application/proof.ts'
 export { listApps } from './application/setup.ts'
 // For the connections page: the ways orders can arrive by themselves.

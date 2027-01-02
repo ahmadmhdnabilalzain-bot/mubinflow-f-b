@@ -22,7 +22,7 @@ export async function applyPromotionDiscounts(ctx: Ctx, orderId: string): Promis
   const ours = await offerDiscountIds(ctx, orderId)
   const standing = state.discounts.filter((d) => !d.removedAt)
   const byHand = new Set(standing.filter((d) => !ours.has(d.id)).map((d) => d.lineId))
-  const lines = state.lines.filter((l) => billable(l) && !byHand.has(l.id))
+  const lines = state.lines.filter((l) => billable(l) && !l.noDiscounts && !byHand.has(l.id))
   const { discounts, times } = await offersFor(
     ctx,
     { id: orderId, channel: order.channel as Channel },

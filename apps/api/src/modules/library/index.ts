@@ -3,6 +3,7 @@ import { freshenPictures } from './application/pictures.ts'
 import { libraryPictureRoutes, libraryRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from library. */
+export { starterRecipes } from './application/starter.ts'
 export const libraryModule: AppModule = {
   name: 'library',
   routes: libraryRoutes,

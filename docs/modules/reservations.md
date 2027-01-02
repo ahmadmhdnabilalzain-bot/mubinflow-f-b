@@ -7,6 +7,10 @@
 
 A venue that takes food ordered ahead picks up to 12 menu items (a set menu, a cake, a bottle) to offer on the booking page. The choice is kept on the guest's phone and opens, already filled, as the order-ahead card of the booking: size, time, the refund rule and payment happen there, so there is one way to pay and one set of checks (allergies, age, minimum spend, refunds). A booking with a deposit pays the table first; the choice waits in the same browser tab. Nothing chosen this way is reserved until it is paid. An item the chosen table or hour does not serve is left out and said so.
 
+## Needs told once (E48)
+
+A booking carries `needs` (step-free, quiet corner, prayer room) and the high chair count, on the guest's page and in the staff dialogs. Table choice answers them where it can: step-free is a table with the feature "accessible", quiet a table in an area marked quiet; the quiet corner is given up first, and the party is booked in any case. When no step-free table is left, whoever manages bookings is told (`reservations.needs_table`). Step-free tables are given to others only after tables of the same size. The prayer room is offered where the booking rules say where it is. "Told once": the browser remembers, and a signed-in guest gets what their last booking on their profile said (an unproven number has no profile). Booking sites and WhatsApp bookings do not carry needs.
+
 ## Offering a better table
 
 Off until switched on (settings, bookings, beside choosing a table). A guest who takes a table without a view is told of one free table that has the view feature and whose price rule asks a higher minimum spend: the smallest step up, shown once below the plan. Nothing changes unless the guest takes it.

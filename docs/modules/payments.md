@@ -16,12 +16,15 @@
 - A drawer is counted blind. Whoever takes or gives cash holds the shift row, so a close waits for them or they find it closed.
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
 - Deposits are money held before a sale, used later as a payment method.
+- A deposit taken for an order (or for the booking or cake it belongs to) comes off that order's bill by itself, before cash, card, gift card or a guest's own phone payment, so every button asks only what is left. The cashier can set it aside with a reason and says whether it is kept for later or given back (`payments.deposit_answer`). An order is not called off, merged away or closed with money left over from its deposit until that is said. Jobs that cancel by themselves leave the deposit on the till's list.
 - Gift cards, paid credit and passes are sold at `/pos/gift-cards`. A card sent again shows its code only to whoever sold it, for ten minutes: the code is worked out from the payment's number and the company's key.
 - A pass is used on a bill with its own button: covered units are billed at what those uses cost when bought, and paid with method `pass` (booked with the gift cards).
 - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
 - Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
 - Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
+
+- A payment link for a bill or a deposit also offers the venue's ways of paying later (Tabby, Tamara, Aani) where they are connected.
 
 ## Treat a friend
 
@@ -34,6 +37,7 @@
 
 - A page of ours (practice page, posted form, card widget) opened for a bill that has since been paid or changed says so and takes nothing.
 - When a bill is closed, its other open payment pages are closed at the companies.
+- Replacing a guest's page (a changed tip or amount) is one step: the old page is closed at the company, the new payment is written, and only then is the old one given up. So a split part is never without its money, and no offer takes it away in between.
 - A real company's own page cannot be changed by us. Money that arrives from it and finds no room on the bill is written down and sent back at once; the guest's screen says so. What the company will not send back waits for a person, as before. Money for a bill that only grew counts as a part of it.
 
 ## Payment companies
