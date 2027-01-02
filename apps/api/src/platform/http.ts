@@ -1,4 +1,5 @@
 import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { type Actor, CLOSED_TO_SUPPORT, can, heldEverywhere, isSupport, reachesBranch } from './actor.ts'
@@ -6,6 +7,7 @@ import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { type Database, json, type Tx, withCompany, withSystem } from './db.ts'
 import { AppError, allBranchesNeeded, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { limitHistory } from './history-limit.ts'
 import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
@@ -239,6 +241,16 @@ export function createImplement(
         }
         if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
           throw forbidden(permission)
+        const days = actor.data.reportDays
+        if (typeof days === 'number' && endpoint.method === 'GET' && endpoint.query) {
+          const shape = (endpoint.query as { shape?: Record<string, unknown> }).shape ?? {}
+          request.query = limitHistory(
+            new Set(Object.keys(shape)),
+            request.query as Record<string, unknown>,
+            days,
+            localDate(services.clock.now()),
+          )
+        }
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
         const repeatable =

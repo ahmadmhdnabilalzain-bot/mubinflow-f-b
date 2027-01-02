@@ -52,6 +52,10 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - **Franchise visits:** a list of questions the company can change (endpoint only; no screen to edit it yet), ticked per visit; the score is the share ticked.
 - **Stock of all branches:** value, count losses, waste and what each branch has of each ingredient.
 
+## Package limits and passes
+
+A package can leave dishes out, cap one bill, be good only between two times, and give a child its own rate (the person at the till says how many are children: hotel systems do not). Paying from it needs the same approval as charging the room. Online prices include every charge. A pass shows the name of what was bought, so an adult's and a child's are told apart. `spotItemIds` lists what is sold only by booking, for guest menus to leave off.
+
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.

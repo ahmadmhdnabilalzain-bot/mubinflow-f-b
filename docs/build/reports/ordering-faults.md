@@ -23,6 +23,32 @@ two in three here. Somebody should find out why.
 Here, on the final code: lint, types and build clean, `pnpm db:types` no diff; `npx vitest run` 1956 passed, 5 failed;
 `pnpm e2e` 150 passed, 8 failed. Every failure is one listed above.
 
+## Third package, on `claude/stage-5`
+
+- **Checklist 7.1, 7.2, 7.6:** every "partly" row of mine is finished or names what it waits for: save a table's order
+  without sending, favourites, a shared screen signs out, a leave-by time per table, an alert for a table that has not
+  ordered, a full kitchen slows online promises.
+- **Couriers of other companies** (7.10.4): quote, book, follow, cancel, cost against the sale, invoice check. A
+  practice courier only, refused on a live system; a real one needs an account with that company.
+- **Audit 3:** a guest's table order rings on every till until somebody opens it, also when it is paid first (fault 6);
+  a first-time guest is added at the counter and the cup name stays (fault 18). A booking's occasion reaches the order
+  (7.11.8). A paid delivery order no longer drops off the dispatch board before its food has left.
+
+Proof on 1b15a7e6 (`claude/stage-5` at c1bf93b4 merged):
+
+```
+pnpm lint, pnpm typecheck   clean
+pnpm db:types               no diff
+npx vitest run              Test Files 2 failed | 310 passed; Tests 2 failed | 2568 passed
+pnpm build                  built
+pnpm e2e                    246 passed (15.1m)
+bash deploy/test.sh         All good
+```
+
+The two failures (`security/money.test.ts` gift order, `operator/plan-lists.test.ts` page `supplier/:token`) are not in
+ordering's files; both tests pass on a clean copy of the later `claude/stage-5` 6529f4ef. Not tried: a real courier, a
+real phone for the push, a card reader, a scale. The new Arabic was not reviewed by a native speaker.
+
 ## Second package, points 3 to 7
 
 - **Waiting tables** (7.2.13): a table not served or not billed after the minutes in Order rules raises an alert and says
