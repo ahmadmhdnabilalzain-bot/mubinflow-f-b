@@ -155,6 +155,7 @@ function Form({ view }: { view: NightSettingsView }) {
             onChange={(v) => set({ compLimitFils: v ?? 0 })}
           />
           {number('tokenLimit', t('settings.tokens'))}
+          <p className="text-sm text-ink-soft">{t('comp.not_towards_minimum')}</p>
         </div>
       </Card>
       <Card title={t('settings.shisha')}>

@@ -29,7 +29,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.10 Own delivery and drivers | 5 | 0 | 4 | 1 | 0 |
 | 7.11 Reservations, waitlist and events | 9 | 3 | 5 | 1 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 7 | 7 | 0 | 0 |
-| 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
+| 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 9 | 5 | 1 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 9 | 2 | 2 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 2 | 2 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 124 | 27 | 2 |
+| **Total** | 298 | 147 | 122 | 27 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
+| Should | 148 | 67 | 64 | 16 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -262,18 +262,18 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.13.1 | M | Tab by name, card or table; move bar to table | done | web:pages/pos/bar; api:nightlife/application/tabs.ts; nightlife.test "opens by name or card, moves to a table..."; e2e/nightlife.spec.ts | Move is to a table only, not table back to bar |
-| 7.13.2 | M | Card pre-authorisation, top-up, walk-out | partly | api:nightlife/application/tabs.ts, infrastructure/card-hold.ts; nightlife.test "invoices a walk-out in full with its VAT..." | No terminal or payment company connected: staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code |
+| 7.13.2 | M | Card pre-authorisation, top-up, walk-out | partly | api:nightlife/application/tabs.ts, infrastructure/card-hold.ts; nightlife.test "invoices a walk-out in full with its VAT..."; nightlife.test "keeps every approval code of a card held twice..." | No terminal or payment company connected (needs an outside account): staff pre-authorise on their own terminal and type each code; all codes are kept with their amounts |
 | 7.13.3 | M | Happy hour, ladies' night, event pricing | done | /menu/prices; api:catalog/domain/pricing.ts; packages/core/test/schedule.test.ts:11-28; api:catalog/catalog.test.ts:244; e2e/catalog.spec.ts:160 | By day, time, date, branch, channel. Nothing depends on who the guest is |
 | 7.13.4 | M | Spirits by measure/bottle/glass/jug; cocktails as recipes | done | Sizes with recipe scale (`scaleBp`) and option recipes; api:stock/stock.test.ts:148 | Generic sizes; no bar preset |
 | 7.13.5 | M | Fast bar mode: two-tap, repeat round, low light | done | web:pages/pos/bar (one tap on a drink, "Same again", dark theme); e2e/nightlife.spec.ts | Drinks that need a choice are ordered on the order screen |
 | 7.13.6 | S | Minimum spend with live meter and shortfall | done | web:pages/pos/vip, features/nightlife/order-meter.tsx; nightlife.test "shows what is left of the minimum and charges the shortfall"; e2e/nightlife.spec.ts | Measured against the bill total |
-| 7.13.7 | S | Bottle service, leftover bottle storage | partly | web:features/nightlife/packages.tsx; nightlife.test "sells a package in one go with its mixers..." (stock per bottle, minimum spend); leftovers in pos/cloakroom; e2e/nightlife.spec.ts | A package is a set menu the owner marks. No bottle presentation (sparklers, call to staff) |
+| 7.13.7 | S | Bottle service, leftover bottle storage | done | web:features/nightlife/packages.tsx; nightlife.test "sells a package in one go with its mixers..." (stock per bottle, minimum spend); leftovers in pos/cloakroom; the floor is told to bring each bottle out; e2e/nightlife.spec.ts | A package is a set menu the owner marks. The presentation itself (sparklers) is what staff do when told |
 | 7.13.8 | S | Cover charge, tickets, credit, wristbands, re-entry | done | api:nightlife/application/door.ts; nightlife.test "charges the cover on a bill...", "sells entry tickets..."; web:pages/pos/door | Tickets are sold by staff only, not online |
 | 7.13.9 | S | Guest list, door check-in, headcount | done | web:pages/pos/door; nightlife.test "counts people, keeps to capacity...", "follows the guest list...", "refuses an admission without an ID..."; e2e/nightlife.spec.ts |  |
 | 7.13.10 | S | Promoter and host commission | done | web:pages/console/nights (promoters), night-detail Profit tab; nightlife.test "follows the guest list..." | Commission is worked out, not paid or booked |
 | 7.13.11 | S | VIP table map, price by night | done | web:features/nightlife/vip-plan.tsx, pos/vip; night-detail VIP tables tab; e2e/nightlife.spec.ts | Table arrangement is the floor plan; it cannot differ for one night |
 | 7.13.12 | S | Drink tokens and comps with per-manager limits | done | api:nightlife/application/comps.ts; nightlife.test "stops a manager at their nightly limit and takes a token once" | One limit setting for all managers; tokens are read out, not printed |
-| 7.13.13 | S | Age-check prompt and refusal log | partly | web:pages/pos/door (minimum age, ID seen, refusals), optional rule that refuses entry without an ID; shisha age tick; nightlife.test "records a refusal...", "refuses an admission without an ID..." | No prompt when alcohol is added to an order on the order screen |
+| 7.13.13 | S | Age-check prompt and refusal log | done | web:features/ordering/id-question.tsx (order screen, accepting a guest’s order), pos/bar, pos/door (minimum age, ID seen, refusals); ordering/id-check.test.ts; e2e/ordering.spec.ts; nightlife.test "records a refusal..." | Refusal of entry without an ID is a setting |
 | 7.13.14 | S | Pour variance | done | /stock/usage; api:stock/application/reports.ts; stock.test.ts:306-345 | Per ingredient; not per bottle, shift or bartender |
 | 7.13.15 | S | Shisha: flavours, coals, session time, deposit | done | web:pages/pos/shisha; nightlife.test "keeps to the seats of the permit...", "holds a deposit for the pipe..."; e2e/nightlife.spec.ts | Flavours are a list in Night settings |
 | 7.13.16 | S | Cloakroom and lost property | done | web:pages/pos/cloakroom; nightlife.test "numbers tickets from one each night..."; e2e/nightlife.spec.ts | No printed ticket |

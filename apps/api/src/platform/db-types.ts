@@ -2646,6 +2646,7 @@ export interface NightlifeTab {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  holds: DefaultedJson
 }
 
 export interface NightlifeTablePrice {
