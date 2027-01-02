@@ -105,7 +105,7 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
   await page.goto('/reports/refunds')
   await expect(page.getByText('Nothing sold in this period')).toBeVisible()
 
-  for (const kind of ['hours', 'items', 'methods', 'tax', 'discounts', 'forecast', 'summaries']) {
+  for (const kind of ['hours', 'items', 'methods', 'tax', 'discounts', 'forecast', 'dishes', 'summaries']) {
     await page.goto(`/reports/${kind}`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')
     await expectGoodPage(page)
@@ -180,5 +180,16 @@ test('a person chooses how alerts reach them and when to be left alone', async (
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   await page.getByText('تنبيهات النشاط والملخصات').click()
+  await expectGoodPage(page)
+})
+
+test('the kitchen is told there is not enough yet, in both languages', async ({ page }) => {
+  await tradingVenue(page)
+  await page.goto('/reports/dishes')
+  await expect(page.getByText('Not enough yet')).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByText('البيانات لا تكفي بعد')).toBeVisible()
   await expectGoodPage(page)
 })

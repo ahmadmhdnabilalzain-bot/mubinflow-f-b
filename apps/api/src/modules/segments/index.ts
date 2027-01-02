@@ -13,6 +13,7 @@ import { segmentsRoutes } from './http/routes.ts'
 guardTillMethod(assertTillRoomCharge)
 
 /** The only file other modules may import from segments. */
+export { type EventDish, eventDishes } from './application/demand.ts'
 export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
 
 export const segmentsModule: AppModule = {

@@ -215,6 +215,40 @@ export type ReportScheduleInput = z.infer<typeof ReportScheduleInput>
 export const ReportSchedule = ReportScheduleInput.extend({ id: Id })
 export type ReportSchedule = z.infer<typeof ReportSchedule>
 
+export const DemandDish = z.object({
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** Milli portions in the morning, midday, evening and late. */
+  parts: z.array(z.int()),
+  /** Of the total, what catering events ordered. */
+  eventQty: z.int(),
+  totalQty: z.int(),
+  /** How far off the last days were for this dish, in basis points of what sold. */
+  missBp: z.int().nullable(),
+})
+
+export const DemandForecast = z.object({
+  date: z.iso.date(),
+  kind: z.enum(['normal', 'ramadan', 'holiday', 'eid']),
+  /** The name of the holiday, when the date is one. */
+  holiday: z.object({ name: z.string(), nameAr: z.string() }).nullable(),
+  /** The earlier days the figures are taken from, newest first. */
+  basedOn: z.array(z.iso.date()),
+  /** How many such days there must be before anything is said. */
+  needed: z.int(),
+  usualGuests: z.int(),
+  bookedGuests: z.int(),
+  /** 10000 leaves the figures as they were. */
+  bookingBp: z.int(),
+  /** Null until last year is known. */
+  seasonBp: z.int().nullable(),
+  dishes: z.array(DemandDish),
+  /** How far off the same method was over the last days that traded. */
+  miss: z.object({ days: z.int(), bp: z.int().nullable() }),
+})
+export type DemandForecast = z.infer<typeof DemandForecast>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -270,6 +304,14 @@ export const insightsApi = {
     access: 'insights.view',
     query: BranchQuery,
     response: SalesForecast,
+  }),
+  demand: endpoint({
+    method: 'GET',
+    path: '/insights/demand',
+    summary: 'What each dish is expected to sell on one day, by part of the day',
+    access: 'insights.view',
+    query: BranchQuery.extend({ date: z.iso.date().optional() }),
+    response: DemandForecast,
   }),
   summaries: endpoint({
     method: 'GET',

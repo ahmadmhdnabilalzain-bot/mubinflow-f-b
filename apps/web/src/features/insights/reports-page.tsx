@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
+import { DemandView } from './demand-view.tsx'
 import { ForecastView } from './forecast-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
@@ -11,7 +12,7 @@ const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['forecast', 'summaries'],
+  ahead: ['forecast', 'dishes', 'summaries'],
 } as const
 
 const PROFIT = ['profit_dishes', 'profit_channels']
@@ -25,7 +26,7 @@ export function ReportsPage() {
   const { can, me } = useSession()
   const hidden = (key: string) =>
     (PROFIT.includes(key) && !can('stock.view_cost')) || (key === 'branches' && me.branches.length < 2)
-  const known = report === 'forecast' || report === 'summaries' || isReport(report)
+  const known = (GROUPS.ahead as readonly string[]).includes(report) || isReport(report)
   const current = known && !hidden(report) ? report : 'days'
   return (
     <>
@@ -44,6 +45,8 @@ export function ReportsPage() {
       </div>
       {current === 'forecast' ? (
         <ForecastView />
+      ) : current === 'dishes' ? (
+        <DemandView />
       ) : current === 'summaries' ? (
         <SummariesView />
       ) : (

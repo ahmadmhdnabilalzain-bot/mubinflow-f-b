@@ -22,6 +22,7 @@
 - Profit per dish is net price minus ingredients (packaging is an ingredient), app commission and card fees. The two rates are the owner's own, zero until entered.
 - Net profit of the business is the ledger's figure, so it is shown only in the cloud and to people with `ledger.view`.
 - Alerts are raised only by the server where the thing happened. A second server raising the same one would clash on the notification's key.
+- Dishes to expect (`domain/demand.ts`, `/reports/dishes`): per dish and part of the day. Eid learns only from Eid and a holiday from the same holiday. Under three comparable days it says so and shows nothing. Bookings above the usual guests raise every dish; accepted catering events are added dish by dish (`eventDishes` of segments).
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
 
 ## Alerts outside the app (`apps/api/src/platform/notices`)

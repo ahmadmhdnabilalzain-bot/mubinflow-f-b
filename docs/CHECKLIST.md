@@ -30,7 +30,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11 Reservations, waitlist and events | 9 | 3 | 4 | 2 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 6 | 7 | 1 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
-| 7.14 Inventory | 15 | 8 | 4 | 2 | 1 |
+| 7.14 Inventory | 15 | 9 | 4 | 1 | 1 |
 | 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
 | 7.16 Purchasing and suppliers | 13 | 7 | 3 | 3 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 5 | 2 | 0 |
@@ -42,7 +42,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 120 | 111 | 37 | 30 |
+| **Total** | 298 | 121 | 111 | 36 | 30 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -298,7 +298,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.14.12 | S | Transfers between stores and branches | done | /stock/transfers; between store rooms on /stock; refusal with reason and pictures; stock.test, stock/two-servers.test, e2e/stock | A move inside a branch has no dispatch and receipt step. On claude/supply-rest. |
 | 7.14.13 | S | Returnables | missing | none | All |
 | 7.14.14 | S | Non-food stock and breakage | partly | Categories `packaging`, `cleaning`, `other` | No uniforms or smallware, no breakage reason, no test |
-| 7.14.15 | D | Forecast by weekday, season, booking, event | missing | Suggestions use level plus 4-week average (api:purchasing/application/orders.ts) | All |
+| 7.14.15 | D | Forecast by weekday, season, booking, event | done | Per dish and part of the day by weekday, Ramadan, Eid and holidays, season, bookings and catering events, saying what it rests on and how far off it was (api:insights/domain/demand.ts, web:reports/dishes) | Entertainment events do not raise it; the season needs a year of sales |
 
 ## 7.15 Recipes, costing and menu engineering
 
