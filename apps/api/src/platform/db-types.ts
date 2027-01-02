@@ -261,6 +261,9 @@ export interface ComplianceBatch {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  supplierNameAr: string | null
+  ingredientNameAr: string | null
+  baseUnit: 'g' | 'ml' | 'pc' | null
 }
 
 export interface ComplianceCheckPlan {
@@ -1308,6 +1311,7 @@ export interface LedgerBill {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  supplierNameAr: string | null
 }
 
 export interface LedgerBudget {

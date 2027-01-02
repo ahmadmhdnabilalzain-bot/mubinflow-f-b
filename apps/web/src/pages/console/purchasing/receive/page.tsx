@@ -2,6 +2,7 @@ import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflo
 import { newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSupplierName } from '@/entities/supplier'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -68,6 +69,7 @@ const fromOrder = (order: PurchaseOrder): Line[] =>
 
 export default function ReceivePage() {
   const t = useT('purchasing')
+  const supplierName = useSupplierName()
   const format = useFormat()
   const orders = useApi(purchasingApi.orders, { live: ['purchasing'] })
   const receipts = useApi(purchasingApi.receipts, { live: ['purchasing'] })
@@ -82,7 +84,7 @@ export default function ReceivePage() {
         <div className="grid gap-3">
           {open.map((o) => (
             <Button key={o.id} size="lg" onClick={() => setForm({ key: o.id, order: o })}>
-              {t('orders.heading', { number: o.number, supplier: o.supplierName })}
+              {t('orders.heading', { number: o.number, supplier: supplierName(o) })}
             </Button>
           ))}
           <Button size="lg" variant="secondary" onClick={() => setForm({ key: newId(), order: null })}>
@@ -99,7 +101,7 @@ export default function ReceivePage() {
                         className="flex flex-wrap justify-between gap-2 border-b border-line pb-2"
                       >
                         <span>
-                          {r.supplierName}
+                          {supplierName(r)}
                           <span className="block text-sm text-ink-soft">{format.date(r.receivedOn)}</span>
                         </span>
                         <span className="flex items-center gap-2">

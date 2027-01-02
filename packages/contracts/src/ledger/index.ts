@@ -238,6 +238,7 @@ export const OpenBill = z.object({
   id: Id,
   supplierId: Id,
   supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
   number: z.string(),
   date: IsoDate,
   dueDate: IsoDate,

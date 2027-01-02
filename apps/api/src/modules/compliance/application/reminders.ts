@@ -1,5 +1,6 @@
 import { addDays, businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { listBranches } from '../../identity/index.ts'
 import { reminderFor } from '../domain/calendar.ts'
 import { records } from './checks.ts'
@@ -75,6 +76,14 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
 export async function refreshList(ctx: Ctx): Promise<void> {
   if ((await storedAnswers(ctx, ctx.branch)) === null) return
   await setUpCompliance(ctx, ctx.branch)
+}
+
+/** Branches that were changed, here or in the cloud. The server in charge of each brings its list up to date. */
+export async function followBranches(ctx: Ctx, branchIds: readonly string[]): Promise<void> {
+  const here = await branchesRunHere(ctx)
+  for (const id of branchIds.filter((b) => here.includes(b))) {
+    if ((await storedAnswers(ctx, id)) !== null) await setUpCompliance(ctx, id)
+  }
 }
 
 /**

@@ -43,9 +43,13 @@ describe.each(modules)('texts of %s', (module) => {
   })
 })
 
-const has = (module: string, key: string) =>
-  modules.includes(module) &&
-  Object.keys(texts(module, 'en')).some((known) => known === key || name(known) === key)
+const known = new Map(
+  modules.map((module) => [
+    module,
+    new Set(Object.keys(texts(module, 'en')).flatMap((key) => [key, name(key)])),
+  ]),
+)
+const has = (module: string, key: string) => known.get(module)?.has(key) ?? false
 
 it('exist for every text a screen names', () => {
   const missing: string[] = []

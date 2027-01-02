@@ -1,9 +1,10 @@
 import { type Batch, type BatchDetail, complianceApi, RecallActionInput } from '@mubinflow/contracts'
+import { toMilli } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
-import { dubaiToday, useDegrees, useText } from '@/features/compliance/common'
+import { dubaiToday, useBatchNames, useDegrees, useText } from '@/features/compliance/common'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
@@ -27,6 +28,7 @@ const READS = [complianceApi.batches, complianceApi.batch, complianceApi.traceDa
 
 export default function TracePage() {
   const t = useT('compliance')
+  const names = useBatchNames()
   const format = useFormat()
   const degrees = useDegrees()
   const [search, setSearch] = useState('')
@@ -47,8 +49,8 @@ export default function TracePage() {
               fileName={t('trace.title')}
               rows={batches.data ?? []}
               columns={[
-                { header: t('trace.ingredient'), value: (b) => b.ingredientName ?? '' },
-                { header: t('trace.supplier'), value: (b) => b.supplierName ?? '' },
+                { header: t('trace.ingredient'), value: names.ingredient },
+                { header: t('trace.supplier'), value: names.supplier },
                 { header: t('trace.code'), value: (b) => b.batchCode ?? '' },
                 { header: t('trace.received'), value: (b) => b.receivedOn },
                 { header: t('trace.expires'), value: (b) => b.expiresOn ?? '' },
@@ -99,10 +101,13 @@ export default function TracePage() {
 
 function BatchName({ batch }: { batch: Batch }) {
   const t = useT('compliance')
+  const names = useBatchNames()
   return (
     <span className="grid">
-      <span>{[batch.ingredientName ?? t('trace.unnamed'), batch.batchCode].filter(Boolean).join(' · ')}</span>
-      <span className="text-sm font-normal text-ink-soft">{batch.supplierName}</span>
+      <span>
+        {[names.ingredient(batch) || t('trace.unnamed'), batch.batchCode].filter(Boolean).join(' · ')}
+      </span>
+      <span className="text-sm font-normal text-ink-soft">{names.supplier(batch)}</span>
     </span>
   )
 }
@@ -121,6 +126,7 @@ function BatchState({ batch }: { batch: Batch }) {
 /** From a complaint back to batches: pick the day the guest ate. */
 function DaySearch({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useT('compliance')
+  const names = useBatchNames()
   const text = useText()
   const format = useFormat()
   const [day, setDay] = useState('')
@@ -158,7 +164,7 @@ function DaySearch({ onOpen }: { onOpen: (id: string) => void }) {
                   {data.batches.map((b) => (
                     <li key={b.id}>
                       <Button variant="quiet" size="sm" onClick={() => onOpen(b.id)}>
-                        {[b.ingredientName ?? t('trace.unnamed'), b.batchCode, b.supplierName]
+                        {[names.ingredient(b) || t('trace.unnamed'), b.batchCode, names.supplier(b)]
                           .filter(Boolean)
                           .join(' · ')}
                       </Button>
@@ -176,13 +182,14 @@ function DaySearch({ onOpen }: { onOpen: (id: string) => void }) {
 
 function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT('compliance')
+  const names = useBatchNames()
   const batch = useApi(complianceApi.batch, { params: { id }, live: ['compliance'] })
   return (
     <Dialog
       open
       onClose={onClose}
       kind="panel"
-      title={[batch.data?.ingredientName ?? t('trace.batch'), batch.data?.batchCode]
+      title={[(batch.data && names.ingredient(batch.data)) || t('trace.batch'), batch.data?.batchCode]
         .filter(Boolean)
         .join(' · ')}
     >
@@ -193,6 +200,8 @@ function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
 
 function BatchBody({ batch }: { batch: BatchDetail }) {
   const t = useT('compliance')
+  const localName = useLocalName()
+  const names = useBatchNames()
   const text = useText()
   const format = useFormat()
   const errorText = useErrorText('compliance')
@@ -210,17 +219,24 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
     },
   })
   const recall = batch.recall && !batch.recall.releasedAt ? batch.recall : null
-  const branchName = (id: string) => me.branches.find((b) => b.id === id)?.name ?? ''
+  const branchName = (id: string) => {
+    const branch = me.branches.find((b) => b.id === id)
+    return branch ? localName(branch) : ''
+  }
+  const amount = (qty: number) =>
+    batch.baseUnit ? format.qty(qty, batch.baseUnit) : format.number(qty / 1000)
+  // Nobody weighs a delivery in grams.
+  const unit = batch.baseUnit && ({ g: 'kg', ml: 'l', pc: 'pc' } as const)[batch.baseUnit]
   return (
     <div className="grid gap-5">
       <div className="grid gap-1">
         <BatchState batch={batch} />
         <p>
-          {[batch.supplierName, t('trace.received_on', { date: format.date(batch.receivedOn) })]
+          {[names.supplier(batch), t('trace.received_on', { date: format.date(batch.receivedOn) })]
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <p>{t('trace.amount', { amount: format.number(batch.qty / 1000) })}</p>
+        <p>{t('trace.amount', { amount: amount(batch.qty) })}</p>
         {batch.expiresOn && <p>{t('trace.expires_on', { date: format.date(batch.expiresOn) })}</p>}
       </div>
 
@@ -274,7 +290,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
               <li key={`${a.at}${a.action}`}>
                 {[
                   t(`recall.${a.action}`),
-                  a.qty === null ? '' : format.number(a.qty / 1000),
+                  a.qty === null ? '' : amount(a.qty),
                   a.note,
                   a.byName,
                   format.dateTime(a.at),
@@ -319,7 +335,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
             e.preventDefault()
             add.mutate({
               params: { id: batch.id },
-              body: { action, qty: qty ? Math.round(Number(qty) * 1000) : null, note },
+              body: { action, qty: qty ? toMilli(Number(qty), unit || 'pc') : null, note },
             })
           }}
         >
@@ -337,7 +353,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
             type="number"
             min={0}
             step="0.001"
-            label={t('trace.quantity')}
+            label={unit ? t('trace.quantity_in', { unit: t(`common:unit.${unit}`) }) : t('trace.quantity')}
             value={qty}
             onChange={(e) => setQty(e.target.value)}
           />

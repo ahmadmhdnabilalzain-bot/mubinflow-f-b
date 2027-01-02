@@ -467,7 +467,8 @@ export const taxApi = {
       search: z.string().trim().max(100).optional(),
       show: z.enum(['all', 'company', 'refunded']).default('all'),
     }),
-    response: paged(InvoiceSummary),
+    /** The figures cover everything found, not only this page. */
+    response: paged(InvoiceSummary).extend({ count: z.int(), salesFils: z.int() }),
   }),
   getInvoice: endpoint({
     method: 'GET',

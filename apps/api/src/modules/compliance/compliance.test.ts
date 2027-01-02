@@ -53,6 +53,18 @@ describe('the list of licences', () => {
     expect((await c.owner.call(complianceApi.plans)).filter((p) => p.kind === 'pest')).toHaveLength(1)
   })
 
+  it('asks for other papers as soon as the branch may serve something else', async () => {
+    const c = await fresh()
+    expect((await overview(c)).items.map((i) => i.ruleKey)).not.toContain('alcohol_licence_dxb')
+    const branch = (await c.owner.call(identityApi.me)).branches[0]
+    await c.owner.call(identityApi.updateBranch, {
+      params: { id: c.branchId },
+      body: { ...(branch as NonNullable<typeof branch>), alcoholLicensed: true },
+    })
+    await t.drainEvents()
+    expect(await itemOf(c, 'alcohol_licence_dxb')).toMatchObject({ state: 'missing' })
+  })
+
   it('follows the answers and keeps the history of what no longer applies', async () => {
     const c = await fresh()
     await c.owner.call(complianceApi.saveAnswers, { body: { answers: { outdoor_seating: true } } })
@@ -367,12 +379,14 @@ describe('traceability and recall', () => {
         receiptId,
         supplierId,
         supplierName: 'Fresh Farms',
+        supplierNameAr: 'المزارع الطازجة',
         receivedOn: '2027-01-01',
         valueFils: 10_000,
         lines: [
           {
             ingredientId,
             ingredientName: 'Chicken breast',
+            ingredientNameAr: 'صدر دجاج',
             qty: 5_000_000,
             batchId: null,
             batchCode: code,
@@ -409,6 +423,11 @@ describe('traceability and recall', () => {
     at('09:00', '2027-01-09')
     const batches = await c.owner.call(complianceApi.batches, { query: {} })
     expect(batches).toMatchObject([{ ingredientName: 'Chicken breast', tooWarm: true, expired: true }])
+    for (const search of ['صدر', 'الطازجة']) {
+      expect(await c.owner.call(complianceApi.batches, { query: { search } })).toMatchObject([
+        { ingredientNameAr: 'صدر دجاج', supplierNameAr: 'المزارع الطازجة' },
+      ])
+    }
     const detail = await c.owner.call(complianceApi.batch, { params: { id: batches[0]?.id ?? '' } })
     expect(detail).toMatchObject({ usedFrom: '2027-01-01', usedTo: '2027-01-05' })
     expect(detail.days).toMatchObject([{ businessDay: '2027-01-02', orders: 1, items: [{ qty: 1_000 }] }])

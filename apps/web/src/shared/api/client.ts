@@ -117,3 +117,22 @@ export async function uploadFile(
 }
 
 export const fileUrl = (id: string, width?: number) => `/api/files/${id}${width ? `?w=${width}` : ''}`
+
+type Listed<E> = ResponseOf<E> extends { items: (infer T)[] } ? T : never
+
+/** Every row of a list that comes in pages, for files that have to be complete. */
+export async function callAll<E extends Endpoint>(
+  endpoint: E,
+  query: Omit<QueryInput<E>, 'limit' | 'cursor'>,
+): Promise<Listed<E>[]> {
+  const all: Listed<E>[] = []
+  let cursor: string | null = null
+  do {
+    const page = (await call(endpoint, {
+      query: { ...query, limit: 200, ...(cursor ? { cursor } : {}) } as QueryInput<E>,
+    })) as { items: Listed<E>[]; nextCursor: string | null }
+    all.push(...page.items)
+    cursor = page.nextCursor
+  } while (cursor)
+  return all
+}

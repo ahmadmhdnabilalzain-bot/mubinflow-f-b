@@ -3,18 +3,22 @@ import { useState } from 'react'
 import { useT } from '../i18n/index.tsx'
 import { type SheetColumn, saveSheet } from '../lib/spreadsheet.ts'
 import { Button } from './button.tsx'
+import { useToast } from './feedback.tsx'
 
-/** Excel file of exactly the rows on the page, so the file always matches the screen. */
+/** Excel file of what the page lists. A page that shows a part at a time passes `all`, so that the file is complete. */
 export function ExportButton<T>({
   fileName,
   columns,
   rows,
+  all,
 }: {
   fileName: string
   columns: SheetColumn<T>[]
   rows: T[]
+  all?: () => Promise<T[]>
 }) {
   const t = useT('common')
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
   return (
     <Button
@@ -24,7 +28,10 @@ export function ExportButton<T>({
       icon={<Download className="size-4" aria-hidden />}
       onClick={() => {
         setBusy(true)
-        saveSheet(fileName, columns, rows).finally(() => setBusy(false))
+        Promise.resolve(all ? all() : rows)
+          .then((complete) => saveSheet(fileName, columns, complete))
+          .catch(() => toast('error', t('export_failed')))
+          .finally(() => setBusy(false))
       }}
     >
       {t('export')}

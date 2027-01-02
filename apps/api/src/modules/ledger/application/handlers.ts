@@ -73,6 +73,7 @@ export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_poste
       branchId: ctx.branchId,
       supplierId: bill.supplierId,
       supplierName: bill.supplierName,
+      supplierNameAr: bill.supplierNameAr ?? null,
       number: bill.number,
       date: bill.date,
       dueDate: bill.dueDate,
