@@ -9,6 +9,7 @@ import {
   useQtyText,
 } from '@/entities/order'
 import { useLocalName, useOtherName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 
 /** One ticket on the kitchen screen, readable at arm's length. The whole bottom button moves it on. */
@@ -34,6 +35,7 @@ export function TicketCard({
   const localName = useLocalName()
   const words = useFoodWords()
   const dueText = useDueText()
+  const format = useFormat()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
   const otherName = useOtherName()
@@ -90,7 +92,13 @@ export function TicketCard({
               {ticket.car && ` · ${ticket.car}`}
             </p>
           )}
-          {ticket.dueAt && <p className="font-semibold">{dueText(ticket.dueAt)}</p>}
+          {ticket.dueAt && (
+            <p className="font-semibold">
+              {ticket.atMaghrib
+                ? t('iftar.ticket', { time: format.time(ticket.dueAt) })
+                : dueText(ticket.dueAt)}
+            </p>
+          )}
         </div>
         <div className="text-end">
           {ticket.firedAt ? (

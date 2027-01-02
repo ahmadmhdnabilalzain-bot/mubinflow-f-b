@@ -4361,6 +4361,7 @@ export interface OrderingGuestOrder {
   unproven: Generated<boolean>
   practice: Generated<boolean>
   trainingId: string | null
+  atMaghrib: Generated<boolean>
 }
 
 export interface OrderingGuestVisit {

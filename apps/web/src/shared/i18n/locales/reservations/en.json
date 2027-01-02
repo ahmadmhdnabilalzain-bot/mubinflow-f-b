@@ -431,6 +431,7 @@
   "ahead.more": "One more {name}",
   "ahead.at_table": "Anything that is not here is ordered at your table.",
   "ahead.ready_at": "Have it ready at",
+  "ahead.at_maghrib": "Maghrib, {time} (iftar)",
   "ahead.no_refund": "What you pay now is not refunded.",
   "ahead.refund_until": "You get it back if you cancel at least {hours} hours before.",
   "ahead.venue_cancels": "If the venue cancels or cannot serve something, you get that money back.",

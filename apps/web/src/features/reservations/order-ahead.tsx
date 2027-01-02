@@ -17,6 +17,7 @@ interface Line {
 }
 
 const STEP = 15 * 60_000
+const MAGHRIB = 'maghrib'
 /** The moments that can be asked for, each quarter of an hour. */
 const moments = (from: string, to: string) => {
   const list = [from]
@@ -121,7 +122,8 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
     Object.fromEntries(Object.entries(keptPicks(token)).map(([id, qty]) => [id, { qty, picks: {} }])),
   )
   const times = moments(view.earliest, view.latest)
-  const [readyAt, setReadyAt] = useState(view.earliest)
+  // In Ramadan, as the fast is broken is what most want.
+  const [readyAt, setReadyAt] = useState(view.maghrib ? MAGHRIB : view.earliest)
   const [agreed, setAgreed] = useState(false)
   const [allergyOk, setAllergyOk] = useState(false)
   const send = useAction(reservationsApi.myOrderSend)
@@ -165,7 +167,8 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
       {
         params: { token },
         body: {
-          readyAt,
+          readyAt: readyAt === MAGHRIB ? (view.maghrib ?? view.earliest) : readyAt,
+          ...(readyAt === MAGHRIB ? { atMaghrib: true } : {}),
           acceptRule: true,
           language: lang,
           ...(age && oldEnough ? { confirmedAge: age } : {}),
@@ -298,7 +301,12 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
         label={t('ahead.ready_at')}
         value={readyAt}
         onChange={(e) => setReadyAt(e.target.value)}
-        options={times.map((at) => ({ value: at, label: format.time(at) }))}
+        options={[
+          ...(view.maghrib
+            ? [{ value: MAGHRIB, label: t('ahead.at_maghrib', { time: format.time(view.maghrib) }) }]
+            : []),
+          ...times.map((at) => ({ value: at, label: format.time(at) })),
+        ]}
       />
       <Rule freeHours={view.freeHours} />
       <CheckboxField label={t('ahead.agree')} checked={agreed} onChange={setAgreed} />

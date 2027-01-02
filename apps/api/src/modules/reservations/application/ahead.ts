@@ -13,6 +13,7 @@ import {
   aheadTiming,
   aheadWaitsForId,
   dropAheadLines,
+  iftarAt,
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
@@ -53,6 +54,28 @@ async function window(ctx: Ctx, row: Row) {
   const { noticeMinutes } = await aheadTiming(ctx)
   const earliest = Math.max(Date.parse(row.startsAt), ctx.now.getTime() + noticeMinutes * MINUTE)
   return { earliest, latest: earliest + AFTER_MINUTES * MINUTE }
+}
+
+/**
+ * Maghrib for a booking that spans it: the guest sits from up to two hours before until half an hour after, and the
+ * kitchen still has its usual notice.
+ */
+async function maghribFor(ctx: Ctx, row: Row): Promise<string | null> {
+  const starts = Date.parse(row.startsAt)
+  const maghrib = await iftarAt(ctx, new Date(starts))
+  if (!maghrib) return null
+  const at = maghrib.getTime()
+  const { noticeMinutes } = await aheadTiming(ctx)
+  if (starts < at - 120 * MINUTE || starts > at + 30 * MINUTE) return null
+  return at - noticeMinutes * MINUTE >= ctx.now.getTime() ? maghrib.toISOString() : null
+}
+
+/** The time asked for: Maghrib itself, or a moment inside the range shown. */
+async function wanted(ctx: Ctx, row: Row, input: { readyAt: string; atMaghrib?: boolean | undefined }) {
+  if (!input.atMaghrib) return within(ctx, row, input.readyAt)
+  const maghrib = await maghribFor(ctx, row)
+  if (!maghrib) throw invalid('ready_time', 'Choose a time in the range shown')
+  return maghrib
 }
 
 /** Alcohol and shisha ahead need the owner's yes, a licence in date at that hour and the right kind of table. */
@@ -101,6 +124,7 @@ export async function orderAheadView(ctx: Ctx, row: Row): Promise<OrderAhead> {
     earliest: new Date(earliest).toISOString(),
     latest: new Date(latest).toISOString(),
     freeHours: order?.state === 'paid' && rule ? rule.freeHours : (await loadRules(ctx)).aheadFreeHours,
+    maghrib: await maghribFor(ctx, row),
     order,
   }
 }
@@ -128,7 +152,8 @@ export async function sendAhead(
   const made = await placeAheadOrder(ctx, {
     allows,
     lines: input.lines,
-    readyAt: await within(ctx, row, input.readyAt),
+    readyAt: await wanted(ctx, row, input),
+    atMaghrib: input.atMaghrib,
     customerName: [row.name, names.join(', ')].filter(Boolean).join(' · '),
     phone: row.phone,
     allergic: row.allergies as never,
@@ -149,11 +174,15 @@ export async function sendAhead(
   return payAheadOrder(ctx, made.orderId, returnPath, input.language)
 }
 
-export async function retimeAhead(ctx: Ctx, row: Row, readyAt: string): Promise<void> {
+export async function retimeAhead(
+  ctx: Ctx,
+  row: Row,
+  input: { readyAt: string; atMaghrib?: boolean | undefined },
+): Promise<void> {
   if (!row.aheadOrderId || row.status !== 'booked') {
     throw conflict('ahead_off', 'Ordering ahead is not open for this booking')
   }
-  await moveAheadOrder(ctx, row.aheadOrderId, await within(ctx, row, readyAt))
+  await moveAheadOrder(ctx, row.aheadOrderId, await wanted(ctx, row, input), input.atMaghrib)
 }
 
 /** The bill ahead was paid: it counts towards what the table agreed to spend. */

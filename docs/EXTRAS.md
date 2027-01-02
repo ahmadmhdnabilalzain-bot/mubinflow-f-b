@@ -109,7 +109,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
 | E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
-| E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
+| E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | done (claude/x-kitchen): orders paid ahead with a booking; not yet on main |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | done (claude/x-guest): from the table, seen only by managers |
 | E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
 | E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |

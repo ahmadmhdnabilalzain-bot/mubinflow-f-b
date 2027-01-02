@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNow, useQtyText } from '@/entities/order'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
+import { KitchenIftarBar } from '@/features/ordering/iftar.tsx'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
@@ -124,6 +125,7 @@ export default function KitchenPage() {
           {t('kds.done')}
         </Button>
       </PosHeader>
+      <KitchenIftarBar />
       <SubstituteBanner />
       {stations.length > 1 && (
         <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">

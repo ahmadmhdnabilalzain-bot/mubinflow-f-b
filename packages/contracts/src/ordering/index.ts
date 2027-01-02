@@ -21,6 +21,7 @@ import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 /** Public contract of the ordering module: endpoints, schemas and types. */
 
 export * from './guest.ts'
+export * from './iftar.ts'
 export * from './offers.ts'
 export * from './phone.ts'
 export * from './returns.ts'
@@ -548,6 +549,8 @@ export const Ticket = z.object({
   /** When a pre-order is wanted. */
   dueAt: IsoDateTime.nullable(),
   rush: z.boolean(),
+  /** To be on the table as the fast is broken. */
+  atMaghrib: z.boolean().default(false),
   /** Cooked a second time because it came back. */
   again: z.boolean().default(false),
   recalled: z.boolean(),

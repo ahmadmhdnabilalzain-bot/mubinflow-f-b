@@ -1352,5 +1352,17 @@
   "people:firstDay.task.practice_order": "Magbukas ng practice order at magdagdag ng putahe",
   "people:firstDay.task.practice_send": "Ipadala ang practice order sa kusina",
   "people:firstDay.task.practice_pay": "Tanggapin ang bayad sa practice order",
-  "people:errors.first_day_seen": "Sa till o clock ito ginagawa, hindi tinitikan."
+  "people:errors.first_day_seen": "Sa till o clock ito ginagawa, hindi tinitikan.",
+  "ordering:iftar.title": "Iftar",
+  "ordering:iftar.maghrib": "Maghrib {time}",
+  "ordering:iftar.now": "Iftar na",
+  "ordering:iftar.still": "{count} sa {total} mesa hindi pa handa",
+  "ordering:iftar.starts": "Mapupunta sa kusina sa {time}",
+  "ordering:iftar.state_held": "Hindi pa nasisimulan",
+  "ordering:iftar.state_waiting": "Naghihintay sa kusina",
+  "ordering:iftar.state_cooking": "Niluluto",
+  "ordering:iftar.state_ready": "Handa nang ihatid",
+  "ordering:iftar.state_served": "Nasa mesa",
+  "ordering:iftar.serve": "Nailagay sa mesa",
+  "ordering:iftar.ticket": "Nasa mesa sa Maghrib, {time}"
 }

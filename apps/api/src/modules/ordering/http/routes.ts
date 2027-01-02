@@ -1,4 +1,4 @@
-import { orderingApi, returnsApi } from '@mubinflow/contracts'
+import { iftarApi, orderingApi, returnsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
@@ -9,6 +9,7 @@ import { spendPerGuest } from '../application/export.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
 import { answerIdCheck } from '../application/id-check.ts'
+import { iftarBoard, iftarSetup, saveIftar } from '../application/iftar.ts'
 import {
   bumpLine,
   bumpTicket,
@@ -83,6 +84,10 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.boughtTogether, boughtTogetherHere)
+  implement(iftarApi.iftarKitchen, (ctx) => iftarBoard(ctx), { sharedAnswer: true })
+  implement(iftarApi.iftarRunners, (ctx) => iftarBoard(ctx), { sharedAnswer: true })
+  implement(iftarApi.iftarSetup, (ctx) => iftarSetup(ctx))
+  implement(iftarApi.saveIftar, (ctx, { body }) => saveIftar(ctx, body))
   implement(returnsApi.record, (ctx, { params, body }) => recordReturn(ctx, params.id, body))
   implement(returnsApi.book, (ctx, { query }) => returnsBook(ctx, query.month))
   implement(returnsApi.mine, (ctx) => myReturns(ctx))

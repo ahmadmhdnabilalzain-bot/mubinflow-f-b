@@ -1352,5 +1352,17 @@
   "people:firstDay.task.practice_order": "مشق کا آرڈر کھولیں اور ڈشیں شامل کریں",
   "people:firstDay.task.practice_send": "مشق کا آرڈر کچن بھیجیں",
   "people:firstDay.task.practice_pay": "مشق کے آرڈر کی ادائیگی لیں",
-  "people:errors.first_day_seen": "یہ کام ٹِل یا حاضری سے ہوتا ہے، ٹِک سے نہیں۔"
+  "people:errors.first_day_seen": "یہ کام ٹِل یا حاضری سے ہوتا ہے، ٹِک سے نہیں۔",
+  "ordering:iftar.title": "افطار",
+  "ordering:iftar.maghrib": "مغرب {time}",
+  "ordering:iftar.now": "اب افطار",
+  "ordering:iftar.still": "{total} میں سے {count} میزیں تیار نہیں",
+  "ordering:iftar.starts": "باورچی خانے کو {time} پر ملے گا",
+  "ordering:iftar.state_held": "ابھی شروع نہیں",
+  "ordering:iftar.state_waiting": "باورچی خانے میں انتظار",
+  "ordering:iftar.state_cooking": "پک رہا ہے",
+  "ordering:iftar.state_ready": "لے جانے کو تیار",
+  "ordering:iftar.state_served": "میز پر",
+  "ordering:iftar.serve": "میز پر رکھ دیا",
+  "ordering:iftar.ticket": "مغرب پر میز پر، {time}"
 }

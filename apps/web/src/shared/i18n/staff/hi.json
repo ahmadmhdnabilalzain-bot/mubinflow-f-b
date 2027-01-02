@@ -1352,5 +1352,17 @@
   "people:firstDay.task.practice_order": "अभ्यास ऑर्डर खोलें और डिश जोड़ें",
   "people:firstDay.task.practice_send": "अभ्यास ऑर्डर किचन भेजें",
   "people:firstDay.task.practice_pay": "अभ्यास ऑर्डर का भुगतान लें",
-  "people:errors.first_day_seen": "यह काम टिल या हाज़िरी से होता है, टिक से नहीं।"
+  "people:errors.first_day_seen": "यह काम टिल या हाज़िरी से होता है, टिक से नहीं।",
+  "ordering:iftar.title": "इफ़्तार",
+  "ordering:iftar.maghrib": "मग़रिब {time}",
+  "ordering:iftar.now": "अब इफ़्तार",
+  "ordering:iftar.still": "{total} में से {count} टेबल तैयार नहीं",
+  "ordering:iftar.starts": "रसोई को {time} पर मिलेगा",
+  "ordering:iftar.state_held": "अभी शुरू नहीं",
+  "ordering:iftar.state_waiting": "रसोई में इंतज़ार",
+  "ordering:iftar.state_cooking": "पक रहा है",
+  "ordering:iftar.state_ready": "ले जाने को तैयार",
+  "ordering:iftar.state_served": "टेबल पर",
+  "ordering:iftar.serve": "टेबल पर रख दिया",
+  "ordering:iftar.ticket": "मग़रिब पर टेबल पर, {time}"
 }

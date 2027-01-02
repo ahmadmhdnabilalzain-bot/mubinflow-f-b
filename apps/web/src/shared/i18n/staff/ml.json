@@ -1352,5 +1352,17 @@
   "people:firstDay.task.practice_order": "പരിശീലന ഓർഡർ തുറന്ന് വിഭവങ്ങൾ ചേർക്കുക",
   "people:firstDay.task.practice_send": "പരിശീലന ഓർഡർ അടുക്കളയിലേക്ക് അയയ്ക്കുക",
   "people:firstDay.task.practice_pay": "പരിശീലന ഓർഡറിന്റെ പണം വാങ്ങുക",
-  "people:errors.first_day_seen": "ഇത് ടില്ലിലോ ഹാജരിലോ ചെയ്യണം, ടിക്ക് ചെയ്യരുത്."
+  "people:errors.first_day_seen": "ഇത് ടില്ലിലോ ഹാജരിലോ ചെയ്യണം, ടിക്ക് ചെയ്യരുത്.",
+  "ordering:iftar.title": "ഇഫ്താർ",
+  "ordering:iftar.maghrib": "മഗ്‌രിബ് {time}",
+  "ordering:iftar.now": "ഇപ്പോൾ ഇഫ്താർ",
+  "ordering:iftar.still": "{total} ടേബിളിൽ {count} എണ്ണം തയ്യാറായിട്ടില്ല",
+  "ordering:iftar.starts": "{time}-ന് അടുക്കളയിലെത്തും",
+  "ordering:iftar.state_held": "ഇനിയും തുടങ്ങിയിട്ടില്ല",
+  "ordering:iftar.state_waiting": "അടുക്കളയിൽ കാത്തിരിക്കുന്നു",
+  "ordering:iftar.state_cooking": "പാചകം ചെയ്യുന്നു",
+  "ordering:iftar.state_ready": "കൊണ്ടുപോകാൻ തയ്യാർ",
+  "ordering:iftar.state_served": "ടേബിളിൽ",
+  "ordering:iftar.serve": "ടേബിളിൽ വെച്ചു",
+  "ordering:iftar.ticket": "മഗ്‌രിബിന് ടേബിളിൽ, {time}"
 }
