@@ -1,5 +1,6 @@
 import type { AppOrderProblem, AppPricing, AppRules, DriverDocument } from '@mubinflow/contracts'
 import { applyRate, type Fils } from '@mubinflow/core'
+import { RIDER_PERMIT_FROM } from '@mubinflow/uae-rules'
 
 /** What something costs on an app: the usual price with the app's mark-up, rounded up to its step. */
 export function appPrice(baseFils: Fils, pricing: AppPricing): Fils {
@@ -50,4 +51,20 @@ export function documentState(
     else if (left <= DOCUMENT_NOTICE_DAYS) expiringSoon.push(document)
   }
   return { expired, expiringSoon }
+}
+
+/**
+ * Why a driver may not be sent out today: a licence that has run out always, and from the day the law asks for
+ * it, a rider permit that is missing or has run out.
+ */
+export function dispatchBlock(
+  expires: Partial<Record<DriverDocument, string | null | undefined>>,
+  today: string,
+  permitNeeded: boolean,
+): 'licence' | 'permit_missing' | 'permit_expired' | null {
+  const { expired } = documentState(expires, today)
+  if (expired.includes('licence')) return 'licence'
+  if (!permitNeeded || today < RIDER_PERMIT_FROM) return null
+  if (!expires.rider_permit) return 'permit_missing'
+  return expired.includes('rider_permit') ? 'permit_expired' : null
 }

@@ -82,6 +82,11 @@ export function channelsRoutes(implement: Implement): void {
     await drivers.saveDriver(ctx, params.id, body)
     return done
   })
+  implement(api.driverRules, (ctx) => drivers.driverRules(ctx))
+  implement(api.saveDriverRules, async (ctx, { body }) => {
+    await drivers.saveDriverRules(ctx, body)
+    return done
+  })
   implement(api.driverUsers, (ctx) => drivers.driverUsers(ctx))
   implement.public(api.track, async ({ services }, { params }) => {
     // The link says nothing about the company: find it from the token first.

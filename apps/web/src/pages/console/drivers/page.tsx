@@ -22,6 +22,7 @@ import {
   Table,
   Tabs,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -131,7 +132,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
           onChange={(e) => assign.mutate({ params: id, body: { driverId: e.target.value || null } }, failed)}
           options={drivers
             .filter((x) => x.active || x.id === d.driverId)
-            .map((x) => ({ value: x.id, label: x.name, disabled: x.expired.includes('licence') }))}
+            .map((x) => ({ value: x.id, label: x.name, disabled: x.blocked !== null }))}
         />
       ) : (
         d.driverName && <p className="text-ink-soft">{d.driverName}</p>
@@ -194,6 +195,25 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
   )
 }
 
+function PermitRule() {
+  const t = useT('channels')
+  const rules = useApi(channelsApi.driverRules)
+  const save = useAction(channelsApi.saveDriverRules, {
+    refreshes: [channelsApi.driverRules, channelsApi.deliveries],
+  })
+  if (!rules.data) return null
+  return (
+    <div className="grid gap-1">
+      <Toggle
+        label={t('drivers.permit_needed')}
+        checked={rules.data.permitNeeded}
+        onChange={(permitNeeded) => save.mutate({ body: { permitNeeded } })}
+      />
+      <p className="text-sm text-ink-soft">{t('drivers.permit_hint')}</p>
+    </div>
+  )
+}
+
 function People({ drivers }: { drivers: Driver[] }) {
   const t = useT('channels')
   const format = useFormat()
@@ -227,6 +247,7 @@ function People({ drivers }: { drivers: Driver[] }) {
         />
         <PrintButton />
       </div>
+      {can('channels.manage') && <PermitRule />}
       {drivers.length === 0 ? (
         <EmptyState title={t('drivers.none')} action={add} />
       ) : (

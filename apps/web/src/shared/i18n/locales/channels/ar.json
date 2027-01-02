@@ -342,5 +342,10 @@
   "audit.delivery_failed": "تعذّر التوصيل",
   "audit.cash_handed": "استلم نقداً من سائق",
   "audit.driver_saved": "حفظ بيانات سائق",
-  "setup.other_app": "تطبيق آخر"
+  "setup.other_app": "تطبيق آخر",
+  "document.rider_permit": "تصريح السائق",
+  "drivers.permit_needed": "السائقون يحتاجون تصريح توصيل",
+  "drivers.permit_hint": "يشترطه القانون من 1 يناير 2027: دون تصريح ساري لا يمكن إسناد طلب للسائق. أوقفه فقط إن كان سائقوك بالسيارات.",
+  "errors.driver_permit_missing": "لا تصريح مسجل لهذا السائق. أضف تاريخ انتهائه أولًا",
+  "errors.driver_permit_expired": "انتهى تصريح هذا السائق"
 }

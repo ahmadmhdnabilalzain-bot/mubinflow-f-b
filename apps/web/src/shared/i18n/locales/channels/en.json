@@ -342,5 +342,10 @@
   "audit.delivery_failed": "Delivery failed",
   "audit.cash_handed": "Took cash from a driver",
   "audit.driver_saved": "Saved a driver",
-  "setup.other_app": "Another app"
+  "setup.other_app": "Another app",
+  "document.rider_permit": "Rider permit",
+  "drivers.permit_needed": "Riders need a rider permit",
+  "drivers.permit_hint": "The law asks for one from 1 January 2027: without it in date, no order can be given to the rider. Switch off only if your drivers use cars.",
+  "errors.driver_permit_missing": "This rider has no permit written down. Add its expiry date first",
+  "errors.driver_permit_expired": "This rider’s permit has run out"
 }

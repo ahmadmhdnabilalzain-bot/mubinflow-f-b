@@ -145,6 +145,8 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
   await page.getByRole('button', { name: 'Add a driver' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name').fill('Bilal')
+  // From 2027 nobody is sent out without a rider permit in date.
+  await dialog.getByLabel(/Rider permit/).fill('2030-01-01')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('row', { name: /Bilal/ })).toBeVisible()
   await expectGoodPage(page)

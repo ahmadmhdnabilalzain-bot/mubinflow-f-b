@@ -2,13 +2,14 @@
  * The restaurant's own drivers. Any order with an address can be given to one, whichever module took it. Cash taken at
  * the door is held by the driver until somebody counts it into their own till shift.
  */
-import type {
-  Delivery,
-  DeliveryState,
-  Driver,
-  DriverDocument,
-  DriverInput,
-  Tracking,
+import {
+  type Delivery,
+  type DeliveryState,
+  type Driver,
+  type DriverDocument,
+  type DriverInput,
+  DriverRules,
+  type Tracking,
 } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
 import type { Selectable } from 'kysely'
@@ -23,7 +24,7 @@ import { getBranch, listNames } from '../../identity/index.ts'
 import { sendTrackingLink } from '../../inbox/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { cashRounding, takePayment } from '../../payments/index.ts'
-import { documentState } from '../domain/rules.ts'
+import { dispatchBlock, documentState } from '../domain/rules.ts'
 import { stableId } from './shared.ts'
 
 type DriverRow = Selectable<DB['channels.driver']>
@@ -39,6 +40,7 @@ const expiresOf = (row: DriverRow) => row.expires as Partial<Record<DriverDocume
 
 async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[]): Promise<Driver[]> {
   const day = localDate(ctx.now)
+  const { permitNeeded } = await driverRules(ctx)
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -48,6 +50,7 @@ async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[
     expires: expiresOf(row),
     active: row.active,
     ...documentState(expiresOf(row), day),
+    blocked: dispatchBlock(expiresOf(row), day, permitNeeded),
     openDeliveries: deliveries.filter(
       (d) => d.driverId === row.id && (d.state === 'assigned' || d.state === 'out'),
     ).length,
@@ -178,9 +181,15 @@ export async function assign(ctx: Ctx, orderId: string, driverId: string | null)
       .where('branchId', '=', ctx.branch)
       .executeTakeFirst()
     if (!driver?.active) throw notFound('Driver')
-    const { expired } = documentState(expiresOf(driver), localDate(ctx.now))
-    if (expired.includes('licence')) {
+    const { permitNeeded } = await driverRules(ctx)
+    const blocked = dispatchBlock(expiresOf(driver), localDate(ctx.now), permitNeeded)
+    if (blocked === 'licence') {
       throw invalid('driver_licence_expired', `The driving licence of ${driver.name} has run out`, {
+        name: driver.name,
+      })
+    }
+    if (blocked) {
+      throw invalid(`driver_${blocked}`, `${driver.name} has no rider permit that is in date`, {
         name: driver.name,
       })
     }
@@ -411,6 +420,17 @@ export async function saveDriver(ctx: Ctx, id: string, input: z.output<typeof Dr
       .execute()
   }
   await ctx.audit('channels.driver_saved', { entity: 'driver', entityId: id, details: { name: input.name } })
+  await ctx.live('channels')
+}
+
+const RULES = 'channels.driver_rules'
+
+export const driverRules = (ctx: Ctx): Promise<DriverRules> =>
+  ctx.setting(RULES, DriverRules, { permitNeeded: true })
+
+export async function saveDriverRules(ctx: Ctx, rules: DriverRules): Promise<void> {
+  await ctx.saveSetting(RULES, rules)
+  await ctx.audit('channels.driver_rules_saved', { details: rules })
   await ctx.live('channels')
 }
 
