@@ -101,7 +101,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E41 | Build it as you like: take an ingredient off or swap it with one tap, and price, calories and allergens change at once | Fewer wrong dishes | idea |
+| E41 | Build it as you like: take an ingredient off or swap it with one tap, and price, calories and allergens change at once | Fewer wrong dishes | done (claude/x-guest): on the guest’s phone; option calories typed under Menu, Options |
 | E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | idea |
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
 | E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |

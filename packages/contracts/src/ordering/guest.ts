@@ -179,6 +179,8 @@ const PlainGuestOption = z.object({
   soldOut: z.boolean(),
   addsAllergens: z.array(Allergen),
   removesAllergens: z.array(Allergen),
+  /** What taking it adds to the dish's calories. */
+  calories: z.int().nullable().default(null),
 })
 
 const guestGroup = <T extends z.ZodType>(option: T) =>

@@ -59,6 +59,10 @@ The number is not proven, so somebody could use a friend's. A code works at the 
 | Made-up online orders | Only orders from numbers nobody vouches for are counted (no code, never served, not paid, not accepted). Past the shop's number an hour (20) new ones wait for staff, who are told once; with 60 waiting unanswered, nobody unproven can order. Table orders are not part of this, and neither are orders that are paid first. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
 
+### Small things on the guest's phone (`docs/EXTRAS.md`)
+
+- **Build it as you like (E41).** Leaving out and swapping are the dish's "remove" and "choice" groups. Price, allergens, the allergy warning and calories follow each tap (`dishAllergens`, `dishCalories` in core, the same sum the server makes). An option's calories are what it adds; a minus figure takes away. A dish without its own figure shows none. An extra's recipe allergens count like ticked ones.
+
 ### Orders taken on the phone
 
 The incoming-call window and the inbox open an order in the caller's name. Beside the menu, staff set pick-up or delivery, the area (its fee becomes a line), the address (past ones offered) and the time, see the promised time and add the usual with one tap. "Send a pay link" texts a link to `/bill/<token>`; with "cook only once paid" it is a pay-first order. Opening the link starts a short guest session, so that the cloud passes the payment to a venue's own server.

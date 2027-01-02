@@ -1,7 +1,7 @@
 import type { Allergen } from '@mubinflow/contracts'
+import { dishAllergens } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
-import { allergensWith } from '../domain/selection.ts'
 import { stockAllergens } from './stock-allergens.ts'
 
 /** A dish as it was ordered: the item and the options chosen on it. */
@@ -49,6 +49,6 @@ export async function allergensNow(ctx: Ctx, dishes: readonly OrderedDish[]): Pr
       ...(dish.menuItemId ? (recipes.items.get(dish.menuItemId)?.allergens ?? []) : []),
       ...dish.optionIds.flatMap((id) => recipes.options.get(id)?.allergens ?? []),
     ]
-    return [...new Set([...allergensWith({ allergens: own }, chosen), ...cooked, ...extra])]
+    return [...new Set([...dishAllergens({ allergens: own }, chosen), ...cooked, ...extra])]
   })
 }
