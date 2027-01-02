@@ -195,6 +195,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/quote/:id',
   'quote/:branchId/:token',
   'pos',
+  'pos/calls',
   'pos/counter',
   'pos/deposits',
   'pos/doubts',
