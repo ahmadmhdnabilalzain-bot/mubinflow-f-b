@@ -126,7 +126,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
       check.practice || !loyalty
         ? null
         : {
-            points: loyalty.points,
+            points: loyalty.pointsOn || loyalty.points > 0 ? loyalty.points : null,
             rewards: loyalty.rewards
               .filter((r) => r.available)
               .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),

@@ -209,6 +209,8 @@
   "counter.guest_name": "الاسم",
   "counter.guest_phone": "الهاتف",
   "counter.guest_save": "إضافة الضيف",
+  "counter.stamps": "{name}: {have} من {need}",
+  "counter.stamps_ready": "{name}: مجانًا الآن",
   "counter.guest_remove": "إزالة الضيف",
   "counter.allergy_title": "لدى الضيف حساسية من هذا",
   "counter.allergy_add": "أضف رغم ذلك",

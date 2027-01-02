@@ -247,6 +247,7 @@ export async function loyaltyFor(ctx: Ctx, guestId: string): Promise<LoyaltyStat
   const allowed = guest.blockedReason === null
   return {
     points: have(POINTS),
+    pointsOn: settings.pointsPerAed > 0,
     pointsValueFils: usable.get(POINTS)?.valueFils ?? 0,
     tier: tier && { name: tier.name, nameAr: tier.nameAr ?? null },
     stamps: rewards

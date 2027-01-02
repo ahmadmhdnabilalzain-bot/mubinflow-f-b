@@ -1,4 +1,12 @@
-import { catalogApi, floorApi, identityApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  floorApi,
+  guestsApi,
+  identityApi,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import type { Locator, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { dropBuyerAddress, stockVenue } from './support/venue.ts'
@@ -801,5 +809,73 @@ for (const lang of ['en', 'ar'] as const) {
     await guest.getByRole('button', { name: lang === 'en' ? 'Your table' : 'طاولتك' }).click()
     await addsUp(guest.locator('body'))
     await expectGoodPage(guest)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a coffee that has been earned is seen at the counter and at the top of payment (${lang})`, async ({
+    page,
+  }) => {
+    const { menu } = await venue(page)
+    const rewardId = crypto.randomUUID()
+    await api(page.request, guestsApi.saveReward, {
+      params: { id: rewardId },
+      body: {
+        name: 'Coffee card',
+        nameAr: 'بطاقة القهوة',
+        paysWith: 'stamps',
+        cost: 9,
+        gives: 'item',
+        menuItemIds: [menu.items.latte],
+      },
+    })
+    await api(page.request, guestsApi.saveLoyaltySettings, {
+      body: { pointsPerAed: 0, pointValueFils: 0, expiryMonths: 0, birthdayPoints: 0, tiers: [] },
+    })
+    const guest = await api(page.request, guestsApi.create, {
+      body: { name: 'Maha', phones: ['0507654321'] },
+    })
+    await api(page.request, guestsApi.adjustLoyalty, {
+      params: { id: guest.id },
+      body: { rewardId, amount: 9, reason: 'Brought over from the paper card' },
+    })
+    const words =
+      lang === 'en'
+        ? {
+            latte: /^Latte/,
+            find: 'Find guest',
+            search: 'Phone, name or regular number',
+            ready: 'Coffee card: free now',
+            pay: 'Take payment',
+            reward: 'Coffee card',
+            points: /Points/,
+          }
+        : {
+            latte: /^لاتيه/,
+            find: 'البحث عن ضيف',
+            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            ready: 'بطاقة القهوة: مجانًا الآن',
+            pay: 'استلام الدفع',
+            reward: 'بطاقة القهوة',
+            points: /النقاط|نقاط/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/pos/counter')
+    await page.getByRole('button', { name: words.latte }).first().click()
+    await button(page, words.find).click()
+    await page.getByRole('dialog').getByLabel(words.search).fill('0507654321')
+    await page.getByRole('dialog').getByRole('button', { name: /Maha/ }).click()
+    await expect(page.getByText(words.ready)).toBeInViewport()
+    await expectGoodPage(page)
+
+    await button(page, words.pay).click()
+    const reward = button(page, words.reward)
+    // On the screen without scrolling, and not a word about points, which this house does not give.
+    await expect(reward).toBeInViewport()
+    await expect(page.getByText(words.points)).toHaveCount(0)
+    await expectGoodPage(page)
+    await reward.click()
+    await expect(page.getByTestId('open')).toContainText('0.00')
   })
 }

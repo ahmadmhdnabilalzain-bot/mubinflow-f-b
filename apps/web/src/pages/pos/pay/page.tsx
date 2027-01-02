@@ -379,6 +379,43 @@ function Take({
             {t('pay.change')}: <span className="num">{format.money(done.changeFils)}</span>
           </p>
         )}
+        {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (
+          <section aria-label={t('pay.rewards')} className="grid gap-2">
+            <h2 className={heading}>
+              {view.loyalty.points === null
+                ? t('pay.rewards')
+                : t('pay.points', { points: view.loyalty.points })}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {view.loyalty.applied ? (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  busy={removeReward.isPending}
+                  onClick={() => removeReward.mutate({ params: { id: view.checkId } }, { onError })}
+                >
+                  {t('pay.remove_reward', { name: localName(view.loyalty.applied) })}
+                </Button>
+              ) : (
+                view.loyalty.rewards.map((reward) => (
+                  <Button
+                    key={reward.rewardId}
+                    size="lg"
+                    busy={addReward.isPending}
+                    onClick={() =>
+                      addReward.mutate(
+                        { params: { id: view.checkId }, body: { rewardId: reward.rewardId } },
+                        { onError },
+                      )
+                    }
+                  >
+                    {localName(reward)}
+                  </Button>
+                ))
+              )}
+            </div>
+          </section>
+        )}
         <Items lines={view.lines} />
         <BillRows
           totals={view.totals}
@@ -550,40 +587,6 @@ function Take({
               ))}
           </div>
 
-          {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (
-            <section aria-label={t('pay.rewards')} className="grid gap-2">
-              <h2 className={heading}>{t('pay.points', { points: view.loyalty.points })}</h2>
-              <div className="flex flex-wrap gap-2">
-                {view.loyalty.applied ? (
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    busy={removeReward.isPending}
-                    onClick={() => removeReward.mutate({ params: { id: view.checkId } }, { onError })}
-                  >
-                    {t('pay.remove_reward', { name: localName(view.loyalty.applied) })}
-                  </Button>
-                ) : (
-                  view.loyalty.rewards.map((reward) => (
-                    <Button
-                      key={reward.rewardId}
-                      size="lg"
-                      variant="secondary"
-                      busy={addReward.isPending}
-                      onClick={() =>
-                        addReward.mutate(
-                          { params: { id: view.checkId }, body: { rewardId: reward.rewardId } },
-                          { onError },
-                        )
-                      }
-                    >
-                      {localName(reward)}
-                    </Button>
-                  ))
-                )}
-              </div>
-            </section>
-          )}
           {!can('payments.on_account') && (
             <p className="text-sm text-ink-soft">{t('pay.account_needs_manager')}</p>
           )}

@@ -126,6 +126,10 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Their stamp cards, so that whoever serves them sees a free one coming. */
+  stamps: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+  ),
 })
 export type GuestCard = z.infer<typeof GuestCard>
 
@@ -172,6 +176,8 @@ export type ConsentRecord = z.infer<typeof ConsentRecord>
 
 export const LoyaltyState = z.object({
   points: z.int(),
+  /** Whether the house gives points at all. */
+  pointsOn: z.boolean(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
   stamps: z.array(

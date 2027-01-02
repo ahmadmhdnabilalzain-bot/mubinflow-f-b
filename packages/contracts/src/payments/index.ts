@@ -261,7 +261,8 @@ export const PayView = z.object({
   credit: z.array(z.object({ accountId: Id, balanceFils: z.int(), label: z.string().nullable() })),
   loyalty: z
     .object({
-      points: z.int(),
+      /** Null where the house gives no points and this guest has none left over. */
+      points: z.int().nullable(),
       rewards: z.array(z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() })),
       applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })

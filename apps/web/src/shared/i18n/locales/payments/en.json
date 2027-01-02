@@ -209,6 +209,8 @@
   "counter.guest_name": "Name",
   "counter.guest_phone": "Phone",
   "counter.guest_save": "Add guest",
+  "counter.stamps": "{name}: {have} of {need}",
+  "counter.stamps_ready": "{name}: free now",
   "counter.guest_remove": "Remove guest",
   "counter.allergy_title": "The guest is allergic to this",
   "counter.allergy_add": "Add anyway",
