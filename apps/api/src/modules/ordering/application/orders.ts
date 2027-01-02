@@ -98,14 +98,17 @@ export interface NewOrder {
 export async function openOrder(
   ctx: Ctx,
   input: NewOrder,
-  /** continuing: for items that are already being served and move to another table. Never refused. */
-  options: { continuing?: boolean } = {},
+  /**
+   * continuing: for items that are already being served and move to another table. Never refused.
+   * trainingId: the shift of somebody who was practising when they asked, when this runs later without them.
+   */
+  options: { continuing?: boolean; trainingId?: string | null | undefined } = {},
 ): Promise<{ order: OrderRow; opened: boolean }> {
   await assertInCharge(ctx)
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
-  const trainingId = await trainingFor(ctx, input.channel)
+  const trainingId = options.trainingId ?? (await trainingFor(ctx, input.channel))
   const practice = trainingId !== null
   if (tableIds.length > 0) {
     let existing = await openOn(ctx, tableIds)

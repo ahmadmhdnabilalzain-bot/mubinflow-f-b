@@ -16,6 +16,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { blockedGuests } from '../../guests/index.ts'
+import { practiceShift } from '../../ordering/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -229,6 +230,7 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       language: input.language,
       guestId,
       notes: input.notes || null,
+      allergies: [...new Set(input.allergies)],
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,
@@ -340,6 +342,7 @@ export async function change(
     ...(input.name === undefined ? {} : { name: input.name }),
     ...(input.phone === undefined ? {} : { phone: input.phone }),
     ...(input.notes === undefined ? {} : { notes: input.notes || null }),
+    ...(input.allergies === undefined ? {} : { allergies: [...new Set(input.allergies)] }),
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
     ...(partyChanged ? dueValues(rules.deposits, party, termsOf(row)) : {}),
@@ -350,6 +353,10 @@ export async function change(
   const tablesChanged = [...after.tableIds].sort().join() !== [...row.tableIds].sort().join()
   if ((timeChanged || partyChanged || tablesChanged) && !['waiting', 'ready'].includes(row.status)) {
     await ctx.emit('reservations.changed', toEvent(after))
+  }
+  // A table that is already eating has to hear it too.
+  if (after.notes !== row.notes || after.allergies.join() !== row.allergies.join()) {
+    await ctx.emit('reservations.noted', toEvent(after))
   }
   await ctx.audit(force ? 'reservations.overbooked' : 'reservations.changed', {
     entity: 'reservation',
@@ -513,8 +520,14 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   }
   const after = await update(ctx, id, values)
 
-  if (input.action === 'arrive' || (input.action === 'seat' && !row.arrivedAt)) {
-    await ctx.emit('reservations.arrived', { ...toEvent(after), orderId: after.orderId })
+  // Seated from the waiting list, or given a table only now, is the first time an order can be opened.
+  const firstTable = !after.orderId && (row.status === 'waiting' || row.tableIds.length === 0)
+  if (input.action === 'arrive' || (input.action === 'seat' && (!row.arrivedAt || firstTable))) {
+    await ctx.emit('reservations.arrived', {
+      ...toEvent(after),
+      orderId: after.orderId,
+      trainingId: await practiceShift(ctx),
+    })
   } else if (input.action === 'seat' && after.tableIds.join() !== row.tableIds.join()) {
     await ctx.emit('reservations.changed', toEvent(after))
   }
@@ -606,6 +619,7 @@ async function insertNow(
       language: input.language,
       guestId,
       notes: input.notes || null,
+      allergies: [...new Set(input.allergies)],
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,
@@ -639,7 +653,11 @@ export async function walkIn(ctx: Ctx, input: PartyInput): Promise<Reservation> 
   const tableIds = await place(ctx, { ...want, minutes: input.tableIds?.length ? 1 : duration })
   await refuseIfOccupied(ctx, tableIds, ctx.newId())
   const row = await insertNow(ctx, input, { status: 'seated', tableIds, quotedMinutes: null, duration })
-  await ctx.emit('reservations.arrived', { ...toEvent(row), orderId: null })
+  await ctx.emit('reservations.arrived', {
+    ...toEvent(row),
+    orderId: null,
+    trainingId: await practiceShift(ctx),
+  })
   await changed(ctx, row.id)
   return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }

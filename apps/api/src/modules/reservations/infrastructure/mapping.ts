@@ -24,6 +24,7 @@ export const toReservation = (
   language: r.language as Reservation['language'],
   guestId: r.guestId,
   notes: r.notes,
+  allergies: r.allergies as Reservation['allergies'],
   occasion: r.occasion as Reservation['occasion'],
   highChairs: r.highChairs,
   seating: r.seating as Reservation['seating'],
@@ -54,4 +55,6 @@ export const toEvent = (r: Row) => ({
   partySize: r.partySize,
   tableIds: r.tableIds,
   source: r.source as Reservation['source'],
+  allergies: r.allergies as Reservation['allergies'],
+  notes: r.notes,
 })

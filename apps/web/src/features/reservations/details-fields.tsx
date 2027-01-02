@@ -1,9 +1,11 @@
-import { Language, Occasion, SeatingWish } from '@mubinflow/contracts'
+import { type Allergen, Language, Occasion, SeatingWish } from '@mubinflow/contracts'
 import { useT } from '@/shared/i18n'
 import { CheckboxField, SelectField, TextArea, TextField } from '@/shared/ui'
+import { AllergyChips } from './allergy-chips.tsx'
 
 export interface Details {
   notes: string
+  allergies: Allergen[]
   occasion: Occasion | ''
   highChairs: string
   seating: SeatingWish
@@ -13,6 +15,7 @@ export interface Details {
 }
 export const NO_DETAILS: Details = {
   notes: '',
+  allergies: [],
   occasion: '',
   highChairs: '',
   seating: 'any',
@@ -32,52 +35,59 @@ export function DetailsFields({ value, onChange }: { value: Details; onChange: (
   const t = useT('reservations')
   const set = (change: Partial<Details>) => onChange({ ...value, ...change })
   return (
-    <details className="rounded-card border border-line">
-      <summary className="min-h-14 cursor-pointer px-4 py-4 font-medium">{t('more')}</summary>
-      <div className="grid gap-4 px-4 pb-4">
-        <TextArea label={t('notes')} value={value.notes} onChange={(e) => set({ notes: e.target.value })} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField
-            label={t('occasion')}
-            value={value.occasion}
-            placeholder={t('occasion.none')}
-            onChange={(e) => set({ occasion: Occasion.safeParse(e.target.value).data ?? '' })}
-            options={Occasion.options.map((o) => ({ value: o, label: t(`occasion.${o}`) }))}
+    <>
+      <AllergyChips
+        legend={t('allergies')}
+        value={value.allergies}
+        onChange={(allergies) => set({ allergies })}
+      />
+      <details className="rounded-card border border-line">
+        <summary className="min-h-14 cursor-pointer px-4 py-4 font-medium">{t('more')}</summary>
+        <div className="grid gap-4 px-4 pb-4">
+          <TextArea label={t('notes')} value={value.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField
+              label={t('occasion')}
+              value={value.occasion}
+              placeholder={t('occasion.none')}
+              onChange={(e) => set({ occasion: Occasion.safeParse(e.target.value).data ?? '' })}
+              options={Occasion.options.map((o) => ({ value: o, label: t(`occasion.${o}`) }))}
+            />
+            <TextField
+              label={t('high_chairs')}
+              inputMode="numeric"
+              dir="ltr"
+              value={value.highChairs}
+              onChange={(e) => set({ highChairs: e.target.value.replace(/\D/g, '').slice(0, 1) })}
+            />
+            <SelectField
+              label={t('seating')}
+              value={value.seating}
+              onChange={(e) => set({ seating: SeatingWish.parse(e.target.value) })}
+              options={SeatingWish.options.map((o) => ({ value: o, label: t(`seating.${o}`) }))}
+            />
+            <SelectField
+              label={t('guest_language')}
+              value={value.language}
+              onChange={(e) => set({ language: Language.parse(e.target.value) })}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'ar', label: 'العربية' },
+              ]}
+            />
+          </div>
+          <CheckboxField
+            label={t('smoking')}
+            checked={value.smoking}
+            onChange={(smoking) => set({ smoking })}
           />
-          <TextField
-            label={t('high_chairs')}
-            inputMode="numeric"
-            dir="ltr"
-            value={value.highChairs}
-            onChange={(e) => set({ highChairs: e.target.value.replace(/\D/g, '').slice(0, 1) })}
-          />
-          <SelectField
-            label={t('seating')}
-            value={value.seating}
-            onChange={(e) => set({ seating: SeatingWish.parse(e.target.value) })}
-            options={SeatingWish.options.map((o) => ({ value: o, label: t(`seating.${o}`) }))}
-          />
-          <SelectField
-            label={t('guest_language')}
-            value={value.language}
-            onChange={(e) => set({ language: Language.parse(e.target.value) })}
-            options={[
-              { value: 'en', label: 'English' },
-              { value: 'ar', label: 'العربية' },
-            ]}
+          <CheckboxField
+            label={t('consent')}
+            checked={value.marketingConsent}
+            onChange={(marketingConsent) => set({ marketingConsent })}
           />
         </div>
-        <CheckboxField
-          label={t('smoking')}
-          checked={value.smoking}
-          onChange={(smoking) => set({ smoking })}
-        />
-        <CheckboxField
-          label={t('consent')}
-          checked={value.marketingConsent}
-          onChange={(marketingConsent) => set({ marketingConsent })}
-        />
-      </div>
-    </details>
+      </details>
+    </>
   )
 }

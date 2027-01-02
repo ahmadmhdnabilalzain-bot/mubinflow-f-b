@@ -4644,6 +4644,7 @@ export interface ReservationsReservation {
   rowVersion: Generated<number>
   rowNode: string | null
   depositTerms: NullableJson
+  allergies: Generated<string[]>
 }
 
 export interface ReservationsRules {

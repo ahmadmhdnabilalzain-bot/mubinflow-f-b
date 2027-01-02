@@ -39,6 +39,11 @@ export async function myTraining(ctx: Ctx): Promise<{ id: string; endsAt: string
   return row ?? null
 }
 
+/** The id of that shift, for a module that has to hand it to ordering later, as a seated booking does. */
+export async function practiceShift(ctx: Ctx): Promise<string | null> {
+  return (await myTraining(ctx))?.id ?? null
+}
+
 export async function isPractising(ctx: Ctx): Promise<boolean> {
   return (await myTraining(ctx)) !== null
 }

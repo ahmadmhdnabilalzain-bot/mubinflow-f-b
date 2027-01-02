@@ -11,6 +11,7 @@ import {
   Ok,
   PositiveFils,
 } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -139,6 +140,8 @@ export const Reservation = z.object({
   language: Language,
   guestId: Id.nullable(),
   notes: z.string().nullable(),
+  /** What somebody in the party must not eat. It goes onto the order when they sit down. */
+  allergies: z.array(Allergen).default([]),
   occasion: Occasion.nullable(),
   highChairs: z.int(),
   seating: SeatingWish,
@@ -164,6 +167,7 @@ export type Reservation = z.infer<typeof Reservation>
 
 const Details = {
   notes: z.string().trim().max(500).nullish(),
+  allergies: z.array(Allergen).default([]),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).default(0),
   seating: SeatingWish.default('any'),
@@ -194,6 +198,7 @@ export const ChangeInput = z.object({
   tableIds: z.array(Id).max(10).optional(),
   durationMinutes: Minutes.optional(),
   notes: z.string().trim().max(500).nullish(),
+  allergies: z.array(Allergen).optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).optional(),
 })
@@ -320,6 +325,7 @@ export const OnlineBookInput = z.object({
   name: Name,
   phone: Phone,
   language: Language,
+  allergies: z.array(Allergen).default([]),
   marketingConsent: z.boolean().default(false),
   /** Made up by the page, so that tapping twice books once. */
   requestKey: z.uuid(),

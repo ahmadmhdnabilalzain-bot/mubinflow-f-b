@@ -270,5 +270,10 @@
   "fee_choice": "This booking has a fee of {amount}. It is only charged for a late cancellation or a no-show by the guest.",
   "fee_keep": "The guest's doing: keep the fee",
   "fee_waive": "Our doing or excused: no fee",
-  "errors.payment_waiting": "Your earlier payment is still being confirmed. Try again later."
+  "errors.payment_waiting": "Your earlier payment is still being confirmed. Try again later.",
+  "allergies": "Allergies",
+  "allergies_of": "Allergy: {list}",
+  "list_comma": ", ",
+  "guest.allergies": "Is anybody in your party allergic to something?",
+  "guest.allergies_hint": "Pick what they must not eat. We use it only to keep your table safe. Please also tell your waiter."
 }
