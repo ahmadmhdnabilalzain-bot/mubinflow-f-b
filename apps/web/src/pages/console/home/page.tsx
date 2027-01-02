@@ -12,10 +12,15 @@ export default function HomePage() {
     <>
       <PageHeader
         title={t('home.title', { name: me.user.name })}
-        intro={t('home.intro', {
-          company: localName({ name: me.company.name, nameAr: me.company.legalNameAr }),
-          branch: localName(branch),
-        })}
+        // Somebody who sees the figures of several branches is not greeted with the name of one of them.
+        intro={
+          me.branches.length > 1 && me.permissions.includes('insights.view')
+            ? localName({ name: me.company.name, nameAr: me.company.legalNameAr })
+            : t('home.intro', {
+                company: localName({ name: me.company.name, nameAr: me.company.legalNameAr }),
+                branch: localName(branch),
+              })
+        }
       />
       {me.twoStep === 'suggested' && (
         <p

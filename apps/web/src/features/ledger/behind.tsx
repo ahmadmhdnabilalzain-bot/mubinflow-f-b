@@ -18,7 +18,7 @@ export function Behind({
     to: string
     branchId?: string
     brandId?: string
-    group?: 'sales' | 'food' | 'staff' | 'other'
+    group?: 'sales' | 'food' | 'staff' | 'other' | 'cash'
     accountId?: string
   }
   /** The figure that was opened. */

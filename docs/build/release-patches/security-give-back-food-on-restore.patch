@@ -1,0 +1,189 @@
+From 59d5e606f3a4ff5333228aecd27252daf12f502f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 17:36:12 +0000
+Subject: [PATCH] Give back the food money of a party brought back without its
+ food
+
+A no-show or late cancellation takes paid food from the kitchen. Bringing the
+party back left it shown as paid and never made.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpz4XHRTQj9EAXNp5ok
+---
+ .../modules/reservations/application/ahead.ts | 32 ++++++++++++++++++-
+ .../reservations/application/booking.ts       |  5 +--
+ .../reservations/application/listeners.ts     |  4 ++-
+ .../modules/reservations/order-ahead.test.ts  | 18 +++++++++++
+ .../shared/i18n/locales/reservations/ar.json  |  1 +
+ .../shared/i18n/locales/reservations/en.json  |  1 +
+ packages/contracts/src/shared/notices.ts      |  5 +++
+ 7 files changed, 62 insertions(+), 4 deletions(-)
+
+diff --git a/apps/api/src/modules/reservations/application/ahead.ts b/apps/api/src/modules/reservations/application/ahead.ts
+index b21904d46..ab5ad6fdf 100644
+--- a/apps/api/src/modules/reservations/application/ahead.ts
++++ b/apps/api/src/modules/reservations/application/ahead.ts
+@@ -116,7 +116,9 @@ export async function sendAhead(
+   }
+   if (row.aheadOrderId) {
+     const before = await aheadOrder(ctx, row.aheadOrderId)
+-    if (before.state === 'paid') throw conflict('ahead_paid', 'You have already ordered ahead')
++    if (before.state === 'paid' && row.aheadRefund !== 'done') {
++      throw conflict('ahead_paid', 'You have already ordered ahead')
++    }
+     // An order left unpaid is replaced by what the guest chose now.
+     if (before.state === 'unpaid') await withdrawAheadOrder(ctx, row.aheadOrderId)
+   }
+@@ -138,6 +140,7 @@ export async function sendAhead(
+     .updateTable('reservations.reservation')
+     .set({
+       aheadOrderId: made.orderId,
++      aheadRefund: null,
+       aheadRule: JSON.stringify({
+         freeHours: rules.aheadFreeHours,
+         acceptedAt: ctx.now.toISOString(),
+@@ -212,6 +215,33 @@ export async function endAhead(
+   })
+ }
+ 
++/**
++ * A party brought back after its booking ended: the food paid ahead was taken from the kitchen then and is not made by
++ * itself, so its money goes back and staff take the order again. Says whether there was such food.
++ */
++export async function returnGivenUpFood(ctx: Ctx, before: Row): Promise<boolean> {
++  if (!before.aheadOrderId || before.aheadRefund) return false
++  if (before.status !== 'cancelled' && before.status !== 'no_show') return false
++  if ((await aheadOrder(ctx, before.aheadOrderId)).state !== 'paid') return false
++  if ((await standing(ctx, before.aheadOrderId)).totalFils <= 0) return false
++  await ctx.tx
++    .updateTable('reservations.reservation')
++    .set({ aheadRefund: 'due' })
++    .where('id', '=', before.id)
++    .execute()
++  await refundAhead(ctx, before.id)
++  await keepMinimum(ctx, await getRow(ctx, before.id))
++  await ctx.notify({
++    kind: 'reservations.ahead_take_again',
++    severity: 'warning',
++    permission: 'reservations.manage',
++    params: { name: before.name },
++    link: `/host?date=${before.businessDay}`,
++    dedupeKey: `reservations.ahead_again:${before.id}`,
++  })
++  return true
++}
++
+ /** Sends back what is due. Runs as often as it is asked and pays once: the request is named after the order. */
+ export async function refundAhead(ctx: Ctx, id: string): Promise<void> {
+   if (!ctx.branchId || !(await runsThisBranch(ctx))) return
+diff --git a/apps/api/src/modules/reservations/application/booking.ts b/apps/api/src/modules/reservations/application/booking.ts
+index 9449c949d..5c09cc22d 100644
+--- a/apps/api/src/modules/reservations/application/booking.ts
++++ b/apps/api/src/modules/reservations/application/booking.ts
+@@ -38,7 +38,7 @@ import { amountsOf } from '../domain/spend.ts'
+ import { nextStatus } from '../domain/status.ts'
+ import { linkGuest } from '../infrastructure/guests.ts'
+ import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
+-import { endAhead } from './ahead.ts'
++import { endAhead, returnGivenUpFood } from './ahead.ts'
+ import { NOT_PAID } from './expiry.ts'
+ import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
+ import { loadRules } from './rules.ts'
+@@ -599,8 +599,9 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
+       })
+     }
+   }
+-  const after = await update(ctx, id, values)
++  let after = await update(ctx, id, values)
+   if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
++  if (input.action === 'restore' && (await returnGivenUpFood(ctx, row))) after = await getRow(ctx, id)
+   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
+   if (input.action === 'cancel' || input.action === 'no_show') {
+     // A booking let go because it was not paid for is not one the venue called off.
+diff --git a/apps/api/src/modules/reservations/application/listeners.ts b/apps/api/src/modules/reservations/application/listeners.ts
+index 8bcdc3692..8c5730f0f 100644
+--- a/apps/api/src/modules/reservations/application/listeners.ts
++++ b/apps/api/src/modules/reservations/application/listeners.ts
+@@ -45,7 +45,9 @@ export const listeners: EventHandler[] = [
+       .execute()
+     for (const { id, branchId } of back) {
+       const branch = ctx.inBranch(branchId)
+-      if (await runsThisBranch(branch)) await undoBookingFee(branch, id)
++      if (!(await runsThisBranch(branch))) continue
++      await undoBookingFee(branch, id)
++      await refundAhead(branch, id)
+     }
+   }),
+   on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
+diff --git a/apps/api/src/modules/reservations/order-ahead.test.ts b/apps/api/src/modules/reservations/order-ahead.test.ts
+index 1658619cd..db37d77cb 100644
+--- a/apps/api/src/modules/reservations/order-ahead.test.ts
++++ b/apps/api/src/modules/reservations/order-ahead.test.ts
+@@ -270,6 +270,24 @@ describe('ordering ahead', () => {
+     expect(await refunds(v)).toBe(total)
+   })
+ 
++  it('gives the food money back when a party whose food was given up is brought back', async () => {
++    const v = await venue()
++    await v.pay((await v.send()).payUrl)
++    const total = (await v.view()).order?.totalFils ?? 0
++    const id = (await v.booking())?.id as string
++    const say = (action: 'no_show' | 'restore') =>
++      v.owner.call(api.setStatus, { params: { id }, body: { action } })
++    t.clock.set('2027-01-01T18:00:00Z')
++    await say('no_show')
++    // Kept, as the rule says of somebody who did not come.
++    expect(await refunds(v)).toBe(0)
++    await say('restore')
++    // They are here after all and the kitchen no longer has their food: nothing may stay shown as paid.
++    expect(await refunds(v)).toBe(total)
++    expect((await v.booking())?.aheadFils).toBe(0)
++    expect(await v.notices()).toContain('reservations.ahead_take_again')
++  })
++
+   it('keeps it when staff cancel for the guest and the rule says so', async () => {
+     const v = await venue()
+     await v.pay((await v.send()).payUrl)
+diff --git a/apps/web/src/shared/i18n/locales/reservations/ar.json b/apps/web/src/shared/i18n/locales/reservations/ar.json
+index 2af25a63d..6b0640d9c 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/ar.json
++++ b/apps/web/src/shared/i18n/locales/reservations/ar.json
+@@ -482,6 +482,7 @@
+   "errors.nothing_ordered": "اختر شيئًا أولًا.",
+   "errors.not_sold_here": "هذا لا يُباع هنا.",
+   "errors.sold_out": "نفد للتو صنف مما اخترت.",
++  "notice.ahead_take_again": "عاد حجز {name}. أُلغي الطعام المدفوع مسبقاً وسيُرد مبلغه: خذ الطلب من جديد.",
+   "notice.ahead_started": "بدأ المطبخ بتحضير طعام {name} مع أن حجزه أُلغي.",
+   "ahead.choose": "اختر",
+   "ahead.id_at_table": "أحضر هويتك، فسيطّلع عليها الموظف على الطاولة قبل التقديم.",
+diff --git a/apps/web/src/shared/i18n/locales/reservations/en.json b/apps/web/src/shared/i18n/locales/reservations/en.json
+index faec3c310..20f4ae9f5 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/en.json
++++ b/apps/web/src/shared/i18n/locales/reservations/en.json
+@@ -452,6 +452,7 @@
+   "errors.nothing_ordered": "Choose something first.",
+   "errors.not_sold_here": "This is not sold here.",
+   "errors.sold_out": "Something you chose has just sold out.",
++  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
+   "notice.ahead_started": "The kitchen already started food for {name}, whose booking is off.",
+   "ahead.choose": "Choose",
+   "ahead.id_at_table": "Bring your ID. It is seen at your table before this is served.",
+diff --git a/packages/contracts/src/shared/notices.ts b/packages/contracts/src/shared/notices.ts
+index 92a479899..dd0bec2be 100644
+--- a/packages/contracts/src/shared/notices.ts
++++ b/packages/contracts/src/shared/notices.ts
+@@ -262,6 +262,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
+     en: 'A guest changed their allergies',
+     ar: 'ضيف غيّر الحساسية',
+   },
++  'reservations.ahead_take_again': {
++    permission: 'reservations.manage',
++    en: 'A party brought back needs its food ordered again',
++    ar: 'مجموعة أُعيد حجزها وتحتاج إلى طلب طعامها من جديد',
++  },
+   'reservations.ahead_started': {
+     permission: 'reservations.manage',
+     en: 'Food of a cancelled booking is being made',
+-- 
+2.43.0
+

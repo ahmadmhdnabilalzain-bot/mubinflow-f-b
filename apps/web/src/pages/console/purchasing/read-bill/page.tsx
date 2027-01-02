@@ -11,7 +11,7 @@ import {
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Loading, PageHeader, QueryView, useErrorText } from '@/shared/ui'
+import { Button, Loading, PageHeader, PaperView, QueryView, useErrorText } from '@/shared/ui'
 
 const amount = (fils: number | null) => (fils === null ? '' : (fils / 100).toFixed(2))
 
@@ -166,8 +166,10 @@ function Picture({ draft, fileId }: { draft: BillDraft; fileId: string }) {
           alt={t('reading.the_bill')}
           className="max-h-[50dvh] w-full rounded-card border border-line object-contain lg:max-h-[80dvh]"
         />
+      ) : draft.fileMime === 'application/pdf' ? (
+        <PaperView url={url} title={t('reading.the_bill')} className={size} />
       ) : (
-        <Document url={url} mime={draft.fileMime ?? ''} className={size} />
+        <Document url={url} className={size} />
       )}
       <a className="font-medium text-brand underline" href={url} target="_blank" rel="noreferrer">
         {t('bills.open_file')}
@@ -176,35 +178,24 @@ function Picture({ draft, fileId }: { draft: BillDraft; fileId: string }) {
   )
 }
 
-/** A PDF or text is served as a download, so it is fetched and shown from what was fetched. */
-function Document({ url, mime, className }: { url: string; mime: string; className: string }) {
-  const t = useT('purchasing')
-  const pdf = mime === 'application/pdf'
+/** Text is served as a download, so it is fetched and shown from what was fetched. */
+function Document({ url, className }: { url: string; className: string }) {
   const [shown, setShown] = useState<string | null>(null)
   useEffect(() => {
-    let made: string | null = null
     let gone = false
     const load = async () => {
       const response = await fetch(url)
       if (!response.ok) return
-      // The type is set here, so that the frame can only ever show it as a PDF.
-      const content = pdf
-        ? URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'application/pdf' }))
-        : await response.text()
-      if (gone) return
-      if (pdf) made = content
-      setShown(content)
+      const content = await response.text()
+      if (!gone) setShown(content)
     }
     load().catch(() => setShown(null))
     return () => {
       gone = true
-      if (made) URL.revokeObjectURL(made)
     }
-  }, [url, pdf])
+  }, [url])
   if (shown === null) return <Loading />
-  return pdf ? (
-    <iframe src={shown} title={t('reading.the_bill')} className={`${className} bg-white`} />
-  ) : (
+  return (
     <pre
       dir="auto"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a long bill must be scrollable with the keyboard

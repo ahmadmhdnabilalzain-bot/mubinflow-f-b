@@ -1,4 +1,4 @@
-import { identityApi, paymentsApi } from '@mubinflow/contracts'
+import { guestsApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { books, counterOrder, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
@@ -60,6 +60,52 @@ describe('the till with a server in the venue', () => {
     })
     expect(inCloud).toMatchObject([{ status: 'closed', expectedCashFils: 10_000 + due }])
   })
+
+  it('lets one card pay only so much while the line is down, and says why', async () => {
+    const { code } = await servers.company.owner.call(guestsApi.issueValue, {
+      body: { kind: 'gift_card', amount: 50_000 },
+    })
+    await servers.settled()
+    await servers.unplug()
+    const bill = await counterOrder(till, [{ menuItemId: servers.menu.items.margherita, qty: 8_000 }])
+    const view = await till.call(paymentsApi.check, { params: { id: bill.checkId } })
+    // 200 AED unless the venue says otherwise.
+    expect(view.offlineCardFils).toBe(20_000)
+    const pay = (amountFils: number) =>
+      till.call(paymentsApi.pay, {
+        params: { id: bill.checkId },
+        body: { paymentId: crypto.randomUUID(), method: 'gift_card', code, amountFils },
+      })
+    await expect(pay(20_100)).rejects.toMatchObject({ code: 'offline_card_limit' })
+    await pay(15_000)
+    // The limit is for the card over the whole cut, not for one payment.
+    await expect(pay(5_100)).rejects.toMatchObject({ code: 'offline_card_limit' })
+    await pay(5_000)
+
+    servers.cable.plugIn()
+    await servers.settled()
+    const after = await till.call(paymentsApi.check, { params: { id: bill.checkId } })
+    expect(after.offlineCardFils).toBeNull()
+    await pay(100)
+  }, 40_000)
+
+  it('takes no card at all with the line down where the venue sets nothing', async () => {
+    const owner = servers.company.owner
+    const { settings } = await owner.call(paymentsApi.till)
+    await owner.call(paymentsApi.saveTillSettings, { body: { ...settings, offlineCardFils: 0 } })
+    const { code } = await owner.call(guestsApi.issueValue, { body: { kind: 'gift_card', amount: 5_000 } })
+    await servers.settled()
+    await servers.unplug()
+    const bill = await counterOrder(till, margherita())
+    await expect(
+      till.call(paymentsApi.pay, {
+        params: { id: bill.checkId },
+        body: { paymentId: crypto.randomUUID(), method: 'gift_card', code, amountFils: 100 },
+      }),
+    ).rejects.toMatchObject({ code: 'offline_card_limit' })
+    servers.cable.plugIn()
+    await servers.settled()
+  }, 40_000)
 
   it('puts money paid online on the bill at the venue, though the message reaches the cloud', async () => {
     const bill = await counterOrder(till, margherita())

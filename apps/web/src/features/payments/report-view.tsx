@@ -70,8 +70,6 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
       </Part>
       {/* Counted when it was taken: shown so the bills add up, and no money of today twice. */}
       {paidBefore.length > 0 && <Part title={t('report.paid_before')}>{lines(paidBefore)}</Part>}
-      {/* Counted when it was taken: shown so the bills add up, and no money of today twice. */}
-      {paidBefore.length > 0 && <Part title={t('report.paid_before')}>{lines(paidBefore)}</Part>}
       {/* A bill put on an account, as after a walk-out, is owed: no money came in. */}
       {onAccount.length > 0 && <Part title={t('report.on_account')}>{lines(onAccount)}</Part>}
       {report.givenBack.length > 0 && <Part title={t('report.given_back')}>{lines(report.givenBack)}</Part>}

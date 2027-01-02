@@ -78,6 +78,8 @@ the parent's order; it does not stop a dish, because the family shares the order
 - One allergy is one row per guest and allergen, and taking it off is recorded in the row, so additions on both sides survive.
 - The same new number on both sides makes one guest. The same regular number drawn twice is put right by the cloud: the younger guest gets a new one.
 - The same points or card can be spent on both sides while apart. The balance goes below zero and the owner is told.
+  On a venue server with the line down the till says the balance may be old, and one card pays at most the venue's
+  limit until it is back (Till settings, 200 AED unless changed, 0 for none).
 - Events do not travel. A venue that receives an erased or merged guest announces `guests.erased` or `guests.merged` again, once, so its modules clean their records. The cloud erases again if a venue that did not know yet had changed the profile.
 
 ## Open

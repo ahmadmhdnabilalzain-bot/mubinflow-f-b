@@ -1,5 +1,5 @@
 import { guestOrderingApi as api, catalogApi, orderingApi, stockApi } from '@mubinflow/contracts'
-import { dishAllergens, dishCalories } from '@mubinflow/core'
+import { dishAllergens, dishCalories, spiceChoice } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { phoneAt } from '../../../test/guest-fixture.ts'
@@ -84,5 +84,56 @@ describe('a dish built the guest’s way', () => {
       guest.call(api.send, { body: { lines: [line], allergies: ['sesame'], allergyConsent: true } }),
     ).rejects.toMatchObject({ code: 'allergy' })
     expect((await company.owner.call(orderingApi.board, { query: {} } as never)).orders).toHaveLength(0)
+  })
+})
+
+describe('how hot (E44)', () => {
+  it('is a question the owner marks, and the guest’s menu says which it is', async () => {
+    const id = crypto.randomUUID()
+    const option = (name: string, nameAr: string) => ({
+      id: crypto.randomUUID(),
+      name,
+      nameAr,
+      priceFils: 0,
+      isDefault: false,
+      maxQty: 1,
+      addsAllergens: [],
+      removesAllergens: [],
+      removesTag: null,
+      calories: null,
+    })
+    await company.owner.call(catalogApi.saveGroup, {
+      params: { id },
+      body: {
+        kind: 'choice',
+        name: 'How hot?',
+        nameAr: 'درجة الحدّة؟',
+        min: 0,
+        max: 1,
+        spice: true,
+        options: [option('Mild', 'خفيف'), option('Hot', 'حار')],
+      },
+    })
+    const detail = await company.owner.call(catalogApi.getItem, { params: { id: menu.items.margherita } })
+    await company.owner.call(catalogApi.updateItem, {
+      params: { id: menu.items.margherita },
+      body: { ...detail, groupIds: [...detail.groupIds, id] } as never,
+    })
+    expect((await groupNamed('How hot?')).spice).toBe(true)
+    const { guest, dish, option: chosen } = await margherita()
+    const group = dish.groups.find((g) => g.spice) ?? expect.fail('no spice question')
+    expect(spiceChoice(group.options, 1)?.name).toBe('Hot')
+    // Fewer steps than remembered: the hottest there is.
+    expect(spiceChoice(group.options, 5)?.name).toBe('Hot')
+
+    // The kitchen is told with the dish.
+    await guest.call(api.send, {
+      body: {
+        lines: [{ menuItemId: dish.id, qty: 1_000, options: [{ optionId: chosen('Hot').id, qty: 1 }] }],
+      },
+    })
+    const kitchen = await company.owner.call(orderingApi.kitchen, { query: {} })
+    const told = kitchen.tickets.flatMap((k) => k.lines).flatMap((l) => l.options.map((o) => o.name))
+    expect(told).toContain('Hot')
   })
 })

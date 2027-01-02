@@ -60,27 +60,21 @@ export function pathOf(endpoint: Endpoint, params: Record<string, string> | unde
   })
 }
 
-/** Changes on their way, by what they say. */
+/** New records on their way, by what they say. */
 const sendings = new Map<string, Promise<unknown>>()
 
 /**
  * Calls one API operation. Types come from the shared contract.
  *
- * A change that is already on its way is not sent a second time: two taps that come before the screen has drawn
- * anything make one bill, not two, on every button and every chain of calls.
+ * A new record that is already on its way is not asked for a second time: two taps on "Take payment" or "Create"
+ * that come before the screen has drawn anything make one bill. Only what is new in a collection, which is a path
+ * without an id. Whatever is done to a thing that exists is sent every time: a second drink, a second payment.
  */
 export function call<E extends Endpoint>(endpoint: E, options: CallOptions<E> = {}): Promise<ResponseOf<E>> {
-  if (endpoint.method === 'GET' || options.signal) return send(endpoint, options)
-  const { params, query, body, approvalToken, requestKey } = options
-  const said = JSON.stringify([
-    endpoint.method,
-    pathOf(endpoint, params),
-    branchId,
-    query,
-    body,
-    approvalToken,
-    requestKey,
-  ])
+  const makesNew = endpoint.method === 'POST' && !endpoint.path.includes('/:')
+  if (!makesNew || options.signal) return send(endpoint, options)
+  const { body, approvalToken, requestKey } = options
+  const said = JSON.stringify([endpoint.path, branchId, body, approvalToken, requestKey])
   const underway = sendings.get(said)
   if (underway) return underway as Promise<ResponseOf<E>>
   const sending = send(endpoint, options)

@@ -103,7 +103,9 @@ export default function DepositsPage() {
                       <div>
                         <DepositFacts deposit={deposit} />
                         {deposit.toReturn && (
-                          <p className="font-semibold text-warn">{t('deposit.bill_paid')}</p>
+                          <p className="font-semibold text-warn">
+                            {t(deposit.returnAsked ? 'deposit.give_this_back' : 'deposit.bill_paid')}
+                          </p>
                         )}
                       </div>
                       <Button size="lg" variant="secondary" onClick={() => setBack(deposit)}>

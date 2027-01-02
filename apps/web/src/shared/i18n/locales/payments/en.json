@@ -1,4 +1,5 @@
 {
+  "errors.treat_changed": "You changed what you chose. Send it again.",
   "errors.card_on_hold": "This card is on hold: a card company is taking its money back",
   "errors.not_that_much_here": "This branch did not take that much for this account. Give it back where it was paid in.",
   "errors.use_room_charge": "Use \"Charge to a room\", so that the hotel gets the charge.",
@@ -852,5 +853,26 @@
   "deposit.use_other_title": "Use another party’s deposit?",
   "deposit.use_other": "This deposit was taken for {name}, not for this bill. Use it here only if they are paying this bill.",
   "deposit.use_it": "Use their deposit",
-  "deposit.none_found": "No deposit under that name"
+  "deposit.none_found": "No deposit under that name",
+  "pay.line_down": "The line is down, so this balance may be older. Until it is back one card may pay up to {amount}.",
+  "till_settings.offline_card": "Most one card may pay while cut off",
+  "till_settings.offline_card_hint": "Gift cards and store credit on a venue server without internet. 0 takes none.",
+  "errors.offline_card_limit": "The line is down: this card may not pay that much until it is back.",
+  "shift.unpaid": "Bills still unpaid",
+  "shift.unpaid_seen": "I have seen them",
+  "errors.cannot_take_over": "This person takes no money in this branch.",
+  "deposit.set_aside": "Set the deposit aside",
+  "deposit.set_aside_title": "What happens to the {amount} deposit?",
+  "deposit.keep": "Keep it for a later visit",
+  "deposit.give_now": "Give it back to the guest",
+  "deposit.reason": "Why?",
+  "deposit.kept_note": "The deposit is kept for later. It stays under Till › Deposits.",
+  "deposit.give_note": "To give back: {amount}",
+  "deposit.over": "{amount} of the deposit is more than this bill. What happens to it?",
+  "deposit.give_this_back": "To be given back",
+  "deposit.comes_off": "Comes off by itself when the rest is paid",
+  "errors.deposit_unanswered": "Say what happens to the deposit held for this order first.",
+  "errors.deposit_covers_bill": "The deposit already covers this bill.",
+  "audit.deposit_answered": "Decided what happens to a deposit",
+  "deposit.what_happens": "What happens to it?"
 }

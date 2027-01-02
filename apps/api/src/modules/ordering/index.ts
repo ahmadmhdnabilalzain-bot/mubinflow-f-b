@@ -47,6 +47,7 @@ export {
   type AppOrderPlaced,
   type DeliveryOrder,
   deliveryOrders,
+  dropAppOrder,
   handOverFood,
   type OrderProgress,
   orderProgress,
@@ -105,7 +106,7 @@ export {
   type GiftWatcher,
   onGiveAway,
 } from './application/money-rules.ts'
-export { openCovers } from './application/open-covers.ts'
+export { openBillIds, openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export {
   hasPractisedSale,

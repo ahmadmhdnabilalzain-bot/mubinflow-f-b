@@ -3,6 +3,7 @@ import type { Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { todayDate } from '@/features/ledger/common'
+import { Renewals } from '@/features/ledger/renewals'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -152,7 +153,7 @@ function Forecast({
             header: t('cash.out'),
             align: 'end',
             optional: true,
-            cell: (w) => format.amount(-sum(w, -1)),
+            cell: (w) => format.amount(-sum(w, -1) || 0),
           },
           {
             key: 'end',
@@ -167,6 +168,7 @@ function Forecast({
         ]}
       />
       <p className="text-sm text-ink-soft">{t('cash.how')}</p>
+      <Renewals />
       {open && (
         <Dialog
           open

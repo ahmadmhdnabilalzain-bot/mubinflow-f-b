@@ -4,6 +4,7 @@ import { OrderScreen } from '@/features/ordering/order-screen.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import { askServer } from '@/shared/lib/ask-server.ts'
 import { ErrorState, Loading } from '@/shared/ui'
 
 export default function OrderPage() {
@@ -30,7 +31,7 @@ export default function OrderPage() {
         key={order.data.id}
         order={order.data}
         menu={menu.data}
-        refreshMenu={async () => (await menu.refetch()).data}
+        refreshMenu={() => askServer(async () => (await menu.refetch()).data)}
       />
     )
   }
