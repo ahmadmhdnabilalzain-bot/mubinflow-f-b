@@ -514,6 +514,53 @@ function EquipmentPanel({
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]
 
+function ThawRule() {
+  const t = useT('compliance')
+  const errorText = useErrorText('compliance')
+  const { can } = useSession()
+  const rule = useApi(complianceApi.thawRule)
+  const [typed, setTyped] = useState<string | null>(null)
+  const save = useAction(complianceApi.saveThawRule, {
+    refreshes: [complianceApi.thawRule, complianceApi.today],
+    onDone: () => setTyped(null),
+  })
+  if (!rule.data) return null
+  const hours = typed ?? String(rule.data.cookWithinHours)
+  return (
+    <Card title={t('timer.thaw_rule')}>
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('timer.thaw_rule_hint')}</p>
+        {!rule.data.confirmed && <Badge tone="warn">{t('item.check_authority')}</Badge>}
+        <div className="flex flex-wrap items-end gap-3">
+          <TextField
+            label={t('timer.thaw_hours')}
+            inputMode="numeric"
+            dir="ltr"
+            disabled={!can('compliance.manage')}
+            value={hours}
+            onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+          />
+          {can('compliance.manage') && (
+            <Button
+              variant="secondary"
+              busy={save.isPending}
+              disabled={!Number(hours)}
+              onClick={() => save.mutate({ body: { cookWithinHours: Number(hours) } })}
+            >
+              {t('timer.confirm')}
+            </Button>
+          )}
+        </div>
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function PlansTab() {
   const t = useT('compliance')
   const text = useText()
@@ -538,6 +585,7 @@ function PlansTab() {
 
   return (
     <div className="grid gap-6">
+      <ThawRule />
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('plans.schedule')}</h2>

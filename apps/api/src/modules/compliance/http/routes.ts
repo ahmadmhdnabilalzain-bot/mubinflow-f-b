@@ -15,6 +15,8 @@ import {
   saveEquipment,
   saveLimit,
   savePlan,
+  saveThawRule,
+  thawRule,
   todayView,
 } from '../application/checks.ts'
 import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
@@ -70,6 +72,8 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.savePlan, (ctx, { params, body }) => savePlan(ctx, params.id, body))
   implement(complianceApi.endPlan, (ctx, { params }) => endPlan(ctx, params.id))
   implement(complianceApi.limits, (ctx) => listLimits(ctx))
+  implement(complianceApi.thawRule, (ctx) => thawRule(ctx))
+  implement(complianceApi.saveThawRule, (ctx, { body }) => saveThawRule(ctx, body))
   implement(complianceApi.saveLimit, (ctx, { body }) => saveLimit(ctx, body))
   implement(complianceApi.chemicals, (ctx) => listChemicals(ctx))
   implement(complianceApi.saveChemical, (ctx, { params, body }) => saveChemical(ctx, params.id, body))

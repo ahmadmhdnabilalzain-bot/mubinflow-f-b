@@ -18,7 +18,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { guestContact } from '../../guests/index.ts'
 import { ingredientsOfDishes } from '../../stock/index.ts'
 import { idOf } from './setup.ts'
-import { own, today } from './shared.ts'
+import { own, PENALTY_PARAMS, today } from './shared.ts'
 
 type Row = Selectable<DB['compliance.batch']>
 
@@ -508,6 +508,7 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
   for (const [lineNo, line] of payload.lines.entries()) {
     const temp = line.temperatureTenthC
     // Without knowing how it is kept, only warmer than chilled food may be is certainly wrong for a cold item.
+    // A lower bound is judged at receipt, where the person is told.
     const tooWarm = temp !== null && outside(temp, deliveryLimits(line.storage ?? 'chilled')) === 'too_warm'
     const inserted = await ctx.tx
       .insertInto('compliance.batch')
@@ -544,6 +545,7 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
         params: {
           name: line.ingredientName ?? line.batchCode ?? '',
           temp: (temp ?? 0) / 10,
+          ...PENALTY_PARAMS,
         },
         link: '/compliance/trace',
         permission: 'compliance.manage',

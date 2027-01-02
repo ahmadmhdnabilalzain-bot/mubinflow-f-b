@@ -4,6 +4,7 @@
  */
 import type { Emirate, VenueType } from '@mubinflow/contracts'
 import type { Text } from './licences.ts'
+import { receivingRange } from './receiving.ts'
 import type { Confidence } from './rule.ts'
 
 const t = (en: string, ar: string): Text => ({ en, ar })
@@ -24,6 +25,9 @@ export const CHECK_KINDS = [
   'grease_trap',
   'calibration',
   'allergen',
+  'holding',
+  'thawing',
+  'water_tank_inspection',
 ] as const
 export type CheckKind = (typeof CHECK_KINDS)[number]
 
@@ -60,7 +64,7 @@ export interface CheckRule extends Limits {
   kind: CheckKind
   name: Text
   /** What the person reads: a temperature, or yes or no. */
-  reads: 'temperature' | 'pass' | 'cooling'
+  reads: 'temperature' | 'pass' | 'cooling' | 'timer'
   /** Days between checks when it is not a time of day. */
   everyDays?: number
   /** A venue may not check less often than everyDays. Only where the research is sure. */
@@ -183,6 +187,29 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
     source: `${R} §10: tolerance and interval not found, common practice`,
     confidence: 'unclear',
   },
+  holding: {
+    kind: 'holding',
+    name: t('Food out of temperature', 'طعام خارج درجة الحرارة الآمنة'),
+    reads: 'timer',
+    source: `${R} §1.1; Dubai Food Code 2013: hot food between 5 and 60°C is discarded after 2 hours, cold high-risk food after 4`,
+    confidence: 'official',
+  },
+  thawing: {
+    kind: 'thawing',
+    name: t('Thawing', 'إذابة الثلج'),
+    reads: 'timer',
+    source: `${R} §1.1: thaw in the fridge or in cold water and cook within 72 hours. The Arabic text was garbled, so check with the authority`,
+    confidence: 'unclear',
+  },
+  water_tank_inspection: {
+    kind: 'water_tank_inspection',
+    name: t('Water tank monthly inspection', 'الفحص الشهري لخزان المياه'),
+    reads: 'pass',
+    everyDays: 30,
+    everyDaysIsMax: true,
+    source: `${R} §3 FS6; DM GU17: tanks are inspected monthly`,
+    confidence: 'official',
+  },
   allergen: {
     kind: 'allergen',
     name: t('Allergen separation', 'فصل مسببات الحساسية'),
@@ -228,9 +255,12 @@ export function limitsFor(kind: CheckKind, emirate: Emirate, own?: Limits): Limi
 
 export type Storage = 'chilled' | 'frozen' | 'hot' | 'ambient'
 
-/** What goods and food in transit must arrive at. */
-export function deliveryLimits(storage: Storage): Limits {
-  if (storage === 'chilled') return { maxTenthC: 50 }
+/** What goods and food in transit must arrive at. Sharjah also has a lower bound for chilled food. */
+export function deliveryLimits(storage: Storage, emirate?: Emirate): Limits {
+  if (storage === 'chilled') {
+    const min = receivingRange('chilled', '9999-12-31', emirate)?.minTenthC
+    return min === undefined ? { maxTenthC: 50 } : { maxTenthC: 50, minTenthC: min }
+  }
   if (storage === 'frozen') return { maxTenthC: -180 }
   if (storage === 'hot') return { minTenthC: 600 }
   return {}
@@ -255,6 +285,29 @@ export const RECHECK_MINUTES = 30
 export const GRACE_MINUTES = 120
 
 export const FOOD_RECORD_YEARS = 5
+
+/**
+ * How long food may be outside temperature control before it is thrown away. Dubai Food Code 2013,
+ * research 02 §1.1. Between 5 and 60°C: hot food 2 hours, cold high-risk food 4 hours.
+ */
+export const OUT_OF_CONTROL = {
+  hot: { withinMinutes: 120 },
+  chilled: { withinMinutes: 240 },
+  validFrom: '2013-01-01',
+  source: 'Dubai Municipality Food Code 2013 (research 02, §1.1)',
+  confidence: 'official' as Confidence,
+}
+
+/** Thawed food is cooked within this. The research is unsure, so a venue's own figure may replace it. */
+export const THAWING = {
+  cookWithinHours: 72,
+  validFrom: '2013-01-01',
+  source: 'Dubai Municipality Food Code 2013, unclear wording (research 02, §1.1)',
+  confidence: 'unclear' as Confidence,
+}
+
+/** Chilled ready-to-eat food kept longer than this carries a use-by time. Dubai Food Code 2013. */
+export const CHILLED_LABEL_AFTER_HOURS = 6
 
 // ----- Default schedules by kind of venue -----
 
@@ -380,6 +433,9 @@ export const CORRECTIVE_ACTIONS: Partial<Record<CheckKind, readonly Text[]>> = (
       t('Adjusted and checked again', 'ضبطناه وفحصناه مجدداً'),
     ],
     allergen: [redo, t('Remade the dish safely', 'أعدنا تحضير الطبق بأمان')],
+    holding: [discard],
+    thawing: [discard],
+    water_tank_inspection: [t('Booked an approved cleaner', 'حجزنا شركة تنظيف معتمدة')],
   }
 })()
 

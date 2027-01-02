@@ -555,5 +555,6 @@
   "orders.why.preferred": "Your preferred supplier",
   "orders.why.backup": "Your backup supplier: the preferred one has no price for it",
   "errors.same_supplier_twice": "The backup has to be another supplier.",
-  "audit.preference_saved": "Chose whom to buy an ingredient from"
+  "audit.preference_saved": "Chose whom to buy an ingredient from",
+  "errors.too_cold": "Chilled goods are colder than allowed here. Refuse them, or write in the note why you accept them."
 }

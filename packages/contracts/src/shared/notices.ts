@@ -259,6 +259,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'An incident was reported',
     ar: 'تم الإبلاغ عن حادثة',
   },
+  'compliance.food_overdue': {
+    permission: 'compliance.record',
+    en: 'Food is past its safe time',
+    ar: 'طعام تجاوز الوقت الآمن',
+  },
   'compliance.received_warm': {
     permission: 'compliance.manage',
     en: 'Goods arrived too warm',

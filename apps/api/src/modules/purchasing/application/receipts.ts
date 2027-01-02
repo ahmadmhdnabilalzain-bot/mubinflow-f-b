@@ -1,10 +1,11 @@
 import type { Receipt, ReceiptInput } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
-import { receivingLimit } from '@mubinflow/uae-rules'
+import { receivingRange } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
+import { getBranch } from '../../identity/index.ts'
 import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
@@ -45,6 +46,7 @@ export async function receive(
     input.lines.map((l) => l.ingredientId),
   )
   const day = localDate(ctx.now)
+  const { emirate } = await getBranch(ctx)
   const lines = input.lines.map((line) => {
     const ingredient = ingredients.get(line.ingredientId)
     if (!ingredient) throw notFound('Ingredient')
@@ -72,9 +74,14 @@ export async function receive(
           name: ingredient.name,
         })
       }
-      const limit = receivingLimit(ingredient.storage, day)
-      if (limit !== undefined && line.temperatureTenthC > limit && !input.note) {
+      const range = receivingRange(ingredient.storage, day, emirate)
+      if (range && line.temperatureTenthC > range.maxTenthC && !input.note) {
         throw invalid('too_warm', `${ingredient.name} is too warm. Refuse it, or write why it was accepted`, {
+          name: ingredient.name,
+        })
+      }
+      if (range?.minTenthC !== undefined && line.temperatureTenthC < range.minTenthC && !input.note) {
+        throw invalid('too_cold', `${ingredient.name} is too cold. Refuse it, or write why it was accepted`, {
           name: ingredient.name,
         })
       }

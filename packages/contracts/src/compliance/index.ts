@@ -153,6 +153,9 @@ export const CheckKindKey = z.enum([
   'grease_trap',
   'calibration',
   'allergen',
+  'holding',
+  'thawing',
+  'water_tank_inspection',
 ])
 export type CheckKindKey = z.infer<typeof CheckKindKey>
 export const EquipmentKindKey = z.enum([
@@ -183,6 +186,10 @@ export const LogInput = z.object({
   /** Cooling: the start, the reading after 2 hours, or the end. */
   stage: z.enum(['start', 'mid', 'end']).nullish(),
   roomTemperature: z.boolean().optional(),
+  /** Thawing: how. */
+  method: z.enum(['fridge', 'cold_water']).nullish(),
+  /** Cooling: the person says this is a newly cooked batch, not the food that was reheated. */
+  freshBatch: z.boolean().optional(),
   /** Reheating: how long it took. */
   minutes: z.int().min(0).max(1440).nullish(),
   storage: Storage.nullish(),
@@ -277,10 +284,24 @@ export const Today = z.object({
       roomTemperature: z.boolean(),
     }),
   ),
+  /** Food outside temperature control or thawing, with the time by which it is cooked or thrown away. */
+  timers: z.array(
+    z.object({
+      logId: Id,
+      kind: z.enum(['holding', 'thawing']),
+      food: z.string(),
+      storage: Storage.nullable(),
+      startedAt: IsoDateTime,
+      discardBy: IsoDateTime,
+    }),
+  ),
   equipment: z.array(z.object({ id: Id, kind: EquipmentKindKey, name: z.string() })),
   limits: z.record(z.string(), Limits),
   /** Name of every check, and whether it reads a temperature or a yes or no. */
-  kinds: z.record(z.string(), z.object({ name: Text, reads: z.enum(['temperature', 'pass', 'cooling']) })),
+  kinds: z.record(
+    z.string(),
+    z.object({ name: Text, reads: z.enum(['temperature', 'pass', 'cooling', 'timer']) }),
+  ),
   actions: z.record(z.string(), z.array(Text)),
 })
 export type Today = z.infer<typeof Today>
@@ -893,6 +914,28 @@ export const complianceApi = {
     access: Manage,
     ...branch,
     body: Limits.extend({ kind: CheckKindKey }),
+    response: Ok,
+  }),
+  thawRule: endpoint({
+    method: 'GET',
+    path: '/compliance/thawing',
+    summary: 'Hours within which thawed food is cooked, and whether the venue confirmed them',
+    access: View,
+    ...branch,
+    response: z.object({
+      cookWithinHours: z.number(),
+      confirmed: z.boolean(),
+      source: z.string(),
+      confidence: z.enum(['official', 'reported', 'unclear']),
+    }),
+  }),
+  saveThawRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/thawing',
+    summary: 'Set the hours for cooking thawed food',
+    access: Manage,
+    ...branch,
+    body: z.object({ cookWithinHours: z.int().min(1).max(168) }),
     response: Ok,
   }),
   chemicals: endpoint({
