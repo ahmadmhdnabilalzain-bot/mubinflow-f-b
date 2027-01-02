@@ -415,6 +415,8 @@ export const guestOrderingApi = {
     limit: { max: 60, minutes: 10 },
     secret: true,
     params: CodeParams,
+    /** key: from a link sent to the guest's phone, so that the shop knows them. */
+    query: z.object({ key: z.string().max(100).optional() }),
     response: GuestVisit,
   }),
   kioskStart: endpoint({

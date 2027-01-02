@@ -16,6 +16,14 @@ const wanted = (list: { optionId: string | null; qty: number }[]) =>
  * a pick-up, or a table of one. The food of a table of friends is not one person's habit.
  */
 export async function guestTaste(ctx: Ctx, guestId: string) {
+  return usualOf((await pastVisits(ctx, guestId)).map((v) => v.lines))
+}
+
+/** Their visits with what was theirs on each, newest first. */
+export async function pastVisits(
+  ctx: Ctx,
+  guestId: string,
+): Promise<{ orderId: string; lines: PastVisit }[]> {
   const orders = await ctx.tx
     .selectFrom('ordering.guestOrder')
     .select(['id', 'covers', 'channel'])
@@ -24,7 +32,7 @@ export async function guestTaste(ctx: Ctx, guestId: string) {
     .orderBy('openedAt', 'desc')
     .limit(VISITS)
     .execute()
-  if (orders.length === 0) return usualOf([])
+  if (orders.length === 0) return []
   const ids = orders.map((o) => o.id)
   const lines = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -42,7 +50,7 @@ export async function guestTaste(ctx: Ctx, guestId: string) {
     .where('orderId', 'in', ids)
     .execute()
 
-  const visits: PastVisit[] = orders.flatMap((order) => {
+  return orders.flatMap((order) => {
     const own = new Set(phones.filter((p) => p.orderId === order.id).flatMap((p) => p.lineIds))
     const alone = ALONE.has(order.channel) || order.covers === 1
     const visit: PastLine[] = lines
@@ -57,7 +65,6 @@ export async function guestTaste(ctx: Ctx, guestId: string) {
           options: wanted(p.options),
         })),
       }))
-    return visit.length ? [visit] : []
+    return visit.length ? [{ orderId: order.id, lines: visit }] : []
   })
-  return usualOf(visits)
 }

@@ -76,7 +76,7 @@ const startVisit = (route: Place) =>
   route.place === 'table'
     ? api.scan(route.code)
     : route.place === 'shop'
-      ? api.shopStart(route.branch)
+      ? api.shopStart(route.branch, new URLSearchParams(location.search).get('k'))
       : api.kioskStart()
 
 interface Loaded {
@@ -101,11 +101,15 @@ function useVisit(route: Place) {
           path: string
           visit: GuestVisit
         } | null
-        let visit = !fresh && saved?.path === path ? saved.visit : null
+        // A link that says who they are starts afresh, whatever was open on this phone before.
+        const key = new URLSearchParams(location.search).has('k')
+        let visit = !fresh && !key && saved?.path === path ? saved.visit : null
         const again = visit !== null
         if (!visit) {
           visit = await startVisit(route)
           localStorage.setItem(VISIT_KEY, JSON.stringify({ path, visit }))
+          // Out of the address, so that it is not passed on with a screenshot or a share.
+          if (key) history.replaceState(null, '', path)
         }
         try {
           const [menu, state] = await Promise.all([api.menu(), api.state()])

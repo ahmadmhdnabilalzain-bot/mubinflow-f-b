@@ -330,5 +330,7 @@
   "audit.do_not_call_removed": "أزال رقماً من قائمة عدم الاتصال",
   "audit.message_retried": "أعاد إرسال رسالة لم تصل",
   "kind.receipt": "الإيصال",
-  "kind.payment_link": "رابط الدفع"
+  "kind.payment_link": "رابط الدفع",
+  "behaviour.chat_ordering": "استقبال الطلبات عبر واتساب",
+  "behaviour.chat_ordering_hint": "كلمة «طلب» ترسل رابط متجركم. «نفس الطلب» يعرض طلبهم السابق للتأكيد. وكل ما يخص الحساسية يذهب إلى فريقكم."
 }

@@ -10,6 +10,7 @@ import { getBranch, getCompany } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
 import { guestBrand, lookOf } from './brand.ts'
+import { readGuestPass } from './links.ts'
 import { startVisit } from './visit.ts'
 
 const shopRow = (ctx: Ctx) =>
@@ -151,12 +152,14 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
   })
 }
 
-export function shopStart(ctx: PublicCtx, branchId: string): Promise<GuestVisit> {
+export function shopStart(ctx: PublicCtx, branchId: string, key?: string): Promise<GuestVisit> {
   return atShop(ctx, branchId, async (c) => {
     if (!(await shopSettings(c)).enabled) throw notFound('Shop')
+    // A link too old to say who they are still opens the shop.
+    const guestId = key ? ((await readGuestPass(c, key)) ?? undefined) : undefined
     return startVisit(
       c,
-      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}` },
+      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}`, guestId },
       ctx,
     )
   })

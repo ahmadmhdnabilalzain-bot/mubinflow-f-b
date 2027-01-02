@@ -17,6 +17,14 @@ export {
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { lateTickets, openOrders } from './application/export.ts'
+export {
+  type LastOrder,
+  lastOrder,
+  orderAgain,
+  type Placed,
+  previewOrder,
+  shopLink,
+} from './application/guest/chat-order.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { addLines, repeatAndSend } from './application/send.ts'

@@ -23,6 +23,8 @@ interface VisitData {
   /** The way back to the page, for returning from a payment. */
   path: string
   startedAt: string
+  /** Who this is, when they came from a link sent to their own number. */
+  guestId?: string | undefined
 }
 
 export function visitData(ctx: Ctx): VisitData {
@@ -73,6 +75,7 @@ export async function lockVisit(ctx: Ctx): Promise<Visit> {
       branchId: ctx.branch,
       place: data.place,
       tableId: data.tableId,
+      guestId: data.guestId ?? null,
       startedAt: data.startedAt,
     })
     .onConflict((c) => c.doNothing())

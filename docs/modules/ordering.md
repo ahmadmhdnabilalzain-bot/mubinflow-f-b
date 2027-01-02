@@ -41,6 +41,10 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 
 The incoming-call window and the inbox open an order in the caller's name. Beside the menu, staff set pick-up or delivery, the area (its fee becomes a line), the address (past ones offered) and the time, see the promised time and add the usual with one tap. "Send a pay link" texts a link to `/bill/<token>`; with "cook only once paid" it is a pay-first order. Opening the link starts a short guest session, so that the cloud passes the payment to a venue's own server.
 
+### Ordering by WhatsApp
+
+Switched on under Settings, Calls and messages. "Order" gets the shop's link; it carries a pass, good for two hours, with which the shop knows the guest's allergies and usual. "The same again" is placed as a preview and undone, so that every rule of the shop answers before anything is offered, then read back with the total; only "yes" places it, and only at that total. Anything naming an allergy, and any dish that meets an allergy on the profile, goes to staff. A branch with its own server gets the link only: the order is then placed in the shop, which the cloud passes on.
+
 ### A photographed table code
 
 Sending never waits for a waiter, so by default nothing stops a photo of a code except: the session is short and ends with the bill, each phone and table has limits, the card's code can be replaced, and staff are told when a phone orders at a table nobody had opened. The owner can add one of two checks: staff open the table first, or a four-digit code of the day on the table (5 wrong tries per page, 40 per table per day). Location checks were left out: indoors they fail and guests refuse them.

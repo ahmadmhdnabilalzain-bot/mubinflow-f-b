@@ -129,7 +129,8 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   const settings = await guestSettings(ctx)
   const mode = await modeOf(ctx, data)
   const profile = await feeProfile(ctx, { channel: CHANNEL_OF[data.place] })
-  const known = visit?.guestId ? await guestForOrder(ctx, visit.guestId) : null
+  const guestId = visit ? visit.guestId : data.guestId
+  const known = guestId ? await guestForOrder(ctx, guestId) : null
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)

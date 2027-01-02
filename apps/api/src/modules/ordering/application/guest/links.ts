@@ -47,3 +47,25 @@ export async function withLink<T>(
     return work(inside, id)
   })
 }
+
+/** A link that says who its holder is, for a while. Sent only to the guest's own number. */
+export async function guestPass(ctx: Ctx, guestId: string, minutes: number): Promise<string> {
+  const until = Math.floor(ctx.now.getTime() / 60_000) + minutes
+  return [pack(guestId), until.toString(36), await passMac(ctx, guestId, until)].join('.')
+}
+
+const passMac = async (ctx: Ctx, guestId: string, until: number) => {
+  const hash = await ctx.keyedHash(`ordering.guest_pass:${ctx.branch}:${guestId}:${until}`)
+  return Buffer.from(hash.slice(0, 32), 'hex').toString('base64url')
+}
+
+/** Whose link this is, or null when it is made up or too old. */
+export async function readGuestPass(ctx: Ctx, pass: string): Promise<string | null> {
+  const [who = '', when = '', mac = ''] = pass.split('.')
+  const guestId = unpack(who)
+  const until = Number.parseInt(when, 36)
+  if (!z.uuid().safeParse(guestId).success || !(until * 60_000 > ctx.now.getTime())) return null
+  const expected = Buffer.from(await passMac(ctx, guestId, until))
+  const given = Buffer.from(mac)
+  return expected.length === given.length && timingSafeEqual(expected, given) ? guestId : null
+}

@@ -23,7 +23,7 @@ import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts
 export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
   implement.public(api.shopInfo, (ctx, { params }) => shopInfo(ctx, params.branchId))
-  implement.public(api.shopStart, (ctx, { params }) => shopStart(ctx, params.branchId))
+  implement.public(api.shopStart, (ctx, { params, query }) => shopStart(ctx, params.branchId, query.key))
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
   implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
   implement(api.rate, (ctx, { body }) => rateVisit(ctx, body))

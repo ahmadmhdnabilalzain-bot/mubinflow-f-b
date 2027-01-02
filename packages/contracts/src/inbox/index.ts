@@ -227,6 +227,8 @@ export type MessagingAccount = z.infer<typeof MessagingAccount>
 export const InboxSettings = z.object({
   /** Answer simple booking requests on WhatsApp with buttons. */
   chatBooking: z.boolean().default(false),
+  /** Answer "order" with the shop's link and "the same again" with the last order to confirm. */
+  chatOrdering: z.boolean().default(false),
   /** Keep the address of a call recording when the phone system sends one. Callers must be told. */
   keepRecordings: z.boolean().default(false),
   menuUrl: z.union([z.url(), z.literal('')]).default(''),
