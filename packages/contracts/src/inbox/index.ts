@@ -173,7 +173,7 @@ export type MessageText = z.infer<typeof MessageText>
 export const EditableText = MessageText.extend({ places: z.array(z.string()) })
 export type EditableText = z.infer<typeof EditableText>
 
-export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar'])
+export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar', 'box'])
 export type PhoneSystem = z.infer<typeof PhoneSystem>
 
 export const PhoneLine = z.object({
