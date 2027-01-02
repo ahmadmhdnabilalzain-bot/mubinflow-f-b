@@ -181,7 +181,46 @@ export const OwnerHome = z.object({
   /** What the whole day a week ago ended at. */
   lastWeekDayFils: z.int(),
   /** Null when the person may not see profit, or on a venue's own server, where the books are not kept. */
-  profit: z.object({ netFils: z.int(), staffEstimated: z.boolean() }).nullable(),
+  profit: z
+    .object({
+      /** So far: sales and ingredients as they are, wages and other costs only up to this time of day. */
+      netFils: z.int(),
+      staffEstimated: z.boolean(),
+      /** How much of a usual trading day has passed. 10000 is all of it. */
+      dayShareBp: z.int(),
+    })
+    .nullable(),
+  /** The day before, whole. Null when nothing was sold then. */
+  yesterday: z
+    .object({
+      businessDay: IsoDate,
+      salesFils: z.int(),
+      orders: z.int(),
+      profitFils: z.int().nullable(),
+      voids: z.int(),
+      voidsFils: z.int(),
+      best: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
+    })
+    .nullable(),
+  /** What the rest of today is expected to bring. */
+  tonight: z.object({
+    /** The whole day's expected sales. Null until there is enough history. */
+    expectedFils: z.int().nullable(),
+    basedOn: z.int(),
+    bookings: z.int(),
+    bookedGuests: z.int(),
+    bookedValueFils: z.int().nullable(),
+  }),
+  /** Null when the person may not see attendance. */
+  staff: z
+    .object({
+      here: z.int(),
+      expected: z.int(),
+      missing: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), from: z.string() })),
+    })
+    .nullable(),
+  /** Suggested changes waiting for a decision. Null when the person may not see costs. */
+  actions: z.object({ count: z.int(), worthFils: z.int() }).nullable(),
   hours: z.array(z.object({ hour: z.int(), salesFils: z.int(), lastWeekFils: z.int() })),
   openTables: z.object({ tables: z.int(), orders: z.int(), openFils: z.int() }).nullable(),
   drawers: z.array(z.object({ name: z.string(), person: z.string(), expectedFils: z.int() })).nullable(),

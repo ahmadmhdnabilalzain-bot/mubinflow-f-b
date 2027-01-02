@@ -32,7 +32,13 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       MF_AI_PRACTICE: '1',
       MF_AI_ANTHROPIC_KEY: 'practice',
       MF_AI_MODELS: '{"anthropic":"practice"}',
-      MF_AI_PRICES: '{"practice":{"input":0,"output":0}}',
+      // Pictures too: nothing is sent, and this file comes back for every picture asked for.
+      MF_AI_FAL_KEY: 'practice',
+      MF_AI_GEMINI_KEY: 'practice',
+      MF_AI_IMAGE_MODELS: '{"gemini":"practice-picture","fal":"practice/picture"}',
+      MF_AI_PRACTICE_PICTURE: 'e2e/support/practice-picture.jpg',
+      MF_AI_PRICES:
+        '{"practice":{"input":0,"output":0},"practice-picture":{"input":0,"output":0,"image":0.04},"practice/picture":{"input":0,"output":0,"image":0.04}}',
     },
   }
 }

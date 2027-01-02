@@ -18,6 +18,15 @@ test('an owner gives the website a key, adds a webhook and stops the key', async
   await page.getByRole('button', { name: 'I have copied it' }).click()
   await expect(page.getByText(key)).toHaveCount(0)
 
+  // The same key connects an assistant at the address shown, and gives it only what the key may read.
+  const address = (await page.locator('code', { hasText: /\/api\/mcp$/ }).innerText()).trim()
+  const listed = await page.request.post(address, {
+    headers: { authorization: `Bearer ${key}` },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+  })
+  const tools = (await listed.json()).result.tools.map((tool: { name: string }) => tool.name)
+  expect(tools).toEqual(['key', 'menu'])
+
   await page.getByLabel('Address to tell').fill('https://example.com/hooks')
   await page.getByLabel('An invoice is issued').click()
   await page.getByRole('button', { name: 'Add address' }).click()
@@ -43,5 +52,6 @@ test('integrations are accessible and fit a phone, in both languages', async ({ 
   await useArabic(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'الربط مع البرامج' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'مساعد الذكاء الاصطناعي الخاص بكم' })).toBeVisible()
   await expectGoodPage(page)
 })

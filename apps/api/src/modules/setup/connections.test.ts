@@ -1,4 +1,12 @@
-import { inboxApi, setupApi, type VenueConnection } from '@mubinflow/contracts'
+import {
+  aiApi,
+  channelsApi,
+  inboxApi,
+  reservationsApi,
+  setupApi,
+  type VenueConnection,
+} from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
 import type { callOutside } from '../../platform/outside.ts'
@@ -40,6 +48,52 @@ describe('the connections of a venue', () => {
     expect(of(after, 'whatsapp').state).toBe('not_connected')
     const gone = await company.owner.call(setupApi.disconnect, { params: { key: 'phone' } })
     expect(of(gone, 'phone').state).toBe('not_connected')
+  })
+
+  it('shows the language model, what it still misses, and switches it off', async () => {
+    const company = await t.company()
+    await company.owner.call(aiApi.saveKey, { body: { provider: 'anthropic', apiKey: null } })
+    await company.owner.call(aiApi.save, {
+      body: { provider: 'anthropic', keySource: 'own', models: {}, monthlyLimitFils: 5_000 },
+    })
+    const without = of(await company.owner.call(setupApi.connections), 'ai')
+    expect(without.state).toBe('needs_attention')
+    expect(without.notes).toEqual(['ai_no_key'])
+    const off = await company.owner.call(setupApi.disconnect, { params: { key: 'ai' } })
+    expect(of(off, 'ai').state).toBe('not_connected')
+  })
+
+  it('names a missing field of an SMS company as a missing key', async () => {
+    const company = await t.company()
+    await company.owner.call(inboxApi.saveAccount, {
+      params: { branchId: company.branchId },
+      body: { channel: 'sms', provider: 'http' },
+    })
+    const sms = of(await company.owner.call(setupApi.connections), 'sms')
+    expect(sms.state).toBe('needs_attention')
+    expect(sms.notes).toContain('missing_keys')
+    expect(sms.notes.filter((n) => n === 'missing_keys')).toHaveLength(1)
+  })
+
+  it('shows courier companies and booking sites, and switches them off', async () => {
+    const company = await t.company()
+    await company.owner.call(channelsApi.saveCourier, {
+      params: { id: newId() },
+      body: { name: 'Practice riders', provider: 'practice' },
+    })
+    await company.owner.call(reservationsApi.saveChannel, {
+      params: { id: newId() },
+      body: { name: 'A booking site', kind: 'practice', enabled: true },
+    })
+    const on = await company.owner.call(setupApi.connections)
+    expect(of(on, 'couriers')).toMatchObject({ state: 'untried', notes: ['practice_only'] })
+    expect(of(on, 'booking_sites')).toMatchObject({ state: 'untried', name: 'A booking site' })
+    await company.owner.call(setupApi.disconnect, { params: { key: 'couriers' } })
+    const off = await company.owner.call(setupApi.disconnect, { params: { key: 'booking_sites' } })
+    expect([of(off, 'couriers').state, of(off, 'booking_sites').state]).toEqual([
+      'not_connected',
+      'not_connected',
+    ])
   })
 
   it('asks Meta for the venue’s own number and its texts, and believes only the answer', async () => {

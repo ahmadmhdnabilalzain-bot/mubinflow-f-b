@@ -129,7 +129,9 @@ export function DishSearch({
                             <Check className="size-5" strokeWidth={3} aria-hidden />
                           </span>
                         )}
-                        <span className="min-w-0 font-medium break-words">{localName(dish)}</span>
+                        <span className={cx('min-w-0 font-medium break-words', !dish.pictureKey && 'pe-9')}>
+                          {localName(dish)}
+                        </span>
                         <span className="text-sm text-ink-soft" dir={lang === 'ar' ? 'ltr' : 'rtl'}>
                           {lang === 'ar' ? dish.name : dish.nameAr}
                         </span>

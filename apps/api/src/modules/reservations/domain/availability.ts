@@ -133,6 +133,35 @@ export function chooseTables(
   return roomy ? [roomy.id] : null
 }
 
+/**
+ * The tables a party takes when it picks one: that table alone when the party fits, otherwise it and as few of the
+ * free tables that can be pushed against it as will do. Null when even those are not enough.
+ */
+export function tablesWith(free: readonly TableSpec[], id: string, party: number): string[] | null {
+  const byId = new Map(free.map((t) => [t.id, t]))
+  const own = byId.get(id)
+  if (!own) return null
+  let groups = [{ ids: [id], seats: own.seats }]
+  for (let size = 1; size <= MAX_JOINED; size++) {
+    const fits = groups.filter((g) => g.seats >= party).sort((a, b) => a.seats - b.seats)[0]
+    if (fits) return fits.ids
+    const next: typeof groups = []
+    const seen = new Set<string>()
+    for (const group of groups) {
+      for (const other of group.ids.flatMap((i) => byId.get(i)?.combinesWith ?? [])) {
+        const table = byId.get(other)
+        const ids = [...group.ids, other]
+        const key = [...ids].sort().join()
+        if (!table || group.ids.includes(other) || seen.has(key)) continue
+        seen.add(key)
+        next.push({ ids, seats: group.seats + table.seats })
+      }
+    }
+    groups = next.slice(0, 200)
+  }
+  return null
+}
+
 function joinTables(pool: readonly TableSpec[], party: number): string[] | null {
   const byId = new Map(pool.map((t) => [t.id, t]))
   let groups = pool.map((t) => ({ ids: [t.id], seats: t.seats }))

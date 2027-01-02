@@ -1,7 +1,7 @@
 import { BookInput, type Reservation, reservationsApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useAction } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import { Button, Dialog, SelectField, TextField, useErrorText, useToast } from '@/shared/ui'
 import { DetailsFields, detailsBody, NO_DETAILS } from './details-fields.tsx'
 import { PartySize } from './party-size.tsx'
@@ -28,6 +28,7 @@ export function BookingDialog({
   onClose: (booked?: Reservation) => void
 }) {
   const t = useT('reservations')
+  const { lang } = useI18n()
   const errorText = useErrorText('reservations')
   const toast = useToast()
   const [party, setParty] = useState(2)
@@ -36,7 +37,7 @@ export function BookingDialog({
   const [name, setName] = useState(initial?.name ?? '')
   const [phone, setPhone] = useState(initial?.phone ?? '')
   const [source, setSource] = useState<'phone' | 'staff' | 'whatsapp' | 'partner'>('phone')
-  const [details, setDetails] = useState(NO_DETAILS)
+  const [details, setDetails] = useState(() => ({ ...NO_DETAILS, language: lang }))
   const [problem, setProblem] = useState<string>()
   const done = (r: Reservation) => {
     toast('done', t('booked_toast', { name: r.name }))

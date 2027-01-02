@@ -13,13 +13,16 @@ test('a picture is made, approved, and the guest is told it was made by a comput
 
   await page.goto('/menu/made-pictures')
   const latte = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Latte' }) })
-  await expect(latte.getByRole('button', { name: 'Make a picture' })).toHaveCount(0)
+  await expect(latte.getByRole('button', { name: /^Make proposals/ })).toHaveCount(0)
   await page.getByRole('switch', { name: 'Let a service make pictures' }).click()
-  await latte.getByRole('button', { name: 'Make a picture' }).click()
+  // The price stands on the screen before anything is asked for.
+  await expect(page.getByText(/AED.*a picture\. Used this month/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Make proposals for \d+ dishes · about AED/ })).toBeVisible()
+  await latte.getByRole('button', { name: /^Make proposals · about AED/ }).click()
   await expect(latte.getByText('To approve')).toBeVisible()
-  await expect(latte.getByRole('img', { name: 'Picture made for Latte' })).toBeVisible()
+  await expect(latte.getByRole('img', { name: 'Proposal 2 for Latte' })).toBeVisible()
   await expectGoodPage(page)
-  await latte.getByRole('button', { name: 'Approve this picture' }).click()
+  await latte.getByRole('button', { name: 'Use picture 2' }).click()
   await expect(latte.getByText('Made by computer')).toBeVisible()
 
   const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()

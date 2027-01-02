@@ -4,6 +4,7 @@ import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
+import { bankReport } from '../application/bank-report.ts'
 import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
 import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
 import {
@@ -173,6 +174,7 @@ export function ledgerRoutes(implement: Implement): void {
     await recordReminder(ctx, params.id)
     return ok
   })
+  implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
   implement(ledgerApi.vatPayments, (ctx) => listVatPayments(ctx))
   implement(ledgerApi.recordVatPayment, async (ctx, { body }) => {
