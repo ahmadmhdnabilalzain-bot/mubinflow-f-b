@@ -12,9 +12,11 @@ import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
 import { AppBar } from './app-bar.tsx'
+import { inBasket, lineOf, oneLess, oneMore } from './basket.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
+import { least, quickLine } from './choices.ts'
 import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
 import { Known } from './known.tsx'
@@ -348,6 +350,8 @@ function Visit({
   // Where the guest only pays, the bill is what they came for.
   const [tab, setTab] = useState<'menu' | 'order'>(state.mode === 'pay_only' ? 'order' : 'menu')
   const [picked, setPicked] = useState<GuestItem | null>(null)
+  // The line of the basket being changed, and whether the basket was open then.
+  const [editing, setEditing] = useState<{ key: string; fromCart: boolean } | null>(null)
   const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
   const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean; payBy: string | null } | null>(
     null,
@@ -380,6 +384,7 @@ function Visit({
     setSent(null)
     setSheet(null)
     setPicked(null)
+    setEditing(null)
     setTab('menu')
     setLow(false)
     restart()
@@ -414,6 +419,40 @@ function Visit({
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
+
+  const allergies = [...new Set([...(state.known?.allergies ?? []), ...mine])]
+  const edit = (line: Chosen, fromCart: boolean) => {
+    const item = menu.items.find((i) => i.id === line.input.menuItemId)
+    if (!item) return
+    setEditing({ key: line.key, fromCart })
+    setSheet(null)
+    setPicked(item)
+  }
+  const closeDish = () => {
+    setPicked(null)
+    if (editing?.fromCart) setSheet('cart')
+    setEditing(null)
+  }
+  const change = (next: Chosen[]) => {
+    setCart(next)
+    setSent(null)
+  }
+  const basket = canOrder
+    ? {
+        qty: (item: GuestItem) => inBasket(here, item.id),
+        add: (item: GuestItem) => {
+          const line = quickLine(item, allergies)
+          if (line) change([...here, { key: newId(), input: line }])
+          else setPicked(item)
+        },
+        more: (item: GuestItem) => change(oneMore(here, item.id)),
+        less: (item: GuestItem) => change(oneLess(here, item.id, least(item))),
+        edit: (item: GuestItem) => {
+          const line = lineOf(here, item.id)
+          if (line) edit(line, false)
+        },
+      }
+    : undefined
 
   if (kiosk && sent) {
     return (
@@ -564,7 +603,7 @@ function Visit({
           ) : (
             <>
               <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
-              <Menu menu={menu} wants={wants} onPick={setPicked} />
+              <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
             </>
           )}
           {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
@@ -586,13 +625,17 @@ function Visit({
         <ItemSheet
           menu={menu}
           item={picked}
-          allergies={[...new Set([...(state.known?.allergies ?? []), ...mine])]}
+          allergies={allergies}
           canOrder={canOrder}
-          onClose={() => setPicked(null)}
+          line={here.find((l) => l.key === editing?.key)?.input}
+          onClose={closeDish}
           onAdd={(input) => {
-            setCart([...here, { key: newId(), input }])
-            setSent(null)
-            setPicked(null)
+            change(
+              editing
+                ? here.map((l) => (l.key === editing.key ? { ...l, input } : l))
+                : [...here, { key: newId(), input }],
+            )
+            closeDish()
           }}
         />
       )}
@@ -608,6 +651,7 @@ function Visit({
             setCart(next)
             if (next.length === 0) setSheet(null)
           }}
+          onEdit={(line) => edit(line, true)}
           onClose={() => setSheet(null)}
           onPartly={refresh}
           onStale={refresh}

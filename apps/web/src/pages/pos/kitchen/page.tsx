@@ -5,6 +5,7 @@ import { useHasFeature } from '@/entities/account'
 import { useNow, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { OilDueBar } from '@/features/compliance/fryer-oil'
+import { Arrivals } from '@/features/ordering/arrivals.tsx'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { KitchenIftarBar } from '@/features/ordering/iftar.tsx'
@@ -114,6 +115,19 @@ export default function KitchenPage() {
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
+      <Arrivals
+        items={
+          board.data && !board.isPlaceholderData
+            ? board.data.tickets
+                .filter((ticket) => ticket.state === 'new')
+                .map((ticket) => ({
+                  id: ticket.id,
+                  name: ticket.tableNames.join(' + ') || `#${ticket.orderNumber}`,
+                }))
+            : undefined
+        }
+        say={(names) => t('arrivals.ticket', { names })}
+      />
       <PosHeader title={t('kds.title')}>
         <Button
           size="lg"

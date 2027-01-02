@@ -53,7 +53,7 @@ test('the owner draws an area and a guest inside it is reached by their location
   const guest = await context.newPage()
   guest.on('pageerror', (e) => errors.push(String(e)))
   await guest.goto(`/order/${company.branchId}`)
-  await guest.getByRole('button', { name: /لاتيه/ }).click()
+  await guest.getByRole('button', { name: /^لاتيه/ }).click()
   const dialog = guest.getByRole('dialog')
   await dialog.getByRole('button', { name: /^أضف/ }).click()
   await guest.getByRole('button', { name: /طلبك/ }).last().click()

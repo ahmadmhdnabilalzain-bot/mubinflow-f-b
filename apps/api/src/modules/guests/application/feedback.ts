@@ -8,6 +8,7 @@ import { dueBy, isComplaint, isOverdue } from '../domain/complaints.ts'
 import { preparedAnswer } from '../domain/review-answers.ts'
 import { branchesSeen, complaintSettings } from './complaint-cases.ts'
 import { resolveGuest } from './profiles.ts'
+import { makePromise } from './promises.ts'
 import { issue } from './value.ts'
 
 export async function addFeedback(
@@ -178,6 +179,7 @@ export async function handleFeedback(
     offerFils?: number | undefined
     costFils?: number | undefined
     askOk?: boolean | undefined
+    promise?: string | undefined
   },
 ): Promise<void> {
   const { note, offerFils } = input
@@ -205,6 +207,15 @@ export async function handleFeedback(
       reason: 'Making up for a visit',
     })
     offer = { offerFils, offerAccountId }
+  }
+  if (input.promise) {
+    ctx.require('guests.promise')
+    if (!row.guestId) throw invalid('offer_needs_guest', 'Nobody to give it to: no guest is on this feedback')
+    await makePromise(ctx.inBranch(row.branchId), {
+      guestId: row.guestId,
+      what: input.promise,
+      feedbackId: id,
+    })
   }
   // One question afterwards, only where the guest agreed to it. It goes from the branch they visited.
   let asking = {}

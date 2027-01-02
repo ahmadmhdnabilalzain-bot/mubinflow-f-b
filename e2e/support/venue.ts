@@ -68,6 +68,33 @@ export async function stockVenue(company: { companyId: string; branchId: string 
   }
 }
 
+/** A dish with nothing to choose, which the menu fixture has none of. */
+export async function addSimpleDish(
+  company: { companyId: string; branchId: string },
+  menu: { brandId: string; sectionId: string },
+  dish: { name: string; nameAr: string; priceFils: number },
+): Promise<void> {
+  const app = await buildApp(
+    loadConfig({ ...process.env, MF_DATABASE_URL: DATABASE, MF_LOG_LEVEL: 'silent' }),
+  )
+  try {
+    await runAs(app.services, { ...company, actor: SYSTEM_ACTOR }, async (ctx) => {
+      const id = ctx.newId()
+      const { companyId } = ctx
+      await ctx.tx
+        .insertInto('catalog.item')
+        .values({ id, companyId, brandId: menu.brandId, type: 'drink', allergensConfirmed: true, ...dish })
+        .execute()
+      await ctx.tx
+        .insertInto('catalog.sectionItem')
+        .values({ id: ctx.newId(), companyId, sectionId: menu.sectionId, itemId: id, position: 99 })
+        .execute()
+    })
+  } finally {
+    await app.close()
+  }
+}
+
 /** As if what was used just now had also been used a week before: a journey cannot wait for history. */
 export async function useAWeekAgo(company: { companyId: string; branchId: string }, ingredientId: string) {
   const app = await buildApp(

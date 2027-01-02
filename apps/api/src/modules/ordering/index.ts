@@ -57,6 +57,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  closedBills,
   guardSplit,
   type PaymentOptions,
   type PaymentResult,
@@ -114,7 +115,7 @@ export {
 } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
-export { onOrderChanged, paymentGone } from './application/shared.ts'
+export { onOrderChanged, partNotPaid } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 /** The only file other modules may import from ordering. */
 export { leftoversOffered } from './application/surplus.ts'

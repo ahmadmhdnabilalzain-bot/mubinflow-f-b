@@ -36,6 +36,7 @@ import {
   SetAvailability,
   SoldBy,
   StockFollowRow,
+  WaitingDish,
 } from './manage.ts'
 import { ApplyMenuReading, MenuReading, MenuReadingResult } from './menu-reading.ts'
 import {
@@ -962,6 +963,26 @@ export const catalogApi = {
     wholeCompany: true,
     body: ImportRequest,
     response: ImportResult,
+  }),
+  waitingDishes: endpoint({
+    method: 'GET',
+    path: '/catalog/waiting',
+    summary: 'Dishes brought in that wait for their check before they go on a menu',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    response: z.array(WaitingDish),
+  }),
+  confirmDishes: endpoint({
+    method: 'POST',
+    path: '/catalog/waiting/confirm',
+    summary: 'Confirm allergens, pork and alcohol of many dishes, and put them on their menus',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ ids: z.array(Id).min(1).max(2000) }),
+    response: z.object({
+      confirmed: z.int(),
+      refused: z.array(z.object({ name: z.string(), code: z.string() })),
+    }),
   }),
   menuStyle: endpoint({
     method: 'GET',

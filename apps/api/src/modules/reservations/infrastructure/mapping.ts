@@ -48,6 +48,8 @@ export const toReservation = (
   minSpendFils: Number(r.minSpendFils),
   aheadFils: Number(r.aheadFils),
   ahead: r.aheadOrderId !== null,
+  confirmBy: r.confirmBy,
+  blind: r.blind,
   chosenByGuest: r.chosenByGuest,
   payBy: r.payBy,
   lateMinutes: r.lateMinutes,

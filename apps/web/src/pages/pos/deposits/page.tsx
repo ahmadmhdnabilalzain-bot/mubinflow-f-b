@@ -2,6 +2,7 @@ import { type Deposit, paymentsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { DepositFacts } from '@/features/payments/deposit-choice.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -25,7 +26,6 @@ const METHODS = ['cash', 'card', 'bank_transfer'] as const
 /** Money taken before a visit, waiting to be used on a bill. */
 export default function DepositsPage() {
   const t = useT('payments')
-  const format = useFormat()
   const toast = useToast()
   const errorText = useErrorText('payments')
   const onError = (e: unknown) => toast('error', errorText(e))
@@ -101,13 +101,10 @@ export default function DepositsPage() {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface p-3"
                     >
                       <div>
-                        <p className="font-semibold">
-                          {deposit.detail ?? t('pay.deposit_of_booking')} ·{' '}
-                          <span className="num">{format.money(deposit.leftFils)}</span>
-                        </p>
-                        <p className="text-sm text-ink-soft">
-                          {format.dateTime(deposit.takenAt)} · {t(`method.${deposit.method}`)}
-                        </p>
+                        <DepositFacts deposit={deposit} />
+                        {deposit.toReturn && (
+                          <p className="font-semibold text-warn">{t('deposit.bill_paid')}</p>
+                        )}
                       </div>
                       <Button size="lg" variant="secondary" onClick={() => setBack(deposit)}>
                         {t('deposit.give_back')}
@@ -171,6 +168,7 @@ function Return({ deposit, onClose }: { deposit: Deposit; onClose: () => void })
         </Button>
       }
     >
+      <DepositFacts deposit={deposit} />
       <TextField label={t('refund.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
     </Dialog>
   )

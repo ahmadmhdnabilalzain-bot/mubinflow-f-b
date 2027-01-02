@@ -119,3 +119,18 @@ export async function bookingsOfOrder(ctx: Ctx, orderId: string): Promise<string
     .execute()
   return rows.map((r) => r.id)
 }
+
+/** Whose each booking is and when, for whoever looks at the deposits held. */
+export async function depositSubjects(
+  ctx: Ctx,
+  referenceIds: readonly string[],
+): Promise<Map<string, { who: string; forAt: string }>> {
+  if (referenceIds.length === 0) return new Map()
+  const rows = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select(['id', 'name', 'startsAt'])
+    .where('branchId', '=', ctx.branch)
+    .where('id', 'in', [...referenceIds])
+    .execute()
+  return new Map(rows.map((r) => [r.id, { who: r.name, forAt: r.startsAt }]))
+}

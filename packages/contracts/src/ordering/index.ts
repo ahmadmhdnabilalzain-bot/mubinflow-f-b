@@ -367,8 +367,11 @@ export const SplitInput = z.discriminatedUnion('by', [
   z.object({ by: z.literal('even'), ways: z.int().min(2).max(50) }),
   /** What each person pays, adding up to what is still open. */
   z.object({ by: z.literal('amount'), amounts: z.array(z.int().min(1)).min(2).max(50) }),
-  /** What share of what is still open each person pays, in whole percent, together 100. */
-  z.object({ by: z.literal('percent'), percents: z.array(z.int().min(1).max(99)).min(2).max(20) }),
+  /** What share of what is still open each person pays, in percent with up to two decimals, together 100. */
+  z.object({
+    by: z.literal('percent'),
+    percents: z.array(z.number().min(0.01).max(99.99).multipleOf(0.01)).min(2).max(20),
+  }),
   /** Lines per check. A line listed on several checks is shared between them. The rest stays together. */
   z.object({ by: z.literal('items'), checks: z.array(z.array(Id).min(1).max(300)).min(1).max(50) }),
 ])

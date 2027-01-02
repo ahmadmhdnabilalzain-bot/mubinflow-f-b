@@ -22,7 +22,8 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Profit of a night** is net sales of the trading day less performer fee, promotion and commissions. The cost of drinks and food is not taken off.
 - **Following the bill:** ordering calls `onOrderChanged` inside the transaction that changed an order. Nightlife uses it (`application/follow.ts`) so that a charged top-up is only what is still missing (a top-up taken off by a manager can be charged again), and entry credit goes back to the wristband when what it paid for is given free or cancelled. Nothing changes once money was taken for the line.
 - **Entry credit counts towards a minimum spend**: the guest paid it at the door. A comp does not: a table under its minimum still pays the minimum.
-- **A VIP deposit** is taken on the booking and offered first on that table's bill (`referToDeposits` in payments).
+- **A VIP deposit** is taken on the booking and offered first on that table's bill (`referToDeposits` in payments). A walk-out uses it before the card.
+- **Lost answers:** actions that add something keep their key until answered (`once` in `useAction`), so a second tap adds nothing.
 - **Ordinary bookings with a minimum** have a `vip_booking` row without a night (`application/booked.ts`), so they are charged by the same code.
 - **A shisha session** can be tied to a bill and shows whether the pipe is on it. Ending one that is not tells the manager.
 - **Unpaid covers** of people already inside show on the shift screen and in the night's report.
@@ -39,7 +40,7 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Crowd:** the licence's number in Night settings caps every night; the door warns managers at nine tenths and shows when the open bills name more people than were counted in.
 - **Promoters:** listed, came and spent (VIP tables, cover charges, bills on or paid with their guests' wristbands). Bills opened without a wristband cannot be traced.
 
-- **Bottles on the way:** each bottle package sold is taken from the bar (scanning its barcode where the menu has one) and confirmed on the table, with names. The night report lists what did not arrive, also bottles taken off the bill after leaving the bar. The table itself is not scanned, and bottles added as single dishes are not followed.
+- **Bottles on the way:** each bottle package sold is taken from the bar (scanning its barcode where the menu has one) and confirmed on the table, with names. The night report lists what did not arrive, also bottles taken off the bill after leaving the bar. A run starts for every package sent on a bill, also by "Same again" or from the order screen. The table itself is not scanned, and bottles added as single dishes are not followed.
 
 ## Decisions
 
