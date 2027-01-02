@@ -138,6 +138,9 @@ export const SellableItem = z.object({
   containsPork: z.boolean(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
+  /** Approved by the health authority as a healthy option. */
+  healthyApproved: z.boolean().optional(),
+  nutriMark: z.enum(['a', 'b', 'c', 'd', 'e']).optional(),
   prepMinutes: z.int().nullable(),
   barcode: z.string().nullable(),
   soldOut: z.boolean(),
@@ -952,6 +955,13 @@ export const catalogApi = {
     wholeCompany: true,
     body: ImportRequest,
     response: ImportResult,
+  }),
+  allergenRules: endpoint({
+    method: 'GET',
+    path: '/catalog/allergen-rules',
+    summary: 'Which allergens have to be declared, and which are only reported to',
+    access: 'catalog.view_menu',
+    response: z.object({ mandatory: z.array(Allergen), other: z.array(Allergen) }),
   }),
   menuStyle: endpoint({
     method: 'GET',

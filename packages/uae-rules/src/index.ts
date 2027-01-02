@@ -1,3 +1,4 @@
+export * from './allergens.ts'
 export * from './bad-debt.ts'
 export * from './fees.ts'
 export * from './food-system.ts'

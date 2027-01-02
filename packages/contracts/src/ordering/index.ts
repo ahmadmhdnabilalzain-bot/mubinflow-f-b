@@ -419,6 +419,8 @@ export const Station = z.object({
   areas: z.array(PrepArea),
   printer: z.string().nullable(),
   backupPrinter: z.string().nullable(),
+  /** Every dish with pork is made here, apart from the rest. */
+  takesPork: z.boolean().optional(),
 })
 export type Station = z.infer<typeof Station>
 export const StationInput = z.object({
@@ -427,6 +429,7 @@ export const StationInput = z.object({
   areas: z.array(PrepArea).max(10).default([]),
   printer: OptionalText,
   backupPrinter: OptionalText,
+  takesPork: z.boolean().optional(),
   archived: z.boolean().default(false),
 })
 export type StationInput = z.infer<typeof StationInput>

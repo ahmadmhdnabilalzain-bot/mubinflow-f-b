@@ -30,7 +30,7 @@ import { assertInCharge, type LineRow, lockOrder, type OrderRow, optionsOf, part
 export async function listStations(ctx: Ctx): Promise<Station[]> {
   const rows = await ctx.tx
     .selectFrom('ordering.station')
-    .select(['id', 'name', 'nameAr', 'areas', 'printer', 'backupPrinter'])
+    .select(['id', 'name', 'nameAr', 'areas', 'printer', 'backupPrinter', 'takesPork'])
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
     .orderBy('position')
@@ -73,6 +73,8 @@ function dishesOf(line: LineRow) {
         area: line.prepArea as PrepArea,
         prepMinutes: line.prepMinutes,
         options: plainOptions(optionsOf(line)),
+        menuItemId: line.menuItemId,
+        optionIds: optionsOf(line).flatMap((o) => o.optionId ?? []),
       },
     ]
   }
@@ -84,7 +86,25 @@ function dishesOf(line: LineRow) {
     area: p.prepArea as PrepArea,
     prepMinutes: p.prepMinutes,
     options: plainOptions([...optionsOf(line), ...p.options]),
+    menuItemId: p.menuItemId,
+    optionIds: [...optionsOf(line), ...p.options].flatMap((o) => o.optionId ?? []),
   }))
+}
+
+/** The dishes that go to the pork station. Looked up only where a branch has one. */
+async function porkDishes<T extends { menuItemId: string | null; optionIds: string[] }>(
+  ctx: Ctx,
+  stations: readonly Station[],
+  dishes: readonly T[],
+): Promise<Set<T>> {
+  if (!stations.some((s) => s.takesPork)) return new Set()
+  const marks = await marksOfItems(ctx, [...new Set(dishes.flatMap((d) => d.menuItemId ?? []))])
+  const extras = (await recipeMarks(ctx)).options
+  return new Set(
+    dishes.filter(
+      (d) => marks.get(d.menuItemId ?? '')?.pork || d.optionIds.some((id) => extras.get(id)?.pork),
+    ),
+  )
 }
 
 /**
@@ -123,10 +143,9 @@ export async function sendLines(
   const dishes = current.flatMap(dishesOf).filter((d) => d.area !== 'none')
   // Alcohol and shisha ordered ahead and paid wait on tickets of their own until the ID has been seen.
   const waitsForId = (line: LineRow) => aheadPaid(order) && !order.idCheckedAge && ageAsked(line) !== null
-  const groups = Map.groupBy(
-    dishes,
-    (d) => `${stationFor(d.area, stations) ?? ''}:${d.line.course}:${waitsForId(d.line)}`,
-  )
+  const porky = await porkDishes(ctx, stations, dishes)
+  const stationOf = (d: (typeof dishes)[number]) => stationFor(d.area, stations, porky.has(d))
+  const groups = Map.groupBy(dishes, (d) => `${stationOf(d) ?? ''}:${d.line.course}:${waitsForId(d.line)}`)
   const now = ctx.now.toISOString()
   const fired: string[] = []
   for (const group of groups.values()) {
@@ -143,7 +162,7 @@ export async function sendLines(
         companyId: ctx.companyId,
         branchId: ctx.branch,
         orderId: order.id,
-        stationId: stationFor(first.area, stations),
+        stationId: stationOf(first),
         course: first.line.course,
         state: held ? 'held' : 'new',
         rush: options.rush ?? false,

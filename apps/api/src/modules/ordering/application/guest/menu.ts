@@ -62,6 +62,8 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         containsPork: i.containsPork,
         minAge: i.minAge,
         calories: i.calories,
+        ...(i.healthyApproved ? { healthyApproved: true } : {}),
+        ...(i.nutriMark ? { nutriMark: i.nutriMark } : {}),
         soldOut: i.soldOut,
         // Weighed things are agreed with a person.
         askStaff:

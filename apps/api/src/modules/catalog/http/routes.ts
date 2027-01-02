@@ -1,4 +1,6 @@
 import { catalogApi as api } from '@mubinflow/contracts'
+import { ALLERGENS, localDate } from '@mubinflow/core'
+import { mandatoryAllergens } from '@mubinflow/uae-rules'
 import type { Implement } from '../../../platform/http.ts'
 import { availabilityBoard, getSettings, saveSettings, setAvailability } from '../application/availability.ts'
 import { branchMenu, freedoms, saveBranchItem, saveFreedom } from '../application/branch-menu.ts'
@@ -104,6 +106,10 @@ export function catalogRoutes(implement: Implement): void {
 
   implement(api.availability, (ctx) => availabilityBoard(ctx))
   implement(api.setAvailability, (ctx, { body }) => setAvailability(ctx, body))
+  implement(api.allergenRules, async (ctx) => {
+    const mandatory = mandatoryAllergens(localDate(ctx.now))
+    return { mandatory, other: ALLERGENS.filter((a) => !mandatory.includes(a)) }
+  })
   implement(api.menuStyle, (ctx) => menuStyle(ctx))
   implement(api.saveMenuStyle, (ctx, { body }) => saveMenuStyle(ctx, body))
   implement(api.dayPrices, (ctx) => dayPrices(ctx))

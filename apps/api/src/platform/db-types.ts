@@ -126,6 +126,11 @@ export interface CatalogItem {
   minQty: Generated<number>
   perPerson: Generated<boolean>
   marketPrice: Generated<boolean>
+  calorieEvidenceFileId: string | null
+  forChildren: Generated<boolean>
+  healthyApprovedOn: string | null
+  healthyApprovalRef: string | null
+  nutriMark: 'a' | 'b' | 'c' | 'd' | 'e' | null
 }
 
 export interface CatalogItemOptionGroup {
@@ -4450,6 +4455,7 @@ export interface OrderingStation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  takesPork: Generated<boolean>
 }
 
 export interface OrderingSurplus {
