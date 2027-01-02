@@ -14,7 +14,7 @@ const unpack = (part: string) => {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
 }
 
-export type LinkPurpose = 'receipt' | 'bill'
+export type LinkPurpose = 'receipt' | 'bill' | 'pay'
 
 const macOf = async (ctx: Ctx, purpose: LinkPurpose, id: string) => {
   const hash = await ctx.keyedHash(`ordering.${purpose}:${ctx.branch}:${id}`)
@@ -32,7 +32,7 @@ export async function withLink<T>(
   token: string,
   work: (inside: Ctx, id: string) => Promise<T>,
 ): Promise<T> {
-  const missing = () => notFound(purpose === 'bill' ? 'Bill' : 'Receipt')
+  const missing = () => notFound({ bill: 'Bill', receipt: 'Receipt', pay: 'Link' }[purpose])
   const parts = token.split('.')
   const [companyId = '', branchId = '', id = ''] = parts.slice(0, 3).map(unpack)
   const mac = parts[3] ?? ''

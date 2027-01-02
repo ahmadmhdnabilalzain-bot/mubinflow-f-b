@@ -3,6 +3,7 @@ import type {
   guestOrderingApi as Api,
   BodyInput,
   Endpoint,
+  PayLinkPage,
   phoneOrderApi as Phone,
   ResponseOf,
 } from '@mubinflow/contracts'
@@ -71,6 +72,12 @@ export const api = {
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  payLink: (token: string, payment: string | null) =>
+    get<PayLinkPage>(
+      `/public/pay-links/${encodeURIComponent(token)}${payment ? `?payment=${encodeURIComponent(payment)}` : ''}`,
+    ),
+  payLinkPay: (token: string, language: 'en' | 'ar') =>
+    post<{ payUrl: string }>(`/public/pay-links/${encodeURIComponent(token)}/pay`, { language }),
   bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
   openBill: (token: string) =>
     post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),

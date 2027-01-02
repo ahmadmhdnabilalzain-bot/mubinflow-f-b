@@ -3914,6 +3914,7 @@ export interface PaymentsAttempt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  linkId: string | null
 }
 
 export interface PaymentsCashMovement {
@@ -4054,6 +4055,26 @@ export interface PaymentsOwedRefund {
   rowNode: string | null
 }
 
+export interface PaymentsPayLink {
+  id: string
+  companyId: string
+  branchId: string
+  purpose: 'check' | 'deposit' | 'house_account'
+  referenceId: string
+  amountFils: number
+  language: Generated<'en' | 'ar'>
+  expiresAt: string
+  createdBy: string | null
+  createdAt: string
+  sentTo: string | null
+  sentAt: string | null
+  withdrawnAt: string | null
+  withdrawnBy: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsPayment {
   id: string
   companyId: string
@@ -4087,6 +4108,7 @@ export interface PaymentsPayment {
   foreignMinor: number | null
   foreignFils: number | null
   tipsPaymentId: string | null
+  linkId: string | null
 }
 
 export interface PaymentsReceipt {
@@ -7067,6 +7089,7 @@ export interface DB {
   'payments.giftOrder': PaymentsGiftOrder
   'payments.giftPage': PaymentsGiftPage
   'payments.owedRefund': PaymentsOwedRefund
+  'payments.payLink': PaymentsPayLink
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund

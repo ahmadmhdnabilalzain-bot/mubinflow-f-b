@@ -14,6 +14,7 @@ export { auditJournal } from './application/audit-journal.ts'
 export {
   chargeHouseAccount,
   collectFromAccount,
+  houseAccountChoices,
   houseAccountCompanies,
   paymentsOnNoAccount,
 } from './application/house-accounts.ts'

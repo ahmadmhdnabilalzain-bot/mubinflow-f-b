@@ -304,5 +304,16 @@
   "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
   "picture_made_short": "Computer picture",
-  "offer.off_amount": "{amount} comes off your bill."
+  "offer.off_amount": "{amount} comes off your bill.",
+  "paylink.bill": "Your bill, order {number}",
+  "paylink.deposit": "Deposit for your booking",
+  "paylink.account": "Your account",
+  "paylink.part": "This is a part of the bill. {total} is open on it.",
+  "paylink.confirming": "Waiting for the payment company to confirm.",
+  "paylink.until": "This link works until {time}.",
+  "paylink.state.paid": "Paid. Thank you.",
+  "paylink.state.expired": "This link has run out. Ask us for a new one.",
+  "paylink.state.withdrawn": "This link was withdrawn. Ask us for a new one.",
+  "paylink.state.closed": "There is nothing left to pay here.",
+  "error.link_closed": "This link can no longer be paid."
 }

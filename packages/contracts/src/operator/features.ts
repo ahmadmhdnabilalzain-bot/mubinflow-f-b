@@ -82,6 +82,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/guest',
   '/payments',
   '/public/payments',
+  // The guest's side of a payment link: whoever was sent one can pay it.
+  '/public/pay-links',
   '/tax',
   '/sync',
   '/operator',

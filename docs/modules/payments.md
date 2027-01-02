@@ -70,3 +70,11 @@ payment was paid out, never more than the bill. Staff tip shares and insights li
 nobody can be billed for it. With no account yet the till says so and links to where one is added. What the owners
 eat or take is its own tender, "owner": it needs `payments.on_account` and a note of whose it was, and is booked to
 "Money the owners took out".
+
+**Payment links.** `payments.pay_link` says what to ask for: a bill, a booking's deposit or a house account, for how
+long, and for how much (a part of a bill is said to be a part). What was paid is counted from the payments carrying
+`link_id`, so a link is never paid twice: pressing Pay again gives the same payment page, and a paid, run-out or
+withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no sign-in and shows the venue, what the
+money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
+links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
+that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.
