@@ -45,6 +45,8 @@ export async function resolveLines(
     brandId?: string
     areaId?: string | undefined
     guestTags?: readonly string[] | undefined
+    /** When the order is wanted, if that is later. */
+    at?: Date | undefined
     lines: readonly LineRequest[]
   },
 ): Promise<ResolvedLine[]> {

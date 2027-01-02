@@ -33,7 +33,7 @@ import { givenAway } from './money-rules.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { isMistake } from './setup.ts'
-import { about, areaOf, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
+import { about, areaOf, guestOf, markChanged, tableIdsOf, touched, wantedLater } from './shared.ts'
 import {
   assertUnpaid,
   discountRules,
@@ -116,6 +116,8 @@ export async function priceLines(
   // Some prices belong to a part of the room or to a group of guests.
   const who = {
     channel,
+    // Wanted later: the price of that hour, not of the hour it was asked for.
+    at: wantedLater(ctx, order),
     areaId: await areaOf(ctx, await tableIdsOf(ctx, order.id)),
     guestTags: guest?.tags,
   }
@@ -191,6 +193,7 @@ export async function priceLines(
       itemType: line.item.type,
       prepArea: line.item.prepArea,
       soldBy: line.item.soldBy,
+      noDiscounts: line.item.noDiscounts ?? false,
       qty: line.qty,
       unitPriceFils: line.unitPriceFils,
       options: json(line.options),

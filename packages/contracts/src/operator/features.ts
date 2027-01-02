@@ -89,6 +89,7 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  // Treats are a way of paying, like the links above.
   '/public/treats',
   // The venue's own front door for guests. What a plan leaves out is not offered on it.
   '/public-page',
@@ -134,6 +135,8 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/inbox', 'inbox'],
   ['/insights', 'reports'],
   ['/ledger', 'accounting'],
+  ['/dealroom', 'accounting'],
+  ['/public/dealroom', 'accounting'],
   ['/channels', 'delivery'],
   ['/track', 'delivery'],
   ['/nightlife', 'nightlife'],
@@ -255,6 +258,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/credit-note/:id',
   'print/invoice/:id',
   'print/job/:id',
+  'print/menu-picture/:id',
   'print/menu/:id',
   'print/offer/:orderId',
   'print/receipt/:id',
@@ -336,6 +340,8 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/customer-accounts', 'accounting'],
   ['money/month-end', 'accounting'],
   ['money/partners', 'accounting'],
+  ['money/sale-folder', 'accounting'],
+  ['sale-folder', 'accounting'],
   ['money/my-share', 'accounting'],
   ['pos/accounts', 'accounting'],
   ['print/asset-sale', 'accounting'],
@@ -371,6 +377,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['beach-book', 'hotel'],
   ['tickets', 'nightlife'],
   ['car', 'nightlife'],
+  ['coat', 'nightlife'],
   ['pos/valet', 'nightlife'],
   ['hotel', 'hotel'],
   ['pos/room', 'hotel'],

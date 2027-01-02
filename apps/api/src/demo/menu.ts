@@ -459,6 +459,12 @@ export async function writeMenu(venue: DemoVenue): Promise<DemoDish[]> {
     questions: questions.get(name) ?? [],
   }))
   await owner.call(catalogApi.publishMenu, { params: { id: menu.id } })
+  // A dish to share says how much comes.
+  const grill = await owner.call(catalogApi.getItem, { params: { id: idOf.get('Mixed Grill') ?? '' } })
+  await owner.call(catalogApi.updateItem, {
+    params: { id: grill.id },
+    body: { ...grill, portionGrams: 750, pieces: 6, serves: 2 },
+  })
   // A coupon to hand to a new neighbour. It changes nothing until somebody types it.
   await owner.call(catalogApi.savePromotion, {
     params: { id: newId() },
@@ -513,6 +519,20 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
         option('Medium rare', 'نصف استواء'),
         option('Medium', 'استواء متوسط'),
         option('Well done', 'مطهو جيداً'),
+      ],
+    },
+    {
+      on: ['Mixed Grill'],
+      kind: 'choice' as const,
+      name: 'How spicy?',
+      nameAr: 'ما درجة الحدّة؟',
+      min: 1,
+      max: 1,
+      spice: true,
+      options: [
+        option('Mild', 'خفيف', 0, { isDefault: true }),
+        option('Medium spicy', 'متوسط الحدّة'),
+        option('Hot', 'حار'),
       ],
     },
     {

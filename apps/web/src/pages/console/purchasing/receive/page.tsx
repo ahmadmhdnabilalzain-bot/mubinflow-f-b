@@ -9,6 +9,7 @@ import { localDate, newId, priceAtPack } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
+import { BannedReason } from '@/features/purchasing/banned-reason'
 import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
@@ -184,6 +185,7 @@ function Delivery({
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [licenceReason, setLicenceReason] = useState('')
+  const [bannedReason, setBannedReason] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
   const sending = useSending()
   const [changed, setChanged] = useState(false)
@@ -262,6 +264,7 @@ function Delivery({
       reference: reference || null,
       note: note || null,
       licenceOverride: licenceReason || null,
+      bannedOverride: bannedReason || null,
       lines: ready,
     }
     const form = sending.form(said)
@@ -280,6 +283,12 @@ function Delivery({
         onChange={(e) => setSupplier(e.target.value)}
         placeholder={t('choose')}
         options={board.suppliers.map((s) => ({ value: s.id, label: name(s) }))}
+      />
+      <BannedReason
+        ingredientIds={lines.map((l) => l.ingredientId)}
+        banned={board.banned}
+        reason={bannedReason}
+        onReason={setBannedReason}
       />
       <LicenceWarning
         supplierId={supplierId}

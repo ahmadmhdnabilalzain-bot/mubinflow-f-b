@@ -102,17 +102,17 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E41 | Build it as you like: take an ingredient off or swap it with one tap, and price, calories and allergens change at once | Fewer wrong dishes | done (claude/x-guest): on the guest’s phone; option calories typed under Menu, Options |
-| E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | idea |
+| E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | done (claude/x-guest): the venue types the figures and takes the photo |
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
-| E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
+| E44 | My spice level, remembered and told to the kitchen | Fewer returns | done (claude/x-guest): on the guest’s phone, for choice groups marked “asks how spicy” |
 | E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | done (claude/x-kitchen): children's dishes fired first, picture menu on the guest's phone; not yet on main |
-| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
-| E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
+| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | done (claude/x-guest): on the guest’s phone, with the phone’s own voice |
+| E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | done (claude/x-guest): on the booking page and in the host’s dialogs |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | done (claude/x-kitchen): orders paid ahead with a booking; not yet on main |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | done (claude/x-guest): from the table, seen only by managers |
 | E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
-| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |
+| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | done (claude/x-guest): dollars at the peg, other rates typed with source and date |
 | E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | idea |
 | E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
 
@@ -150,7 +150,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | done (claude/x-team): `/team/costs` |
 | E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |
 | E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
-| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | idea |
+| E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | done (claude/x-team): on `/my` and `/team/attendance` |
 | E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |
 
 ## Money and decisions
@@ -159,15 +159,15 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | --- | --- | --- | --- |
 | E77 | Three things today: only the three actions worth most dirhams this morning, each with its button | An owner has five minutes | done (claude/x-decisions) |
 | E78 | Break-even clock: at what time today the day has paid for itself | Everyone understands it | done (claude/x-decisions) |
-| E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
-| E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
-| E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |
+| E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | done (claude/x-decisions) |
+| E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | done (claude/x-decisions) |
+| E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | done (claude/x-decisions) |
 | E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | built |
-| E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
-| E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
-| E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
+| E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | done (claude/x-decisions) |
+| E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | done (claude/x-decisions) |
+| E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | done (claude/x-business): `/reports/compare`, not yet on main; shows numbers only once ten companies have joined |
 | E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | done (claude/x-business): `/money/partners`, `/money/my-share`, not yet on main |
-| E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | idea |
+| E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | done (claude/x-business): `/money/sale-folder`, reader at `/sale-folder/:token`, not yet on main |
 | E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | done (claude/x-decisions) |
 
 ## The authorities
@@ -179,15 +179,15 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
 | E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
 | E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | done (claude/x-business): `/compliance/walk`, not yet on main |
-| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | idea |
+| E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | done (claude/x-team): on `/money/cash-flow` |
 
 ## Nights, beach and events
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E95 | Last call: tables told in time, the bar closes by itself at the licensed hour | Licence kept safe | idea |
-| E96 | Safe way home: a taxi offered with the bill after drinks, and "leave the car here" | Care, and zero alcohol behind the wheel | idea |
-| E97 | Cloakroom by code: no paper tickets, bag and coat found at once | Quick at four in the morning | idea |
+| E95 | Last call: tables told in time, the bar closes by itself at the licensed hour | Licence kept safe | done (nightlife) |
+| E96 | Safe way home: a taxi offered with the bill after drinks, and "leave the car here" | Care, and zero alcohol behind the wheel | done (nightlife): the venue’s own taxi number at the till and on the car page; no taxi company connected |
+| E97 | Cloakroom by code: no paper tickets, bag and coat found at once | Quick at four in the morning | done (nightlife) |
 
 ## Running it
 

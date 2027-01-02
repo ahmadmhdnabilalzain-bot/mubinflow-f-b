@@ -32,6 +32,7 @@ const ANY_TIME: CheckKindKey[] = [
   'holding',
   'thawing',
   'water_tank_inspection',
+  'dispatch',
 ]
 
 export default function SafetyPage() {
@@ -130,6 +131,11 @@ function Board({ data, onOpen }: { data: Today; onOpen: (target: CheckTarget) =>
 
   return (
     <>
+      {data.receiving && (
+        <p className={cx('text-lg', data.receiving.done < data.receiving.expected && 'text-warn')}>
+          {t('checks.receiving', { done: data.receiving.done, expected: data.receiving.expected })}
+        </p>
+      )}
       <Section title={t('checks.now')} empty={t('checks.nothing_now')}>
         {data.rechecks.map((r) => (
           <Tile

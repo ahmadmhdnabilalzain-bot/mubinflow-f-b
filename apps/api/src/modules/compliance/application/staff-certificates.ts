@@ -1,5 +1,11 @@
-import { addDays } from '@mubinflow/core'
-import { type Requirement, requirement, requirementsFor } from '@mubinflow/uae-rules'
+import { addDays, addMonths } from '@mubinflow/core'
+import {
+  IN_CHARGE_GRACE,
+  type Requirement,
+  requirement,
+  requirementsFor,
+  TRAINED_MANAGERS,
+} from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
@@ -24,6 +30,12 @@ const COURSE_RULES: Record<string, string[]> = {
   good_hygiene: ['ghp_shj'],
   person_in_charge: ['pic_dxb', 'fsi_rak', 'supervisor_ajm'],
 }
+
+/** The note on the record that gives the days to replace a person in charge who left. */
+export const IN_CHARGE_LEFT = 'The certified person left. Name a replacement within 30 days'
+
+/** Courses that count towards the managers trained in good hygiene practice. */
+const MANAGER_COURSES = ['basic_food_safety', 'good_hygiene']
 
 const rulesOf = (c: StaffCertificate): string[] =>
   c.kind === 'health_card' ? ['health_card'] : (COURSE_RULES[c.course ?? ''] ?? [])
@@ -67,7 +79,7 @@ async function ensureItem(
 const latestRecord = (ctx: Ctx, itemId: string) =>
   ctx.tx
     .selectFrom('compliance.itemRecord')
-    .select(['id', 'expiresOn', 'recordedByName'])
+    .select(['id', 'expiresOn', 'recordedByName', 'note'])
     .where('itemId', '=', itemId)
     .orderBy('recordedAt', 'desc')
     .orderBy('id', 'desc')
@@ -185,14 +197,17 @@ export async function followStaffCertificates(ctx: Ctx, branchId: string): Promi
     }
     const latest = await latestRecord(ctx, item.id)
     if (latest?.recordedByName !== FROM_STAFF_FILE || (latest.expiresOn ?? '9999') < today(ctx)) continue
-    // The certified person is no longer here. A replacement has 30 days.
+    // The certified person is no longer here. Dubai gives days to replace them; counted from when it is seen.
+    if (latest.note === IN_CHARGE_LEFT) continue
+    const graced = IN_CHARGE_GRACE.emirates.includes(branch.emirate)
     await addRecord(ctx, branchId, item, latest.id, {
       issuedOn: null,
-      expiresOn: addDays(today(ctx), -1),
-      note: 'No certified person in the staff files',
+      expiresOn: addDays(today(ctx), graced ? IN_CHARGE_GRACE.certifyWithinDays : -1),
+      note: graced ? IN_CHARGE_LEFT : 'No certified person in the staff files',
     })
     changed = true
   }
+  changed = (await followManagers(ctx, branchId, items, certificates, wanted)) || changed
   // What came from the staff file and is no longer in it stops counting.
   const working = new Set(certificates.working)
   const held = new Set(certificates.current.flatMap((c) => rulesOf(c).map((key) => `${key}/${c.name}`)))
@@ -217,6 +232,46 @@ export async function followStaffCertificates(ctx: Ctx, branchId: string): Promi
     changed = true
   }
   if (changed) await ctx.live('compliance', { branchId })
+}
+
+/**
+ * Sharjah asks for two trained managers besides the handlers. The line holds while two have training in date,
+ * until the second longest of theirs runs out.
+ */
+async function followManagers(
+  ctx: Ctx,
+  branchId: string,
+  items: Item[],
+  certificates: BranchCertificates,
+  wanted: ReadonlySet<string>,
+): Promise<boolean> {
+  const rule = requirement(TRAINED_MANAGERS.ruleKey)
+  if (!rule || !wanted.has(rule.key)) return false
+  const until = new Map<string, string>()
+  for (const c of certificates.current) {
+    if (c.job !== 'manager' || !MANAGER_COURSES.includes(c.course ?? '')) continue
+    // Training with no end date on it is counted for the cycle the product assumes.
+    const end = c.expiresOn ?? (c.completedOn ? addMonths(c.completedOn, rule.renewMonths ?? 36) : null)
+    if (!end || end < today(ctx)) continue
+    if (end > (until.get(c.staffId) ?? '')) until.set(c.staffId, end)
+  }
+  const ends = [...until.values()].sort().reverse()
+  const held = ends[TRAINED_MANAGERS.count - 1]
+  const item = await ensureItem(ctx, branchId, items, rule, '')
+  const latest = await latestRecord(ctx, item.id)
+  if (held) {
+    if (latest && latest.recordedByName !== FROM_STAFF_FILE) return false
+    if (latest?.expiresOn === held || !item.id) return false
+    await addRecord(ctx, branchId, item, latest?.id, { issuedOn: null, expiresOn: held, note: null })
+    return true
+  }
+  if (latest?.recordedByName !== FROM_STAFF_FILE || (latest.expiresOn ?? '9999') < today(ctx)) return false
+  await addRecord(ctx, branchId, item, latest.id, {
+    issuedOn: null,
+    expiresOn: addDays(today(ctx), -1),
+    note: 'Fewer than two trained managers in the staff files',
+  })
+  return true
 }
 
 /** Every branch this server keeps the list of. */

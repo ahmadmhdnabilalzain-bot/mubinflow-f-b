@@ -1,4 +1,4 @@
-import { channelsApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { channelsApi, complianceApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { registerForVat, seedApp } from '../../../test/channels-fixture.ts'
@@ -106,6 +106,29 @@ describe('a courier of another company', () => {
     const done = await delivery(orderId)
     expect(done).toMatchObject({ state: 'delivered', courier: { state: 'delivered', costFils: 1_500 } })
     expect(done?.courier?.proofReceivedBy).toBeTruthy()
+  })
+
+  it('is held to the same 30 minutes on the road as our own driver, in the safety records', async () => {
+    const orderId = await order()
+    await book(orderId)
+    await minutes(9)
+    expect((await delivery(orderId))?.state).toBe('out')
+    // The rider left with it 40 minutes before it was noticed at the door.
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('channels.delivery')
+        .set({ outAt: new Date(ctx.now.getTime() - 40 * 60_000).toISOString() })
+        .where('orderId', '=', orderId)
+        .execute(),
+    )
+    await minutes(15)
+    await t.drainEvents()
+    expect(await delivery(orderId)).toMatchObject({ state: 'delivered', overTime: true })
+    const day = new Date(t.clock.now().getTime() + 4 * 3_600_000).toISOString().slice(0, 10)
+    const { entries } = await company.owner.call(complianceApi.records, {
+      query: { from: day, to: day, kind: 'delivery' },
+    })
+    expect(entries.filter((e) => e.problem === 'too_long')).toHaveLength(1)
   })
 
   it('can be cancelled before the rider has the food, and booked again', async () => {

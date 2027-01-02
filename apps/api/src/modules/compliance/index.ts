@@ -16,19 +16,24 @@ import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
 export { type ColdUnitOut, coldUnitsOut } from './application/cold.ts'
+export { branchPapers } from './application/papers.ts'
+export { type LicenceRenewal, licenceRenewals } from './application/renewals.ts'
 export {
   addIdCheck,
   addIdCheck as recordIdCheck,
+  alcoholHours,
   alcoholOnlyInLicensedArea,
   mayServe,
+  nightclubClosed,
   porkStatusHere,
   porkStatusOf,
   ramadanStop,
   useAlcoholAge,
 } from './application/serving.ts'
 export { setUpCompliance, storedAnswers } from './application/setup.ts'
-export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'
+export { type Attention, complianceStatus, eventPermitNumbers, eventReadiness } from './application/status.ts'
 export { blockedStock } from './application/trace.ts'
+export { vehiclePermitCheck } from './application/vehicles.ts'
 
 export const complianceModule: AppModule = {
   name: 'compliance',

@@ -13,6 +13,7 @@ import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
 import { lockStock, type Move, post, requireInStock, today } from './movements.ts'
 import { bookInUse } from './substitutes.ts'
+import { refuseUnderAge } from './under-age.ts'
 
 export function consume(
   book: LoadedBook,
@@ -107,9 +108,13 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
       byWeight: item.soldBy === 'weight',
       options: [],
     })
-    if (!usable) throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
-    parts = fromStock(book, usable)
+    // Unsold bread is still written down where nobody has written a recipe: the count, and no stock to take.
+    if (!usable && input.kind !== 'waste') {
+      throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
+    }
+    parts = usable ? fromStock(book, usable) : new Map()
   }
+  await refuseUnderAge(ctx, [...parts.keys()])
   await requireInStock(
     ctx,
     [...parts].map(([ingredientId, qty]) => ({ ingredientId, qty })),
@@ -198,6 +203,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
       .map((l) => [l.ingredientId, Math.round((l.qty * input.plannedQty) / recipe.outputQty)]),
   )
   const inputs = fromStock(book, parts)
+  await refuseUnderAge(ctx, [...inputs.keys()])
   await requireInStock(
     ctx,
     [...inputs].map(([ingredientId, qty]) => ({ ingredientId, qty })),
@@ -324,6 +330,7 @@ export async function movePlace(
   await requirePlace(ctx, input.fromPlaceId)
   await requirePlace(ctx, input.toPlaceId)
   await assertRoom(ctx, input.ingredientId, input.toPlaceId)
+  await refuseUnderAge(ctx, [input.ingredientId])
   await lockStock(ctx, [input.ingredientId])
   const levels = await ctx.tx
     .selectFrom('stock.level as l')

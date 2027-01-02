@@ -10,13 +10,16 @@ import * as help from '../application/help.ts'
 import * as hiring from '../application/hiring.ts'
 import * as leave from '../application/leave.ts'
 import * as lessons from '../application/lessons.ts'
+import { myData } from '../application/my-data.ts'
 import * as staffNotes from '../application/notes.ts'
 import * as payroll from '../application/payroll.ts'
+import * as pulse from '../application/pulse.ts'
 import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
 import * as strain from '../application/strain.ts'
+import { giveSubstituteDay, substituteDays } from '../application/substitute.ts'
 import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
 import { myTips } from '../application/tips.ts'
@@ -68,6 +71,9 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.myLeave, (ctx) => leave.myLeave(ctx))
   implement(peopleApi.requestLeave, (ctx, { body }) => leave.requestLeave(ctx, body))
   implement(peopleApi.cancelMyLeave, (ctx, { params }) => leave.cancelMyLeave(ctx, params.id))
+  implement(peopleApi.substituteDays, (ctx) => substituteDays(ctx))
+  implement(peopleApi.giveSubstituteDay, (ctx, { body }) => giveSubstituteDay(ctx, body))
+  implement(peopleApi.myData, (ctx) => myData(ctx))
   implement(peopleApi.listLeave, (ctx) => leave.listLeave(ctx))
   implement(peopleApi.addLeave, (ctx, { body }) => leave.addLeave(ctx, body))
   implement(peopleApi.decideLeave, (ctx, { params, body }) => leave.decideLeave(ctx, params.id, body.approve))
@@ -117,6 +123,8 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.saveStaffCostPrices, (ctx, { body }) => costs.saveCostPrices(ctx, body))
   implement(peopleApi.strain, (ctx) => strain.strainView(ctx))
   implement(peopleApi.saveStrainLimits, (ctx, { body }) => strain.saveStrainLimits(ctx, body))
+  implement(peopleApi.answerPulse, (ctx, { body }) => pulse.answerPulse(ctx, body.answer))
+  implement(peopleApi.pulse, (ctx) => pulse.pulseView(ctx))
   implement(peopleApi.procedures, (ctx) => help.procedures(ctx))
   implement(peopleApi.saveProcedure, (ctx, { params, body }) => help.saveProcedure(ctx, params.id, body))
   implement(peopleApi.findHelp, (ctx, { query }) => help.findHelp(ctx, query.q))
