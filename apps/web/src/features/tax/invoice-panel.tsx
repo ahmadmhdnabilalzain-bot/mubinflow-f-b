@@ -1,4 +1,5 @@
-import { type Buyer, EMIRATES, type InvoiceDetail, taxApi } from '@mubinflow/contracts'
+import { type Buyer, EMIRATES, type InvoiceDetail, paymentsApi, taxApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
@@ -132,19 +133,22 @@ function Refund({ detail, onClose }: { detail: InvoiceDetail; onClose: () => voi
   const lines = detail.invoice.lines.filter((l) => (detail.left[l.lineId] ?? 0) > 0)
   const [chosen, setChosen] = useState<string[]>(lines.map((l) => l.lineId))
   const [reason, setReason] = useState('')
-  const refund = useAction(taxApi.createCreditNote, {
-    refreshes: REFRESH,
+  const [refundId] = useState(newId)
+  const refund = useAction(paymentsApi.creditInvoice, {
+    refreshes: [...REFRESH, paymentsApi.owedRefunds],
     onDone: (note) => {
-      toast('done', t('refund.done', { number: note.number }))
+      const values = { number: note.number, amount: format.money(note.owedFils) }
+      toast('done', t(note.owedFils > 0 ? 'refund.done_owed' : 'refund.done', values))
       onClose()
     },
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
     refund.mutate({
+      params: { id: detail.invoice.id },
       body: {
-        invoiceId: detail.invoice.id,
-        reason,
+        refundId,
+        reason: reason.trim(),
         lines: chosen.length === lines.length ? null : chosen.map((lineId) => ({ lineId })),
       },
     })

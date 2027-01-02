@@ -215,6 +215,38 @@ for (const lang of ['en', 'ar'] as const) {
 }
 
 for (const lang of ['en', 'ar'] as const) {
+  test(`money credited in the back office is listed and given back (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const branchId = company.branchId
+    const order = await tableOrder(page, branchId, tables.T2, [menu.items.margherita])
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const check = order.checks[0]
+    const paid = await api(page.request, paymentsApi.pay, {
+      params: { id: check?.id ?? '' },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: check?.totals.totalFils ?? 0 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.creditInvoice, {
+      params: { id: paid.invoiceId ?? '' },
+      body: { refundId: crypto.randomUUID(), reason: 'Cold food', lines: null },
+      branchId,
+    })
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize(PHONE)
+    const [title, give] = lang === 'en' ? ['To give back', 'Give back'] : ['مبالغ يجب ردها', 'رد المبلغ']
+    await page.goto('/money/payments')
+    const list = page.getByRole('list', { name: title })
+    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expectGoodPage(page)
+    await list.getByRole('button', { name: give }).click()
+    await expect(list).toHaveCount(0)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {
     const { company, menu, tables } = await venue(page)
     const branchId = company.branchId

@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { OwedRefunds } from '@/features/payments/owed-refunds.tsx'
 import { ReopenBill } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -101,9 +102,15 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
           {result.inDoubt && <p className="font-medium text-danger">{t('refund.in_doubt')}</p>}
         </div>
       )}
+      {view.owedFils > 0 && (
+        <p role="status" className="rounded-card border border-line bg-warn-soft p-3 text-warn">
+          {t('owed.still', { amount: format.money(view.owedFils) })}
+        </p>
+      )}
+      <OwedRefunds invoiceId={id} />
       {open.length === 0 ? (
         <div className="grid justify-items-start gap-3">
-          <p>{t('refund.nothing_left')}</p>
+          <p>{t(view.owedFils > 0 ? 'refund.nothing_left_to_credit' : 'refund.nothing_left')}</p>
           <LinkButton to="/pos/sales" size="lg">
             {t('till.past_sales')}
           </LinkButton>

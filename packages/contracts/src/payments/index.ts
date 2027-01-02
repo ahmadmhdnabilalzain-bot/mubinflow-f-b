@@ -524,6 +524,8 @@ export const RefundView = z.object({
   /** Thousandths not yet given back, by line. */
   left: z.record(z.string(), z.int()),
   givenBackFils: z.int(),
+  /** Credited in the back office and not yet handed over. */
+  owedFils: z.int(),
 })
 export type RefundView = z.infer<typeof RefundView>
 
@@ -549,6 +551,22 @@ export const RefundResult = z.object({
   inDoubt: z.boolean(),
 })
 export type RefundResult = z.infer<typeof RefundResult>
+
+/** Money a credit note says goes back, that nobody has handed over yet. */
+export const OwedRefund = z.object({
+  id: Id,
+  at: IsoDateTime,
+  invoiceId: Id,
+  invoiceNumber: z.string(),
+  creditNoteId: Id,
+  creditNoteNumber: z.string(),
+  customer: z.string().nullable(),
+  reason: z.string(),
+  owedFils: z.int(),
+  /** How it was paid, and so how it goes back. */
+  methods: z.array(PaymentMethod),
+})
+export type OwedRefund = z.infer<typeof OwedRefund>
 
 export const PaymentRow = z.object({
   id: Id,
@@ -1031,6 +1049,35 @@ export const paymentsApi = {
     scope: 'branch',
     params: IdParams,
     response: RefundView,
+  }),
+  creditInvoice: endpoint({
+    method: 'POST',
+    path: '/payments/invoices/:id/credit',
+    summary: 'A credit note away from the till: the money is owed until it is handed over',
+    access: 'tax.issue_credit_notes',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ refundId: Id, lines: RefundLines, reason: Reason }),
+    response: z.object({ creditNoteId: Id, number: z.string(), owedFils: z.int() }),
+  }),
+  owedRefunds: endpoint({
+    method: 'GET',
+    path: '/payments/owed-refunds',
+    summary: 'Money still to be given back to customers',
+    access: 'payments.view',
+    scope: 'branch',
+    response: z.array(OwedRefund),
+  }),
+  giveOwed: endpoint({
+    method: 'POST',
+    path: '/payments/owed-refunds/:id/give',
+    summary: 'Hand over money that is owed',
+    access: 'payments.refund',
+    scope: 'branch',
+    secret: true,
+    params: IdParams,
+    body: z.object({ cardDone: z.boolean().default(false) }),
+    response: RefundResult,
   }),
   refundPreview: endpoint({
     method: 'POST',

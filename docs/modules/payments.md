@@ -39,6 +39,7 @@
 - While open it can be changed like any unpaid bill. More to pay is paid as usual. Paid too much: `give-back` returns it the way it came, newest payment first, and writes a row of less than nothing on the check. Nothing owed either way: `settle`.
 - Closing issues an invoice with `replacesInvoiceId`. It moves no money: the ledger books none from it, reports and tips count only payments marked `fresh`.
 - Refused for delivery app bills, after a refund, and while another part of the table's bill is unpaid.
+- "Refund" in Money, Invoices makes the credit note and moves no money. Cash, card, online, bank and card-code money is listed as owed on Money, Payments until "Give back" hands it over the way it was paid; what was charged to a room or an account comes off at once. The till does not offer owed money a second time. `taxApi.createCreditNote` alone records nothing as owed: screens use `paymentsApi.creditInvoice`.
 
 ## For other modules
 

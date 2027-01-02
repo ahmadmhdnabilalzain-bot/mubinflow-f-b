@@ -535,5 +535,11 @@
   "receipt_value.not_invoice": "This is not a tax invoice",
   "cards.print": "Print receipt",
   "pay.no_cash": "Cards only here. No cash.",
-  "errors.cashless_here": "This branch takes no cash"
+  "errors.cashless_here": "This branch takes no cash",
+  "owed.title": "To give back",
+  "owed.intro": "Credited in the back office. Give each one back the way it was paid.",
+  "owed.give": "Give back",
+  "owed.still": "{amount} is still to be given back on this bill.",
+  "refund.nothing_left_to_credit": "Everything on this invoice is credited.",
+  "errors.nothing_owed": "This money has been given back already."
 }
