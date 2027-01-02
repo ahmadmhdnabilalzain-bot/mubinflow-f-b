@@ -1,4 +1,5 @@
 import {
+  CASHBACK_REWARD,
   devicesApi,
   ledgerApi,
   orderingApi,
@@ -572,6 +573,7 @@ function Take({
                       }
                     >
                       {localName(reward)}
+                      {reward.rewardId === CASHBACK_REWARD && ` · ${format.money(reward.amountFils ?? 0)}`}
                     </Button>
                   ))
                 )}

@@ -13,6 +13,8 @@ export default function GuestCardsPage() {
   const { me, branch } = useSession()
   const shown = me.branches.find((b) => b.id === params.get('branch')) ?? branch
   const links = useApi(guestsApi.joinLinks)
+  const guest = params.get('guest')
+  if (guest) return <OwnCard id={guest} />
   return (
     <main className="mx-auto max-w-3xl p-6 text-black">
       <div className="mb-6 flex justify-end print:hidden">
@@ -54,6 +56,34 @@ export default function GuestCardsPage() {
             </div>
           )
         }}
+      </QueryView>
+    </main>
+  )
+}
+
+/** One guest's card. A barcode reader at the till reads it and puts them on the order. */
+function OwnCard({ id }: { id: string }) {
+  const t = useT('guests')
+  const { me } = useSession()
+  const profile = useApi(guestsApi.get, { params: { id } })
+  return (
+    <main className="mx-auto max-w-xs p-6 text-black">
+      <div className="mb-6 flex justify-end print:hidden">
+        <Button onClick={() => window.print()}>{t('common:print')}</Button>
+      </div>
+      <QueryView query={profile}>
+        {(guest) => (
+          <section className="grid justify-items-center gap-3 border border-black/30 p-6 text-center">
+            <h1 className="text-xl font-semibold">{guest.name}</h1>
+            <img
+              className="size-44"
+              alt={t('card.own')}
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(`G-${guest.regularNumber}`))}`}
+            />
+            <p className="num text-lg font-medium">{guest.regularNumber}</p>
+            <p className="text-sm">{me.company.name}</p>
+          </section>
+        )}
       </QueryView>
     </main>
   )

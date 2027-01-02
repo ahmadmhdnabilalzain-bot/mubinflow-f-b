@@ -109,15 +109,30 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
   )
 }
 
-/** Shows loading and errors for a read, then the content. */
+/**
+ * Shows loading and errors for a read, then the content. While another day or filter loads, the previous answer stays
+ * to be read but takes no taps: a shift, a booking or a tax return would land on what was there before.
+ */
 export function QueryView<T>({
   query,
   children,
 }: {
-  query: { data: T | undefined; error: unknown; isPending: boolean; refetch: () => unknown }
+  query: {
+    data: T | undefined
+    error: unknown
+    isPending: boolean
+    isPlaceholderData?: boolean
+    refetch: () => unknown
+  }
   children: (data: T) => ReactNode
 }) {
-  if (query.data !== undefined) return children(query.data)
+  if (query.data !== undefined) {
+    return (
+      <div className="contents" inert={query.isPlaceholderData === true}>
+        {children(query.data)}
+      </div>
+    )
+  }
   if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />
   return <Loading />
 }

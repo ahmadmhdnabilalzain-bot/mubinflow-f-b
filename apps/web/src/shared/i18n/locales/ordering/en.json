@@ -805,5 +805,7 @@
   "more.repriced": "{name} was {was} last round and is {now} now",
   "sheet.substitute": "Made with a substitute today. It now also contains: {allergens}",
   "errors.guest_unknown": "Confirm your mobile number first.",
-  "errors.offers_off": "Offers are not available here."
+  "errors.offers_off": "Offers are not available here.",
+  "guest.add": "Guest",
+  "guest.card_unknown": "No guest has this card"
 }

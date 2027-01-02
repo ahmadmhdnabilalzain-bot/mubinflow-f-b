@@ -172,7 +172,11 @@ export const ConsentRecord = z.object({
 })
 export type ConsentRecord = z.infer<typeof ConsentRecord>
 
+/** Stands for the guest's cashback among the rewards of a bill. Not a reward somebody set up. */
+export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
+
 export const LoyaltyState = z.object({
+  cashbackFils: z.int(),
   points: z.int(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
@@ -323,6 +327,8 @@ export const LoyaltySettings = z.object({
   expiryMonths: z.int().min(0).max(60),
   birthdayPoints: z.int().min(0).max(100_000),
   tiers: z.array(Tier).max(5),
+  /** A share of what is paid, given back as money off a later bill. Zero: none. */
+  cashbackBp: z.int().min(0).max(2_000).default(0),
 })
 export type LoyaltySettings = z.infer<typeof LoyaltySettings>
 
@@ -347,6 +353,7 @@ export const Liability = z.object({
   pointsCount: z.int(),
   pointsFils: z.int(),
   stampsFils: z.int(),
+  cashbackFils: z.int(),
   giftCardFils: z.int(),
   storeCreditFils: z.int(),
   passFils: z.int(),
