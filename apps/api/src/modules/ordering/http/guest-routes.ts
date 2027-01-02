@@ -21,6 +21,7 @@ import {
   saveGuestSettings,
 } from '../application/guest/staff.ts'
 import { guestState } from '../application/guest/state.ts'
+import { usableCode } from '../application/offers.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
 import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
 
@@ -40,6 +41,10 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.menu, guestMenu)
   implement(api.state, guestState)
   implement(api.send, (ctx, { body }) => sendGuestOrder(ctx, body))
+  implement(api.checkOffer, async (ctx, { body }) => {
+    const { percentBp, minOrderFils } = await usableCode(ctx, body.code)
+    return { percentBp, minOrderFils }
+  })
   implement(api.tableCode, (ctx, { body }) => enterTableCode(ctx, body))
   implement(api.call, (ctx, { body }) => callStaff(ctx, body))
   implement(api.pay, (ctx, { body }) => payBill(ctx, body))

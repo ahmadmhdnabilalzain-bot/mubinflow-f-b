@@ -113,6 +113,19 @@ export interface CatalogMenu {
   rowNode: string | null
 }
 
+export interface CatalogMenuVersion {
+  id: string
+  companyId: string
+  menuId: string
+  at: string
+  byName: string
+  snapshot: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogOption {
   id: string
   companyId: string
@@ -162,6 +175,22 @@ export interface CatalogPicture {
   rowNode: string | null
 }
 
+export interface CatalogPlannedChange {
+  id: string
+  companyId: string
+  onDate: string
+  itemIds: string[]
+  changes: Json
+  byName: string
+  status: Generated<'waiting' | 'done' | 'cancelled' | 'failed'>
+  problem: string | null
+  appliedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogPriceChange {
   id: string
   companyId: string
@@ -199,6 +228,8 @@ export interface CatalogPriceRule {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  areaIds: string[] | null
+  guestTags: Generated<string[]>
 }
 
 export interface CatalogSection {
@@ -234,6 +265,18 @@ export interface CatalogStockBlock {
   ingredientId: string
   out: boolean
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogUpsell {
+  id: string
+  companyId: string
+  targetId: string
+  targetKind: 'item' | 'section'
+  itemIds: string[]
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -352,6 +395,8 @@ export interface ChannelsDelivery {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  proofName: string | null
+  proofFileId: string | null
 }
 
 export interface ChannelsDifference {
@@ -382,6 +427,35 @@ export interface ChannelsDriver {
   plate: string | null
   expires: DefaultedJson
   active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  payPerTripFils: Generated<number>
+  payPerHourFils: Generated<number>
+}
+
+export interface ChannelsDriverDuty {
+  id: string
+  companyId: string
+  branchId: string
+  driverId: string
+  startedAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDriverFloat {
+  id: string
+  companyId: string
+  branchId: string
+  driverId: string
+  amountFils: number
+  takenBy: string | null
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1467,6 +1541,18 @@ export interface IdentityBranch {
   rowNode: string | null
 }
 
+export interface IdentityBranchEntity {
+  id: string
+  companyId: string
+  ofBranchId: string
+  entityId: string
+  fromDate: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityBrand {
   id: string
   companyId: string
@@ -1499,6 +1585,10 @@ export interface IdentityCompany {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  vatRegisteredOn: string | null
+  registeredAddress: string | null
+  registeredAddressAr: string | null
+  registeredEmirate: string | null
 }
 
 export interface IdentityDevice {
@@ -1513,6 +1603,23 @@ export interface IdentityDevice {
   pairedAt: string | null
   lastSeenAt: string | null
   revokedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityLegalEntity {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  trn: string | null
+  vatRegisteredOn: string | null
+  tradeLicenceNo: string | null
+  address: string | null
+  addressAr: string | null
+  emirate: 'AUH' | 'DXB' | 'SHJ' | 'AJM' | 'UAQ' | 'RAK' | 'FUJ'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1985,6 +2092,75 @@ export interface InsightsVoid {
   reason: string
   channel: string
   byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsApiKey {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  hint: string
+  keyHash: string
+  scopes: string[]
+  sandbox: Generated<boolean>
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  madeAt: string
+  madeBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsApiOrder {
+  id: string
+  companyId: string
+  branchId: string
+  keyId: string
+  reference: string
+  orderId: string | null
+  pretend: NullableJson
+  madeAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsDelivery {
+  id: string
+  companyId: string
+  branchId: string
+  webhookId: string
+  sourceId: string
+  event: string
+  body: Json
+  state: Generated<'waiting' | 'delivered' | 'failed'>
+  attempts: Generated<number>
+  nextAttemptAt: string | null
+  responseCode: number | null
+  queuedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IntegrationsWebhook {
+  id: string
+  companyId: string
+  branchId: string
+  url: string
+  events: string[]
+  secretSealed: string
+  active: Generated<boolean>
+  removedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2659,6 +2835,7 @@ export interface NightlifeTab {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  holds: DefaultedJson
 }
 
 export interface NightlifeTablePrice {
@@ -2982,6 +3159,7 @@ export interface OrderingCheckPayment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  returnsPaymentId: string | null
 }
 
 export interface OrderingDiscount {
@@ -3041,6 +3219,7 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reopenedInvoiceId: string | null
 }
 
 export interface OrderingGuestOrder {
@@ -3079,6 +3258,7 @@ export interface OrderingGuestOrder {
   handover: 'curbside' | 'drive_thru' | null
   car: string | null
   carHereAt: string | null
+  leaveBy: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
@@ -3111,6 +3291,28 @@ export interface OrderingGuestVisit {
   rowVersion: Generated<number>
   rowNode: string | null
   phoneSentTo: Generated<string[]>
+}
+
+export interface OrderingOfferCode {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  orderId: string
+  percentBp: number
+  minOrderFils: number
+  issuedAt: string
+  expiresOn: string
+  offerKey: string
+  redeemedOrderId: string | null
+  redeemedAt: string | null
+  guestHash: string | null
+  discountFils: number | null
+  salesFils: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OrderingOrderLine {
@@ -3169,6 +3371,22 @@ export interface OrderingOrderTable {
   rowVersion: Generated<number>
   rowNode: string | null
   clearedAt: string | null
+}
+
+export interface OrderingPack {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  checked: DefaultedJson
+  bags: Generated<number>
+  packedBy: string | null
+  packedAt: string | null
+  prints: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OrderingReason {
@@ -3268,6 +3486,7 @@ export interface OrderingTicket {
   rowNode: string | null
   allergySeen: Generated<string[]>
   allergySeenBy: string | null
+  startedAt: string | null
 }
 
 export interface OrderingTicketLine {
@@ -3404,6 +3623,28 @@ export interface PaymentsCashMovement {
   rowNode: string | null
 }
 
+export interface PaymentsChargeback {
+  id: string
+  companyId: string
+  branchId: string
+  paymentId: string
+  amountFils: number
+  feeFils: Generated<number>
+  receivedOn: string
+  answerBy: string | null
+  reason: string
+  moneyTaken: boolean
+  state: Generated<'open' | 'won' | 'lost'>
+  closedOn: string | null
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -3429,6 +3670,36 @@ export interface PaymentsGatewayEvent {
   state: 'pending' | 'paid' | 'failed'
   amountFils: number | null
   receivedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGiftOrder {
+  id: string
+  companyId: string
+  branchId: string
+  amountFils: number
+  buyerName: string
+  buyerPhone: string
+  friendName: string
+  friendPhone: string | null
+  note: string | null
+  language: 'en' | 'ar'
+  paymentId: string | null
+  accountId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGiftPage {
+  id: string
+  companyId: string
+  branchId: string
+  online: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3464,6 +3735,9 @@ export interface PaymentsPayment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  foreignCurrency: string | null
+  foreignMinor: number | null
+  foreignFils: number | null
 }
 
 export interface PaymentsReceipt {
@@ -3500,6 +3774,17 @@ export interface PaymentsRefund {
   staffName: string | null
   approvedBy: string | null
   businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsReopenedInvoice {
+  id: string
+  companyId: string
+  branchId: string
   at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -3576,6 +3861,7 @@ export interface PaymentsShift {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  foreignCount: NullableJson
 }
 
 export interface PaymentsTestSession {
@@ -4367,8 +4653,8 @@ export interface PurchasingBillDraft {
   id: string
   companyId: string
   branchId: string
-  fileId: string
-  fileMime: string
+  fileId: string | null
+  fileMime: string | null
   status: 'waiting' | 'reading' | 'ready' | 'failed' | 'posted' | 'discarded'
   problem: string | null
   reading: NullableJson
@@ -4380,6 +4666,7 @@ export interface PurchasingBillDraft {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  einvoiceId: string | null
 }
 
 export interface PurchasingBillLine {
@@ -4400,6 +4687,22 @@ export interface PurchasingBillLine {
   rowVersion: Generated<number>
   rowNode: string | null
   writeOffMonths: number | null
+  freeQty: number | null
+  consigned: Generated<boolean>
+}
+
+export interface PurchasingConsignmentReturn {
+  id: string
+  companyId: string
+  createdAt: string
+  branchId: string
+  supplierId: string
+  ingredientId: string
+  qty: number
+  returnedByName: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PurchasingCredit {
@@ -4545,6 +4848,36 @@ export interface PurchasingReaderAccount {
   rowNode: string | null
 }
 
+export interface PurchasingRebate {
+  id: string
+  companyId: string
+  supplierId: string
+  rateBp: number
+  fromDate: string
+  toDate: string | null
+  minPurchasesFils: Generated<number>
+  note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingRebateReceived {
+  id: string
+  companyId: string
+  rebateId: string
+  date: string
+  netFils: number
+  vatFils: Generated<number>
+  how: 'credit_note' | 'money'
+  reference: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingReceipt {
   id: string
   companyId: string
@@ -4587,6 +4920,8 @@ export interface PurchasingReceiptLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  freePacks: Generated<number>
+  consigned: Generated<boolean>
 }
 
 export interface PurchasingRequest {
@@ -4601,6 +4936,43 @@ export interface PurchasingRequest {
   answeredByName: string | null
   lines: Json
   orderNumbers: Generated<number[]>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingReturnable {
+  id: string
+  companyId: string
+  supplierId: string
+  name: string
+  nameAr: string | null
+  kind: 'keg' | 'crate' | 'gas' | 'bottle' | 'other'
+  depositFils: Generated<number>
+  returnDays: number | null
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingReturnableMove {
+  id: string
+  companyId: string
+  branchId: string
+  supplierId: string
+  returnableId: string | null
+  type: 'received' | 'returned' | 'missing' | 'settled'
+  qty: Generated<number>
+  fils: number
+  billId: string | null
+  how: 'bill' | 'bank' | 'cash' | null
+  note: string | null
+  date: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -4726,6 +5098,7 @@ export interface ReservationsReservation {
   rowVersion: Generated<number>
   rowNode: string | null
   depositTerms: NullableJson
+  allergies: Generated<string[]>
   channelId: string | null
   channelName: string | null
   channelRef: string | null
@@ -5270,6 +5643,20 @@ export interface StockBranchIngredient {
   walkOrder: number | null
 }
 
+export interface StockConsigned {
+  id: string
+  companyId: string
+  branchId: string
+  ingredientId: string
+  qty: number
+  sourceId: string
+  lineKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockCount {
   id: string
   companyId: string
@@ -5649,6 +6036,27 @@ export interface TaxIncomingEinvoice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
+}
+
+export interface TaxIntercompany {
+  id: string
+  companyId: string
+  branchId: string
+  transferId: string
+  returned: Generated<boolean>
+  number: string
+  date: string
+  fromEntityId: string
+  toEntityId: string
+  netFils: number
+  vatFils: number
+  seller: Json
+  buyer: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface TaxInvoice {
@@ -5723,6 +6131,7 @@ export interface TaxNumberSeries {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxOtherSale {
@@ -5740,6 +6149,7 @@ export interface TaxOtherSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxPrintLog {
@@ -5776,6 +6186,7 @@ export interface TaxPurchase {
   reverseCharge: 'goods_import' | 'services' | null
   rcVatFils: Generated<number>
   rcRecoverableFils: Generated<number>
+  legalEntityId: string | null
 }
 
 export interface TaxVatReturn {
@@ -5792,6 +6203,7 @@ export interface TaxVatReturn {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxVatReturnItem {
@@ -5828,14 +6240,17 @@ export interface DB {
   'catalog.item': CatalogItem
   'catalog.itemOptionGroup': CatalogItemOptionGroup
   'catalog.menu': CatalogMenu
+  'catalog.menuVersion': CatalogMenuVersion
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
   'catalog.picture': CatalogPicture
+  'catalog.plannedChange': CatalogPlannedChange
   'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
@@ -5843,6 +6258,8 @@ export interface DB {
   'channels.delivery': ChannelsDelivery
   'channels.difference': ChannelsDifference
   'channels.driver': ChannelsDriver
+  'channels.driverDuty': ChannelsDriverDuty
+  'channels.driverFloat': ChannelsDriverFloat
   'channels.inbound': ChannelsInbound
   'channels.itemMatch': ChannelsItemMatch
   'channels.menuItem': ChannelsMenuItem
@@ -5903,9 +6320,11 @@ export interface DB {
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
+  'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
+  'identity.legalEntity': IdentityLegalEntity
   'identity.loginAttempt': IdentityLoginAttempt
   'identity.passwordReset': IdentityPasswordReset
   'identity.recoveryCode': IdentityRecoveryCode
@@ -5935,6 +6354,10 @@ export interface DB {
   'insights.screenSeen': InsightsScreenSeen
   'insights.tender': InsightsTender
   'insights.void': InsightsVoid
+  'integrations.apiKey': IntegrationsApiKey
+  'integrations.apiOrder': IntegrationsApiOrder
+  'integrations.delivery': IntegrationsDelivery
+  'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
@@ -6003,8 +6426,10 @@ export interface DB {
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
   'ordering.guestVisit': OrderingGuestVisit
+  'ordering.offerCode': OrderingOfferCode
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
+  'ordering.pack': OrderingPack
   'ordering.reason': OrderingReason
   'ordering.receiptEmail': OrderingReceiptEmail
   'ordering.receiptSend': OrderingReceiptSend
@@ -6018,11 +6443,15 @@ export interface DB {
   'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
+  'payments.chargeback': PaymentsChargeback
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
+  'payments.giftOrder': PaymentsGiftOrder
+  'payments.giftPage': PaymentsGiftPage
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
+  'payments.reopenedInvoice': PaymentsReopenedInvoice
   'payments.rewardUse': PaymentsRewardUse
   'payments.settlement': PaymentsSettlement
   'payments.settlementItem': PaymentsSettlementItem
@@ -6083,6 +6512,7 @@ export interface DB {
   'purchasing.bill': PurchasingBill
   'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine
+  'purchasing.consignmentReturn': PurchasingConsignmentReturn
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
   'purchasing.lineAlias': PurchasingLineAlias
@@ -6092,9 +6522,13 @@ export interface DB {
   'purchasing.payment': PurchasingPayment
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
+  'purchasing.rebate': PurchasingRebate
+  'purchasing.rebateReceived': PurchasingRebateReceived
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
   'purchasing.request': PurchasingRequest
+  'purchasing.returnable': PurchasingReturnable
+  'purchasing.returnableMove': PurchasingReturnableMove
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.channel': ReservationsChannel
@@ -6133,6 +6567,7 @@ export interface DB {
   'stock.barcode': StockBarcode
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
+  'stock.consigned': StockConsigned
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
@@ -6155,6 +6590,7 @@ export interface DB {
   'tax.einvoice': TaxEinvoice
   'tax.feeProfile': TaxFeeProfile
   'tax.incomingEinvoice': TaxIncomingEinvoice
+  'tax.intercompany': TaxIntercompany
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries

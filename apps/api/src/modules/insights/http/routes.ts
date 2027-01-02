@@ -2,14 +2,18 @@ import { insightsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
+import { branchCauses } from '../application/branches.ts'
+import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
+import { prep } from '../application/prep.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
 import { summaries } from '../application/summary.ts'
 import { heartbeat } from '../application/watch.ts'
+import { whatIf } from '../application/what-if.ts'
 
 const ok = { ok: true as const }
 
@@ -17,6 +21,10 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.home, (ctx, { query }) => home(ctx, query.branchId))
   implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
+  implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
+  implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
+  implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
+  implement(insightsApi.branchCauses, (ctx) => branchCauses(ctx))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)
     return summaries(

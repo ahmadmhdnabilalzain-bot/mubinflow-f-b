@@ -105,6 +105,9 @@ describe('the request log', () => {
     expect(safeUrl('/api/guest/feedback/code')).toBe('/api/guest/feedback/***')
     for (const address of [
       '/track/s3cretKey',
+      '/bill/s3cretKey',
+      '/api/guest/bill/s3cretKey',
+      '/api/guest/bill/s3cretKey/open',
       '/api/track/s3cretKey',
       '/supplier-order/s3cretKey',
       '/api/purchasing/public/orders/s3cretKey',

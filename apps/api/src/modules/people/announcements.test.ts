@@ -9,13 +9,16 @@ beforeAll(async () => {
 })
 afterAll(() => t.close())
 
+let pins = 0
 async function member(
   company: TestCompany,
   name: string,
   more: Partial<StaffInput> = {},
   branchId = company.branchId,
 ) {
-  const client = await t.person(company, 'waiter', { name, pin: '2468' })
+  // No two people of a company may share a PIN.
+  pins += 1
+  const client = await t.person(company, 'waiter', { name, pin: String(2000 + pins) })
   const staffId = newId()
   await company.owner.call(peopleApi.saveStaff, {
     params: { id: staffId },

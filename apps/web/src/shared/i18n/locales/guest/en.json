@@ -265,6 +265,15 @@
   "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid.",
   "photos": "Photos",
   "photo_by": "Photo: {credit}",
+  "offer.code": "Code from your last order",
+  "offer.apply": "Check",
+  "offer.off": "{percent}% comes off the dishes on your bill.",
+  "offer.min": "On orders from {amount}.",
+  "error.offer_unknown": "We do not know this code.",
+  "error.offer_used": "This code has been used.",
+  "error.offer_expired": "This code has run out.",
+  "error.offer_once": "This offer was already used with your number.",
+  "error.offer_minimum": "This code is for orders from {fils}.",
   "app.pages": "Our pages",
   "app.book": "Book a table",
   "app.card": "Loyalty card",
@@ -278,5 +287,6 @@
   "offline.menu": "No connection. This is the menu as it was on {when}. Prices and what is available may have changed. Nothing can be ordered or sent until you are connected.",
   "offline.now": "No connection. What you see may be out of date, and nothing can be sent until you are connected.",
   "error.guest_unknown": "Confirm your mobile number first.",
-  "error.offers_off": "Offers are not available here."
+  "error.offers_off": "Offers are not available here.",
+  "diet.halal": "Halal"
 }

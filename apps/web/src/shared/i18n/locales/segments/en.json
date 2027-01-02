@@ -571,5 +571,8 @@
   "errors.charge_refunded": "This was given back and is not sent",
   "hotel.state.dropped": "Given back, not sent",
   "catering.emirate": "Client’s emirate",
-  "room.tip": "Tip (if the guest adds one)"
+  "room.tip": "Tip (if the guest adds one)",
+  "hotel.account": "The hotel's account",
+  "hotel.account_none": "Not kept on an account",
+  "hotel.account_hint": "Room charges and package meals go on it. Open the account under Money for the month's statement and to record the hotel's payment."
 }

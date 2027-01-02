@@ -27,7 +27,7 @@ import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
-import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
+import { about, areaOf, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
   discountRules,
@@ -107,13 +107,19 @@ export async function priceLines(
   const guest = await guestOf(ctx, order)
   const avoids = [...new Set([...(guest?.avoids ?? []), ...(options.alsoAvoids ?? [])])]
   let requests = inputs.map(requestOf)
-  let resolved = await resolveLines(ctx, { channel, lines: requests })
+  // Some prices belong to a part of the room or to a group of guests.
+  const who = {
+    channel,
+    areaId: await areaOf(ctx, await tableIdsOf(ctx, order.id)),
+    guestTags: guest?.tags,
+  }
+  let resolved = await resolveLines(ctx, { ...who, lines: requests })
   if (avoids.length > 0) {
     requests = requests.map((r, i) => {
       const line = resolved[i]
       return line ? withWishes(r, line, avoids) : r
     })
-    resolved = await resolveLines(ctx, { channel, lines: requests })
+    resolved = await resolveLines(ctx, { ...who, lines: requests })
   }
   const known = knownAllergies(order, [
     ...(guest?.allergies.map((a) => a.allergen) ?? []),

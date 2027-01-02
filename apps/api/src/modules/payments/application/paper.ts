@@ -1,9 +1,13 @@
 import type { MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
 import { formatAed } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { notFound } from '../../../platform/errors.ts'
 import { printReport } from '../../devices/index.ts'
+import { codeForSale, listValue } from '../../guests/index.ts'
 import { type Key, words } from '../infrastructure/words.ts'
+import { findPayment } from './money.ts'
 import { dayReport, shiftReport } from './reports.ts'
+import { codeStillTheirs } from './value-sales.ts'
 
 type Row = PaperReport['rows'][number]
 
@@ -96,5 +100,38 @@ export async function printMoneyReport(
   const who: Row = { type: 'line', en: `${shift.userName} · ${shift.drawer}`, value: shift.businessDay }
   return printReport(ctx, {
     report: { title: shiftTitle(shift), rows: [who, ...rowsOf(report)].slice(0, 300) },
+  })
+}
+
+/**
+ * The paper a buyer takes away for a gift card, pass or credit. It carries the code only for whoever just sold it;
+ * otherwise its last letters. No printer: no job, and the screen's own printing is used.
+ */
+export async function printValueReceipt(
+  ctx: Ctx,
+  paymentId: string,
+  tillId?: string | null,
+): Promise<{ jobIds: string[] }> {
+  const sale = await findPayment(ctx, paymentId)
+  const sold = sale?.purpose === 'gift_card' || sale?.purpose === 'store_credit'
+  if (!sale || !sold || sale.branchId !== ctx.branch) throw notFound('Payment')
+  const account = (await listValue(ctx)).find((a) => a.id === sale.referenceId)
+  if (!account) throw notFound('Payment')
+  const until = sale.takenBy ? codeStillTheirs(ctx, sale) : null
+  const code = until ? await codeForSale(ctx, paymentId) : null
+  const day = (date: string) => date.split('-').reverse().join('/')
+  const rows: Row[] = [
+    line('receipt_value.code', code ? '{secret}' : `…${account.codeEnd}`),
+    line('receipt_value.paid', `AED ${formatAed(sale.amountFils)}`),
+    line(`method.${sale.method}`, formatAed(sale.amountFils)),
+    ...(account.kind === 'pass' ? [line('receipt_value.uses', String(account.original))] : []),
+    ...(account.expiresOn ? [line('receipt_value.until', day(account.expiresOn))] : []),
+    { type: 'rule' },
+    heading('receipt_value.not_invoice'),
+  ]
+  return printReport(ctx, {
+    report: { title: words(`cards.kind.${account.kind}`), rows },
+    tillId,
+    ...(code && until ? { secret: { value: code, until } } : {}),
   })
 }

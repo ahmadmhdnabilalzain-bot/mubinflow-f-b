@@ -39,7 +39,7 @@ async function bytesOf(ctx: Ctx, job: JobRow, printer: PeripheralRow): Promise<U
   if (job.kind === 'drawer') return drawerOnly()
   const doc = job.doc as Doc | null
   if (!doc?.rows) return null
-  const dots = await render(await rowsToPrint(ctx, job), printer.widthDots)
+  const dots = await render(await rowsToPrint(ctx, job, true), printer.widthDots)
   return page(dots, { cut: printer.cuts, drawer: (doc.openDrawer ?? false) && printer.drawer })
 }
 

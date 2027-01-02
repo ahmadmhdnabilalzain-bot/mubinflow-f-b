@@ -43,6 +43,7 @@ export async function createCompany(
         companyId,
         name: input.ownerName,
         email: input.email,
+        phone: input.phone || null,
         language: input.language,
         passwordHash,
       })

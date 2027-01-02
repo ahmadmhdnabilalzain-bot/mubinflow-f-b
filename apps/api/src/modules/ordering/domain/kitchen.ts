@@ -36,3 +36,14 @@ export function lineState(states: readonly KitchenState[]): KitchenState | null 
 export function dueBy(firedAt: string, prepMinutes: number | null, usualMinutes: number): string {
   return new Date(Date.parse(firedAt) + (prepMinutes ?? usualMinutes) * 60_000).toISOString()
 }
+
+/**
+ * When to start each dish of one ticket, in minutes after the first, so that all are ready at the same moment. A dish
+ * with no cooking time of its own is left to the cook. With fewer than two timed dishes there is nothing to line up.
+ */
+export function startDelays(minutes: readonly (number | null)[]): (number | null)[] {
+  const timed = minutes.filter((m): m is number => m !== null && m > 0)
+  if (timed.length < 2) return minutes.map(() => null)
+  const longest = Math.max(...timed)
+  return minutes.map((m) => (m !== null && m > 0 ? longest - m : null))
+}

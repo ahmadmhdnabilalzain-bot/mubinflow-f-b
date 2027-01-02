@@ -22,6 +22,22 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Kitchen | Stations, tickets per station and course, bump, recall, expeditor view with what is ready to hand out, late marks. One station makes everything until more are set up. A ticket's age counts from when it was fired, so pre-orders are there on their day. |
 | Floor | Served and to-clear table states, my tables (floor sections), calls on every till screen, rush and fire all, hold a counter sale, repeat a regular's last visit. |
 
+## Help for the kitchen
+
+Each is off until a branch switches it on under Settings, Order rules.
+
+| Part | Rule |
+| --- | --- |
+| Recipe card | One tap beside a dish on a ticket. One portion (or the weight sold) as it was ordered: sizes, extras, swaps and things left out counted by stock's own rule (`recipeAsOrdered`), prepared items named as they are, packaging not listed, no cost. Steps are the lines of the recipe's method. The ticket's allergy warning stays on top. |
+| Cooking together | Each dish of a ticket says when to start it: the longest first, the others by the difference in the items' preparation minutes, counted from when the ticket is started (`ticket.started_at`). Dishes without a time are left to the cook. Only within one ticket: two stations are not lined up. |
+| Bag check | Takeaway, own delivery, delivery-app, phone and online orders with no table (not counter sales, which are often eaten in). Every sent line and each extra the branch lists is ticked, then the number of bags chosen. Until then no ticket of the order can be handed out (`pack_check`), by anybody, a delivery app included. Something sent later opens the bag again. `ordering.bag_packed` prints one label per bag (devices: label printer, else receipt printer); `/print/bag/:orderId` prints them from a browser. The cloud kitchen pack has its own packing screen (`segments.md`): a venue uses one of the two. |
+
+## Next-order offers
+
+Reports, Next-order offers; off until switched on, for each channel by itself. Orders that leave (no table) get one code when they are first sent (`ordering.offer_issued`, printed by devices on the receipt printer; `/print/offer/:orderId` from a browser). In the own online shop the code takes its share off each dish, not off delivery, as a discount with no staff limit. A code works once; a mobile number takes one offer once, and changing the share or the lines on the slip makes a new offer. A cancelled order gives the code back. Delivery apps are off by default because many forbid leading their customers elsewhere; it is one switch for all of them.
+
+The number is not proven, so somebody could use a friend's. A code works at the branch that gave it.
+
 ## Guests' phones
 
 | Part | Rule |
@@ -76,6 +92,9 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ### Decisions
 
+- A screen that staff share signs out when left, never the kitchen screen. A table's own leave-by time (from its booking or from staff) counts before the venue's long-stay minutes.
+- A full kitchen (a set number of tickets) slows online and pick-up promises like the "busy" tap, without changing that tap.
+- A deposit for an order is a payments deposit whose reference is the order, so the pay screen offers it first. Cancelling the order does not give it back: a person does, on `/pos/deposits`, as a venue may keep it.
 - Curbside and drive-thru are not channels: they are a takeaway or phone order with `handover` and `car`, so packing, fees and what may leave the premises need no new case.
 - An option may ask one more question (`catalog.option.follow_group_id`), one level deep. `packages/core/src/options.ts` says which questions are asked, for the server, the till and the phone. Migration 1205 adds the column to the catalog table.
 - "On the side" is a flag on a chosen option. The allergens still count, as the thing is still brought to the table.
@@ -115,5 +134,5 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - No training mode, upsell prompts or voice.
 - Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
 - An unsent basket stays on the device it was typed on. Others see whose it is and how many items (`ordering.unsent_basket`, not synced), not what is in it. A device that is lost or wiped leaves its note until the order ends.
-- A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
+- A paid bill is opened again from payments (`docs/modules/payments.md`). The order's tables are not taken again.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

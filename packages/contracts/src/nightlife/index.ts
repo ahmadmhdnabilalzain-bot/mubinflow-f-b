@@ -285,6 +285,8 @@ export const Tab = z.object({
   totalFils: Money,
   openFils: Money,
   holdFils: Money,
+  /** Each time the card was held, with the code the terminal gave for it. */
+  holds: z.array(z.object({ ref: z.string(), amountFils: Money })),
   holdState: z.enum(['none', 'held', 'captured', 'released']),
   /** Spent more than the card holds. */
   overHold: z.boolean(),

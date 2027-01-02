@@ -246,6 +246,7 @@ function OpenTab({ tab }: { tab: Tab }) {
         <p className="text-ink-soft">
           {t('bar.total')} <span className="font-semibold num">{format.money(tab.totalFils)}</span>
         </p>
+        <Holds holds={tab.holds} />
         <div className="mt-2 flex flex-wrap gap-2">
           {open && (
             <>
@@ -526,6 +527,7 @@ function Give({ tab, line, onClose }: { tab: Tab; line: OrderLine; onClose: () =
       <div className="grid gap-4">
         {manager && (
           <div className="grid gap-2">
+            <p className="text-sm text-ink-soft">{t('comp.not_towards_minimum')}</p>
             {left.data && (
               <p className="text-sm text-ink-soft">
                 {t('bar.comp_left', {
@@ -644,6 +646,12 @@ function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
         </Button>
       }
     >
+      {tab.holds.length > 1 && (
+        <div className="mb-3 grid gap-1">
+          <p className="text-sm text-ink-soft">{t('bar.holds_to_take')}</p>
+          <Holds holds={tab.holds} />
+        </div>
+      )}
       {tab.holdState === 'held' && (
         <TextField
           label={t('bar.approval')}
@@ -653,6 +661,20 @@ function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
         />
       )}
     </Dialog>
+  )
+}
+
+/** Each time the card was held: the code to type on the terminal, and how much it covers. */
+function Holds({ holds }: { holds: Tab['holds'] }) {
+  const format = useFormat()
+  return (
+    <ul className="text-sm">
+      {holds.map((h) => (
+        <li key={h.ref}>
+          <bdi className="num">{h.ref}</bdi> · <span className="num">{format.money(h.amountFils)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

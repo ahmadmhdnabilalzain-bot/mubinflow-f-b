@@ -291,5 +291,10 @@
   "channels.practised": "A practice booking was made for {date}.",
   "errors.practice_channel_off": "The practice channel is not available on a live system.",
   "audit.channel_saved": "Changed a booking site",
-  "audit.channel_secret_replaced": "Replaced a booking site's secret"
+  "audit.channel_secret_replaced": "Replaced a booking site's secret",
+  "allergies": "Allergies",
+  "allergies_of": "Allergy: {list}",
+  "list_comma": ", ",
+  "guest.allergies": "Is anybody in your party allergic to something?",
+  "guest.allergies_hint": "Pick what they must not eat. We use it only to keep your table safe. Please also tell your waiter."
 }

@@ -370,6 +370,8 @@ export const GuestOrderSend = z.object({
   name: ShortText(30).optional(),
   /** Online shop only. */
   fulfilment: GuestFulfilment.optional(),
+  /** The code from a slip that came with an earlier order. Online shop only. */
+  offerCode: z.string().trim().max(20).optional(),
   /** The total the guest saw. Refused when prices changed in between. */
   expectedFils: z.int().min(0).optional(),
 })
@@ -493,6 +495,15 @@ export const guestOrderingApi = {
     limit: { max: 20, minutes: 10 },
     body: GuestOrderSend,
     response: GuestSent,
+  }),
+  checkOffer: endpoint({
+    method: 'POST',
+    path: '/guest/offer',
+    summary: 'What a code from a slip is worth',
+    ...guest,
+    limit: { max: 10, minutes: 10 },
+    body: z.object({ code: z.string().trim().min(4).max(20) }),
+    response: z.object({ percentBp: z.int(), minOrderFils: z.int() }),
   }),
   tableCode: endpoint({
     method: 'POST',

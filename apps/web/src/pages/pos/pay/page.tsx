@@ -6,6 +6,7 @@ import {
   paymentsApi,
   type TakePayment,
   type TillMethod,
+  type TillSettings,
 } from '@mubinflow/contracts'
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
@@ -14,7 +15,9 @@ import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
+import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
+import { ReopenedBalance } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { PackPayActions, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -56,6 +59,8 @@ export default function PayPage() {
           {(data) =>
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
+            ) : data.reopened && data.openFils <= 0 && data.lines.length > 0 ? (
+              <ReopenedBalance view={data} />
             ) : data.totalFils === 0 && data.lines.length > 0 ? (
               <NothingToPay view={data} />
             ) : data.buyerAddressMissing ? (
@@ -68,6 +73,8 @@ export default function PayPage() {
                   view={data}
                   coinFils={till.data?.settings.coinFils ?? 25}
                   connected={till.data?.settings.terminal === 'connected'}
+                  // Practice money goes into no drawer, whatever its currency.
+                  foreign={data.practice ? undefined : till.data?.settings}
                   // Practice money goes into no drawer, so no shift is needed for it.
                   hasShift={data.practice || till.data?.shift !== null}
                   done={done}
@@ -235,6 +242,7 @@ function Take({
   view,
   coinFils,
   connected,
+  foreign,
   hasShift,
   done,
   onDone,
@@ -242,6 +250,8 @@ function Take({
   view: PayView
   coinFils: number
   connected: boolean
+  /** The till's settings, when it may take other currencies. */
+  foreign: TillSettings | undefined
   hasShift: boolean
   done: Done | null
   onDone: (done: Done) => void
@@ -261,6 +271,7 @@ function Take({
   const [otherTip, setOtherTip] = useState(false)
   const [tendered, setTendered] = useState<number | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
+  const [abroad, setAbroad] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const [paymentId, setPaymentId] = useState(newId)
@@ -294,6 +305,7 @@ function Take({
       setTip(0)
       setTendered(null)
       setAsk(null)
+      setAbroad(false)
       onDone(result)
     } catch (error) {
       onError(error)
@@ -464,6 +476,16 @@ function Take({
                   >
                     {t('pay.take_cash')}
                   </Button>
+                  {foreign && foreign.currencies.length > 0 && (
+                    <Button
+                      size="lg"
+                      variant="secondary"
+                      disabled={busy || part <= 0}
+                      onClick={() => setAbroad(true)}
+                    >
+                      {t('foreign.title')}
+                    </Button>
+                  )}
                 </div>
               </>
             ) : (
@@ -543,6 +565,17 @@ function Take({
             <p className="text-sm text-ink-soft">{t('pay.account_needs_manager')}</p>
           )}
         </div>
+      )}
+
+      {abroad && foreign && (
+        <ForeignCashDialog
+          settings={foreign}
+          dueFils={cashPart}
+          tipFils={tipFils}
+          busy={pay.isPending}
+          onClose={() => setAbroad(false)}
+          onTake={(amountFils, notes) => take({ method: 'cash', amountFils, foreign: notes })}
+        />
       )}
 
       {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
