@@ -1256,6 +1256,23 @@ export interface ComplianceSentLine {
   rowNode: string | null
 }
 
+export interface ComplianceSortedWaste {
+  id: string
+  companyId: string
+  branchId: string
+  weighedOn: string
+  fraction: 'food' | 'paper_cardboard' | 'plastic' | 'glass' | 'metal' | 'general'
+  qtyMilli: number
+  collector: string | null
+  note: string | null
+  recordedByName: string
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceViolation {
   id: string
   companyId: string
@@ -7910,6 +7927,7 @@ export interface DB {
   'compliance.renewalStep': ComplianceRenewalStep
   'compliance.safetyLog': ComplianceSafetyLog
   'compliance.sentLine': ComplianceSentLine
+  'compliance.sortedWaste': ComplianceSortedWaste
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
   'devices.bridge': DevicesBridge

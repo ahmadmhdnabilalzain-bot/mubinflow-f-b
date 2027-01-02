@@ -17,6 +17,7 @@ import { useSession } from '@/entities/session'
 import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialog'
 import { dubaiToday, FileLinks, FilePicker, useDegrees, useText } from '@/features/compliance/common'
 import { TemperatureChart } from '@/features/compliance/fridge-chart'
+import { SortingTab } from '@/features/compliance/sorting-tab'
 import { useAction, useApi } from '@/shared/api'
 import { fileUrl } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
@@ -74,6 +75,7 @@ export default function SafetyRecordsPage() {
           { key: 'equipment', label: t('equipment.tab'), content: <EquipmentTab /> },
           { key: 'plans', label: t('plans.tab'), content: <PlansTab /> },
           { key: 'oil', label: t('oil.tab'), content: <OilTab /> },
+          { key: 'sorting', label: t('sorting.tab'), content: <SortingTab /> },
           ...chemicals,
         ]}
       />
