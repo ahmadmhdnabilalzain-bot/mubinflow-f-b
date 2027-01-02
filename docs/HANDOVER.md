@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 17:25 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 17:16 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
