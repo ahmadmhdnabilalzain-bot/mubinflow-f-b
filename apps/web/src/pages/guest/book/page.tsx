@@ -23,7 +23,7 @@ import { PriceTerms } from '@/features/reservations/price-terms'
 import { HeldNote, useTableHold } from '@/features/reservations/table-hold'
 import { TablePicker } from '@/features/reservations/table-picker'
 import { TellMe } from '@/features/reservations/tell-me'
-import { useAction, useApi } from '@/shared/api'
+import { ApiError, useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
@@ -128,6 +128,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [allergies, setAllergies] = useState<Allergen[]>([])
   const [allergyConsent, setAllergyConsent] = useState(false)
   const [requestKey] = useState(() => unansweredKey(branchId))
+  // Asked only when the venue's rules say so: the server answers a booking with "enter the code".
+  const [code, setCode] = useState<string>()
+  const sendCode = useAction(reservationsApi.onlinePhoneCode)
   const [problem, setProblem] = useState<string>()
   const held = useTableHold(branchId)
   const plan = useApi(reservationsApi.onlinePlan, {
@@ -170,6 +173,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       ...(allergies.length > 0 && allergyConsent ? { allergyConsent: true as const } : {}),
       marketingConsent: consent,
       requestKey,
+      ...(code?.trim() ? { phoneCode: code.trim() } : {}),
       ...(occasion ? { occasion } : {}),
       ...(held.table ? { tableId: held.table.id } : {}),
       ...(held.key ? { holdKey: held.key } : {}),
@@ -187,7 +191,14 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
     if (body.success && !unready) {
       book.mutate(
         { body: body.data, params: { branchId } },
-        { onSuccess: () => sessionStorage.removeItem(storedKey(branchId)) },
+        {
+          onSuccess: () => sessionStorage.removeItem(storedKey(branchId)),
+          onError: (error) => {
+            if (!(error instanceof ApiError && error.code === 'phone_code_needed')) return
+            setCode('')
+            sendCode.mutate({ params: { branchId }, body: { phone: form.phone, language: lang } })
+          },
+        },
       )
     }
   }
@@ -260,6 +271,34 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         value={form.phone}
         onChange={(e) => setForm({ ...form, phone: e.target.value })}
       />
+      {code !== undefined && (
+        <div className="grid gap-2 rounded-card border border-line bg-surface p-3">
+          <TextField
+            label={t('guest.code')}
+            hint={t('guest.code_hint')}
+            dir="ltr"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          />
+          <Button
+            type="button"
+            variant="quiet"
+            busy={sendCode.isPending}
+            onClick={() =>
+              sendCode.mutate({ params: { branchId }, body: { phone: form.phone, language: lang } })
+            }
+          >
+            {t('guest.code_again')}
+          </Button>
+          {sendCode.error && (
+            <p role="alert" className="text-danger">
+              {errorText(sendCode.error)}
+            </p>
+          )}
+        </div>
+      )}
       <div className="grid gap-2">
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
