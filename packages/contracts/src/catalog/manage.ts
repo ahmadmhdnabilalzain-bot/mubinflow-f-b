@@ -217,6 +217,8 @@ export const GroupOption = z.object({
   removesAllergens: z.array(Allergen),
   removesTag: FoodTag.nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
+  /** One more question asked of whoever takes this option, such as the dressing of a salad. */
+  followGroupId: Id.nullable().optional(),
 })
 export type GroupOption = z.infer<typeof GroupOption>
 
@@ -423,6 +425,8 @@ export const ImportResult = z.object({
       row: z.int(),
       action: z.enum(['create', 'update', 'skip']),
       name: z.string(),
+      /** What the row says the dish costs, as it was read. */
+      priceFils: z.int().optional(),
       problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
     }),
   ),

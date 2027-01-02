@@ -1,4 +1,11 @@
-import type { Allergen, Channel, OpenOrderInput, OrderChanges, OrderSummary } from '@mubinflow/contracts'
+import type {
+  Allergen,
+  Channel,
+  Handover,
+  OpenOrderInput,
+  OrderChanges,
+  OrderSummary,
+} from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -9,6 +16,7 @@ import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
+import { overdue } from '../domain/waiting.ts'
 import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
@@ -30,6 +38,7 @@ import {
   sumTotals,
 } from './state.ts'
 import { unsentOf } from './unsent.ts'
+import { screenInUse } from './waiting.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return
@@ -70,6 +79,8 @@ async function seat(ctx: Ctx, orderId: string, tableIds: readonly string[]): Pro
     .execute()
 }
 
+const TAKEN_AWAY: readonly Channel[] = ['takeaway', 'phone', 'web', 'counter']
+
 export async function release(ctx: Ctx, orderId: string, tableIds?: readonly string[]): Promise<void> {
   let query = ctx.tx
     .updateTable('ordering.orderTable')
@@ -88,6 +99,8 @@ export interface NewOrder {
   phone?: string | null | undefined
   address?: string | null | undefined
   dueAt?: string | null | undefined
+  handover?: Handover | undefined
+  car?: string | null | undefined
   note?: string | null | undefined
   guestId?: string | null | undefined
   reservationId?: string | null | undefined
@@ -164,6 +177,8 @@ export async function openOrder(
       phone: input.phone || null,
       address: input.address || null,
       dueAt: input.dueAt ?? null,
+      handover: checkHandover(input.handover, input.channel, tableIds),
+      car: input.car || null,
       note: input.note || null,
       guestId: input.guestId ?? null,
       allergies: await guestAllergens(ctx, input.guestId),
@@ -195,10 +210,27 @@ export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderI
   return order.id
 }
 
+/** A car is waited for only by an order that is taken away. */
+function checkHandover(handover: Handover | undefined, channel: Channel, tableIds: readonly string[]) {
+  if (!handover) return null
+  if (tableIds.length > 0 || !TAKEN_AWAY.includes(channel)) {
+    throw invalid('handover_at_table', 'Only a takeaway can be handed to a car')
+  }
+  return handover
+}
+
 export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
   const order = await lockOpenOrder(ctx, orderId)
-  const { allergies: told, removeAllergies, noteWas, ...fields } = input
-  const changes = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+  const { allergies: told, removeAllergies, noteWas, carHere, ...fields } = input
+  if ((carHere !== undefined || fields.car !== undefined) && !order.handover) {
+    throw conflict('no_car_expected', 'This order is not handed to a car')
+  }
+  const changes = Object.fromEntries(
+    Object.entries({
+      ...fields,
+      carHereAt: carHere === undefined ? undefined : carHere ? ctx.now.toISOString() : null,
+    }).filter(([, v]) => v !== undefined),
+  )
   if (noteWas !== undefined && fields.note !== undefined && (order.note ?? '') !== (noteWas ?? '')) {
     throw conflict('note_changed', 'Somebody else changed the note. Look at it again')
   }
@@ -615,17 +647,20 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const tickets = ids.length
     ? await ctx.tx
         .selectFrom('ordering.ticket')
-        .select(['orderId', 'state', 'firedAt', 'prepMinutes'])
+        .select(['id', 'orderId', 'state', 'firedAt', 'prepMinutes'])
         .where('orderId', 'in', ids)
         .execute()
     : []
-  const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
   const unsent = await unsentOf(ctx, ids)
+  const settings = await readSettings(ctx)
+  const { lateAfterMinutes, tableMinutes } = settings
+  const limits = { ...settings, screenInUse: await screenInUse(ctx) }
   const now = ctx.now.toISOString()
+  const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
-      const own = tickets.filter((t) => t.orderId === order.id)
+      const own = ticketsOf.get(order.id) ?? []
       const onBill = lines.filter(billable)
       return {
         id: order.id,
@@ -635,6 +670,9 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
         covers: order.covers,
+        handover: order.handover as Handover | null,
+        car: order.car,
+        carHereAt: order.carHereAt,
         customerName: order.customerName,
         waiterName: order.waiterName,
         state: own.some((t) => t.state === 'ready')
@@ -647,6 +685,10 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
                 ? 'ordered'
                 : 'seated',
         pending: lines.filter((l) => l.state === 'pending').length,
+        waiting:
+          order.status === 'open' && tableIds.length > 0 && !order.practice
+            ? (overdue(order, own, ctx.now, limits)?.waiting ?? null)
+            : null,
         late: own.some(
           (t) =>
             (t.state === 'new' || t.state === 'preparing') &&

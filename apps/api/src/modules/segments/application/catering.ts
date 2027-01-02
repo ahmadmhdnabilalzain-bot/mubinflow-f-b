@@ -76,6 +76,7 @@ async function views(ctx: Ctx, rows: readonly EventRow[]): Promise<CateringEvent
     return {
       ...e,
       status: e.status as CateringEvent['status'],
+      emirate: e.emirate as CateringEvent['emirate'],
       totalFils: quote?.totalFils ?? null,
       paidFils: invoices
         .filter((i) => i.eventId === e.id)
@@ -130,7 +131,7 @@ export async function eventDetail(ctx: Ctx, id: string): Promise<CateringDetail>
     .execute()
   const plan = await ctx.tx
     .selectFrom('segments.eventItem')
-    .select(['id', 'kind', 'name', 'qty', 'supplier', 'done'])
+    .select(['id', 'kind', 'name', 'nameAr', 'qty', 'supplier', 'done'])
     .where('eventId', '=', id)
     .orderBy('position')
     .orderBy('id')
@@ -169,6 +170,7 @@ export async function saveEvent(ctx: Ctx, id: string, input: z.output<typeof Cat
     email: input.email || null,
     trn: input.trn || null,
     address: input.address || null,
+    emirate: input.emirate || null,
     startTime: input.startTime || null,
     place: input.place || null,
     note: input.note || null,
@@ -386,7 +388,13 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
     }
   })
   const buyer: Buyer | null = event.trn
-    ? { name: event.clientName, trn: event.trn, address: event.address, email: event.email }
+    ? {
+        name: event.clientName,
+        trn: event.trn,
+        address: event.address,
+        email: event.email,
+        emirate: event.emirate as Buyer['emirate'],
+      }
     : null
   const invoice = await issueInvoice(ctx, {
     checkId: input.paymentId,
@@ -396,7 +404,8 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
     guestId: null,
     staffId: ctx.actor.id,
     tableName: null,
-    covers: quote.guests,
+    // The guests of an event count once, on its first invoice, however many parts it is paid in.
+    covers: invoices.length === 0 ? quote.guests : null,
     buyer,
     feeProfile: { ...profile, serviceChargeBp: 0, municipalityFeeBp: 0, priceBasis: 'all_inclusive' },
     lines: saleLines,
@@ -453,7 +462,11 @@ export async function onEventInvoiceReplaced(ctx: Ctx, invoice: InvoiceDocument)
   if (invoice.buyer?.trn) {
     await ctx.tx
       .updateTable('segments.event')
-      .set({ trn: invoice.buyer.trn, address: invoice.buyer.address ?? null })
+      .set({
+        trn: invoice.buyer.trn,
+        address: invoice.buyer.address ?? null,
+        emirate: invoice.buyer.emirate ?? null,
+      })
       .where('id', '=', row.eventId)
       .execute()
   }
@@ -490,6 +503,7 @@ export async function planFromQuote(ctx: Ctx, eventId: string) {
     .map((l) => ({
       kind: l.kind === 'hire' ? ('hire' as const) : ('pick' as const),
       name: l.name,
+      nameAr: l.nameAr || null,
       qty: l.qty,
     }))
     .filter((r) => !have.has(`${r.kind}:${r.name}`))

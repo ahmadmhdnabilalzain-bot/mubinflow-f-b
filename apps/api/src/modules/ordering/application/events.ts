@@ -190,6 +190,7 @@ export async function forgetGuest(ctx: Ctx, guestId: string): Promise<void> {
         customerName: null,
         phone: null,
         address: null,
+        car: null,
         allergies,
         note: open ? unsigned(order.note, names) : null,
         signedBy: [],
