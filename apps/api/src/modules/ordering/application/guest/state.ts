@@ -4,7 +4,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
-import { onlinePaymentsOn } from '../../../payments/index.ts'
+import { heldForBill, onlinePaymentsOn } from '../../../payments/index.ts'
 import { lineIsDown } from '../../../sync/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
@@ -85,7 +85,7 @@ async function orderFor(
     lines,
     totals: order.totals,
     paidFils: order.paidFils,
-    openFils: order.openFils,
+    openFils: Math.max(0, order.openFils - (await heldForBill(ctx, order.id))),
     billAsked: order.billAskedAt !== null,
     dueAt: order.dueAt,
   }

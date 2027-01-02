@@ -860,5 +860,19 @@
   "errors.offline_card_limit": "The line is down: this card may not pay that much until it is back.",
   "shift.unpaid": "Bills still unpaid",
   "shift.unpaid_seen": "I have seen them",
-  "errors.cannot_take_over": "This person takes no money in this branch."
+  "errors.cannot_take_over": "This person takes no money in this branch.",
+  "deposit.set_aside": "Set the deposit aside",
+  "deposit.set_aside_title": "What happens to the {amount} deposit?",
+  "deposit.keep": "Keep it for a later visit",
+  "deposit.give_now": "Give it back to the guest",
+  "deposit.reason": "Why?",
+  "deposit.kept_note": "The deposit is kept for later. It stays under Till › Deposits.",
+  "deposit.give_note": "To give back: {amount}",
+  "deposit.over": "{amount} of the deposit is more than this bill. What happens to it?",
+  "deposit.give_this_back": "To be given back",
+  "deposit.comes_off": "Comes off by itself when the rest is paid",
+  "errors.deposit_unanswered": "Say what happens to the deposit held for this order first.",
+  "errors.deposit_covers_bill": "The deposit already covers this bill.",
+  "audit.deposit_answered": "Decided what happens to a deposit",
+  "deposit.what_happens": "What happens to it?"
 }

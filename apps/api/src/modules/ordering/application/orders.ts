@@ -16,7 +16,7 @@ import { recordUses } from '../../catalog/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
-import { billsInDoubt } from '../../payments/index.ts'
+import { answerDeposits, assertDepositAnswered, billsInDoubt } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { overdue } from '../domain/waiting.ts'
@@ -542,6 +542,7 @@ export async function moveLines(
         about({ ...to, guestId: from.guestId }, await tableIdsOf(ctx, to.id)),
       )
     }
+    await assertDepositAnswered(ctx, from.id, { orderOnly: true })
     await closeEmpty(ctx, from, 'merged')
   }
   await touched(ctx, from.id)
@@ -573,7 +574,7 @@ export async function activeStaff(ctx: Ctx) {
 export async function cancelOrder(
   ctx: Ctx,
   orderId: string,
-  input: { reason: string; made: boolean },
+  input: { reason: string; made: boolean; deposit?: 'keep' | 'give_back' | undefined },
 ): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   const state = await loadState(ctx, order)
@@ -602,6 +603,13 @@ export async function cancelOrder(
     entityId: orderId,
     details: { number: order.number, reason: input.reason },
   })
+  // A person calling it off says what happens to its deposit; a job that does so leaves it on the till's list.
+  if (ctx.actor.kind === 'user') {
+    if (input.deposit) {
+      await answerDeposits(ctx, orderId, { useOnBill: false, choice: input.deposit, reason: input.reason })
+    }
+    await assertDepositAnswered(ctx, orderId, { orderOnly: true })
+  }
   await closeEmpty(ctx, order, input.reason)
   await assertWaitingCovered(ctx, orderId)
   await ctx.live('ordering', { id: orderId })

@@ -13,7 +13,14 @@ import {
   checkForPayment,
   isPractising,
 } from '../../ordering/index.ts'
-import { depositList, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
+import {
+  assertDepositAnswered,
+  depositList,
+  lockDeposit,
+  openDeposits,
+  orderDeposits,
+  referencesOf,
+} from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { changeToHand } from './hand-over.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
@@ -74,6 +81,12 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
   const check = await foundCheck(ctx, checkId)
   const reservedNow = check.status === 'paid' ? 0 : await reservedFils(ctx, checkId)
   const freeFils = Math.max(0, check.openFils - reservedNow)
+  const own = check.practice ? [] : await orderDeposits(ctx, check.orderId)
+  const heldFils = Math.min(
+    freeFils,
+    own.filter((d) => d.answer?.useOnBill !== false).reduce((sum, d) => sum + d.leftFils, 0),
+  )
+  const dueFils = freeFils - heldFils
   const { coinFils } = await tillSettings(ctx)
   const payments = await ctx.tx
     .selectFrom('payments.payment')
@@ -84,7 +97,12 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
   const references = await referencesOf(ctx, check.orderId)
   const deposits = (await depositList(ctx, await openDeposits(ctx), { ...check, references }))
     .filter((d) => d.matches || d.detail !== null || d.who !== null)
-    .sort((a, b) => Number(b.matches) - Number(a.matches))
+    .map((d) => {
+      const held = own.find((o) => o.id === d.id)
+      if (!held) return d
+      return { ...d, own: true, setAside: held.answer?.useOnBill === false ? held.answer.choice : null }
+    })
+    .sort((a, b) => Number(b.own) - Number(a.own) || Number(b.matches) - Number(a.matches))
     .slice(0, 20)
   const held = check.guestId ? await listValue(ctx, check.guestId) : []
   const passes = held
@@ -114,7 +132,8 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     openFils: check.openFils,
     reservedFils: reservedNow,
     freeFils,
-    cashDueFils: freeFils === check.openFils ? roundToCoin(freeFils, coinFils).payable : freeFils,
+    cashDueFils: freeFils === check.openFils ? roundToCoin(dueFils, coinFils).payable : dueFils,
+    heldFils,
     waiterId: check.waiterId,
     payments: payments.map((p) => ({
       id: p.id,
@@ -222,6 +241,37 @@ async function foreignNotes(ctx: Ctx, notes: { currency: string; minor: number }
   return { ...notes, fils: foreignValueFils(notes.minor, rate.rateMicros, coinFils) }
 }
 
+/**
+ * The deposit held for the order comes off its bill before any other money, so that nobody is asked for it twice.
+ * One that was set aside on this order is left alone.
+ */
+export async function applyHeldDeposits(ctx: Ctx, checkId: string): Promise<void> {
+  const check = await checkForPayment(ctx, checkId)
+  if (!check || check.practice || check.status === 'paid') return
+  const held = (await orderDeposits(ctx, check.orderId)).filter((d) => d.answer?.useOnBill !== false)
+  let free = check.openFils - (await reservedFils(ctx, checkId))
+  for (const deposit of held) {
+    const amountFils = Math.min(free, deposit.leftFils)
+    if (amountFils <= 0) return
+    await lockDeposit(ctx, deposit.id)
+    const shift = await myShift(ctx)
+    const { orderClosed } = await payCheck(ctx, {
+      paymentId: ctx.newId(),
+      purpose: 'check',
+      method: 'deposit',
+      amountFils,
+      tipFils: 0,
+      checkId,
+      guestId: check.guestId,
+      staffId: check.waiterId ?? (ctx.actor.kind === 'user' ? ctx.actor.id : null),
+      shiftId: shift?.id ?? null,
+      valueAccountId: deposit.id,
+    })
+    free -= amountFils
+    if (orderClosed) await assertDepositAnswered(ctx, check.orderId)
+  }
+}
+
 /** Takes money for a bill. Sent again with the same payment id, it answers the same and takes nothing. */
 export async function takePayment(ctx: Ctx, checkId: string, input: Input): Promise<PayResult> {
   await lockCheckMoney(ctx, checkId)
@@ -240,6 +290,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     }
   }
   for (const guard of methodGuards) await guard(ctx, input.method)
+  if (input.method !== 'deposit') await applyHeldDeposits(ctx, checkId)
   const check = await takable(ctx, checkId, input.amountFils)
   await requireTipPerson(ctx, input.tipFor)
   const cash = input.method === 'cash'
@@ -284,7 +335,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
       date: await today(ctx),
     })
   }
-  await payCheck(
+  const { orderClosed } = await payCheck(
     ctx,
     {
       paymentId: input.paymentId,
@@ -303,6 +354,8 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     },
     { roundingFils },
   )
+  // More was held than the bill needed: the rest has to be answered for before the order closes.
+  if (orderClosed) await assertDepositAnswered(ctx, check.orderId)
   await ctx.audit('payments.taken', {
     entity: 'payment',
     entityId: input.paymentId,

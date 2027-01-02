@@ -27,6 +27,7 @@ import { DepositChoice } from '@/features/payments/deposit-choice.tsx'
 import { FairSplitDialog } from '@/features/payments/fair-split-dialog.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { HeldDeposit } from '@/features/payments/held-deposit.tsx'
+import { DepositSetAside, OwnDeposit } from '@/features/payments/own-deposit.tsx'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { usePaymentNumber } from '@/features/payments/payment-number.ts'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
@@ -108,10 +109,14 @@ export default function PayPage() {
               <>
                 <TillMinimumPanel orderId={data.orderId} />
                 <PackPayActions checkId={data.checkId} />
-                {till.data?.onlineEnabled && !data.practice && data.openFils > 0 && (
+                {till.data?.onlineEnabled && !data.practice && data.openFils > data.heldFils && (
                   <div className="mx-auto mb-3 flex max-w-5xl justify-end">
                     <PayLinkButton
-                      target={{ purpose: 'check', referenceId: data.checkId, amountFils: data.openFils }}
+                      target={{
+                        purpose: 'check',
+                        referenceId: data.checkId,
+                        amountFils: data.openFils - data.heldFils,
+                      }}
                     />
                   </div>
                 )}
@@ -376,13 +381,13 @@ function Take({
   const addReward = useAction(paymentsApi.addReward, { refreshes: REFRESH })
   const removeReward = useAction(paymentsApi.removeReward, { refreshes: REFRESH })
 
-  const share = ways > 1 ? Math.min(view.freeFils, Math.ceil(view.totalFils / ways)) : view.freeFils
-  const part = Math.min(typed ?? share, view.freeFils)
-  const whole = part === view.freeFils
+  // The order's own deposit is taken off first: what it covers is asked of nobody.
+  const dueFils = view.freeFils - view.heldFils
+  const share = ways > 1 ? Math.min(dueFils, Math.ceil(view.totalFils / ways)) : dueFils
+  const part = Math.min(typed ?? share, dueFils)
+  const whole = part === dueFils
   // A part paid in cash is asked for to the coin too; the last part carries the difference.
-  const cashPart = whole
-    ? view.cashDueFils
-    : Math.min(roundToCoin(part, coinFils).payable || part, view.freeFils)
+  const cashPart = whole ? view.cashDueFils : Math.min(roundToCoin(part, coinFils).payable || part, dueFils)
   const cashDue = cashPart + tipFils
 
   // Awaited rather than handed to mutate as callbacks: the bill can show as paid before the answer is here, and
@@ -449,7 +454,9 @@ function Take({
   // What a guest is likely to hand over: the amount, or the next whole number of each note.
   const quick = [...new Set([cashDue, ...NOTES.map((n) => Math.ceil(cashDue / n) * n)])].slice(0, 5)
   // The booking's or the guest's own: a deposit named at the till for somebody else stays behind its button.
-  const held = view.deposits.find((d) => d.matches && d.leftFils > 0)
+  const own = view.deposits.find((d) => d.own && !d.setAside && d.leftFils > 0)
+  const setAside = view.deposits.find((d) => d.setAside && d.leftFils > 0)
+  const held = own ?? view.deposits.find((d) => d.matches && !d.own && d.leftFils > 0)
   // Money already in the drawer for this bill and not yet told to the server is not asked for again.
   const cashKept = useKept().waiting.some((e) => e.kind === 'cash' && e.checkId === view.checkId)
   // Given free in full, or by a reward: there is no money to take, only an invoice to issue.
@@ -468,7 +475,7 @@ function Take({
         <div className="rounded-card border border-line bg-surface p-4">
           <p className="text-ink-soft">{view.tableNames.join(', ') || t('pay.no_table')}</p>
           <p className="text-3xl font-bold num" data-testid="open">
-            {format.money(view.openFils)}
+            {format.money(view.openFils - view.heldFils)}
           </p>
           <p className="text-sm text-ink-soft">
             {t('pay.of_total', { total: format.money(view.totalFils) })}
@@ -556,174 +563,190 @@ function Take({
         <p className="rounded-card border border-line bg-surface p-4">{t('pay.all_held')}</p>
       ) : (
         <div className="grid content-start gap-4">
-          {held && (
-            <HeldDeposit
-              deposit={held}
-              openFils={view.openFils}
-              partFils={part}
+          {setAside && <DepositSetAside deposit={setAside} />}
+          {own ? (
+            <OwnDeposit
+              orderId={view.orderId}
+              deposit={own}
+              openFils={view.freeFils}
               tipFils={tipFils}
               busy={pay.isPending}
-              onTake={(amountFils) => take({ method: 'deposit', amountFils, depositId: held.id })}
+              onTake={(amountFils) => take({ method: 'deposit', amountFils, depositId: own.id })}
             />
-          )}
-          <fieldset className="grid gap-2">
-            <legend className={cx(heading, 'mb-2')}>{t('pay.how_much')}</legend>
-            <div className="flex flex-wrap items-end gap-2">
-              {[1, 2, 3, 4].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={typed === null && ways === n}
-                  className={chip(typed === null && ways === n)}
-                  onClick={() => {
-                    setWays(n)
-                    setTyped(null)
-                  }}
-                >
-                  {n === 1 ? t('pay.all') : t('pay.one_of', { ways: n })}
-                </button>
-              ))}
-              <div className="w-40">
-                <MoneyField label={t('pay.other_amount')} value={typed} onChange={setTyped} />
-              </div>
-              <Button size="lg" variant="secondary" onClick={() => setFair(true)}>
-                {t('fair.open')}
-              </Button>
-            </div>
-          </fieldset>
-          <fieldset className="grid gap-2">
-            <legend className={cx(heading, 'mb-2')}>{t('pay.tip')}</legend>
-            <div className="flex flex-wrap items-end gap-2">
-              {[0, 500, 1_000, 2_000].map((fils) => (
-                <button
-                  key={fils}
-                  type="button"
-                  aria-pressed={!otherTip && tipFils === fils}
-                  className={chip(!otherTip && tipFils === fils)}
-                  onClick={() => {
-                    setOtherTip(false)
-                    setTip(fils)
-                  }}
-                >
-                  {fils === 0 ? t('pay.no_tip') : format.amount(fils)}
-                </button>
-              ))}
-              <Button size="lg" variant="quiet" disabled={part <= 0} onClick={() => setAsking(true)}>
-                {t('tip_prompt.ask')}
-              </Button>
-              <div className="w-40">
-                <MoneyField
-                  label={t('pay.other_tip')}
-                  value={otherTip ? tipFils : null}
-                  onChange={(value) => {
-                    setOtherTip(true)
-                    setTip(value ?? 0)
-                  }}
-                />
-              </div>
-            </div>
-          </fieldset>
-
-          {cashless ? (
-            <p className="text-lg font-semibold">{t('pay.no_cash')}</p>
           ) : (
-            <section
-              aria-labelledby="cash"
-              className="grid gap-2 rounded-card border border-line bg-surface p-3"
-            >
-              <h2 id="cash" className="flex justify-between text-xl font-semibold">
-                <span>{t('method.cash')}</span>
-                <span className="num">{format.money(cashDue)}</span>
-              </h2>
-              {hasShift ? (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    {quick.map((received) => (
-                      <Button
-                        key={received}
-                        // Enter takes the exact amount: a sale by keyboard ends without the mouse.
-                        autoFocus={!held && received === cashDue}
-                        size="lg"
-                        variant={received === cashDue ? 'primary' : 'secondary'}
-                        disabled={busy || part <= 0}
-                        onClick={() => cash(received)}
-                      >
-                        {received === cashDue ? t('pay.exact') : format.amount(received)}
-                      </Button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <div className="w-40">
-                      <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
-                    </div>
-                    <Button
-                      size="lg"
-                      variant="secondary"
-                      disabled={busy || tendered === null || tendered < cashDue}
-                      onClick={() => tendered !== null && cash(tendered)}
-                    >
-                      {t('pay.take_cash')}
-                    </Button>
-                    {foreign && foreign.currencies.length > 0 && (
-                      <Button
-                        size="lg"
-                        variant="secondary"
-                        disabled={busy || part <= 0}
-                        onClick={() => setAbroad(true)}
-                      >
-                        {t('foreign.title')}
-                      </Button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p>{t('pay.cash_needs_shift')}</p>
-                  <LinkButton to={`/pos/shift?back=/pos/pay/${view.checkId}`} size="lg">
-                    {t('till.open_shift')}
-                  </LinkButton>
-                </div>
-              )}
-            </section>
+            held && (
+              <HeldDeposit
+                deposit={held}
+                openFils={view.openFils}
+                partFils={part}
+                tipFils={tipFils}
+                busy={pay.isPending}
+                onTake={(amountFils) => take({ method: 'deposit', amountFils, depositId: held.id })}
+              />
+            )
           )}
+          {dueFils > 0 && (
+            <>
+              <fieldset className="grid gap-2">
+                <legend className={cx(heading, 'mb-2')}>{t('pay.how_much')}</legend>
+                <div className="flex flex-wrap items-end gap-2">
+                  {[1, 2, 3, 4].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={typed === null && ways === n}
+                      className={chip(typed === null && ways === n)}
+                      onClick={() => {
+                        setWays(n)
+                        setTyped(null)
+                      }}
+                    >
+                      {n === 1 ? t('pay.all') : t('pay.one_of', { ways: n })}
+                    </button>
+                  ))}
+                  <div className="w-40">
+                    <MoneyField label={t('pay.other_amount')} value={typed} onChange={setTyped} />
+                  </div>
+                  <Button size="lg" variant="secondary" onClick={() => setFair(true)}>
+                    {t('fair.open')}
+                  </Button>
+                </div>
+              </fieldset>
+              <fieldset className="grid gap-2">
+                <legend className={cx(heading, 'mb-2')}>{t('pay.tip')}</legend>
+                <div className="flex flex-wrap items-end gap-2">
+                  {[0, 500, 1_000, 2_000].map((fils) => (
+                    <button
+                      key={fils}
+                      type="button"
+                      aria-pressed={!otherTip && tipFils === fils}
+                      className={chip(!otherTip && tipFils === fils)}
+                      onClick={() => {
+                        setOtherTip(false)
+                        setTip(fils)
+                      }}
+                    >
+                      {fils === 0 ? t('pay.no_tip') : format.amount(fils)}
+                    </button>
+                  ))}
+                  <Button size="lg" variant="quiet" disabled={part <= 0} onClick={() => setAsking(true)}>
+                    {t('tip_prompt.ask')}
+                  </Button>
+                  <div className="w-40">
+                    <MoneyField
+                      label={t('pay.other_tip')}
+                      value={otherTip ? tipFils : null}
+                      onChange={(value) => {
+                        setOtherTip(true)
+                        setTip(value ?? 0)
+                      }}
+                    />
+                  </div>
+                </div>
+              </fieldset>
 
-          <div className="flex flex-wrap gap-2">
-            <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>
-              {t('method.card')} · <span className="num">{format.money(part + tipFils)}</span>
-            </Button>
-            {online && (
-              <Button size="lg" variant="secondary" onClick={() => setScan(true)}>
-                {t('ordering:qr.show')}
-              </Button>
-            )}
-            <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
-              {t('method.gift_card')}
-            </Button>
-            <Button size="lg" variant="secondary" onClick={() => setPassOpen(true)}>
-              {t('method.pass')}
-            </Button>
-            {view.credit.length > 0 && (
-              <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'store_credit' })}>
-                {t('method.store_credit')}
-              </Button>
-            )}
-            {view.deposits.length > 0 && (
-              <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'deposit' })}>
-                {t('method.deposit')}
-              </Button>
-            )}
-            {(['room_charge', 'house_account', 'staff_meal', 'owner', 'bank_transfer'] as const)
-              // A room to charge is only where there are rooms; with the hotel's system the till has its own way.
-              .filter((method) => method !== 'room_charge' || (hasRooms && !hotelConnected))
-              .map((method) => (
-                <Button key={method} size="lg" variant="secondary" onClick={() => setAsk({ method })}>
-                  {t(`method.${method}`)}
+              {cashless ? (
+                <p className="text-lg font-semibold">{t('pay.no_cash')}</p>
+              ) : (
+                <section
+                  aria-labelledby="cash"
+                  className="grid gap-2 rounded-card border border-line bg-surface p-3"
+                >
+                  <h2 id="cash" className="flex justify-between text-xl font-semibold">
+                    <span>{t('method.cash')}</span>
+                    <span className="num">{format.money(cashDue)}</span>
+                  </h2>
+                  {hasShift ? (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {quick.map((received) => (
+                          <Button
+                            key={received}
+                            // Enter takes the exact amount: a sale by keyboard ends without the mouse.
+                            autoFocus={!held && received === cashDue}
+                            size="lg"
+                            variant={received === cashDue ? 'primary' : 'secondary'}
+                            disabled={busy || part <= 0}
+                            onClick={() => cash(received)}
+                          >
+                            {received === cashDue ? t('pay.exact') : format.amount(received)}
+                          </Button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div className="w-40">
+                          <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
+                        </div>
+                        <Button
+                          size="lg"
+                          variant="secondary"
+                          disabled={busy || tendered === null || tendered < cashDue}
+                          onClick={() => tendered !== null && cash(tendered)}
+                        >
+                          {t('pay.take_cash')}
+                        </Button>
+                        {foreign && foreign.currencies.length > 0 && (
+                          <Button
+                            size="lg"
+                            variant="secondary"
+                            disabled={busy || part <= 0}
+                            onClick={() => setAbroad(true)}
+                          >
+                            {t('foreign.title')}
+                          </Button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <p>{t('pay.cash_needs_shift')}</p>
+                      <LinkButton to={`/pos/shift?back=/pos/pay/${view.checkId}`} size="lg">
+                        {t('till.open_shift')}
+                      </LinkButton>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>
+                  {t('method.card')} · <span className="num">{format.money(part + tipFils)}</span>
                 </Button>
-              ))}
-          </div>
+                {online && (
+                  <Button size="lg" variant="secondary" onClick={() => setScan(true)}>
+                    {t('ordering:qr.show')}
+                  </Button>
+                )}
+                <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
+                  {t('method.gift_card')}
+                </Button>
+                <Button size="lg" variant="secondary" onClick={() => setPassOpen(true)}>
+                  {t('method.pass')}
+                </Button>
+                {view.credit.length > 0 && (
+                  <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'store_credit' })}>
+                    {t('method.store_credit')}
+                  </Button>
+                )}
+                {view.deposits.length > 0 && (
+                  <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'deposit' })}>
+                    {t('method.deposit')}
+                  </Button>
+                )}
+                {(['room_charge', 'house_account', 'staff_meal', 'owner', 'bank_transfer'] as const)
+                  // A room to charge is only where there are rooms; with the hotel's system the till has its own way.
+                  .filter((method) => method !== 'room_charge' || (hasRooms && !hotelConnected))
+                  .map((method) => (
+                    <Button key={method} size="lg" variant="secondary" onClick={() => setAsk({ method })}>
+                      {t(`method.${method}`)}
+                    </Button>
+                  ))}
+              </div>
 
-          {!can('payments.on_account') && (
-            <p className="text-sm text-ink-soft">{t('pay.account_needs_manager')}</p>
+              {!can('payments.on_account') && (
+                <p className="text-sm text-ink-soft">{t('pay.account_needs_manager')}</p>
+              )}
+            </>
           )}
         </div>
       )}
