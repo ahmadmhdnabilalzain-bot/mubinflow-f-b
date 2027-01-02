@@ -1346,5 +1346,11 @@
   "purchasing:prep.none": "اس دن پگھلانے یا بنانے کو کچھ نہیں",
   "ordering:kds.plate": "درست پلیٹ",
   "ordering:kds.plate_photo": "تیار پلیٹ کی تصویر {number}",
-  "ordering:kds.children": "پہلے بچے"
+  "ordering:kds.children": "پہلے بچے",
+  "compliance:oil_use.title": "تلنے کا تیل",
+  "compliance:oil_use.of": "{limit} میں سے {count} ٹوکریاں",
+  "compliance:oil_use.due": "تیل ابھی بدلیں",
+  "compliance:oil_use.change": "تیل بدل دیا",
+  "compliance:oil_use.check": "تیل چیک کریں",
+  "compliance:oil_use.bar": "تلنے کا تیل بدلیں: {names}"
 }

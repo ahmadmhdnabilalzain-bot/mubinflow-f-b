@@ -1346,5 +1346,11 @@
   "purchasing:prep.none": "यस दिनका लागि केही छैन",
   "ordering:kds.plate": "सही प्लेट",
   "ordering:kds.plate_photo": "तयार प्लेटको फोटो {number}",
-  "ordering:kds.children": "पहिले बालबालिका"
+  "ordering:kds.children": "पहिले बालबालिका",
+  "compliance:oil_use.title": "तार्ने तेल",
+  "compliance:oil_use.of": "{limit} मध्ये {count} बास्केट",
+  "compliance:oil_use.due": "अहिले तेल फेर्नुहोस्",
+  "compliance:oil_use.change": "तेल फेरियो",
+  "compliance:oil_use.check": "तेल जाँच्नुहोस्",
+  "compliance:oil_use.bar": "तार्ने तेल फेर्नुहोस्: {names}"
 }

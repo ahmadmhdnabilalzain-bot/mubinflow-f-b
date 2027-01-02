@@ -20,6 +20,7 @@ import {
   thawRule,
   todayView,
 } from '../application/checks.ts'
+import { fryers, oilChanged, saveFryerRule } from '../application/fryers.ts'
 import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
 import { inspection } from '../application/inspection.ts'
 import {
@@ -66,6 +67,9 @@ export function complianceRoutes(implement: Implement): void {
     equipmentDetail(ctx, params.id, query.days),
   )
   implement(complianceApi.saveEquipment, (ctx, { params, body }) => saveEquipment(ctx, params.id, body))
+  implement(complianceApi.fryers, (ctx) => fryers(ctx))
+  implement(complianceApi.saveFryerRule, (ctx, { params, body }) => saveFryerRule(ctx, params.id, body))
+  implement(complianceApi.oilChanged, (ctx, { params }) => oilChanged(ctx, params.id))
   implement(complianceApi.addEquipmentEvent, (ctx, { params, body }) =>
     addEquipmentEvent(ctx, params.id, body),
   )

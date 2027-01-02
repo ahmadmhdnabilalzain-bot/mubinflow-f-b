@@ -1346,5 +1346,11 @@
   "purchasing:prep.none": "Walang i-thaw o gagawin sa araw na ito",
   "ordering:kds.plate": "Tamang plato",
   "ordering:kds.plate_photo": "Larawan {number} ng tapos na plato",
-  "ordering:kds.children": "Unahin ang bata"
+  "ordering:kds.children": "Unahin ang bata",
+  "compliance:oil_use.title": "Mantika sa pagprito",
+  "compliance:oil_use.of": "{count} sa {limit} basket",
+  "compliance:oil_use.due": "Palitan na ang mantika",
+  "compliance:oil_use.change": "Napalitan ang mantika",
+  "compliance:oil_use.check": "Suriin ang mantika",
+  "compliance:oil_use.bar": "Palitan ang mantika: {names}"
 }

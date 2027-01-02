@@ -1017,6 +1017,19 @@ export interface ComplianceEquipmentEvent {
   rowNode: string | null
 }
 
+export interface ComplianceFryerRule {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  changeAfterBaskets: number
+  portionsPerBasket: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceIdCheck {
   id: string
   companyId: string
@@ -1112,6 +1125,19 @@ export interface ComplianceItemRecord {
   recordedByName: string
   recordedAt: string
   deviceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceOilChange {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  changedAt: string
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8132,11 +8158,13 @@ export interface DB {
   'compliance.chemical': ComplianceChemical
   'compliance.equipment': ComplianceEquipment
   'compliance.equipmentEvent': ComplianceEquipmentEvent
+  'compliance.fryerRule': ComplianceFryerRule
   'compliance.idCheck': ComplianceIdCheck
   'compliance.incident': ComplianceIncident
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.oilChange': ComplianceOilChange
   'compliance.oilCollection': ComplianceOilCollection
   'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile

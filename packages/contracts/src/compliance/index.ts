@@ -341,6 +341,28 @@ export const EquipmentInput = z.object({
 })
 export type EquipmentInput = z.input<typeof EquipmentInput>
 
+export const Fryer = z.object({
+  equipmentId: Id,
+  name: z.string(),
+  /** Baskets this oil may fry. Null: the venue has not said. */
+  changeAfterBaskets: z.int().nullable(),
+  portionsPerBasket: z.int(),
+  /** Worked out from the dishes sold since the last change. Null until a change is written down. */
+  baskets: z.int().nullable(),
+  changedAt: IsoDateTime.nullable(),
+  changedBy: z.string().nullable(),
+  due: z.boolean(),
+  checkedAt: IsoDateTime.nullable(),
+  checkPassed: z.boolean().nullable(),
+})
+export type Fryer = z.infer<typeof Fryer>
+
+export const FryerRuleInput = z.object({
+  changeAfterBaskets: z.int().min(1).max(100_000),
+  portionsPerBasket: z.int().min(1).max(100),
+})
+export type FryerRuleInput = z.infer<typeof FryerRuleInput>
+
 export const EquipmentDetail = Equipment.extend({
   limits: Limits,
   readings: z.array(z.object({ at: IsoDateTime, tempTenthC: z.number(), result: z.enum(['ok', 'fail']) })),
@@ -934,6 +956,33 @@ export const complianceApi = {
     params: IdParams,
     body: EquipmentInput,
     response: Ok,
+  }),
+  fryers: endpoint({
+    method: 'GET',
+    path: '/compliance/fryers',
+    summary: 'The oil of each fryer: what it has fried and whether a change is due',
+    access: 'compliance.record',
+    scope: 'branch',
+    response: z.array(Fryer),
+  }),
+  saveFryerRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/fryers/:id',
+    summary: 'Say when the oil of a fryer is to be changed',
+    access: 'compliance.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: FryerRuleInput,
+    response: z.array(Fryer),
+  }),
+  oilChanged: endpoint({
+    method: 'POST',
+    path: '/compliance/fryers/:id/changed',
+    summary: 'Write down that the oil was changed now',
+    access: 'compliance.record',
+    scope: 'branch',
+    params: IdParams,
+    response: z.array(Fryer),
   }),
   addEquipmentEvent: endpoint({
     method: 'POST',

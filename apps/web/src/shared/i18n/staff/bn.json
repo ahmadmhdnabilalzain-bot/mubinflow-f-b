@@ -1346,5 +1346,11 @@
   "purchasing:prep.none": "এই দিনের জন্য কিছু নেই",
   "ordering:kds.plate": "সঠিক প্লেট",
   "ordering:kds.plate_photo": "তৈরি প্লেটের ছবি {number}",
-  "ordering:kds.children": "আগে শিশু"
+  "ordering:kds.children": "আগে শিশু",
+  "compliance:oil_use.title": "ভাজার তেল",
+  "compliance:oil_use.of": "{limit}টির মধ্যে {count} ঝুড়ি",
+  "compliance:oil_use.due": "এখনই তেল বদলান",
+  "compliance:oil_use.change": "তেল বদলানো হয়েছে",
+  "compliance:oil_use.check": "তেল পরীক্ষা করুন",
+  "compliance:oil_use.bar": "ভাজার তেল বদলান: {names}"
 }

@@ -1346,5 +1346,11 @@
   "purchasing:prep.none": "இந்த நாளுக்கு எதுவும் இல்லை",
   "ordering:kds.plate": "சரியான தட்டு",
   "ordering:kds.plate_photo": "தயாரான தட்டின் படம் {number}",
-  "ordering:kds.children": "முதலில் குழந்தைகள்"
+  "ordering:kds.children": "முதலில் குழந்தைகள்",
+  "compliance:oil_use.title": "பொரிக்கும் எண்ணெய்",
+  "compliance:oil_use.of": "{limit} இல் {count} கூடைகள்",
+  "compliance:oil_use.due": "எண்ணெயை இப்போது மாற்றவும்",
+  "compliance:oil_use.change": "எண்ணெய் மாற்றப்பட்டது",
+  "compliance:oil_use.check": "எண்ணெயைச் சரிபார்க்கவும்",
+  "compliance:oil_use.bar": "பொரிக்கும் எண்ணெயை மாற்றவும்: {names}"
 }

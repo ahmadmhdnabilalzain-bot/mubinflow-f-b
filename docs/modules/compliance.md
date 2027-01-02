@@ -57,3 +57,10 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - No municipal platform has an official way to send records.
 - A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.
 - Nothing is deleted when a retention period ends. Records are append-only by design, and removing books is an owner's act, not a job. A legal hold (`/settings/subscription`) also stops guests being erased when an account closes.
+
+## Frying oil by use (E62)
+
+Each fryer in use (`compliance.equipment` of kind `fryer`) has a tile on `/safety`. "Oil changed" writes the change (`compliance.oil_change`, only added); from then on the dishes whose preparation area is "fryer" that were sent to the kitchen (`compliance.sent_line`) are counted as baskets (portions a basket: the venue's figure). A manager sets after how many baskets the oil is changed; when reached, the kitchen screen shows a bar and the manager is told once. "Check the oil" records the ordinary `frying_oil` safety check against that fryer. No law figure: the limit is the venue's own.
+
+Open: sales do not say which fryer a portion went into, so fried portions are shared evenly; fried options on other dishes and dishes cancelled after frying are not told apart; no test of the oil itself (a meter) is read.
+
