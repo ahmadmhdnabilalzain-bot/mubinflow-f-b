@@ -1,0 +1,294 @@
+import {
+  floorApi,
+  type GuestMode,
+  type GuestSettings,
+  type GuestTableCheck,
+  guestOrderingApi,
+  type ShopSettings,
+  type ShopState,
+  type ShopZone,
+} from '@mubinflow/contracts'
+import { Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { renderSVG } from 'uqr'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import {
+  Button,
+  Card,
+  IconButton,
+  MoneyField,
+  PageHeader,
+  QueryView,
+  SelectField,
+  TextField,
+  Toggle,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+const MODES: GuestMode[] = ['look', 'order', 'pay']
+const CHECKS: GuestTableCheck[] = ['none', 'staff_opens', 'daily_code']
+
+export default function GuestOrderingPage() {
+  const t = useT('ordering')
+  const settings = useApi(guestOrderingApi.getSettings)
+  const shop = useApi(guestOrderingApi.getShop)
+  return (
+    <>
+      <PageHeader title={t('guests.title')} intro={t('guests.intro')} />
+      <div className="grid gap-6">
+        <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
+        <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
+        <Card title={t('guests.kiosk')}>
+          <p>{t('guests.kiosk_how')}</p>
+          <p className="mt-2 font-medium num" dir="ltr">
+            {location.origin}/kiosk
+          </p>
+        </Card>
+      </div>
+    </>
+  )
+}
+
+function Tables({ current }: { current: GuestSettings & { todayCode: string } }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const tables = useApi(floorApi.listTables)
+  const { todayCode, ...saved } = current
+  const [form, setForm] = useState<GuestSettings>(saved)
+  const save = useAction(guestOrderingApi.saveSettings, {
+    refreshes: [guestOrderingApi.getSettings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const areas = [...new Map((tables.data ?? []).map((table) => [table.areaId, table])).values()]
+  const modes = MODES.map((value) => ({ value, label: t(`guests.mode.${value}`) }))
+  return (
+    <Card title={t('guests.tables')}>
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ body: form })
+        }}
+      >
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            label={t('guests.default_mode')}
+            options={modes}
+            value={form.defaultMode}
+            onChange={(e) => setForm({ ...form, defaultMode: e.target.value as GuestMode })}
+          />
+          {areas.map((area) => (
+            <SelectField
+              key={area.areaId}
+              label={localName({ name: area.areaName, nameAr: area.areaNameAr })}
+              options={[{ value: '', label: t('guests.as_usual') }, ...modes]}
+              value={form.areaModes[area.areaId] ?? ''}
+              onChange={(e) => {
+                const areaModes = { ...form.areaModes }
+                if (e.target.value) areaModes[area.areaId] = e.target.value as GuestMode
+                else delete areaModes[area.areaId]
+                setForm({ ...form, areaModes })
+              }}
+            />
+          ))}
+        </div>
+        <SelectField
+          label={t('guests.check')}
+          hint={t(`guests.check_hint.${form.tableCheck}`)}
+          options={CHECKS.map((value) => ({ value, label: t(`guests.check_option.${value}`) }))}
+          value={form.tableCheck}
+          onChange={(e) => setForm({ ...form, tableCheck: e.target.value as GuestTableCheck })}
+        />
+        {form.tableCheck === 'daily_code' && (
+          <p className="rounded-control bg-brand-soft p-3">
+            {t('guests.today_code')} <strong className="text-2xl num">{todayCode}</strong>
+          </p>
+        )}
+        <Toggle
+          label={t('guests.call_waiter')}
+          checked={form.callWaiter}
+          onChange={(callWaiter) => setForm({ ...form, callWaiter })}
+        />
+        <div>
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function Shop({ current }: { current: ShopState }) {
+  const t = useT('ordering')
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const { paused, url, ...saved } = current
+  const [form, setForm] = useState<ShopSettings>(saved)
+  const set = (change: Partial<ShopSettings>) => setForm({ ...form, ...change })
+  const save = useAction(guestOrderingApi.saveShop, {
+    refreshes: [guestOrderingApi.getShop],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const pause = useAction(guestOrderingApi.pauseShop, { refreshes: [guestOrderingApi.getShop] })
+  const zone = (index: number, change: Partial<ShopZone>) =>
+    set({ zones: form.zones.map((z, i) => (i === index ? { ...z, ...change } : z)) })
+  const number = (value: string) => Number(value.replace(/\D/g, '').slice(0, 3))
+  return (
+    <Card
+      title={t('guests.shop')}
+      actions={
+        current.enabled && (
+          <Button
+            variant="secondary"
+            busy={pause.isPending}
+            onClick={() => pause.mutate({ body: { paused: !paused } })}
+          >
+            {t(paused ? 'guests.resume' : 'guests.pause')}
+          </Button>
+        )
+      }
+    >
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ body: { ...form, zones: form.zones.filter((z) => z.name.trim()) } })
+        }}
+      >
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+        {current.enabled && (
+          <div className="flex flex-wrap items-center gap-4 rounded-control bg-sunken p-3">
+            <img
+              className="size-28 bg-white p-1"
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url))}`}
+              alt={t('guests.shop_code')}
+            />
+            <div>
+              <p className="font-medium">{t(paused ? 'guests.shop_paused' : 'guests.shop_open')}</p>
+              <a className="text-brand underline" href={url} target="_blank" rel="noreferrer" dir="ltr">
+                {url}
+              </a>
+            </div>
+          </div>
+        )}
+        <Toggle label={t('guests.shop_on')} checked={form.enabled} onChange={(enabled) => set({ enabled })} />
+        {form.enabled && (
+          <>
+            <Toggle label={t('guests.pickup')} checked={form.pickup} onChange={(pickup) => set({ pickup })} />
+            <Toggle
+              label={t('guests.delivery')}
+              checked={form.delivery}
+              onChange={(delivery) => set({ delivery })}
+            />
+            {form.delivery && (
+              <fieldset className="grid gap-3">
+                <legend className="mb-2 font-medium">{t('guests.zones')}</legend>
+                {form.zones.map((z, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own
+                  <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_8rem_8rem_auto] sm:items-end">
+                    <TextField
+                      label={t('guests.zone_name')}
+                      value={z.name}
+                      onChange={(e) => zone(i, { name: e.target.value })}
+                    />
+                    <TextField
+                      label={t('guests.zone_name_ar')}
+                      dir="rtl"
+                      value={z.nameAr ?? ''}
+                      onChange={(e) => zone(i, { nameAr: e.target.value || null })}
+                    />
+                    <MoneyField
+                      label={t('guests.zone_fee')}
+                      value={z.feeFils}
+                      onChange={(v) => zone(i, { feeFils: v ?? 0 })}
+                    />
+                    <MoneyField
+                      label={t('guests.zone_min')}
+                      value={z.minOrderFils}
+                      onChange={(v) => zone(i, { minOrderFils: v ?? 0 })}
+                    />
+                    <IconButton
+                      label={t('guests.zone_remove')}
+                      onClick={() => set({ zones: form.zones.filter((_, j) => j !== i) })}
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </IconButton>
+                  </div>
+                ))}
+                <div>
+                  <Button
+                    variant="secondary"
+                    icon={<Plus className="size-4" aria-hidden />}
+                    onClick={() =>
+                      set({ zones: [...form.zones, { name: '', nameAr: null, feeFils: 0, minOrderFils: 0 }] })
+                    }
+                  >
+                    {t('guests.zone_add')}
+                  </Button>
+                </div>
+              </fieldset>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                label={t('guests.lead')}
+                inputMode="numeric"
+                dir="ltr"
+                value={String(form.leadMinutes || '')}
+                onChange={(e) => set({ leadMinutes: number(e.target.value) })}
+              />
+              <MoneyField
+                label={t('guests.max_order')}
+                hint={t('guests.max_order_hint')}
+                value={form.maxOrderFils}
+                onChange={(v) => set({ maxOrderFils: v ?? 0 })}
+              />
+              <TextField
+                label={t('guests.open_from')}
+                hint={t('guests.hours_hint')}
+                type="time"
+                value={form.openFrom ?? ''}
+                onChange={(e) => set({ openFrom: e.target.value || null })}
+              />
+              <TextField
+                label={t('guests.open_to')}
+                type="time"
+                value={form.openTo ?? ''}
+                onChange={(e) => set({ openTo: e.target.value || null })}
+              />
+            </div>
+            <Toggle
+              label={t('guests.accept_first')}
+              checked={form.acceptFirst}
+              onChange={(acceptFirst) => set({ acceptFirst })}
+            />
+            <Toggle
+              label={t('guests.pay_online')}
+              hint={t('guests.pay_online_hint')}
+              checked={form.onlinePayment}
+              onChange={(onlinePayment) => set({ onlinePayment })}
+            />
+          </>
+        )}
+        <div>
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}

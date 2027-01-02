@@ -1,0 +1,60 @@
+import { guestOrderingApi } from '@mubinflow/contracts'
+import { Bell } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { Button } from '@/shared/ui'
+
+/** What the guests' phones ask of the floor: calls from tables, today's code and the online shop's pause button. */
+export function GuestDesk() {
+  const t = useT('ordering')
+  const format = useFormat()
+  const navigate = useNavigate()
+  const desk = useApi(guestOrderingApi.desk, { live: ['ordering'], every: 30_000 })
+  const done = useAction(guestOrderingApi.answerCall, { refreshes: [guestOrderingApi.desk] })
+  const pause = useAction(guestOrderingApi.pauseShop, { refreshes: [guestOrderingApi.desk] })
+  const data = desk.data
+  if (!data || (data.calls.length === 0 && !data.todayCode && data.shop === 'off')) return null
+  return (
+    <section aria-label={t('desk.title')} className="mb-4 grid gap-2">
+      {data.calls.map((call) => (
+        <div
+          key={call.id}
+          className="flex flex-wrap items-center gap-3 rounded-card border-2 border-warn bg-warn-soft p-3"
+        >
+          <Bell className="size-5" aria-hidden />
+          <p className="me-auto text-lg font-semibold">
+            {t(`desk.${call.kind}`, { table: call.tableName })}
+            <span className="ms-2 text-sm font-normal num">{format.time(call.at)}</span>
+          </p>
+          {call.orderId && (
+            <Button size="lg" variant="secondary" onClick={() => navigate(`/pos/order/${call.orderId}`)}>
+              {t('desk.open')}
+            </Button>
+          )}
+          <Button size="lg" onClick={() => done.mutate({ params: { id: call.id } })}>
+            {t('desk.done')}
+          </Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-3">
+        {data.todayCode && (
+          <p className="me-auto">
+            {t('guests.today_code')} <strong className="text-2xl num">{data.todayCode}</strong>
+          </p>
+        )}
+        {data.shop !== 'off' && (
+          <Button
+            size="lg"
+            variant="secondary"
+            busy={pause.isPending}
+            onClick={() => pause.mutate({ body: { paused: data.shop === 'open' } })}
+          >
+            {t(data.shop === 'open' ? 'desk.pause_online' : 'desk.resume_online')}
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}
