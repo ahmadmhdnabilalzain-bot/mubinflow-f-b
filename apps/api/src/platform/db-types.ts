@@ -3863,6 +3863,7 @@ export interface OrderingOrderLine {
   rowVersion: Generated<number>
   rowNode: string | null
   clientKey: string | null
+  priceSet: Generated<boolean>
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
 }

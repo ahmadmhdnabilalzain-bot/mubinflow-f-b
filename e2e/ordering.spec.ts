@@ -1055,3 +1055,41 @@ test('a manager on another page sees what is asked, with dish and amount, and sa
   await expect(asked).toHaveCount(0)
   await expect(dialog).toBeHidden({ timeout: 10_000 })
 })
+
+test('a saved line is sent only after the waiter has seen what it costs now', async ({ page }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const price = (priceFils: number) =>
+    api(page.request, catalogApi.editItems, {
+      body: { itemIds: [menu.items.latte], changes: { priceFils } },
+    })
+  await price(1_000)
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: {
+      lines: [
+        {
+          menuItemId: menu.items.latte,
+          qty: 1_000,
+          options: [{ optionId: menu.options['Full fat'] ?? '', qty: 1 }],
+        },
+      ],
+    },
+    branchId,
+  })
+  await price(2_000)
+  await page.setViewportSize(PHONE)
+  await page.goto(`/pos/order/${opened.id}`)
+  await send(page).click()
+  const asked = page.getByRole('dialog', { name: 'The price has changed' })
+  await expect(asked).toContainText('Latte: was AED 10.00, now AED 20.00')
+  await expectGoodPage(page)
+  await asked.getByRole('button', { name: 'Send at the new price' }).click()
+  await expect(page).toHaveURL(/\/pos$/)
+  const order = await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })
+  expect(order.lines.map((l) => [l.state, l.unitPriceFils])).toEqual([['sent', 2_000]])
+})
