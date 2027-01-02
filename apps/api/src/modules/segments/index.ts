@@ -1,16 +1,15 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { guardMenuChanges } from '../catalog/index.ts'
 import { guardTillMethod } from '../payments/index.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit } from './application/catering.ts'
-import { assertMenuOpen, recordSale } from './application/groups.ts'
+import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
 import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
+import { sendQueuedQuotes } from './application/quote-send.ts'
 import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
-guardMenuChanges(assertMenuOpen)
 guardTillMethod(assertTillRoomCharge)
 
 /** The only file other modules may import from segments. */
@@ -38,5 +37,9 @@ export const segmentsModule: AppModule = {
     on('ordering.order_cancelled', 'segments.let_go', (ctx, e) => onOrderCancelled(ctx, e.orderId)),
   ],
   // On the server of the branch, so a venue warns its floor also when the line is down.
-  schedules: [{ name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings }],
+  schedules: [
+    { name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings },
+    // Only the server that holds the company's email account sends.
+    { name: 'segments.send_quotes', every: { minutes: 1 }, each: 'company', run: sendQueuedQuotes },
+  ],
 }

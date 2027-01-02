@@ -33,7 +33,16 @@ export default function KitchenPage() {
   const line = useAction(orderingApi.bumpLine, { refreshes })
   const recall = useAction(orderingApi.recallTicket, { refreshes, onDone: () => setView(null) })
   const bumpTicket = (ticket: Ticket) =>
-    bump.mutate({ params: { id: ticket.id }, body: { from: ticket.state } }, { onError })
+    bump.mutate(
+      {
+        params: { id: ticket.id },
+        body: {
+          from: ticket.state,
+          ...(ticket.unseenAllergies.length ? { sawAllergies: ticket.allergies } : {}),
+        },
+      },
+      { onError },
+    )
   const recallTicket = (id: string) => recall.mutate({ params: { id } }, { onError })
 
   const tickets = board.data?.tickets ?? []
@@ -117,6 +126,9 @@ export default function KitchenPage() {
           ))}
         </fieldset>
       )}
+      {!station && (board.data?.toHandOut.length ?? 0) > 0 && (
+        <HandOut tickets={board.data?.toHandOut ?? []} onDone={(ticket) => bumpTicket(ticket)} />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <QueryView query={board}>
           {() =>
@@ -143,6 +155,32 @@ export default function KitchenPage() {
       {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
       {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
     </div>
+  )
+}
+
+/** For the person at the pass: what is ready to go out, and to whom. */
+function HandOut({ tickets, onDone }: { tickets: readonly Ticket[]; onDone: (ticket: Ticket) => void }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const qtyText = useQtyText()
+  return (
+    <section aria-label={t('kds.hand_out')} className="border-b border-line bg-sunken p-2">
+      <ul className="flex gap-2 overflow-x-auto">
+        {tickets.map((ticket) => {
+          const where = ticket.tableNames.join(' + ') || `#${ticket.orderNumber}`
+          return (
+            <li key={ticket.id} className="shrink-0">
+              <Button size="lg" variant="secondary" onClick={() => onDone(ticket)}>
+                <span className="text-xl font-semibold">{where}</span>
+                <span className="text-sm text-ink-soft">
+                  {ticket.lines.map((l) => `${qtyText(l)} ${localName(l)}`).join(t('list_comma'))}
+                </span>
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

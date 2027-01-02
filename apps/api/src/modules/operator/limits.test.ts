@@ -20,6 +20,7 @@ import { operatorOwner, STAFF_PASSWORD, type StaffClient, staffWith } from '../.
 import { giveTrn } from '../../../test/payments-fixture.ts'
 import { sell } from '../../../test/two-servers.ts'
 import { totpCode } from '../../platform/crypto.ts'
+import { openOrder } from '../ordering/index.ts'
 
 // The ways around paying, and around what support is allowed to see, each closed.
 
@@ -49,10 +50,10 @@ async function signUp() {
   const company = await t.company()
   await giveTrn(company)
   await t.drainEvents()
-  await seedMenu(t, company)
+  const menu = await seedMenu(t, company)
   const tables = await seedTables(t, company)
   const me = await company.owner.call(identityApi.me)
-  return { ...company, tables, email: me.user.email ?? '' }
+  return { ...company, menu, tables, email: me.user.email ?? '' }
 }
 type Venue = Awaited<ReturnType<typeof signUp>>
 
@@ -180,6 +181,30 @@ describe('paying less than is owed', () => {
       ctx.tx.selectFrom('ordering.guestOrder').select('id').execute(),
     )
     expect(orders).toEqual([])
+  })
+})
+
+describe('every way of opening an order', () => {
+  it('is refused on a stopped account, while what is open is served and moved', async () => {
+    const company = await signUp()
+    const order = await company.owner.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [company.tables.T1] },
+    })
+    const full = await company.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: company.menu.items.latte, qty: 1_000 }] },
+    })
+    await to(addDays(today(), 70), company)
+    // Asked where the order begins, so a tab, a delivery app or whatever comes later is covered too.
+    for (const channel of ['counter', 'aggregator', 'phone'] as const) {
+      await expect(
+        t.as(company, (ctx) => openOrder(ctx.inBranch(company.branchId), { channel })),
+      ).rejects.toMatchObject({ code: 'selling_stopped' })
+    }
+    await company.owner.call(orderingApi.moveLines, {
+      params: { id: order.id },
+      body: { lineIds: full.lines.map((l) => l.id), toTableId: company.tables.T2 },
+    })
   })
 })
 

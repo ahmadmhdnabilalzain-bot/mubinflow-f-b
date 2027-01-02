@@ -15,6 +15,7 @@ import { changeFils } from '../domain/billing.ts'
 import { COMPANY_CLOSING_HOUR } from './account.ts'
 import { listCharges } from './charges.ts'
 import { refreshLicences } from './licence.ts'
+import { sellerCompanies } from './sellers.ts'
 
 const ok = { ok: true as const }
 
@@ -32,22 +33,39 @@ export const lockSubscription = (ctx: Ctx) => ctx.lock('operator.subscription')
 export const findSubscription = (ctx: Ctx) =>
   ctx.tx.selectFrom('operator.subscription').selectAll().executeTakeFirst()
 
-export async function planPrices(ctx: Pick<Ctx, 'tx'>): Promise<PlanPrice[]> {
-  const rows = await ctx.tx.selectFrom('operator.plan').selectAll().orderBy('sort').execute()
-  return rows.map((r) => ({
-    code: r.code,
-    kind: r.kind as PlanPrice['kind'],
-    monthlyFils: r.monthlyFils,
-    yearlyFils: r.yearlyFils,
-  }))
+/** The seller's price list, with a reseller's own prices over it. */
+export async function priceList(tx: Ctx['tx'], resellerId: string | null): Promise<PlanPrice[]> {
+  const rows = await tx.selectFrom('operator.plan').selectAll().orderBy('sort').execute()
+  const own = resellerId
+    ? await tx.selectFrom('operator.resellerPrice').selectAll().where('resellerId', '=', resellerId).execute()
+    : []
+  return rows.map((r) => {
+    const price = own.find((p) => p.code === r.code) ?? r
+    return {
+      code: r.code,
+      kind: r.kind as PlanPrice['kind'],
+      monthlyFils: price.monthlyFils,
+      yearlyFils: price.yearlyFils,
+    }
+  })
 }
+
+/** The firm this company buys from, when it is not the seller itself. */
+export const resellerOf = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('operator.customerOf as o')
+    .innerJoin('operator.reseller as r', 'r.id', 'o.resellerId')
+    .selectAll('r')
+    .executeTakeFirst()
+
+export const planPrices = async (ctx: Ctx) => priceList(ctx.tx, (await resellerOf(ctx))?.id ?? null)
 
 const business = (ctx: Ctx) => ctx.tx.selectFrom('operator.business').selectAll().executeTakeFirstOrThrow()
 
 /** New companies of an installation that sells start on a trial, without a card. */
 export async function startTrial(ctx: Ctx): Promise<void> {
   const seller = await business(ctx)
-  if (!seller.selling || seller.sellerCompanyId === ctx.companyId) return
+  if (!seller.selling || (await sellerCompanies(ctx.tx)).includes(ctx.companyId)) return
   await lockSubscription(ctx)
   if (await findSubscription(ctx)) return
   await ctx.tx
@@ -74,6 +92,8 @@ export async function viewSubscription(ctx: Ctx): Promise<Subscription> {
   const row = await findSubscription(ctx)
   const seller = await business(ctx)
   const now = today(ctx)
+  const reseller = await resellerOf(ctx)
+  const contact = reseller ?? seller
   return {
     status: (row?.status ?? null) as Subscription['status'],
     plan: (row?.plan ?? null) as Subscription['plan'],
@@ -88,7 +108,12 @@ export async function viewSubscription(ctx: Ctx): Promise<Subscription> {
     pausePercent: seller.pausePercent,
     charges: await listCharges(ctx),
     plans: await planPrices(ctx),
-    support: { phone: seller.supportPhone, email: seller.supportEmail, hours: seller.supportHours },
+    support: {
+      name: reseller?.name ?? null,
+      phone: contact.supportPhone,
+      email: contact.supportEmail,
+      hours: contact.supportHours,
+    },
   }
 }
 

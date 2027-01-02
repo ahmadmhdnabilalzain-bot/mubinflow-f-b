@@ -25,11 +25,11 @@ export default function MessagesPage() {
   const t = useT('operator')
   const { lang } = useI18n()
   const format = useFormat()
-  const { can } = useOperator()
+  const { can, isSeller } = useOperator()
   const [editing, setEditing] = useState<Notice | 'new' | null>(null)
   const query = useApi(customersApi.operatorNotices)
   const resolve = useAction(customersApi.resolveNotice, { refreshes: [customersApi.operatorNotices] })
-  const add = can('messages') && (
+  const add = isSeller && can('messages') && (
     <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')}>
       {t('notice.write')}
     </Button>
@@ -58,7 +58,7 @@ export default function MessagesPage() {
                       {format.dateTime(n.startsAt)}
                       {n.endsAt && ` – ${format.dateTime(n.endsAt)}`}
                     </p>
-                    {can('messages') && !n.resolvedAt && (
+                    {isSeller && can('messages') && !n.resolvedAt && (
                       <div className="flex gap-2">
                         <Button size="sm" variant="secondary" onClick={() => setEditing(n)}>
                           {t('notice.change')}

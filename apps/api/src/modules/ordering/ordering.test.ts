@@ -73,6 +73,13 @@ const approval = async (permission: string) =>
   (await waiter.call(identityApi.approve, { body: { pin: '4321', permission, branchId: company.branchId } }))
     .approvalToken
 
+/** The waiter has seen an ID: alcohol may be sent to this order. */
+const idSeen = (orderId: string) =>
+  waiter.call(orderingApi.idCheck, {
+    params: { id: orderId },
+    body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+  })
+
 const events = async (type: string, orderId: string) =>
   (
     await t.as(company, (ctx) =>
@@ -483,6 +490,7 @@ describe('checks and payment', () => {
 
   it('splits by seat, by item and by amount, and sharing a dish loses nothing', async () => {
     const order = await open([tables.T1])
+    await idSeen(order.id)
     const view = await add(order.id, [
       item(menu.items.margherita, 1, { seat: 1 }),
       item(menu.items.latte, 1, { seat: 2 }),
@@ -635,6 +643,7 @@ describe('moving people and food', () => {
 
   it('hands a table over and repeats the last round unsent', async () => {
     const order = await open([tables.T1])
+    await idSeen(order.id)
     await add(order.id, [item(menu.items.mojito, 2)])
     const handed = await waiter.call(orderingApi.handOver, {
       params: { id: order.id },
@@ -672,6 +681,7 @@ describe('orders from a guest’s phone', () => {
     )
     const answer = (accept: boolean) =>
       waiter.call(orderingApi.acceptGuestLines, { params: { id: placed.orderId }, body: { accept } })
+    await idSeen(placed.orderId)
     await answer(true)
     expect(await ticketsOf(placed.orderId)).toHaveLength(1)
     await expect(answer(true)).rejects.toMatchObject({ code: 'nothing_pending' })

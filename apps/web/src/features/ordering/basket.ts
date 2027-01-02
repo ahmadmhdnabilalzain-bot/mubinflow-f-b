@@ -15,9 +15,12 @@ export interface BasketLine {
   course: number
   note: string
   confirmAllergy: boolean
+  /** What the person was shown when saying yes. */
+  sawAllergens?: Allergen[] | undefined
 }
 
-export const toRequest = ({ key: _key, ...line }: BasketLine): OrderLineRequest => ({
+/** The key goes along, so that a basket sent again after a lost answer is not taken twice. */
+export const toRequest = (line: BasketLine): OrderLineRequest => ({
   ...line,
   course: line.course,
   note: line.note || null,
@@ -60,6 +63,26 @@ const read = (key: string): BasketLine[] => {
   }
 }
 
+/**
+ * The basket without what is on the order already. What is left over of a tapped line gets a new id, as the
+ * server counts what it has under the old one.
+ */
+export function stillToSend(
+  basket: BasketLine[],
+  ordered: readonly { key: string | null; qty: number }[],
+): BasketLine[] {
+  const taken = new Map<string, number>()
+  for (const line of ordered) {
+    if (line.key) taken.set(line.key, (taken.get(line.key) ?? 0) + line.qty)
+  }
+  if (!basket.some((l) => taken.has(l.key))) return basket
+  return basket.flatMap((l) => {
+    const have = taken.get(l.key)
+    if (have === undefined) return [l]
+    return l.qty > have ? [{ ...l, key: newId(), qty: l.qty - have }] : []
+  })
+}
+
 export function useBasket(orderId: string) {
   const storage = `mf.basket.${orderId}`
   const [lines, setState] = useState(() => read(storage))
@@ -86,7 +109,15 @@ export function useBasket(orderId: string) {
     [setLines],
   )
   const replace = useCallback(
-    (key: string, next: BasketLine) => setLines((all) => all.map((l) => (l.key === key ? next : l))),
+    // Another quantity is more or less of the same tap. Anything else is a new one, or a sent copy would
+    // swallow the change.
+    (key: string, next: BasketLine): string => {
+      const old = current.current.find((l) => l.key === key)
+      const same = old && JSON.stringify({ ...old, qty: 0 }) === JSON.stringify({ ...next, qty: 0 })
+      const stored = same ? next : { ...next, key: newId() }
+      setLines((all) => all.map((l) => (l.key === key ? stored : l)))
+      return stored.key
+    },
     [setLines],
   )
   const remove = useCallback((key: string) => setLines((all) => all.filter((l) => l.key !== key)), [setLines])

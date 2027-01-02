@@ -81,7 +81,9 @@ function PlanOf({ data }: { data: Subscription }) {
 
       {data.status === 'active' && <Pause data={data} />}
 
-      <Card title={t('subscription.help')}>
+      <Card
+        title={support.name ? t('subscription.help_from', { name: support.name }) : t('subscription.help')}
+      >
         {support.phone || support.email ? (
           <div className="grid gap-1">
             {support.phone && (

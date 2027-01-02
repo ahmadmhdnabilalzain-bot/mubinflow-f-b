@@ -7,6 +7,7 @@ import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
+import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
 import { summaries } from '../application/summary.ts'
 import { heartbeat } from '../application/watch.ts'
 
@@ -26,6 +27,18 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.alertSettings, (ctx) => alertSettings(ctx))
   implement(insightsApi.saveAlertRule, async (ctx, { params, body }) => {
     await saveAlertRule(ctx, params.kind, body)
+    return ok
+  })
+  implement(insightsApi.schedules, async (ctx) => ({
+    schedules: await listSchedules(ctx),
+    people: await recipientsFor(ctx),
+  }))
+  implement(insightsApi.saveSchedule, async (ctx, { params, body }) => {
+    await saveSchedule(ctx, params.id, body)
+    return ok
+  })
+  implement(insightsApi.removeSchedule, async (ctx, { params }) => {
+    await removeSchedule(ctx, params.id)
     return ok
   })
   implement(insightsApi.fees, (ctx) => readFees(ctx))

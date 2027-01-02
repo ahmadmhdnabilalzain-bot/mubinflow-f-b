@@ -17,7 +17,7 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 | Café, cloud kitchen | Cup labels and bags are made from what was sent to the kitchen. A bag closes only with every line ticked. |
 | Canteen | Movements are only added; a balance is their sum. Prepaid money is a debt to the holder until eaten. |
 | Central kitchen | An order keeps the transfer price of the day it was asked. Rows have no `branch_id`, so both branches see them. |
-| Franchise | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu lock holds back people whose rights are only in franchise branches. |
+| Franchise | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu is head office's anyway: the platform lets only someone with the right in every branch change what all branches share. |
 
 ## Decisions
 
@@ -32,6 +32,10 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - The hotel system needs a connection. A posting it did not take stays on the room page to send again or type in.
 - A meal plan spent on two servers while apart can go below zero.
 
+## Quotations sent to clients
+
+`Send to client` on a catering event sends a link: by email (the shared sender of `platform/mail`, set up under purchasing's sending settings) or by WhatsApp or SMS (inbox text `quotation`). Only ways that are connected are offered. Email is queued and sent by `segments.send_quotes` on the server that holds the account, so a venue server can queue it. The link holds its own secret. The client can accept only the newest version and only while it is valid; their name is kept on the event and staff get a notice.
+
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.
@@ -39,6 +43,10 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - Catering takes no ingredients out of stock, and its pick list holds dishes and hired things, not ingredients.
 - Internal orders do not move stock; use a stock transfer.
 - Nothing is printed on a label printer: cup labels are a browser print page.
+
+## Demo businesses
+
+`pnpm seed` makes the restaurant as before. `pnpm seed cafe`, `hotel`, `bakery` or `nightclub` makes a small business of that kind with its own sign-in (`<kind>@example.com`, "demo password"). `MF_SHOTS_EMAIL` makes `pnpm shots` look at one of them.
 
 ## Testing
 

@@ -2,6 +2,7 @@ import { FloorShift, floorApi, type Sections } from '@mubinflow/contracts'
 import { businessDay, newId } from '@mubinflow/core'
 import { Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
+import { shiftNow } from '@/entities/floor'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
@@ -21,13 +22,6 @@ import {
 import { FloorPlan } from '@/widgets/floor-plan'
 
 type Section = Sections['sections'][number]
-
-/** The shift running now by the UAE clock. The small hours still belong to the evening. */
-function shiftNow(): FloorShift {
-  const hour = (new Date().getUTCHours() + 4) % 24
-  if (hour >= 5 && hour < 12) return 'morning'
-  return hour >= 12 && hour < 17 ? 'afternoon' : 'evening'
-}
 
 export default function SectionsPage() {
   const t = useT('floor')

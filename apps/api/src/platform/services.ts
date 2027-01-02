@@ -38,7 +38,13 @@ export type EntitlementGate = (work: {
   endpoint: Endpoint
   companyId: string
   closingHour: number | null
-  branchId: string | null
+}) => Promise<void>
+
+/** Refuses a new order the account does not allow. Asked at the one place where ordering opens one. */
+export type NewOrderGate = (work: {
+  companyId: string
+  branchId: string
+  closingHour: number
 }) => Promise<void>
 
 /** Writes down what support looked at, before it is shown. */
@@ -66,6 +72,8 @@ export interface Services {
   gate: BranchGate | null
   /** Set by the operator module. */
   entitlement: EntitlementGate | null
+  /** Set by the operator module. */
+  newOrder: NewOrderGate | null
   /** Set by the operator module. */
   supportLog: SupportLog | null
   /**

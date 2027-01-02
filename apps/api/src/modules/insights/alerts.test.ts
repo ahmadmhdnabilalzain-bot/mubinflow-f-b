@@ -230,6 +230,9 @@ describe('closing time', () => {
     await tick()
     const said = await notices('insights.summary_profit')
     expect(said).toHaveLength(1)
+    // The email carries the figures; a locked screen only the kind of alert.
+    expect(said[0]?.params.awayEn).toMatch(/Sales AED [\d,.]+ without VAT and charges, orders: 2\./)
+    expect(said[0]?.params.awayAr).toContain('صافي الربح')
     const [summary] = await company.owner.call(insightsApi.summaries, { query: {} })
     expect(summary).toMatchObject({ businessDay: '2027-01-01', orders: 2, voids: 4 })
     expect(summary?.salesFils).toBeGreaterThan(0)

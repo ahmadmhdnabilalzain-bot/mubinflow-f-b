@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { getCompany, getDevice, listDevices } from '../../identity/index.ts'
+import { isPractising } from '../../ordering/index.ts'
 
 async function till(ctx: Ctx, id: string) {
   const device = await getDevice(ctx, id)
@@ -12,6 +13,7 @@ async function till(ctx: Ctx, id: string) {
 
 export async function showOnDisplay(ctx: Ctx, tillId: string, snapshot: DisplaySnapshot) {
   await till(ctx, tillId)
+  snapshot = { ...snapshot, practice: await isPractising(ctx) }
   await ctx.tx
     .insertInto('devices.display')
     .values({ id: tillId, companyId: ctx.companyId, branchId: ctx.branch, snapshot: json(snapshot) })
