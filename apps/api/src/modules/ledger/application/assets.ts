@@ -6,7 +6,6 @@ import type { Ctx } from '../../../platform/context.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
-import { reserveSeries } from '../../tax/index.ts'
 import { monthOf, monthRange } from '../domain/periods.ts'
 import { depreciationPlan } from '../domain/schedules.ts'
 import { accountIds, within } from './accounts.ts'
@@ -196,9 +195,19 @@ export async function disposeAsset(ctx: Ctx, id: string, input: DisposalInput): 
   const company = await getCompany(ctx)
   // Selling used equipment is a supply like any other for a business registered for VAT.
   const vatFils = company.trn && sale ? extractVat(price).vatFils : 0
+  // Numbered over the whole company: equipment is sold in the cloud only, one sale at a time.
   const saleNumber = sale
-    ? `${await reserveSeries(ctx, asset.branchId)}-FA-${String(
-        await ctx.inBranch(asset.branchId).nextNumber('ledger.asset_sale'),
+    ? `FA-${String(
+        1 +
+          Number(
+            (
+              await ctx.tx
+                .selectFrom('ledger.asset')
+                .select((eb) => eb.fn.countAll<number>().as('n'))
+                .where('status', '=', 'sold')
+                .executeTakeFirstOrThrow()
+            ).n,
+          ),
       ).padStart(6, '0')}`
     : null
   await writeEntry(

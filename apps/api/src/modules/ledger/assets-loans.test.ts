@@ -92,7 +92,7 @@ describe('equipment sold or thrown away', () => {
     expect(of('1100')).toBe(-1_260_000 + 1_050_000)
     const invoice = await company.owner.call(ledgerApi.assetSale, { params: sell.params })
     expect(invoice).toMatchObject({ netFils: 1_000_000, vatFils: 50_000, seller: { trn: TRN } })
-    expect(invoice.number).toMatch(/-FA-000001$/)
+    expect(invoice.number).toBe('FA-000001')
     const vat = await company.owner.call(taxApi.vatReturn, {
       query: { from: '2027-01-01', to: '2027-03-31' },
     })

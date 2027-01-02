@@ -160,6 +160,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     supplierId: supplier.id,
     supplierName: supplier.name,
     supplierNameAr: supplier.nameAr,
+    supplierTrn: supplier.trn,
     number: input.number,
     date: input.date,
     dueDate,

@@ -1,112 +1,159 @@
+import type { InvoiceLine } from '@mubinflow/contracts'
+import { allocate, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { getCompany } from '../../identity/index.ts'
+import { auditJournal } from '../../ledger/index.ts'
+import { auditCsv, type FafPurchase, type FafSupply } from '../domain/audit-file.ts'
 
-const cell = (value: unknown) => {
-  const text = String(value ?? '')
-  // Spreadsheet programs run cells that start like a formula.
-  const safe = /^[=+@\t]|^-(?!\d)/.test(text) ? `'${text}` : text
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+const CODES = { S: 'SR', Z: 'ZR', E: 'EX', O: 'OA' } as const
+
+interface Doc {
+  id: string
+  number: string
+  date: string
+  customer: string | null
+  customerTrn: string | null
+  sign: 1 | -1
+  service: number
+  fee: number
+  vat: number
+  vatOnFee: boolean
+  registered: boolean
+  lines: Pick<InvoiceLine, 'name' | 'netFils' | 'vatFils' | 'vatCategory'>[]
 }
-const aed = (fils: number) => (fils / 100).toFixed(2)
-const row = (...values: unknown[]) => values.map(cell).join(',')
 
-/**
- * The records a tax auditor asks for, as one CSV file with sections: the company, every sale and credit note,
- * and every purchase. The official FTA audit file layout was not available to check against.
- */
+/** The rows of one document. Service charge and fee are supplies of their own, with the VAT the lines do not carry. */
+function supplyRows(doc: Doc): FafSupply[] {
+  const about = {
+    customer: doc.customer ?? 'Walk-in guests',
+    trn: doc.customerTrn,
+    date: doc.date,
+    number: doc.number,
+    transaction: doc.number,
+  }
+  const rows = doc.lines.map((l) => ({
+    description: l.name,
+    netFils: l.netFils,
+    vatFils: l.vatFils,
+    code: doc.registered ? CODES[l.vatCategory] : ('OA' as const),
+  }))
+  const rest = doc.vat - rows.reduce((s, r) => s + r.vatFils, 0)
+  const feeTaxed = doc.vatOnFee ? doc.fee : 0
+  const [onService = 0, onFee = 0] =
+    doc.service + feeTaxed ? allocate(rest, [doc.service, feeTaxed]) : [rest, 0]
+  for (const [description, netFils, vatFils] of [
+    ['Service charge', doc.service, onService],
+    ['Municipality or tourism fee', doc.fee, onFee],
+  ] as const) {
+    if (netFils || vatFils) rows.push({ description, netFils, vatFils, code: vatFils ? 'SR' : 'OA' })
+  }
+  return rows.map((r, i) => ({
+    ...about,
+    ...r,
+    line: i + 1,
+    netFils: doc.sign * r.netFils,
+    vatFils: doc.sign * r.vatFils,
+  }))
+}
+
+async function supplies(ctx: Ctx, from: string, to: string): Promise<FafSupply[]> {
+  const { rows } = await sql<Doc>`
+    select i.id, i.number, i.business_day::text as date, i.buyer ->> 'name' as customer,
+           i.buyer ->> 'trn' as customer_trn, 1 as sign, i.service_charge_fils as service,
+           i.municipality_fee_fils as fee, i.vat_fils as vat, (i.fee_profile ->> 'vatOnFee')::boolean as vat_on_fee,
+           (i.seller ->> 'trn') is not null as registered,
+           (select json_agg(json_build_object('name', l.name, 'netFils', l.net_fils, 'vatFils', l.vat_fils,
+                    'vatCategory', l.vat_category) order by l.position)
+              from tax.invoice_line l where l.invoice_id = i.id) as lines
+      from tax.invoice i where i.business_day between ${from}::date and ${to}::date
+    union all
+    select c.id, c.number, c.business_day::text, i.buyer ->> 'name', i.buyer ->> 'trn', -1, c.service_charge_fils,
+           c.municipality_fee_fils, c.vat_fils, (i.fee_profile ->> 'vatOnFee')::boolean, (i.seller ->> 'trn') is not null,
+           (select json_agg(json_build_object('name', l.name, 'netFils', n.net_fils, 'vatFils', n.vat_fils,
+                    'vatCategory', l.vat_category) order by n.position)
+              from tax.credit_note_line n join tax.invoice_line l on l.id = n.invoice_line_id
+             where n.credit_note_id = c.id)
+      from tax.credit_note c join tax.invoice i on i.id = c.invoice_id
+     where c.business_day between ${from}::date and ${to}::date
+     order by date, number`.execute(ctx.tx)
+  const others = await ctx.tx
+    .selectFrom('tax.otherSale')
+    .selectAll()
+    .where('date', '>=', from)
+    .where('date', '<=', to)
+    .orderBy('date')
+    .execute()
+  return [
+    ...rows.flatMap((d) => supplyRows({ ...d, lines: d.lines ?? [] })),
+    ...others.map((o) => ({
+      customer: o.party,
+      trn: null,
+      date: o.date,
+      number: o.number,
+      transaction: o.number,
+      line: 1,
+      description: 'Sale of used equipment',
+      netFils: o.netFils,
+      vatFils: o.vatFils,
+      code: 'SR' as const,
+    })),
+  ]
+}
+
+async function purchases(ctx: Ctx, from: string, to: string): Promise<FafPurchase[]> {
+  const rows = await ctx.tx
+    .selectFrom('tax.purchase')
+    .selectAll()
+    .where('date', '>=', from)
+    .where('date', '<=', to)
+    .orderBy('date')
+    .orderBy('number')
+    .execute()
+  return rows.flatMap((p, index) => {
+    const billed = p.lines as { description: string; netFils: number; vatFils: number }[] | null
+    // Expenses and credits come without lines: the whole of them is one.
+    const description = p.sourceType === 'supplier_credit' ? 'Credit from supplier' : p.number
+    const lines = billed?.length ? billed : [{ description, netFils: p.netFils, vatFils: p.vatFils }]
+    return lines.map((l, i) => ({
+      supplier: p.party ?? '',
+      trn: p.supplierTrn,
+      date: p.date,
+      number: p.number,
+      transaction: `P${index + 1}`,
+      line: i + 1,
+      description: l.description,
+      netFils: l.netFils,
+      vatFils: l.vatFils,
+    }))
+  })
+}
+
+/** The records a tax auditor asks for, in the FAF layout. */
 export async function auditFile(
   ctx: Ctx,
   period: { from: string; to: string },
 ): Promise<{ fileName: string; content: string; documents: number }> {
   if (period.to < period.from) throw invalid('bad_period', 'The period ends before it starts')
   const company = await getCompany(ctx)
-  const sales = await sql<{
-    type: string
-    number: string
-    date: string
-    issuedAt: string
-    customer: string | null
-    customerTrn: string | null
-    emirate: string
-    net: number
-    service: number
-    fee: number
-    vat: number
-    total: number
-    original: string | null
-  }>`
-    select 'invoice' as type, number, business_day as date, issued_at,
-           buyer ->> 'name' as customer, buyer ->> 'trn' as customer_trn, seller ->> 'emirate' as emirate,
-           net_fils as net, service_charge_fils as service, municipality_fee_fils as fee, vat_fils as vat,
-           total_fils as total, null as original
-      from tax.invoice where business_day between ${period.from}::date and ${period.to}::date
-    union all
-    select 'credit_note', c.number, c.business_day, c.issued_at, i.buyer ->> 'name', i.buyer ->> 'trn',
-           i.seller ->> 'emirate', -c.net_fils, -c.service_charge_fils, -c.municipality_fee_fils, -c.vat_fils,
-           -c.total_fils, i.number
-      from tax.credit_note c join tax.invoice i on i.id = c.invoice_id
-     where c.business_day between ${period.from}::date and ${period.to}::date
-    union all
-    select 'asset_sale', number, date, date::timestamptz, party, null, emirate, net_fils, 0, 0, vat_fils,
-           net_fils + vat_fils, null
-      from tax.other_sale where date between ${period.from}::date and ${period.to}::date
-    order by date, number`.execute(ctx.tx)
-  const purchases = await ctx.tx
-    .selectFrom('tax.purchase')
-    .selectAll()
-    .where('date', '>=', period.from)
-    .where('date', '<=', period.to)
-    .orderBy('date')
-    .execute()
-  const content = [
-    'COMPANY',
-    row('Legal name', 'TRN', 'Period from', 'Period to', 'Created'),
-    row(company.legalName, company.trn, period.from, period.to, ctx.now.toISOString()),
-    '',
-    'SALES',
-    row(
-      'Type',
-      'Number',
-      'Business day',
-      'Issued at',
-      'Customer',
-      'Customer TRN',
-      'Emirate',
-      'Net AED',
-      'Service charge AED',
-      'Fee AED',
-      'VAT AED',
-      'Total AED',
-      'Original invoice',
-    ),
-    ...sales.rows.map((s) =>
-      row(
-        s.type,
-        s.number,
-        s.date,
-        new Date(s.issuedAt).toISOString(),
-        s.customer,
-        s.customerTrn,
-        s.emirate,
-        aed(s.net),
-        aed(s.service),
-        aed(s.fee),
-        aed(s.vat),
-        aed(s.total),
-        s.original,
-      ),
-    ),
-    '',
-    'PURCHASES',
-    row('Type', 'Number', 'Date', 'Supplier', 'Net AED', 'VAT AED', 'Recoverable VAT AED'),
-    ...purchases.map((p) =>
-      row(p.sourceType, p.number, p.date, p.party, aed(p.netFils), aed(p.vatFils), aed(p.recoverableVatFils)),
-    ),
-    '',
-  ].join('\r\n')
-  const documents = sales.rows.length + purchases.length
+  const sales = await supplies(ctx, period.from, period.to)
+  const bought = await purchases(ctx, period.from, period.to)
+  const content = auditCsv({
+    company: {
+      nameEn: company.legalName,
+      nameAr: company.legalNameAr,
+      trn: company.trn,
+      from: period.from,
+      to: period.to,
+      createdOn: localDate(ctx.now),
+    },
+    purchases: bought,
+    supplies: sales,
+    ledger: await auditJournal(ctx, period),
+  })
+  const documents =
+    new Set(sales.map((s) => s.transaction)).size + new Set(bought.map((p) => p.transaction)).size
   await ctx.audit('tax.audit_file_exported', { details: { ...period, documents } })
-  return { fileName: `audit-${company.trn ?? 'records'}-${period.from}-${period.to}.csv`, content, documents }
+  return { fileName: `faf-${company.trn ?? 'records'}-${period.from}-${period.to}.csv`, content, documents }
 }

@@ -36,6 +36,7 @@ export const purchasingEvents = {
     supplierId: Id,
     supplierName: z.string(),
     supplierNameAr: z.string().nullish(),
+    supplierTrn: z.string().nullish(),
     number: z.string(),
     date: IsoDate,
     dueDate: IsoDate,

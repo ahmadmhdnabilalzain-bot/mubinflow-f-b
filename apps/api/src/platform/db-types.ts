@@ -3689,6 +3689,8 @@ export interface TaxPurchase {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  supplierTrn: string | null
+  lines: NullableJson
 }
 
 export interface TaxVatReturn {

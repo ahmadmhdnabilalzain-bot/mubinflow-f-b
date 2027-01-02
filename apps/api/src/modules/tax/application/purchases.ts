@@ -1,6 +1,7 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { getCompany } from '../../identity/index.ts'
 
 interface Purchase {
@@ -12,10 +13,12 @@ interface Purchase {
   netFils: number
   vatFils: number
   recoverableVatFils: number
+  supplierTrn?: string | null
+  lines?: { description: string; netFils: number; vatFils: number }[]
 }
 
 /** A handler may run twice: the source document is the key. */
-const record = (ctx: Ctx, purchase: Purchase) =>
+const record = (ctx: Ctx, { lines, ...purchase }: Purchase) =>
   ctx.tx
     .insertInto('tax.purchase')
     .values({
@@ -24,6 +27,7 @@ const record = (ctx: Ctx, purchase: Purchase) =>
       companyId: ctx.companyId,
       branchId: ctx.branchId,
       ...purchase,
+      lines: lines ? json(lines) : null,
     })
     .onConflict((c) => c.doNothing())
     .execute()
@@ -35,6 +39,8 @@ export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.
     number: bill.number,
     date: bill.date,
     party: bill.supplierName,
+    supplierTrn: bill.supplierTrn ?? null,
+    lines: bill.lines.map((l) => ({ description: l.description, netFils: l.netFils, vatFils: l.vatFils })),
     netFils: bill.netFils,
     vatFils: bill.vatFils,
     // Without a TRN there is no VAT to claim.
@@ -49,7 +55,7 @@ export async function purchaseFromCredit(
   const bill = credit.billId
     ? await ctx.tx
         .selectFrom('tax.purchase')
-        .select(['number', 'party', 'vatFils', 'recoverableVatFils'])
+        .select(['number', 'party', 'supplierTrn', 'vatFils', 'recoverableVatFils'])
         .where('sourceType', '=', 'bill')
         .where('sourceId', '=', credit.billId)
         .executeTakeFirst()
@@ -62,6 +68,7 @@ export async function purchaseFromCredit(
     number: bill?.number ?? '',
     date: credit.date,
     party: bill?.party ?? null,
+    supplierTrn: bill?.supplierTrn ?? null,
     netFils: -credit.netFils,
     vatFils: -credit.vatFils,
     recoverableVatFils: -claimable,
