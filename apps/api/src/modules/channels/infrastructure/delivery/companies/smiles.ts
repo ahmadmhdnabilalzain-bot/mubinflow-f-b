@@ -5,7 +5,7 @@ export default partnerOnly(
   { en: 'Smiles', ar: 'Smiles' },
   {
     en: 'Smiles publishes no interface for tills. Ask your account manager. Until then type the orders in.',
-    ar: 'لا تنشر Smiles واجهة لأنظمة البيع. اسألوا مدير حسابكم. وحتى ذلك الحين أدخلوا الطلبات يدوياً.',
+    ar: 'لا تنشر Smiles واجهة لأنظمة البيع. اسأل مدير حسابك. وحتى ذلك الحين أدخل الطلبات يدوياً.',
   },
   ['No public till interface found, 2027-01-02'],
 )

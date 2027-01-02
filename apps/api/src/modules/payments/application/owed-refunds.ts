@@ -16,7 +16,13 @@ import { tillSettings } from './settings.ts'
 export async function creditInvoice(
   ctx: Ctx,
   invoiceId: string,
-  input: { refundId: string; lines?: Lines; reason: string },
+  input: {
+    refundId: string
+    lines?: Lines
+    reason: string
+    /** What was paid online is sent back by the system, with nobody pressing anything. */
+    byItself?: boolean
+  },
 ): Promise<{ creditNoteId: string; number: string; owedFils: number }> {
   const { invoice } = await getInvoice(ctx, invoiceId)
   const tillCheck = await tillCheckOf(ctx, invoiceId)
@@ -74,8 +80,10 @@ export async function creditInvoice(
       reason: input.reason,
       amountFils: owedFils,
       at: ctx.now.toISOString(),
+      byItself: input.byItself ?? false,
     })
     .execute()
+  if (input.byItself && owedFils > 0) await ctx.emit('payments.send_back', { owedId: input.refundId })
   await ctx.audit('payments.refund_owed', {
     entity: 'invoice',
     entityId: invoiceId,
@@ -108,7 +116,7 @@ async function creditElsewhere(
 }
 
 /** What is left to hand over of one owed row, payment by payment, as it was set aside. */
-async function partsToGive(ctx: Ctx, row: { id: string; paymentIds: string[]; parts: unknown }) {
+export async function partsToGive(ctx: Ctx, row: { id: string; paymentIds: string[]; parts: unknown }) {
   const sources = await sourcesWhere(ctx, { paymentIds: row.paymentIds }, row.id)
   const gone = await ctx.tx
     .selectFrom('payments.refund')

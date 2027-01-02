@@ -1,5 +1,5 @@
 import type { Ticket } from '@mubinflow/contracts'
-import { BookOpen, Check, TriangleAlert, Zap } from 'lucide-react'
+import { BookOpen, Check, Repeat, TriangleAlert, Zap } from 'lucide-react'
 import {
   minutesSince,
   useDueText,
@@ -118,7 +118,13 @@ export function TicketCard({
         </p>
       )}
       {ticket.forChildren && <p className="bg-warn-soft px-3 py-1 text-xl font-bold">{t('kds.children')}</p>}
-      {ticket.rush && !ticket.forChildren && (
+      {ticket.again && (
+        <p className="flex items-center gap-2 border-s-8 border-warn bg-warn-soft px-3 py-2 text-xl font-bold">
+          <Repeat className="size-6" aria-hidden />
+          {t('kds.again')}
+        </p>
+      )}
+      {ticket.rush && !ticket.again && !ticket.forChildren && (
         <p className="flex items-center gap-2 bg-warn-soft px-3 py-1 font-semibold">
           <Zap className="size-5" aria-hidden />
           {t('kds.rush')}

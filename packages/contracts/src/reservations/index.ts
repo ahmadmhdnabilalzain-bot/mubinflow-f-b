@@ -477,6 +477,11 @@ export type GuestPicture = z.infer<typeof GuestPicture>
 
 /** What a guest sees of their own booking, through their private link. */
 export const GuestBooking = z.object({
+  /** Money for food paid ahead that is going back, as the payment company has it. */
+  refund: z
+    .object({ fils: z.int(), state: z.enum(['sending', 'sent', 'problem']), sentAt: IsoDateTime.nullable() })
+    .nullable()
+    .default(null),
   branchId: Id,
   at: IsoDateTime,
   partySize: z.int(),
@@ -1138,6 +1143,8 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
+    /** What the guest was shown before saying yes. Nothing is cancelled if it is no longer so. */
+    body: z.object({ keptFils: z.int(), backFils: z.int(), aheadBackFils: z.int() }).partial().nullish(),
     response: GuestBooking,
   }),
 }

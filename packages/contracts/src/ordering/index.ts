@@ -21,6 +21,7 @@ import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 
 /** Public contract of the ordering module: endpoints, schemas and types. */
 
+export * from './fair.ts'
 export * from './guest.ts'
 export * from './iftar.ts'
 export * from './offers.ts'
@@ -242,6 +243,8 @@ export const Check = z.object({
   invoiceNumber: z.string().nullable(),
   /** Payments on this bill that may or may not have taken money. Somebody has to ask before more is taken. */
   unsure: z.array(z.object({ amountFils: z.int(), at: IsoDateTime })),
+  /** Payments being taken on it right now, with the drawer of the till that asked. */
+  waiting: z.array(z.object({ amountFils: z.int(), at: IsoDateTime, till: z.string().nullable() })),
 })
 export type Check = z.infer<typeof Check>
 
@@ -502,6 +505,8 @@ export type OrderingSettings = z.infer<typeof OrderingSettings>
 
 export const TicketLine = z.object({
   id: Id,
+  /** The line of the order this is. */
+  lineId: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
   qty: z.int(),

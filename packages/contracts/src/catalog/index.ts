@@ -65,6 +65,8 @@ const PlainOption = z.object({
   removesAllergens: z.array(Allergen),
   /** What it leaves out, for example "onion". */
   removesTag: FoodTag.nullable(),
+  /** What taking it adds to the dish. A minus figure takes away. Null when nobody said. */
+  calories: z.int().nullable().default(null),
 })
 
 const group = <T extends z.ZodType>(option: T) =>

@@ -1,4 +1,4 @@
-import { orderingApi, type Ticket } from '@mubinflow/contracts'
+import { orderingApi, type Ticket, type TicketLine } from '@mubinflow/contracts'
 import { Undo2, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useHasFeature } from '@/entities/account'
@@ -11,6 +11,7 @@ import { KitchenIftarBar } from '@/features/ordering/iftar.tsx'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
+import { ReturnForm } from '@/features/ordering/return-form.tsx'
 import { TicketCard } from '@/features/ordering/ticket-card.tsx'
 import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
@@ -42,6 +43,7 @@ export default function KitchenPage() {
   const [view, setView] = useState<'done' | 'all_day' | null>(null)
   const [recipe, setRecipe] = useState<{ ticketId: string; lineId: string } | null>(null)
   const [packing, setPacking] = useState<string | null>(null)
+  const [returned, setReturned] = useState<TicketLine | null>(null)
   const board = useApi(orderingApi.kitchen, {
     query: station ? { stationId: station } : {},
     live: ['ordering'],
@@ -196,7 +198,26 @@ export default function KitchenPage() {
         <RecipeDialog ticket={cardFor} lineId={recipe.lineId} onClose={() => setRecipe(null)} />
       )}
       {packing && <PackDialog orderId={packing} onClose={() => setPacking(null)} />}
-      {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
+      {view === 'done' && (
+        <DoneDialog
+          done={done}
+          onRecall={recallTicket}
+          onReturn={(line) => {
+            setView(null)
+            setReturned(line)
+          }}
+          onClose={() => setView(null)}
+        />
+      )}
+      {returned && (
+        <Dialog open onClose={() => setReturned(null)} title={`${t('back.title')}: ${localName(returned)}`}>
+          <ReturnForm
+            lineId={returned.lineId}
+            portions={returned.soldBy === 'portion' ? Math.round(returned.qty / 1000) : 1}
+            onDone={() => setReturned(null)}
+          />
+        </Dialog>
+      )}
       {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
     </div>
   )
@@ -232,10 +253,12 @@ function HandOut({ tickets, onDone }: { tickets: readonly Ticket[]; onDone: (tic
 function DoneDialog({
   done,
   onRecall,
+  onReturn,
   onClose,
 }: {
   done: readonly Ticket[]
   onRecall: (id: string) => void
+  onReturn: (line: TicketLine) => void
   onClose: () => void
 }) {
   const t = useT('ordering')
@@ -251,9 +274,25 @@ function DoneDialog({
               <p className="font-semibold">
                 #{ticket.orderNumber} {ticket.tableNames.join(' + ')}
               </p>
-              <p className="truncate text-sm text-ink-soft">
-                {ticket.lines.map((l) => `${qtyText(l)} ${localName(l)}`).join(t('list_comma'))}
-              </p>
+              <ul className="text-ink-soft">
+                {ticket.lines.map((l) => (
+                  <li key={l.id} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">
+                      {qtyText(l)} {localName(l)}
+                    </span>
+                    {!l.cancelled && (
+                      <button
+                        type="button"
+                        onClick={() => onReturn(l)}
+                        aria-label={t('back.of', { name: localName(l) })}
+                        className="grid size-14 shrink-0 place-items-center"
+                      >
+                        <Undo2 className="size-6" aria-hidden />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
             <Button size="lg" variant="secondary" onClick={() => onRecall(ticket.id)}>
               {t('kds.recall')}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
+import { FairSheet } from './screens.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Note, Problem } from './ui.tsx'
 
@@ -34,6 +35,7 @@ export function BillPage({ token }: { token: string }) {
   const [ways, setWays] = useState(1)
   const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
+  const [fair, setFair] = useState(false)
   const [paid, setPaid] = useState<'waiting' | 'paid' | 'failed' | 'in_doubt' | 'returned' | null>(null)
   useBrand(bill?.brand)
   const load = useCallback(() => api.bill(token).then((next) => setBill(next), setError), [token])
@@ -68,7 +70,7 @@ export function BillPage({ token }: { token: string }) {
   if (error && !bill) return <Problem>{problemText(x, error)}</Problem>
   if (!bill) return <p className="py-8 text-center">{x.t('loading')}</p>
   const amountFils = Math.ceil(bill.openFils / ways)
-  const pay = async (provider?: string) => {
+  const pay = async (provider?: string, personId?: string) => {
     setBusy(true)
     setError(null)
     try {
@@ -77,14 +79,21 @@ export function BillPage({ token }: { token: string }) {
         tipFils: tip,
         language: x.lang,
         ...(bill.oneBill ? { payer: payer(), amountFils } : {}),
+        ...(personId ? { personId } : {}),
         ...(provider ? { provider, ...(phone.trim() ? { phone: phone.trim() } : {}) } : {}),
       })
       location.assign(payUrl)
     } catch (e) {
       setError(e)
       setBusy(false)
+      setFair(false)
     }
   }
+  const openFair = () =>
+    api.openBill(token).then(
+      () => setFair(true),
+      (e: unknown) => setError(e),
+    )
   return (
     <div className="grid gap-3 py-3">
       <header className="grid justify-items-center gap-1 text-center">
@@ -169,6 +178,18 @@ export function BillPage({ token }: { token: string }) {
               </button>
             ))}
           </fieldset>
+          {bill.oneBill && (
+            <Button look="secondary" wide onClick={openFair}>
+              {x.t('fair.open')}
+            </Button>
+          )}
+          {fair && (
+            <FairSheet
+              onClose={() => setFair(false)}
+              onPay={(personId) => pay(undefined, personId)}
+              busy={busy}
+            />
+          )}
           <Button wide disabled={busy} onClick={() => pay()}>
             {x.t('pay.now', { amount: x.money(amountFils + tip) })}
           </Button>

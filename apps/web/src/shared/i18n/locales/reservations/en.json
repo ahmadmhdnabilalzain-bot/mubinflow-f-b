@@ -461,7 +461,7 @@
   "ahead.id_at_table": "Bring your ID. It is seen at your table before this is served.",
   "ahead.cancel_back": "The {amount} you paid for food and drinks is sent back to you.",
   "ahead.cancel_kept": "The {amount} you paid for food and drinks is not refunded.",
-  "ahead.cancel_choice": "{amount} was paid ahead. If the venue is cancelling, choose \"Our doing or excused\": it is all sent back. If the guest is cancelling, their refund rule applies.",
+  "ahead.cancel_choice": "{amount} was paid ahead. If the venue is cancelling, choose \"Our doing or excused\": it is sent back to the card through the payment company. If the guest is cancelling, their refund rule applies.",
   "ahead.id_needed": "Alcohol or shisha is paid and waiting. See the guest's ID first.",
   "ahead.document": "Document seen",
   "ahead.document.emirates_id": "Emirates ID",
@@ -562,5 +562,11 @@
   "errors.phone_code_wrong": "This code is not right. Ask for a new one.",
   "errors.code_too_often": "Several codes were sent already. Try again later.",
   "errors.codes_unavailable": "We cannot send messages yet. Please call us.",
-  "errors.phone_invalid": "This is not a phone number."
+  "errors.phone_invalid": "This is not a phone number.",
+  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
+  "refund.sending": "{amount} is on its way back to you.",
+  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
+  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
+  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
+  "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm."
 }

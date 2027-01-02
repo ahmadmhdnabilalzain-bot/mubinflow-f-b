@@ -815,6 +815,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       lines: own.map(
         (l, index): TicketLine => ({
           id: l.id,
+          lineId: l.lineId,
           name: l.name,
           nameAr: l.nameAr,
           qty: l.againQty ?? l.qty,

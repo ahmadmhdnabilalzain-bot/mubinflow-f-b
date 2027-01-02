@@ -20,8 +20,14 @@ import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { walletLinks } from '../../../platform/wallet/index.ts'
 import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { aheadMenu } from '../../ordering/index.ts'
-import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
+import { aheadMenu, aheadOrder } from '../../ordering/index.ts'
+import {
+  bookingMoney,
+  checkBookingPayments,
+  payBookingDeposit,
+  refundOfInvoice,
+  takesOnline,
+} from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
@@ -242,6 +248,30 @@ function cancellation(row: Row, paid: number, now: Date) {
   return { cancelKeptFils: kept, cancelBackFils: paid - kept }
 }
 
+/** What became of the money for food that will not be served. */
+async function aheadRefundState(ctx: Ctx, row: Row): Promise<GuestBooking['refund']> {
+  if (!row.aheadOrderId) return null
+  // Cancelled a moment ago: the credit note is about to be made.
+  if (row.aheadRefund === 'due') return { fils: Number(row.aheadFils), state: 'sending', sentAt: null }
+  const { invoiceId } = await aheadOrder(ctx, row.aheadOrderId)
+  return invoiceId ? refundOfInvoice(ctx, invoiceId) : null
+}
+
+/** The page may have stood open past the last free moment: then the guest is asked again with today's figures. */
+async function stillAsShown(ctx: Ctx, row: Row, shown: NonNullable<BodyOf<typeof reservationsApi.myCancel>>) {
+  if (row.status !== 'booked') return
+  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
+  const now = cancellation(row, paid, ctx.now)
+  const food = guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0
+  if (
+    now.cancelKeptFils !== shown.keptFils ||
+    now.cancelBackFils !== shown.backFils ||
+    food !== shown.aheadBackFils
+  ) {
+    throw conflict('cancel_changed', 'What a cancellation gives back has changed. Please look again')
+  }
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
   const branch = await getBranch(ctx)
@@ -269,6 +299,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
     canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
     aheadFils: Number(row.aheadFils),
+    refund: await aheadRefundState(ctx, row),
     aheadBackFils: row.status === 'booked' && guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0,
     allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
@@ -720,11 +751,16 @@ export async function myOrderTime(
   })
 }
 
-export async function myCancel(ctx: PublicCtx, token: string) {
+export async function myCancel(
+  ctx: PublicCtx,
+  token: string,
+  shown?: BodyOf<typeof reservationsApi.myCancel>,
+) {
   return onMine(ctx, token, async (c, row) => {
     if (row.status !== 'cancelled') {
       // Leaving the queue is always free.
       if (row.status !== 'waiting' && row.status !== 'ready') await mustBeChangeable(c, row)
+      if (shown?.keptFils !== undefined) await stillAsShown(c, row, shown)
       await setStatus(c, row.id, { action: 'cancel' })
     }
     return guestView(c, await getRow(c, row.id))
