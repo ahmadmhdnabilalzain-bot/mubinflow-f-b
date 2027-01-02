@@ -287,6 +287,27 @@ test('a manager adds a picture, extras and a set menu, and changes the order of 
     .toBe('Grilled hammour')
 })
 
+test('a restaurant that writes in Arabic adds a dish without inventing an English name', async ({ page }) => {
+  await signUp(page)
+  await makeMenu(page)
+  await useArabic(page)
+  await page.goto('/menu/items/new')
+  await page.getByLabel('الاسم (بالعربية)').fill('كبسة لحم')
+  await page.getByLabel('السعر (درهم)').fill('60')
+  await page.getByRole('button', { name: 'حفظ الصنف' }).click()
+  await expect(page.getByRole('heading', { name: 'كبسة لحم' })).toBeVisible()
+
+  // Opened again, the English box is empty and can be filled whenever somebody knows it.
+  await page.reload()
+  await expect(page.getByLabel('الاسم (بالعربية)')).toHaveValue('كبسة لحم')
+  await expect(page.getByLabel('الاسم (بالإنجليزية)')).toHaveValue('')
+  await page.getByLabel('الاسم (بالإنجليزية)').fill('Lamb kabsa')
+  await page.getByRole('button', { name: 'حفظ الصنف' }).click()
+  await expect(page.getByText('تم الحفظ', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('الاسم (بالإنجليزية)')).toHaveValue('Lamb kabsa')
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`every menu screen is accessible and fits a phone (${lang})`, async ({ page }) => {
     test.slow()
