@@ -173,7 +173,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.7.1 | M | QR per table, seat, room, sunbed; branded cards | partly | web:pages/print/table-cards; api:floor/application/qr.ts; floor.test.ts; e2e/floor.spec.ts; e2e/guest-rest.spec.ts (logo on cards) | Cards carry the logo but not the colour; rooms and sunbeds print as "Table X" |
+| 7.7.1 | M | QR per table, seat, room, sunbed; branded cards | done | print/table-cards: brand logo and colour band, "Table", "Bar seat", "VIP table", "Sunbed" or "Room" in both languages; e2e/floor.spec.ts; floor.test.ts | Seats are bar seats; a single chair at a table has no card of its own |
 | 7.7.2 | M | Signed or rotating table token | partly | api:ordering/application/guest/visit.ts (`blockedBy`); guest.test.ts:284,295,342 | Token is static and unsigned. Protection (daily code, or staff opens table) is off by default. "Staff opens" lets a photo order while the table is occupied |
 | 7.7.3 | M | View, order, pay only or order-and-pay per area | done | GuestMode `look/order/pay/pay_only`; web:pages/console/guest-ordering; guest.test.ts ("an area where guests only pay"); e2e/guest-rest.spec.ts (pay only, Arabic) | |
 | 7.7.4 | M | No app; old phones; Arabic RTL | partly | guest: (own small entry); e2e/guest-ordering.spec.ts (320 px, Arabic); e2e/guest-rest.spec.ts (Arabic journeys) | Tailwind 4 and `target: es2022` need about iOS 16.4 / Chrome 111; no fallback. "Old phone" test only shrinks the window |
@@ -182,7 +182,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.7.7 | M | Waiter confirmation for first orders or alcohol | done | ordering/application/guest-orders.ts:119; web:pages/console/order-rules:86; `acceptGuestLines` in web:features/ordering/order-screen.tsx:181; guest.test.ts:214,228 | Alcohol always waits; the other switch holds all guest orders (no "first order only") |
 | 7.7.8 | M | No hidden diner fee; charges shown before payment | done | guest:checkout.tsx, charges.ts (the sum with charges); charges.test.ts; guest.test.ts (delivery fee) | |
 | 7.7.9 | S | Group names; call waiter; feedback before public review | partly | guest.test.ts ("the question on the phone"); guest:rate.tsx; e2e/guest-rest.spec.ts | Feedback is asked after the food; no link to a public review site anywhere |
-| 7.7.10 | S | Code survives table rename or move | partly | token is on the table row (floor/application/editing.ts:64, replaced only in qr.ts:35) | Works by design but no test renames or moves a table and rescans |
+| 7.7.10 | S | Code survives table rename or move | done | the code lives on the table row; floor.test.ts "keeps a table's code when it is renamed and moved" | "New code" on purpose replaces it |
 | 7.7.11 | S | Recognition by phone code with allergies and favourites | done | guest:known.tsx, usual.tsx; guest/past.ts; domain/usual.test.ts; guest.test.ts ("a known guest and their usual"); e2e/guest-rest.spec.ts | |
 | 7.7.12 | S | Takeaway and pick-up QR | done | shop QR on web:pages/console/guest-ordering; guest.test.ts; e2e/guest-ordering.spec.ts | No print layout for that QR |
 | 7.7.13 | D | QR works on venue Wi-Fi without internet | partly | docs/modules/ordering.md ("answers by itself"); cards carry `guestUrl()` = cloud address (api:sync/index.ts:57) | A guest scanning a card reaches the cloud, which cannot reach the venue then; no local address or test for it |
