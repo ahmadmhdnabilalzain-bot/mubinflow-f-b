@@ -334,5 +334,8 @@
   "oldtill.lines_read_zero": "{count} lines read",
   "oldtill.lines_read_two": "{count} lines read",
   "oldtill.lines_read_few": "{count} lines read",
-  "oldtill.lines_read_many": "{count} lines read"
+  "oldtill.lines_read_many": "{count} lines read",
+  "do.charges": "Check VAT and charges",
+  "do.menu": "Add a menu",
+  "sell_first": "Sell the first bill"
 }

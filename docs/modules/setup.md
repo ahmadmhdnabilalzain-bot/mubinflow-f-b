@@ -45,6 +45,12 @@ one (`/setup/old-till`) and practise mode (`/pos/practice`).
   to). Nobody becomes an owner through a file. Staff files are added in the cloud only.
 - Import rows are limited to 2,000 a time.
 
+## The short way to the first bill
+
+Until a venue is live the guide shows only what stands between it and a sale (charges, menu) as buttons, then "Sell
+the first bill". `e2e/first-sale.spec.ts` walks sign-up to paid bill for a cafeteria, a nightclub and a hotel with three
+outlets and counts: 13 to 22 taps and 6 to 8 typed answers, an estimate of 5.5 to 8 minutes. Nobody was timed.
+
 ## Moving over in one night
 
 `/setup/old-till` names the three moves: bring in the files, run a day on both, switch. A day opens on
