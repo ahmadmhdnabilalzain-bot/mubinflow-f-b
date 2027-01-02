@@ -109,7 +109,7 @@ describe('paper', () => {
 
   it('has the same line height for any words, so columns stay level', async () => {
     const height = async (text: string) => (await render([{ type: 'text', text }], 576)).height
-    const heights = await Promise.all(['-', 'aaa', 'Agjy|', 'شكرا', '123'].map(height))
+    const heights = await Promise.all(['-', 'aaa', 'Agjy|', 'شكرا', '123', 'ÄÉ', 'لَُّإِ'].map(height))
     expect(new Set(heights).size).toBe(1)
   })
 })

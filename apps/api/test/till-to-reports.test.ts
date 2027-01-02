@@ -149,7 +149,7 @@ async function evening() {
   await payInFull(second.checkId, 'card')
 
   // Takeaway that is refunded in full.
-  const third = await counterOrder(till, [{ menuItemId: menu.items.mojito, qty: 1_000 }])
+  const third = await counterOrder(till, [{ menuItemId: menu.items.mojito, qty: 1_000 }], { sawId: true })
   const refunded = await payInFull(third.checkId)
   await till.call(paymentsApi.refund, {
     params: { id: refunded },
@@ -233,6 +233,11 @@ describe('every report ties to the books and the VAT return', () => {
     expect(column(noon, 'qty').Latte).toBeGreaterThan(0)
     expect(column(noon, 'profit_after_cost').Latte).toBeLessThan(column(noon, 'net').Latte ?? 0)
     expect((await query('items', { hour: '3' })).rows).toHaveLength(0)
+  })
+
+  it('sets New Year beside the New Year before', async () => {
+    const days = await query('days', { compare: 'holiday' })
+    expect(days.previousRange).toEqual({ from: '2026-01-01', to: '2026-01-01' })
   })
 
   it('ranks food and drinks apart', async () => {

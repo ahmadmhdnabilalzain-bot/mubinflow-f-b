@@ -48,7 +48,20 @@ function Sheet({ bill }: { bill: Bill }) {
     </div>
   )
   return (
-    <article className="grid gap-3 text-sm">
+    <article className="relative grid gap-3 text-sm">
+      {bill.practice && (
+        // Across the whole bill, so that no part of it can be torn off and handed over as real.
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 grid content-around justify-items-center overflow-hidden"
+        >
+          {[1, 2, 3].map((n) => (
+            <span key={n} className="-rotate-45 text-5xl font-black whitespace-nowrap opacity-30">
+              {t('practice.across')}
+            </span>
+          ))}
+        </div>
+      )}
       <header className="text-center">
         <p className="text-lg font-bold">{seller.name}</p>
         <p>{localName({ name: seller.branchName, nameAr: seller.branchNameAr })}</p>

@@ -6,6 +6,7 @@ import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as sending from '../application/sending.ts'
+import * as standing from '../application/standing.ts'
 import * as suppliers from '../application/suppliers.ts'
 
 export function purchasingRoutes(implement: Implement): void {
@@ -21,6 +22,9 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
   implement(api.createOrder, (ctx, { body }) => orders.createOrder(ctx, body))
   implement(api.moveOrder, (ctx, { params, body }) => orders.moveOrder(ctx, params.id, body.action))
+  implement(api.standingOrders, (ctx) => standing.standingOrders(ctx))
+  implement(api.repeatOrder, (ctx, { params, body }) => standing.repeatOrder(ctx, params.id, body.weekdays))
+  implement(api.stopStandingOrder, (ctx, { params }) => standing.stopStandingOrder(ctx, params.id))
   implement(api.sendOrder, async (ctx, { params, body }) => {
     await sending.queueSend(ctx, params.id, body.channel)
     const [order] = await orders.listOrders(ctx, params.id)

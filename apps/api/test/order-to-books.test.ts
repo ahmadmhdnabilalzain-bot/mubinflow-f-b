@@ -2,8 +2,8 @@ import { identityApi, ledgerApi, purchasingApi, stockApi } from '@mubinflow/cont
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { deliverOrderEmails, readWaitingBills } from '../src/modules/purchasing/index.ts'
-import { testMail } from '../src/modules/purchasing/infrastructure/email.ts'
 import { saveFile } from '../src/platform/files.ts'
+import { testMail } from '../src/platform/mail/sender.ts'
 import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
 
 /**

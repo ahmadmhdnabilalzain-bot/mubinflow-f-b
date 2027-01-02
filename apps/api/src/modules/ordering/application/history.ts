@@ -39,6 +39,7 @@ export async function history(ctx: Ctx, query: QueryOf<typeof orderingApi.histor
       number: order.number,
       businessDay: order.businessDay,
       openedAt: order.openedAt,
+      dueAt: order.dueAt,
       closedAt: order.closedAt,
       channel: order.channel as HistoryRow['channel'],
       status: order.status,

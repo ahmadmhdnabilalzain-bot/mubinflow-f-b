@@ -64,3 +64,32 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(request, DATA, key.href))
   }
 })
+
+/* An alert sent while the app is closed. It carries only a short title: nothing private shows on a locked screen. */
+self.addEventListener('push', (event) => {
+  let message = {}
+  try {
+    message = event.data?.json() ?? {}
+  } catch {
+    // A message that cannot be read is still worth showing as a nudge to open the app.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title ?? 'MubinFlow', {
+      body: message.body,
+      icon: '/icon.svg',
+      data: { url: message.url ?? '/' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url ?? '/', location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => 'focus' in w)
+      if (!open) return self.clients.openWindow(url)
+      return open.navigate(url).then((w) => w?.focus())
+    }),
+  )
+})

@@ -1,9 +1,7 @@
-import { catalogApi as api, type Endpoint } from '@mubinflow/contracts'
-import type { Ctx } from '../../../platform/context.ts'
+import { catalogApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { availabilityBoard, getSettings, saveSettings, setAvailability } from '../application/availability.ts'
 import { archiveGroup, listGroups, saveGroup } from '../application/groups.ts'
-import { assertMenuChangeAllowed } from '../application/guards.ts'
 import { importItems } from '../application/import.ts'
 import { itemIndex } from '../application/item-index.ts'
 import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } from '../application/items.ts'
@@ -12,13 +10,7 @@ import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
 
-export function catalogRoutes(serve: Implement): void {
-  // Every change to menus and prices may be refused by another module. What is sold out is the branch's own matter.
-  const implement = ((endpoint: Endpoint, handler: (ctx: Ctx, input: never) => unknown) =>
-    serve(endpoint as never, async (ctx, input) => {
-      if (endpoint.method !== 'GET' && endpoint !== api.setAvailability) await assertMenuChangeAllowed(ctx)
-      return handler(ctx, input as never) as never
-    })) as unknown as Implement
+export function catalogRoutes(implement: Implement): void {
   implement(api.itemIndex, itemIndex)
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 

@@ -1,11 +1,11 @@
-import type { MealAccount, MealAccountInput } from '@mubinflow/contracts'
+import type { MealAccount, MealAccountInput, MealImportResult, MealImportRow } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { checkForPayment } from '../../ordering/index.ts'
-import { payFromAccount, receiveForAccount } from '../../payments/index.ts'
+import { payFromAccount, receiveForAccount, returnStoredMoney } from '../../payments/index.ts'
 import { mealTake } from '../domain/counter.ts'
 import { CANTEEN, requireVenue, tradingDay } from './venue.ts'
 
@@ -86,7 +86,7 @@ async function addMovement(
   movement: {
     accountId: string | null
     payer: string | null
-    kind: 'top_up' | 'meal' | 'refund' | 'bill_paid'
+    kind: 'top_up' | 'meal' | 'refund' | 'bill_paid' | 'given_back'
     amountFils: number
     paymentId: string
     checkId: string | null
@@ -263,4 +263,100 @@ export async function billPaid(ctx: Ctx, input: Money & { payer: string }) {
     details: { payer: input.payer, amountFils: input.amountFils },
   })
   return { ok: true as const }
+}
+
+export async function giveBack(
+  ctx: Ctx,
+  accountId: string,
+  input: { refundId: string; amountFils: number; reason: string; cardDone: boolean },
+) {
+  await requireVenue(ctx, CANTEEN)
+  await ctx.allow('payments.refund')
+  const account = await lockAccount(ctx, accountId)
+  if (account.kind !== 'prepaid') throw invalid('not_prepaid', 'Only prepaid accounts take money in advance')
+  const done = await ctx.tx
+    .selectFrom('segments.mealMovement')
+    .select('id')
+    .where('paymentId', '=', input.refundId)
+    .where('kind', '=', 'given_back')
+    .executeTakeFirst()
+  if (done) return { ok: true as const }
+  const balance = (await balances(ctx, [accountId])).get(accountId) ?? 0
+  if (input.amountFils > balance) {
+    throw conflict('more_than_left', 'That is more than is left on this account')
+  }
+  await returnStoredMoney(ctx, { ...input, referenceId: accountId })
+  await addMovement(ctx, {
+    accountId,
+    payer: null,
+    kind: 'given_back',
+    amountFils: -input.amountFils,
+    paymentId: input.refundId,
+    checkId: null,
+  })
+  await ctx.audit('segments.meal_money_back', {
+    entity: 'meal_account',
+    entityId: accountId,
+    details: { amountFils: input.amountFils, reason: input.reason },
+  })
+  return { ok: true as const }
+}
+
+/** All rows or none: a half-imported staff list is harder to put right than one that was refused. */
+export async function importAccounts(ctx: Ctx, rows: readonly MealImportRow[]): Promise<MealImportResult> {
+  await requireVenue(ctx, CANTEEN)
+  await ctx.lock('segments.meal_codes')
+  const known = new Map(
+    (await ctx.tx.selectFrom('segments.mealAccount').select(['id', 'code', 'kind', 'active']).execute()).map(
+      (a) => [a.code, a],
+    ),
+  )
+  const problems: MealImportResult['problems'] = []
+  const seen = new Set<string>()
+  const ready = rows.flatMap((raw, i) => {
+    const row = i + 1
+    const [name, code, payer] = [
+      raw.name.trim().slice(0, 120),
+      raw.code.trim().slice(0, 20),
+      raw.payer.trim(),
+    ]
+    const limit = raw.dailyLimit.trim().replace(',', '.')
+    const bad = (problem: MealImportResult['problems'][number]['code']) => {
+      problems.push({ row, code: problem })
+      return []
+    }
+    if (!name) return bad('name_needed')
+    if (!code) return bad('code_needed')
+    if (seen.has(code)) return bad('code_twice')
+    seen.add(code)
+    if (limit && !/^\d{1,6}(\.\d{1,2})?$/.test(limit)) return bad('bad_amount')
+    const kind = payer ? ('company' as const) : ('prepaid' as const)
+    const before = known.get(code)
+    // Money already hangs on the account: who pays it is not changed from a spreadsheet.
+    if (before && before.kind !== kind) return bad('kind_differs')
+    return [
+      {
+        id: before?.id ?? ctx.newId(),
+        name,
+        code,
+        kind,
+        payer: payer || null,
+        dailyLimitFils: limit ? Math.round(Number(limit) * 100) || null : null,
+        isNew: !before,
+      },
+    ]
+  })
+  const added = ready.filter((r) => r.isNew).length
+  const result = { added, changed: ready.length - added, problems }
+  if (problems.length > 0) return { ...result, added: 0, changed: 0 }
+  for (const { isNew, id, ...values } of ready) {
+    await ctx.tx
+      .insertInto('segments.mealAccount')
+      .values({ id, companyId: ctx.companyId, ...values })
+      .onConflict((c) => c.column('id').doUpdateSet(values))
+      .execute()
+  }
+  await ctx.audit('segments.meal_accounts_imported', { details: { added, changed: result.changed } })
+  await ctx.live('segments', { branchId: null })
+  return result
 }

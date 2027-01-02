@@ -242,6 +242,17 @@ describe('the drawer', () => {
     expect((await books(company, TODAY))['Cash in the tills']).toBe(counted.countedFils - 5_000)
   })
 
+  it('books cash taken to the bank out of the till and into the bank, once approved', async () => {
+    await openShift()
+    const before = await closeBooks()
+    const deposit = { kind: 'bank_deposit' as const, amountFils: 5_000, reason: 'Slip 4471' }
+    await cashier.call(paymentsApi.drawer, { body: deposit, approval: await approval('payments.drawer') })
+    const after = await closeBooks()
+    const moved = (name: string) => (after[name] ?? 0) - (before[name] ?? 0)
+    expect(moved('Cash in the tills')).toBe(-5_000)
+    expect(moved('Bank')).toBe(5_000)
+  })
+
   it('asks for a new count when money moved since', async () => {
     const shift = await openShift()
     await cashier.call(paymentsApi.countShift, {

@@ -36,7 +36,7 @@ export async function openConsole(app: App, clock: StoryClock, restaurantId: str
   const today = localDate(clock.now())
   await seller.call(customersApi.setCustomerPlan, {
     params: { id: restaurantId },
-    body: { plan: 'complete', addons: ['nightlife'] },
+    body: { plan: 'complete', addons: ['nightlife', 'hotel', 'catering', 'bakery', 'counter', 'groups'] },
   })
   await seller.call(customersApi.billCustomer, { params: { id: restaurantId } })
 

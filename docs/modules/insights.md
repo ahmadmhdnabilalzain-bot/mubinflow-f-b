@@ -24,14 +24,26 @@
 - Alerts are raised only by the server where the thing happened. A second server raising the same one would clash on the notification's key.
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
 
+## Alerts outside the app (`apps/api/src/platform/notices`)
+
+`ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.
+
+- **Who sends:** the cloud, or a venue that has none. A linked venue raises and the cloud plans when the row arrives, so nothing leaves twice.
+- **A locked screen** shows the kind's title from `contracts/src/shared/notices.ts` and the branch. Push, WhatsApp and text carry no more. Email adds `away`, which the caller writes and which never names a guest or an allergy. A new kind gets its two titles there, or it shows as "Something needs your attention" and cannot be chosen.
+- **Web Push** is our own (RFC 8291 and 8292, checked against the RFC's example). The server's key pair is made once and kept in `platform.server_key`: lose the database and every phone has to turn alerts on again.
+- **Quiet hours** hold back everything except `critical`.
+- **Email** is the company's one account, `platform.mail_account`, set under Purchasing. **WhatsApp and text** go through the inbox, text `staff_alert`.
+- Scheduled reports are made with the receiver's own rights (`application/schedules.ts`) and written by `infrastructure/xlsx.ts`.
+
 ## Speed
 
 A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`): home 0.9 s, every report of a month under 0.4 s, two years under 0.6 s, the list of all discounted bills 2.4 s.
 
 ## Open
 
-- Alerts and summaries arrive in the app only. WhatsApp needs an approved message template and a way to send it from inbox; email has no sender.
-- Comparison with public holidays is not offered in reports (the forecast knows them).
-- No custom report builder, scheduled reports, questions in plain words or suggested actions.
+- Web Push, the email service and WhatsApp were never tried against a real service or an iPhone.
+- The WhatsApp text `staff_alert` must be approved by Meta before staff who have not written in 24 hours can be reached; text messages work without.
+- No custom report builder, questions in plain words or suggested actions.
 - A dish's section in the section report is the one it is in today.
 - A till is noticed as offline only if it has called since the screens were updated, and while orders are open.
+- Holiday dates for 2026 are estimates. A company corrects them under Team, Leave.

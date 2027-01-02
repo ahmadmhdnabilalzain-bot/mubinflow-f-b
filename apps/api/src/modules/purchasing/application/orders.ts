@@ -65,7 +65,7 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
     .execute()
   const received = await ctx.tx
     .selectFrom('purchasing.receiptLine')
-    .select(['orderLineId', 'packQty', 'packs'])
+    .select(['orderLineId', 'ingredientId', 'ingredientName', 'ingredientNameAr', 'packQty', 'packs'])
     .where(
       'orderLineId',
       'in',
@@ -89,6 +89,13 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
       packs: l.packs,
       priceFils: l.priceFils,
       receivedQty: (receivedOf.get(l.id) ?? []).reduce((s, r) => s + qtyOf(r.packQty, r.packs), 0),
+      substitutes: (receivedOf.get(l.id) ?? [])
+        .filter((r) => r.ingredientId !== l.ingredientId && r.packs > 0)
+        .map((r) => ({
+          name: r.ingredientName,
+          nameAr: r.ingredientNameAr,
+          qty: qtyOf(r.packQty, r.packs),
+        })),
     })),
   }))
 }
@@ -106,7 +113,11 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
-export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>): Promise<PurchaseOrder> {
+export async function createOrder(
+  ctx: Ctx,
+  input: z.output<typeof OrderInput>,
+  { unattended = false } = {},
+): Promise<PurchaseOrder> {
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
     (
@@ -119,7 +130,9 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
   const totalFils = input.lines.reduce((s, l) => s + priceOfPacks(l.priceFils, l.packs), 0)
   const { approvalAboveFils } = await buyingSettings(ctx)
   const waits =
-    approvalAboveFils !== null && totalFils > approvalAboveFils && !ctx.can('purchasing.approve_order')
+    approvalAboveFils !== null &&
+    totalFils > approvalAboveFils &&
+    (unattended || !ctx.can('purchasing.approve_order'))
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
   await ctx.tx

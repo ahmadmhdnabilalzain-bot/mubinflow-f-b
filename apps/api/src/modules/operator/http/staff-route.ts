@@ -29,6 +29,7 @@ export function forStaff(implement: Implement) {
         name: actor.name,
         role: actor.data.staffRole as OperatorRole,
         sessionId: actor.sessionId,
+        resellerId: (actor.data.resellerId as string | null) ?? null,
       }
       return asStaff(services, now, staff, (ctx) => handler(ctx, input, { request, reply }))
     })
