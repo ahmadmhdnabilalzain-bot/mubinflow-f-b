@@ -17,6 +17,7 @@
   --c-warn: #8a5a00;
   --c-warn-soft: #fdf0cf;
   --c-danger: #a81f35;
+  --c-on-danger: #ffffff;
   --c-danger-soft: #fbe3e6;
   --c-info: #1a5f92;
   --c-info-soft: #dfeefa;
@@ -38,6 +39,7 @@
   --c-warn: #f2c14e;
   --c-warn-soft: #3a2f10;
   --c-danger: #ff8a97;
+  --c-on-danger: #2a060b;
   --c-danger-soft: #45161e;
   --c-info: #86c2f0;
   --c-info-soft: #12314a;
@@ -58,6 +60,7 @@
   --color-warn: var(--c-warn);
   --color-warn-soft: var(--c-warn-soft);
   --color-danger: var(--c-danger);
+  --color-on-danger: var(--c-on-danger);
   --color-danger-soft: var(--c-danger-soft);
   --color-info: var(--c-info);
   --color-info-soft: var(--c-info-soft);

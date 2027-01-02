@@ -12,16 +12,20 @@ import type { Services } from '../../../platform/services.ts'
 import { createCompany, getCompany, listBranches, ownerOf } from '../../identity/index.ts'
 import { lastSales } from '../../tax/index.ts'
 import { accountIn } from './account.ts'
-import { billIfDue, cancelCharge, recordPayment } from './billing.ts'
+import { billIfDue, booksOf, cancelCharge, recordPayment } from './billing.ts'
 import { listCharges } from './charges.ts'
 import { problems, servers } from './problems.ts'
+import { sellerCompanies } from './sellers.ts'
 import type { StaffCtx } from './staff-context.ts'
 import * as subscriptions from './subscriptions.ts'
 import { activeGrant, openSupportSession } from './support.ts'
 
 const ok = { ok: true as const }
 
-async function look(staff: StaffCtx, company: { id: string; createdAt: string }) {
+async function look(
+  staff: StaffCtx,
+  company: { id: string; createdAt: string; resellerName: string | null },
+) {
   return staff.inCompany(company.id, async (ctx) => {
     const about = await getCompany(ctx)
     const branches = await listBranches(ctx)
@@ -46,6 +50,7 @@ async function look(staff: StaffCtx, company: { id: string; createdAt: string })
       id: company.id,
       name: about.name,
       createdAt: company.createdAt,
+      resellerName: company.resellerName,
       status: (subscription?.status ?? 'none') as CustomerSummary['status'],
       plan: (subscription?.plan ?? null) as CustomerSummary['plan'],
       level: account?.level ?? 'full',
@@ -63,15 +68,18 @@ async function look(staff: StaffCtx, company: { id: string; createdAt: string })
   })
 }
 
-/** Companies of customers. The seller's own business is not one of them. */
+/** Companies of customers. A seller's own business is not one of them, and a reseller sees only its own. */
 async function companies(staff: StaffCtx, id?: string) {
-  const seller = await staff.tx
-    .selectFrom('operator.business')
-    .select('sellerCompanyId')
-    .executeTakeFirstOrThrow()
-  let query = staff.tx.selectFrom('identity.company').select(['id', 'createdAt']).orderBy('createdAt')
-  if (seller.sellerCompanyId) query = query.where('id', '<>', seller.sellerCompanyId)
-  if (id) query = query.where('id', '=', id)
+  const sellers = await sellerCompanies(staff.tx)
+  let query = staff.tx
+    .selectFrom('identity.company as c')
+    .leftJoin('operator.customerOf as o', 'o.companyId', 'c.id')
+    .leftJoin('operator.reseller as r', 'r.id', 'o.resellerId')
+    .select(['c.id', 'c.createdAt', 'r.name as resellerName'])
+    .orderBy('c.createdAt')
+  if (sellers.length > 0) query = query.where('c.id', 'not in', sellers)
+  if (staff.staff.resellerId) query = query.where('o.resellerId', '=', staff.staff.resellerId)
+  if (id) query = query.where('c.id', '=', id)
   return query.execute()
 }
 
@@ -188,7 +196,7 @@ export const unsuspend = (staff: StaffCtx, id: string) =>
 
 export async function listPlans(staff: StaffCtx): Promise<PlanPrice[]> {
   staff.require('customers_view')
-  return subscriptions.planPrices({ tx: staff.tx })
+  return subscriptions.priceList(staff.tx, staff.staff.resellerId)
 }
 
 export async function savePlanPrice(
@@ -197,13 +205,22 @@ export async function savePlanPrice(
   input: { monthlyFils: number; yearlyFils: number },
 ) {
   staff.require('plans')
-  const saved = await staff.tx
-    .updateTable('operator.plan')
-    .set(input)
+  const known = await staff.tx
+    .selectFrom('operator.plan')
+    .select('code')
     .where('code', '=', code)
-    .returning('code')
     .executeTakeFirst()
-  if (!saved) throw conflict('unknown_plan', 'This plan does not exist')
+  if (!known) throw conflict('unknown_plan', 'This plan does not exist')
+  const { resellerId } = staff.staff
+  if (resellerId) {
+    await staff.tx
+      .insertInto('operator.resellerPrice')
+      .values({ resellerId, code, ...input })
+      .onConflict((c) => c.columns(['resellerId', 'code']).doUpdateSet(input))
+      .execute()
+  } else {
+    await staff.tx.updateTable('operator.plan').set(input).where('code', '=', code).execute()
+  }
   await staff.log('price_changed', { details: { code, ...input } })
   return ok
 }
@@ -212,12 +229,10 @@ export async function billCustomer(staff: StaffCtx, id: string) {
   staff.require('billing')
   const [company] = await companies(staff, id)
   if (!company) throw notFound('Customer')
-  const seller = await staff.tx
-    .selectFrom('operator.business')
-    .select('sellerCompanyId')
-    .executeTakeFirstOrThrow()
-  if (!seller.sellerCompanyId) throw conflict('no_seller', 'Set up your own business first')
-  const invoiceNumber = await staff.inCompany(id, billIfDue)
+  const invoiceNumber = await staff.inCompany(id, async (ctx) => {
+    if (!(await booksOf(ctx))) throw conflict('no_seller', 'Set up your own business first')
+    return billIfDue(ctx)
+  })
   if (invoiceNumber) await staff.log('invoiced', { companyId: id, details: { invoiceNumber } })
   return { invoiceNumber }
 }
@@ -232,8 +247,9 @@ export async function openCharges(staff: StaffCtx): Promise<OpenCharge[]> {
     .where('ch.cancelledAt', 'is', null)
     .orderBy('ch.dueOn')
     .execute()
+  const own = new Set((await companies(staff)).map((c) => c.id))
   const found: OpenCharge[] = []
-  for (const companyId of new Set(rows.map((r) => r.companyId))) {
+  for (const companyId of new Set(rows.map((r) => r.companyId).filter((id) => own.has(id)))) {
     const charges = await staff.inCompany(companyId, listCharges)
     const name = rows.find((r) => r.companyId === companyId)?.name ?? ''
     found.push(
@@ -277,4 +293,18 @@ export async function enterAccount(staff: StaffCtx, id: string) {
   const session = await staff.inCompany(id, (ctx) => openSupportSession(ctx, staff.staff))
   await staff.log('looked_into_account', { companyId: id })
   return session
+}
+
+export async function mustBeCustomer(staff: StaffCtx, companyId: string): Promise<void> {
+  const [company] = await companies(staff, companyId)
+  if (!company) throw notFound('Customer')
+}
+
+/** A customer signed up by a reseller is the reseller's. */
+export async function takeOn(staff: StaffCtx, companyId: string): Promise<void> {
+  const { resellerId } = staff.staff
+  if (!resellerId) return
+  await staff.inCompany(companyId, (ctx) =>
+    ctx.tx.insertInto('operator.customerOf').values({ id: ctx.newId(), companyId, resellerId }).execute(),
+  )
 }

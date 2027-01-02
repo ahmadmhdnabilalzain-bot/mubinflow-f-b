@@ -1,6 +1,7 @@
 import { complianceApi, floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { idChecked } from '../../../test/id-checked.ts'
 import { eventBody, givePermits, payByCard, seedNightMenu, setUpNights } from '../../../test/night-fixture.ts'
 
 let t: TestApp
@@ -200,6 +201,7 @@ describe('the door', () => {
 
     // Two mojitos at AED 55: the credit pays AED 110 of it, AED 10 stays on the wristband.
     const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'W7' } })
+    await idChecked(c.owner, tab.orderId)
     await c.owner.call(nightlifeApi.addDrink, {
       params: { id: tab.id },
       body: { menuItemId: c.menu.items.mojito },
@@ -222,6 +224,7 @@ describe('the door', () => {
     await payByCard(c.owner, bill.id, first.checkId as string)
     await t.drainEvents()
     const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'F1' } })
+    await idChecked(c.owner, tab.orderId)
     await c.owner.call(orderingApi.addLines, {
       params: { id: tab.orderId },
       body: {
@@ -304,6 +307,7 @@ describe('VIP tables', () => {
       }),
     ).rejects.toMatchObject({ code: 'table_booked' })
     const { orderId } = await c.owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+    await idChecked(c.owner, orderId)
     await c.owner.call(orderingApi.addLines, {
       params: { id: orderId },
       body: { lines: [{ menuItemId: c.menu.items.bottle, qty: 1_000 }], send: true },
@@ -345,6 +349,7 @@ describe('bar tabs', () => {
     const tab = await c.owner.call(nightlifeApi.openTab, {
       body: { name: 'Sam', card: { amountFils: 50_000, approvalCode: 'OK1234' } },
     })
+    await idChecked(c.owner, tab.orderId)
     await c.owner.call(nightlifeApi.addDrink, {
       params: { id: tab.id },
       body: { menuItemId: c.menu.items.bottle },
@@ -374,6 +379,7 @@ describe('bar tabs', () => {
     const tab = await c.owner.call(nightlifeApi.openTab, {
       body: { name: 'Gone', tableId: c.tables[2], card: { amountFils: 30_000, approvalCode: 'OK9' } },
     })
+    await idChecked(c.owner, tab.orderId)
     await c.owner.call(nightlifeApi.addDrink, {
       params: { id: tab.id },
       body: { menuItemId: c.menu.items.bottle },
@@ -404,6 +410,7 @@ describe('bar tabs', () => {
     const c = await club()
     const id = await openNight(c)
     const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Came back' } })
+    await idChecked(c.owner, tab.orderId)
     await c.owner.call(nightlifeApi.addDrink, {
       params: { id: tab.id },
       body: { menuItemId: c.menu.items.mojito },
@@ -421,6 +428,7 @@ describe('bar tabs', () => {
     const c = await club()
     await openNight(c)
     const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'No card' } })
+    await idChecked(c.owner, tab.orderId)
     await c.owner.call(nightlifeApi.addDrink, {
       params: { id: tab.id },
       body: { menuItemId: c.menu.items.mojito },
@@ -438,6 +446,7 @@ describe('comps and tokens', () => {
     await openNight(c)
     const manager = await t.person(c.company, 'manager', { branchId: c.company.branchId })
     const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Friends' } })
+    await idChecked(c.owner, tab.orderId)
     const drink = () =>
       c.owner.call(nightlifeApi.addDrink, {
         params: { id: tab.id },

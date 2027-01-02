@@ -164,6 +164,7 @@ export async function addDrink(ctx: Ctx, id: string, menuItemId: string): Promis
       },
     ],
     send: true,
+    confirmAllergy: false,
     holdCourses: [],
     rush: false,
   })

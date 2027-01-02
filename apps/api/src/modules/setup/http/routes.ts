@@ -1,5 +1,6 @@
 import { setupApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { makeDoorItems } from '../application/door-items.ts'
 import { listImports, runImport, undoImport } from '../application/imports.ts'
 import { oldTillDays, saveOldTill } from '../application/old-till.ts'
 import { publishSample, sampleFor, takeSample } from '../application/sample.ts'
@@ -8,6 +9,10 @@ import { goLive, markCheck, markStep, setupStatus } from '../application/status.
 export function setupRoutes(implement: Implement): void {
   const api = setupApi
   implement(api.status, (ctx) => setupStatus(ctx))
+  implement(api.makeDoorItems, async (ctx) => {
+    await makeDoorItems(ctx)
+    return setupStatus(ctx)
+  })
   implement(api.markStep, (ctx, { params, body }) => markStep(ctx, params.key, body.mark))
   implement(api.markCheck, (ctx, { params, body }) => markCheck(ctx, params.key, body.done))
   implement(api.goLive, (ctx) => goLive(ctx))

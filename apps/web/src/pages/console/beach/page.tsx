@@ -11,6 +11,7 @@ import { cx } from '@/shared/lib/cx'
 import {
   Badge,
   Button,
+  Card,
   CheckboxField,
   Dialog,
   EmptyState,
@@ -18,6 +19,7 @@ import {
   QueryView,
   SelectField,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -55,6 +57,7 @@ export default function BeachPage() {
         />
       </div>
       <QueryView query={query}>{(data) => <BeachMap data={data} onOpen={setOpen} />}</QueryView>
+      {may && <OnlineSettings />}
       {open && 'book' in open && <BookForm day={day} spot={open.book} onClose={() => setOpen(null)} />}
       {open && 'booking' in open && (
         <Booking {...open} may={may} onEdit={(spot) => setOpen({ spot })} onClose={() => setOpen(null)} />
@@ -356,5 +359,71 @@ function SpotForm({ start, onClose }: { start: Spot | null; onClose: () => void 
         </Button>
       </form>
     </Dialog>
+  )
+}
+
+function OnlineSettings() {
+  const t = useT('segments')
+  const toast = useToast()
+  const errorText = useErrorText('segments')
+  const page = useApi(hotelApi.beachPage, { live: ['segments'] })
+  const save = useAction(hotelApi.saveBeachPage, {
+    refreshes: [hotelApi.beachPage],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const onError = (e: unknown) => toast('error', errorText(e))
+  return (
+    <Card title={t('online.settings')} className="mt-6 lg:max-w-2xl">
+      <QueryView query={page}>
+        {(p) => (
+          <div className="grid gap-3">
+            <Toggle
+              label={t('online.on')}
+              hint={t(p.payable ? 'online.on_hint' : 'online.needs_payments')}
+              checked={p.online}
+              // Until what was last saved is back, a second change would write over it.
+              disabled={save.isPending || page.isFetching || (!p.payable && !p.online)}
+              onChange={(online) =>
+                save.mutate({ body: { online, passItemIds: p.passItemIds } }, { onError })
+              }
+            />
+            <ItemPicker
+              label={t('online.add_pass')}
+              value=""
+              onChange={(id) =>
+                id &&
+                save.mutate(
+                  { body: { online: p.online, passItemIds: [...new Set([...p.passItemIds, id])] } },
+                  { onError },
+                )
+              }
+            />
+            {p.passItemIds.length > 0 && (
+              <Button
+                size="sm"
+                variant="quiet"
+                onClick={() => save.mutate({ body: { online: p.online, passItemIds: [] } }, { onError })}
+              >
+                {t('online.clear_passes', { count: p.passItemIds.length })}
+              </Button>
+            )}
+            {p.online && (
+              <p>
+                {t('online.link')}{' '}
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  dir="ltr"
+                  className="break-all text-brand underline"
+                >
+                  {p.url}
+                </a>
+              </p>
+            )}
+          </div>
+        )}
+      </QueryView>
+    </Card>
   )
 }

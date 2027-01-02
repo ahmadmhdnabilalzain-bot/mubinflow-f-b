@@ -258,6 +258,29 @@ export const MealAccountInput = z.object({
   active: z.boolean().default(true),
 })
 
+export const MealImportRow = z.object({
+  name: z.string().max(200),
+  code: z.string().max(100),
+  /** Who pays the monthly bill. Empty: the person pays in advance. */
+  payer: z.string().max(200),
+  /** Dirhams per day, as typed. Empty: no limit. */
+  dailyLimit: z.string().max(40),
+})
+export type MealImportRow = z.infer<typeof MealImportRow>
+
+export const MealImportResult = z.object({
+  added: z.int(),
+  changed: z.int(),
+  /** Nothing is saved while any row has a problem. Rows count from 1, without the heading. */
+  problems: z.array(
+    z.object({
+      row: z.int(),
+      code: z.enum(['name_needed', 'code_needed', 'code_twice', 'bad_amount', 'kind_differs']),
+    }),
+  ),
+})
+export type MealImportResult = z.infer<typeof MealImportResult>
+
 export const MealStatement = z.object({
   payer: z.string(),
   totalFils: z.int(),
@@ -301,6 +324,32 @@ export const canteenApi = {
     params: IdParams,
     body: Money,
     response: Ok,
+  }),
+  giveBack: endpoint({
+    method: 'POST',
+    path: '/segments/canteen/accounts/:id/give-back',
+    summary: 'Return unused prepaid money to its holder',
+    access: 'segments.canteen_accounts',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({
+      refundId: Id,
+      amountFils: z.int().min(1).max(1_000_000_000),
+      reason: z.string().trim().min(2).max(200),
+      /** The money was already returned on the card terminal. */
+      cardDone: z.boolean().default(false),
+    }),
+    response: Ok,
+  }),
+  importAccounts: endpoint({
+    method: 'POST',
+    path: '/segments/canteen/import',
+    summary: 'Bring meal accounts in from a spreadsheet',
+    access: 'segments.canteen_accounts',
+    scope: 'branch',
+    body: z.object({ rows: z.array(MealImportRow).min(1).max(5_000) }),
+    response: MealImportResult,
   }),
   payMeal: endpoint({
     method: 'POST',

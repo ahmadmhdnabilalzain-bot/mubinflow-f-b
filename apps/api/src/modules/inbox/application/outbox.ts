@@ -269,6 +269,30 @@ export async function messageStates(
   )
 }
 
+/** Whether a quotation can go to a client's phone from this branch. */
+export async function canSendQuotations(ctx: Ctx): Promise<boolean> {
+  if (!(await textOf(ctx, 'quotation')).enabled) return false
+  const channels = await connectedChannels(ctx)
+  return channels.whatsapp || channels.sms
+}
+
+/** The link to a quotation. Returns the message, so that the sender can show how far it got. Needs a ctx with a branch. */
+export async function sendQuotationLink(
+  ctx: Ctx,
+  input: { phone: string; name: string; link: string; language: 'en' | 'ar'; key: string },
+): Promise<string | null> {
+  return announce(ctx, {
+    kind: 'quotation',
+    phone: input.phone,
+    name: input.name,
+    guestId: null,
+    language: input.language,
+    values: { link: input.link },
+    dedupeKey: `quotation:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
+  })
+}
+
 /** Whether a colleague can be told by WhatsApp or text message from this branch. */
 export async function canAlertStaff(ctx: Ctx): Promise<boolean> {
   if (!(await textOf(ctx, 'staff_alert')).enabled) return false

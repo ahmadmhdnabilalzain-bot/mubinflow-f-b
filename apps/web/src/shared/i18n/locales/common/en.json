@@ -114,13 +114,14 @@
   "import.action_other": "Import {count} rows",
   "import.not_in_file": "Not in the file",
   "import.unreadable": "This file could not be read.",
-  "errors.unknown_alert": "There is no such alert.",
-  "errors.sign_in_needed": "Sign in as yourself first.",
-  "errors.address_refused": "This web address is not allowed.",
-  "errors.test_sender_off": "The practice sender is not available on a live system.",
   "errors.not_in_plan": "Your plan does not include this.",
   "errors.account_limited": "This waits until the account is in order. Selling is not affected. See Settings, Subscription.",
   "errors.selling_stopped": "New orders are stopped for this account. Open orders can be finished and paid. See Settings, Subscription.",
   "errors.support_read_only": "Support can look, and cannot change anything.",
-  "plan.see": "See plans"
+  "plan.see": "See plans",
+  "errors.practice_not_here": "Not in practise mode. End practising first.",
+  "errors.unknown_alert": "There is no such alert.",
+  "errors.sign_in_needed": "Sign in as yourself first.",
+  "errors.address_refused": "This web address is not allowed.",
+  "errors.test_sender_off": "The practice sender is not available on a live system."
 }

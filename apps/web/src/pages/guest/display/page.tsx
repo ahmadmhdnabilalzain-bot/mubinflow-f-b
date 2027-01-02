@@ -62,6 +62,16 @@ function Screen({ till }: { till: string }) {
   return <Facing display={shown.data} />
 }
 
+/** Across the screen facing the guest while the cashier practises, so that nobody pays what is shown. */
+function Practice() {
+  const t = useT('devices')
+  return (
+    <p role="status" className="bg-warn px-6 py-4 text-center text-4xl font-bold text-white dark:text-black">
+      {t('display.practice')}
+    </p>
+  )
+}
+
 function Facing({ display }: { display: Display }) {
   const t = useT('devices')
   const localName = useLocalName()
@@ -70,6 +80,7 @@ function Facing({ display }: { display: Display }) {
   if (display.mode === 'idle' || display.mode === 'thanks') {
     return (
       <main className="grid min-h-dvh content-center justify-items-center gap-4 p-8 text-center">
+        {display.practice && <Practice />}
         <h1 className="text-5xl font-semibold">{venue}</h1>
         <p className="text-3xl text-ink-soft">
           {display.mode === 'thanks' ? t('display.thanks') : t('display.welcome')}
@@ -79,6 +90,7 @@ function Facing({ display }: { display: Display }) {
   }
   return (
     <main className="flex h-dvh flex-col">
+      {display.practice && <Practice />}
       <h1 className="border-b border-line bg-surface px-6 py-4 text-2xl font-semibold">{venue}</h1>
       <ul aria-label={t('display.order')} className="min-h-0 flex-1 overflow-y-auto px-6 text-2xl">
         {display.lines.map((line, i) => (

@@ -68,7 +68,9 @@ function Queue({ cups }: { cups: Cup[] }) {
               {own.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2">
                   <span>
-                    <span className="font-semibold">{name({ name: c.drink, nameAr: c.drinkAr })}</span>
+                    <span className="text-lg font-semibold">
+                      {name({ name: c.drink, nameAr: c.drinkAr })}
+                    </span>
                     {(c.options || c.note) && (
                       <span className="block text-ink-soft">
                         {[name({ name: c.options, nameAr: c.optionsAr }), c.note].filter(Boolean).join(' · ')}
@@ -88,24 +90,39 @@ function Queue({ cups }: { cups: Cup[] }) {
   )
 }
 
+/** The name to call out, large. A tap turns it into a field, so sixty orders stay readable. */
 function NameField({ orderId, number, current }: { orderId: string; number: number; current: string }) {
   const t = useT('segments')
-  const [value, setValue] = useState(current)
-  const save = useAction(cafeApi.nameOrder, { refreshes: [cafeApi.cups] })
+  const [value, setValue] = useState<string | null>(null)
+  const save = useAction(cafeApi.nameOrder, { refreshes: [cafeApi.cups], onDone: () => setValue(null) })
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    save.mutate({ params: { id: orderId }, body: { name: value } })
+    save.mutate({ params: { id: orderId }, body: { name: value ?? '' } })
+  }
+  if (value === null) {
+    return (
+      <button
+        type="button"
+        className="flex min-h-14 items-center justify-between gap-2 border-b border-line text-start"
+        aria-label={t('cafe.name_on', { number })}
+        onClick={() => setValue(current)}
+      >
+        <bdi className="truncate text-2xl font-bold">{current || `#${number}`}</bdi>
+        <span className="text-sm text-ink-soft">{current ? `#${number}` : t('cafe.add_name')}</span>
+      </button>
+    )
   }
   return (
     <form onSubmit={submit} className="flex items-end gap-2">
       <TextField
         label={t('cafe.name_on', { number })}
         className="flex-1 [&_input]:h-14 [&_input]:text-xl"
+        autoFocus
         value={value}
         maxLength={40}
         onChange={(e) => setValue(e.target.value)}
       />
-      <Button type="submit" size="lg" variant="secondary" disabled={value === current}>
+      <Button type="submit" size="lg" variant="secondary" busy={save.isPending}>
         {t('common:save')}
       </Button>
     </form>

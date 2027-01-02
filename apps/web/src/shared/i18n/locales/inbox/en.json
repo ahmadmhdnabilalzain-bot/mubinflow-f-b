@@ -332,5 +332,6 @@
   "audit.do_not_call_removed": "Took a number off the do-not-call list",
   "audit.message_retried": "Sent a failed message again",
   "kind.receipt": "Receipt",
-  "kind.staff_alert": "Alert to a colleague"
+  "kind.staff_alert": "Alert to a colleague",
+  "kind.quotation": "Quotation"
 }

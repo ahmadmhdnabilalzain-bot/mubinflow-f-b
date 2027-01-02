@@ -164,5 +164,6 @@
   "audit.changed": "changed a device",
   "audit.removed": "removed a device",
   "audit.drawer_opened": "opened the cash drawer",
-  "audit.reprinted": "printed a copy"
+  "audit.reprinted": "printed a copy",
+  "display.practice": "PRACTICE. Nothing to pay"
 }

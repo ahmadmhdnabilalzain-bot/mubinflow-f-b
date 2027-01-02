@@ -42,6 +42,16 @@ export function useNow(everyMs = 10_000): number {
   return now
 }
 
+/** "19:00" for today, with the date for another day: when a pre-order is wanted. */
+export function useDueText() {
+  const format = useFormat()
+  const t = useT('ordering')
+  return (dueAt: string) => {
+    const today = format.date(new Date().toISOString()) === format.date(dueAt)
+    return t('due', { when: today ? format.time(dueAt) : format.dateTime(dueAt) })
+  }
+}
+
 export const minutesSince = (iso: string, now: number) =>
   Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
 

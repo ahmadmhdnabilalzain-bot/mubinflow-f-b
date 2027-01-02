@@ -6,5 +6,7 @@ export default defineRoute({
   path: 'host',
   permission: 'reservations.view',
   nav: { group: 'guests', label: 'reservations:title', icon: CalendarClock, order: 10 },
+  needsTables: true,
+  elsewhere: '/pos/counter',
   page: () => import('./page.tsx'),
 })
