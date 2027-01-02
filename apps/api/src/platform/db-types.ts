@@ -3326,12 +3326,12 @@ export interface OrderingGuestOrder {
   car: string | null
   carHereAt: string | null
   leaveBy: string | null
+  guestNewsAt: string | null
+  guestSeenAt: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
   trainingId: string | null
-  guestNewsAt: string | null
-  guestSeenAt: string | null
 }
 
 export interface OrderingGuestVisit {

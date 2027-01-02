@@ -1,8 +1,8 @@
 import {
   catalogApi,
   floorApi,
-  guestOrderingApi,
   type GroupInput,
+  guestOrderingApi,
   identityApi,
   ledgerApi,
   orderingApi,
