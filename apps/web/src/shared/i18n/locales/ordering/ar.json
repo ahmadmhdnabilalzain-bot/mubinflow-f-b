@@ -1095,5 +1095,7 @@
   "iftar.typed_count": "الأيام المدخلة: {count}. الوقت المدخل هو المعتمد بدل المحسوب.",
   "iftar.worked": "المحسوب: {time}",
   "iftar.official_on": "المغرب الرسمي يوم {date}",
-  "iftar.save": "حفظ إعدادات الإفطار"
+  "iftar.save": "حفظ إعدادات الإفطار",
+  "errors.split_changed": "تغيّرت القسمة. راجعها مرة أخرى.",
+  "errors.share_paid": "هذا النصيب مدفوع."
 }

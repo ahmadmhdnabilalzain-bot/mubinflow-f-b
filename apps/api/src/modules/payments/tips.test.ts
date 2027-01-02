@@ -70,6 +70,25 @@ describe('a tip written on the slip after the card was taken', () => {
     expect(preview.totalFils).toBe(paid.totalFils + 500)
   })
 
+  it('is neither offered nor taken on a bill that was given back, at the till or by a credit note', async () => {
+    const atTill = await byCard()
+    const byNote = await byCard()
+    const invoiceOf = async (checkId: string) =>
+      (await cashier.call(paymentsApi.check, { params: { id: checkId } })).invoiceId as string
+    await manager.call(paymentsApi.refund, {
+      params: { id: await invoiceOf(atTill.checkId) },
+      body: { refundId: id(), reason: 'Cold food', tips: false, cardDone: true },
+    })
+    await company.owner.call(paymentsApi.creditInvoice, {
+      params: { id: await invoiceOf(byNote.checkId) },
+      body: { refundId: id(), reason: 'Disputed', lines: null },
+    })
+    expect(await cashier.call(paymentsApi.cardTips)).toEqual([])
+    for (const paid of [atTill, byNote]) {
+      await expect(addTip(paid.paymentId, 100)).rejects.toMatchObject({ code: 'tip_refunded' })
+    }
+  })
+
   it('is refused when it is larger than the bill, after a payout, or on another day', async () => {
     const paid = await byCard()
     await expect(addTip(paid.paymentId, paid.totalFils + 1)).rejects.toMatchObject({ code: 'tip_large' })

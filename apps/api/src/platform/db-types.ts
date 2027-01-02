@@ -4397,6 +4397,31 @@ export interface OrderingDishReturnNote {
   rowNode: string | null
 }
 
+export interface OrderingFairPayment {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  paymentId: string
+  personId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingFairSplit {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  plan: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -8635,6 +8660,8 @@ export interface DB {
   'ordering.discount': OrderingDiscount
   'ordering.dishReturn': OrderingDishReturn
   'ordering.dishReturnNote': OrderingDishReturnNote
+  'ordering.fairPayment': OrderingFairPayment
+  'ordering.fairSplit': OrderingFairSplit
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder

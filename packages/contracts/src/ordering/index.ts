@@ -20,6 +20,7 @@ import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 
 /** Public contract of the ordering module: endpoints, schemas and types. */
 
+export * from './fair.ts'
 export * from './guest.ts'
 export * from './iftar.ts'
 export * from './offers.ts'

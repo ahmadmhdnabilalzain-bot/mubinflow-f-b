@@ -1071,5 +1071,7 @@
   "iftar.typed_count": "Days typed in: {count}. A typed time wins over the worked-out one.",
   "iftar.worked": "Worked out: {time}",
   "iftar.official_on": "Official Maghrib on {date}",
-  "iftar.save": "Save iftar settings"
+  "iftar.save": "Save iftar settings",
+  "errors.split_changed": "The split was changed. Look at it once more.",
+  "errors.share_paid": "This share is already paid."
 }

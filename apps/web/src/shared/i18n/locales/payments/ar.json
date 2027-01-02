@@ -819,5 +819,17 @@
   "treat.days": "عدد أيام صلاحية الضيافة",
   "treat.link": "الصفحة للمشاركة",
   "treat.saved": "تم الحفظ",
-  "errors.not_sold_here": "هذا غير متاح للبيع هنا. حدّث الصفحة واختر من جديد."
+  "errors.not_sold_here": "هذا غير متاح للبيع هنا. حدّث الصفحة واختر من جديد.",
+  "fair.open": "قسمة عادلة",
+  "fair.title": "القسمة العادلة",
+  "fair.person": "الشخص {number}",
+  "fair.remove": "إزالة",
+  "fair.drinks": "يشرب الكحول",
+  "fair.child": "طفل",
+  "fair.paid": "دفع {amount}",
+  "fair.take": "خذ {amount}",
+  "fair.add": "أضف شخصاً",
+  "fair.confirm": "هذه هي الطاولة",
+  "fair.who_had": "من شارك في ماذا؟",
+  "errors.tip_refunded": "أُعيد مبلغ هذه الفاتورة، ولا يمكن إضافة إكرامية."
 }
