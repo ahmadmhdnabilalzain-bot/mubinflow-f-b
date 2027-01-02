@@ -1,5 +1,12 @@
 import { timingSafeEqual } from 'node:crypto'
-import type { BodyOf, BookingVenue, GuestBooking, QueryOf, reservationsApi } from '@mubinflow/contracts'
+import {
+  type BodyOf,
+  type BookingVenue,
+  CONSENT_WORDING,
+  type GuestBooking,
+  type QueryOf,
+  type reservationsApi,
+} from '@mubinflow/contracts'
 import { addDays, normalisePhone } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -198,7 +205,10 @@ export async function onlineBook(
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, ...details } = input
+    const { requestKey, healthConsent, ...details } = input
+    if (details.allergies.length > 0 && !healthConsent) {
+      throw invalid('health_consent_needed', 'Agree that your allergies may be kept, or take them out')
+    }
     const before = await c.tx
       .selectFrom('reservations.reservation')
       .selectAll()
@@ -216,6 +226,13 @@ export async function onlineBook(
       { ...details, phone, source: 'web', highChairs: 0, seating: 'any', smoking: false },
       { requestKey },
     )
+    if (details.allergies.length > 0) {
+      await c.audit('reservations.health_consent', {
+        entity: 'reservation',
+        entityId: made.id,
+        details: { wording: CONSENT_WORDING.allergy[details.language] },
+      })
+    }
     const row = await getRow(c, made.id)
     return { token: token(row), booking: await guestView(c, row) }
   })

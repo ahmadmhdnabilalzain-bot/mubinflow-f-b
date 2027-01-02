@@ -360,6 +360,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/payrolls',
     'POST /people/payrolls/:id/approve',
     'POST /people/payrolls/:id/paid',
+    'POST /people/payrolls/:id/transfers',
     'POST /people/payrolls/:id/wage-file',
     'POST /people/adjustments',
     'DELETE /people/adjustments/:id',

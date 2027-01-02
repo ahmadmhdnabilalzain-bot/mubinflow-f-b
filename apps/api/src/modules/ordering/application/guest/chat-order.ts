@@ -106,6 +106,7 @@ async function place(ctx: Ctx, guestId: string, phone: string, last: LastOrder):
       ...(choices.length ? { choices } : {}),
       confirmAllergy: false,
     })),
+    healthConsent: false,
     fulfilment: { at: null, name, phone, zone: null, address: null, location: null, ...last.way },
   })
   const order = await ctx.tx

@@ -1,4 +1,11 @@
-import { catalogApi, guestOrderingApi, reservationsApi, taxApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  floorApi,
+  guestOrderingApi,
+  identityApi,
+  reservationsApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -60,4 +67,30 @@ it('tells a guest the minimum charge, the service charge, the licence and the sh
   await expect(
     waiter.call(guestOrderingApi.saveConsumerNotice, { body: { minimumChargeFils: null } }),
   ).rejects.toMatchObject({ status: 403 })
+})
+
+it('keeps an allergy a guest types only with a separate yes', async () => {
+  await company.owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] } })
+  const guest = t.anonymous()
+  const book = (healthConsent: boolean) =>
+    guest.call(reservationsApi.onlineBook, {
+      params: { branchId: company.branchId },
+      body: {
+        date: '2027-01-05',
+        time: '20:00',
+        partySize: 2,
+        name: 'Noor',
+        phone: '0505554433',
+        language: 'en',
+        allergies: ['peanuts'],
+        healthConsent,
+        requestKey: crypto.randomUUID(),
+      },
+    })
+  await expect(book(false)).rejects.toMatchObject({ code: 'health_consent_needed' })
+  await book(true)
+  const audit = await company.owner.call(identityApi.listAudit, {
+    query: { action: 'reservations.health_consent' },
+  })
+  expect(audit.items).toHaveLength(1)
 })

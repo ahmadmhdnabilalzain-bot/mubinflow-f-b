@@ -1,4 +1,5 @@
 {
+  "audit.health_consent": "Guest agreed to keeping an allergy note",
   "notice.title": "What guests are told",
   "notice.minimum": "Minimum charge per guest",
   "notice.minimum_hint": "Shown on the booking page, the QR menu and printed menus before anyone orders. Leave empty if there is none.",

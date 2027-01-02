@@ -425,6 +425,8 @@ export const GuestOrderSend = z.object({
   fulfilment: GuestFulfilment.optional(),
   /** The code from a slip that came with an earlier order. Online shop only. */
   offerCode: z.string().trim().max(20).optional(),
+  /** The guest agreed, separately, that a note about an allergy is kept and used. */
+  healthConsent: z.boolean().default(false),
   /** The total the guest saw. Refused when prices changed in between. */
   expectedFils: z.int().min(0).optional(),
 })

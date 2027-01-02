@@ -1214,6 +1214,16 @@ describe('the online shop', () => {
     await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
   })
 
+  it('keeps an allergy written in a note only with a separate yes', async () => {
+    await save()
+    const guest = await visitor()
+    const order = (extra: object) => send(guest, [latte()], { fulfilment: pickup, ...extra })
+    await expect(order({ note: 'I have a nut allergy' })).rejects.toMatchObject({
+      code: 'health_consent_needed',
+    })
+    await order({ note: 'I have a nut allergy', healthConsent: true })
+  })
+
   it('takes longer to an area that is further away', async () => {
     const zones = [{ ...(shop.zones[0] as ShopSettings['zones'][number]), minOrderFils: 0, extraMinutes: 60 }]
     await save({ zones })
