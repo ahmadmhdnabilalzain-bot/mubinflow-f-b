@@ -13,7 +13,8 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { getBranch } from '../../identity/index.ts'
+import { itemIndex } from '../../catalog/index.ts'
+import { getBranch, listBrands } from '../../identity/index.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { assertIdChecked } from './id-check.ts'
 import { assertPacked, stillToPack } from './packing.ts'
@@ -487,6 +488,16 @@ export async function serveOrder(ctx: Ctx, order: OrderRow): Promise<void> {
   await touched(ctx, order.id)
 }
 
+/** Names the brand of a ticket's dishes. With one brand there is nothing to tell apart. */
+async function brandNames(ctx: Ctx): Promise<(itemIds: string[]) => string | null> {
+  const brands = await listBrands(ctx)
+  if (brands.length < 2) return () => null
+  const names = new Map(brands.map((b) => [b.id, b.name]))
+  const brandOf = new Map((await itemIndex(ctx)).map((i) => [i.id, i.brandId]))
+  return (itemIds) =>
+    [...new Set(itemIds.map((id) => names.get(brandOf.get(id) ?? '')).filter(Boolean))].join(' · ') || null
+}
+
 async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   if (ticketIds.length === 0) return []
   const tickets = await ctx.tx
@@ -512,6 +523,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       't.readyAt',
       't.cancelledAt',
       't.position',
+      'l.menuItemId',
       'l.qty',
       'l.soldBy',
       'l.seat',
@@ -528,6 +540,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     .orderBy('t.cancelledAt', (o) => o.asc().nullsFirst())
     .execute()
   const stations = await listStations(ctx)
+  const brandOf = await brandNames(ctx)
   const names = await tableNames(ctx)
   const settings = await readSettings(ctx)
   const { lateAfterMinutes, cookTogether } = settings
@@ -582,6 +595,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       orderNumber: order.number,
       channel: order.channel as Ticket['channel'],
       practice: order.practice,
+      brand: brandOf(own.map((l) => l.menuItemId)),
       tableNames: names(
         (tablesOf.get(order.id) ?? [])
           .filter((t) => !t.releasedAt || order.status !== 'open')

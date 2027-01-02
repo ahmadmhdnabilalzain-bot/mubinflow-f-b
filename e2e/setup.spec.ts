@@ -114,3 +114,21 @@ test('the setup pages read in Arabic and on a phone', async ({ page }) => {
     await expectGoodPage(page)
   }
 })
+
+test('the equipment page says what this venue needs, in both languages', async ({ page }) => {
+  await signUp(page, { venueTypes: ['bakery'] })
+  await page.goto('/setup')
+  await page.locator('#step-tills').click()
+  await page.getByRole('link', { name: 'What to buy, and power and internet failures' }).click()
+  await expect(page.getByText('No device has been tried with MubinFlow yet.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('term').filter({ hasText: 'Scale' })).toContainText('needed')
+  await page.getByLabel('Show the list for').selectOption('restaurant')
+  await expect(page.getByRole('term').filter({ hasText: 'Scale' })).toHaveCount(0)
+  await expectGoodPage(page)
+
+  await useArabic(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'المعدات والكهرباء والإنترنت' })).toBeVisible()
+  await expectGoodPage(page)
+})

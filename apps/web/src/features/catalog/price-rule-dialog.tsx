@@ -1,4 +1,4 @@
-import { catalogApi, type ItemType, PriceRuleInput, type PriceRuleRow } from '@mubinflow/contracts'
+import { catalogApi, floorApi, type ItemType, PriceRuleInput, type PriceRuleRow } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
@@ -32,6 +32,9 @@ export function PriceRuleDialog({ rule, onClose }: { rule: PriceRuleRow | null; 
   const { me } = useSession()
   const items = useApi(catalogApi.listItems)
   const [search, setSearch] = useState('')
+  const plan = useApi(floorApi.getPlan)
+  const areas = plan.data?.areas ?? []
+  const [groups, setGroups] = useState(() => rule?.guestTags.join(', ') ?? '')
   const [id] = useState(() => rule?.id ?? newId())
   const refreshes = [catalogApi.listPriceRules]
   const save = useAction(catalogApi.savePriceRule, {
@@ -50,6 +53,8 @@ export function PriceRuleDialog({ rule, onClose }: { rule: PriceRuleRow | null; 
     itemTypes: rule?.itemTypes ?? [],
     branchIds: rule?.branchIds ?? null,
     channels: rule?.channels ?? [],
+    areaIds: rule?.areaIds ?? null,
+    guestTags: rule?.guestTags ?? [],
     schedule: rule?.schedule ?? null,
     kind: rule?.kind ?? 'percent_off',
     value: rule?.value ?? 0,
@@ -209,6 +214,38 @@ export function PriceRuleDialog({ rule, onClose }: { rule: PriceRuleRow | null; 
               <p className="text-sm text-ink-soft">{t('menus.channels_hint')}</p>
             </div>
           )}
+        />
+        {areas.length > 0 && (
+          <Controller
+            control={form.control}
+            name="areaIds"
+            render={({ field }) => (
+              <div className="grid gap-1.5">
+                <ChipGroup
+                  label={t('offers.areas')}
+                  options={areas.map((a) => ({ value: a.id, label: localName(a) }))}
+                  value={field.value ?? []}
+                  onChange={(v) => field.onChange(v.length ? v : null)}
+                />
+                <p className="text-sm text-ink-soft">{t('offers.areas_hint')}</p>
+              </div>
+            )}
+          />
+        )}
+        <TextField
+          label={t('offers.guest_groups')}
+          hint={t('offers.guest_groups_hint')}
+          value={groups}
+          onChange={(e) => {
+            setGroups(e.target.value)
+            form.setValue(
+              'guestTags',
+              e.target.value
+                .split(/[,،]/)
+                .map((g) => g.trim())
+                .filter(Boolean),
+            )
+          }}
         />
         <Controller
           control={form.control}

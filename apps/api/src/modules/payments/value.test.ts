@@ -120,6 +120,43 @@ describe('rewards', () => {
   })
 })
 
+describe('a reward while a terminal is taking the bill', () => {
+  it('is refused until the terminal has answered, and no points are taken', async () => {
+    await owner().call(guestsApi.saveLoyaltySettings, {
+      body: { pointsPerAed: 1, pointValueFils: 5, expiryMonths: 0, birthdayPoints: 0, tiers: [] },
+    })
+    const rewardId = id()
+    await owner().call(guestsApi.saveReward, {
+      params: { id: rewardId },
+      body: { name: 'AED 10 off', paysWith: 'points', cost: 100, gives: 'amount', amountFils: 1_000 },
+    })
+    const guest = await owner().call(guestsApi.create, { body: { name: 'Omar', phones: ['0501234568'] } })
+    await owner().call(guestsApi.adjustLoyalty, {
+      params: { id: guest.id },
+      body: { amount: 150, reason: 'Moved from paper card' },
+    })
+    const bill = await order()
+    await owner().call(orderingApi.attachGuest, {
+      params: { id: bill.order.id },
+      body: { guestId: guest.id },
+    })
+    const path = { params: { id: bill.checkId } }
+    const paymentId = id()
+    await owner().call(paymentsApi.startCard, { ...path, body: { paymentId, amountFils: bill.totalFils } })
+
+    await expect(owner().call(paymentsApi.addReward, { ...path, body: { rewardId } })).rejects.toMatchObject({
+      code: 'payment_in_progress',
+    })
+    expect(await view(bill.checkId)).toMatchObject({
+      openFils: bill.totalFils,
+      loyalty: { points: 150, applied: null },
+    })
+    await owner().call(paymentsApi.cardResult, { params: { id: paymentId }, body: { result: 'declined' } })
+    await owner().call(paymentsApi.addReward, { ...path, body: { rewardId } })
+    expect((await view(bill.checkId)).openFils).toBe(bill.totalFils - 1_000)
+  })
+})
+
 describe('online money that is on no bill', () => {
   /** The bill is paid at the counter while the guest is still on the payment page. */
   async function surplus(paidAtTillFils?: number) {

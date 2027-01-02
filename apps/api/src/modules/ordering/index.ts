@@ -1,5 +1,11 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import {
+  dropEmptyOrder,
+  forgetGuest,
+  moveGuest,
+  noteBooking,
+  openForReservation,
+} from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
 import { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
@@ -31,7 +37,13 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
-export { coversByDay, lateTickets, openOrders } from './application/export.ts'
+export {
+  coversByDay,
+  type ExportedOrder,
+  exportedOrders,
+  lateTickets,
+  openOrders,
+} from './application/export.ts'
 export {
   type LastOrder,
   lastOrder,
@@ -43,6 +55,7 @@ export {
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'
 export {
   listStations,
@@ -54,7 +67,8 @@ export {
 export { removeLine, setPrice } from './application/lines.ts'
 
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
-export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
+export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
+export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
@@ -79,6 +93,7 @@ export const orderingModule: AppModule = {
       releaseOffer(ctx, event.orderId),
     ),
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
+    on('reservations.noted', 'ordering.note_booking', noteBooking),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
     on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),
     on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),

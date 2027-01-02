@@ -16,6 +16,7 @@ import { LIMITS, nextFreeTime, ordersByPhone, pace, timeProblem, within } from '
 import { mapService } from '../../infrastructure/maps.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
 import { redeemOffer } from '../offers.ts'
+import { kitchenFull } from '../pace.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
@@ -148,7 +149,7 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   if (!shop[kind]) throw conflict('shop_closed', 'This is not offered')
   const phone = normalisePhone(fulfilment.phone)
   if (!phone) throw invalid('phone_invalid', 'This is not a phone number')
-  const { leadMinutes, perQuarter } = pace(shop, shop.busy)
+  const { leadMinutes, perQuarter } = pace(shop, shop.busy || (await kitchenFull(ctx)))
   const problem = timeProblem({ ...shop, leadMinutes }, at, ctx.now)
   if (problem) throw conflict(problem, 'Choose another time')
   if (perQuarter !== null) await checkRoom(ctx, at, leadMinutes, perQuarter)

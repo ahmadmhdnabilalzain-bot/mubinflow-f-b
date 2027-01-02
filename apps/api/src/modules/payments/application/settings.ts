@@ -12,6 +12,7 @@ const STANDARD: TillSettings = {
   terminal: 'manual',
   refundLimitFils: 50_000,
   payOutLimitFils: 20_000,
+  currencies: [],
 }
 
 export const tillSettings = (ctx: Ctx) => ctx.setting(KEY, TillSettings, STANDARD)

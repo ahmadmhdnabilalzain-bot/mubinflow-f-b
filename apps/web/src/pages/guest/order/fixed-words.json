@@ -25,7 +25,8 @@
     "alcohol": "Содержит алкоголь · Contains alcohol",
     "pork": "Содержит свинину · Contains pork",
     "allergy_agree": "Вы сообщили об аллергии. Всё равно заказать? · This contains {list}. You told us you are allergic. Order it anyway.",
-    "allergy_send": "Я знаю об аллергии. Отправить. · I know about the allergy. Send it."
+    "allergy_send": "Я знаю об аллергии. Отправить. · I know about the allergy. Send it.",
+    "diet.halal": "Халяль · Halal"
   },
   "hi": {
     "allergen.gluten": "ग्लूटेन · Gluten",
@@ -53,7 +54,8 @@
     "alcohol": "इसमें शराब है · Contains alcohol",
     "pork": "इसमें सूअर का मांस है · Contains pork",
     "allergy_agree": "आपने बताया था कि आपको एलर्जी है। फिर भी ऑर्डर करें? · This contains {list}. You told us you are allergic. Order it anyway.",
-    "allergy_send": "मुझे एलर्जी के बारे में पता है। भेजें। · I know about the allergy. Send it."
+    "allergy_send": "मुझे एलर्जी के बारे में पता है। भेजें। · I know about the allergy. Send it.",
+    "diet.halal": "हलाल · Halal"
   },
   "ur": {
     "allergen.gluten": "گلوٹن · Gluten",
@@ -81,7 +83,8 @@
     "alcohol": "اس میں الکحل ہے · Contains alcohol",
     "pork": "اس میں سور کا گوشت ہے · Contains pork",
     "allergy_agree": "آپ نے بتایا تھا کہ آپ کو الرجی ہے۔ پھر بھی منگوائیں؟ · This contains {list}. You told us you are allergic. Order it anyway.",
-    "allergy_send": "مجھے الرجی کا علم ہے۔ بھیج دیں۔ · I know about the allergy. Send it."
+    "allergy_send": "مجھے الرجی کا علم ہے۔ بھیج دیں۔ · I know about the allergy. Send it.",
+    "diet.halal": "حلال · Halal"
   },
   "tl": {
     "allergen.gluten": "Gluten · Gluten",
@@ -109,7 +112,8 @@
     "alcohol": "May alkohol · Contains alcohol",
     "pork": "May baboy · Contains pork",
     "allergy_agree": "Sinabi mong allergic ka. I-order pa rin? · This contains {list}. You told us you are allergic. Order it anyway.",
-    "allergy_send": "Alam ko ang tungkol sa allergy. Ipadala. · I know about the allergy. Send it."
+    "allergy_send": "Alam ko ang tungkol sa allergy. Ipadala. · I know about the allergy. Send it.",
+    "diet.halal": "Halal · Halal"
   },
   "zh": {
     "allergen.gluten": "麸质 · Gluten",
@@ -137,6 +141,7 @@
     "alcohol": "含酒精 · Contains alcohol",
     "pork": "含猪肉 · Contains pork",
     "allergy_agree": "您曾告知对此过敏。仍要点吗？ · This contains {list}. You told us you are allergic. Order it anyway.",
-    "allergy_send": "我知道过敏风险，仍下单。 · I know about the allergy. Send it."
+    "allergy_send": "我知道过敏风险，仍下单。 · I know about the allergy. Send it.",
+    "diet.halal": "清真 · Halal"
   }
 }

@@ -92,6 +92,9 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ### Decisions
 
+- A screen that staff share signs out when left, never the kitchen screen. A table's own leave-by time (from its booking or from staff) counts before the venue's long-stay minutes.
+- A full kitchen (a set number of tickets) slows online and pick-up promises like the "busy" tap, without changing that tap.
+- A deposit for an order is a payments deposit whose reference is the order, so the pay screen offers it first. Cancelling the order does not give it back: a person does, on `/pos/deposits`, as a venue may keep it.
 - Curbside and drive-thru are not channels: they are a takeaway or phone order with `handover` and `car`, so packing, fees and what may leave the premises need no new case.
 - An option may ask one more question (`catalog.option.follow_group_id`), one level deep. `packages/core/src/options.ts` says which questions are asked, for the server, the till and the phone. Migration 1205 adds the column to the catalog table.
 - "On the side" is a flag on a chosen option. The allergens still count, as the thing is still brought to the table.
@@ -131,5 +134,5 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - No training mode, upsell prompts or voice.
 - Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
 - An unsent basket stays on the device it was typed on. Others see whose it is and how many items (`ordering.unsent_basket`, not synced), not what is in it. A device that is lost or wiped leaves its note until the order ends.
-- A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
+- A paid bill is opened again from payments (`docs/modules/payments.md`). The order's tables are not taken again.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

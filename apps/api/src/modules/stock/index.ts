@@ -5,6 +5,7 @@ import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
 import {
   alertExpiring,
   onBillPosted,
+  onConsignmentReturned,
   onGoodsReceived,
   onLinesSent,
   onLineVoided,
@@ -34,6 +35,7 @@ export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.
 export { allergensOf, costOf, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
 export { createTransfer, moveTransfer } from './application/transfers.ts'
 export { recordUsage } from './application/usage.ts'
+export { type CostChanges, type CostIf, costsIf } from './application/what-if.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',
@@ -42,6 +44,9 @@ export const stockModule: AppModule = {
     on('ordering.lines_sent', 'stock.deduct_on_send', (ctx, event) => onLinesSent(ctx, event)),
     on('ordering.line_voided', 'stock.return_on_void', (ctx, event, { id }) => onLineVoided(ctx, event, id)),
     on('purchasing.goods_received', 'stock.take_in_delivery', (ctx, event) => onGoodsReceived(ctx, event)),
+    on('purchasing.consignment_returned', 'stock.consignment_returned', (ctx, event) =>
+      onConsignmentReturned(ctx, event),
+    ),
     on('purchasing.bill_posted', 'stock.price_from_bill', (ctx, event) => onBillPosted(ctx, event)),
     on('purchasing.supplier_credit_posted', 'stock.return_to_supplier', (ctx, event) =>
       onSupplierCredit(ctx, event),

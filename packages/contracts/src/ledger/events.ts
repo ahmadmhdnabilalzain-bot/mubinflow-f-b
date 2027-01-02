@@ -34,6 +34,7 @@ export const ledgerEvents = {
     netFils: z.int(),
     vatFils: z.int(),
     emirate: z.string(),
+    branchId: Id.optional(),
   }),
   'ledger.period_locked': z.object({ through: IsoDate }),
 } satisfies EventDefs

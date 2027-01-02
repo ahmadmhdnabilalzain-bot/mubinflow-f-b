@@ -215,6 +215,159 @@ export type ReportScheduleInput = z.infer<typeof ReportScheduleInput>
 export const ReportSchedule = ReportScheduleInput.extend({ id: Id })
 export type ReportSchedule = z.infer<typeof ReportSchedule>
 
+export const DemandDish = z.object({
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** Milli portions in the morning, midday, evening and late. */
+  parts: z.array(z.int()),
+  /** Of the total, what catering events ordered. */
+  eventQty: z.int(),
+  totalQty: z.int(),
+  /** How far off the last days were for this dish, in basis points of what sold. */
+  missBp: z.int().nullable(),
+})
+
+export const DemandForecast = z.object({
+  date: z.iso.date(),
+  kind: z.enum(['normal', 'ramadan', 'holiday', 'eid']),
+  /** The name of the holiday, when the date is one. */
+  holiday: z.object({ name: z.string(), nameAr: z.string() }).nullable(),
+  /** The earlier days the figures are taken from, newest first. */
+  basedOn: z.array(z.iso.date()),
+  /** How many such days there must be before anything is said. */
+  needed: z.int(),
+  usualGuests: z.int(),
+  bookedGuests: z.int(),
+  /** 10000 leaves the figures as they were. */
+  bookingBp: z.int(),
+  /** Null until last year is known. */
+  seasonBp: z.int().nullable(),
+  dishes: z.array(DemandDish),
+  /** How far off the same method was over the last days that traded. */
+  miss: z.object({ days: z.int(), bp: z.int().nullable() }),
+})
+export type DemandForecast = z.infer<typeof DemandForecast>
+
+export const PrepLine = z.object({
+  ingredientId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: z.enum(['g', 'ml', 'pc']),
+  /** Something the kitchen makes itself, such as a sauce: it goes on the prep list, not the order. */
+  prepared: z.boolean(),
+  /** All in milli base units. */
+  needQty: z.int(),
+  haveQty: z.int(),
+  shortQty: z.int(),
+})
+
+export const PrepPlan = z.object({
+  date: z.iso.date(),
+  /** False when there is too little history and no catering event: then nothing is listed. */
+  enough: z.boolean(),
+  bookedGuests: z.int(),
+  usualGuests: z.int(),
+  lines: z.array(PrepLine),
+  /** Expected dishes that have no recipe, so their ingredients are missing from the list. */
+  withoutRecipe: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Null for a person who may not plan the rota. */
+  staff: z
+    .object({
+      peakGuests: z.int(),
+      /** Shifts the rota still lacks that day, by job and hours. */
+      missing: z.array(z.object({ job: z.string(), from: z.string(), to: z.string(), count: z.int() })),
+    })
+    .nullable(),
+})
+export type PrepPlan = z.infer<typeof PrepPlan>
+
+/** A change in basis points: 1000 is ten percent up, -1000 ten percent down. */
+const ChangeBp = z.coerce.number().int().min(-9_000).max(30_000)
+
+/** Each change is a thing and how much. A price change without a dish is for all of them. */
+export const MarginWhatIfQuery = z.object({
+  branchId: Id.optional(),
+  /** A supplier's price for one ingredient. */
+  ingredientId: Id.optional(),
+  ingredientBp: ChangeBp.optional(),
+  /** How much goes into one dish. */
+  portionId: Id.optional(),
+  portionBp: ChangeBp.optional(),
+  /** What guests pay. */
+  priceId: Id.optional(),
+  priceBp: ChangeBp.optional(),
+})
+
+const Choice = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
+
+export const WhatIfResult = z.object({
+  /** The past days the quantities are taken from. */
+  days: z.int(),
+  tradingDays: z.int(),
+  /** False when too few days traded to stand for a month. */
+  enough: z.boolean(),
+  needed: z.int(),
+  ingredients: z.array(Choice),
+  /** Dishes that sold and have a recipe: those the figures can be worked out for. */
+  dishes: z.array(
+    Choice.extend({
+      /** Milli portions sold in the days. */
+      qty: z.int(),
+      /** One portion without VAT, what it sold for on average, and what it cost. */
+      priceFils: z.int(),
+      priceIfFils: z.int(),
+      costFils: z.int(),
+      costIfFils: z.int(),
+      marginBp: z.int(),
+      marginIfBp: z.int(),
+      /** What the change is worth over the days, if as many are sold. */
+      changeFils: z.int(),
+      incomplete: z.boolean(),
+    }),
+  ),
+  total: z.object({
+    salesFils: z.int(),
+    salesIfFils: z.int(),
+    costFils: z.int(),
+    costIfFils: z.int(),
+    changeFils: z.int(),
+  }),
+  /** Dishes that sold but have no recipe, so they are left out. */
+  withoutRecipe: z.int(),
+})
+export type WhatIfResult = z.infer<typeof WhatIfResult>
+
+export const BranchCauses = z.object({
+  /** The past days compared. */
+  days: z.int(),
+  /** A branch that traded fewer days than this is not judged. */
+  needed: z.int(),
+  /** The branch that sells most a day. Null when fewer than two can be judged. */
+  leaderId: Id.nullable(),
+  branches: z.array(
+    z.object({
+      branchId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      tradingDays: z.int(),
+      salesPerDayFils: z.int(),
+      billsPerDay: z.number(),
+      averageBillFils: z.int(),
+      foodCostBp: z.int().nullable(),
+      /** Behind the leader in sales a day. */
+      gapFils: z.int(),
+      causes: z.array(
+        z.object({
+          cause: z.enum(['orders', 'bill', 'food_cost', 'discounts', 'voids']),
+          filsPerDay: z.int(),
+        }),
+      ),
+    }),
+  ),
+})
+export type BranchCauses = z.infer<typeof BranchCauses>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -273,6 +426,38 @@ export const insightsApi = {
     access: 'insights.view',
     query: BranchQuery,
     response: SalesForecast,
+  }),
+  demand: endpoint({
+    method: 'GET',
+    path: '/insights/demand',
+    summary: 'What each dish is expected to sell on one day, by part of the day',
+    access: 'insights.view',
+    query: BranchQuery.extend({ date: z.iso.date().optional() }),
+    response: DemandForecast,
+  }),
+  prep: endpoint({
+    method: 'GET',
+    path: '/insights/prep',
+    summary:
+      'What one day needs in the kitchen and on the floor, from bookings, events and what usually sells',
+    access: 'insights.view',
+    query: BranchQuery.extend({ date: z.iso.date().optional() }),
+    response: PrepPlan,
+  }),
+  whatIf: endpoint({
+    method: 'GET',
+    path: '/insights/what-if',
+    summary: 'What a change of supplier price, portion or menu price would do to margin and profit',
+    access: 'stock.view_cost',
+    query: MarginWhatIfQuery,
+    response: WhatIfResult,
+  }),
+  branchCauses: endpoint({
+    method: 'GET',
+    path: '/insights/branch-causes',
+    summary: 'Branches side by side, and why one does worse than the best',
+    access: 'insights.view',
+    response: BranchCauses,
   }),
   summaries: endpoint({
     method: 'GET',

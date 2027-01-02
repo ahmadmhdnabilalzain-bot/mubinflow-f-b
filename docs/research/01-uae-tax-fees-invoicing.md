@@ -91,6 +91,16 @@ Conf. Medium ([Zoho](https://www.zoho.com/ae/books/vat/guides/vat-returns-uae.ht
 
 Software must: stamp `branch_emirate` and `delivery_emirate` on every sale; produce a VAT 201 worksheet with drill-down to bills.
 
+### 1.4a One business, several registrations
+
+Read only in secondary sources, on 2 January 2027; the official law sites could not be reached. Confidence: Low to Med. Check Decree-Law 8/2017 before relying on any of it.
+
+- A **tax group** is two or more persons registered as one taxable person. Supplies between its members are disregarded ([PwC summary](https://taxsummaries.pwc.com/united-arab-emirates/corporate/group-taxation)).
+- Two companies **not** in a tax group are separate taxable persons, so goods one passes to the other are taken to be a supply between them, even under one owner.
+- Between **related parties** the value is said to be the market value where the price is lower and the receiver cannot recover all the input tax. A restaurant usually recovers all of it, so the transfer value may stand.
+
+In the product: both the tax group and VAT on stock sent between the companies are **questions to the business**, never a default. The value used is the cost of the goods.
+
 ### 1.5 Retention and penalties
 
 | Rule | Detail | Effective | Conf. |

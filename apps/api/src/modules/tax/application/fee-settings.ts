@@ -4,10 +4,11 @@ import { feeFor, serviceChargeNeedsWarning, VAT_RATE_BP } from '@mubinflow/uae-r
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch } from '../../identity/index.ts'
 
 export async function feeSettings(ctx: Ctx): Promise<FeeSettings> {
-  const [branch, company] = [await getBranch(ctx), await getCompany(ctx)]
+  const branch = await getBranch(ctx)
+  const entity = await entityAt(ctx, branch.id)
   const today = businessDay(ctx.now, branch.closingHour)
   const rows = await ctx.tx
     .selectFrom('tax.feeProfile')
@@ -28,8 +29,8 @@ export async function feeSettings(ctx: Ctx): Promise<FeeSettings> {
   const rule = feeFor(branch, today)
   return {
     today,
-    vatRegistered: !!company.trn,
-    vatBp: company.trn ? VAT_RATE_BP : 0,
+    vatRegistered: !!entity.trn,
+    vatBp: entity.trn ? VAT_RATE_BP : 0,
     history,
     current: history.find((r) => r.validFrom <= today) ?? null,
     suggestion: rule

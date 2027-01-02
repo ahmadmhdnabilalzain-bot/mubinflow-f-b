@@ -10,10 +10,17 @@ export default function OrderPage() {
   const { id = '' } = useParams()
   const t = useT('ordering')
   const order = useApi(orderingApi.order, { params: { id }, live: ['ordering'] })
-  const channel = (order.data as Order | undefined)?.channel
+  const { channel, areaId, guest } = (order.data ?? {}) as Partial<Order>
+  const guestTags = guest?.tags?.join(',')
   const menu = useApi(catalogApi.sellableMenu, {
-    query: { channel: channel ?? 'waiter' },
+    query: {
+      channel: channel ?? 'waiter',
+      ...(areaId ? { areaId } : {}),
+      ...(guestTags ? { guestTags } : {}),
+    },
     enabled: Boolean(channel),
+    // A timed price starts and ends by the clock, which nothing announces.
+    every: 60_000,
     live: ['catalog'],
   })
   const failed = order.error ?? menu.error

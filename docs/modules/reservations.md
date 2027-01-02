@@ -43,6 +43,14 @@ A booking site or search partner books over `modules/reservations/application/ch
 - how it names a venue (matching by name and address) and the data feeds it wants ahead of time;
 - what it does with deposits, cancellations and no-shows, and what it must be told when staff change a booking: **nothing is sent to a partner today**, it has to ask with `status`.
 
+## Allergies on a booking
+
+A booking carries the allergens somebody in the party must not eat, set by staff (booking, walk-in, waiting list, edit) or by the guest on the booking page. When the party is seated they go onto the order with the booking's note (`reservations.arrived`), and from there to the ticket on screen and paper. Written after the party sat down, they follow (`reservations.noted`). Nothing written on the order is ever taken away by this; taking an allergy off the booking leaves the table's order as it is.
+
+- A WhatsApp booking in which the guest wrote about an allergy keeps their words as the note and asks a person to look. No allergen is guessed from free text, so it warns nobody by itself: a person picks it on the booking.
+- Somebody practising who seats a party gets a practice order. The booking itself is real.
+- A party seated from the waiting list, or given a table only after it arrived, now gets its order too.
+
 ## With a server in the venue
 
 - Links and QR cards carry `services.guestUrl()`: the address of the cloud, which guests can reach from anywhere.

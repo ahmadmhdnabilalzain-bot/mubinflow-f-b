@@ -52,7 +52,11 @@ export function receiptRows(doc: ReceiptDocument, words: Words, link: string | n
     space,
     center(seller.legalName, { bold: true }),
     ...optional(seller.legalNameAr, center),
-    center([seller.branchName, seller.address, seller.emirate].filter(Boolean).join(', ')),
+    center(
+      [seller.branchName, seller.address, both(words, `emirate.${seller.emirate}`)]
+        .filter(Boolean)
+        .join(', '),
+    ),
     ...optional(seller.addressAr, center),
     ...optional(seller.phone, center),
     rule,
@@ -148,6 +152,7 @@ export interface TicketDish {
 
 export interface TicketHead {
   orderNumber: number
+  brand?: string | null
   tableNames: readonly string[]
   channel: string
   customerName: string | null
@@ -227,6 +232,7 @@ export function ticketRows(
       ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }]
       : []),
     center(station, { bold: true }),
+    ...(head.brand ? [center(head.brand, { size: 2, bold: true })] : []),
     center(where, { size: 3, bold: true }),
     pair(`${both(words, 'paper.order')} #${head.orderNumber}`, clock(head.at), { size: 2 }),
     ...(head.waiterName ? [pair(both(words, 'paper.waiter'), head.waiterName)] : []),

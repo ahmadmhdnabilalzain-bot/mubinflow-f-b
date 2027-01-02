@@ -1,4 +1,5 @@
 import { Allergen, floorApi, guestsApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useHasFeature } from '@/entities/account'
@@ -7,7 +8,16 @@ import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, MoneyField, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  MoneyField,
+  SelectField,
+  TextArea,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 import { useAllergyQuestion } from './allergy-question.tsx'
 import { Chip, Stepper } from './choice-chip.tsx'
 import { ReasonField } from './reason-field.tsx'
@@ -265,7 +275,19 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   )
 }
 
-type Step = 'details' | 'tables' | 'move' | 'waiter' | 'discount' | 'cancel'
+type Step = 'details' | 'tables' | 'move' | 'waiter' | 'discount' | 'deposit' | 'cancel'
+
+/** The dishes whose price in the new lines differs from what the table was last charged for them. */
+function repricedLines(before: readonly OrderLine[], after: readonly OrderLine[]) {
+  const seen = new Set(before.map((l) => l.id))
+  const last = new Map(before.filter((l) => l.sentAt).map((l) => [l.menuItemId, l.unitPriceFils]))
+  return after.flatMap((l) => {
+    const wasFils = last.get(l.menuItemId)
+    return seen.has(l.id) || wasFils === undefined || wasFils === l.unitPriceFils
+      ? []
+      : [{ name: l.name, nameAr: l.nameAr, wasFils, nowFils: l.unitPriceFils }]
+  })
+}
 
 /** The things done to a whole order, less often than adding to it. */
 export function MoreDialog({
@@ -281,7 +303,26 @@ export function MoreDialog({
   const { can } = useSession()
   const [step, setStep] = useState<Step | null>(null)
   const action = useOrderAction(onClose)
-  const repeat = useAction(orderingApi.repeatRound, action)
+  const toast = useToast()
+  const localName = useLocalName()
+  const format = useFormat()
+  const repeat = useAction(orderingApi.repeatRound, {
+    ...action,
+    onDone: (next) => {
+      // The round is priced as the menu is now. Whoever takes it has to tell the table.
+      for (const change of repricedLines(order.lines, next.lines)) {
+        toast(
+          'done',
+          t('more.repriced', {
+            name: localName(change),
+            was: format.money(change.wasFils),
+            now: format.money(change.nowFils),
+          }),
+        )
+      }
+      action.onDone()
+    },
+  })
   const question = useAllergyQuestion()
   const usual = useAction(orderingApi.repeatLastVisit, action)
   const repeatUsual = (confirmAllergy: boolean) =>
@@ -310,6 +351,7 @@ export function MoreDialog({
     ['move', open && order.lines.some((l) => l.state !== 'removed' && l.state !== 'cancelled')],
     ['waiter', open],
     ['discount', open && can('ordering.discount')],
+    ['deposit', open && !order.practice && can('payments.take')],
     ['cancel', open],
   ]
   const pages: Record<Step, ReactNode> = {
@@ -318,6 +360,7 @@ export function MoreDialog({
     move: <MoveForm order={order} onDone={onClose} />,
     waiter: <WaiterForm order={order} onDone={onClose} />,
     discount: <DiscountForm order={order} line={null} onDone={onClose} />,
+    deposit: <DepositForm order={order} onDone={onClose} />,
     cancel: <CancelForm order={order} onDone={onClose} />,
   }
   return (
@@ -391,6 +434,13 @@ function FindGuest({ order, onDone }: { order: Order; onDone: () => void }) {
   )
 }
 
+/** A time as a date and time field wants it, on this screen's own clock. */
+const localTime = (iso: string | null): string => {
+  if (!iso) return ''
+  const at = new Date(iso)
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const t = useT('ordering')
   const { can } = useSession()
@@ -402,6 +452,7 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const [covers, setCovers] = useState(order.covers ?? 0)
   const [note, setNote] = useState(order.note ?? '')
   const [name, setName] = useState(order.customerName ?? '')
+  const [leaveBy, setLeaveBy] = useState(localTime(order.leaveBy))
   const [added, setAdded] = useState<Allergen[]>([])
   const [removed, setRemoved] = useState<Allergen[]>([])
   const allergies = [...new Set([...order.allergies, ...added])].filter((a) => !removed.includes(a))
@@ -432,6 +483,14 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
         ))}
       </fieldset>
       <TextField label={t('customer.name')} value={name} onChange={(e) => setName(e.target.value)} />
+      {order.tableIds.length > 0 && (
+        <TextField
+          label={t('customer.leave_by')}
+          type="datetime-local"
+          value={leaveBy}
+          onChange={(e) => setLeaveBy(e.target.value)}
+        />
+      )}
       <TextArea
         label={t('details.note')}
         value={note}
@@ -448,6 +507,9 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
               body: {
                 ...(covers !== (opened.covers ?? 0) ? { covers: covers || null } : {}),
                 ...(name !== (opened.customerName ?? '') ? { customerName: name || null } : {}),
+                ...(leaveBy !== localTime(opened.leaveBy)
+                  ? { leaveBy: leaveBy ? new Date(leaveBy).toISOString() : null }
+                  : {}),
                 ...(note !== (opened.note ?? '') ? { note: note || null, noteWas: opened.note } : {}),
                 allergies: added,
                 removeAllergies: removed,
@@ -626,6 +688,44 @@ function WaiterForm({ order, onDone }: { order: Order; onDone: () => void }) {
           {localName(person)}
         </Chip>
       ))}
+    </div>
+  )
+}
+
+const DEPOSIT_METHODS = ['cash', 'card', 'bank_transfer'] as const
+
+/** Money taken for this order before its bill, such as for a cake ordered ahead. */
+function DepositForm({ order, onDone }: { order: Order; onDone: () => void }) {
+  const t = useT('ordering')
+  const payments = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const take = useAction(orderingApi.takeOrderDeposit, { ...useOrderAction(onDone) })
+  const [paymentId] = useState(newId)
+  const [amount, setAmount] = useState<number | null>(null)
+  const [method, setMethod] = useState<(typeof DEPOSIT_METHODS)[number]>('cash')
+  return (
+    <div className="grid gap-4">
+      <MoneyField label={t('deposit.amount')} value={amount} onChange={setAmount} autoFocus />
+      <SelectField
+        label={payments('deposit.method')}
+        value={method}
+        onChange={(e) => setMethod(e.target.value as (typeof DEPOSIT_METHODS)[number])}
+        options={DEPOSIT_METHODS.map((m) => ({ value: m, label: payments(`method.${m}`) }))}
+      />
+      <Button
+        size="lg"
+        disabled={!amount}
+        busy={take.isPending}
+        onClick={() =>
+          take.mutate(
+            { params: { id: order.id }, body: { paymentId, method, amountFils: amount ?? 0 } },
+            { onError: (e) => toast('error', errorText(e)) },
+          )
+        }
+      >
+        {t('more.deposit')}
+      </Button>
     </div>
   )
 }

@@ -701,7 +701,7 @@ export const ledgerApi = {
     path: '/ledger/statements',
     summary: 'Profit and loss, balance sheet, trial balance and cash flow',
     access: 'ledger.view',
-    query: Range,
+    query: Range.extend({ entityId: Id.optional() }),
     response: Statements,
   }),
   accounts: endpoint({
