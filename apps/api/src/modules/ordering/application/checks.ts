@@ -262,7 +262,11 @@ export async function printBill(ctx: Ctx, checkId: string): Promise<void> {
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.guestCheck')
-    .set({ billPrints: check.row.billPrints + 1, billPrintedAt: now })
+    .set({
+      billPrints: check.row.billPrints + 1,
+      billPrintedAt: now,
+      replacedBill: order.changedAfterBill || check.row.replacedBill,
+    })
     .where('id', '=', checkId)
     .execute()
   await ctx.tx
@@ -308,6 +312,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     waiterName: order.waiterName,
     printedAt: check.row.billPrintedAt,
     copy: check.row.billPrints > 1,
+    replaces: check.row.replacedBill,
     practice: order.practice,
     seller: {
       name: company.name,
