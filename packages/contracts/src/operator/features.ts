@@ -148,6 +148,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'login',
   'print/intercompany/:id',
   'print/equipment',
+  'settings/connections',
   'menu/items',
   'menu/items/:itemId',
   'menu/items/import',

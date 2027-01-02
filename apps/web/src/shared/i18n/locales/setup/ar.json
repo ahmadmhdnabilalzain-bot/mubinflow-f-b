@@ -292,5 +292,12 @@
   "charges.inside": "{rate} ضمن أسعارك",
   "menu.no_alcohol": "لا تشمل القائمة مشروبات كحولية: هذا الفرع غير مسجّل كمرخّص للكحول.",
   "menu.no_shisha": "لا تشمل القائمة الشيشة: هذا الفرع غير مسجّل كمصرّح له بالشيشة.",
-  "menu.licence_where": "غيّر ذلك من بيانات الشركة والفروع"
+  "menu.licence_where": "غيّر ذلك من بيانات الشركة والفروع",
+  "step.connections": "حساباتك",
+  "why.connections": "شركة الدفع وواتساب والهاتف وتطبيقات التوصيل: كلها حساباتك. اربط ما لديك.",
+  "connections.open": "فتح الاتصالات",
+  "audit.connection_checked": "فحص اتصالًا",
+  "audit.disconnected": "قطع اتصال حساب",
+  "errors.nothing_to_ask": "أدخل بيانات الحساب أولًا.",
+  "errors.nothing_to_disconnect": "لا يوجد ما يُقطع هنا."
 }

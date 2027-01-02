@@ -18,6 +18,7 @@ import { readNightSettings } from '../../nightlife/index.ts'
 import { hasPractisedSale, listStations, practiceStatus } from '../../ordering/index.ts'
 import { listSuppliers } from '../../purchasing/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
+import { hasConnection } from './connections.ts'
 import { currentSample } from './sample.ts'
 
 const LIVE = 'live'
@@ -116,6 +117,7 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
     team: counted(staff),
     tills: counted(tills),
     licences: { done: answered, count: null },
+    connections: { done: await hasConnection(ctx), count: null },
     // Ingredients that recipes made by themselves have no stock and no price: that is not stock looked after.
     stock: { done: ingredients > 0 && stocked, count: ingredients },
     practice: { done: await hasPractisedSale(ctx), count: null },

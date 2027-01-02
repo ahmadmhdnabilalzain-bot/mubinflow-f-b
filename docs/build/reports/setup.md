@@ -101,3 +101,21 @@ them (`f326be52`), where the rest of the suite was not run again.
 before serving alcohol: both are deliberate until the circular is seen, but an owner there may wonder. A food truck's
 home page still shows "Tables open now" (insights).
 
+
+## Third round
+
+**Done.** Scale labels that carry a price are read for the prefixes a venue names (7.14.9). Smallware and uniforms are
+stock, with "broken" as a reason (7.14.14, done). Loyverse item and Foodics product headings match by themselves; for
+every other file of the four systems no public description was reachable (7.25.3, `docs/research/05-importers.md`). The
+equipment page says what to look for by interface and paper width, "not tried by us" (7.23.9). A café, a bar and a cloud
+kitchen were walked in Arabic at phone size from sign-up to a paid sale and the home figures: after opening a shift from a
+bill the cashier now comes back to it, "Charge to room" shows only where there are rooms, and a bar or shisha place
+without the licence ticked reads why those items are missing from its sample.
+
+**Seen and left.** The help panel takes about a third of a phone screen the first time. The day report refuses while a
+drawer is still open, which it says. The guide keeps "Your business" as not done after going live, since selling does not
+need it.
+
+**Proof on `b4c2d06e`:** lint, typecheck, build clean; vitest 2782 of 2782; e2e 292 of 296, all four for one missing
+text that newer `claude/stage-5` adds (they pass after merging it, `4fb402f8`). Image and `deploy/test.sh` were last run
+on `8f950f39`: "All good".
