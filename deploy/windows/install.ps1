@@ -38,12 +38,21 @@ if ($code -ne 0) { throw "Setup failed. See $log" }
 # What an administrator created must stay writable for the service.
 icacls $Data /grant '*S-1-5-20:(OI)(CI)M' /T /C /Q | Out-Null
 
+# Usually 80 and 443, or others when a program on this computer uses those.
+$ports = foreach ($name in 'MF_HTTP_PORT', 'MF_HTTPS_PORT') {
+  (Get-Content (Join-Path $Data 'settings.env')) -match "^$name=" -replace "^$name=", ''
+}
+$address = 'http://localhost'
+if ($ports[0] -ne '80') { $address += ":$($ports[0])" }
+Set-Content -Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'MubinFlow.url') `
+  -Value '[InternetShortcut]', "URL=$address" -Encoding ascii
+
 if ($existing) { exit 0 }
 
 # Devices of the venue only: the local network, whatever Windows calls it.
-foreach ($port in 80, 443) {
-  Remove-NetFirewallRule -DisplayName "MubinFlow $port" -ErrorAction SilentlyContinue
-  New-NetFirewallRule -DisplayName "MubinFlow $port" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port `
+Remove-NetFirewallRule -Group 'MubinFlow server' -ErrorAction SilentlyContinue
+foreach ($port in $ports) {
+  New-NetFirewallRule -DisplayName "MubinFlow $port" -Group 'MubinFlow server' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port `
     -RemoteAddress LocalSubnet | Out-Null
 }
 # A server that sleeps serves nobody.

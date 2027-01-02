@@ -24,19 +24,34 @@ function Install {
     throw "The installer ended with $($run.ExitCode)"
   }
 }
+# Where the shortcut on the desktop leads, as a person would open it.
+function Address {
+  $shortcut = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'MubinFlow.url'
+  ((Get-Content $shortcut) -match '^URL=') -replace '^URL=', ''
+}
+function Uninstall {
+  $uninstall = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+  if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
+  Start-Sleep 5
+  if (Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+  if (Get-NetFirewallRule -Group 'MubinFlow server' -ErrorAction SilentlyContinue) { throw 'The firewall is still open' }
+}
 function Wait-Healthy {
   foreach ($i in 1..60) {
-    try { return Invoke-RestMethod http://localhost/api/health -TimeoutSec 2 } catch { Start-Sleep 2 }
+    try { return Invoke-RestMethod "$(Address)/api/health" -TimeoutSec 2 } catch { Start-Sleep 2 }
   }
   Show-Cause
   throw 'The server does not answer'
 }
 
+# This computer has Windows' own web server on port 80, as a computer a venue already owns may have.
+if (-not (Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue)) { Start-Service W3SVC }
 Install
+if ((Address) -eq 'http://localhost') { throw 'Port 80 is taken and was chosen all the same' }
 if ((Wait-Healthy).node -ne 'venue') { throw 'Not a venue server' }
 $body = @{ companyName = 'Palm'; ownerName = 'Noura'; email = 'owner@example.com'; password = 'correct horse battery'
   language = 'en'; branch = @{ name = 'Marina'; emirate = 'DXB'; venueTypes = @('restaurant') } } | ConvertTo-Json -Depth 4
-Invoke-RestMethod http://localhost/api/identity/sign-up -Method Post -ContentType 'application/json' -Body $body | Out-Null
+Invoke-RestMethod "$(Address)/api/identity/sign-up" -Method Post -ContentType 'application/json' -Body $body | Out-Null
 $release = (Get-Content -Raw (Join-Path $data 'current-version')).Trim()
 & (Join-Path $release 'node\node.exe') (Join-Path $release 'deploy\box\cli.ts') backup --home $data
 if ($LASTEXITCODE -ne 0) { throw 'The backup failed' }
@@ -59,11 +74,16 @@ Wait-Healthy | Out-Null
 Start-ScheduledTask MubinFlow
 Wait-Healthy | Out-Null
 $login = @{ email = 'owner@example.com'; password = 'correct horse battery' } | ConvertTo-Json
-Invoke-RestMethod http://localhost/api/identity/login -Method Post -ContentType 'application/json' -Body $login | Out-Null
+Invoke-RestMethod "$(Address)/api/identity/login" -Method Post -ContentType 'application/json' -Body $login | Out-Null
 
-$uninstall = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
-if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
-Start-Sleep 5
-if (Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+Uninstall
 if (-not (Test-Path (Join-Path $data 'backups'))) { throw 'Uninstalling must keep the records' }
+
+# A computer with nothing on port 80 gets the plain address.
+Remove-Item -Recurse -Force $data
+Stop-Service W3SVC, WAS -Force
+Install
+if ((Address) -ne 'http://localhost') { Show-Cause; throw "Port 80 is free, and $(Address) was chosen" }
+Wait-Healthy | Out-Null
+Uninstall
 Write-Host 'All good'
