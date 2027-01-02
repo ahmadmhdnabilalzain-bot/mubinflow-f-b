@@ -15,7 +15,7 @@ import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { cardSeen } from '../infrastructure/card.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
-import { assertInvoiceable, requireTipPerson, takable } from './pay.ts'
+import { applyHeldDeposits, assertInvoiceable, requireTipPerson, takable } from './pay.ts'
 import { give, sourcesWhere } from './refunds.ts'
 import { reopen } from './reopen.ts'
 import { tillSettings } from './settings.ts'
@@ -62,6 +62,7 @@ export async function startCard(
     }
     return resultOf(ctx, before.id)
   }
+  await applyHeldDeposits(ctx, checkId)
   const check = await takable(ctx, checkId, input.amountFils)
   await requireTipPerson(ctx, input.tipFor)
   const { terminal } = await tillSettings(ctx)

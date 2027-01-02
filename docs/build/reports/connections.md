@@ -141,3 +141,35 @@ $ bash deploy/test.sh mubinflow:operator   All good
 ```
 
 With `claude/stage-5` at 46d4035e merged, one of the three passes. The other two, `e2e/guest-weight.spec.ts` (95,116 bytes against 88,000 allowed) and `e2e/venue-booking.spec.ts` "a guest corrects an allergy and is told what a cancellation gives back", fail the same way on plain `claude/stage-5` at 46d4035e, built apart. They are not from this branch and are not fixed here.
+
+## Take it back (E100), a rule changed (E92), worth a look (E74)
+
+Code: `8391b789` (E100), `e79bf1f1` (E92), `cc536b6ba` (E74), migrations 3282-3284. All three are in stage-5 (joined at `e5df4f98b`).
+
+What a person can do now:
+
+- Activity lists the settings changed in the last day. One press takes the newest change of a setting back, for someone with the right that made it. It refuses where sales, payroll or payments already stand on the change.
+- The seller writes a rule notice once (source, start date, emirates, venue kinds). Each branch it concerns sees which screens to check and confirms by name.
+- "Worth a look" lists cancellations after the bill, drawers opened without a sale, repeated discounts and refunds with no guest, with room for the person's side.
+
+Not done:
+
+- Take-back covers general settings only. Bill charges, branch details, alert rules and roles live in their own tables and are not covered.
+- Rule notices are shown in the cloud only, and are not compared with the values a venue has set.
+- Drawer openings are recorded from this change on.
+
+Changed outside my package: `platform/context.ts` and `platform/http.ts` (the right travels with the request, and reversible settings are remembered), the new event `payments.drawer_opened` and its emit in `payments/application/shift.ts`, two missing ordering error texts.
+
+### Proof
+
+Full run on stage-5 `03afec2a` (holds this code): lint and types clean, build and image ok, deploy test "All good", unit and database 4347 passed, 3 failed, 1 skipped, browser 569 passed, 14 failed.
+
+The failing parts run again on stage-5 `20952fd0`: devices, guest account and operator tests 125 of 125, build ok, the failing browser files 145 passed, 5 failed. The whole suite was not run on `20952fd0`.
+
+Still red there, none in code written for this package:
+
+- `guest-weight`: the guest page is over its weight limit.
+- `guest-ordering`, two journeys: no "Mojito" button is found.
+- `profit-tonight`, en and ar: the card shows rent as AED -210 and no break-even line. The run was dated 2 January, so it may depend on the date. Not checked.
+
+So this is **not** a green branch.

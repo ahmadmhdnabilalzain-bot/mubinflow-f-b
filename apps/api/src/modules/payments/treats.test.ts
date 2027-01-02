@@ -4,6 +4,7 @@ import { createTestApp, type TestApp, type TestCompany } from '../../../test/har
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { expireTreats } from './application/treats.ts'
+import { startOnlinePayment } from './index.ts'
 
 let t: TestApp
 let company: TestCompany
@@ -120,5 +121,40 @@ describe('treat a friend', () => {
     await expect(anyone().call(treatsApi.page, { params: branch() })).rejects.toMatchObject({
       code: 'not_found',
     })
+  })
+
+  it('never shows or gives back money that was paid for something else', async () => {
+    const other = crypto.randomUUID()
+    // Somebody's deposit for another thing, such as their own booking.
+    const { payUrl } = await t.as(company, (ctx) =>
+      startOnlinePayment(ctx, {
+        purpose: 'deposit',
+        reference: other,
+        amountFils: 30_000,
+        tipFils: 0,
+        returnPath: '/x',
+        language: 'en',
+      }),
+    )
+    await payOnline(t, payUrl)
+    await buy(other)
+    expect(await bought(other)).toMatchObject({ state: 'waiting', leftFils: 0, giftUrl: null })
+  })
+
+  it('keeps what was chosen when the same request comes back with other dishes', async () => {
+    const requestId = crypto.randomUUID()
+    await buy(requestId)
+    await expect(
+      anyone().call(treatsApi.buy, {
+        params: branch(),
+        body: {
+          requestId,
+          items: [{ menuItemId: menu.items.latte, qty: 9 }],
+          buyerName: 'Ali',
+          friendName: 'Sara',
+          language: 'en',
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'treat_changed' })
   })
 })

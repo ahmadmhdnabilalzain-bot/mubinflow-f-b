@@ -1,15 +1,27 @@
 import type { GuestMenu } from '@mubinflow/contracts'
 import { guideAmount } from '@mubinflow/core'
-import { createContext, useContext, useState } from 'react'
+import { createContext, type ReactNode, useContext, useState } from 'react'
 import { useText } from './text.ts'
 
 type Rate = NonNullable<GuestMenu['guide']>[number]
 
 const KEY = 'mf.guest.currency'
 
-/** A price in the guest's own currency, as a guide. Null while none is chosen. Nothing is ever charged in it. */
-export const GuideContext = createContext<(fils: number) => string | null>(() => null)
-export const useGuide = () => useContext(GuideContext)
+interface Guide {
+  /** A price in the guest's own currency, as a guide. Null while none is chosen. Nothing is ever charged in it. */
+  amount: (fils: number) => string | null
+  rates: readonly Rate[]
+  rate: Rate | undefined
+  choose: (code: string) => void
+}
+
+const GuideContext = createContext<Guide>({
+  amount: () => null,
+  rates: [],
+  rate: undefined,
+  choose: () => {},
+})
+export const useGuide = () => useContext(GuideContext).amount
 
 const kept = () => {
   try {
@@ -20,7 +32,7 @@ const kept = () => {
 }
 
 /** The currency this phone chose, of those the venue gives a rate for. */
-export function useGuideChoice(rates: GuestMenu['guide']) {
+export function GuideProvider({ rates, children }: { rates: GuestMenu['guide']; children: ReactNode }) {
   const x = useText()
   const [code, setCode] = useState(kept)
   const rate = rates?.find((r) => r.code === code)
@@ -40,19 +52,17 @@ export function useGuideChoice(rates: GuestMenu['guide']) {
       // Refused storage: it holds while the page is open.
     }
   }
-  return { amount, rate, choose }
+  return (
+    <GuideContext.Provider value={{ amount, rates: rates ?? [], rate, choose }}>
+      {children}
+    </GuideContext.Provider>
+  )
 }
 
-export function GuideChoice({
-  rates,
-  rate,
-  choose,
-}: {
-  rates: readonly Rate[]
-  rate: Rate | undefined
-  choose: (code: string) => void
-}) {
+export function GuideChoice() {
+  const { rates, rate, choose } = useContext(GuideContext)
   const x = useText()
+  if (rates.length === 0) return null
   const names = new Intl.DisplayNames([x.lang], { type: 'currency' })
   return (
     <div className="grid gap-1">

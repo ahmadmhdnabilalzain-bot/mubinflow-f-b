@@ -1111,5 +1111,6 @@
   "errors.oil_just_changed": "سُجّل هذا التغيير للتو.",
   "notice.oil_due": "غيّر زيت {name}: السلال المقلية {count}",
   "audit.fryer_rule_saved": "حدّد موعد تغيير زيت المقلاة",
-  "audit.oil_changed": "غيّر زيت القلي"
+  "audit.oil_changed": "غيّر زيت القلي",
+  "errors.fine_overpaid": "المبلغ أكبر من قيمة الغرامة."
 }

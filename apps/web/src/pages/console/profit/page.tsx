@@ -11,7 +11,7 @@ import { useFormat } from '@/shared/i18n/format'
 import { ChipGroup, PageHeader, PrintButton, QueryView, SelectField } from '@/shared/ui'
 
 type Period = ProfitNow['periods'][number]
-type Group = 'sales' | 'food' | 'staff' | 'other'
+type Group = 'sales' | 'food' | 'staff' | 'other' | 'cash'
 
 export default function ProfitPage() {
   const t = useT('ledger')
@@ -79,7 +79,13 @@ function Answer({ period, branchId, brandId }: { period: Period; branchId: strin
     { group: 'food', key: 'foodFils', fils: current.foodFils, before: previous.foodFils },
     { group: 'staff', key: 'staffFils', fils: current.staffFils, before: previous.staffFils },
     { group: 'other', key: 'otherFils', fils: current.otherFils, before: previous.otherFils },
+    // Only where a drawer was out, in either period.
+    ...(current.cashFils || previous.cashFils
+      ? [{ group: 'cash', key: 'cashFils', fils: current.cashFils, before: previous.cashFils } as const]
+      : []),
   ]
+  // Cash over or short is named by which it is, so its figure needs no sign.
+  const shown = (group: Group, fils: number) => (group === 'cash' ? Math.abs(fils) : fils)
   const losing = current.leftFils < 0
   return (
     <div className="grid gap-4 lg:max-w-3xl">
@@ -127,14 +133,20 @@ function Answer({ period, branchId, brandId }: { period: Period; branchId: strin
                   onClick={() => setOpen(row.group)}
                 >
                   <span>
-                    <span className="block font-medium">{t(`profit.group_${row.group}`)}</span>
+                    <span className="block font-medium">
+                      {t(
+                        `profit.group_${row.group === 'cash' && (row.fils ?? 0) < 0 ? 'cash_over' : row.group}`,
+                      )}
+                    </span>
                     <span className="block text-sm text-ink-soft">
-                      {t('profit.before', { amount: format.money(row.before ?? 0) })}
+                      {t('profit.before', { amount: format.money(shown(row.group, row.before ?? 0)) })}
                       {row.group !== 'sales' && row.fils !== 0 ? ` · ${share(row.fils)}` : ''}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className="text-lg font-semibold num">{format.money(row.fils)}</span>
+                    <span className="text-lg font-semibold num">
+                      {format.money(shown(row.group, row.fils))}
+                    </span>
                     <ChevronRight className="size-4 text-ink-soft rtl:rotate-180" aria-hidden />
                   </span>
                 </button>

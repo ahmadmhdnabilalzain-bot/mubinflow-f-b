@@ -1059,5 +1059,6 @@
   "errors.oil_just_changed": "This change was just written down.",
   "notice.oil_due": "Change the oil in {name}: baskets fried {count}",
   "audit.fryer_rule_saved": "Set when a fryer’s oil is changed",
-  "audit.oil_changed": "Changed the frying oil"
+  "audit.oil_changed": "Changed the frying oil",
+  "errors.fine_overpaid": "This is more than the fine."
 }

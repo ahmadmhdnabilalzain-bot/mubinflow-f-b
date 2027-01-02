@@ -5,12 +5,16 @@ import { minuteOfDay } from './time.ts'
 export interface CountedPunch {
   kind: PunchKind
   at: string
+  /** Where it was recorded. */
+  branchId?: string
 }
 
 export interface DayWork {
   /** Stretches of work in minutes of the day, breaks taken out. */
   segments: [number, number][]
   workedMinutes: number
+  /** The worked minutes by the branch each stretch began in: one day may be split between two. */
+  byBranch: Record<string, number>
   breakMinutes: number
   /** Minute of the day of the first clock in. */
   firstIn: number | null
@@ -31,16 +35,23 @@ export function workOfDay(day: string, punches: readonly CountedPunch[], now?: D
   let breakAt: number | null = null
   let firstIn: number | null = null
   let incomplete = false
+  let openedIn = ''
+  const byBranch: Record<string, number> = {}
+  const close = (from: number, to: number) => {
+    segments.push([from, to])
+    if (openedIn) byBranch[openedIn] = (byBranch[openedIn] ?? 0) + to - from
+  }
   for (const punch of punches) {
     const at = minuteOfDay(day, punch.at)
     if (punch.kind === 'in') {
       if (openedAt !== null || breakAt !== null) incomplete = true
       openedAt = at
+      openedIn = punch.branchId ?? ''
       breakAt = null
       firstIn ??= at
     } else if (punch.kind === 'break_start') {
       if (openedAt === null) incomplete = true
-      else segments.push([openedAt, at])
+      else close(openedAt, at)
       openedAt = null
       breakAt = at
     } else if (punch.kind === 'break_end') {
@@ -48,8 +59,9 @@ export function workOfDay(day: string, punches: readonly CountedPunch[], now?: D
       else breakMinutes += at - breakAt
       breakAt = null
       openedAt = at
+      openedIn = punch.branchId ?? ''
     } else {
-      if (openedAt !== null) segments.push([openedAt, at])
+      if (openedAt !== null) close(openedAt, at)
       else if (breakAt !== null) breakMinutes += at - breakAt
       else incomplete = true
       openedAt = null
@@ -60,13 +72,14 @@ export function workOfDay(day: string, punches: readonly CountedPunch[], now?: D
   if (status !== 'out') {
     if (now) {
       const until = minuteOfDay(day, now)
-      if (openedAt !== null && until > openedAt) segments.push([openedAt, until])
+      if (openedAt !== null && until > openedAt) close(openedAt, until)
       if (breakAt !== null) breakMinutes += Math.max(0, until - breakAt)
     } else incomplete = true
   }
   return {
     segments,
     workedMinutes: segments.reduce((sum, [from, to]) => sum + to - from, 0),
+    byBranch,
     breakMinutes,
     firstIn,
     status,

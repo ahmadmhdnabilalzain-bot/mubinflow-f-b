@@ -44,7 +44,7 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
   let profit: OwnerHome['profit'] = null
   if (may('ledger.view') && (await runsCompanyWork(ctx))) {
     // The whole company, with what belongs to no branch, only for somebody who sees every branch.
-    const whole = !branchId && allowed.length === (await listBranches(ctx)).length
+    const whole = allowed.length === (await listBranches(ctx)).length
     profit = await tonightsProfit(ctx, {
       branchIds,
       day,
@@ -64,7 +64,7 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
   const openTables = one ? await openOrders(one) : null
   const drawers = one && may('ledger.view') ? await openDrawers(one) : null
 
-  const yesterday = await dayResult(ctx, branchIds, addDays(day, -1), profit !== null, branchId)
+  const yesterday = await dayResult(ctx, branchIds, addDays(day, -1), profit !== null)
   const onSale = await onSaleNow(ctx, branchIds)
   const sellersFrom = addDays(day, 1 - SELLER_DAYS)
   const period = { from: sellersFrom, to: day, branchIds }
@@ -171,14 +171,13 @@ async function dayResult(
   branchIds: string[],
   day: string,
   withProfit: boolean,
-  branchId?: string,
 ): Promise<OwnerHome['yesterday']> {
   const range = { from: day, to: day, branchIds }
   const sales = await salesBetween(ctx, range)
   if (sales.orders === 0 && sales.netFils === 0) return null
   let profitFils: number | null = null
   if (withProfit) {
-    const whole = !branchId && branchIds.length === (await listBranches(ctx)).length
+    const whole = branchIds.length === (await listBranches(ctx)).length
     profitFils = 0
     for (const id of whole ? [undefined] : branchIds) {
       profitFils += (await profitNowFigures(ctx, { from: day, to: day, ...(id ? { branchId: id } : {}) }))

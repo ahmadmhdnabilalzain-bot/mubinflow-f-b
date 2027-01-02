@@ -48,10 +48,25 @@ export async function needsOfGuests(ctx: Ctx, guestIds: string[], provenPhone: s
 
 /** For a guest who has their data deleted: the person goes from the bookings no profile holds, too. */
 export async function forgetUnlinkedBookings(ctx: Ctx, provenPhone: string): Promise<void> {
+  await ctx.tx.deleteFrom('reservations.wanted').where('phone', '=', provenPhone).execute()
   await ctx.tx
     .updateTable('reservations.reservation')
     .set(WITHOUT_THE_PERSON)
     .where('guestId', 'is', null)
     .where('phone', '=', provenPhone)
     .execute()
+}
+
+/** Who a booking says it was, for something they left at the table. Null once they are forgotten. */
+export async function bookingContact(
+  ctx: Ctx,
+  id: string,
+): Promise<{ name: string; phone: string | null; language: 'en' | 'ar' } | null> {
+  const row = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select(['name', 'phone', 'language'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!row || row.name === '—') return null
+  return { name: row.name, phone: row.phone, language: row.language as 'en' | 'ar' }
 }

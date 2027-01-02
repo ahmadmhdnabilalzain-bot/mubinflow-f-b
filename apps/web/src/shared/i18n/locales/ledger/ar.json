@@ -870,6 +870,8 @@
   "errors.date_in_future": "لا يمكن أن يكون التاريخ في المستقبل.",
   "errors.unknown_person": "اختر شخصاً يعمل هنا.",
   "partners.ahead": "سُحب أكثر من النصيب",
+  "profit.group_cash": "عجز النقد في الأدراج",
+  "profit.group_cash_over": "زيادة النقد في الأدراج",
   "cash.kind_renewals": "التراخيص والتأشيرات والتصاريح",
   "cash.renewals": "التجديدات خلال 13 أسبوعاً",
   "cash.renewals_intro": "ما له تكلفة يُخصم من أسبوعه. أدخل التكلفة حيث تنقص.",

@@ -47,7 +47,7 @@ export const Cart = later(async () => (await files.checkout()).Cart)
 export const ItemSheet = later(async () => (await files.item()).ItemSheet)
 export const FairSheet = later(async () => (await elsewhere.fair()).FairSheet)
 
-export const ReadAloud = later(async () => (await files.read()).ReadAloud)
+export const MenuAloud = later(async () => (await files.read()).MenuAloud)
 export const Rate = later(async () => (await files.rate()).Rate)
 export const Receipt = later(async () => (await elsewhere.receipt()).Receipt)
 export const BillPage = later(async () => (await elsewhere.billPage()).BillPage)

@@ -101,6 +101,7 @@ describe('foreign cash', () => {
       foreignCountedFils: 7_325,
       differenceFils: 0,
       needsReason: false,
+      mayTakeOver: expect.any(Array),
     })
     const closed = await cashier.call(paymentsApi.closeShift, {
       params: { id: shiftId },

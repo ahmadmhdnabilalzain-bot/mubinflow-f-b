@@ -17,6 +17,7 @@
   "people_other": "{count} people",
   "paid": "Paid",
   "list_join": ",",
+  "errors.request_used": "Please send your request again.",
   "errors.pack_off": "This is not switched on for this kind of venue.",
   "errors.test_system_off": "The practice hotel system is not offered on a live system.",
   "errors.package_code_taken": "Another package already has this code.",

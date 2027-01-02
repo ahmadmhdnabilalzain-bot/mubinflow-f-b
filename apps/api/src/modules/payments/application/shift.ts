@@ -12,7 +12,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
-import { listNames } from '../../identity/index.ts'
+import { colleaguesWho, listNames } from '../../identity/index.ts'
 import { allowAmount } from './limits.ts'
 import { today } from './money.ts'
 import { tillSettings } from './settings.ts'
@@ -337,6 +337,7 @@ export async function countShift(
     foreignCountedFils,
     differenceFils,
     needsReason: Math.abs(differenceFils) > explainAboveFils,
+    mayTakeOver: (await colleaguesWho(ctx, 'payments.take', ctx.branch)).filter((p) => p.id !== shift.userId),
   }
 }
 
@@ -357,6 +358,12 @@ export async function closeShift(
   const shift = await ownShift(ctx, id)
   const { countedFils, expectedFils } = shift
   if (countedFils === null || expectedFils === null) throw conflict('count_first', 'Count the drawer first')
+  if (input.handOverTo) {
+    const heirs = await colleaguesWho(ctx, 'payments.take', ctx.branch)
+    if (!heirs.some((p) => p.id === input.handOverTo)) {
+      throw invalid('cannot_take_over', 'This person takes no money in this branch')
+    }
+  }
   for (const guard of closeGuards.values()) await guard(ctx, { openTabsSeen: input.openTabsSeen === true })
   const foreign = foreignOf(shift)
   const movedAbroad = (await foreignTaken(ctx, id)).some(

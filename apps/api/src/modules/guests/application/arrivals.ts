@@ -268,6 +268,13 @@ async function spendingArrived(ctx: Ctx, ids: string[]): Promise<void> {
     .selectFrom('guests.valueEntry as e')
     .innerJoin('guests.valueAccount as a', 'a.id', 'e.accountId')
     .select(['a.id', 'a.codeEnd'])
+    .select((eb) =>
+      eb
+        .selectFrom('guests.valueEntry as every')
+        .select((s) => s.fn.sum<string>('every.amount').as('sum'))
+        .whereRef('every.accountId', '=', 'a.id')
+        .as('balance'),
+    )
     .distinct()
     .where('e.id', 'in', ids)
     .where('e.kind', '=', 'spend')
@@ -282,11 +289,11 @@ async function spendingArrived(ctx: Ctx, ids: string[]): Promise<void> {
       ),
     )
     .execute()
-  for (const { id, codeEnd } of short) {
+  for (const { id, codeEnd, balance } of short) {
     await ctx.notify({
       kind: 'guests.overspent_card',
       permission: 'guests.credit',
-      params: { code: codeEnd },
+      params: { code: codeEnd, amountFils: -Number(balance) },
       link: '/guests/credit',
       dedupeKey: `guests:overspent:${id}`,
     })

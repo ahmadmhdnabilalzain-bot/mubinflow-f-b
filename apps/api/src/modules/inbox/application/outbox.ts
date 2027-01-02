@@ -4,7 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { guestContact } from '../../guests/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { templateValue } from '../domain/texts.ts'
+import { templateValue, withoutLinks } from '../domain/texts.ts'
 import { stableId } from '../infrastructure/stable.ts'
 import { connectedChannels } from './settings.ts'
 import { textOf } from './texts.ts'
@@ -88,6 +88,19 @@ export interface Announcement {
   hidden?: string
   /** A value, such as a code, that the inbox and the database must not show. The rest of the text stays readable. */
   conceal?: 'code'
+  /** No more of this kind to one number in a day. */
+  perDay?: number
+}
+
+async function sentToday(ctx: Ctx, threadId: string, kind: Announcement['kind']): Promise<number> {
+  const { count } = await ctx.tx
+    .selectFrom('inbox.message')
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .where('threadId', '=', threadId)
+    .where('kind', '=', kind)
+    .where('at', '>', new Date(ctx.now.getTime() - 86_400_000).toISOString())
+    .executeTakeFirstOrThrow()
+  return Number(count)
 }
 
 /** Sends one of the system's texts to a guest, by whatever the branch has connected. */
@@ -98,7 +111,7 @@ export async function announce(ctx: Ctx, a: Announcement): Promise<string | null
   if (!text.enabled) return null
   const wording = a.language === 'ar' ? text.bodyAr : text.bodyEn
   const values: Record<string, string> = {
-    name: a.name ?? '',
+    name: withoutLinks(a.name ?? ''),
     venue: await venueName(ctx, a.language),
     ...a.values,
   }
@@ -106,6 +119,7 @@ export async function announce(ctx: Ctx, a: Announcement): Promise<string | null
   const hidden = a.conceal ? fillMessage(wording, { ...values, [a.conceal]: '••••' }) : a.hidden
   const channels = await connectedChannels(ctx)
   const threadId = await ensureThread(ctx, phone, { name: a.name, guestId: a.guestId })
+  if (a.perDay && (await sentToday(ctx, threadId, a.kind)) >= a.perDay) return null
   const template = text.whatsappTemplate
     ? {
         name: text.whatsappTemplate,

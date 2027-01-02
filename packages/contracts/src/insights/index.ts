@@ -533,6 +533,8 @@ export const OwnerHome = z.object({
       /** Card and delivery-app fees: by the rates entered, else what the books hold. */
       feesFils: z.int(),
       feesEstimated: z.boolean(),
+      /** Cash short of what the drawers should hold; below zero, cash over. */
+      cashFils: z.int(),
       /** The sales that cover the whole day's wages and running costs. Null before anything is sold at a margin. */
       /** The sales that cover the day's whole wages and running costs, and when: the break-even clock. */
       breakEven: z
@@ -1520,6 +1522,7 @@ export const insightsApi = {
     response: z.object({ documents: z.int() }),
   }),
 }
+export * from './energy.ts'
 
 // ----- How we compare with similar venues -----
 

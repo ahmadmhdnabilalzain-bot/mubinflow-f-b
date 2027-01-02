@@ -452,5 +452,10 @@
   "edit": "تعديل",
   "save_line": "حفظ · {amount}",
   "children.open": "قائمة الأطفال",
-  "children.all": "القائمة كاملة"
+  "children.all": "القائمة كاملة",
+  "charge.service_included": "الأسعار تشمل رسوم خدمة بنسبة {percent}%",
+  "charge.municipality_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%",
+  "bill.refunded": "المبلغ المسترد: {amount}",
+  "receipt.refunded": "المبلغ المسترد",
+  "receipt.credit_note": "إشعار دائن"
 }

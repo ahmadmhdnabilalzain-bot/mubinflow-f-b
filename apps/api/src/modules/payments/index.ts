@@ -35,8 +35,12 @@ export {
   startCard,
 } from './application/card.ts'
 export {
+  answerDeposits,
+  assertDepositAnswered,
   depositLeftFor,
+  depositUnansweredFils,
   describeDeposits,
+  heldForBill,
   openDeposits,
   referToDeposits,
   takeDeposit,
@@ -68,6 +72,7 @@ export {
   type OnlinePaymentStatus,
   onlinePayment,
   onlinePaymentsOn,
+  referenceTaken,
   startOnlinePayment,
 } from './application/online.ts'
 export { tipsOfOrders } from './application/order-tips.ts'

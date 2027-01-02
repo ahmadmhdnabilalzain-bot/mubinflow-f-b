@@ -96,6 +96,12 @@ function Till({ settings }: { settings: TillSettings }) {
           value={form.payOutLimitFils}
           onChange={(value) => setForm({ ...form, payOutLimitFils: value ?? 0 })}
         />
+        <MoneyField
+          label={t('till_settings.offline_card')}
+          hint={t('till_settings.offline_card_hint')}
+          value={form.offlineCardFils}
+          onChange={(value) => setForm({ ...form, offlineCardFils: value ?? 0 })}
+        />
         <TextField
           label={t('till_settings.card_months')}
           hint={t('till_settings.card_months_hint')}
