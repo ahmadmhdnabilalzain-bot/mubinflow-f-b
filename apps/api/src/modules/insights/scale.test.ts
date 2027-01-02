@@ -70,6 +70,7 @@ async function timed(what: string, run: () => Promise<unknown>, limitMs: number)
   const started = performance.now()
   await run()
   const took = Math.round(performance.now() - started)
+  // biome-ignore lint/suspicious/noConsole: the measured times are the point of this test
   console.info(`${what}: ${took} ms`)
   expect(took, `${what} took ${took} ms`).toBeLessThan(limitMs)
 }
