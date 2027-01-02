@@ -1,4 +1,4 @@
-import { stockApi } from '@mubinflow/contracts'
+import { identityApi, stockApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -71,6 +71,17 @@ describe('a yield test', () => {
     // Twice as much of the whole fish has to be taken for the same plate.
     const grown = await dish()
     expect(grown.shares[0]?.grossQty).toBe((before.shares[0]?.grossQty ?? 0) * 2)
+  })
+
+  it('needs the right in every branch to change what the whole company costs by', async () => {
+    await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Marina', emirate: 'DXB', venueTypes: ['cafe'] },
+    })
+    const here = await t.person(company, 'manager', { branchId: company.branchId })
+    await expect(
+      here.call(stockApi.applyYield, { params: { id: fish }, body: { usableBp: 6_000 } }),
+    ).rejects.toMatchObject({ status: 403 })
+    expect((await book()).usableBp).toBe(5_000)
   })
 
   it('refuses more out than in, and weighing what the kitchen prepares', async () => {
