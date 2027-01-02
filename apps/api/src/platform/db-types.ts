@@ -6473,7 +6473,7 @@ export interface StockCount {
   id: string
   companyId: string
   branchId: string
-  kind: 'full' | 'daily' | 'place'
+  kind: 'full' | 'daily' | 'place' | 'tonight'
   status: Generated<'open' | 'submitted' | 'approved' | 'cancelled'>
   startedBy: string | null
   startedByName: string | null

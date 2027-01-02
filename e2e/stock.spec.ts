@@ -354,3 +354,36 @@ test('an open bottle is weighed on the count sheet', async ({ page }) => {
   await expect(page.getByLabel('Gin', { exact: true })).toHaveValue('2.5')
   await expectGoodPage(page)
 })
+
+test('tonight’s count asks for what is used, and a number can be said aloud', async ({ page }) => {
+  // The browser's own hearing, played by a stand-in: it always hears the same words.
+  await page.addInitScript(() => {
+    class Heard {
+      lang = ''
+      onresult: (e: unknown) => void = () => {}
+      onend: () => void = () => {}
+      start() {
+        this.onresult({ results: [[{ transcript: '3 and a half' }]] })
+        this.onend()
+      }
+    }
+    Object.assign(window, { SpeechRecognition: Heard })
+  })
+  const { branchId } = await signUp(page)
+  const id = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id },
+    body: { name: 'Lemons', category: 'vegetables', baseUnit: 'pc' },
+  })
+  await api(page.request, stockApi.recordUsage, {
+    branchId,
+    body: { kind: 'waste', ingredientId: id, qty: 2_000, reason: 'spoiled' },
+  })
+  await page.goto('/stock/count')
+  await page.getByRole('button', { name: 'Only what matters tonight' }).click()
+  await page.getByRole('button', { name: 'Say how much Lemons there is' }).click()
+  await expect(page.getByLabel('Lemons', { exact: true })).toHaveValue('3.5')
+  await expect(page.getByText('1 of 1 counted')).toBeVisible()
+  await expectGoodPage(page)
+})

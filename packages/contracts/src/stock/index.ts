@@ -388,7 +388,7 @@ export const CostingSettings = z.object({
 })
 export type CostingSettings = z.infer<typeof CostingSettings>
 
-export const CountKind = z.enum(['full', 'daily', 'place'])
+export const CountKind = z.enum(['full', 'daily', 'place', 'tonight'])
 export const Count = z.object({
   id: Id,
   kind: CountKind,
