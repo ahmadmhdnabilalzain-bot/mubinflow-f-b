@@ -356,22 +356,48 @@ export async function alertPriceRises(ctx: Ctx, before: readonly DishCost[], bil
 }
 
 /**
- * Every ingredient each dish with a recipe can contain, prepared ones opened up and extras included. A recall
- * uses it to leave out the dishes that cannot have had a batch. A dish that is not in the map has no recipe, so
- * nothing can be said about it.
+ * Every ingredient each dish with a recipe can ever have contained: every version of its recipe, of its extras
+ * and of what is prepared for it, and every stand-in the kitchen has used. A recall leaves out only what this
+ * rules out, so it looks back rather than at today. A dish that is not in the map has no recipe.
  */
 export async function ingredientsOfDishes(ctx: Ctx): Promise<Map<string, ReadonlySet<string>>> {
-  const book = await loadBook(ctx)
+  const versions = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .select(['kind', 'targetId', 'lines'])
+    .execute()
+  const lines = new Map<string, Set<string>>()
+  for (const version of versions) {
+    const key = `${version.kind}:${version.targetId}`
+    const found = lines.get(key) ?? new Set<string>()
+    for (const line of version.lines as RecipeInput['lines']) {
+      if (line.mode !== 'remove') found.add(line.ingredientId)
+    }
+    lines.set(key, found)
+  }
+  const standIns = await ctx.tx
+    .selectFrom('stock.substitution as s')
+    .innerJoin('stock.substitute as r', 'r.id', 's.substituteRuleId')
+    .select(['r.ingredientId', 'r.substituteId'])
+    .execute()
+  const prepared = new Set(
+    (await ctx.tx.selectFrom('stock.ingredient').select('id').where('kind', '=', 'prepared').execute()).map(
+      (i) => i.id,
+    ),
+  )
+  // A set grows while it is walked, so what is inside a prepared ingredient is reached as well.
+  const open = (found: Set<string>) => {
+    for (const id of found) {
+      if (prepared.has(id)) for (const inner of lines.get(`prep:${id}`) ?? []) found.add(inner)
+      for (const s of standIns) if (s.ingredientId === id) found.add(s.substituteId)
+    }
+    return found
+  }
   const result = new Map<string, ReadonlySet<string>>()
   for (const item of await itemIndex(ctx)) {
-    const base = book.recipe('item', item.id)
+    const base = lines.get(`item:${item.id}`)
     if (!base) continue
-    const found = allIngredients(book, base.lines)
-    for (const option of item.options) {
-      const extra = book.recipe('option', option.id)
-      if (extra) allIngredients(book, extra.lines, found)
-    }
-    result.set(item.id, found)
+    const extras = item.options.flatMap((o) => [...(lines.get(`option:${o.id}`) ?? [])])
+    result.set(item.id, open(new Set([...base, ...extras])))
   }
   return result
 }
