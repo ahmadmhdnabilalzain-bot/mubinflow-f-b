@@ -238,6 +238,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['purchasing', 'stock'],
   ['kitchen-orders', 'stock'],
   ['supplier-order', 'stock'],
+  ['supplier', 'stock'],
   ['print/purchase-order', 'stock'],
   ['compliance', 'compliance'],
   ['safety', 'compliance'],
