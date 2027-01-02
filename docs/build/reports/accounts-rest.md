@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/accounts-rest`, level with `claude/stage-5` at `2015caf9` (which holds all of this work). The last commit of the branch is the one that holds this report.
+`claude/accounts-rest`, level with `claude/stage-5` as merged in `c43eb192`. The commit after it changes only this report.
 
 ## 2. What a user can now do
 
@@ -15,16 +15,16 @@
 
 ## 3. Proof
 
-Run on `2015caf9`. The commit after it changes only this report.
+Run on `c43eb192`, 2 January 2027:
 
 ```
 pnpm lint              exit 0
 pnpm typecheck         exit 0
-pnpm db:types          exit 0, no diff
-npx vitest run         Test Files  328 passed (328)
-                            Tests  2640 passed (2640)
+pnpm db:types          exit 0, no diff (run again by itself: in the chain PostgreSQL was not yet up)
+npx vitest run         Test Files  498 passed (498)
+                            Tests  3767 passed | 1 skipped (3768)
 pnpm build             exit 0
-pnpm e2e --trace off   263 passed (16.1m)
+pnpm e2e --trace off   441 passed (24.8m)
 ```
 
 Screens looked at with demo data: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs (before `stage-4`), and the supplier bill form with the new VAT choice, English and Arabic, desktop and phone (after it).
@@ -112,3 +112,11 @@ Added with the lead's faults: `ordering` `CheckForPayment.buyerNeedsAddress` and
 
 - `operator/features.ts`: five of my pages were in neither list on `stage-4`, so `plan-lists.test.ts` failed on the merge. They are under `accounting` here. Take this file from my branch.
 - Decide with a tax agent: the audit file layout, and whether e-invoice credit reasons A and C are enough.
+
+## Added after that
+
+- A closed financial year keeps the figures it was closed or filed with; what was written into it later is listed with who and when.
+- Bank: what is in the books and on no statement line is listed; a matched entry is reversed only on confirmation, which frees the line; the payout of the company a statement line names is suggested first. There is no live bank feed: it needs a licensed open-finance account.
+- Month end asks what was used and not billed yet, books it once per branch, and can take it back. "Close the books" asks the same.
+- E22: tonight's profit on the owner's home, taken apart, with break even and one idea.
+- A role for an accountant from outside: reads, downloads, asks about entries, changes nothing.
