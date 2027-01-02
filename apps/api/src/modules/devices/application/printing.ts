@@ -1,6 +1,7 @@
 import type { Channel, EventPayload, LabelInput, PaperReport, PrintRoute } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { barcodeOfItem } from '../../catalog/index.ts'
 import {
   listStations,
   type PrintedLine,
@@ -239,7 +240,10 @@ export async function printLabel(ctx: Ctx, input: LabelInput): Promise<{ jobIds:
   const all = await printers(ctx)
   const found = printerForTill(all, 'label', ctx.actor.deviceId)
   if (!found) return { jobIds: [] }
-  const rows = labelRows(input, ctx.now.toISOString(), words)
+  // The number of the item on the scale goes into the barcode, so the till can read weight and item from the label.
+  const number = input.plu ?? (input.menuItemId ? await barcodeOfItem(ctx, input.menuItemId) : null)
+  const plu = number && /^\d{1,5}$/.test(number) ? number : undefined
+  const rows = labelRows({ ...input, ...(plu ? { plu } : {}) }, ctx.now.toISOString(), words)
   const jobIds: string[] = []
   for (let n = 0; n < input.copies; n++) {
     jobIds.push(

@@ -46,3 +46,12 @@ export async function itemByBarcode(ctx: Ctx, code: string): Promise<{ id: strin
     .executeTakeFirst()
   return found ?? null
 }
+
+export async function barcodeOfItem(ctx: Ctx, itemId: string): Promise<string | null> {
+  const found = await ctx.tx
+    .selectFrom('catalog.item')
+    .select('barcode')
+    .where('id', '=', itemId)
+    .executeTakeFirst()
+  return found?.barcode ?? null
+}

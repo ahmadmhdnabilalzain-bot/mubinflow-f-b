@@ -84,7 +84,12 @@ export const Bridge = z.object({
 })
 export type Bridge = z.infer<typeof Bridge>
 
-export const Hardware = z.object({ peripherals: z.array(Peripheral), bridges: z.array(Bridge) })
+export const Hardware = z.object({
+  peripherals: z.array(Peripheral),
+  bridges: z.array(Bridge),
+  /** The paired tills, to say which one a terminal, scale or printer stands at. */
+  tills: z.array(z.object({ id: Id, name: z.string() })),
+})
 export type Hardware = z.infer<typeof Hardware>
 
 export const JobKind = z.enum([

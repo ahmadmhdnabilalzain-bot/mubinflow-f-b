@@ -46,7 +46,8 @@ export const toPeripheral = (r: PeripheralRow): Peripheral => ({
 })
 
 export async function hardware(ctx: Ctx): Promise<Hardware> {
-  const devices = (await listDevices(ctx)).filter((d) => d.kind === 'bridge' && d.pairedAt)
+  const paired = (await listDevices(ctx)).filter((d) => d.pairedAt)
+  const devices = paired.filter((d) => d.kind === 'bridge')
   const known = await ctx.tx
     .selectFrom('devices.bridge')
     .selectAll()
@@ -66,7 +67,8 @@ export async function hardware(ctx: Ctx): Promise<Hardware> {
       found: (seen?.found as FoundPrinter[] | undefined) ?? [],
     }
   })
-  return { peripherals: (await rowsOfBranch(ctx)).map(toPeripheral), bridges }
+  const tills = paired.filter((d) => d.kind === 'till').map(({ id, name }) => ({ id, name }))
+  return { tills, peripherals: (await rowsOfBranch(ctx)).map(toPeripheral), bridges }
 }
 
 const HOST_PORT = /^[A-Za-z0-9.-]+(:\d{1,5})?$/
