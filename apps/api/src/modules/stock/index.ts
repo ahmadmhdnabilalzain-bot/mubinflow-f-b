@@ -15,6 +15,7 @@ import { stockRoutes } from './http/routes.ts'
 /** The only file other modules may import from stock. */
 export { ingredientIndex, recentUse, stockList, stockWorth } from './application/ingredients.ts'
 export { allergensOf, costOf, expectedCost } from './application/recipes.ts'
+export { recordUsage } from './application/usage.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',

@@ -7,6 +7,7 @@ import { catalogRoutes } from './http/routes.ts'
 export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
 export { itemIndex } from './application/item-index.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
+export { savePriceRule } from './application/prices.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,

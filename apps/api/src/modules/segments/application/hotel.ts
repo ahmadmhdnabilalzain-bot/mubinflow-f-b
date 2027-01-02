@@ -1,0 +1,349 @@
+import {
+  type HotelPackageInput,
+  HotelProvider,
+  type HotelSettings,
+  type PackageChargeInput,
+  type RoomChargeInput,
+  type RoomLookup,
+  type RoomPosting,
+} from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { checkForPayment } from '../../ordering/index.ts'
+import { payFromAccount } from '../../payments/index.ts'
+import { packageUse } from '../domain/hotel.ts'
+import { hotelSystem, NEEDED_BY_PROVIDER } from '../infrastructure/hotel-system.ts'
+import { HOTEL, requireVenue, tradingDay } from './venue.ts'
+
+const SETTING = 'segments.hotel'
+const Stored = z.object({ provider: HotelProvider })
+
+const testAllowed = (ctx: Ctx) => ctx.services.config.env !== 'production'
+const provider = async (ctx: Ctx) => (await ctx.setting(SETTING, Stored, { provider: 'none' })).provider
+const systemOf = async (ctx: Ctx) => hotelSystem(await provider(ctx), testAllowed(ctx))
+
+export async function hotelSettings(ctx: Ctx): Promise<HotelSettings> {
+  await requireVenue(ctx, HOTEL)
+  const chosen = await provider(ctx)
+  const works = hotelSystem(chosen, testAllowed(ctx)) !== null
+  return {
+    provider: chosen,
+    missing: chosen === 'none' || works ? [] : NEEDED_BY_PROVIDER[chosen],
+    testAvailable: testAllowed(ctx),
+  }
+}
+
+export async function saveHotelSettings(ctx: Ctx, input: { provider: HotelProvider }) {
+  await requireVenue(ctx, HOTEL)
+  if (input.provider === 'test' && !testAllowed(ctx)) {
+    throw invalid('test_system_off', 'The practice hotel system is not offered on a live system')
+  }
+  await ctx.saveSetting(SETTING, input)
+  await ctx.audit('segments.hotel_system_set', { details: { provider: input.provider } })
+  await ctx.live('segments')
+  return { ok: true as const }
+}
+
+export async function listPackages(ctx: Ctx) {
+  await requireVenue(ctx, HOTEL)
+  return ctx.tx
+    .selectFrom('segments.package')
+    .select(['id', 'code', 'name', 'nameAr', 'perPersonFils', 'active'])
+    .where('branchId', '=', ctx.branch)
+    .orderBy('code')
+    .execute()
+}
+
+export async function savePackage(ctx: Ctx, id: string, input: z.output<typeof HotelPackageInput>) {
+  await requireVenue(ctx, HOTEL)
+  await ctx.lock(`segments.package:${ctx.branch}`)
+  const taken = await ctx.tx
+    .selectFrom('segments.package')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .where('code', '=', input.code)
+    .where('id', '<>', id)
+    .executeTakeFirst()
+  if (taken) throw conflict('package_code_taken', 'Another package already has this code')
+  const values = { ...input, nameAr: input.nameAr || null }
+  await ctx.tx
+    .insertInto('segments.package')
+    .values({ id, companyId: ctx.companyId, branchId: ctx.branch, ...values })
+    .onConflict((c) => c.column('id').doUpdateSet(values).where('segments.package.branchId', '=', ctx.branch))
+    .execute()
+  await ctx.audit('segments.package_saved', {
+    entity: 'package',
+    entityId: id,
+    details: { code: input.code, perPersonFils: input.perPersonFils },
+  })
+  await ctx.live('segments')
+  return { ok: true as const }
+}
+
+async function usedToday(ctx: Ctx, room: string): Promise<number> {
+  const row = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select(
+      sql<number>`coalesce(sum(case when kind = 'package' then amount_fils else -amount_fils end), 0)::int`.as(
+        'fils',
+      ),
+    )
+    .where('branchId', '=', ctx.branch)
+    .where('room', '=', room)
+    .where('businessDay', '=', await tradingDay(ctx))
+    .where('packageCode', 'is not', null)
+    .executeTakeFirstOrThrow()
+  return row.fils
+}
+
+/** The stay and its package, as far as a connected hotel system knows them. */
+async function lookUp(ctx: Ctx, room: string) {
+  const system = await systemOf(ctx)
+  const stay = (await system?.findStay(room)) ?? null
+  const pack = stay?.packageCode
+    ? await ctx.tx
+        .selectFrom('segments.package')
+        .selectAll()
+        .where('branchId', '=', ctx.branch)
+        .where('code', '=', stay.packageCode)
+        .where('active', '=', true)
+        .executeTakeFirst()
+    : undefined
+  return { system, stay, pack }
+}
+
+export async function lookUpRoom(ctx: Ctx, room: string): Promise<RoomLookup> {
+  await requireVenue(ctx, HOTEL)
+  const { system, stay, pack } = await lookUp(ctx, room)
+  const left = pack
+    ? packageUse({
+        perPersonFils: pack.perPersonFils,
+        persons: stay?.persons ?? 1,
+        usedFils: await usedToday(ctx, room),
+        openFils: 0,
+      }).leftFils
+    : null
+  return { connected: system !== null, stay, packageLeftFils: left, packageName: pack?.name ?? null }
+}
+
+interface NewPosting {
+  id: string
+  kind: RoomPosting['kind']
+  room: string
+  guestName: string
+  packageCode: string | null
+  checkId: string
+  paymentId: string
+  amountFils: number
+}
+
+/** Writes the posting down and, when there is a hotel system, has it sent once this work is saved. */
+export async function addPosting(ctx: Ctx, posting: NewPosting): Promise<void> {
+  const send = (await systemOf(ctx)) !== null && posting.kind !== 'package'
+  const added = await ctx.tx
+    .insertInto('segments.roomPosting')
+    .values({
+      ...posting,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      businessDay: await tradingDay(ctx),
+      at: ctx.now.toISOString(),
+      state: send ? 'waiting' : 'by_hand',
+    })
+    .onConflict((c) => c.doNothing())
+    .returning('id')
+    .executeTakeFirst()
+  if (!added) return
+  if (send) await ctx.emit('segments.room_posting_due', { postingId: posting.id })
+  await ctx.live('segments', { id: posting.id })
+}
+
+export async function chargeRoom(ctx: Ctx, checkId: string, input: z.output<typeof RoomChargeInput>) {
+  await requireVenue(ctx, HOTEL)
+  // Money the till never sees needs somebody who may give credit.
+  await ctx.allow('payments.on_account')
+  const system = await systemOf(ctx)
+  if (system) {
+    const stay = await system.findStay(input.room)
+    if (!stay) throw invalid('room_not_occupied', 'Nobody is staying in this room')
+  }
+  const result = await payFromAccount(ctx, checkId, {
+    paymentId: input.paymentId,
+    method: 'room_charge',
+    amountFils: input.amountFils,
+    tipFils: input.tipFils,
+    detail: `${input.room} · ${input.guestName}`,
+  })
+  if (!result.repeated) {
+    await addPosting(ctx, {
+      id: input.paymentId,
+      kind: 'charge',
+      room: input.room,
+      guestName: input.guestName,
+      packageCode: null,
+      checkId,
+      paymentId: input.paymentId,
+      amountFils: input.amountFils + input.tipFils,
+    })
+    await ctx.audit('segments.room_charged', {
+      entity: 'payment',
+      entityId: input.paymentId,
+      details: { room: input.room, name: input.guestName, amountFils: input.amountFils },
+    })
+  }
+  return { openFils: result.openFils, invoiceId: result.invoiceId }
+}
+
+/**
+ * The package was paid to the hotel with the room. What it covers is still on this outlet's invoice, with its fees
+ * and VAT, and is owed by the hotel.
+ */
+export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<typeof PackageChargeInput>) {
+  await requireVenue(ctx, HOTEL)
+  await ctx.lock(`segments.room:${ctx.branch}:${input.room}`)
+  const done = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select('amountFils')
+    .where('paymentId', '=', input.paymentId)
+    .where('kind', '=', 'package')
+    .executeTakeFirst()
+  const check = await checkForPayment(ctx, checkId)
+  if (!check) throw notFound('Check')
+  if (done) return { usedFils: done.amountFils, openFils: check.openFils, invoiceId: check.invoiceId }
+  const { stay, pack } = await lookUp(ctx, input.room)
+  if (!stay || !pack) throw invalid('no_package', 'This stay has no package that covers this outlet')
+  const { useFils } = packageUse({
+    perPersonFils: pack.perPersonFils,
+    persons: stay.persons,
+    usedFils: await usedToday(ctx, input.room),
+    openFils: check.openFils,
+  })
+  if (useFils === 0) throw conflict('package_used', 'The package is already used up for today')
+  const result = await payFromAccount(ctx, checkId, {
+    paymentId: input.paymentId,
+    method: 'house_account',
+    amountFils: useFils,
+    tipFils: 0,
+    detail: `${pack.code} · ${input.room} · ${stay.guestName}`,
+  })
+  await addPosting(ctx, {
+    id: input.paymentId,
+    kind: 'package',
+    room: input.room,
+    guestName: stay.guestName,
+    packageCode: pack.code,
+    checkId,
+    paymentId: input.paymentId,
+    amountFils: useFils,
+  })
+  await ctx.audit('segments.package_used', {
+    entity: 'payment',
+    entityId: input.paymentId,
+    details: { room: input.room, code: pack.code, amountFils: useFils },
+  })
+  return { usedFils: useFils, openFils: result.openFils, invoiceId: result.invoiceId }
+}
+
+export async function listPostings(ctx: Ctx, day: string | undefined): Promise<RoomPosting[]> {
+  await requireVenue(ctx, HOTEL)
+  return ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select(['id', 'kind', 'room', 'guestName', 'amountFils', 'at', 'state', 'reference', 'problem'])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '=', day ?? (await tradingDay(ctx)))
+    .orderBy('at', 'desc')
+    .execute() as Promise<RoomPosting[]>
+}
+
+/** Runs after the charge is saved, so the hotel is never charged for something this system then forgot. */
+export async function sendPosting(ctx: Ctx, postingId: string): Promise<void> {
+  const row = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .selectAll()
+    .where('id', '=', postingId)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!row || row.state !== 'waiting') return
+  const system = await systemOf(ctx.inBranch(row.branchId))
+  if (!system) return
+  let reference: string | null = null
+  let problem: string | null = null
+  try {
+    const sent = await system.post({
+      id: row.id,
+      room: row.room,
+      guestName: row.guestName,
+      amountFils: row.kind === 'reversal' ? -row.amountFils : row.amountFils,
+      checkNumber: row.checkId,
+    })
+    reference = sent.reference
+  } catch (error) {
+    problem = error instanceof Error ? error.message : 'The hotel system did not answer'
+  }
+  await ctx.tx
+    .updateTable('segments.roomPosting')
+    .set({ state: problem ? 'failed' : 'sent', reference, problem })
+    .where('id', '=', row.id)
+    .execute()
+  if (problem) {
+    await ctx.notify({
+      kind: 'segments.posting_failed',
+      severity: 'warning',
+      permission: 'segments.hotel',
+      branchId: row.branchId,
+      params: { room: row.room },
+      link: '/hotel/rooms',
+      dedupeKey: `segments.posting:${row.id}`,
+    })
+  }
+  await ctx.live('segments', { id: row.id, branchId: row.branchId })
+}
+
+export async function retryPosting(ctx: Ctx, id: string, input: { byHand: boolean }) {
+  await requireVenue(ctx, HOTEL)
+  const row = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select(['state'])
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!row) throw notFound('Posting')
+  if (row.state === 'sent') throw conflict('already_sent', 'The hotel already has this')
+  await ctx.tx
+    .updateTable('segments.roomPosting')
+    .set({ state: input.byHand ? 'by_hand' : 'waiting', problem: null })
+    .where('id', '=', id)
+    .execute()
+  if (!input.byHand) await ctx.emit('segments.room_posting_due', { postingId: id })
+  await ctx.audit('segments.posting_retried', { entity: 'room_posting', entityId: id, details: input })
+  await ctx.live('segments', { id })
+  return { ok: true as const }
+}
+
+/** Money given back on a room charge or a package goes back to the room or the allowance. */
+export async function onRefund(
+  ctx: Ctx,
+  refund: { refundId: string; paymentId: string; method: string; amountFils: number; tipFils: number },
+): Promise<void> {
+  if (refund.method !== 'room_charge' && refund.method !== 'house_account') return
+  const original = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .selectAll()
+    .where('paymentId', '=', refund.paymentId)
+    .where('kind', '<>', 'reversal')
+    .executeTakeFirst()
+  if (!original) return
+  await addPosting(ctx.inBranch(original.branchId), {
+    id: refund.refundId,
+    kind: 'reversal',
+    room: original.room,
+    guestName: original.guestName,
+    packageCode: original.packageCode,
+    checkId: original.checkId,
+    paymentId: refund.refundId,
+    amountFils: refund.amountFils + refund.tipFils,
+  })
+}

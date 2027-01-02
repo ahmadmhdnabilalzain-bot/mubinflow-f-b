@@ -15,6 +15,7 @@ import { paymentsEvents } from './payments/events.ts'
 import { peopleEvents } from './people/events.ts'
 import { purchasingEvents } from './purchasing/events.ts'
 import { reservationsEvents } from './reservations/events.ts'
+import { segmentsEvents } from './segments/events.ts'
 import { stockEvents } from './stock/events.ts'
 import { syncEvents } from './sync/events.ts'
 import { taxEvents } from './tax/events.ts'
@@ -38,6 +39,7 @@ export const EVENTS = {
   ...nightlifeEvents,
   ...insightsEvents,
   ...operatorEvents,
+  ...segmentsEvents,
   ...syncEvents,
 }
 export type EventName = keyof typeof EVENTS & string

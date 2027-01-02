@@ -3023,6 +3023,79 @@ export interface ReservationsRules {
   rowNode: string | null
 }
 
+export interface SegmentsPackage {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  name: string
+  nameAr: string | null
+  perPersonFils: number
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsRoomPosting {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'charge' | 'reversal' | 'package'
+  room: string
+  guestName: string
+  packageCode: string | null
+  checkId: string
+  paymentId: string
+  amountFils: number
+  businessDay: string
+  at: string
+  state: 'waiting' | 'sent' | 'failed' | 'by_hand'
+  reference: string | null
+  problem: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsSpot {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  kind: 'sunbed' | 'cabana' | 'daybed'
+  zone: string | null
+  col: number
+  row: number
+  menuItemId: string
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsSpotBooking {
+  id: string
+  companyId: string
+  branchId: string
+  spotId: string | null
+  day: string
+  name: string
+  phone: string | null
+  persons: number
+  status: Generated<'booked' | 'arrived' | 'cancelled'>
+  paid: Generated<boolean>
+  orderId: string
+  checkId: string
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockAverage {
   id: string
   companyId: string
@@ -3735,6 +3808,10 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'segments.package': SegmentsPackage
+  'segments.roomPosting': SegmentsRoomPosting
+  'segments.spot': SegmentsSpot
+  'segments.spotBooking': SegmentsSpotBooking
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
   'stock.batch': StockBatch
