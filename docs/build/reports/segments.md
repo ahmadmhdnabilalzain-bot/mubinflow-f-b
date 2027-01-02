@@ -4,7 +4,7 @@
 
 ## 1. Branch and commit
 
-`claude/segments`, checks run on `397d3a45`, which holds `claude/stage-4` up to `1bb8a1b2`. Not merged to `main`.
+`claude/segments`, checks run on `cf11d69b`, which holds `claude/stage-4` up to `9196f05d`. `claude/stage-4` has moved on since and those commits are not merged here. Not merged to `main`.
 
 ## 2. What a user can now do
 
@@ -24,14 +24,14 @@ Each pack shows only in a branch of its kind. How each works: `docs/modules/segm
 ## 3. Proof
 
 ```
-$ pnpm lint        Checked 1793 files. No fixes applied.
+$ pnpm lint        Checked 1883 files. No fixes applied.
 $ pnpm typecheck   (no errors)
 $ pnpm build       (exit 0)
 $ npx vitest run
- Test Files  239 passed (239)
-      Tests  2199 passed (2199)
+ Test Files  261 passed (261)
+      Tests  2321 passed (2321)
 $ pnpm e2e --trace off
-(running when this was committed; the result follows in the next commit)
+  197 passed (11.6m)
 ```
 
 Faults fixed, each tested in `catering.test.ts`, `hotel.test.ts` or `e2e/segments.spec.ts`: asking again after a correction or credit note (1), package refund sent to the room (2), dead invoice link (5), no buyer emirate (6), refunded sunbed stays booked (7), Excel telling reception to type package meals (8), refused charge offered after a refund (9), guests counted per part (10), tip on a room charge, Arabic names on lists, room total with refused charges (11). The tip field has no browser test of its own.
