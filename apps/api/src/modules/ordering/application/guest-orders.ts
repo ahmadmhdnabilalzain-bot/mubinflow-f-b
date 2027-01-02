@@ -2,10 +2,17 @@ import { type Allergen, OrderLineInput, type OrderLineRequest } from '@mubinflow
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { sendLines } from './kitchen.ts'
-import { giveBack, insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
+import {
+  confirmAllergies,
+  giveBack,
+  insertLines,
+  linesById,
+  logAllergyConfirmations,
+  priceLines,
+} from './lines.ts'
 import { attachGuest, openOrder } from './orders.ts'
 import { readSettings } from './settings.ts'
-import { takeOn, touched } from './shared.ts'
+import { allergiesOf, takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
 
 export interface GuestOrderInput {
@@ -29,6 +36,8 @@ export interface GuestOrderInput {
   avoids?: readonly string[]
   /** Staff accept it first, whatever the branch does for tables. The online shop has its own switch. */
   hold?: boolean | undefined
+  /** The kitchen gets it only once it is paid, which has to happen by this moment. */
+  payBy?: string | undefined
 }
 
 export interface GuestOrderResult {
@@ -39,17 +48,27 @@ export interface GuestOrderResult {
   waitingLineIds: string[]
   /** Some or all of it must be accepted by staff first. */
   awaitingStaff: boolean
+  /** Set when it waits for payment. */
+  payBy: string | null
 }
 
 /**
  * Puts a guest's note under the notes already there, with the name of who wrote it, and remembers the name
  * so that a request to be forgotten can take it out.
  */
-async function signOrder(ctx: Ctx, orderId: string, by: string, note: string | undefined): Promise<OrderRow> {
+async function signOrder(
+  ctx: Ctx,
+  orderId: string,
+  by: string,
+  note: string | undefined,
+  allergic: readonly Allergen[],
+): Promise<OrderRow> {
   const order = await lockOpenOrder(ctx, orderId)
   await ctx.tx
     .updateTable('ordering.guestOrder')
     .set({
+      // Somebody at the table is allergic, whoever holds the phone: the kitchen and the waiter must know.
+      allergies: [...new Set([...order.allergies, ...allergic])],
       // The newest are kept if a long evening fills the field the waiter can edit.
       note: note ? [order.note, `${by}: ${note}`].filter(Boolean).join('\n').slice(-4000) : order.note,
       signedBy: by === 'Guest' ? order.signedBy : [...new Set([...order.signedBy, by])],
@@ -115,9 +134,23 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   })
   const by = input.signedAs ?? priced.guest?.name ?? input.customerName ?? 'Guest'
   const note = input.note?.trim().slice(0, 300)
-  order = await signOrder(ctx, orderId, by, note)
+  order = await signOrder(ctx, orderId, by, note, input.allergic ?? [])
   const { acceptGuestOrders } = await readSettings(ctx)
-  const waits = priced.lines.map((l) => (input.hold ?? acceptGuestOrders) || l.needsIdCheck)
+  // Paying first takes the place of staff accepting it. Nothing free has to be paid for.
+  const payFirst = input.payBy && priced.lines.some((l) => l.grossFils > 0) ? input.payBy : undefined
+  const forId = payFirst ? priced.lines.find((l) => l.needsIdCheck) : undefined
+  if (forId) {
+    throw conflict('needs_id_ask', `Please order ${forId.name} with our staff`, { about: forId.name })
+  }
+  const waits = priced.lines.map((l) => !payFirst && ((input.hold ?? acceptGuestOrders) || l.needsIdCheck))
+  if (payFirst) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ payBy: payFirst })
+      .where('id', '=', orderId)
+      .execute()
+    order = await lockOpenOrder(ctx, orderId)
+  }
   const lineIds = await insertLines(
     ctx,
     order,
@@ -129,7 +162,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   )
   const waitingLineIds = lineIds.filter((_, i) => waits[i])
   const goNow = lineIds.filter((_, i) => !waits[i])
-  if (goNow.length > 0) await sendLines(ctx, order, await linesById(ctx, goNow))
+  if (goNow.length > 0 && !payFirst) await sendLines(ctx, order, await linesById(ctx, goNow))
   if (waitingLineIds.length > 0) {
     await ctx.notify({
       kind: 'ordering.guest_order',
@@ -146,6 +179,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     lineIds,
     waitingLineIds,
     awaitingStaff: waitingLineIds.length > 0,
+    payBy: payFirst ?? null,
   }
 }
 
@@ -173,7 +207,7 @@ async function dropLoneFee(ctx: Ctx, orderId: string): Promise<void> {
 export async function answerGuestLines(
   ctx: Ctx,
   orderId: string,
-  input: { accept: boolean; reason?: string | null | undefined },
+  input: { accept: boolean; reason?: string | null | undefined; confirmAllergy?: boolean },
 ): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   const pending = await ctx.tx
@@ -184,6 +218,11 @@ export async function answerGuestLines(
     .execute()
   if (pending.length === 0) throw conflict('nothing_pending', 'Somebody already answered this order')
   const ids = pending.map((p) => p.id)
+  // An allergy may have been told since the guest ordered.
+  if (input.accept) {
+    const known = await allergiesOf(ctx, order)
+    await confirmAllergies(ctx, order, await linesById(ctx, ids), known, input.confirmAllergy ?? false)
+  }
   await ctx.tx
     .updateTable('ordering.orderLine')
     .set({ state: input.accept ? 'draft' : 'removed' })
@@ -212,7 +251,7 @@ export async function answerGuestLines(
       ctx.actor.name,
     )
     await takeOn(ctx, order)
-    await sendLines(ctx, order, lines)
+    await sendLines(ctx, order, lines, { askId: true })
   }
   await touched(ctx, orderId)
 }

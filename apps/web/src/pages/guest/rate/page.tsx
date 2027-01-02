@@ -27,7 +27,7 @@ export default function RatePage() {
     })
   }
   return (
-    <GuestPage>
+    <GuestPage brand={info.data?.brand}>
       <QueryView query={info}>
         {(place) => (
           <>

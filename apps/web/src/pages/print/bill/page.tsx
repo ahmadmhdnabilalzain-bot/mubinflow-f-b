@@ -45,7 +45,20 @@ function Sheet({ bill }: { bill: Bill }) {
     </div>
   )
   return (
-    <article className="grid gap-3 text-sm">
+    <article className="relative grid gap-3 text-sm">
+      {bill.practice && (
+        // Across the whole bill, so that no part of it can be torn off and handed over as real.
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 grid content-around justify-items-center overflow-hidden"
+        >
+          {[1, 2, 3].map((n) => (
+            <span key={n} className="-rotate-45 text-5xl font-black whitespace-nowrap opacity-30">
+              {t('practice.across')}
+            </span>
+          ))}
+        </div>
+      )}
       <header className="text-center">
         <p className="text-lg font-bold">{seller.name}</p>
         <p>{localName({ name: seller.branchName, nameAr: seller.branchNameAr })}</p>
@@ -53,6 +66,9 @@ function Sheet({ bill }: { bill: Bill }) {
         {seller.phone && <p dir="ltr">{seller.phone}</p>}
         {seller.trn && <p>{t('bill.trn', { trn: seller.trn })}</p>}
       </header>
+      {bill.practice && (
+        <p className="border-4 border-black py-2 text-center text-xl font-bold">{t('practice.bill')}</p>
+      )}
       <h1 className="border-y border-black py-1 text-center text-base font-bold">
         {t('bill.not_invoice')}
         {bill.copy && ` · ${t('bill.copy')}`}

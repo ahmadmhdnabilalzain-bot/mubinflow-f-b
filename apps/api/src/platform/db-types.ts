@@ -239,6 +239,265 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface ChannelsApp {
+  id: string
+  companyId: string
+  branchId: string
+  app: string
+  name: string
+  mode: 'by_hand' | 'test' | 'connected'
+  storeRef: string | null
+  secretSealed: string | null
+  vatSeller: 'restaurant' | 'app'
+  appCompany: NullableJson
+  rules: Json
+  terms: Json
+  pricing: Json
+  statementColumns: DefaultedJson
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsAppOrder {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  ref: string
+  code: string
+  source: 'app' | 'hand'
+  state: 'waiting' | 'accepted' | 'ready' | 'handed_over' | 'rejected' | 'cancelled'
+  orderId: string | null
+  orderNumber: number | null
+  checkId: string | null
+  invoiceId: string | null
+  paymentId: string
+  totalFils: number
+  discountFils: Generated<number>
+  netFils: number | null
+  vatFils: number | null
+  lines: Json
+  sold: DefaultedJson
+  customerName: string | null
+  phone: string | null
+  address: string | null
+  note: string | null
+  ownDelivery: Generated<boolean>
+  problems: Generated<string[]>
+  reason: string | null
+  placedAt: string
+  businessDay: string
+  acceptedAt: string | null
+  readyAt: string | null
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsAppSeen {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  soldOut: DefaultedJson
+  cutOffAt: string | null
+  menuSentAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCashHanded {
+  id: string
+  companyId: string
+  branchId: string
+  driverId: string
+  expectedFils: number
+  countedFils: number
+  orderIds: string[]
+  takenBy: string | null
+  takenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDelivery {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  orderNumber: number
+  driverId: string | null
+  state: 'waiting' | 'assigned' | 'out' | 'delivered' | 'failed'
+  address: string
+  customerName: string | null
+  phone: string | null
+  cashFils: Generated<number>
+  cashHandedAt: string | null
+  trackingToken: string
+  assignedAt: string | null
+  outAt: string | null
+  deliveredAt: string | null
+  reason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDifference {
+  id: string
+  companyId: string
+  statementId: string
+  kind: string
+  ref: string | null
+  appOrderId: string | null
+  orderDay: string | null
+  expectedFils: number
+  actualFils: number
+  claimFils: number
+  state: Generated<'open' | 'paid' | 'accepted' | 'reversed'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDriver {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  phone: string | null
+  userId: string | null
+  plate: string | null
+  expires: DefaultedJson
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsInbound {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  ref: string
+  kind: 'order' | 'cancel' | 'picked_up' | 'refused'
+  content: Json
+  receivedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsItemMatch {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  externalId: string
+  externalName: string
+  menuItemId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsMenuItem {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  menuItemId: string
+  leftOut: Generated<boolean>
+  priceFils: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsReply {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  kind: 'accept' | 'reject' | 'ready' | 'availability' | 'store' | 'menu'
+  ref: string | null
+  content: Json
+  queuedAt: string
+  sentAt: string | null
+  attempts: Generated<number>
+  lastError: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsStatement {
+  id: string
+  companyId: string
+  appId: string
+  forBranchId: string
+  fileName: string
+  paidOn: string
+  fromDay: string | null
+  toDay: string | null
+  netFils: number
+  receivedFils: number | null
+  commissionFils: number
+  commissionVatFils: number
+  bookedAt: string | null
+  bookedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsStatementLine {
+  id: string
+  companyId: string
+  statementId: string
+  position: number
+  ref: string
+  appOrderId: string | null
+  netFils: number
+  feeFils: number
+  feeVatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsStore {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  state: 'open' | 'busy' | 'closed'
+  busyMinutes: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceBatch {
   id: string
   companyId: string
@@ -581,6 +840,89 @@ export interface ComplianceVisit {
   fileIds: Generated<string[]>
   recordedByName: string
   recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesBridge {
+  id: string
+  companyId: string
+  branchId: string
+  label: string | null
+  version: string | null
+  host: string | null
+  platform: string | null
+  found: DefaultedJson
+  seenAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesDisplay {
+  id: string
+  companyId: string
+  branchId: string
+  snapshot: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesJob {
+  id: string
+  companyId: string
+  branchId: string
+  peripheralId: string | null
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  sourceKey: string | null
+  title: string
+  doc: NullableJson
+  refId: string | null
+  amountFils: number | null
+  copy: Generated<boolean>
+  state: Generated<'waiting' | 'sending' | 'done' | 'failed' | 'unsure' | 'cancelled'>
+  error: string | null
+  outcome: 'approved' | 'declined' | 'cancelled' | null
+  grams: number | null
+  attempt: Generated<number>
+  slip: string | null
+  tried: Generated<string[]>
+  queuedAt: string
+  claimedBy: string | null
+  claimedAt: string | null
+  finishedAt: string | null
+  dismissedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesPeripheral {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'printer' | 'terminal' | 'scale'
+  name: string
+  connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
+  address: Generated<string>
+  bridgeId: string | null
+  widthDots: Generated<number>
+  cuts: Generated<boolean>
+  drawer: Generated<boolean>
+  spareId: string | null
+  tillId: string | null
+  provider: 'test' | 'ngenius' | null
+  routes: DefaultedJson
+  status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
+  statusAt: string | null
+  lastPrintedAt: string | null
+  archivedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1169,16 +1511,6 @@ export interface IdentityLoginAttempt {
   at: Generated<string>
 }
 
-export interface IdentityOperatorUser {
-  id: string
-  email: string
-  name: string
-  passwordHash: string
-  totpSecret: string | null
-  disabledAt: string | null
-  createdAt: Generated<string>
-}
-
 export interface IdentityRole {
   id: string
   companyId: string
@@ -1379,6 +1711,238 @@ export interface InboxVisit {
   guestId: string
   at: string
   items: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsAlertRule {
+  id: string
+  companyId: string
+  kind: string
+  enabled: boolean
+  threshold: number | null
+  userId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsBillPrint {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  orderId: string
+  checkId: string
+  copy: number
+  totalFils: number
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsCost {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  lineId: string | null
+  part: Generated<number>
+  menuItemId: string | null
+  channel: string | null
+  costFils: number
+  incomplete: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsDaySummary {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  madeAt: string
+  figures: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsDiscount {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  orderId: string
+  kind: string
+  value: number
+  reason: string
+  byName: string
+  approvedByName: string | null
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsDrawerCount {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  staffId: string
+  expectedFils: number
+  countedFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsIngredientPrice {
+  id: string
+  companyId: string
+  ingredientId: string
+  billId: string
+  date: string
+  unitPriceMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsReportSchedule {
+  id: string
+  companyId: string
+  report: string
+  forBranchId: string | null
+  compare: Generated<string>
+  every: 'day' | 'week' | 'month'
+  userIds: string[]
+  lastSent: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsSale {
+  id: string
+  companyId: string
+  branchId: string
+  doc: 'invoice' | 'credit_note'
+  invoiceId: string
+  number: string
+  businessDay: string
+  issuedAt: string
+  hour: number
+  channel: string
+  orderId: string | null
+  staffId: string | null
+  tableName: string | null
+  covers: number | null
+  replacesInvoiceId: string | null
+  reason: string | null
+  byName: string | null
+  netFils: number
+  discountFils: number
+  serviceChargeFils: number
+  municipalityFeeFils: number
+  vatFils: number
+  roundingFils: number
+  totalFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsSaleLine {
+  id: string
+  companyId: string
+  branchId: string
+  saleId: string
+  position: number
+  businessDay: string
+  channel: string
+  lineId: string
+  menuItemId: string | null
+  name: string
+  nameAr: string | null
+  type: string
+  qty: number
+  grossFils: number
+  discountFils: number
+  netFils: number
+  vatFils: number
+  vatCategory: string
+  costFils: Generated<number>
+  costed: Generated<boolean>
+  incomplete: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsScreenSeen {
+  id: string
+  companyId: string
+  branchId: string
+  deviceId: string
+  seenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsTender {
+  id: string
+  companyId: string
+  branchId: string
+  sourceType: 'sale' | 'refund'
+  sourceId: string
+  businessDay: string
+  method: string
+  amountFils: number
+  tipFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsVoid {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  orderId: string
+  menuItemId: string | null
+  name: string | null
+  nameAr: string | null
+  qty: number
+  valueFils: number
+  made: boolean
+  afterBill: boolean
+  reason: string
+  channel: string
+  byName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1589,6 +2153,541 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LibraryPictureFile {
+  id: string
+  companyId: string
+  pictureKey: string
+  fileId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeAdmission {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  entryId: string | null
+  direction: 'in' | 'out'
+  people: number
+  reentry: Generated<boolean>
+  wristband: string | null
+  creditFils: Generated<number>
+  doorBillId: string | null
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeBottle {
+  id: string
+  companyId: string
+  branchId: string
+  guestName: string
+  phone: string | null
+  itemName: string
+  levelPct: number
+  place: string | null
+  storedAt: string
+  expiresOn: string
+  state: Generated<'stored' | 'returned' | 'discarded'>
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeCloak {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  number: number
+  items: number
+  note: string | null
+  wristband: string | null
+  outAt: string
+  returnedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeCoalRound {
+  id: string
+  companyId: string
+  branchId: string
+  sessionId: string
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeComp {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  kind: 'comp' | 'token'
+  orderId: string | null
+  lineId: string | null
+  valueFils: Generated<number>
+  userId: string | null
+  userName: string
+  tokenCode: string | null
+  redeemedAt: string | null
+  note: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeCreditUse {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  wristband: string
+  orderId: string
+  amountFils: number
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeDoorBill {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  entryId: string | null
+  kind: 'cover' | 'ticket'
+  orderId: string
+  checkId: string
+  name: string
+  people: number
+  amountFils: number
+  paidAt: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeEvent {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  name: string
+  nameAr: string | null
+  doorsAt: string
+  capacity: number
+  entertainment: boolean
+  special: boolean
+  ticketed: boolean
+  coverFils: number
+  creditFils: number
+  feeFils: Generated<number>
+  promoFils: Generated<number>
+  status: Generated<'draft' | 'published' | 'cancelled'>
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeListEntry {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  kind: 'guest' | 'ticket'
+  name: string
+  phone: string | null
+  plusOnes: Generated<number>
+  promoterId: string | null
+  cutoffAt: string | null
+  note: string | null
+  paysCover: Generated<boolean>
+  status: Generated<'listed' | 'cancelled'>
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeLostItem {
+  id: string
+  companyId: string
+  branchId: string
+  description: string
+  place: string | null
+  foundAt: string
+  state: Generated<'held' | 'returned' | 'discarded'>
+  claimedBy: string | null
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeNightSale {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  documentId: string
+  netFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifePromoter {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  kind: 'promoter' | 'host'
+  perGuestFils: Generated<number>
+  spendBp: Generated<number>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeRefusal {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  entryId: string | null
+  name: string | null
+  people: number
+  reason: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeShishaSession {
+  id: string
+  companyId: string
+  branchId: string
+  label: string
+  orderId: string | null
+  flavour: string
+  seats: number
+  startedAt: string
+  endsBy: string
+  coalEveryMinutes: number
+  nextCoalAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTab {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  name: string
+  status: Generated<'open' | 'closed' | 'walked_out'>
+  holdFils: Generated<number>
+  holdRef: string | null
+  holdProvider: string | null
+  holdState: Generated<'none' | 'held' | 'captured' | 'released'>
+  walkoutFils: Generated<number>
+  openedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTablePrice {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  tableId: string
+  minSpendFils: number
+  perPerson: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeVipBooking {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  tableId: string
+  name: string
+  phone: string | null
+  covers: number
+  promoterId: string | null
+  minSpendFils: number
+  status: Generated<'booked' | 'seated' | 'closed' | 'cancelled'>
+  orderId: string | null
+  shortfall: Generated<'none' | 'charged' | 'waived'>
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorBackupReport {
+  id: string
+  companyId: string
+  branchId: string
+  at: string
+  ok: boolean
+  detail: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorBusiness {
+  singleton: Generated<boolean>
+  sellerCompanyId: string | null
+  sellerBranchId: string | null
+  selling: Generated<boolean>
+  trialDays: Generated<number>
+  pausePercent: Generated<number>
+  supportPhone: string | null
+  supportEmail: string | null
+  supportHours: string | null
+}
+
+export interface OperatorCharge {
+  id: string
+  companyId: string
+  periodStart: string
+  periodEnd: string
+  issuedOn: string
+  dueOn: string
+  netFils: number
+  vatFils: number
+  totalFils: number
+  invoiceId: string
+  invoiceNumber: string
+  paidOn: string | null
+  paidMethod: string | null
+  paidReference: string | null
+  cancelledAt: string | null
+  cancelReason: string | null
+  creditNoteNumber: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorClosure {
+  id: string
+  companyId: string
+  requestedByName: string
+  reason: string | null
+  closeOn: string
+  closedAt: string | null
+  erasedGuests: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorCustomerOf {
+  id: string
+  companyId: string
+  resellerId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorLicence {
+  id: string
+  companyId: string
+  branchId: string
+  body: string
+  signature: string
+  publicKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorLog {
+  id: string
+  at: string
+  staffId: string | null
+  staffName: string
+  action: string
+  aboutCompanyId: string | null
+  details: DefaultedJson
+}
+
+export interface OperatorNotice {
+  id: string
+  kind: 'info' | 'maintenance' | 'incident'
+  titleEn: string
+  titleAr: string
+  bodyEn: string
+  bodyAr: string
+  startsAt: string
+  endsAt: string | null
+  emergency: Generated<boolean>
+  resolvedAt: string | null
+  createdAt: Generated<string>
+}
+
+export interface OperatorPause {
+  id: string
+  companyId: string
+  fromDate: string
+  untilDate: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  creditedDays: Generated<number>
+}
+
+export interface OperatorPlan {
+  code: string
+  kind: 'plan' | 'addon'
+  monthlyFils: number
+  yearlyFils: number
+  sort: number
+}
+
+export interface OperatorReseller {
+  id: string
+  name: string
+  supportPhone: string | null
+  supportEmail: string | null
+  supportHours: string | null
+  sellerCompanyId: string | null
+  sellerBranchId: string | null
+  disabledAt: string | null
+  createdAt: Generated<string>
+}
+
+export interface OperatorResellerPrice {
+  resellerId: string
+  code: string
+  monthlyFils: number
+  yearlyFils: number
+}
+
+export interface OperatorSigningKey {
+  singleton: Generated<boolean>
+  privateSealed: string
+  publicKey: string
+}
+
+export interface OperatorStaff {
+  id: string
+  email: string
+  name: string
+  passwordHash: string
+  totpSecret: string | null
+  disabledAt: string | null
+  createdAt: Generated<string>
+  role: Generated<'owner' | 'sales' | 'support'>
+  totpLastStep: number | null
+  resellerId: string | null
+}
+
+export interface OperatorSubscription {
+  id: string
+  companyId: string
+  status: 'trial' | 'active'
+  plan: string | null
+  addons: Generated<string[]>
+  period: Generated<'month' | 'year'>
+  price: DefaultedJson
+  trialEndsOn: string | null
+  billedThrough: string | null
+  suspendFrom: string | null
+  suspendReason: string | null
+  pausedFrom: string | null
+  pausedUntil: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  adjustFils: Generated<number>
+}
+
+export interface OperatorSupportGrant {
+  id: string
+  companyId: string
+  grantedBy: string | null
+  grantedByName: string
+  reason: string | null
+  startsAt: string
+  expiresAt: string
+  endedAt: string | null
+  endedByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorSupportView {
+  id: string
+  companyId: string
+  grantId: string
+  staffId: string
+  staffName: string
+  at: string
+  path: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorTrustedKey {
+  singleton: Generated<boolean>
+  publicKey: string
+}
+
 export interface OrderingCheckItem {
   id: string
   companyId: string
@@ -1712,7 +2811,12 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  idCheckedAge: number | null
+  idCheckedBy: string | null
+  payBy: string | null
   unproven: Generated<boolean>
+  practice: Generated<boolean>
+  trainingId: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -1782,6 +2886,7 @@ export interface OrderingOrderLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clientKey: string | null
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
 }
@@ -1797,6 +2902,7 @@ export interface OrderingOrderTable {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clearedAt: string | null
 }
 
 export interface OrderingReason {
@@ -1813,6 +2919,19 @@ export interface OrderingReason {
   rowNode: string | null
 }
 
+export interface OrderingReceiptSend {
+  id: string
+  companyId: string
+  branchId: string
+  invoiceId: string
+  phoneHash: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingShop {
   id: string
   companyId: string
@@ -1823,6 +2942,7 @@ export interface OrderingShop {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  busy: Generated<boolean>
 }
 
 export interface OrderingStation {
@@ -1863,6 +2983,8 @@ export interface OrderingTicket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allergySeen: Generated<string[]>
+  allergySeenBy: string | null
 }
 
 export interface OrderingTicketLine {
@@ -1878,6 +3000,37 @@ export interface OrderingTicketLine {
   options: DefaultedJson
   readyAt: string | null
   cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingTraining {
+  id: string
+  companyId: string
+  branchId: string
+  userId: string
+  userName: string
+  startedBy: string
+  startedAt: string
+  endsAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  screenId: string | null
+  screenName: string | null
+  live: Generated<boolean>
+}
+
+export interface OrderingVisitRating {
+  id: string
+  companyId: string
+  branchId: string
+  about: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2170,6 +3323,33 @@ export interface PeopleAdvanceRepayment {
   rowNode: string | null
 }
 
+export interface PeopleAnnouncement {
+  id: string
+  companyId: string
+  branchId: string | null
+  job: string | null
+  texts: Json
+  createdBy: string | null
+  createdByName: string
+  createdAt: string
+  withdrawnAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleAnnouncementRead {
+  id: string
+  companyId: string
+  announcementId: string
+  staffId: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleBank {
   id: string
   companyId: string
@@ -2248,6 +3428,8 @@ export interface PeopleDocument {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  course: string | null
+  provider: string | null
 }
 
 export interface PeopleHolidayYear {
@@ -2364,6 +3546,7 @@ export interface PeoplePayrollLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  branchMinutes: NullableJson
 }
 
 export interface PeoplePunch {
@@ -2401,6 +3584,8 @@ export interface PeopleSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  localHour: number | null
+  covers: number | null
 }
 
 export interface PeopleShift {
@@ -2638,11 +3823,69 @@ export interface PlatformJobRun {
   rowNode: string | null
 }
 
+export interface PlatformMailAccount {
+  id: string
+  companyId: string
+  provider: 'http' | 'test'
+  url: Generated<string>
+  fromAddress: Generated<string>
+  fromName: Generated<string>
+  sealedToken: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformNode {
   id: Generated<string>
   kind: Generated<'cloud' | 'venue'>
   companyId: string | null
   singleton: Generated<boolean>
+}
+
+export interface PlatformNoticeDelivery {
+  id: string
+  companyId: string
+  notificationId: string
+  userId: string
+  channel: 'push' | 'email' | 'whatsapp'
+  status: Generated<'queued' | 'sending' | 'sent' | 'failed' | 'skipped'>
+  notBefore: string
+  attempts: Generated<number>
+  problem: string | null
+  claimedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformNoticePreference {
+  id: string
+  companyId: string
+  userId: string
+  kind: string
+  inApp: boolean
+  push: boolean
+  email: boolean
+  whatsapp: boolean
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformNoticeQuiet {
+  id: string
+  companyId: string
+  userId: string
+  quietFrom: string | null
+  quietTo: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PlatformNotification {
@@ -2671,6 +3914,26 @@ export interface PlatformNotificationRead {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface PlatformPushSubscription {
+  id: string
+  companyId: string
+  userId: string
+  endpoint: string
+  p256dh: string
+  auth: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformServerKey {
+  name: string
+  publicKey: string
+  sealedPrivateKey: string
+  createdAt: Generated<string>
 }
 
 export interface PlatformSession {
@@ -2733,6 +3996,7 @@ export interface PlatformSyncPeer {
   clockSkewMs: number | null
   version: string | null
   lastError: string | null
+  recoverId: string | null
 }
 
 export interface PlatformSyncReference {
@@ -2787,6 +4051,25 @@ export interface PurchasingBill {
   rowNode: string | null
 }
 
+export interface PurchasingBillDraft {
+  id: string
+  companyId: string
+  branchId: string
+  fileId: string
+  fileMime: string
+  status: 'waiting' | 'reading' | 'ready' | 'failed' | 'posted' | 'discarded'
+  problem: string | null
+  reading: NullableJson
+  reader: string | null
+  billId: string | null
+  claimedAt: string | null
+  madeBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingBillLine {
   id: string
   companyId: string
@@ -2804,6 +4087,7 @@ export interface PurchasingBillLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  writeOffMonths: number | null
 }
 
 export interface PurchasingCredit {
@@ -2831,6 +4115,20 @@ export interface PurchasingCreditLine {
   netFils: number
   vatFils: number
   returnedQty: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingLineAlias {
+  id: string
+  companyId: string
+  supplierId: string
+  textKey: string
+  account: string
+  ingredientId: string | null
+  perUnitQty: number | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2872,6 +4170,29 @@ export interface PurchasingOrderLine {
   rowNode: string | null
 }
 
+export interface PurchasingOrderSend {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  channel: 'email' | 'whatsapp'
+  recipient: string
+  subject: Generated<string>
+  sealedBody: string | null
+  status: 'queued' | 'sending' | 'sent' | 'failed'
+  problem: string | null
+  linkHash: string
+  messageId: string | null
+  claimedAt: string | null
+  sentBy: string | null
+  openedAt: string | null
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPayment {
   id: string
   companyId: string
@@ -2895,6 +4216,17 @@ export interface PurchasingPrice {
   priceFils: number
   validFrom: string
   recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingReaderAccount {
+  id: string
+  companyId: string
+  provider: 'claude' | 'test'
+  sealedKey: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2945,6 +4277,22 @@ export interface PurchasingReceiptLine {
   rowNode: string | null
 }
 
+export interface PurchasingStandingOrder {
+  id: string
+  companyId: string
+  branchId: string
+  supplierId: string
+  weekdays: number[]
+  lines: Json
+  note: string | null
+  active: Generated<boolean>
+  lastMadeOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingSupplier {
   id: string
   companyId: string
@@ -2965,6 +4313,7 @@ export interface PurchasingSupplier {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  orderLanguage: Generated<'en' | 'ar'>
 }
 
 export interface ReservationsOccupancy {
@@ -3040,6 +4389,468 @@ export interface ReservationsRules {
   companyId: string
   branchId: string
   rules: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsBag {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  orderNumber: number
+  channel: string
+  customer: string | null
+  status: Generated<'packing' | 'ready' | 'handed'>
+  lines: Json
+  rider: string | null
+  riderSince: string | null
+  createdAt: string
+  handedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsBeachPage {
+  id: string
+  companyId: string
+  branchId: string
+  online: Generated<boolean>
+  passItemIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsBuffetSitting {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  checkId: string
+  tables: string
+  adults: number
+  children: number
+  freeChildren: number
+  startedAt: string
+  endsAt: string
+  warnAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsCakeOrder {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  status: Generated<'ordered' | 'ready' | 'collected' | 'cancelled'>
+  dueDay: string
+  dueTime: string | null
+  name: string
+  phone: string | null
+  lines: Json
+  designNote: string | null
+  photoFileId: string | null
+  depositFils: Generated<number>
+  depositPaymentId: string | null
+  orderId: string | null
+  checkId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsCalibration {
+  id: string
+  companyId: string
+  branchId: string
+  ingredientId: string
+  qty: number
+  shots: number
+  at: string
+  byName: string
+  businessDay: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsCup {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  orderNumber: number
+  lineId: string
+  position: number
+  ofTotal: number
+  name: string | null
+  drink: string
+  drinkAr: string | null
+  options: string
+  optionsAr: string
+  note: string | null
+  createdAt: string
+  madeAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsEvent {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  status: Generated<'inquiry' | 'quoted' | 'accepted' | 'done' | 'cancelled'>
+  title: string
+  clientName: string
+  phone: string | null
+  email: string | null
+  trn: string | null
+  address: string | null
+  day: string
+  startTime: string | null
+  place: string | null
+  guests: number
+  note: string | null
+  acceptedVersion: number | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  goodsTakenAt: string | null
+  goodsLineIds: Generated<string[]>
+  otherCostFils: Generated<number>
+  acceptedBy: string | null
+}
+
+export interface SegmentsEventInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  kind: 'deposit' | 'progress' | 'final'
+  invoiceId: string
+  invoiceNumber: string
+  totalFils: number
+  creditedFils: Generated<number>
+  method: string
+  shares: Json
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsEventItem {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  kind: 'pick' | 'hire'
+  name: string
+  qty: number
+  supplier: string | null
+  done: Generated<boolean>
+  position: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsFranchise {
+  id: string
+  companyId: string
+  franchiseBranchId: string
+  royaltyBp: number
+  marketingBp: number
+  minimumFils: Generated<number>
+  lockMenu: Generated<boolean>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsFranchiseSale {
+  id: string
+  companyId: string
+  branchId: string
+  sourceId: string
+  day: string
+  netFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsInternalOrder {
+  id: string
+  companyId: string
+  fromBranchId: string
+  kitchenBranchId: string
+  number: number
+  status: Generated<'requested' | 'sent' | 'received' | 'cancelled'>
+  needDay: string
+  note: string | null
+  lines: Json
+  requestedAt: string
+  requestedBy: string
+  receivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  transferId: string | null
+}
+
+export interface SegmentsMealAccount {
+  id: string
+  companyId: string
+  name: string
+  code: string
+  kind: 'prepaid' | 'company'
+  payer: string | null
+  dailyLimitFils: number | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsMealMovement {
+  id: string
+  companyId: string
+  accountId: string | null
+  payer: string | null
+  takenAtBranchId: string
+  kind: 'top_up' | 'meal' | 'refund' | 'bill_paid' | 'given_back'
+  amountFils: number
+  paymentId: string
+  checkId: string | null
+  at: string
+  businessDay: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsPackage {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  name: string
+  nameAr: string | null
+  perPersonFils: number
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsPopup {
+  id: string
+  companyId: string
+  branchRef: string
+  name: string
+  day: string
+  place: string
+  open: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsQuote {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  version: number
+  guests: number
+  lines: Json
+  depositBp: number
+  totalFils: number
+  validUntil: string | null
+  note: string | null
+  createdAt: string
+  createdBy: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsQuoteSend {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  version: number
+  channel: 'email' | 'whatsapp'
+  recipient: string
+  language: 'en' | 'ar'
+  linkKey: string
+  status: Generated<'queued' | 'sent' | 'failed'>
+  problem: string | null
+  messageId: string | null
+  at: string
+  sentBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsRoomPosting {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'charge' | 'reversal' | 'package'
+  room: string
+  guestName: string
+  packageCode: string | null
+  checkId: string
+  paymentId: string
+  amountFils: number
+  businessDay: string
+  at: string
+  state: 'waiting' | 'sent' | 'failed' | 'by_hand'
+  reference: string | null
+  problem: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsSpot {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  kind: 'sunbed' | 'cabana' | 'daybed'
+  zone: string | null
+  col: number
+  row: number
+  menuItemId: string
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsSpotBooking {
+  id: string
+  companyId: string
+  branchId: string
+  spotId: string | null
+  day: string
+  name: string
+  phone: string | null
+  persons: number
+  status: Generated<'booked' | 'arrived' | 'cancelled'>
+  paid: Generated<boolean>
+  orderId: string
+  checkId: string
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsSupplyItem {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  unit: string
+  transferPriceFils: number
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  ingredientId: string | null
+  unitQty: number | null
+}
+
+export interface SetupImportChange {
+  id: string
+  companyId: string
+  branchId: string
+  runId: string
+  position: number
+  what: string
+  recordId: string
+  name: string
+  action: 'created' | 'updated'
+  data: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SetupImportRun {
+  id: string
+  companyId: string
+  branchId: string
+  kind: string
+  source: string
+  at: string
+  byName: string
+  created: Generated<number>
+  updated: Generated<number>
+  undoneAt: string | null
+  undoneBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SetupMark {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  value: 'skipped' | 'done'
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SetupOldTillDay {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  amountFils: number
+  note: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3125,6 +4936,17 @@ export interface StockCountLine {
   rowNode: string | null
 }
 
+export interface StockDecision {
+  id: string
+  companyId: string
+  key: string
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockIngredient {
   id: string
   companyId: string
@@ -3147,6 +4969,7 @@ export interface StockIngredient {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  mergedInto: string | null
 }
 
 export interface StockLevel {
@@ -3190,7 +5013,7 @@ export interface StockMovement {
   placeId: string
   ingredientId: string
   batchId: string | null
-  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out'
+  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out' | 'join' | 'move'
   qty: number
   valueMicro: Generated<number>
   sourceId: string
@@ -3324,6 +5147,20 @@ export interface StockTransferLine {
   sentQty: number | null
   receivedQty: number | null
   unitCostMicro: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockTransferRefusal {
+  id: string
+  companyId: string
+  transferId: string
+  refusedBranchId: string
+  reason: string
+  photoFileIds: Generated<string[]>
+  byName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3581,6 +5418,21 @@ export interface TaxVatReturnItem {
   rowNode: string | null
 }
 
+export interface UpkeepRun {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate'
+  ok: boolean
+  at: string
+  detail: Generated<string>
+  sizeBytes: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DB {
   'catalog.availability': CatalogAvailability
   'catalog.comboChoice': CatalogComboChoice
@@ -3596,6 +5448,20 @@ export interface DB {
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockBlock': CatalogStockBlock
+  'channels.app': ChannelsApp
+  'channels.appOrder': ChannelsAppOrder
+  'channels.appSeen': ChannelsAppSeen
+  'channels.cashHanded': ChannelsCashHanded
+  'channels.delivery': ChannelsDelivery
+  'channels.difference': ChannelsDifference
+  'channels.driver': ChannelsDriver
+  'channels.inbound': ChannelsInbound
+  'channels.itemMatch': ChannelsItemMatch
+  'channels.menuItem': ChannelsMenuItem
+  'channels.reply': ChannelsReply
+  'channels.statement': ChannelsStatement
+  'channels.statementLine': ChannelsStatementLine
+  'channels.store': ChannelsStore
   'compliance.batch': ComplianceBatch
   'compliance.checkPlan': ComplianceCheckPlan
   'compliance.chemical': ComplianceChemical
@@ -3614,6 +5480,10 @@ export interface DB {
   'compliance.sentLine': ComplianceSentLine
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
+  'devices.bridge': DevicesBridge
+  'devices.display': DevicesDisplay
+  'devices.job': DevicesJob
+  'devices.peripheral': DevicesPeripheral
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
@@ -3648,7 +5518,6 @@ export interface DB {
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
   'identity.loginAttempt': IdentityLoginAttempt
-  'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
@@ -3662,6 +5531,19 @@ export interface DB {
   'inbox.quickReply': InboxQuickReply
   'inbox.thread': InboxThread
   'inbox.visit': InboxVisit
+  'insights.alertRule': InsightsAlertRule
+  'insights.billPrint': InsightsBillPrint
+  'insights.cost': InsightsCost
+  'insights.daySummary': InsightsDaySummary
+  'insights.discount': InsightsDiscount
+  'insights.drawerCount': InsightsDrawerCount
+  'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.reportSchedule': InsightsReportSchedule
+  'insights.sale': InsightsSale
+  'insights.saleLine': InsightsSaleLine
+  'insights.screenSeen': InsightsScreenSeen
+  'insights.tender': InsightsTender
+  'insights.void': InsightsVoid
   'ledger.account': LedgerAccount
   'ledger.bankLine': LedgerBankLine
   'ledger.bill': LedgerBill
@@ -3674,6 +5556,42 @@ export interface DB {
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring
   'ledger.settlement': LedgerSettlement
+  'library.pictureFile': LibraryPictureFile
+  'nightlife.admission': NightlifeAdmission
+  'nightlife.bottle': NightlifeBottle
+  'nightlife.cloak': NightlifeCloak
+  'nightlife.coalRound': NightlifeCoalRound
+  'nightlife.comp': NightlifeComp
+  'nightlife.creditUse': NightlifeCreditUse
+  'nightlife.doorBill': NightlifeDoorBill
+  'nightlife.event': NightlifeEvent
+  'nightlife.listEntry': NightlifeListEntry
+  'nightlife.lostItem': NightlifeLostItem
+  'nightlife.nightSale': NightlifeNightSale
+  'nightlife.promoter': NightlifePromoter
+  'nightlife.refusal': NightlifeRefusal
+  'nightlife.shishaSession': NightlifeShishaSession
+  'nightlife.tab': NightlifeTab
+  'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.vipBooking': NightlifeVipBooking
+  'operator.backupReport': OperatorBackupReport
+  'operator.business': OperatorBusiness
+  'operator.charge': OperatorCharge
+  'operator.closure': OperatorClosure
+  'operator.customerOf': OperatorCustomerOf
+  'operator.licence': OperatorLicence
+  'operator.log': OperatorLog
+  'operator.notice': OperatorNotice
+  'operator.pause': OperatorPause
+  'operator.plan': OperatorPlan
+  'operator.reseller': OperatorReseller
+  'operator.resellerPrice': OperatorResellerPrice
+  'operator.signingKey': OperatorSigningKey
+  'operator.staff': OperatorStaff
+  'operator.subscription': OperatorSubscription
+  'operator.supportGrant': OperatorSupportGrant
+  'operator.supportView': OperatorSupportView
+  'operator.trustedKey': OperatorTrustedKey
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
@@ -3684,10 +5602,13 @@ export interface DB {
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
+  'ordering.training': OrderingTraining
+  'ordering.visitRating': OrderingVisitRating
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway
@@ -3703,6 +5624,8 @@ export interface DB {
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment
+  'people.announcement': PeopleAnnouncement
+  'people.announcementRead': PeopleAnnouncementRead
   'people.bank': PeopleBank
   'people.checklist': PeopleChecklist
   'people.checklistItem': PeopleChecklistItem
@@ -3733,9 +5656,15 @@ export interface DB {
   'platform.file': PlatformFile
   'platform.idempotency': PlatformIdempotency
   'platform.jobRun': PlatformJobRun
+  'platform.mailAccount': PlatformMailAccount
   'platform.node': PlatformNode
+  'platform.noticeDelivery': PlatformNoticeDelivery
+  'platform.noticePreference': PlatformNoticePreference
+  'platform.noticeQuiet': PlatformNoticeQuiet
   'platform.notification': PlatformNotification
   'platform.notificationRead': PlatformNotificationRead
+  'platform.pushSubscription': PlatformPushSubscription
+  'platform.serverKey': PlatformServerKey
   'platform.session': PlatformSession
   'platform.setting': PlatformSetting
   'platform.syncConflict': PlatformSyncConflict
@@ -3745,26 +5674,58 @@ export interface DB {
   'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
   'purchasing.bill': PurchasingBill
+  'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
+  'purchasing.lineAlias': PurchasingLineAlias
   'purchasing.order': PurchasingOrder
   'purchasing.orderLine': PurchasingOrderLine
+  'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.price': PurchasingPrice
+  'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
+  'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'segments.bag': SegmentsBag
+  'segments.beachPage': SegmentsBeachPage
+  'segments.buffetSitting': SegmentsBuffetSitting
+  'segments.cakeOrder': SegmentsCakeOrder
+  'segments.calibration': SegmentsCalibration
+  'segments.cup': SegmentsCup
+  'segments.event': SegmentsEvent
+  'segments.eventInvoice': SegmentsEventInvoice
+  'segments.eventItem': SegmentsEventItem
+  'segments.franchise': SegmentsFranchise
+  'segments.franchiseSale': SegmentsFranchiseSale
+  'segments.internalOrder': SegmentsInternalOrder
+  'segments.mealAccount': SegmentsMealAccount
+  'segments.mealMovement': SegmentsMealMovement
+  'segments.package': SegmentsPackage
+  'segments.popup': SegmentsPopup
+  'segments.quote': SegmentsQuote
+  'segments.quoteSend': SegmentsQuoteSend
+  'segments.roomPosting': SegmentsRoomPosting
+  'segments.spot': SegmentsSpot
+  'segments.spotBooking': SegmentsSpotBooking
+  'segments.supplyItem': SegmentsSupplyItem
+  'setup.importChange': SetupImportChange
+  'setup.importRun': SetupImportRun
+  'setup.mark': SetupMark
+  'setup.oldTillDay': SetupOldTillDay
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.count': StockCount
   'stock.countLine': StockCountLine
+  'stock.decision': StockDecision
   'stock.ingredient': StockIngredient
   'stock.level': StockLevel
   'stock.log': StockLog
@@ -3777,6 +5738,7 @@ export interface DB {
   'stock.saleVoid': StockSaleVoid
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
+  'stock.transferRefusal': StockTransferRefusal
   'tax.cashPayment': TaxCashPayment
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine
@@ -3790,4 +5752,5 @@ export interface DB {
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
+  'upkeep.run': UpkeepRun
 }

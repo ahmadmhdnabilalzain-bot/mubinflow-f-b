@@ -63,7 +63,7 @@ export function problemText(x: Tools, error: unknown): string {
   }
   const params: Record<string, string> = {}
   for (const [key, value] of Object.entries(details)) {
-    if (typeof value === 'string') params[key] = value
+    if (typeof value === 'string') params[key] = key === 'at' ? x.time(value) : value
     if (typeof value === 'number') params[key] = /fils/i.test(key) ? x.money(value) : String(value)
   }
   return x.maybe(`error.${code}`, params) ?? x.t('error.unexpected')

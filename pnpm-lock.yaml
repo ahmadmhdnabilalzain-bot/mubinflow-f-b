@@ -56,6 +56,9 @@ importers:
       '@mubinflow/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@mubinflow/dish-library':
+        specifier: workspace:*
+        version: link:../../packages/dish-library
       '@mubinflow/uae-rules':
         specifier: workspace:*
         version: link:../../packages/uae-rules
@@ -84,6 +87,8 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+
+  apps/bridge: {}
 
   apps/web:
     dependencies:
@@ -168,6 +173,12 @@ importers:
         version: 4.6.7
 
   packages/core: {}
+
+  packages/dish-library:
+    dependencies:
+      '@mubinflow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/uae-rules:
     dependencies:

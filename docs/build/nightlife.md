@@ -1,6 +1,6 @@
 # bars, lounges and nightclubs (module `nightlife`, migrations 2250-2299)
 
-Starts from `claude/stage-2`.
+Starts from `claude/stage-3`.
 
 Checklist 7.13. Venue types bar, nightclub, shisha.
 

@@ -4,7 +4,8 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { json } from '../../../../platform/db.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
 import { guestForOrder } from '../../../guests/index.ts'
-import { LIMITS, timeProblem, within } from '../../domain/guest.ts'
+import { onlinePaymentsOn } from '../../../payments/index.ts'
+import { LIMITS, nextFreeTime, ordersByPhone, pace, timeProblem, within } from '../../domain/guest.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
@@ -13,6 +14,7 @@ import { judgeUnproven, openForNumber, vouchedFor } from './unproven.ts'
 import {
   assertNotOver,
   blockedBy,
+  guestSettings,
   lockVisit,
   modeOf,
   type Standing,
@@ -66,7 +68,7 @@ async function checkLimits(ctx: Ctx, visit: Visit, lines: number): Promise<void>
 }
 
 interface ShopOrder {
-  /** Nobody vouches for the number. */
+  /** Nobody vouches for the number, and the kitchen would start before any money is there. */
   unproven: boolean
   /** Staff accept it before the kitchen hears of it. */
   hold: boolean
@@ -77,6 +79,36 @@ interface ShopOrder {
   fee: { name: string; nameAr: string; fils: number } | null
   minOrderFils: number
   settings: ShopSettings
+  payFirst: boolean
+}
+
+/** While the kitchen is busy only so many orders are promised for each quarter of an hour. */
+async function checkRoom(
+  ctx: Ctx,
+  at: string | null,
+  leadMinutes: number,
+  perQuarter: number,
+): Promise<void> {
+  // One lock for the branch, so that two guests cannot both take the last place.
+  await ctx.lock(`ordering.shop_slots:${ctx.branch}`)
+  const orders = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select(['dueAt', 'openedAt'])
+    .where('branchId', '=', ctx.branch)
+    .where('channel', '=', 'web')
+    .where('status', '!=', 'cancelled')
+    .where('businessDay', '>=', new Date(ctx.now.getTime() - 8 * 86_400_000).toISOString().slice(0, 10))
+    .execute()
+  const promised = orders.map((o) =>
+    o.dueAt ? Date.parse(o.dueAt) : Date.parse(o.openedAt) + leadMinutes * 60_000,
+  )
+  const wanted = at ? Date.parse(at) : ctx.now.getTime() + leadMinutes * 60_000
+  const free = nextFreeTime(promised, wanted, perQuarter)
+  if (free !== wanted) {
+    throw conflict('slot_full', 'The kitchen is full at that time', {
+      ...(free === null ? {} : { at: new Date(free).toISOString() }),
+    })
+  }
 }
 
 /** Checks the pick-up or delivery of an online order against what the shop offers now. */
@@ -90,16 +122,25 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   if (!shop[kind]) throw conflict('shop_closed', 'This is not offered')
   const phone = normalisePhone(fulfilment.phone)
   if (!phone) throw invalid('phone_invalid', 'This is not a phone number')
-  const problem = timeProblem(shop, at, ctx.now)
+  const { leadMinutes, perQuarter } = pace(shop, shop.busy)
+  const problem = timeProblem({ ...shop, leadMinutes }, at, ctx.now)
   if (problem) throw conflict(problem, 'Choose another time')
+  if (perQuarter !== null) await checkRoom(ctx, at, leadMinutes, perQuarter)
+  const payFirst = kind === 'pickup' ? shop.payFirstPickup : shop.payFirstDelivery
+  if (payFirst && !(await onlinePaymentsOn(ctx))) {
+    throw conflict('shop_closed', 'We cannot take payments right now. Please call us')
+  }
   await ctx.lock(`ordering.shop_phone:${phone}`)
+  // For everybody: knowing a regular's number must not be a way round.
   if ((await openForNumber(ctx, phone)) >= LIMITS.openPerNumber) {
     throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
   }
-  // A proven number and a guest served before are taken at their word, and not counted with the strangers.
+  // A proven number and a guest served before are taken at their word.
   const unproven = !(await vouchedFor(ctx, visit, phone))
-  const held = unproven && (await judgeUnproven(ctx, shop)).hold
-  const base = { name, phone, dueAt: at, settings: shop, unproven, hold: shop.acceptFirst || held }
+  // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
+  const held = unproven && !payFirst && (await judgeUnproven(ctx, shop)).hold
+  const hold = shop.acceptFirst || held || (payFirst && unproven)
+  const base = { name, phone, dueAt: at, settings: shop, payFirst, unproven: unproven && !payFirst, hold }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }
   const zone = shop.zones.find((z) => z.name === fulfilment.zone)
   if (!zone) throw invalid('area_needed', 'Choose your delivery area')
@@ -158,7 +199,7 @@ async function addFee(ctx: Ctx, orderId: string, fee: NonNullable<ShopOrder['fee
 export async function sendGuestOrder(
   ctx: Ctx,
   input: Send,
-): Promise<{ orderNumber: number; waiting: boolean }> {
+): Promise<{ orderNumber: number; waiting: boolean; payBy: string | null }> {
   await assertInCharge(ctx)
   const data = visitData(ctx)
   const visit = await lockVisit(ctx)
@@ -166,7 +207,7 @@ export async function sendGuestOrder(
   if (data.tableId) await ctx.lock(`ordering.table:${data.tableId}`)
   const at: Standing = await standing(ctx, visit)
   assertNotOver(at)
-  if ((await modeOf(ctx, data)) === 'look') throw conflict('look_only', 'Please order with our staff')
+  if (!ordersByPhone(await modeOf(ctx, data))) throw conflict('look_only', 'Please order with our staff')
   const blocked = await blockedBy(ctx, visit, at)
   if (blocked === 'staff_opens') throw conflict('table_not_open', 'Ask our staff to open your table')
   if (blocked === 'daily_code') throw conflict('table_code_needed', 'Enter the code on your table')
@@ -194,6 +235,9 @@ export async function sendGuestOrder(
     signedAs: shop?.name ?? name ?? 'Guest',
     ...(known ? { allergic: known.allergies.map((a) => a.allergen as Allergen), avoids: known.avoids } : {}),
     hold: shop?.hold,
+    ...(shop?.payFirst || (data.place === 'kiosk' && (await guestSettings(ctx)).kioskPayFirst)
+      ? { payBy: new Date(ctx.now.getTime() + LIMITS.payWithinMinutes * 60_000).toISOString() }
+      : {}),
   })
 
   if (shop?.unproven) {
@@ -248,5 +292,5 @@ export async function sendGuestOrder(
       dedupeKey: `ordering.guest_seated:${placed.orderId}`,
     })
   }
-  return { orderNumber: placed.orderNumber, waiting: placed.awaitingStaff }
+  return { orderNumber: placed.orderNumber, waiting: placed.awaitingStaff, payBy: placed.payBy }
 }

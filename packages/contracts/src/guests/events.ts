@@ -19,5 +19,7 @@ export const guestsEvents = {
     kind: z.enum(['gift_card', 'store_credit', 'pass']),
     reason: z.enum(['issue', 'spend', 'refund', 'expire', 'adjust']),
     valueFils: z.int(),
+    /** Brought over from the system used before: no money changed hands here. */
+    opening: z.boolean().optional(),
   }),
 } satisfies EventDefs

@@ -9,11 +9,14 @@ import {
   type Settlement,
   type StaffDetail,
   StaffInput,
+  TRAINING_COURSES,
+  type TrainingCourse,
 } from '@mubinflow/contracts'
 import { type Fils, newId } from '@mubinflow/core'
 import { Eye, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Controller } from 'react-hook-form'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -107,7 +110,8 @@ function Details({ id, staff, onSaved }: { id: string; staff: StaffDetail | null
   const localName = useLocalName()
   const saved = useSaved()
   const { me, branch, can } = useSession()
-  const editable = can('people.manage_staff')
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
   const accounts = useApi(peopleApi.listAccounts, { enabled: editable })
   const save = useAction(peopleApi.saveStaff, {
     refreshes: [...REFRESH, peopleApi.listAccounts],
@@ -293,7 +297,8 @@ function Documents({ staff }: { staff: StaffDetail }) {
   const format = useFormat()
   const saved = useSaved()
   const { can } = useSession()
-  const editable = can('people.manage_staff')
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
   const [editing, setEditing] = useState<string | null>(null)
   const remove = useAction(peopleApi.removeDocument, { refreshes: REFRESH, onDone: saved })
   if (editing) {
@@ -308,7 +313,9 @@ function Documents({ staff }: { staff: StaffDetail }) {
         {staff.documents.map((d) => (
           <li key={d.id} className="flex items-center gap-3 rounded-control border border-line px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{t(`doc.${d.kind}`)}</p>
+              <p className="font-medium">
+                {d.course ? t(`training.courses.${d.course}`) : t(`doc.${d.kind}`)}
+              </p>
               {d.expiresOn && (
                 <p className={d.expiresOn <= today() ? 'text-sm text-warn' : 'text-sm text-ink-soft'}>
                   {t(d.expiresOn < today() ? 'staff.expired' : 'staff.expiresOn', {
@@ -365,6 +372,8 @@ function DocumentForm({
   const [issuedOn, setIssued] = useState(found?.issuedOn ?? '')
   const [expiresOn, setExpires] = useState(found?.expiresOn ?? '')
   const [fileId, setFile] = useState(found?.fileId ?? null)
+  const [course, setCourse] = useState<TrainingCourse>(found?.course ?? 'basic_food_safety')
+  const [provider, setProvider] = useState(found?.provider ?? '')
   const save = useAction(peopleApi.saveDocument, {
     refreshes: REFRESH,
     onDone: () => {
@@ -386,6 +395,7 @@ function DocumentForm({
             issuedOn: issuedOn || null,
             expiresOn: expiresOn || null,
             fileId,
+            ...(kind === 'food_training' ? { course, provider } : {}),
           },
         })
       }}
@@ -397,6 +407,21 @@ function DocumentForm({
         onChange={(e) => setKind(e.target.value as DocumentKind)}
         options={DOCUMENT_KINDS.map((k) => ({ value: k, label: t(`doc.${k}`) }))}
       />
+      {kind === 'food_training' && (
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField
+            label={t('training.course')}
+            value={course}
+            onChange={(e) => setCourse(e.target.value as TrainingCourse)}
+            options={TRAINING_COURSES.map((c) => ({ value: c, label: t(`training.courses.${c}`) }))}
+          />
+          <TextField
+            label={t('training.provider')}
+            value={provider}
+            onChange={(e) => setProvider(e.target.value)}
+          />
+        </div>
+      )}
       <TextField
         label={t('doc.number')}
         hint={found?.hasNumber ? t('doc.numberKeep') : undefined}

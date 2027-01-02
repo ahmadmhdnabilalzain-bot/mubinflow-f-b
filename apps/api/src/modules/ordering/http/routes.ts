@@ -4,6 +4,7 @@ import { bill, closeFree, printBill, setBuyer, split } from '../application/chec
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
+import { answerIdCheck } from '../application/id-check.ts'
 import {
   bumpLine,
   bumpTicket,
@@ -12,14 +13,24 @@ import {
   listStations,
   pickupBoard,
   recallTicket,
+  rushOrder,
   serveOrder,
 } from '../application/kitchen.ts'
-import { cancelLine, changeLine, removeLine, repeatRound } from '../application/lines.ts'
+import {
+  cancelLine,
+  changeLine,
+  removeLine,
+  repeatLastVisit,
+  repeatRound,
+  setPrice,
+  setSeat,
+} from '../application/lines.ts'
 import {
   activeStaff,
   attachFound,
   board,
   cancelOrder,
+  clearTable,
   handOver,
   moveLines,
   openFromScreen,
@@ -28,6 +39,7 @@ import {
   setTables,
   updateOrder,
 } from '../application/orders.ts'
+import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
@@ -39,6 +51,13 @@ export function orderingRoutes(implement: Implement): void {
   const api = orderingApi
   const ok = { ok: true as const }
 
+  implement(api.practice, (ctx) => practiceStatus(ctx))
+  implement(api.startPractice, (ctx) => startPractice(ctx))
+  implement(api.stopPractice, (ctx, { body }) => {
+    // Anybody may end their own; ending another person's takes the right to start one.
+    if (body.userId && body.userId !== ctx.actor.id) ctx.require('ordering.practice')
+    return stopPractice(ctx, body.userId)
+  })
   implement(api.board, (ctx) => board(ctx))
   implement(api.popularItems, (ctx) => popularItems(ctx))
   implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
@@ -70,8 +89,27 @@ export function orderingRoutes(implement: Implement): void {
     await fireHeld(ctx, await lockOpenOrder(ctx, params.id), body)
     return orderView(ctx, params.id)
   })
-  implement(api.repeatRound, async (ctx, { params }) => {
-    await repeatRound(ctx, await lockOpenOrder(ctx, params.id))
+  implement(api.setSeat, async (ctx, { params, body }) =>
+    orderView(ctx, await setSeat(ctx, params.id, body.seat)),
+  )
+  implement(api.repeatLastVisit, async (ctx, { params, body }) => {
+    await repeatLastVisit(ctx, await lockOpenOrder(ctx, params.id), body.confirmAllergy)
+    await touched(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
+  implement(api.setPrice, async (ctx, { params, body }) =>
+    orderView(ctx, await setPrice(ctx, params.id, body)),
+  )
+  implement(api.tableCleared, async (ctx, { params }) => {
+    await clearTable(ctx, params.id)
+    return ok
+  })
+  implement(api.rush, async (ctx, { params }) => {
+    await rushOrder(ctx, await lockOpenOrder(ctx, params.id))
+    return orderView(ctx, params.id)
+  })
+  implement(api.repeatRound, async (ctx, { params, body }) => {
+    await repeatRound(ctx, await lockOpenOrder(ctx, params.id), body.confirmAllergy)
     await touched(ctx, params.id)
     return orderView(ctx, params.id)
   })
@@ -116,6 +154,10 @@ export function orderingRoutes(implement: Implement): void {
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
+  implement(api.idCheck, async (ctx, { params, body }) => {
+    await answerIdCheck(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
   implement(api.acceptGuestLines, async (ctx, { params, body }) => {
     await answerGuestLines(ctx, params.id, body)
     return orderView(ctx, params.id)
@@ -127,7 +169,7 @@ export function orderingRoutes(implement: Implement): void {
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
-    await bumpTicket(ctx, params.id, body.from)
+    await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok
   })
   implement(api.bumpLine, async (ctx, { params, body }) => {

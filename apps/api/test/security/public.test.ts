@@ -107,6 +107,11 @@ describe('ordering without staff', () => {
     onlinePayment: false,
     maxOrderFils: 100_000,
     unprovenPerHour: 20,
+    coverFileId: null,
+    payFirstPickup: false,
+    payFirstDelivery: false,
+    busyExtraMinutes: 20,
+    busyPerQuarter: 2,
   }
 
   /** A visitor of the online shop from their own address, as a crowd of real phones or a determined stranger has. */

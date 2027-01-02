@@ -1,4 +1,45 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import * as h from './application/handlers.ts'
+import { sendScheduledReports } from './application/schedules.ts'
+import * as signals from './application/signals.ts'
+import { summariseAtClosing } from './application/summary.ts'
+import { watchKitchen, watchScreens, watchServers } from './application/watch.ts'
+import { insightsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from insights. */
-export const insightsModule: AppModule = { name: 'insights' }
+export { summarise } from './application/summary.ts'
+export const insightsModule: AppModule = {
+  name: 'insights',
+  routes: insightsRoutes,
+  handlers: [
+    on('tax.invoice_issued', 'insights.invoice', h.onInvoice),
+    on('tax.credit_note_issued', 'insights.credit_note', h.onCreditNote),
+    on('stock.sale_costed', 'insights.sale_cost', h.onSaleCost),
+    on('stock.value_changed', 'insights.stock_value', h.onStockValue),
+    on('payments.refunded', 'insights.refund', h.onRefunded),
+    on('ordering.line_voided', 'insights.void', signals.noteVoid),
+    on('ordering.bill_printed', 'insights.bill_print', signals.noteBillPrint),
+    on('ordering.discount_given', 'insights.discount', signals.noteDiscount),
+    on('ordering.discount_removed', 'insights.discount_removed', signals.noteDiscountRemoved),
+    on('payments.shift_closed', 'insights.drawer_count', signals.noteDrawerCount),
+    on('purchasing.bill_posted', 'insights.price_watch', signals.watchPrices),
+    on('stock.low', 'insights.low_stock', signals.noteLowStock),
+    on('sync.rows_arrived', 'insights.rows_arrived', (ctx, { table, ids }) =>
+      h.onRowsArrived(ctx, table, ids),
+    ),
+  ],
+  schedules: [
+    { name: 'insights.late_orders', every: { minutes: 2 }, each: 'branch', run: watchKitchen },
+    { name: 'insights.screens', every: { minutes: 5 }, each: 'branch', run: watchScreens },
+    // A venue's own server is only seen to be silent from the cloud.
+    { name: 'insights.servers', every: { minutes: 5 }, each: 'company', run: watchServers },
+    // The whole company's work: in the cloud, each morning.
+    {
+      name: 'insights.scheduled_reports',
+      every: { day: '07:00' },
+      each: 'company',
+      run: sendScheduledReports,
+    },
+    { name: 'insights.summary', every: { hour: true }, each: 'branch', run: summariseAtClosing },
+  ],
+}

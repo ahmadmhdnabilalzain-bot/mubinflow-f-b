@@ -10,6 +10,7 @@ export async function history(ctx: Ctx, query: QueryOf<typeof orderingApi.histor
     .selectFrom('ordering.guestOrder')
     .selectAll()
     .where('branchId', '=', ctx.branch)
+    .where('practice', '=', false)
     .orderBy('id', 'desc')
     .limit(query.limit + 1)
   if (query.cursor) select = select.where('id', '<', query.cursor)
@@ -38,6 +39,7 @@ export async function history(ctx: Ctx, query: QueryOf<typeof orderingApi.histor
       number: order.number,
       businessDay: order.businessDay,
       openedAt: order.openedAt,
+      dueAt: order.dueAt,
       closedAt: order.closedAt,
       channel: order.channel as HistoryRow['channel'],
       status: order.status,

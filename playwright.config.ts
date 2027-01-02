@@ -3,7 +3,7 @@ import { loadEnv } from './scripts/load-env.ts'
 
 loadEnv()
 
-/** The venue server uses the next one. */
+/** The venue servers use the next two. */
 const port = Number(process.env.MF_E2E_PORT ?? 4900)
 const db = process.env.MF_E2E_DB ?? 'mubinflow_e2e'
 const pg = process.env.MF_TEST_PG_HOST ?? 'localhost:5432'
@@ -21,7 +21,11 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       MF_ADMIN_DATABASE_URL: `postgres://mubinflow:mubinflow@${pg}/${db}`,
       MF_PUBLIC_URL: `http://localhost:${port}`,
       MF_DATA_DIR: `.data/e2e-${port}`,
+      // The cloud of the tests looks after itself, as one installed with deploy/ does.
+      MF_STATUS_DIR: kind === 'cloud' ? `.data/e2e-status-${port}` : '',
       MF_SCRYPT_COST: '1024',
+      // The tests say which address they come from, as the one proxy of a real installation would.
+      MF_PROXIES: '1',
       MF_LOG_LEVEL: 'error',
       NODE_ENV: 'test',
     },
@@ -51,6 +55,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], locale: 'en-AE', viewport: { width: 1366, height: 768 } },
     },
   ],
-  // The cloud, and next to it a fresh server as it would stand in a venue.
-  webServer: [server('cloud', port, db), server('venue', port + 1, `${db}_venue`)],
+  // The cloud, and next to it fresh servers as they would stand in a venue. A server is connected only once, so each
+  // journey that connects one has its own: sync the first, the team the second.
+  webServer: [
+    server('cloud', port, db),
+    server('venue', port + 1, `${db}_venue`),
+    server('venue', port + 2, `${db}_venue_team`),
+  ],
 })

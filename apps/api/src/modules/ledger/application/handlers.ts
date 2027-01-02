@@ -120,6 +120,14 @@ export const onPayrollPaid = (ctx: Ctx, p: EventPayload<'people.payroll_paid'>) 
   post(ctx, rules.payrollPaidDraft(p))
 export const onAdvance = (ctx: Ctx, p: EventPayload<'people.advance_paid'>) =>
   post(ctx, rules.advanceDraft(p))
+export const onOpeningCredit = async (
+  ctx: Ctx,
+  p: EventPayload<'guests.credit_changed'>,
+  event: { id: string; occurredAt: string },
+) => {
+  // Every other change of stored value is booked with the money that moved it.
+  if (p.opening) await post(ctx, rules.openingCreditDraft(p, event.id, localDate(new Date(event.occurredAt))))
+}
 export const onPoints = (
   ctx: Ctx,
   p: EventPayload<'guests.points_changed'>,

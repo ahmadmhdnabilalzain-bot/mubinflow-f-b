@@ -1,20 +1,34 @@
 import type { Ctx } from '../../platform/context.ts'
 import { type AppModule, on } from '../../platform/module.ts'
-import { checkSilentCards } from './application/card.ts'
+import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
+export { openShiftCount } from './application/busy.ts'
+export { cardResult, startCard } from './application/card.ts'
+export { takeDeposit } from './application/deposits.ts'
+export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
 export {
+  type AccountPayment,
+  payFromAccount,
+  type ReceivedMoney,
+  receiveForAccount,
+  receivePayment,
+} from './application/from-account.ts'
+export {
+  closeOpenPayments,
   type OnlinePaymentRequest,
   type OnlinePaymentStatus,
   onlinePayment,
+  onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
-
-export { type CardTerminal, setCardTerminal, type TerminalAnswer } from './infrastructure/terminal.ts'
+export { guardTillMethod, takePayment } from './application/pay.ts'
+export { returnStoredMoney } from './application/refunds.ts'
+export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)
@@ -26,6 +40,7 @@ export const paymentsModule: AppModule = {
   routes: paymentsRoutes,
   rawRoutes: paymentWebhooks,
   handlers: [
+    on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
   ],
   schedules: [{ name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments }],
