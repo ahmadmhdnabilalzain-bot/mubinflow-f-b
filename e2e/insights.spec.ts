@@ -46,9 +46,14 @@ async function tradingVenue(page: Page) {
   return company
 }
 
-test('an owner sees the day on a phone, follows an alert and reads the reports', async ({ page }) => {
+/** The venue that sold a little today, looked at on the owner's phone. */
+async function ownerOnThePhone(page: Page) {
   await tradingVenue(page)
   await page.setViewportSize({ width: 390, height: 844 })
+}
+
+test('an owner sees the day on a phone and follows an alert', async ({ page }) => {
+  await ownerOnThePhone(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
   await expect(page.getByTestId('today')).toContainText(/AED\s[1-9]/)
@@ -62,7 +67,11 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
   await expect(page).toHaveURL(/\/reports\/voids$/)
   await expect(page.getByRole('row', { name: /Latte.*Changed their mind.*Yes/ })).toBeVisible()
   await expectGoodPage(page)
+})
 
+test('an owner reads a report on a phone, takes it away as a file and compares it', async ({ page }) => {
+  await ownerOnThePhone(page)
+  await page.goto('/reports/voids')
   await page.getByLabel('Report', { exact: true }).selectOption('days')
   await expect(page.getByRole('row', { name: /^Total/ })).toContainText(/\d\.\d\d/)
   await expectGoodPage(page)
@@ -98,7 +107,10 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
   // The lattes were cancelled before the bill was paid, so no drink was sold.
   await page.getByRole('button', { name: 'Drinks', exact: true }).click()
   await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+})
 
+test('an owner opens every kind of report on a phone', async ({ page }) => {
+  await ownerOnThePhone(page)
   await page.goto('/reports/forecast')
   // Only today has been sold, and today teaches nothing until it is over.
   await expect(page.getByText('Nothing to learn from yet')).toBeVisible()
