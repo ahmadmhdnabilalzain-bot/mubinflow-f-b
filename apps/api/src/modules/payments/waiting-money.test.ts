@@ -208,6 +208,24 @@ describe('an offer that comes or goes while somebody pays (fault 278)', () => {
     expect((await order(part.orderId)).totals.discountFils).toBeGreaterThan(0)
   })
 
+  it('follows the order again once the last of two waiting cards is not taken, whichever bill it was for', async () => {
+    const part = await splitInTwo()
+    const [onPart, onRest] = [id(), id()]
+    await first.call(paymentsApi.startCard, {
+      params: { id: part.checkId },
+      body: { paymentId: onPart, amountFils: part.fils },
+    })
+    const rest = (await addLatte(part.orderId)).checks.find((c) => c.rest)
+    await second.call(paymentsApi.startCard, {
+      params: { id: rest?.id ?? '' },
+      body: { paymentId: onRest, amountFils: rest?.totals.totalFils ?? 0 },
+    })
+    await answer(onPart, 'declined')
+    expect((await order(part.orderId)).totals.discountFils).toBe(0)
+    await second.call(paymentsApi.cardResult, { params: { id: onRest }, body: { result: 'declined' } })
+    expect((await order(part.orderId)).totals.discountFils).toBeGreaterThan(0)
+  })
+
   it('keeps the split while a guest has the payment page of a part open', async () => {
     await useTestGateway(company)
     const part = await splitInTwo()

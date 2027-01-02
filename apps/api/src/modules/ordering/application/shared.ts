@@ -78,13 +78,15 @@ async function watch(ctx: Ctx, orderId: string): Promise<void> {
   }
 }
 
-/** The payment of one part of a split came to nothing: the offers that stood still for it follow the order again. */
+/**
+ * A payment came to nothing: offers that stood still for the part of a split it was to pay follow the order again.
+ * Any bill of the order may be the last one waited for, also the one that holds the rest.
+ */
 export async function partNotPaid(ctx: Ctx, checkId: string): Promise<void> {
   const check = await ctx.tx
     .selectFrom('ordering.guestCheck')
     .select('orderId')
     .where('id', '=', checkId)
-    .where('rest', '=', false)
     .where('status', '=', 'open')
     .executeTakeFirst()
   if (!check) return
