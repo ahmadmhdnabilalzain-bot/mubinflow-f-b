@@ -149,6 +149,8 @@ export async function sendSignInCode(
 
 /** Whether anything is connected that a message to a guest can leave through. */
 export async function canMessageGuests(ctx: Ctx): Promise<boolean> {
+  // A venue that switched the receipt text off does not offer what would never be sent.
+  if (!(await textOf(ctx, 'receipt')).enabled) return false
   const channels = await connectedChannels(ctx)
   return channels.whatsapp || channels.sms
 }

@@ -8,6 +8,30 @@ export interface Answer {
   comment?: string | undefined
 }
 
+/**
+ * Whether the visit is over and can be rated: paid, and the food had. At a table people pay after eating. Online and
+ * at a kiosk they may pay before it is cooked, so there it must have been handed out, or be an hour in the kitchen.
+ */
+export async function visitOver(ctx: Ctx, orderId: string): Promise<boolean> {
+  const order = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select(['status', 'channel'])
+    .where('id', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (order?.status !== 'closed') return false
+  if (order.channel !== 'web' && order.channel !== 'kiosk') return true
+  const anHourAgo = new Date(ctx.now.getTime() - 3_600_000).toISOString()
+  const coming = await ctx.tx
+    .selectFrom('ordering.ticket')
+    .select('id')
+    .where('orderId', '=', orderId)
+    .where('state', '!=', 'served')
+    .where((eb) => eb.or([eb('firedAt', 'is', null), eb('firedAt', '>', anHourAgo)]))
+    .executeTakeFirst()
+  return coming === undefined
+}
+
 /** Whether this visit or receipt may still answer. */
 export async function notRatedYet(ctx: Ctx, about: string): Promise<boolean> {
   const row = await ctx.tx

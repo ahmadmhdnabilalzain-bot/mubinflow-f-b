@@ -28,7 +28,8 @@ export async function payBill(
         .where('id', '=', visit.orderId)
         .executeTakeFirst()
     : undefined
-  if (waiting?.status === 'cancelled' && waiting.payBy) {
+  // Also in the minute before the order is taken off: a page opened now would only race with that.
+  if (waiting?.payBy && (waiting.status === 'cancelled' || waiting.payBy <= ctx.now.toISOString())) {
     throw conflict('not_paid_in_time', 'The order was not paid in time. Please order again')
   }
   const payFirst = waiting?.status === 'open' && waiting.payBy !== null

@@ -2,7 +2,8 @@ import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mub
 import { newId } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
-import { type Chosen, cartTotal, lineTotal } from './cart.ts'
+import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
+import { payable, vatIsAdded } from './charges.ts'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
 
@@ -98,14 +99,16 @@ export function Cart({
   const fulfilment = useFulfilment(shop)
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
-  const total = cartTotal(menu, cart) + fulfilment.fee
+  // What the server compares with, so that a changed price is shown before it is sent.
+  const goods = cartTotal(menu, cart) + fulfilment.fee
+  const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
   const payFirst = shop?.payFirst[fulfilment.kind] ?? false
   const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
   const charges = [
     serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
     municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
     vatBp > 0 &&
-      x.t(priceBasis === 'exclusive' ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
+      x.t(vatIsAdded(priceBasis) ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
   ].filter(Boolean)
 
   const send = async (confirmAllergy = false) => {
@@ -117,7 +120,7 @@ export function Cart({
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
-      expectedFils: total,
+      expectedFils: goods,
     }
     const text = JSON.stringify(body)
     if (key.current.body !== text) key.current = { body: text, key: newId() }

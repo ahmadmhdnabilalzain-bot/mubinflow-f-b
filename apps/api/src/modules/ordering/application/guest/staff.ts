@@ -5,7 +5,7 @@ import { listTables } from '../../../floor/index.ts'
 import { LIMITS } from '../../domain/guest.ts'
 import { requestBill } from '../orders.ts'
 import { assertInCharge } from '../state.ts'
-import { type Answer, recordRating } from './rating.ts'
+import { type Answer, recordRating, visitOver } from './rating.ts'
 import { shopSettings } from './shop.ts'
 import {
   assertNotOver,
@@ -105,14 +105,9 @@ export async function callStaff(
 export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true }> {
   await assertInCharge(ctx)
   const visit = await lockVisit(ctx)
-  const order = visit.orderId
-    ? await ctx.tx
-        .selectFrom('ordering.guestOrder')
-        .select('status')
-        .where('id', '=', visit.orderId)
-        .executeTakeFirst()
-    : undefined
-  if (order?.status !== 'closed') throw conflict('not_rated_yet', 'Tell us once you have paid')
+  if (!visit.orderId || !(await visitOver(ctx, visit.orderId))) {
+    throw conflict('not_rated_yet', 'Tell us once you have had your food')
+  }
   return recordRating(ctx, visit.id, answer, {
     guestId: visit.guestId,
     invoiceId: null,

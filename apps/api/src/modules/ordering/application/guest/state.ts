@@ -8,7 +8,7 @@ import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
 import { guestTaste } from './past.ts'
-import { notRatedYet } from './rating.ts'
+import { notRatedYet, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
 import {
@@ -167,6 +167,8 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       municipalityFeeBp: profile.municipalityFeeBp,
       vatBp: profile.vatBp,
       priceBasis: profile.priceBasis,
+      feeOnServiceCharge: profile.feeOnServiceCharge,
+      vatOnFee: profile.vatOnFee,
     },
     // Nothing of an order that was given up is on a bill any more.
     order:
@@ -176,7 +178,11 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     payBy,
     notPaid,
     // Asked once the bill is paid, which is when the visit is over.
-    canRate: money?.status === 'closed' && visit !== undefined && (await notRatedYet(ctx, visit.id)),
+    canRate:
+      money?.status === 'closed' &&
+      visit?.orderId != null &&
+      (await visitOver(ctx, visit.orderId)) &&
+      (await notRatedYet(ctx, visit.id)),
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

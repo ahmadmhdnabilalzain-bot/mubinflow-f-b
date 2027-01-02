@@ -38,6 +38,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
         type: i.type,
         priceFils: i.priceFils,
         usualPriceFils: i.usualPriceFils,
+        noVat: i.vatCategory !== 'S',
         imageFileId: i.imageFileId,
         allergens: i.allergens,
         diets: i.diets,

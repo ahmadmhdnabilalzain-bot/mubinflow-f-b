@@ -63,3 +63,18 @@ it('does not offer it while nothing is connected on a live system, and sends it 
   expect(sent).toHaveLength(1)
   expect(sent[0]?.text).toContain(`/receipt/${token}`)
 })
+
+it('is not offered once the venue switched that text off', async () => {
+  await company.owner.call(inboxApi.saveText, {
+    params: { kind: 'receipt' },
+    body: { bodyEn: '{link}', bodyAr: '{link}', enabled: false },
+  })
+  const { config } = t.app.services
+  const was = config.env
+  config.env = 'production'
+  try {
+    expect((await t.anonymous().call(api.receipt, { params: { token } })).canSend).toBe(false)
+  } finally {
+    config.env = was
+  }
+})

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, Refused } from './api.ts'
 import { Bill, Pay } from './bill.tsx'
 import { Brand, useBrand } from './brand.tsx'
-import { type Chosen, cartTotal } from './cart.ts'
+import { type Chosen, cartLines } from './cart.ts'
+import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
@@ -329,7 +330,7 @@ function Visit({
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
           <div className="mx-auto max-w-2xl">
             <Button wide onClick={() => setSheet('cart')}>
-              {x.t('cart.open', { count, amount: x.money(cartTotal(menu, here)) })}
+              {x.t('cart.open', { count, amount: x.money(payable(cartLines(menu, here), state.charges, 0)) })}
             </Button>
           </div>
         </div>

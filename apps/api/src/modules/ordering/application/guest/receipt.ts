@@ -6,11 +6,11 @@ import { SYSTEM_ACTOR } from '../../../../platform/actor.ts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
-import { listBrands } from '../../../identity/index.ts'
 import { receiptDocument } from '../../../tax/index.ts'
 import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
 import { guestReceiptSender } from '../../infrastructure/receipts.ts'
-import { type Answer, notRatedYet, recordRating } from './rating.ts'
+import { guestBrand, lookOf } from './brand.ts'
+import { type Answer, notRatedYet, recordRating, visitOver } from './rating.ts'
 
 // The link stays under a hundred characters, which is what an address segment may have.
 const pack = (id: string) => Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url')
@@ -52,12 +52,13 @@ async function withReceipt<T>(
 
 export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestReceipt> {
   return withReceipt(ctx, token, async (inside, invoiceId) => {
-    const [brand] = await listBrands(inside)
+    const document = await receiptDocument(inside, invoiceId)
+    const brand = await guestBrand(inside, { itemIds: document.lines.map((l) => l.menuItemId) })
     return {
-      ...(await receiptDocument(inside, invoiceId)),
-      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+      ...document,
+      brand: lookOf(brand),
       canSend: (await guestReceiptSender(inside)) !== null,
-      canRate: await notRatedYet(inside, invoiceId),
+      canRate: (await hadTheirFood(inside, invoiceId)) && (await notRatedYet(inside, invoiceId)),
     }
   })
 }
@@ -112,8 +113,20 @@ export function sendReceiptByLink(
   })
 }
 
+async function hadTheirFood(ctx: Ctx, invoiceId: string): Promise<boolean> {
+  const check = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('orderId')
+    .where('invoiceId', '=', invoiceId)
+    .executeTakeFirst()
+  return check ? visitOver(ctx, check.orderId) : true
+}
+
 export function rateReceipt(ctx: PublicCtx, token: string, answer: Answer): Promise<{ ok: true }> {
   return withReceipt(ctx, token, async (inside, invoiceId) => {
+    if (!(await hadTheirFood(inside, invoiceId))) {
+      throw conflict('not_rated_yet', 'Tell us once you have had your food')
+    }
     // Who it was, where the order knows: a poor answer is easier to put right with a name.
     const order = await inside.tx
       .selectFrom('ordering.guestCheck as c')

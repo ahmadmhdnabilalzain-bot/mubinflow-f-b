@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { closeOpenPayments } from '../../payments/index.ts'
 import { LIMITS } from '../domain/guest.ts'
@@ -17,26 +18,40 @@ export async function expireUnpaid(ctx: Ctx): Promise<void> {
     .where('status', '=', 'open')
     .where('payBy', '<=', ctx.now.toISOString())
     .orderBy('payBy')
-    .limit(50)
+    .limit(20)
     .execute()
   for (const { id, payBy } of due) {
-    const checks = await ctx.tx
-      .selectFrom('ordering.guestCheck')
-      .select('id')
-      .where('orderId', '=', id)
-      .where('status', '=', 'open')
-      .orderBy('id')
-      .execute()
-    let busy = false
-    for (const check of checks) {
-      if ((await closeOpenPayments(ctx, check.id)) === 'busy') busy = true
+    // One order that cannot be given up now does not keep the others waiting.
+    await sql`savepoint expire`.execute(ctx.tx)
+    try {
+      await giveUpOrder(ctx, id, payBy as string)
+      await sql`release savepoint expire`.execute(ctx.tx)
+    } catch (error) {
+      await sql`rollback to savepoint expire`.execute(ctx.tx)
+      ctx.services.log.error({ err: error, orderId: id }, 'Could not give up an unpaid order')
     }
-    const givenUp = Date.parse(payBy as string) + LIMITS.payGraceMinutes * 60_000
-    if (busy && ctx.now.getTime() < givenUp) continue
-    const order = await lockOrder(ctx, id)
-    if (order.status !== 'open' || !order.payBy) continue
-    // Partly paid at the till: the people there are looking after it.
-    if (hasPayments(await loadState(ctx, order))) continue
-    await cancelOrder(ctx, id, { reason: 'Not paid in time', made: false })
   }
+}
+
+async function giveUpOrder(ctx: Ctx, id: string, payBy: string): Promise<void> {
+  const checks = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select('id')
+    .where('orderId', '=', id)
+    .where('status', '=', 'open')
+    .orderBy('id')
+    .execute()
+  let busy = false
+  for (const check of checks) {
+    if ((await closeOpenPayments(ctx, check.id)) === 'busy') busy = true
+  }
+  const givenUp = Date.parse(payBy) + LIMITS.payGraceMinutes * 60_000
+  if (busy && ctx.now.getTime() < givenUp) return
+  const order = await lockOrder(ctx, id)
+  if (order.status !== 'open' || !order.payBy) return
+  // Partly paid at the till: the people there are looking after it.
+  if (hasPayments(await loadState(ctx, order))) return
+  await cancelOrder(ctx, id, { reason: 'Not paid in time', made: false })
+  // Kept on an order given up for this, so that the guest is told why.
+  await ctx.tx.updateTable('ordering.guestOrder').set({ payBy }).where('id', '=', id).execute()
 }

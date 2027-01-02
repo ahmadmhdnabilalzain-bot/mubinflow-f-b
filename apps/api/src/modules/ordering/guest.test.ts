@@ -302,6 +302,45 @@ describe("the restaurant's look", () => {
   })
 })
 
+describe('a company with more than one brand', () => {
+  /** The first brand stays, and everything on the menu belongs to a second one. */
+  const secondBrandSells = async () => {
+    const id = crypto.randomUUID()
+    await company.owner.call(identityApi.saveBrand, {
+      params: { id },
+      body: { name: 'Night Wings', color: '#111111' },
+    })
+    await t.as(company, async (ctx) => {
+      await ctx.tx.updateTable('catalog.menu').set({ brandId: id }).execute()
+      await ctx.tx.updateTable('catalog.item').set({ brandId: id }).execute()
+    })
+  }
+
+  it('shows guests the brand whose food they are ordering (C8)', async () => {
+    await secondBrandSells()
+    await company.owner.call(api.saveShop, { body: { enabled: true } })
+    const code = await tableCode(company.owner, tables.T1)
+    const visit = await t.anonymous().call(api.scan, { body: { code } })
+    expect(visit).toMatchObject({ name: 'Night Wings', brand: { color: '#111111' } })
+    const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
+    expect(info).toMatchObject({ name: 'Night Wings', brand: { color: '#111111' } })
+  })
+
+  it('and on the receipt the brand of what was bought', async () => {
+    await secondBrandSells()
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay' })
+    const guest = await phone()
+    await send(guest)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    const paid = await guest.call(api.payment, { params: { id: started.paymentId } })
+    const receipt = await t.anonymous().call(api.receipt, { params: { token: paid.receiptToken ?? '' } })
+    expect(receipt.brand).toMatchObject({ color: '#111111' })
+  })
+})
+
 describe('a photographed code', () => {
   it('orders nothing until staff have opened the table, when the owner asks for that', async () => {
     await settings({ tableCheck: 'staff_opens' })
@@ -908,6 +947,55 @@ describe('the online shop', () => {
       expect(late).toMatchObject({ state: 'in_doubt', problem: 'order_closed' })
       expect(late?.amountFils).toBeGreaterThan(0)
       expect(await tickets()).toEqual([])
+    })
+
+    it('cannot be split or taken apart, so that part of the money never starts all of the food', async () => {
+      const guest = await visitor()
+      await send(guest, [latte(), pizza()], { fulfilment: pickup })
+      const [placed] = await board()
+      const id = placed?.id ?? ''
+      await expect(
+        company.owner.call(orderingApi.split, { params: { id }, body: { by: 'even', ways: 4 } }),
+      ).rejects.toMatchObject({ code: 'waiting_for_payment' })
+      const full = await company.owner.call(orderingApi.order, { params: { id } })
+      await expect(
+        company.owner.call(orderingApi.moveLines, {
+          params: { id },
+          body: { lineIds: [full.lines[0]?.id ?? ''], toTableId: tables.T2 },
+        }),
+      ).rejects.toMatchObject({ code: 'waiting_for_payment' })
+      expect(await tickets()).toEqual([])
+    })
+
+    it('does not say "not paid in time" when staff cancelled it', async () => {
+      const guest = await visitor()
+      await order(guest)
+      const [placed] = await board()
+      await company.owner.call(orderingApi.cancelOrder, {
+        params: { id: placed?.id ?? '' },
+        body: { reason: 'Sold out', made: false },
+      })
+      expect((await state(guest)).notPaid).toBe(false)
+    })
+
+    it('takes no new payment once the time is up', async () => {
+      const guest = await visitor()
+      await order(guest)
+      t.clock.advance({ minutes: 21 })
+      await expect(payFor(guest)).rejects.toMatchObject({ code: 'not_paid_in_time' })
+    })
+
+    it('asks how it was once the food has come, not when it was paid ahead', async () => {
+      const guest = await visitor()
+      await order(guest)
+      await payOnline(t, (await payFor(guest)).payUrl)
+      await t.drainEvents()
+      expect((await state(guest)).canRate).toBe(false)
+      await expect(guest.call(api.rate, { body: { rating: 5 } })).rejects.toMatchObject({
+        code: 'not_rated_yet',
+      })
+      t.clock.advance({ minutes: 61 })
+      expect((await state(guest)).canRate).toBe(true)
     })
 
     it('holds a kiosk order until it is paid at the counter', async () => {

@@ -517,7 +517,7 @@
   "errors.messages_unavailable": "لا يمكن إرسال رسائل من هذا الفرع.",
   "errors.receipt_too_often": "أُرسل هذا الإيصال عدة مرات من قبل.",
   "errors.already_rated": "تم تقييم هذه الزيارة من قبل.",
-  "errors.not_rated_yet": "تُقيَّم الزيارة بعد دفعها.",
+  "errors.not_rated_yet": "تُقيَّم الزيارة بعد دفعها واستلام الطعام.",
   "desk.online_busy": "الطلبات الإلكترونية مُبطّأة",
   "desk.slow_online": "المطبخ مزدحم: أبطئوا الطلبات الإلكترونية",
   "desk.normal_online": "أعيدوا الطلبات الإلكترونية إلى وضعها",

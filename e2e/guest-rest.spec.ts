@@ -67,6 +67,10 @@ test('an online order paid first, then the receipt, the rating and the manager',
 }) => {
   const errors: string[] = []
   const { company } = await venue(page)
+  // Registered for VAT, so the cart has something to say about it.
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
   const me = await api(page.request, identityApi.me)
   await api(page.request, identityApi.saveBrand, {
     params: { id: me.brands[0]?.id ?? '' },
@@ -122,6 +126,15 @@ test('an online order paid first, then the receipt, the rating and the manager',
   await page.goto('/pos/kitchen')
   await expect(page.getByText('Latte')).toBeVisible()
 
+  // The kitchen hands it out: how it was is asked once the guest has it.
+  const { tickets } = await api(page.request, orderingApi.kitchen, { query: {}, branchId: company.branchId })
+  for (const from of ['new', 'preparing', 'ready'] as const) {
+    await api(page.request, orderingApi.bumpTicket, {
+      params: { id: tickets[0]?.id ?? '' },
+      body: { from },
+      branchId: company.branchId,
+    })
+  }
   const [receipt] = await Promise.all([
     guest.waitForEvent('popup'),
     guest.getByRole('link', { name: 'Open the receipt' }).click(),
@@ -317,4 +330,18 @@ test('a kiosk paid at the counter, in Arabic', async ({ page, browser }) => {
   await page.goto('/pos/kitchen')
   await expect(page.getByText('Latte')).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('table cards carry the logo of the brand that sells here (E5, C8)', async ({ page }) => {
+  await venue(page)
+  const me = await api(page.request, identityApi.me)
+  await api(page.request, identityApi.saveBrand, {
+    params: { id: me.brands[0]?.id ?? '' },
+    body: { name: 'Palm Kitchen', logoFileId: await picture(page) },
+  })
+  await page.goto('/print/table-cards')
+  const card = page.locator('article[data-card="T1"]')
+  await expect(card).toContainText('Palm Kitchen')
+  await loaded(card.locator('img'))
+  await look(page, 'en-desktop-table-cards')
 })

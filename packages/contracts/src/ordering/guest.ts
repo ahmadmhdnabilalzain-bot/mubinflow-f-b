@@ -144,6 +144,8 @@ export const GuestItem = z.object({
   type: ItemType,
   priceFils: z.int(),
   usualPriceFils: z.int().nullable(),
+  /** No VAT is charged on it, so that the basket can name the sum the bill will ask. */
+  noVat: z.boolean(),
   imageFileId: Id.nullable(),
   allergens: z.array(Allergen),
   diets: z.array(Diet),
@@ -228,6 +230,8 @@ export const GuestCharges = z.object({
   vatBp: z.int(),
   /** all_inclusive and vat_inclusive prices already hold the VAT; exclusive ones do not. */
   priceBasis: z.enum(['all_inclusive', 'vat_inclusive', 'exclusive']),
+  feeOnServiceCharge: z.boolean(),
+  vatOnFee: z.boolean(),
 })
 export type GuestCharges = z.infer<typeof GuestCharges>
 

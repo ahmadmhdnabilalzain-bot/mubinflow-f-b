@@ -6,9 +6,10 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { json, withSystem } from '../../../../platform/db.ts'
 import { invalid, notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
-import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
+import { getBranch, getCompany } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
+import { guestBrand, lookOf } from './brand.ts'
 import { startVisit } from './visit.ts'
 
 const shopRow = (ctx: Ctx) =>
@@ -119,7 +120,7 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
     const shop = await shopSettings(c)
     const branch = await getBranch(c)
     const company = await getCompany(c)
-    const [brand] = await listBrands(c)
+    const brand = await guestBrand(c, { channel: 'web' })
     return {
       name: brand?.name ?? company.name,
       nameAr: brand?.nameAr ?? null,
@@ -144,7 +145,7 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       openFrom: shop.openFrom,
       openTo: shop.openTo,
       payFirst: { pickup: shop.payFirstPickup, delivery: shop.payFirstDelivery },
-      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+      brand: lookOf(brand),
       coverFileId: shop.coverFileId,
     }
   })

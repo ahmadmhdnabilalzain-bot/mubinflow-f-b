@@ -235,7 +235,7 @@
   "rate.send": "Send",
   "rate.thanks": "Thank you. The manager can see it now.",
   "error.already_rated": "You told us already. Thank you.",
-  "error.not_rated_yet": "Tell us once you have paid.",
+  "error.not_rated_yet": "Tell us once you have had your food.",
   "usual.title": "Your usual",
   "usual.last": "Last time you had",
   "usual.again": "Add this to my order",

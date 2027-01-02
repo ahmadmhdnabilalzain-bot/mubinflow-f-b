@@ -14,6 +14,7 @@ import { readSettings } from './settings.ts'
 import { about, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
   assertInCharge,
+  assertNotAwaitingPayment,
   assertUnpaid,
   billable,
   ensureRestCheck,
@@ -227,7 +228,7 @@ async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<vo
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.tx
     .updateTable('ordering.guestOrder')
-    .set({ status: 'cancelled', closedAt: ctx.now.toISOString() })
+    .set({ status: 'cancelled', closedAt: ctx.now.toISOString(), payBy: null })
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
@@ -257,6 +258,8 @@ export async function moveLines(
   for (const id of [orderId, toId].sort()) locked.set(id, await lockOpenOrder(ctx, id))
   const from = locked.get(orderId) as OrderRow
   const to = locked.get(toId) as OrderRow
+  assertNotAwaitingPayment(from)
+  assertNotAwaitingPayment(to)
 
   const fromState = await loadState(ctx, from)
   const toState = await loadState(ctx, to)

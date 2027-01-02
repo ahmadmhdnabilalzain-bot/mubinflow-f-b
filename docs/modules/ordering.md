@@ -31,10 +31,10 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Code limits | 3 codes per page and per number and 100 per branch in an hour; the manager is told when the 100th goes. |
 | Shop | Pick-up or delivery, now or later, areas with fee and smallest order, opening hours, pause. No alcohol or shisha. |
 | Busy kitchen | One tap on the tables screen: longer times and fewer orders per quarter of an hour. A full time is answered with the next free one. |
-| Pay first | Pick-up, delivery and kiosk, each on its own switch. The order has `pay_by`: it is on the bill, and `sendLines` refuses it. After 20 minutes the payment pages are closed, money already taken releases it, otherwise it is cancelled and its portions returned. Money that arrives later is a payment in doubt for a person. Dishes that need an ID check are ordered with staff. |
+| Pay first | Pick-up, delivery and kiosk, each on its own switch. The order has `pay_by`: it is on the bill, and `sendLines` refuses it. After 20 minutes the payment pages are closed, money already taken releases it, otherwise it is cancelled and its portions returned. While it waits it cannot be split, merged or have lines moved, and once the time is up no new payment page opens. Money that arrives later is a payment in doubt for a person. Dishes that need an ID check are ordered with staff. |
 | Receipt | A link, which the guest can send to their mobile through the inbox (3 times per receipt). |
-| Rating | Stars and a word once the bill is paid, once per phone or receipt. It goes to the guests' feedback; 2 stars or less tell the manager. |
-| Look | The brand's logo and colour on every guest page; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
+| Rating | Stars and a word once the bill is paid and the food was had (online and kiosk orders: handed out, or an hour in the kitchen), once per phone or receipt. It goes to the guests' feedback; 2 stars or less tell the manager. |
+| Look | The logo and colour of the brand whose menu is on sale (on a receipt, of what was bought), on every guest page and on table cards; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
 
 ### A photographed table code
@@ -72,7 +72,6 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
 - Weighed and open-priced dishes are ordered with staff.
-- An order waiting for payment can still be moved line by line to another order by staff, and sent from there.
 - A kiosk order waiting to be paid at the counter expires after 20 minutes like an online one.
 - No courses, seats or split by guest on the phone.
 
