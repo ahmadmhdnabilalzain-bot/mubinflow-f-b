@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import type { OpenBill, ReceivedChequeInput, SupplierPayInput, SupplierPayment } from '@mubinflow/contracts'
+import { addDays, formatAed, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -320,4 +322,39 @@ export async function settleCheque(
     details: { party: cheque.party, amountFils: amount },
   })
   return entryId
+}
+
+const SOON_DAYS = 3
+
+/**
+ * Says which supplier bills are due within three days or overdue. One message, sent again only when the set of such
+ * bills changes, so that it never becomes noise.
+ */
+export async function remindOfDueBills(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const due = (await unpaidBills(ctx)).filter((b) => b.dueDate <= addDays(today, SOON_DAYS))
+  if (due.length === 0) return
+  const overdue = due.filter((b) => b.dueDate < today).length
+  const which = createHash('sha256')
+    .update(
+      due
+        .map((b) => `${b.id}:${b.dueDate < today}`)
+        .sort()
+        .join(),
+    )
+    .digest('hex')
+    .slice(0, 32)
+  await ctx.notify({
+    kind: 'ledger.bills_due',
+    severity: overdue ? 'warning' : 'info',
+    branchId: null,
+    params: {
+      count: due.length,
+      overdue,
+      amount: formatAed(due.reduce((s, b) => s + Number(b.openFils), 0)),
+    },
+    link: '/money/pay-suppliers',
+    permission: 'ledger.pay_suppliers',
+    dedupeKey: `ledger.bills_due:${which}`,
+  })
 }

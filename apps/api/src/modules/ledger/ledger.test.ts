@@ -6,6 +6,7 @@ import { saveFile } from '../../platform/files.ts'
 import { feeProfile, issueCreditNote, issueInvoice } from '../tax/index.ts'
 import { accountIds } from './application/accounts.ts'
 import { closePeriod, reverse, writeEntry } from './application/journal.ts'
+import { remindOfDueBills } from './application/payables.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -274,6 +275,33 @@ describe('paying suppliers', () => {
     expect(books.of('2000')).toBe(-3_500)
     expect(books.of('1100')).toBe(-7_000)
     expect(books.of('1500')).toBe(500)
+  })
+
+  it('reminds of bills due soon or late, and only again when something changed', async () => {
+    const company = await registered()
+    await emit(company, 'purchasing.bill_posted', bill(10_500, { dueDate: '2027-01-03' }))
+    await emit(company, 'purchasing.bill_posted', bill(21_000, { dueDate: '2027-02-20', number: 'F-10' }))
+    await t.drainEvents()
+    const told = async () => {
+      await t.as(company, remindOfDueBills)
+      return t.as(company, (ctx) =>
+        ctx.tx
+          .selectFrom('platform.notification')
+          .select(['severity', 'params'])
+          .where('kind', '=', 'ledger.bills_due')
+          .orderBy('createdAt')
+          .orderBy('id')
+          .execute(),
+      )
+    }
+    expect(await told()).toMatchObject([
+      { severity: 'info', params: { count: 1, overdue: 0, amount: '105.00' } },
+    ])
+    expect(await told()).toHaveLength(1)
+    t.clock.advance({ days: 4 })
+    const after = await told()
+    t.clock.advance({ days: -4 })
+    expect(after).toMatchObject([{}, { severity: 'warning', params: { count: 1, overdue: 1 } }])
   })
 
   it('leaves the bill open again when a cheque bounces', async () => {

@@ -121,6 +121,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A standing order was made',
     ar: 'أُنشئ أمر شراء متكرر',
   },
+  'ledger.bills_due': {
+    permission: 'ledger.pay_suppliers',
+    en: 'Supplier bills are due',
+    ar: 'فواتير موردين مستحقة',
+  },
   'ledger.cash_low': {
     permission: 'ledger.view',
     en: 'Cash is running short',
