@@ -1,0 +1,22 @@
+{
+  "title": "If something goes wrong",
+  "intro": "Work down the list. Print this page and keep it where the manager can reach it without a computer.",
+  "open": "Open",
+  "till.title": "A till or tablet is lost or stolen",
+  "till.disconnect": "Under Tills and screens, press Disconnect on it. It stops working at once and everyone signed in on it is signed out.",
+  "till.pins": "Give a new PIN to anyone who may have been watched typing theirs there. A new PIN signs them out everywhere.",
+  "till.connect": "Connect the replacement with a new code.",
+  "till.check": "In the Activity log, look at what was done on that screen since it went missing.",
+  "key.title": "A key or a private link got out",
+  "key.software": "Key for other software: press Stop key, then make a new one. For a webhook, remove the address and add it again to get a new signing secret.",
+  "key.partners": "Booking site: under Booking rules, press Replace the secret and give the partner the new one.",
+  "key.suppliers": "Supplier’s own page: open the supplier, withdraw the link and make a new one.",
+  "key.services": "Payment, message or email key: make a new one at that company, type it in here, and have the old one cancelled there.",
+  "key.check": "In the Activity log, look at what the key or link did.",
+  "leaver.title": "Somebody leaves on bad terms",
+  "leaver.block": "Under People, open them and switch off Can sign in. This ends every session they have, and their PIN and card stop working.",
+  "leaver.shared": "Change what they knew or made: keys for other software, partners’ secrets, supplier links, shared passwords of outside services.",
+  "leaver.support": "If they let our support look, press End now under Subscription.",
+  "leaver.server": "If they could reach the computer of a venue server, ask whoever installed it to set it up afresh.",
+  "leaver.check": "In the Activity log and the reports of voids and discounts, look at their last weeks."
+}

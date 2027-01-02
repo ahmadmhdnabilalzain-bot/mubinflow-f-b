@@ -119,5 +119,6 @@
   "audit.table_saved": "عدّل طاولة",
   "audit.table_removed": "حذف طاولة",
   "audit.code_replaced": "أنشأ رمز طاولة جديدًا",
-  "audit.section_assigned": "أسند قسمًا إلى نادل"
+  "audit.section_assigned": "أسند قسمًا إلى نادل",
+  "area.licensed": "مشمولة بترخيص المشروبات الكحولية"
 }

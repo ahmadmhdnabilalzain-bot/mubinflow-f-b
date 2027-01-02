@@ -5,6 +5,7 @@ import { blockedStock } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
+import { rightRoom, roomsOf } from './apart.ts'
 import { type LoadedBook, loadBook } from './book.ts'
 import { mergedInto } from './merged.ts'
 
@@ -116,12 +117,25 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
     ).map((r) => [r.ingredientId, r.placeId]),
   )
   const fallback = await defaultPlace(ctx)
+  const rooms = await roomsOf(ctx)
+  const kinds = new Map(
+    (
+      await ctx.tx
+        .selectFrom('stock.ingredient')
+        .select(['id', 'containsPork', 'category'])
+        .where('id', 'in', ids)
+        .execute()
+    ).map((i) => [i.id, i]),
+  )
   const before = new Map<string, number>()
   const blocked = await blockedStock(ctx)
   for (const id of ids) before.set(id, (await usable(ctx, id, blocked)).qty)
 
   for (const move of real) {
-    const placeId = move.placeId ?? usual.get(move.ingredientId) ?? fallback
+    const item = kinds.get(move.ingredientId)
+    const planned = usual.get(move.ingredientId) ?? fallback
+    // What comes in with no room named goes where it may be kept.
+    const placeId = move.placeId ?? (item && move.qty > 0 ? rightRoom(rooms, item, planned) : planned)
     let takes: { batchId: string | null; placeId: string; qty: number }[]
     if (move.qty > 0 || move.batchId !== undefined) {
       takes = [{ batchId: move.batchId ?? null, placeId, qty: move.qty }]

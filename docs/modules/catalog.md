@@ -12,6 +12,13 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 - Every change of a usual price is kept in `catalog.price_change`.
 - Each picture says where it came from. `menuPictures` tells it, and AI pictures are not for delivery apps.
 
+- A price can belong to branches, channels, times, floor areas and guest groups (`price_rule`). The till asks for the prices of the order's table and guest.
+- Offers that depend on the order (buy some get some, a package per head, coupons) are `catalog.promotion`. `domain/promotions.ts` works out what comes off; ordering writes it as a line discount whenever an order changes, and never after money was taken. A discount a person gave on a dish keeps offers off it.
+- A guest has one code box: it takes a coupon of the menu or the code from a slip (`ordering/application/offers.ts`). A dish never carries both; the larger discount stays.
+- Publishing keeps a version (`menu_version`). "What changed" and going back compare with it. Changes to a live menu show to guests at once: a version is the way back, not a draft.
+- Several items are changed together, now or on a day (`planned_change`, made by the cloud).
+- A menu can be pasted as text (`packages/core/src/menu-text.ts`) and is then checked like a spreadsheet.
+
 ## With a server in the venue
 
 - Menus and prices can be changed on both sides. The later change of a record wins, and the other version is shown to the owner.
@@ -21,7 +28,9 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 ## Open
 
 - Allergens of an item are typed in. `allergensOf` of the stock module can fill them from the recipe.
-- Promotions (buy one get one, coupons), price lists per group of guests, menu versions to go back to, reading a menu from a photo.
+- Reading a PDF or a photo directly waits for a text-recognition service. Copying its text in works today.
+- Caps on an offer are counted per server: a venue server without internet cannot see what other branches gave.
+- Pictures per channel and the photo library are the dishes package's.
 
 ## Suggestions (upsell prompts)
 

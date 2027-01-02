@@ -350,6 +350,10 @@
   "audit.cash_handed": "استلم نقداً من سائق",
   "audit.driver_saved": "حفظ بيانات سائق",
   "setup.other_app": "تطبيق آخر",
+  "document.rider_permit": "تصريح السائق",
+  "drivers.permit_needed": "السائقون يحتاجون تصريح توصيل",
+  "drivers.permit_hint": "يشترطه القانون من 1 يناير 2027: دون تصريح ساري لا يمكن إسناد طلب للسائق. أوقفه فقط إن كان سائقوك بالسيارات.",
+  "errors.driver_permit_missing": "لا تصريح مسجل لهذا السائق. أضف تاريخ انتهائه أولًا",
   "courier.problem.billed_before": "فُوتر من قبل",
   "courier.problem.amount": "المبلغ مختلف",
   "courier.problem.unknown": "لم نحجز هذا",
@@ -415,7 +419,6 @@
   "delivery.taken_by": "استلمه {name}",
   "delivery.picture": "عرض الصورة",
   "drivers.pay": "الأجر وإثبات التسليم",
-  "document.permit": "تصريح التوصيل",
   "float.title": "الفكّة مع السائق",
   "float.give": "إعطاء فكّة",
   "float.to": "فكّة لـ {name}",
@@ -431,9 +434,10 @@
   "pay.hours": "الساعات",
   "pay.total": "المستحق",
   "pay.none": "لا رحلات ولا ساعات في هذه الأيام",
-  "errors.driver_permit_expired": "انتهى تصريح هذا السائق أو تسجيل مركبته",
+  "errors.driver_permit_expired": "انتهى تصريح هذا السائق",
   "errors.delivery_proof": "اكتب من استلم الطلب أو التقط صورة",
   "audit.driver_duty": "بدأ السائق عمله أو أنهاه",
   "audit.float_given": "أُعطي السائق فكّة",
-  "audit.proof_set": "غُيّرت قاعدة إثبات التسليم"
+  "audit.proof_set": "غُيّرت قاعدة إثبات التسليم",
+  "errors.driver_registration_expired": "انتهى تسجيل مركبة هذا السائق"
 }

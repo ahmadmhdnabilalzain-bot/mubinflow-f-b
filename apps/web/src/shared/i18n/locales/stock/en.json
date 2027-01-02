@@ -469,5 +469,17 @@
   "audit.substitute_stopped": "Stopped using a substitute",
   "errors.substitute_same": "Choose two different ingredients.",
   "errors.substitute_measure": "Both have to be measured the same way.",
-  "errors.substitute_in_use": "Something already stands in for it here."
+  "errors.substitute_in_use": "Something already stands in for it here.",
+  "ingredient.pork": "Contains pork (kept in its own store room)",
+  "places.keeps": "Keeps",
+  "places.keeps_any": "Anything else",
+  "places.keeps_pork": "Pork only",
+  "places.keeps_alcohol": "Alcohol only",
+  "errors.pork_apart": "Pork is kept in a store room of its own",
+  "errors.alcohol_apart": "Alcohol is kept in its own store room",
+  "errors.pork_needs_store": "Mark a store room for pork before taking it in",
+  "errors.room_holds_other": "Move what may not stay out of this room first",
+  "category.smallware": "Smallware (plates, glasses, tools)",
+  "category.uniform": "Uniforms",
+  "reason.broken": "Broken or damaged"
 }

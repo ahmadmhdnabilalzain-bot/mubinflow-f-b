@@ -222,6 +222,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'settings/subscription',
   'setup',
   'settings/integrations',
+  'settings/emergency',
   'setup/imports',
   'setup/old-till',
   'sign-up',

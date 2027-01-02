@@ -147,6 +147,22 @@ describe('leaving', () => {
     ])
   })
 
+  it('erases nobody while the records are held', async () => {
+    const company = await signUp()
+    await addGuest(company, 'Layla')
+    await company.owner.call(leavingApi.holdRecords, { body: { reason: 'Tax audit' } })
+    expect((await company.owner.call(leavingApi.closure)).legalHold).toBe('Tax audit')
+    await company.owner.call(leavingApi.leave, { body: { closeOn: addDays(today(), 7) } })
+    t.clock.advance({ days: 7 })
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
+    const guests = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('guests.guest').select(['name', 'erasedAt']).execute(),
+    )
+    expect(guests).toEqual([{ name: 'Layla', erasedAt: null }])
+    await expect(company.owner.call(identityApi.me)).rejects.toMatchObject({ status: 401 })
+  })
+
   it('closes on the day: guests forgotten, nobody signs in, what the law wants stays', async () => {
     const company = await signUp()
     await addGuest(company, 'Layla')

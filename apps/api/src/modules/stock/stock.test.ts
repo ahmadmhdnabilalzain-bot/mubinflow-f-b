@@ -503,6 +503,18 @@ describe('counting, waste, preparation and transfers', () => {
     expect(variance.missingFils).toBe(4_000)
   })
 
+  it('takes a staff meal out of stock at its cost, apart from sales and waste', async () => {
+    const owner = w.company.owner
+    const before = (await row(w.company, w.beef)).onHandQty
+    await owner.call(api.recordUsage, {
+      body: { kind: 'staff_meal', menuItemId: w.menu.items.margherita, qty: 2_000 },
+    })
+    // Two pizzas' worth of what one takes.
+    expect((await row(w.company, w.beef)).onHandQty).toBe(before - 200_000)
+    const [meal] = (await owner.call(api.log)).filter((entry) => entry.kind === 'staff_meal')
+    expect(meal?.valueFils).toBeGreaterThan(0)
+  })
+
   it('records waste of a dish and a batch of sauce', async () => {
     const owner = w.company.owner
     await owner.call(api.recordUsage, {
@@ -753,5 +765,20 @@ describe('recipe changes that start on a day', () => {
     t.clock.advance({ days: 2 })
     expect((await now()).lines).toMatchObject([{ qty: 20_000 }])
     t.clock.advance({ days: -2 })
+  })
+})
+
+describe('non-food stock', () => {
+  it('keeps plates and uniforms, and takes out what breaks', async () => {
+    const company = await t.company()
+    const plates = await ingredient(company, { name: 'Dinner plate', category: 'smallware', baseUnit: 'pc' })
+    await ingredient(company, { name: 'Apron', category: 'uniform', baseUnit: 'pc' })
+    await company.owner.call(api.recordUsage, {
+      body: { kind: 'waste', ingredientId: plates, qty: 3_000, reason: 'broken', note: 'Tray fell' },
+    })
+    // Nothing was bought in yet, so the shelf goes below nothing by what broke, and a count will show it.
+    expect((await row(company, plates)).onHandQty).toBe(-3_000)
+    const [entry] = await company.owner.call(api.log)
+    expect(entry).toMatchObject({ name: 'Dinner plate', reason: 'broken', qty: 3_000, baseUnit: 'pc' })
   })
 })
