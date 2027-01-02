@@ -729,6 +729,35 @@ describe('events from other modules', () => {
     ])
   })
 
+  it('closes the empty order of a party that left, and keeps one with food on it', async () => {
+    const party = (tableId: string) => ({
+      reservationId: crypto.randomUUID(),
+      guestId: null,
+      name: 'Gone',
+      phone: null,
+      language: 'en' as const,
+      at: t.clock.now().toISOString(),
+      partySize: 2,
+      tableIds: [tableId],
+      source: 'phone' as const,
+    })
+    const empty = party(tables.T3)
+    const eating = party(tables.T4)
+    for (const booking of [empty, eating]) {
+      await t.as(company, (ctx) => ctx.emit('reservations.arrived', { ...booking, orderId: null }))
+    }
+    await t.drainEvents()
+    const atTable = async (tableId: string) =>
+      (await waiter.call(orderingApi.board)).orders.filter((o) => o.tableIds.includes(tableId))
+    await add((await atTable(tables.T4))[0]?.id ?? '', [item(menu.items.latte)])
+    for (const booking of [empty, eating, empty]) {
+      await t.as(company, (ctx) => ctx.emit('reservations.left', booking))
+    }
+    await t.drainEvents()
+    expect(await atTable(tables.T3)).toEqual([])
+    expect(await atTable(tables.T4)).toHaveLength(1)
+  })
+
   it('gives a new company its reasons once', async () => {
     const reasons = await company.owner.call(orderingApi.reasons)
     expect(reasons.filter((r) => r.kind === 'cancel').length).toBeGreaterThan(2)

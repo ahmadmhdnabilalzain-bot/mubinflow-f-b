@@ -1,5 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { orderingRoutes } from './http/routes.ts'
@@ -19,6 +19,7 @@ export const orderingModule: AppModule = {
   routes: orderingRoutes,
   handlers: [
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
+    on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
     on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),
     on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),

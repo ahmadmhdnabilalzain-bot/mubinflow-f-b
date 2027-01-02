@@ -2,7 +2,7 @@ import type { EventPayload } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere, runsThisBranch } from '../../../platform/responsibility.ts'
 import { guestForOrder } from '../../guests/index.ts'
-import { attachGuest, openOrder } from './orders.ts'
+import { attachGuest, cancelOrder, openOrder } from './orders.ts'
 
 /** A booked party sat down: their tables get an order with the guest and the number of people. */
 export async function openForReservation(
@@ -39,6 +39,29 @@ export async function openForReservation(
       .execute()
     await ctx.live('ordering', { id: order.id })
   }
+}
+
+/**
+ * The host says the party is gone. An order with nothing on it would keep their table taken, so it is closed.
+ * One with anything ordered stays until it is paid or cancelled.
+ */
+export async function dropEmptyOrder(ctx: Ctx, booking: EventPayload<'reservations.left'>): Promise<void> {
+  if (!ctx.branchId || !(await runsThisBranch(ctx))) return
+  const order = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select('id')
+    .where('reservationId', '=', booking.reservationId)
+    .where('status', '=', 'open')
+    .forUpdate()
+    .executeTakeFirst()
+  if (!order) return
+  const line = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select('id')
+    .where('orderId', '=', order.id)
+    .where('state', '!=', 'removed')
+    .executeTakeFirst()
+  if (!line) await cancelOrder(ctx, order.id, { reason: 'Left without ordering', made: false })
 }
 
 // Only the server in charge of a branch changes its orders. Another one does the same when it hears of it.

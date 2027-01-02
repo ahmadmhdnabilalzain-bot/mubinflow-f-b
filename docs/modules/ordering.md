@@ -18,6 +18,7 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 
 ## Decisions
 
+- A booked or walk-in party that sits down gets an order. If the host marks them gone (`reservations.left`) and nothing was ordered, it is cancelled; otherwise it stays until paid.
 - Every table is `'up'` and has a `branch_id`. Only the server in charge of a branch changes its orders (`branch_elsewhere` otherwise), so a venue works the whole evening without internet.
 - The order number is not unique in the database. A replaced venue server can hand in late orders with numbers already given out.
 - A guest who asks to be forgotten is taken off their orders. While an order is open the allergens stay, as nobody's. Closed orders lose them.
