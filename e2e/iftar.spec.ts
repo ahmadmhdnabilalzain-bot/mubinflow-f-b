@@ -45,7 +45,7 @@ test('a guest orders for Maghrib, the kitchen counts down and a waiter puts it o
   await guest.goto(new URL(url).pathname)
   await guest.getByRole('button', { name: 'Order food and drinks' }).click()
   await expect(guest.getByLabel('Have it ready at')).toContainText('(iftar)')
-  await guest.locator('[data-dish="Margherita"]').getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.locator('[data-dish="Margherita"]').getByRole('button', { name: 'Add Margherita' }).click()
   await guest.locator('[data-dish="Margherita"]').getByRole('button', { name: 'Regular' }).click()
   await guest.getByRole('checkbox', { name: /I have read this and agree/ }).check()
   await expectGoodPage(guest)

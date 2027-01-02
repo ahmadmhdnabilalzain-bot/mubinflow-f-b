@@ -88,3 +88,15 @@ names of pages and buttons, not claim by claim.
 - Some changed English texts also exist in `shared/i18n/staff/*.json` (`people:help.*`, `people:errors.note_personal`,
   `ordering:qr.why_off`), which were not touched.
 - Browser tests were changed only where they named old wording.
+
+## Later rounds (new texts from stage-5)
+
+Reviewed after merging stage-5 twice more. In the sync record names, unique pairs were read, not every repeated key.
+
+- To confirm: التأمين for a tray or pot deposit (`segments:containers.*`), `compliance:walk.title`, `insights:clock.title`,
+  `catalog:field.nutriMark`, `compliance:haccp.*`, `catalog:check.name_*`, `catalog:field.allergens_*`,
+  `sync:value.kind.pass`.
+- No source in the research: "at least 6 months" (`payments:till_settings.card_months_hint`) and the ADGM 72 hours
+  (`privacy:regime.adgm`, `adgm_due`, `notice.breach_*`).
+- For the lead: `e2e/iftar.spec.ts` and `e2e/people.spec.ts:787` fail for some hours around midnight in Dubai. Both
+  passed with the clock moved back three hours. Not fixed here.

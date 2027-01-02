@@ -39,7 +39,7 @@ export const insightsPermissions = {
   },
   'insights.review_exceptions': {
     en: 'See what is worth a look: cancellations after the bill, drawer openings, repeated discounts',
-    ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد الفاتورة وفتح الدرج والخصومات المتكررة',
+    ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد طباعة الحساب وفتح الدرج والخصومات المتكررة',
     roles: ['manager'],
   },
 } satisfies PermissionDefs
