@@ -36,6 +36,12 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 
 `Send to client` on a catering event sends a link: by email (the shared sender of `platform/mail`, set up under purchasing's sending settings) or by WhatsApp or SMS (inbox text `quotation`). Only ways that are connected are offered. Email is queued and sent by `segments.send_quotes` on the server that holds the account, so a venue server can queue it. The link holds its own secret. The client can accept only the newest version and only while it is valid; their name is kept on the event and staff get a notice.
 
+## Money that comes back
+
+- **Catering:** a buyer correction moves the event's invoice to the new one. A credit note with no money given back comes off what the client owes. Money given back is owed, and can be taken, again.
+- **Hotel:** what a package paid is billed to the hotel, also when given back: it never goes to the room. A charge the hotel refused and that was then refunded is marked "Given back, not sent".
+- **Beach:** once the whole bill of a sunbed or pass is given back, the booking can be cancelled.
+
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.

@@ -77,6 +77,8 @@ export async function sellers(
     select coalesce(l.menu_item_id::text, l.name) as key, max(l.name) as name, max(l.name_ar) as "nameAr",
       sum(l.qty) as qty, sum(l.net_fils) as net
     from insights.sale_line l
+    -- A catering deposit or a gift card is invoiced without an order: money taken, but no dish sold.
+    join insights.sale s on s.id = l.sale_id and s.order_id is not null
     where ${within(scope, 'l')} and l.type = any(${types})
     group by 1`.execute(ctx.tx)
   const sold = new Map(

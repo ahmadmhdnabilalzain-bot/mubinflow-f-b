@@ -8,6 +8,8 @@
 - A card or online payment that is under way holds its part of the bill. An answer that never came is a payment in doubt: a person says what happened. Nothing is guessed.
 - No money is taken for a bill that could not be invoiced: over AED 10,000 a company with a TRN needs its address first (`needsBuyerAddress` in `uae-rules`). Cash, card, online and account payments are refused with `buyer_address_needed`, and the till asks for it.
 - A bill of nothing is closed from the pay screen, with its invoice.
+- The pay screen lists what is on the bill with its sizes and choices.
+- After a PIN sign-in on a paired till, waiter phone, kitchen or door screen, the person lands on that screen (`pages/public/device/screen.ts`).
 - A paid bill goes to `applyPayment` of ordering with the same payment id, so the invoice and `payments.captured` book the money once.
 - Gateways (Ziina, Stripe, and a built-in test one) sit behind `PaymentGateway`. Each restaurant uses its own account. Keys are sealed. Webhooks are signed, and payments are also checked back every minute.
 - Only cash is rounded, to the coin set for the till. There is no card surcharge.

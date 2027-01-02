@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { guardTillMethod } from '../payments/index.ts'
+import { onBookingRefund } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit, onEventInvoiceReplaced, onEventRefund } from './application/catering.ts'
@@ -21,6 +22,7 @@ export const segmentsModule: AppModule = {
   handlers: [
     on('segments.room_posting_due', 'segments.send_room_posting', (ctx, e) => sendPosting(ctx, e.postingId)),
     on('payments.refunded', 'segments.refund_to_event', (ctx, refund) => onEventRefund(ctx, refund)),
+    on('payments.refunded', 'segments.refund_of_booking', (ctx, refund) => onBookingRefund(ctx, refund)),
     on('payments.refunded', 'segments.refund_to_room', (ctx, refund) => onRefund(ctx, refund)),
     on('tax.invoice_issued', 'segments.franchise_sale', (ctx, i) =>
       recordSale(ctx, { ...i, netFils: i.totals.netFils }),

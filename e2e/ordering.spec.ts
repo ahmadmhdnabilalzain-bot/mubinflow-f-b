@@ -1,9 +1,19 @@
-import { catalogApi, floorApi, identityApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  floorApi,
+  type GroupInput,
+  identityApi,
+  ledgerApi,
+  orderingApi,
+  paymentsApi,
+} from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
 
 const PHONE = { width: 390, height: 844 }
+type GroupBody = GroupInput
 
 async function venue(page: Page) {
   const company = await signUp(page, { alcoholLicensed: true })
@@ -217,7 +227,7 @@ test('a lost answer does not order twice, and a pre-order shows when it is wante
   const tomorrow = new Date(Date.now() + 30 * 3_600_000).toISOString().slice(0, 16)
   await page.getByLabel('Wanted at').fill(tomorrow)
   await page.getByRole('button', { name: 'Start the order' }).click()
-  // The order's own heading: the form that is closing shows the same words for a moment.
+  // The order's own line: the phone panel beside the menu says it too.
   await expect(page.getByRole('paragraph').filter({ hasText: /^Wanted at / })).toBeVisible()
   await page.goto('/pos')
   await expect(page.getByRole('button', { name: /Mona/ })).toContainText('Wanted at')
@@ -592,3 +602,82 @@ for (const lang of ['en', 'ar'] as const) {
     await context.close()
   })
 }
+
+test('an option asks its own question at the till, and "on the side" reaches the order', async ({ page }) => {
+  const { company } = await venue(page)
+  const syrup = newId()
+  const option = (name: string, more = {}) => ({
+    id: newId(),
+    name,
+    nameAr: null,
+    priceFils: 0,
+    isDefault: false,
+    maxQty: 1,
+    addsAllergens: [],
+    removesAllergens: [],
+    removesTag: null,
+    calories: null,
+    ...more,
+  })
+  const save = (id: string, body: GroupBody) =>
+    api(page.request, catalogApi.saveGroup, { params: { id }, body, branchId: company.branchId })
+  await save(syrup, {
+    kind: 'choice',
+    name: 'Syrup',
+    nameAr: null,
+    min: 1,
+    max: 1,
+    options: [option('Vanilla'), option('Caramel')],
+  })
+  const groups = await api(page.request, catalogApi.listGroups, { branchId: company.branchId })
+  const milk = groups.find((g) => g.options.some((o) => o.name === 'Oat'))
+  if (!milk) throw new Error('The venue has no milk group')
+  await save(milk.id, {
+    kind: 'choice',
+    name: milk.name,
+    nameAr: milk.nameAr,
+    min: milk.min,
+    max: milk.max,
+    options: milk.options.map((o) => ({
+      ...o,
+      calories: o.calories,
+      followGroupId: o.name === 'Oat' ? syrup : null,
+    })),
+  })
+
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await menuItem(page, 'Latte').click()
+  await page.getByRole('button', { name: /1× Latte/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Latte' })
+  await expect(sheet.getByRole('button', { name: 'Vanilla' })).toHaveCount(0)
+  await sheet.getByRole('button', { name: /^Oat/ }).first().click()
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await sheet.getByRole('button', { name: 'Vanilla', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Vanilla on the side' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Vanilla (on the side)')).toBeVisible()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+})
+
+test('a curbside order shows the car, and staff say when it is here', async ({ page }) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, curbside: true },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Curbside' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Curbside' })
+  await dialog.getByLabel('Car: plate, colour, make').fill('White Patrol 4821')
+  await dialog.getByRole('button', { name: 'Start the order' }).click()
+  await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await page.goto('/pos')
+  const tile = page.getByRole('button', { name: /White Patrol 4821/ })
+  await tile.click()
+  await page.getByRole('button', { name: 'Car is here' }).click()
+  await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
+})
