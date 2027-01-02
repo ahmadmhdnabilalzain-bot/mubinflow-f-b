@@ -24,7 +24,7 @@ test('a new café answers the guide, takes the sample menu and goes live', async
   await page.getByLabel('Name', { exact: true }).fill('Sara')
   await page.getByLabel('PIN', { exact: true }).fill('2468')
   await page.getByRole('button', { name: 'Add person' }).click()
-  await expect(page.getByText('Sara was added.')).toBeVisible()
+  await expect(page.getByText('Sara was added.', { exact: true })).toBeVisible()
   await expect(page.getByText('Everything needed for the first sale is in place.')).toBeVisible()
 
   await page.getByLabel('A test bill printed correctly').check()

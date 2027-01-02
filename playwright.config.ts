@@ -22,6 +22,8 @@ function server(kind: 'cloud' | 'venue', port: number, db: string) {
       MF_PUBLIC_URL: `http://localhost:${port}`,
       MF_DATA_DIR: `.data/e2e-${port}`,
       MF_SCRYPT_COST: '1024',
+      // The tests say which address they come from, as the one proxy of a real installation would.
+      MF_PROXIES: '1',
       MF_LOG_LEVEL: 'error',
       NODE_ENV: 'test',
     },

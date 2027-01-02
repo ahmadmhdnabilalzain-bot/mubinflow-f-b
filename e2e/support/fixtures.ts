@@ -16,6 +16,8 @@ export async function api<E extends Endpoint>(
     query?: QueryInput<E>
     body?: BodyInput<E>
     branchId?: string
+    /** The internet address the request comes from, as a proxy in front of the server would report it. */
+    from?: string
   } = {},
 ): Promise<ResponseOf<E>> {
   const path = endpoint.path.replace(/:(\w+)/g, (_, name: string) => options.params?.[name] ?? '')
@@ -23,7 +25,10 @@ export async function api<E extends Endpoint>(
     method: endpoint.method,
     ...(options.query ? { params: options.query as Record<string, string> } : {}),
     ...(options.body === undefined ? {} : { data: options.body }),
-    headers: options.branchId ? { 'x-branch-id': options.branchId } : {},
+    headers: {
+      ...(options.branchId ? { 'x-branch-id': options.branchId } : {}),
+      ...(options.from ? { 'x-forwarded-for': options.from } : {}),
+    },
   })
   if (!response.ok())
     throw new Error(`${endpoint.method} ${path}: ${response.status()} ${await response.text()}`)
@@ -42,6 +47,8 @@ export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> 
   const email = `owner-${unique()}@example.com`
   const password = 'correct horse battery'
   await api(page.request, identityApi.signUp, {
+    // Every test is another customer. From one address, the whole suite would reach the limit on new companies.
+    from: `10.${crypto.getRandomValues(new Uint8Array(3)).join('.')}`,
     body: {
       companyName: 'Palm Kitchen',
       ownerName: 'Huda',
