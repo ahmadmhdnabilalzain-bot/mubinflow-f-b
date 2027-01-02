@@ -9,7 +9,7 @@ import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
-import { judgeUnproven, vouchedFor } from './unproven.ts'
+import { judgeUnproven, openForNumber, vouchedFor } from './unproven.ts'
 import {
   assertNotOver,
   blockedBy,
@@ -93,25 +93,12 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   const problem = timeProblem(shop, at, ctx.now)
   if (problem) throw conflict(problem, 'Choose another time')
   await ctx.lock(`ordering.shop_phone:${phone}`)
-  // A proven number and a guest served before are taken at their word.
-  const unproven = !(await vouchedFor(ctx, visit, phone))
-  let held = false
-  if (unproven) {
-    const { count } = await ctx.tx
-      .selectFrom('ordering.guestOrder')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
-      .where('branchId', '=', ctx.branch)
-      .where('channel', '=', 'web')
-      .where('status', '=', 'open')
-      .where('phone', '=', phone)
-      // What staff accepted is a real order, however many there are.
-      .where('waiterId', 'is', null)
-      .executeTakeFirstOrThrow()
-    if (Number(count) >= LIMITS.openPerNumber) {
-      throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
-    }
-    held = (await judgeUnproven(ctx, shop)).hold
+  if ((await openForNumber(ctx, phone)) >= LIMITS.openPerNumber) {
+    throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
   }
+  // A proven number and a guest served before are taken at their word, and not counted with the strangers.
+  const unproven = !(await vouchedFor(ctx, visit, phone))
+  const held = unproven && (await judgeUnproven(ctx, shop)).hold
   const base = { name, phone, dueAt: at, settings: shop, unproven, hold: shop.acceptFirst || held }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }
   const zone = shop.zones.find((z) => z.name === fulfilment.zone)

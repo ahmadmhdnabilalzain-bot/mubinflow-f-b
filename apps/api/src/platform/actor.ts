@@ -68,6 +68,6 @@ export function can(actor: Actor, permission: Permission, branchId?: string | nu
 
 /** Whether the person may see this branch at all. */
 export function reachesBranch(actor: Actor, branchId: string): boolean {
-  if (actor.kind === 'system' || actor.everywhere.size > 0) return true
+  if (actor.kind === 'system' || actor.everywhere.size > 0 || actor.data.reachesAll === true) return true
   return actor.homeBranchId === branchId || actor.byBranch.has(branchId)
 }

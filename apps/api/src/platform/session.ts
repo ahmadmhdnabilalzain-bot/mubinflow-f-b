@@ -178,8 +178,10 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
     runsTheOffice(granted) &&
     (await twoStepRequired(tx, user.companyId))
   ) {
-    const data = { ...person.data, twoStepDue: true }
-    return { ...person, data, everywhere: new Set<Permission>(), byBranch: new Map() }
+    // Which branches are theirs stays, or the screens would have none to show, the one to set it up on included.
+    const data = { ...person.data, twoStepDue: true, reachesAll: granted.everywhere.size > 0 }
+    const byBranch = new Map([...granted.byBranch.keys()].map((id) => [id, new Set<Permission>()]))
+    return { ...person, data, everywhere: new Set<Permission>(), byBranch }
   }
   return { ...person, ...granted }
 }

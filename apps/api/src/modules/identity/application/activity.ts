@@ -33,6 +33,8 @@ export async function listAudit(ctx: Ctx, query: QueryOf<typeof identityApi.list
 }
 
 export async function listNotifications(ctx: Ctx, query: QueryOf<typeof identityApi.listNotifications>) {
+  // Alerts tell what goes on in the office. They wait, like the rest of it, for two-step sign-in.
+  if (ctx.actor.data.twoStepDue) return { items: [], nextCursor: null, unread: 0 }
   const userId = ctx.actor.id ?? ''
   let select = ctx.tx
     .selectFrom('platform.notification as n')
