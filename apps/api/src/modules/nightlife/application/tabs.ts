@@ -4,7 +4,13 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } from '../../ordering/index.ts'
-import { cardResult, chargeToAccount, receiveOnAccount, startCard } from '../../payments/index.ts'
+import {
+  cardResult,
+  chargeToAccount,
+  noteUnconfirmed,
+  receiveOnAccount,
+  startCard,
+} from '../../payments/index.ts'
 import { cardHold } from '../infrastructure/card-hold.ts'
 import { chargeIfShort, holdTabToMinimum } from './minimum.ts'
 import { readSettings, tradingDay } from './shared.ts'
@@ -300,6 +306,9 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
       if (fils === 0) continue
       const paymentId = ctx.newId()
       await startCard(ctx, check.id, { paymentId, amountFils: fils, tipFils: 0 })
+      if (tab.holdProvider === 'manual' && !approvalCode) {
+        await noteUnconfirmed(ctx, paymentId, 'walk-out, no code from the card machine')
+      }
       await cardResult(ctx, paymentId, 'approved', part.slip)
       part.fils -= fils
       byCard += fils

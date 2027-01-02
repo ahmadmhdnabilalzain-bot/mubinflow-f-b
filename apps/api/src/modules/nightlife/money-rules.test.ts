@@ -20,7 +20,7 @@ async function club() {
   const menu = await seedNightMenu(t, company)
   await setUpNights(company, menu.items, { compLimitFils: 20_000 })
   const { owner } = company
-  await owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Lounge', count: 2, seats: 6 }] } })
+  await owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Lounge', count: 3, seats: 6 }] } })
   const table = (await owner.call(floorApi.listTables))[0]?.id ?? ''
   const { id: eventId } = await owner.call(nightlifeApi.createEvent, { body: eventBody() })
   await owner.call(nightlifeApi.publishEvent, { params: { id: eventId } })
@@ -378,5 +378,77 @@ describe('an empty tab', () => {
     await expect(c.owner.call(nightlifeApi.closeTab, { params: { id: c.tab.id } })).rejects.toMatchObject({
       code: 'tab_unpaid',
     })
+  })
+})
+
+describe('a tab moved to another table', () => {
+  async function moved() {
+    const c = await club()
+    const [first, second, third] = (await c.owner.call(floorApi.listTables)).map((x) => x.id) as [
+      string,
+      string,
+      string,
+    ]
+    // The first and third table have a minimum tonight, the second has none.
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id: c.eventId },
+      body: {
+        prices: [
+          { tableId: first, minSpendFils: 30_000, perPerson: false },
+          { tableId: third, minSpendFils: 50_000, perPerson: false },
+        ],
+      },
+    })
+    const board = async () =>
+      Object.fromEntries(
+        (await c.owner.call(nightlifeApi.vipBoard, {})).tables.map((x) => [x.tableId, x.booking]),
+      )
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Nadia', tableId: first } })
+    return { ...c, first, second, third, board, tab }
+  }
+
+  it('takes its minimum with it, and leaves the table it left free', async () => {
+    const c = await moved()
+    const move = (tableId: string) =>
+      c.owner.call(nightlifeApi.moveTab, { params: { id: c.tab.id }, body: { tableId } })
+    await move(c.second)
+    await move(c.third)
+    const board = await c.board()
+    expect(board[c.first]).toBeNull()
+    expect(board[c.third]).toMatchObject({ name: 'Nadia', orderId: c.tab.orderId, minSpendFils: 50_000 })
+    // Back to a cheaper table, what was held does not shrink.
+    await move(c.first)
+    expect((await c.board())[c.first]).toMatchObject({ orderId: c.tab.orderId, minSpendFils: 50_000 })
+    expect((await c.board())[c.third]).toBeNull()
+  })
+
+  it('follows when a waiter moves the table on the order screen', async () => {
+    const c = await moved()
+    await c.owner.call(orderingApi.setTables, {
+      params: { id: c.tab.orderId },
+      body: { tableIds: [c.third] },
+    })
+    const board = await c.board()
+    expect(board[c.first]).toBeNull()
+    expect(board[c.third]).toMatchObject({ orderId: c.tab.orderId })
+  })
+})
+
+describe('a walk-out on a hold typed by hand', () => {
+  const detailOf = async (c: Awaited<ReturnType<typeof openedTab>>) =>
+    t.as(c.company, (ctx) =>
+      ctx.tx.selectFrom('payments.payment').select('detail').where('method', '=', 'card').execute(),
+    )
+
+  it('is marked as not confirmed when no code is typed from the terminal', async () => {
+    const c = await openedTab(true)
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: c.tab.id }, body: {} })
+    expect((await detailOf(c))[0]?.detail).toMatch(/^unconfirmed:/)
+  })
+
+  it('is not, when the code of the terminal is typed', async () => {
+    const c = await openedTab(true)
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: c.tab.id }, body: { approvalCode: 'C900' } })
+    expect((await detailOf(c))[0]?.detail ?? '').not.toMatch(/unconfirmed/)
   })
 })
