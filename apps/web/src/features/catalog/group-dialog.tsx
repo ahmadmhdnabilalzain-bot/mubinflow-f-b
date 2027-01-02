@@ -246,6 +246,16 @@ export function GroupDialog({
                       )}
                     />
                   )}
+                  <TextField
+                    label={t('groups.calories', { n: i + 1 })}
+                    hint={t('groups.calories_hint')}
+                    type="number"
+                    dir="ltr"
+                    error={errors.options?.[i]?.calories?.message}
+                    {...form.register(`options.${i}.calories`, {
+                      setValueAs: (v: unknown) => (v === '' || v === null ? null : Number(v)),
+                    })}
+                  />
                   <Controller
                     control={form.control}
                     name={`options.${i}.removesAllergens`}

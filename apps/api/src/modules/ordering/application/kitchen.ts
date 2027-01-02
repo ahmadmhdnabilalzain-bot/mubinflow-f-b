@@ -16,10 +16,12 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { itemIndex, marksOfItems } from '../../catalog/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { readyBy } from '../domain/iftar.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { ofThisDish } from '../domain/set-allergens.ts'
 import { bringAllergensUpToDate, setDishAllergens } from './allergens.ts'
 import { ageAsked, assertIdChecked } from './id-check.ts'
+import { readIftar, retimeIftar } from './iftar.ts'
 import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
@@ -178,9 +180,12 @@ export async function sendLines(
   if (options.askId) assertIdChecked(ctx, order, lines)
   const stations = await listStations(ctx)
   const { releaseLeadMinutes } = await readSettings(ctx)
-  const releaseAt = order.dueAt
-    ? new Date(Date.parse(order.dueAt) - releaseLeadMinutes * 60_000).toISOString()
-    : null
+  // At Maghrib the food has to be ready a little sooner, so that it is on the table when the fast is broken.
+  const readyAt =
+    order.dueAt && order.atMaghrib
+      ? readyBy(new Date(order.dueAt), (await readIftar(ctx)).runMinutes).getTime()
+      : order.dueAt && Date.parse(order.dueAt)
+  const releaseAt = readyAt ? new Date(readyAt - releaseLeadMinutes * 60_000).toISOString() : null
   const later = releaseAt && releaseAt > ctx.now.toISOString() ? releaseAt : null
   // Also for what was paid before it is cooked, which nobody is asked about: the ticket still says it.
   const current = await bringAllergensUpToDate(ctx, lines)
@@ -340,6 +345,7 @@ const earlier = (at: string, minutes: number) =>
 
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
 export async function releaseDueTickets(ctx: Ctx): Promise<void> {
+  await retimeIftar(ctx)
   const released = await ctx.tx
     .updateTable('ordering.ticket')
     .set({ state: 'new', firedAt: ctx.now.toISOString(), releaseAt: null })
@@ -668,6 +674,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   const names = await tableNames(ctx)
   const settings = await readSettings(ctx)
   const { lateAfterMinutes, cookTogether } = settings
+  // Food for Maghrib is late once it is not ready in time to be carried out.
+  const runMinutes = orders.some((o) => o.atMaghrib) ? (await readIftar(ctx)).runMinutes : 0
   const unpacked = new Set<string>()
   for (const order of settings.packCheck ? orders : []) {
     if (await stillToPack(ctx, order, settings)) unpacked.add(order.id)
@@ -751,6 +759,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       course: ticket.course,
       state: ticket.state,
       dueAt: order.dueAt,
+      atMaghrib: order.atMaghrib,
       rush: ticket.rush,
       again: ticket.again,
       recalled: ticket.recalled,
@@ -763,10 +772,15 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       readyAt: ticket.readyAt,
       startedAt: ticket.startedAt,
       toPack: unpacked.has(order.id),
-      dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
+      dueBy: !ticket.firedAt
+        ? null
+        : order.atMaghrib && order.dueAt
+          ? readyBy(new Date(order.dueAt), runMinutes).toISOString()
+          : dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes),
       lines: own.map(
         (l, index): TicketLine => ({
           id: l.id,
+          lineId: l.lineId,
           name: l.name,
           nameAr: l.nameAr,
           qty: l.againQty ?? l.qty,

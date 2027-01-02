@@ -754,7 +754,7 @@ export async function myOrderTime(
   input: BodyOf<typeof reservationsApi.myOrderTime>,
 ) {
   return onMine(ctx, link, async (c, row) => {
-    await retimeAhead(c, row, input.readyAt)
+    await retimeAhead(c, row, input)
     return orderAheadView(c, await getRow(c, row.id))
   })
 }

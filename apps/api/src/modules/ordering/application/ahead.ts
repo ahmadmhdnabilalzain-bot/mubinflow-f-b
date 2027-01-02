@@ -248,6 +248,8 @@ export interface AheadOrderInput {
   allergic: Parameters<typeof placeGuestOrder>[1]['allergic']
   payBy: string
   allows: AheadAllows
+  /** To be on the table as the fast is broken: `readyAt` is then Maghrib. */
+  atMaghrib?: boolean | undefined
 }
 
 export async function placeAheadOrder(ctx: Ctx, input: AheadOrderInput) {
@@ -255,8 +257,9 @@ export async function placeAheadOrder(ctx: Ctx, input: AheadOrderInput) {
     await aheadMenu(ctx, input.allows),
     input.lines.map((l) => GuestLineInput.parse(l)),
   )
-  await checkRoom(ctx, input.readyAt)
-  return placeGuestOrder(ctx, {
+  // Everybody breaks the fast in the same minute, so the quarter-hour limit of the online shop does not hold.
+  if (!input.atMaghrib) await checkRoom(ctx, input.readyAt)
+  const made = await placeGuestOrder(ctx, {
     idAtTable: true,
     channel: 'table_qr',
     lines: input.lines,
@@ -266,6 +269,14 @@ export async function placeAheadOrder(ctx: Ctx, input: AheadOrderInput) {
     ...(input.allergic ? { allergic: input.allergic } : {}),
     payBy: input.payBy,
   })
+  if (input.atMaghrib) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ atMaghrib: true })
+      .where('id', '=', made.orderId)
+      .execute()
+  }
+  return made
 }
 
 /** Opens the payment company's page for all of the order. */
@@ -317,10 +328,20 @@ export async function aheadOrder(ctx: Ctx, orderId: string) {
 }
 
 /** The guest is on the way or late: what is not being cooked yet waits for the new time. */
-export async function moveAheadOrder(ctx: Ctx, orderId: string, readyAt: string): Promise<void> {
+export async function moveAheadOrder(
+  ctx: Ctx,
+  orderId: string,
+  readyAt: string,
+  atMaghrib = false,
+): Promise<void> {
   await lockOrder(ctx, orderId)
   const { releaseLeadMinutes } = await readSettings(ctx)
-  await ctx.tx.updateTable('ordering.guestOrder').set({ dueAt: readyAt }).where('id', '=', orderId).execute()
+  // A time the guest chose is no longer Maghrib's.
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ dueAt: readyAt, atMaghrib })
+    .where('id', '=', orderId)
+    .execute()
   await ctx.tx
     .updateTable('ordering.ticket')
     .set({ releaseAt: new Date(Date.parse(readyAt) - releaseLeadMinutes * 60_000).toISOString() })

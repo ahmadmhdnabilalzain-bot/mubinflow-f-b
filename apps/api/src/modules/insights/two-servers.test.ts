@@ -135,4 +135,40 @@ describe('figures with a server in the venue', () => {
     servers.cable.plugIn()
     await servers.settled()
   })
+
+  it('names the branch the cloud has not heard from, and since when, and says on the venue what it holds', async () => {
+    const { company } = servers
+    const heard = { here: null, cloudUrl: null, missing: [] }
+    expect(await office.call(insightsApi.reach)).toEqual(heard)
+    await servers.unplug()
+    servers.cloud.clock.advance({ minutes: 10 })
+    const away = await office.call(insightsApi.reach)
+    expect(away.missing).toEqual([expect.objectContaining({ branchId: company.branchId })])
+    expect(Date.parse(away.missing[0]?.since as string)).toBeLessThan(servers.cloud.clock.now().getTime())
+    // The venue holds one branch and says which, and where the others are.
+    expect(await venue.call(insightsApi.reach)).toEqual({
+      here: company.branchId,
+      cloudUrl: servers.cable.url,
+      missing: [],
+    })
+    servers.cable.plugIn()
+    await servers.settled()
+    expect(await office.call(insightsApi.reach)).toEqual(heard)
+  })
+
+  it('says at closing time that a day is not in, instead of saying nothing', async () => {
+    await servers.unplug()
+    // Six in the morning in the UAE, an hour after the branch closes.
+    servers.cloud.clock.set('2027-01-03T02:00:00Z')
+    await servers.cloud.app.worker.runDueSchedules()
+    await servers.cloud.app.worker.runDueSchedules()
+    await servers.cloud.drainEvents()
+    const said = (await office.call(identityApi.listNotifications, { query: {} })).items.filter(
+      (n) => n.kind === 'insights.summary_missing',
+    )
+    expect(said).toHaveLength(1)
+    expect(said[0]?.params).toMatchObject({ day: '2027-01-02' })
+    servers.cable.plugIn()
+    await servers.settled()
+  })
 })

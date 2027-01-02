@@ -6,8 +6,8 @@ const company: SmsCompany = {
   id: 'infobip',
   name: { en: 'Infobip', ar: 'Infobip' },
   fields: [
-    field('baseUrl', 'Your API base URL', 'عنوان الواجهة الخاص بحسابكم', {
-      hint: { en: 'Shown in your Infobip account.', ar: 'يظهر في حسابكم لدى Infobip.' },
+    field('baseUrl', 'Your API base URL', 'عنوان الواجهة الخاص بحسابك', {
+      hint: { en: 'Shown in your Infobip account.', ar: 'يظهر في حسابك لدى Infobip.' },
     }),
     field('apiKey', 'API key', 'مفتاح الواجهة', { secret: true }),
   ],

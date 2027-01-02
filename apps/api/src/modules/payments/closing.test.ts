@@ -139,8 +139,11 @@ describe('the day report while a drawer is still open', () => {
     await closeShift(0, 20_000 + due)
     await openShift()
     const day = await manager.call(paymentsApi.dayReport, { params: { day: TODAY } })
+    // One drawer: it was reopened holding 200.00, so the sale's money left it in between.
     expect(day.cash).toMatchObject({
-      expectedFils: 20_000 + due + 20_000,
+      floatFils: 20_000,
+      droppedFils: due,
+      expectedFils: 20_000,
       stillOpenFils: 20_000,
       countedFils: null,
     })

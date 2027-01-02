@@ -4,6 +4,7 @@ import { entitlementGate, newOrderGate } from './application/gate.ts'
 import { closeIfDue } from './application/leaving.ts'
 import { refreshLicences } from './application/licence.ts'
 import { queueReminders, remindByEmail, remindByWhatsApp } from './application/reminders.ts'
+import { tellUnread } from './application/rule-changes.ts'
 import { startTrial } from './application/subscriptions.ts'
 import { supportLog } from './application/support.ts'
 import { exportRoute } from './http/export-route.ts'
@@ -30,6 +31,7 @@ export const operatorModule: AppModule = {
     on('operator.reminder_due', 'operator.remind_by_whatsapp', remindByWhatsApp),
   ],
   schedules: [
+    { name: 'operator.rules', every: { day: '08:30' }, each: 'company', run: tellUnread },
     {
       name: 'operator.reminders',
       // After the invoices of the day, when people are at work.

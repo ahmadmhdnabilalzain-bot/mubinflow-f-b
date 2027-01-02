@@ -431,6 +431,7 @@
   "ahead.more": "One more {name}",
   "ahead.at_table": "Anything that is not here is ordered at your table.",
   "ahead.ready_at": "Have it ready at",
+  "ahead.at_maghrib": "Maghrib, {time} (iftar)",
   "ahead.no_refund": "What you pay now is not refunded.",
   "ahead.refund_until": "You get it back if you cancel at least {hours} hours before.",
   "ahead.venue_cancels": "If the venue cancels or cannot serve something, you get that money back.",
@@ -455,7 +456,6 @@
   "errors.nothing_ordered": "Choose something first.",
   "errors.not_sold_here": "This is not sold here.",
   "errors.sold_out": "Something you chose has just sold out.",
-  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
   "notice.ahead_started": "The kitchen already started food for {name}, whose booking is off.",
   "ahead.choose": "Choose",
   "ahead.id_at_table": "Bring your ID. It is seen at your table before this is served.",
@@ -549,9 +549,6 @@
   "tonight.complaint": "Unhappy on {day} ({rating} of 5):",
   "guest.private": "A large group or a private event?",
   "audit.raise_lapsed": "let an unpaid change to a booking lapse",
-  "refund.sending": "{amount} is on its way back to you.",
-  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
-  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
   "rules.confirm_phone": "Ask for a code sent to the mobile",
   "rules.confirm_phone_hint": "Needs WhatsApp or text messages. Without a code, a booking joins no guest profile until the party arrives.",
   "rules.confirm_never": "Never",
@@ -566,6 +563,7 @@
   "errors.code_too_often": "Several codes were sent already. Try again later.",
   "errors.codes_unavailable": "We cannot send messages yet. Please call us.",
   "errors.phone_invalid": "This is not a phone number.",
+<<<<<<< HEAD
   "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
   "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm.",
   "request.sent": "Your request is sent",
@@ -596,4 +594,12 @@
   "errors.not_today": "This booking is for another day.",
   "errors.has_order": "Something was ordered at this table already.",
   "audit.unseat": "Took back a seating"
+=======
+  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
+  "refund.sending": "{amount} is on its way back to you.",
+  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
+  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
+  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
+  "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm."
+>>>>>>> origin/claude/stage-5
 }

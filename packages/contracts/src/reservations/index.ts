@@ -648,6 +648,8 @@ export const OrderAhead = z.object({
   latest: IsoDateTime,
   /** Null: no refund once paid. */
   freeHours: z.int().nullable(),
+  /** The food can be asked for exactly as the fast is broken, at this moment. Null: not that day or hour. */
+  maghrib: IsoDateTime.nullable(),
   order: AheadOrder.nullable(),
 })
 export type OrderAhead = z.infer<typeof OrderAhead>
@@ -1126,6 +1128,8 @@ export const reservationsApi = {
     body: z.object({
       lines: z.array(GuestLineInput).min(1).max(40),
       readyAt: IsoDateTime,
+      /** On the table as the fast is broken, whatever `readyAt` says. */
+      atMaghrib: z.boolean().optional(),
       /** The guest has read the refund rule and agrees. */
       acceptRule: z.literal(true),
       language: Language,
@@ -1141,7 +1145,7 @@ export const reservationsApi = {
     access: 'public',
     limit: WRITE,
     params: TokenParams,
-    body: z.object({ readyAt: IsoDateTime }),
+    body: z.object({ readyAt: IsoDateTime, atMaghrib: z.boolean().optional() }),
     response: OrderAhead,
   }),
   onlineWait: endpoint({

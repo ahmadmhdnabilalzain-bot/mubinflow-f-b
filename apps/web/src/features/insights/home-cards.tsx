@@ -1,6 +1,7 @@
 import type { OwnerHome } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { useReach } from '@/entities/reach'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, TextField } from '@/shared/ui'
@@ -11,6 +12,8 @@ const CARD = 'grid gap-1 rounded-card border border-line bg-surface p-4'
 export function ProfitSoFar({ home }: { home: OwnerHome }) {
   const t = useT('insights')
   const format = useFormat()
+  // Not a whole day while a branch has not sent its sales.
+  const complete = (useReach()?.missing.length ?? 0) === 0
   if (!home.profit) return null
   const before = home.yesterday?.profitFils
   return (
@@ -25,7 +28,7 @@ export function ProfitSoFar({ home }: { home: OwnerHome }) {
       <p className="text-sm text-ink-soft">
         {home.profit.dayShareBp < 10_000
           ? t('home.so_far', { percent: format.percent(home.profit.dayShareBp) })
-          : t('home.whole_day')}
+          : complete && t('home.whole_day')}
         {home.profit.wagesFrom === 'books' && home.profit.staffEstimated && ` ${t('home.staff_estimated')}`}
       </p>
       <Parts profit={home.profit} salesFils={home.profit.salesFils} />
@@ -33,7 +36,7 @@ export function ProfitSoFar({ home }: { home: OwnerHome }) {
   )
 }
 
-/** What the figure is made of, what is only an estimate, when the day pays for itself and one thing to do. */
+/** What the figure is made of, what is only an estimate and one thing to do. */
 function Parts({ profit, salesFils }: { profit: NonNullable<OwnerHome['profit']>; salesFils: number }) {
   const t = useT('insights')
   const format = useFormat()
@@ -53,7 +56,6 @@ function Parts({ profit, salesFils }: { profit: NonNullable<OwnerHome['profit']>
     { label: t('home.part_fixed'), fils: 0 - profit.fixedFils },
     { label: t('home.part_fees') + (profit.feesEstimated ? estimate : ''), fils: 0 - profit.feesFils },
   ]
-  const even = profit.breakEven
   return (
     <>
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 border-line border-t pt-2 text-sm">
@@ -66,16 +68,6 @@ function Parts({ profit, salesFils }: { profit: NonNullable<OwnerHome['profit']>
           </div>
         ))}
       </dl>
-      <p className="text-sm">
-        {!even
-          ? t('home.even_unknown')
-          : even.reachedAt
-            ? t('home.even_reached', { time: even.reachedAt })
-            : t('home.even_needs', {
-                amount: format.money(even.salesFils),
-                more: format.money(even.salesFils - salesFils),
-              })}
-      </p>
       {profit.hint && (
         <p className="text-sm font-medium">
           {t('home.hint_send_home', {
@@ -86,6 +78,49 @@ function Parts({ profit, salesFils }: { profit: NonNullable<OwnerHome['profit']>
         </p>
       )}
     </>
+  )
+}
+
+/** At what time today the day has paid for itself: the whole day's wages and running costs, covered by what sells. */
+export function BreakEvenClock({ home }: { home: OwnerHome }) {
+  const t = useT('insights')
+  const format = useFormat()
+  const profit = home.profit
+  if (!profit) return null
+  const even = profit.breakEven
+  const time = even?.reachedAt ?? even?.expectedAt
+  return (
+    <section className={CARD} data-testid="clock">
+      <h2 className="font-semibold">{t('clock.title')}</h2>
+      {!even ? (
+        <p>{t('home.even_unknown')}</p>
+      ) : (
+        <>
+          {time && (
+            <p className="text-3xl font-semibold num">
+              <bdi dir="ltr">{time}</bdi>
+            </p>
+          )}
+          <p>
+            {even.reachedAt
+              ? t('clock.reached')
+              : even.expectedAt
+                ? t('clock.expected', { count: even.usualDays })
+                : even.usualDays < 2
+                  ? t('clock.unknown')
+                  : t('clock.unlikely')}
+          </p>
+          <p className="text-sm text-ink-soft">
+            {even.reachedAt
+              ? t('home.even_reached', { time: even.reachedAt })
+              : t('home.even_needs', {
+                  amount: format.money(even.salesFils),
+                  more: format.money(Math.max(0, even.salesFils - profit.salesFils)),
+                })}
+          </p>
+        </>
+      )}
+    </section>
   )
 }
 

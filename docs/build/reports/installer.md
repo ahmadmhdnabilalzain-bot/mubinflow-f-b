@@ -1,5 +1,51 @@
 # Installing and keeping a venue's own server healthy
 
+## Sixth round: trust at many venues
+
+| Asked | State |
+| --- | --- |
+| Several processes with the no-stop update | Done: `deploy/hosting/test.sh` sells from four tills through the front door while a new version goes in, with none and with two extra processes, and fails on one refused sale or a book that differs. In CI's install job (not yet run there) |
+| Restore drill | Done: `./drill.sh` and `cli.ts drill`, monthly by itself; totals counted from the dump's own snapshot; dated report; Settings, Health and the operator's console show the last good one |
+| A venue server dies | Rehearsed (`scripts/venue-replace.ts`), one page with our own screens: `docs/guides/venue-server-replacement.md` and `.ar.md` |
+| Status page | Backups in order, a bar for each of 30 days, problems of the last 30 days now over |
+
+**A fault the new drill found.** Every update refused about three sales: a process on its way out answered 503 to what
+arrived on open connections. My earlier drill only read pages and could not see it. Fixed (`return503OnClosing: false`).
+
+**Minutes** for a replaced venue server, in containers on one machine, a script typing: program loaded 7 s, installed
+14 s, copied 6 s for a new company and 100 s for the demo restaurant (1,632 invoices), 118 s in all from the computer
+gone to a sale on the new one. No mini-PC, no person, no Windows installer.
+
+**Proof**, on `d8f6194b`: `claude/installer` with `claude/stage-5` at `83d7dd12` merged. This report is the only change after it.
+
+```
+pnpm lint                     No fixes applied
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+pnpm test                     1 failed | 4016 passed | 1 skipped
+pnpm build                    built
+pnpm e2e                      4 failed | 523 passed (29.7m)
+MF_E2E_HANDHELD=1 handheld    4 passed
+deploy/test.sh                All good (with the restore drill, and a forged figure caught)
+deploy/hosting/test.sh        431 sold, 0 refused, 431 invoices and payments (one process)
+deploy/hosting/test.sh .. 2   459 sold, 0 refused, 459 invoices and payments (two extra)
+```
+
+**Not green, so not done by the project's rule. All five fail the same on an untouched checkout of `83d7dd12`:**
+
+- `plan-lists.test`: `print/company-month/:id` is in no plan list.
+- `guest-rest`: the receipt shows `receipt.trn_label` instead of words.
+- `guest-weight`: the guest page weighs 94,300 bytes, over the 88,000 allowed.
+- `tax.spec`: a tax screen scrolls 36 px sideways on a phone.
+- `venue-booking`: "Save allergies" stays disabled.
+
+**Not done, or not proven:** nothing on a cloud, a mini-PC or Windows (the drill's Windows code ran on Linux against a
+real PostgreSQL). The status page is served by what it reports on, so a monitor outside is still needed. The Arabic
+guide and texts are mine and unreviewed. The update drill does not cover venue servers reached through the cloud.
+
+**Outside my folder:** `app.ts` (closing), `platform/drills.ts`, operator (drills card, status page, past notices),
+contracts `operator` and `upkeep`, `.github/workflows/ci.yml`. Migration 3250.
+
 ## Fifth round: take-over by PIN, support's two buttons, hosting, phones, fridge alarm
 
 | Asked | State |

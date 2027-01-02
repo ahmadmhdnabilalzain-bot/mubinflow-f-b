@@ -45,6 +45,13 @@ export const paymentsEvents = {
     reason: z.string(),
     businessDay: IsoDate,
   }),
+  /** The drawer was opened without a sale. No money moved. */
+  'payments.drawer_opened': z.object({
+    movementId: Id,
+    reason: z.string(),
+    byName: z.string(),
+    businessDay: IsoDate,
+  }),
   'payments.shift_closed': z.object({
     shiftId: Id,
     staffId: Id,

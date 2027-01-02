@@ -238,10 +238,10 @@ const company: GatewayCompany = {
     },
     {
       key: 'apiPassword',
-      label: { en: 'API password', ar: 'كلمة سر واجهة برمجة التطبيقات (API Password)' },
+      label: { en: 'API password', ar: 'كلمة مرور واجهة برمجة التطبيقات (API Password)' },
       hint: {
         en: 'Geidea merchant portal, under the payment gateway settings. Not the password you sign in with',
-        ar: 'بوابة تاجر جيديا، ضمن إعدادات بوابة الدفع، وهي غير كلمة سر تسجيل الدخول',
+        ar: 'بوابة تاجر جيديا، ضمن إعدادات بوابة الدفع، وهي غير كلمة مرور تسجيل الدخول',
       },
       secret: true,
       need: 'pay',

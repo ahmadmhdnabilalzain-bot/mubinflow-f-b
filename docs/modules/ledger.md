@@ -72,6 +72,12 @@
 - Writing an entry and closing a period share a lock, so nothing lands in closed days while they are being closed.
 - The photo of a bill is protected: only people who may record expenses can open it.
 
+## Partners
+
+`/money/partners` and `/money/my-share` (E86). A share has a start month and is only added (`ledger.partner_share`), so a past month keeps its share; a closed month cannot get a new one. A month's profit is the books' result for the whole company (`balances`), split by largest remainder so the parts add up to the fils. Payments are journal entries: paid out to `owner_drawings`, put in to `owner_capital`, once; taking one back, or reversing its entry in the journal, reverses it. Drawings written outside (manual entries, "owner" payments at the till) show as not assigned to anyone. Role `partner` has only `ledger.partner_own` and sees the statements of partners linked to their sign-in. Cloud only: no row reaches a venue's server.
+
+Open: one profit for the whole company, not per legal entity or branch.
+
 ## Speed
 
 - Balances come from `ledger.month_total` (what each account moved each month, per branch the amount counts for) plus
