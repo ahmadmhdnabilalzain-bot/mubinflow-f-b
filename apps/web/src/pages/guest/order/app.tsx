@@ -484,6 +484,7 @@ function Visit({
             if (next.length === 0) setSheet(null)
           }}
           onClose={() => setSheet(null)}
+          onStale={refresh}
           onSent={async (result) => {
             setCart([])
             setSheet(null)

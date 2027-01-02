@@ -212,6 +212,7 @@ export interface CatalogPlannedChange {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  atTime: string | null
 }
 
 export interface CatalogPriceChange {

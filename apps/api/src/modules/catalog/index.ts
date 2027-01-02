@@ -57,6 +57,6 @@ export const catalogModule: AppModule = {
   schedules: [
     { name: 'catalog.sold_out_ends', every: { minutes: 5 }, each: 'branch', run: endExpired },
     // The menu is the company's, so the change is made once, in the cloud.
-    { name: 'catalog.planned_changes', every: { minutes: 15 }, each: 'company', run: applyDueChanges },
+    { name: 'catalog.planned_changes', every: { minutes: 1 }, each: 'company', run: applyDueChanges },
   ],
 }

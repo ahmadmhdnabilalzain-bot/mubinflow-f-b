@@ -1,6 +1,7 @@
 import type { Ctx } from '../../../platform/context.ts'
 import { on } from '../../../platform/module.ts'
 import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
+import { sendNewPrices } from './menu-prices.ts'
 import { cancelByApp, onLinesReady, onOrderCancelled, process } from './orders.ts'
 import { sendReplies } from './replies.ts'
 import { tellAvailability, watchLine } from './setup.ts'
@@ -58,6 +59,9 @@ export const listeners = [
   on('channels.reply_queued', 'channels.send_replies', (ctx, payload) => send(ctx, payload.appId)),
   on('catalog.availability_changed', 'channels.tell_sold_out', async (ctx) => {
     if (await runsCompanyWork(ctx)) await tellAvailability(ctx)
+  }),
+  on('catalog.prices_changed', 'channels.send_new_prices', async (ctx) => {
+    if (await runsCompanyWork(ctx)) await sendNewPrices(ctx)
   }),
   on('sync.rows_arrived', 'channels.after_sync', afterSync),
 ]

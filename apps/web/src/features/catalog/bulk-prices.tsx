@@ -16,6 +16,8 @@ import {
   useToast,
 } from '@/shared/ui'
 import { useMenuOptions } from './options.ts'
+import { PRICE_REFRESHES } from './price-refreshes.ts'
+import { NOW, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 const ROUNDING = [1, 25, 50, 100] as const
 
@@ -38,8 +40,17 @@ export function BulkPrices() {
   const [rounding, setRounding] = useState<(typeof ROUNDING)[number]>(25)
   const menu = useApi(catalogApi.getMenu, { params: { id: menuId }, enabled: menuId !== '' })
   const preview = useAction(catalogApi.previewPrices)
+  const [when, setWhen] = useState<When>(NOW)
+  const later = useAction(catalogApi.editItems, {
+    refreshes: PRICE_REFRESHES,
+    onDone: ({ changed }) => {
+      toast('done', t('several.planned', { count: changed }))
+      preview.reset()
+      setAmount('')
+    },
+  })
   const apply = useAction(catalogApi.applyPrices, {
-    refreshes: [catalogApi.listItems, catalogApi.priceHistory, catalogApi.getMenu],
+    refreshes: PRICE_REFRESHES,
     onDone: ({ changed }) => {
       toast('done', t('bulk.done', { count: changed }))
       preview.reset()
@@ -68,7 +79,20 @@ export function BulkPrices() {
         }
   // A preview shown for other numbers is not applied.
   const shown = preview.data && JSON.stringify(preview.variables?.body) === JSON.stringify(change)
-  const error = preview.error ?? apply.error
+  const error = preview.error ?? apply.error ?? later.error
+  const use = () => {
+    const rows = preview.data ?? []
+    if (!change) return
+    if (!when.date) return apply.mutate({ body: { change, expected: rows } })
+    // For later the prices that were seen are kept, dish by dish.
+    later.mutate({
+      body: {
+        itemIds: rows.map((r) => r.itemId),
+        changes: { prices: Object.fromEntries(rows.map((r) => [r.itemId, r.newFils])) },
+        ...whenBody(when),
+      },
+    })
+  }
 
   return (
     <div className="grid gap-5">
@@ -161,12 +185,13 @@ export function BulkPrices() {
                   { key: 'new', header: t('bulk.new'), align: 'end', cell: (r) => format.money(r.newFils) },
                 ]}
               />
-              <Button
-                className="justify-self-start"
-                busy={apply.isPending}
-                onClick={() => change && apply.mutate({ body: { change, expected: preview.data ?? [] } })}
-              >
-                {t('bulk.apply', { count: preview.data.length })}
+              <div className="sm:max-w-md">
+                <WhenFields value={when} onChange={setWhen} />
+              </div>
+              <Button className="justify-self-start" busy={apply.isPending || later.isPending} onClick={use}>
+                {when.date
+                  ? t('several.plan', { count: preview.data.length })
+                  : t('bulk.apply', { count: preview.data.length })}
               </Button>
             </>
           )}

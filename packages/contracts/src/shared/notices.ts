@@ -166,6 +166,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A delivery order is still unanswered',
     ar: 'طلب توصيل ما زال دون رد',
   },
+  'channels.prices_by_hand': {
+    permission: 'channels.manage',
+    en: 'Prices changed: update them on a delivery app',
+    ar: 'تغيّرت الأسعار: حدّثها في تطبيق التوصيل',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',
