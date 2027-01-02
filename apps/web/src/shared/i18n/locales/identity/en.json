@@ -132,6 +132,7 @@
   "kind.waiter": "Waiter tablet or phone",
   "kind.kitchen": "Kitchen or bar screen",
   "kind.customer_display": "Customer display",
+  "kind.menu_board": "Menu board",
   "kind.door": "Door and entry",
   "kind.bridge": "Printer and card machine bridge",
   "activity.title": "Activity log",

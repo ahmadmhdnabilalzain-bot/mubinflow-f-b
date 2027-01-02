@@ -1277,6 +1277,36 @@ export interface DevicesJob {
   rowNode: string | null
 }
 
+export interface DevicesMenuBoard {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  channel: 'waiter' | 'takeaway'
+  sectionIds: Generated<string[]>
+  orientation: 'landscape' | 'portrait'
+  language: 'en' | 'ar' | 'side' | 'turns'
+  pageSeconds: number
+  pictures: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesMenuBoardScreen {
+  id: string
+  companyId: string
+  branchId: string
+  boardId: string
+  deviceId: string
+  position: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesPeripheral {
   id: string
   companyId: string
@@ -1995,7 +2025,7 @@ export interface IdentityDevice {
   companyId: string
   branchId: string
   name: string
-  kind: 'till' | 'waiter' | 'kitchen' | 'customer_display' | 'door' | 'bridge'
+  kind: 'till' | 'waiter' | 'kitchen' | 'customer_display' | 'door' | 'bridge' | 'menu_board'
   config: DefaultedJson
   pairingCodeHash: string | null
   pairingExpiresAt: string | null
@@ -7257,6 +7287,8 @@ export interface DB {
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
   'devices.job': DevicesJob
+  'devices.menuBoard': DevicesMenuBoard
+  'devices.menuBoardScreen': DevicesMenuBoardScreen
   'devices.peripheral': DevicesPeripheral
   'devices.takeOver': DevicesTakeOver
   'floor.area': FloorArea
