@@ -921,5 +921,9 @@
   "calls.none": "Nobody is calling",
   "calls.none_body": "Calls from tables and orders from guests’ phones appear here.",
   "guests.brand_pages": "A page for each brand",
-  "guests.brand_code": "Code of {brand}"
+  "guests.brand_code": "Code of {brand}",
+  "cards.pay_off": "Paying by phone is chosen, but online payment is off: phones do not offer it.",
+  "cards.print": "Print cards",
+  "cards.outdated": "Print the cards of these tables again: {tables}. What they say is no longer true.",
+  "cards.title": "Table cards"
 }
