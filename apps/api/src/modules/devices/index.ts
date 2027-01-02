@@ -3,8 +3,9 @@ import { printCancellation, printFiredTickets } from './application/printing.ts'
 import { giveUpSilent } from './application/terminal.ts'
 import { devicesRoutes } from './http/routes.ts'
 
-/** The only file other modules may import from devices. */
 export { openDrawer, printReceipt, printReport, type ReceiptRequest } from './application/printing.ts'
+/** The only file other modules may import from devices. */
+export { receiptAfterPayment } from './application/receipt-choice.ts'
 export {
   askTerminalPayment,
   cancelTerminalPayment,

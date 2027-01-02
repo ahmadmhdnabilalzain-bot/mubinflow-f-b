@@ -4,7 +4,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import {
   askTerminalPayment,
   cancelTerminalPayment,
-  printReceipt,
+  receiptAfterPayment,
   startTerminalPayment,
   type TerminalPayment,
 } from '../../devices/index.ts'
@@ -107,7 +107,7 @@ export async function cardResult(
     const taken = await resultOf(ctx, id)
     // The card paid the last of the bill: its receipt comes out without anybody asking.
     if (attempt.purpose === 'check' && taken.invoiceId) {
-      await printReceipt(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
+      await receiptAfterPayment(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
     }
     return taken
   } else if (attempt.state === 'waiting') {

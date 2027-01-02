@@ -10,7 +10,15 @@ import {
   updatePeripheral,
 } from '../application/hardware.ts'
 import { dismissJob, jobPicture, jobView, listJobs, retryJob } from '../application/jobs.ts'
-import { openDrawer, printLabel, printReceipt, testPeripheral, weigh } from '../application/printing.ts'
+import {
+  allowReceipt,
+  openDrawer,
+  printLabel,
+  printReceipt,
+  testPeripheral,
+  weigh,
+} from '../application/printing.ts'
+import { receiptChoices, saveReceiptChoice } from '../application/receipt-choice.ts'
 import { scanned } from '../application/scan.ts'
 
 export function devicesRoutes(implement: Implement): void {
@@ -24,7 +32,12 @@ export function devicesRoutes(implement: Implement): void {
   )
   implement(api.renameBridge, (ctx, { params, body }) => renameBridge(ctx, params.id, body.name))
 
-  implement(api.printReceipt, (ctx, { body }) => printReceipt(ctx, body))
+  implement(api.printReceipt, async (ctx, { body }) => {
+    await allowReceipt(ctx, body)
+    return printReceipt(ctx, body)
+  })
+  implement(api.receiptChoices, (ctx) => receiptChoices(ctx))
+  implement(api.saveReceiptChoice, (ctx, { body }) => saveReceiptChoice(ctx, body))
   implement(api.printLabel, (ctx, { body }) => printLabel(ctx, body))
   implement(api.jobs, (ctx, { query }) => listJobs(ctx, query.show))
   implement(api.job, (ctx, { params }) => jobView(ctx, params.id))

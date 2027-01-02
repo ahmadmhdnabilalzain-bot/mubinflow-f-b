@@ -165,5 +165,14 @@
   "audit.removed": "أزال جهازاً",
   "audit.drawer_opened": "فتح درج النقود",
   "audit.reprinted": "طبع نسخة",
-  "paper.own_receipt": "امسح الرمز للحصول على إيصالك"
+  "paper.own_receipt": "امسح الرمز للحصول على إيصالك",
+  "choice.title": "الإيصال بعد الدفع",
+  "choice.intro": "هل يُطبع الإيصال تلقائياً عند دفع الفاتورة.",
+  "choice.others": "الشاشات الأخرى",
+  "choice.always": "اطبعه",
+  "choice.ask": "اسأل أولاً",
+  "choice.never": "لا تطبعه",
+  "choice.question": "هل تطبع الإيصال؟",
+  "choice.yes": "اطبع",
+  "choice.no": "دون إيصال"
 }

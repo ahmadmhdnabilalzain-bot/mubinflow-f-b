@@ -89,6 +89,10 @@ it('follows a cash sale to the opened drawer and the printed receipt', async () 
   expect(await opened()).toEqual(['cash_sale', 'no_sale'])
 })
 
+const receiptJobs = (invoiceId: string) =>
+  t.as(company, (ctx) =>
+    ctx.tx.selectFrom('devices.job').select('doc').where('refId', '=', invoiceId).execute(),
+  )
 const payCash = async () => {
   const bill = await order()
   const paid = await cashier.call(paymentsApi.pay, {
@@ -97,6 +101,65 @@ const payCash = async () => {
   })
   return { ...bill, invoiceId: paid.invoiceId as string }
 }
+
+describe('what a till does with the receipt', () => {
+  it.each(['ask', 'never'] as const)('prints nothing by itself when set to "%s"', async (choice) => {
+    await company.owner.call(devicesApi.saveReceiptChoice, { body: { tillId: null, choice } })
+    expect((await cashier.call(devicesApi.receiptChoices)).mine).toBe(choice)
+    const { invoiceId } = await payCash()
+    expect(await receiptJobs(invoiceId)).toHaveLength(0)
+    // Asked for, it still prints.
+    await cashier.call(devicesApi.printReceipt, { body: { invoiceId } })
+    expect(await receiptJobs(invoiceId)).toHaveLength(1)
+  })
+
+  it('keeps the choice of each till apart, and lets only a manager change it', async () => {
+    const till = await company.owner.call(identityApi.createDevice, {
+      body: { name: 'Bar till', kind: 'till' },
+      branchId: company.branchId,
+    })
+    await company.owner.call(devicesApi.saveReceiptChoice, {
+      body: { tillId: till.device.id, choice: 'never' },
+    })
+    const choices = await company.owner.call(devicesApi.receiptChoices)
+    expect(choices).toMatchObject({ others: 'always', tills: [{ name: 'Bar till', choice: 'never' }] })
+    await expect(
+      cashier.call(devicesApi.saveReceiptChoice, { body: { tillId: null, choice: 'never' } }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('carries a code that opens the guest their own receipt', async () => {
+    const { invoiceId } = await payCash()
+    const [job] = await receiptJobs(invoiceId)
+    const { rows } = (job as { doc: { rows: { type: string; data?: string }[] } }).doc
+    const link = rows.find((r) => r.type === 'qr')?.data ?? ''
+    const [, token] = /\/receipt\/([\w.-]+)$/.exec(link) ?? []
+    const answer = await t.app.http.inject({ url: `/api/guest/receipt/${token}` })
+    expect(answer.json()).toMatchObject({ id: invoiceId })
+  })
+
+  it('gives somebody who may only print the receipts of today, and older ones to those who see the books', async () => {
+    const { invoiceId } = await payCash()
+    const waiter = await t.person(company, 'waiter')
+    const again = () => waiter.call(devicesApi.printReceipt, { body: { invoiceId } })
+    await expect(again()).resolves.toMatchObject({ jobIds: [expect.any(String)] })
+    t.clock.advance({ minutes: 60 * 24 })
+    await expect(again()).rejects.toMatchObject({ status: 403 })
+    // The cashier and the owner see invoices anyway.
+    for (const who of [cashier, company.owner]) {
+      await expect(
+        who.call(devicesApi.printReceipt, { body: { invoiceId }, branchId: company.branchId }),
+      ).resolves.toBeDefined()
+    }
+    await t.person(company, 'manager', { pin: '246810' })
+    const { approvalToken } = await waiter.call(identityApi.approve, {
+      body: { pin: '246810', permission: 'tax.view', branchId: company.branchId } as never,
+    })
+    await expect(
+      waiter.call(devicesApi.printReceipt, { body: { invoiceId }, approval: approvalToken }),
+    ).resolves.toBeDefined()
+  })
+})
 
 describe('the shift report on paper', () => {
   it('prints the X report while the shift runs and the Z report once it is closed', async () => {

@@ -1,4 +1,11 @@
-import { type Bridge, devicesApi, type Hardware, identityApi, type Peripheral } from '@mubinflow/contracts'
+import {
+  type Bridge,
+  devicesApi,
+  type Hardware,
+  identityApi,
+  type Peripheral,
+  type ReceiptChoice,
+} from '@mubinflow/contracts'
 import { Monitor, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -15,6 +22,7 @@ import {
   LinkButton,
   PageHeader,
   QueryView,
+  SelectField,
   Table,
   TextField,
   useErrorText,
@@ -56,6 +64,7 @@ export default function PrintersPage() {
         {(data) => (
           <div className="grid gap-6">
             <Peripherals data={data} onEdit={setEditing} />
+            <ReceiptChoices />
             <Bridges bridges={data.bridges} onConnect={() => setConnecting(true)} />
             {editing && (
               <PeripheralForm
@@ -332,5 +341,44 @@ function ConnectBridge({ onClose }: { onClose: () => void }) {
         />
       </form>
     </Dialog>
+  )
+}
+
+const CHOICES = ['always', 'ask', 'never'] as const
+
+/** Whether a receipt comes out by itself, till by till. */
+function ReceiptChoices() {
+  const t = useT('devices')
+  const toast = useToast()
+  const errorText = useErrorText('devices')
+  const choices = useApi(devicesApi.receiptChoices, { live: ['devices', 'identity'] })
+  const save = useAction(devicesApi.saveReceiptChoice, { refreshes: [devicesApi.receiptChoices] })
+  const field = (tillId: string | null, label: string, value: ReceiptChoice) => (
+    <SelectField
+      key={tillId ?? 'others'}
+      label={label}
+      value={value}
+      options={CHOICES.map((choice) => ({ value: choice, label: t(`choice.${choice}`) }))}
+      onChange={(e) =>
+        save.mutate(
+          { body: { tillId, choice: e.target.value as ReceiptChoice } },
+          { onError: (error) => toast('error', errorText(error)) },
+        )
+      }
+    />
+  )
+  return (
+    <Card>
+      <h2 className="font-semibold">{t('choice.title')}</h2>
+      <p className="mb-3 text-ink-soft">{t('choice.intro')}</p>
+      <QueryView query={choices}>
+        {(data) => (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {data.tills.map((till) => field(till.id, till.name, till.choice))}
+            {field(null, t('choice.others'), data.others)}
+          </div>
+        )}
+      </QueryView>
+    </Card>
   )
 }
