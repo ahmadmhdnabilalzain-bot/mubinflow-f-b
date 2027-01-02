@@ -4717,7 +4717,8 @@ export interface SegmentsQuoteSend {
   channel: 'email' | 'whatsapp'
   recipient: string
   language: 'en' | 'ar'
-  linkKey: string
+  linkHash: string
+  sealedKey: string | null
   status: Generated<'queued' | 'sent' | 'failed'>
   problem: string | null
   messageId: string | null

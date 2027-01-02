@@ -12,7 +12,7 @@ export const lookOnlyWhilePractising = (
   implement: Implement,
   except: readonly Endpoint[] = [],
 ): Implement => {
-  const guarded = ((endpoint: Endpoint, handler: (ctx: Ctx, input: unknown) => unknown) =>
+  const guarded = (endpoint: Endpoint, handler: (ctx: Ctx, input: unknown) => unknown) =>
     (implement as (e: Endpoint, h: typeof handler) => void)(
       endpoint,
       endpoint.method === 'GET' || except.includes(endpoint)
@@ -23,8 +23,7 @@ export const lookOnlyWhilePractising = (
             }
             return handler(ctx, input)
           },
-    )) as Implement
-  // Pages for guests have nobody who could be practising.
-  guarded.public = implement.public
-  return guarded
+    )
+  // Guests on public pages never practise.
+  return Object.assign(guarded, { public: implement.public }) as Implement
 }
