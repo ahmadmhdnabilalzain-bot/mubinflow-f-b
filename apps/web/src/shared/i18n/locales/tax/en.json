@@ -170,7 +170,7 @@
   "einvoice.check_provider": "Provider appointed",
   "einvoice.check_enabled": "Sending switched on",
   "einvoice.done": "Done",
-  "einvoice.missing": "Missing",
+  "einvoice.missing": "VAT claimed without the supplier’s e-invoice",
   "einvoice.test_provider": "This installation uses a test provider. Nothing reaches the tax authority until a real provider is connected.",
   "einvoice.settings": "Your details",
   "einvoice.enabled": "Send company invoices",
@@ -414,5 +414,8 @@
   "charges.free_food_why": "Sharjah hotels pay the fee on free food above a limit: 6% for four stars and above. Ask for your class.",
   "fees.paid_to": "Paid to: {authority}",
   "fees.free_food": "Free food this year: {value}. Above the limit: {excess}, fee on it: {fee}. Added by you, not in the totals.",
-  "fees.free_food_ask": "Free food this year: {value}. Enter the limit on Charges to work out the fee on what is above it."
+  "fees.free_food_ask": "Free food this year: {value}. Enter the limit on Charges to work out the fee on what is above it.",
+  "einvoice.missing_why": "Ask these suppliers for the e-invoice: without it the VAT may be refused.",
+  "einvoice.missing_must": "Had to be sent",
+  "einvoice.missing_may": "Large suppliers only, so far"
 }

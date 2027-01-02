@@ -65,7 +65,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | MoF, all | Sales inside a VAT group excluded 24 months | 2027-01-01 | [MD 197][MD197] | Stock between companies is never sent | Kept |
 | MoF, all | Consumer sales out; business and government in | in force | [MD 243][MD243] | Invoices with a buyer are queued; `tax.test.ts`, `e2e/tax.spec.ts`. Used-equipment sales are not sent. Any named buyer counts as a business | Partly |
 | MoF, all | Individuals not registered for VAT are excluded | 2026-12 | [MD 269][MD269] | Same gap: a private person with a named invoice is queued | Missing |
-| MoF, all | Keep the supplier's e-invoice to recover input VAT | in force | [law][LAW] | Received ones are stored and made into bills (`A/tax/entities.test.ts`). No check that a purchase in scope has one | Partly |
+| MoF, all | Keep the supplier's e-invoice to recover input VAT | in force | [law][LAW] | Received ones are stored and made into bills; purchases with VAT claimed and none behind them are listed on E-invoicing, Received (`AT/supplier-einvoice.test.ts`). Claiming is not blocked | Done |
 | MoF, all | Send, status, receive and credit note through an accredited provider, one account per entity | 2027-01-01 | [MD 244][MD244] | Queue, retry and states are built. Only a test provider (`infrastructure/einvoice-provider.ts`); one account for all | Partly |
 | MoF, all | Ask "personal or company" and take the buyer's details | 2027 | [PINT][PINT] | `W/features/ordering/company-form.tsx`; `e2e/tax.spec.ts` | Kept |
 | MoF, all | Readiness check at setup | 2027 | [MD 244][MD244] | `einvoicing.ts`, page E-invoicing | Kept |

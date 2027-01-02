@@ -977,6 +977,24 @@ export const taxApi = {
     params: IdParams,
     response: EInvoiceRecord,
   }),
+  missingEInvoices: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/e-invoices/missing',
+    summary: 'Purchases with VAT claimed and no e-invoice from the supplier',
+    access: 'tax.view',
+    wholeCompany: true,
+    response: z.array(
+      z.object({
+        date: IsoDate,
+        supplier: z.string().nullable(),
+        number: z.string(),
+        vatFils: z.int(),
+        /** Every VAT-registered supplier had to send one by then; before, only the large ones. */
+        certain: z.boolean(),
+      }),
+    ),
+  }),
   listIncoming: endpoint({
     only: 'cloud',
     method: 'GET',

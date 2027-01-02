@@ -17,6 +17,7 @@ import {
 import {
   incomingEInvoices,
   listEInvoices,
+  missingEInvoices,
   readiness,
   receiveEInvoices,
   retryEInvoice,
@@ -141,6 +142,10 @@ export function taxRoutes(implement: Implement): void {
   implement(taxApi.retryEInvoice, (ctx, { params }) => {
     wholeCompany(ctx, 'tax.manage_einvoicing')
     return retryEInvoice(ctx, params.id)
+  })
+  implement(taxApi.missingEInvoices, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return missingEInvoices(ctx)
   })
   implement(taxApi.listIncoming, (ctx) => {
     wholeCompany(ctx, 'tax.manage_einvoicing')
