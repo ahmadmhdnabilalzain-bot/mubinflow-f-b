@@ -19,6 +19,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { GiftPageCard } from './gift-page.tsx'
+import { TreatsCard } from './treats.tsx'
 
 export default function TillSettingsPage() {
   const t = useT('payments')
@@ -42,6 +43,7 @@ export default function TillSettingsPage() {
           </QueryView>
         )}
         {can('payments.manage') && <GiftPageCard />}
+        {can('payments.manage') && <TreatsCard />}
       </div>
     </>
   )

@@ -507,5 +507,14 @@
   "audit.courier_refused": "A courier did not take an order",
   "audit.courier_rule_saved": "Changed which courier is called first",
   "errors.courier_nobody": "No courier took the order at this price. Ask again or use a driver",
-  "errors.courier_booked_already": "A rider is booked for this order already"
+  "errors.courier_booked_already": "A rider is booked for this order already",
+  "dish.title": "Each dish on each app",
+  "dish.intro": "Worst first. Commission and what the app kept come from its payout files; without a file the commission is worked out from your contract. Advertising and riders are not split by dish.",
+  "dish.dish": "Dish",
+  "dish.sold": "Sold",
+  "dish.deductions": "Kept by the app",
+  "dish.estimated_one": "{count} order on no payout file yet: commission from the contract",
+  "dish.estimated_other": "{count} orders on no payout file yet: commission from the contract",
+  "dish.from_files": "From payout files",
+  "dish.basis": "Based on"
 }

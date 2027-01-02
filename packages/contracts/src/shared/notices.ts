@@ -242,6 +242,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     ar: 'فرق في درج النقد',
   },
   'payments.in_doubt': { permission: 'payments.resolve', en: 'A payment in doubt', ar: 'دفعة غير مؤكدة' },
+  'payments.treat_to_return': {
+    permission: 'payments.refund',
+    en: 'A treat to give back by hand',
+    ar: 'ضيافة يجب ردها يدوياً',
+  },
   'ordering.guest_order': {
     permission: 'ordering.take_orders',
     en: 'A guest ordered from their phone',
