@@ -164,5 +164,7 @@
   "safety.body": "Do the food safety checks that are due, record them and report incidents. Missed checks stay visible until done.",
   "safety.first": "Do what is listed as due now.",
   "offers.body": "A slip with a code goes out with orders that leave. The guest types the code in your own online shop and pays less. Here you see how many came back.",
-  "offers.first": "Switch the offer on and choose which orders get a slip."
+  "offers.first": "Switch the offer on and choose which orders get a slip.",
+  "settings/integrations.body": "Give your website, accounting or other software a key, and choose what it may do. Webhooks tell it when something happens. Stop a key the moment you no longer trust whoever holds it.",
+  "settings/integrations.first": "Write what the key is for, tick what it may do and press Make a key."
 }
