@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. PROOF_COMMIT
+`claude/nightlife`. Code and proof are at `e240dc80`, which includes `claude/stage-5` up to `6a308024`. The commit after it changes only this report.
 
 ## Since the fifth round
 
@@ -15,6 +15,8 @@
   2. "Same again", or a package added on the order screen, started no bottle hand-over.
   3. A walk-out ignored a table deposit the venue was holding and charged the full amount.
   4. Fault 266: a tab with no guest count could not move to a table with a minimum for each guest.
+- **Pressed twice** (lead's findings, each red first, at 0, 80 and 200 ms): a second press let one more party in at the door (or hit what was under a closed dialog) and gave a second cloakroom ticket (#370); a plate already with the valet is now refused (#371); one card terminal code on two open tabs is asked about, and closing one no longer says to release the other's hold. Two taps on a drink are still two drinks.
+- **E95** last orders, **E96** safe way home, **E97** cloakroom by code: done, see `docs/EXTRAS.md`.
 
 ## 2. What a user can now do
 
@@ -39,16 +41,36 @@ Since then:
 
 - **Owner:** sell tickets online, set the licence's crowd number, read what each promoter's guests spent and which bottles did not arrive.
 - **Door and valet:** scan an online ticket; take a car in, and see who has asked for theirs.
+- **Since the extras:** see which tables to tell before last orders; offer the venue's taxi on a bill with drinks and keep a car overnight; give a cloakroom ticket on the guest's own phone and find it by hook, number, wristband or scanned code.
 - **Bar and till:** see tabs still open and what to do on the card terminal, settle a short minimum where the money is taken, move a tab to any table.
 
 ## 3. Proof
 
-PROOF_BLOCK
+```
+pnpm lint        Checked 3371 files. No fixes applied.
+pnpm typecheck   exit 0
+pnpm db:types    no diff after db:reset
+npx vitest run   Test Files  2 failed | 621 passed (623)   Tests  4 failed | 4409 passed | 1 skipped (4414)
+pnpm build       exit 0
+pnpm e2e         609 passed, 14 failed (33.7m)
+deploy/test.sh   All good (26 checks ok)
+```
+
+**None of the failures is in a nightlife file.** On a clean checkout of `stage-5` at `6a308024`, without this branch:
+
+- the three `devices.test.ts` allergy printing tests fail the same way;
+- 12 of the 14 browser failures fail too: camera-link (ar), children, food-law, guest-extras, iftar, ordering:32, outside-accountant (ar), payments:1294 (ar), phone-assistant (ar), profit-tonight (en, ar), unsure-bill (ar).
+
+The other two browser failures (operator:225 en, ar: still "Loading" after 5 s) passed on this branch when run again (8 of 8). The fourth unit failure is `every-endpoint.test.ts`: `PUT /stock/recipe-book/:id/steps/:language` is not in the list of safe endpoints; it is not an endpoint of this package (not run on the clean copy).
 
 ## 4. Not done
 
 - **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code.
 - **E10 valet, partly:** the guest's bill page does not link to the car page, and parking is not charged.
+- **E95:** guests' own phones are not told about last orders.
+- **E96:** no taxi company is connected, so nothing is booked by itself; the guest's bill page does not offer it.
+- **E97:** reading the guest's code needs a scanner that types it; there is no camera reading.
+- `night-days.test.ts` does not play last orders, cars left overnight or the cloakroom: none of them moves money.
 - **E37 bottle on the way, partly:** the table is not scanned, and bottles added as single dishes are not followed.
 - **Online tickets:** a guest cannot cancel by themselves, nothing is sent to their phone, and a branch with its own server cannot sell online.
 - **Guests:** no subscriptions paid online; no outside reviews; campaign email was tried only with the practice sender.
@@ -65,7 +87,8 @@ Since the fifth round:
 - `contracts`: names "in either language" for dishes, sections, menus, options, branches and suppliers; Arabic names where read. `core`: `localTime`. Price change: `catalog.prices_changed`, `channels` resend. Notice kinds for nightlife. Public addresses for tickets and cars, masked in logs.
 - `shared/api/hooks.ts`: `useAction(..., { once })`.
 - Tests of the lead's money days: `Tally.noPayroll`, and a day with no shift has no count (`money-day/checks.ts`, `day.ts`).
-- Migrations `2260` to `2267`. `2264_nightlife_terminal_tasks` shares its number with `2264_nightlife_corrected_debt`; both stay. No new dependencies.
+- Since the extras: `compliance` exports `alcoholHours`; `ordering` exports `openBillIds`; public address `coat/...` masked in logs and listed in `features.ts`.
+- Migrations `2260` to `2270`. `2264_nightlife_terminal_tasks` shares its number with `2264_nightlife_corrected_debt`; both stay. No new dependencies.
 
 Fifth round:
 
@@ -108,7 +131,7 @@ Earlier rounds:
 
 ## 6. For the lead
 
-- **Fail on `stage-5` without this branch** (checked on a clean copy of `d8972223`): `e2e/guest-rest.spec.ts:69` (the receipt shows `receipt.trn_label` instead of words), `e2e/guest-weight.spec.ts` (94,131 bytes, 88,000 allowed), `e2e/venue-booking.spec.ts:205` (times out).
+- **`stage-5` itself is not green:** see section 3. Fifteen failing tests there need their owners.
 - Other screens that add something on each tap may book it twice after a lost answer; `once` fixes it in one line.
 - **VAT on container deposits** is not decided by the system: it books what the supplier's bill says. A tax agent should say whether a refundable deposit carries VAT.
 - **A comp at a table under its minimum** does not lower what the table pays: the top-up covers it. Say if a comp should count towards the minimum instead.
