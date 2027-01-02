@@ -6,17 +6,18 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { AppError, conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
-import { checkForPayment } from '../../ordering/index.ts'
+import { assertMaySettle, checkForPayment } from '../../ordering/index.ts'
 import {
   type CreatedPayment,
   GatewayRefused,
   type GatewayStatus,
   GatewayUnreachable,
+  sameReference,
 } from '../infrastructure/gateway.ts'
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
+import { linkKey } from './address-key.ts'
 import { type AttemptRow, attemptRow, finish, QR_REFERENCE, received } from './attempts.ts'
-import { linkKey } from './link-key.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
@@ -156,6 +157,7 @@ export async function startOnlinePayment(
     if (check.practice) throw conflict('practice_no_online', 'A practice bill is not paid online')
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
     assertInvoiceable(check)
+    await assertMaySettle(ctx, check.orderId)
 
     // The same person pressing Pay again.
     const open = await samePage(
@@ -298,6 +300,13 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
   if (attempt.kind !== 'charge' || attempt.method !== 'online') return
   // Money already written down is never written twice.
   if (await findPayment(own, attempt.id)) return
+  // An answer about another payment says nothing about this one.
+  if (!sameReference(news.reference, attempt.id)) {
+    if (news.state === 'paid' && attempt.problem !== 'amount_differs') {
+      await finish(own, attempt, 'in_doubt', 'amount_differs')
+    }
+    return
+  }
   if (news.state === 'paid') {
     // Money in another currency is not what was asked for: a person looks.
     if (news.currency && news.currency !== 'AED') {

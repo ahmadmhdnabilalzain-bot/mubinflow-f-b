@@ -30,6 +30,7 @@ import {
  */
 
 interface Charge {
+  reference?: { order?: string }
   id?: string
   status?: string
   amount?: number
@@ -46,6 +47,7 @@ const statusOf = (charge: Charge): GatewayStatus => ({
   state: charge.status === 'CAPTURED' ? 'paid' : FAILED.includes(charge.status ?? '') ? 'failed' : 'pending',
   amountFils: typeof charge.amount === 'number' ? Math.round(charge.amount * 100) : null,
   ...(charge.currency ? { currency: charge.currency.toUpperCase() } : {}),
+  ...(charge.reference?.order ? { reference: charge.reference.order } : {}),
 })
 
 export function tapGateway(account: GatewayAccount, send: Fetch, now: Date): PaymentGateway {

@@ -108,9 +108,9 @@ export type AiProblem = keyof typeof PROBLEMS
 
 /** The seller's own ceiling holds for the seller's key, whatever a company writes in its settings. */
 function ceilingFils(ctx: Ctx, settings: StoredAiSettings): number {
-  const { sellerLimitFils } = ctx.services.config.ai
-  return settings.keySource === 'seller' && sellerLimitFils !== null
-    ? Math.min(sellerLimitFils, settings.monthlyLimitFils)
+  // A seller who set no ceiling still pays for the calls: then it is the usual limit.
+  return settings.keySource === 'seller'
+    ? Math.min(ctx.services.config.ai.sellerLimitFils ?? DEFAULT_LIMIT_FILS, settings.monthlyLimitFils)
     : settings.monthlyLimitFils
 }
 

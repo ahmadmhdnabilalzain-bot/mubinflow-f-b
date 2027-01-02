@@ -134,21 +134,8 @@ const standin = {
       decline: (ref) => {
         get(ref).status = 'Unsuccessful'
       },
-      callback(ref) {
-        const order = get(ref)
-        const answer = new URLSearchParams({
-          order_id: ref,
-          tracking_id: order.reference,
-          order_status: order.status === 'Shipped' ? 'Success' : 'Failure',
-          currency: 'AED',
-          amount: formatAed(order.amount),
-        }).toString()
-        return {
-          rawBody: new URLSearchParams({ encResp: encrypt(answer) }).toString(),
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          query: '',
-        }
-      },
+      // CCAvenue posts an answer through the guest's browser. The driver does not read it: the company is asked.
+      callback: () => null,
       refundedFils: (ref) => orders.get(ref)?.refunded ?? 0,
     }
   },

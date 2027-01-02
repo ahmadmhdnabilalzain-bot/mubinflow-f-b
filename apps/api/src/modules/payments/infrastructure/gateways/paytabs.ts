@@ -37,6 +37,7 @@ const REGIONS: Record<string, string> = {
 }
 
 interface Transaction {
+  cart_id?: string
   tran_ref?: string
   previous_tran_ref?: string
   tran_type?: string
@@ -73,7 +74,12 @@ function statusOf(transaction: Transaction): GatewayStatus {
   let state: GatewayStatus['state'] = FAILED.includes(code) ? 'failed' : 'pending'
   // An "auth" that is authorised has only held the money.
   if (code === 'A' && (!type || type === 'sale') && amountFils !== null) state = 'paid'
-  return { state, amountFils, ...(currency ? { currency } : {}) }
+  return {
+    state,
+    amountFils,
+    ...(currency ? { currency } : {}),
+    ...(transaction.cart_id ? { reference: transaction.cart_id } : {}),
+  }
 }
 
 /** The signature of what the guest's browser posts back: the filled fields in order, encoded as PHP does. */

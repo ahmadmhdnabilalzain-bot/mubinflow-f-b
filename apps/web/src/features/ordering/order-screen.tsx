@@ -408,6 +408,11 @@ export function OrderScreen({
           <span className="hidden sm:inline">{t('more.title')}</span>
         </Button>
       </PosHeader>
+      {order.paymentUnsure && (
+        <p role="alert" className="bg-warn-soft px-3 py-2 font-semibold text-warn">
+          {t('ticket.payment_unsure')}
+        </p>
+      )}
       <OrderSpendMeter orderId={order.id} />
       {finding && mayAttach && (
         <Dialog open size="sm" onClose={() => setFinding(false)} title={t('guest.add')}>

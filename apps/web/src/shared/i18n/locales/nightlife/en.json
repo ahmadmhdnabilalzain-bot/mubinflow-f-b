@@ -437,5 +437,10 @@
   "notice.bottle": "Bring {item} to {name} with the presentation",
   "settings.token_max": "A drink token covers one drink priced up to",
   "errors.token_one_drink": "A drink token covers one drink",
-  "errors.token_too_dear": "This costs more than a drink token covers"
+  "errors.token_too_dear": "This costs more than a drink token covers",
+  "minimum.short": "{amount} below the minimum of {minimum}",
+  "minimum.charge": "Add it to the bill",
+  "minimum.let_go": "Let it go",
+  "minimum.confirm": "Let the minimum go",
+  "minimum.reason": "Why?"
 }

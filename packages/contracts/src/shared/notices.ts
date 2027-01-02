@@ -252,6 +252,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A guest changed their allergies',
     ar: 'ضيف غيّر الحساسية',
   },
+  'reservations.ahead_to_return': {
+    permission: 'payments.refund',
+    en: 'Money paid ahead to give back',
+    ar: 'مبلغ مدفوع مقدمًا يجب رده',
+  },
+  'reservations.ahead_started': {
+    permission: 'reservations.manage',
+    en: 'Food of a cancelled booking is being made',
+    ar: 'طعام حجز ملغى قيد التحضير',
+  },
   'inbox.missed_call': { permission: 'inbox.reply', en: 'Missed call', ar: 'مكالمة فائتة' },
   'inbox.needs_person': {
     permission: 'inbox.reply',

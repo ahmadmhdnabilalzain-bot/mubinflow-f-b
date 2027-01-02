@@ -11,6 +11,8 @@ One computer runs everything: the server, the database and a nightly backup.
 
 Give a computer in a venue a fixed address in the router, because tills and printed table codes use it.
 
+The cloud itself, hosted in the UAE with backups to object storage and updates in service hours: `docs/HOSTING.md`.
+
 ## Windows
 
 Needs Windows 10 (1809) or 11 or Server 2019, 64-bit, 4 GB of memory, 40 GB of disk. Nothing else has to be installed.

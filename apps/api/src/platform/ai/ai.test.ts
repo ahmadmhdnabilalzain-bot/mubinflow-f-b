@@ -159,3 +159,19 @@ describe('pictures', () => {
     expect(sellerImageGrant(ai, 'openai')).toBeNull()
   })
 })
+
+describe('the seller’s key with no ceiling set', () => {
+  it('is still held to the usual limit, whatever a new company writes in its own settings', async () => {
+    const config = t.app.services.config.ai as { sellerLimitFils: number | null }
+    const before = config.sellerLimitFils
+    config.sellerLimitFils = null
+    try {
+      await switchOn(company.owner, { monthlyLimitFils: 100_000_000 })
+      await expect(t.as(company, (ctx) => imageQuote(ctx, 'openai'))).resolves.toMatchObject({
+        limitFils: 5_000,
+      })
+    } finally {
+      config.sellerLimitFils = before
+    }
+  })
+})

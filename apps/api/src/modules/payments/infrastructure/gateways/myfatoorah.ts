@@ -38,6 +38,7 @@ interface Transaction {
 }
 
 interface Data {
+  CustomerReference?: string
   InvoiceId?: number | string
   InvoiceURL?: string
   InvoiceStatus?: string
@@ -82,7 +83,7 @@ function statusOf(data: Data, testMode: boolean, now: Date): GatewayStatus {
           (data.InvoiceStatus === 'Pending' && !onItsWay && ranOut(data, testMode, now))
         ? 'failed'
         : 'pending'
-  return { state, ...shown(data) }
+  return { state, ...shown(data), ...(data.CustomerReference ? { reference: data.CustomerReference } : {}) }
 }
 
 export function myFatoorahGateway(account: GatewayAccount, send: Fetch, now: Date): PaymentGateway {

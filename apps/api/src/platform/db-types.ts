@@ -3108,7 +3108,7 @@ export interface NightlifeComp {
   companyId: string
   branchId: string
   businessDate: string
-  kind: 'comp' | 'token'
+  kind: 'comp' | 'token' | 'discount'
   orderId: string | null
   lineId: string | null
   valueFils: Generated<number>
@@ -3122,6 +3122,7 @@ export interface NightlifeComp {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sourceId: string | null
 }
 
 export interface NightlifeCreditUse {
@@ -5913,6 +5914,9 @@ export interface ReservationsReservation {
   ageConfirmed: number | null
   venueNote: string | null
   email: string | null
+  aheadOrderId: string | null
+  aheadFils: Generated<number>
+  aheadRule: NullableJson
 }
 
 export interface ReservationsRules {
@@ -6564,7 +6568,7 @@ export interface StockCount {
   id: string
   companyId: string
   branchId: string
-  kind: 'full' | 'daily' | 'place'
+  kind: 'full' | 'daily' | 'place' | 'tonight'
   status: Generated<'open' | 'submitted' | 'approved' | 'cancelled'>
   startedBy: string | null
   startedByName: string | null

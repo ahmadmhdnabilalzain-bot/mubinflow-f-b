@@ -2,6 +2,7 @@ import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
+import { noteAheadPaid } from './ahead.ts'
 import { settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
@@ -109,6 +110,9 @@ export const listeners: EventHandler[] = [
       .execute()
   }),
 
+  on('ordering.order_closed', 'reservations.ahead_paid', (ctx, event) =>
+    noteAheadPaid(ctx, event.orderId, event.totalFils),
+  ),
   on('ordering.order_closed', 'reservations.table_freed', async (ctx, event, meta) => {
     await ctx.tx
       .insertInto('reservations.occupancy')
