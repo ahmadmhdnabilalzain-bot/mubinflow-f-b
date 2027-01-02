@@ -40,14 +40,14 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 147 | 122 | 27 | 2 |
+| **Total** | 298 | 148 | 120 | 27 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
+| Should | 148 | 66 | 65 | 16 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -440,7 +440,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23.4 | M | Integrated card terminals | partly | test/cash-to-drawer.test "a card sent to the terminal"; devices.test "charges once however often the till asks" | Only a test terminal, refused on live systems. N-Genius refuses; live venues key the amount in by hand |
 | 7.23.5 | S | Label printer, scale, bump bar, kiosk, order-ready screen | partly | e2e/devices.spec (label); e2e/guest-ordering (kiosk); ordering.test (pickup numbers); number keys as bump bar (e2e/ordering) | Label printer and scale: never on real hardware |
 | 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | Caller pop-up from phone systems: api:inbox phone webhook; inbox.test "shows who is calling" | No card or wristband login, no buzzers, no caller ID box |
-| 7.23.7 | S | Device health page, remote assistance | partly | web:pages/console/printers (ready or problem), widgets/print-problems; e2e/devices.spec | Only printers and bridge. No remote assistance. On claude/installer: health page for database, disk, clock, backups |
+| 7.23.7 | S | Device health page, remote assistance | partly | web:pages/console/health (upkeep.test, lines.test, e2e/upkeep.spec.ts): database, disk, clock, backups, cloud line, printers, card terminal, printing computer, delivery apps, messages | No remote assistance |
 | 7.23.8 | S | UPS and 4G failover guidance | missing | nothing in docs/ | All |
 | 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | missing | none | All. No hardware has been tested |
 
@@ -462,7 +462,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
 | 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; operator leaving.test "keeps planned work out of service hours, and shows it to everybody until it is over" | The seller writes notices by hand. No uptime target and nothing measures it |
 | 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
-| 7.24.15 | S | Update windows outside service hours | partly | deploy/box/timing.test and install.test (night only, never with an open shift); update.sh refuses an open shift | On Linux a person runs the update; the automatic one (Windows) was never run |
+| 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
 | 7.24.16 | D | Spare till takeover under a minute | partly | Pair a new screen with a code (e2e/identity); orders live on the server | No takeover test or timing; unsent basket is lost with the device; printers/drawer not re-assigned |
 
 ## 7.25 Onboarding, migration and commercial
@@ -506,7 +506,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 19 | Till, floor, printer, drawer, display, terminal, shifts | partly | till and shift e2e/payments; e2e/devices.spec; test/cash-to-drawer.test | No: never on real hardware |
 | 20 | Every UAE authority | partly | uae-rules, tax, compliance, people | No "rule by rule" proof; rules not re-checked against official texts (PLAN section 3) | FoodWatch, real e-invoice provider, official re-check |
 | 21 | Very simple setup | done | 7.25.1; e2e/opening.spec.ts | Not tried with a real owner |
-| 22 | Cloud or own small server, one installer | partly | deploy/ (Linux, Windows); deploy/box/install.test; deploy/test.sh carries image and database in one file | No: deploy/test.sh does not install with the internet off, and would fail (compose pulls postgres) | No: not installed on a clean machine with the internet unplugged; Windows installer never run |
+| 22 | Cloud or own small server, one installer | partly | deploy/test.sh (install without internet, recover, update), deploy/box/install.test (the server connects its own bridge), sync recovery.test, swap.test | The Windows installer has never been compiled or run |
 | 23 | Your operator console | done | Console at /operator: customers, plans, invoices, support, messages, team, resellers; apps/api/src/modules/operator/*.test.ts | Yes: e2e/operator.spec.ts "a customer is signed up, takes a plan, is invoiced and pays" | Never run with a real customer or payment |
 | 24 | No other system needed | partly | modules above | No proof defined | No proof defined. Real hardware, card terminal, e-invoice provider, delivery apps and hotel system are not connected |
 | 25 | Order from table code without waiter | done | api:ordering/guest | Yes: e2e "two phones and a waiter at one table" (pizza, "No onion", note, sent, then on /pos/kitchen); guest.test "goes straight to the kitchen and onto the bill" and "waits for staff only where an ID has to be seen" | |
