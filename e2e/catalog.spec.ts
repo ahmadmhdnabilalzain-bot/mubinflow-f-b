@@ -1,6 +1,6 @@
 import { catalogApi, type GroupOption, type ItemInput, identityApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
-import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 const dish = (brandId: string, name: string, nameAr: string, priceFils: number): ItemInput => ({
   brandId,
@@ -92,7 +92,7 @@ async function makeMenu(page: Page) {
 test('an owner builds a menu, is told what is missing and publishes it', async ({ page }) => {
   await signUp(page)
   await page.goto('/')
-  await page.getByRole('link', { name: 'Menus' }).click()
+  await openFromMenu(page, 'Menu', 'Menus')
   await page.getByRole('button', { name: 'New menu' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name (English)').fill('Main menu')

@@ -1,6 +1,7 @@
 import type { MovementKind } from '@mubinflow/contracts'
 import { businessDay, costOf, readableQty, type UnitCostMicro } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { blockedStock } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
@@ -64,6 +65,28 @@ export async function onHand(ctx: Ctx, ingredientId: string, placeId?: string): 
   return Number((await query.executeTakeFirst())?.qty ?? 0)
 }
 
+/** What of an ingredient may be used now, and what is on the shelf but blocked by food safety. */
+export async function usable(
+  ctx: Ctx,
+  ingredientId: string,
+  blocked: ReadonlySet<string>,
+): Promise<{ qty: number; blockedQty: number }> {
+  const all = await onHand(ctx, ingredientId)
+  if (blocked.size === 0) return { qty: all, blockedQty: 0 }
+  const row = await ctx.tx
+    .selectFrom('stock.level')
+    .select((eb) => eb.fn.sum<string>('qty').as('qty'))
+    .where('branchId', '=', ctx.branch)
+    .where('ingredientId', '=', ingredientId)
+    .where('batchId', 'in', [...blocked])
+    .executeTakeFirst()
+  const blockedQty = Number(row?.qty ?? 0)
+  return { qty: all - blockedQty, blockedQty }
+}
+
+/** What is cooked, eaten or sent to another branch. A blocked batch is never taken for it. */
+const USES: ReadonlySet<MovementKind> = new Set(['sale', 'staff_meal', 'production_out', 'transfer_out'])
+
 /** The one way stock changes: writes movements, then raises the alerts for levels that were crossed. */
 export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void> {
   const real = moves.filter((m) => m.qty !== 0)
@@ -87,7 +110,8 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
   )
   const fallback = await defaultPlace(ctx)
   const before = new Map<string, number>()
-  for (const id of ids) before.set(id, await onHand(ctx, id))
+  const blocked = await blockedStock(ctx)
+  for (const id of ids) before.set(id, (await usable(ctx, id, blocked)).qty)
 
   for (const move of real) {
     const placeId = move.placeId ?? usual.get(move.ingredientId) ?? fallback
@@ -102,7 +126,10 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
         .where('l.branchId', '=', branchId)
         .where('l.ingredientId', '=', move.ingredientId)
       if (move.placeId) query = query.where('l.placeId', '=', move.placeId)
-      takes = takeFefo(await query.execute(), -move.qty, placeId).map((t) => ({ ...t, qty: -t.qty }))
+      const levels = await query.execute()
+      const free = USES.has(move.kind) ? levels.filter((l) => !l.batchId || !blocked.has(l.batchId)) : levels
+      const first = move.kind === 'return' ? blocked : undefined
+      takes = takeFefo(free, -move.qty, placeId, first).map((t) => ({ ...t, qty: -t.qty }))
     }
     const total = move.valueMicro ?? Math.sign(move.qty) * costOf(Math.abs(move.qty), move.unitCost ?? 0)
     let valued = 0
@@ -131,12 +158,12 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
         .execute()
     }
   }
-  await alertCrossings(ctx, before)
+  await alertCrossings(ctx, before, blocked)
   await ctx.live('stock')
 }
 
 /** Menu items whose recipe needs this ingredient, and those among them that have everything again. */
-async function dishesWith(ctx: Ctx, book: LoadedBook, ingredientId: string) {
+async function dishesWith(ctx: Ctx, book: LoadedBook, ingredientId: string, blocked: ReadonlySet<string>) {
   const all: { id: string; needs: string[] }[] = []
   for (const key of book.recipes.keys()) {
     const [kind, id = ''] = key.split(':')
@@ -146,23 +173,28 @@ async function dishesWith(ctx: Ctx, book: LoadedBook, ingredientId: string) {
     if (needs.includes(ingredientId)) all.push({ id, needs })
   }
   const available: string[] = []
-  const stock = new Map<string, number>()
+  const stock = new Map<string, Awaited<ReturnType<typeof usable>>>()
   for (const dish of all) {
     let ok = true
     for (const need of dish.needs) {
-      if (!stock.has(need)) stock.set(need, await onHand(ctx, need))
+      const have = stock.get(need) ?? (await usable(ctx, need, blocked))
+      stock.set(need, have)
       // Never delivered or counted (exactly zero) says nothing about whether it can be made.
-      if ((stock.get(need) ?? 0) < 0) ok = false
+      if (have.qty < 0 || (have.qty === 0 && have.blockedQty > 0)) ok = false
     }
     if (ok) available.push(dish.id)
   }
   return { all: all.map((d) => d.id), available }
 }
 
-export async function alertCrossings(ctx: Ctx, before: ReadonlyMap<string, number>): Promise<void> {
+export async function alertCrossings(
+  ctx: Ctx,
+  before: ReadonlyMap<string, number>,
+  blocked: ReadonlySet<string>,
+): Promise<void> {
   let book: LoadedBook | undefined
   for (const [ingredientId, was] of before) {
-    const now = await onHand(ctx, ingredientId)
+    const { qty: now } = await usable(ctx, ingredientId, blocked)
     const level = await ctx.tx
       .selectFrom('stock.branchIngredient')
       .select('reorderQty')
@@ -175,7 +207,7 @@ export async function alertCrossings(ctx: Ctx, before: ReadonlyMap<string, numbe
     if (crossed.low) await announceLow(ctx, ingredientId, now, reorderQty ?? 0)
     if (crossed.depleted || crossed.replenished) {
       book ??= await loadBook(ctx)
-      const dishes = await dishesWith(ctx, book, ingredientId)
+      const dishes = await dishesWith(ctx, book, ingredientId, blocked)
       if (crossed.depleted) {
         await ctx.emit('stock.depleted', { ingredientId, menuItemIds: dishes.all })
       } else {

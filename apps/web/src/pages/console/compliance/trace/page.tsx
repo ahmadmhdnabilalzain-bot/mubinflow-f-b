@@ -331,6 +331,7 @@ function BatchBody({ batch }: { batch: BatchDetail }) {
               value: a,
               label: t(`recall.${a}`),
             }))}
+            hint={action === 'disposed' ? t('trace.disposed_hint') : undefined}
           />
           <TextField
             type="number"

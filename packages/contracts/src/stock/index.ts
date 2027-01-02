@@ -110,6 +110,8 @@ export type Ingredient = z.infer<typeof Ingredient>
 
 export const StockRow = Ingredient.extend({
   onHandQty: z.int(),
+  /** The part of it that food safety blocked. It is on the shelf and must not be used. */
+  blockedQty: z.int(),
   reorderQty: z.int().nullable(),
   /** Where it is normally kept and used from in this branch. */
   placeId: Id.nullable(),
@@ -146,7 +148,13 @@ export const IngredientDetail = z.object({
   ingredient: StockRow,
   places: z.array(z.object({ placeId: Id, qty: z.int() })),
   batches: z.array(
-    z.object({ id: Id, code: z.string().nullable(), expiresOn: IsoDate.nullable(), qty: z.int() }),
+    z.object({
+      id: Id,
+      code: z.string().nullable(),
+      expiresOn: IsoDate.nullable(),
+      qty: z.int(),
+      blocked: z.boolean(),
+    }),
   ),
   movements: z.array(
     z.object({
@@ -250,6 +258,8 @@ export const DishCost = z.object({
   priceFils: z.int(),
   netPriceFils: z.int(),
   hasRecipe: z.boolean(),
+  /** In the recipe, but the menu does not warn guests about it. */
+  unmarkedAllergens: z.array(Allergen),
   costFils: z.int(),
   incomplete: z.boolean(),
   costBp: z.int().nullable(),
@@ -325,6 +335,7 @@ export const WASTE_REASONS = [
   'dropped',
   'kitchen_mistake',
   'returned_by_guest',
+  'recalled',
   'other',
 ] as const
 export const WasteReason = z.enum(WASTE_REASONS)

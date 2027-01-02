@@ -135,6 +135,7 @@ export async function createTransfer(
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       number: await ctx.nextNumber('stock.transfer'),
       fromBranchId: sending ? ctx.branch : input.otherBranchId,
       toBranchId: sending ? input.otherBranchId : ctx.branch,

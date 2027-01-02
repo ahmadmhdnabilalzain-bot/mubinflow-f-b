@@ -81,6 +81,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       branchId: ctx.branch,
       supplierId: supplier.id,
       number: input.number,
@@ -315,6 +316,7 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       billId,
       supplierId: bill.supplierId,
       number: input.number,

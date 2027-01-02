@@ -145,6 +145,7 @@ describe('guests with a server in the venue', () => {
   it('gives the younger guest a new number when both sides drew the same one', async () => {
     await servers.unplug()
     const older = await add(cloud, 'Older', '0501230004')
+    servers.venue.clock.advance({ seconds: 5 })
     const younger = await add(till, 'Younger', '0501230005')
     // Draw the same number, which chance would do once in thousands.
     await servers.venue.as(servers.company, (ctx) =>

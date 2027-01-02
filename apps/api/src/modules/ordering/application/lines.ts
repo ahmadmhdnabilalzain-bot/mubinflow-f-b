@@ -22,6 +22,7 @@ import {
 } from '../../catalog/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
+import { checkServing } from './serving.ts'
 import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
@@ -170,6 +171,7 @@ export async function priceLines(
       needsIdCheck: ages.length > 0 || dishes.some((d) => d.item.type === 'shisha'),
     }
   })
+  await checkServing(ctx, order, channel, lines)
   return { lines, guest }
 }
 

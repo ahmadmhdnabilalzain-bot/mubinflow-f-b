@@ -341,6 +341,7 @@
   "memo.sale_cost": "المكونات المستهلكة",
   "memo.stock_waste": "هدر",
   "memo.stock_count": "فرق جرد",
+  "memo.stock_worth": "ضبط المخزون على قيمته الحالية",
   "memo.stock_sale_reversed": "إرجاع مخزون لطلب ملغى",
   "memo.stock_transfer_in": "مخزون مستلم من فرع",
   "memo.stock_transfer_out": "مخزون مرسل إلى فرع",

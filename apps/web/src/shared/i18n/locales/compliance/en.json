@@ -365,6 +365,7 @@
   "trace.why_block": "Why block this batch?",
   "trace.block": "Block this batch",
   "trace.what_done": "What was done",
+  "trace.disposed_hint": "Enter how much. It is taken out of stock and booked as a loss, so do not enter it under waste as well.",
   "trace.quantity": "Quantity (g, ml or pieces)",
   "trace.record_action": "Record action",
   "trace.orders_one": "{count} order",

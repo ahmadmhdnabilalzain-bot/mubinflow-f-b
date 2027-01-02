@@ -32,7 +32,9 @@ export interface Moment {
 const COURSE = { drink: 0, shisha: 0, starter: 1, main: 2, dessert: 3 } as const
 
 /** What a party has, with its favourites first. */
-function choose({ venue: { dice }, dishes }: House, party: Party): OrderLineRequest[] {
+function choose({ venue: { dice }, dishes: all }: House, party: Party, away = false): OrderLineRequest[] {
+  // Shisha stays at the table: the system would not let it out of the door.
+  const dishes = away ? all.filter((d) => d.course !== 'shisha') : all
   const had = new Map<DemoDish, number>()
   const add = (dish: DemoDish) => had.set(dish, (had.get(dish) ?? 0) + 1)
   const some = (course: DemoDish['course']) => add(dice.weighted(dishes.filter((d) => d.course === course)))
@@ -47,7 +49,7 @@ function choose({ venue: { dice }, dishes }: House, party: Party): OrderLineRequ
     if (dice.chance(0.85)) some('drink')
     if (dice.chance(0.25)) some('dessert')
   }
-  if (party.size > 1 && party.arrives.getUTCHours() >= 15 && dice.chance(0.12)) some('shisha')
+  if (!away && party.size > 1 && party.arrives.getUTCHours() >= 15 && dice.chance(0.12)) some('shisha')
   if (had.size === 0) some('drink')
   return [...had].map(([dish, portions]) => ({
     menuItemId: dish.id,
@@ -244,7 +246,7 @@ export function toGo(
           },
         })
         orderId = order.id
-        await takeOrder(house, cashier, order.id, choose(house, party))
+        await takeOrder(house, cashier, order.id, choose(house, party, true))
       },
     },
     ...cook(house, cashier, party.arrives, () => orderId),

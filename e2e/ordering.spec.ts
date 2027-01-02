@@ -6,7 +6,7 @@ import { stockVenue } from './support/venue.ts'
 const PHONE = { width: 390, height: 844 }
 
 async function venue(page: Page) {
-  const company = await signUp(page)
+  const company = await signUp(page, { alcoholLicensed: true })
   return { company, ...(await stockVenue(company)) }
 }
 
