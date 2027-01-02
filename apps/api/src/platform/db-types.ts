@@ -4447,6 +4447,7 @@ export interface SegmentsInternalOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  transferId: string | null
 }
 
 export interface SegmentsMealAccount {
@@ -4600,6 +4601,8 @@ export interface SegmentsSupplyItem {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  ingredientId: string | null
+  unitQty: number | null
 }
 
 export interface SetupImportChange {

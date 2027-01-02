@@ -17,7 +17,7 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 | Café, cloud kitchen | Cup labels and bags are made from what was sent to the kitchen. A bag closes only with every line ticked. |
 | Canteen | Movements are only added; a balance is their sum. Prepaid money is a debt to the holder until eaten. |
 | Central kitchen | An order keeps the transfer price of the day it was asked. Rows have no `branch_id`, so both branches see them. |
-| Franchise | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu lock holds back people whose rights are only in franchise branches. |
+| Franchise | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu is head office's anyway: the platform lets only someone with the right in every branch change what all branches share. |
 
 ## Decisions
 

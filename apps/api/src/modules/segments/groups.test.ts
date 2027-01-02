@@ -1,4 +1,4 @@
-import { catalogApi, groupsApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, groupsApi, identityApi, paymentsApi, stockApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -68,6 +68,49 @@ describe('a central kitchen', () => {
   })
 })
 
+describe('the goods of a kitchen order', () => {
+  it('leave the kitchen when sent and arrive at the branch when received, once', async () => {
+    const flour = id()
+    await co.owner.call(stockApi.saveIngredient, {
+      params: { id: flour },
+      body: { name: 'Flour', category: 'other', baseUnit: 'g' },
+    })
+    const sack = id()
+    const item = { name: 'Flour sack', unit: 'sack of 20 kg', transferPriceFils: 8_000, ingredientId: flour }
+    await expect(
+      co.owner.call(groupsApi.saveItem, { params: { id: sack }, body: item }),
+    ).rejects.toMatchObject({
+      code: 'unit_qty_needed',
+    })
+    await co.owner.call(groupsApi.saveItem, { params: { id: sack }, body: { ...item, unitQty: 20_000_000 } })
+    const orderId = id()
+    await mall.call(groupsApi.order, {
+      params: { id: orderId },
+      body: { needDay: '2027-01-02', lines: [{ itemId: sack, qty: 2_000 }] },
+    })
+    const sent = await co.owner.call(groupsApi.send, { params: { id: orderId }, body: {} })
+    await co.owner.call(groupsApi.send, { params: { id: orderId }, body: {} })
+    expect(sent.transferId).toBeTruthy()
+    const moved = () =>
+      t.as(co, async (ctx) => {
+        const rows = await ctx.tx
+          .selectFrom('stock.movement')
+          .select(['branchId', 'qty', 'kind'])
+          .where('ingredientId', '=', flour)
+          .orderBy('qty')
+          .execute()
+        return rows.map((r) => [r.branchId === mallId ? 'mall' : 'kitchen', r.qty, r.kind])
+      })
+    expect(await moved()).toEqual([['kitchen', -40_000_000, 'transfer_out']])
+    await mall.call(groupsApi.setStatus, { params: { id: orderId }, body: { status: 'received' } })
+    await mall.call(groupsApi.setStatus, { params: { id: orderId }, body: { status: 'received' } })
+    expect(await moved()).toEqual([
+      ['kitchen', -40_000_000, 'transfer_out'],
+      ['mall', 40_000_000, 'transfer_in'],
+    ])
+  })
+})
+
 describe('a franchise', () => {
   it('owes its fees on net sales of the month, credit notes taken off', async () => {
     await co.owner.call(groupsApi.saveFranchise, {
@@ -76,7 +119,6 @@ describe('a franchise', () => {
         royaltyBp: 600,
         marketingBp: 200,
         minimumFils: 0,
-        lockMenu: true,
         active: true,
       },
     })
@@ -103,23 +145,17 @@ describe('a franchise', () => {
     expect((await co.owner.call(groupsApi.fees, { query: { month: '2027-02' } }))[0]?.netSalesFils).toBe(0)
   })
 
-  it('keeps the menu out of the hands of the franchisee, not of head office', async () => {
+  it('leaves the menu to head office: the franchisee’s own people cannot change it', async () => {
     const franchisee = await t.person(co, 'manager', { branchId: mallId })
     await expect(
       franchisee.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'Own menu', channels: [], branchIds: null, schedule: null },
       }),
-    ).rejects.toMatchObject({ code: 'menu_locked' })
+    ).rejects.toMatchObject({ code: 'forbidden' })
     await expect(franchisee.call(catalogApi.listMenus)).resolves.toBeTruthy()
     await expect(
       co.owner.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'New', channels: [], branchIds: null, schedule: null },
-      }),
-    ).resolves.toBeTruthy()
-    const elsewhere = await t.person(co, 'manager', { branchId: co.branchId })
-    await expect(
-      elsewhere.call(catalogApi.createMenu, {
-        body: { brandId: menu.brandId, name: 'Own', channels: [], branchIds: null, schedule: null },
       }),
     ).resolves.toBeTruthy()
   })

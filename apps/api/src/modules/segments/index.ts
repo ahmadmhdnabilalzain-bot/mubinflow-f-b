@@ -1,16 +1,14 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { guardMenuChanges } from '../catalog/index.ts'
 import { guardTillMethod } from '../payments/index.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit } from './application/catering.ts'
-import { assertMenuOpen, recordSale } from './application/groups.ts'
+import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
 import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
 import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
-guardMenuChanges(assertMenuOpen)
 guardTillMethod(assertTillRoomCharge)
 
 /** The only file other modules may import from segments. */
