@@ -65,3 +65,25 @@ test('a language model drafts the menu languages, which wait to be approved', as
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/menu-translations-model.png' })
 })
+
+test('a note between staff is read in the reader’s own language, with the original beside it', async ({
+  page,
+}) => {
+  await signUp(page)
+  await api(page.request, aiApi.save, {
+    body: { provider: 'anthropic', keySource: 'seller', models: {}, monthlyLimitFils: 5_000 },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('button', { name: 'Write a note' }).click()
+  await page.getByLabel('Write a note').fill('No onions today')
+  await page.getByRole('button', { name: 'Send note' }).click()
+  await expect(page.getByTestId('staff-note')).toContainText('No onions today')
+
+  await page.getByRole('combobox').first().selectOption('hi')
+  await page.getByRole('button', { name: 'मेरी भाषा में' }).click()
+  await expect(page.getByTestId('staff-note')).toContainText('[hi] No onions today', { timeout: 20_000 })
+  await expect(page.getByTestId('staff-note')).toContainText('मशीन से अनुवाद')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/staff-note.png', fullPage: true })
+})

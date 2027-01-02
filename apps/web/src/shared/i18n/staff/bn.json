@@ -234,5 +234,15 @@
   "people:lesson.allergy.p2": "অ্যালার্জি অর্ডারে লিখুন, শুধু মনে রাখবেন না।",
   "people:lesson.allergy.p3": "খাবারে কী আছে আন্দাজ করবেন না। দেখে নিন বা রান্নাঘরে জিজ্ঞেস করুন।",
   "people:my.lessonRead": "আমি পড়েছি",
-  "people:notice.lesson": "আপনার জন্য একটি ছোট পাঠ আছে।"
+  "people:notice.lesson": "আপনার জন্য একটি ছোট পাঠ আছে।",
+  "people:notes.title": "দলের নোট",
+  "people:notes.write": "নোট লিখুন",
+  "people:notes.noGuests": "কোনো অতিথির নাম বা নম্বর লিখবেন না।",
+  "people:notes.to": "কার জন্য",
+  "people:notes.everyone": "সবাই",
+  "people:notes.send": "নোট পাঠান",
+  "people:notes.translate": "আমার ভাষায়",
+  "people:notes.translating": "অনুবাদ হচ্ছে",
+  "people:notes.byMachine": "যন্ত্রের অনুবাদ। যেমন লেখা হয়েছে:",
+  "people:notes.failed": "অনুবাদ করা যায়নি। আবার চেষ্টা করুন"
 }

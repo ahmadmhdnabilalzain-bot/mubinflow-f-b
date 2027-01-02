@@ -42,5 +42,6 @@
   "errors.refused": "The model would not read this",
   "errors.too_long": "There is too much in one go. Send it in parts",
   "errors.nothing_read": "No dishes were found. Try a sharper photo",
-  "errors.failed": "This did not work. Try again"
+  "errors.failed": "This did not work. Try again",
+  "purpose.note_translate": "Notes translated"
 }

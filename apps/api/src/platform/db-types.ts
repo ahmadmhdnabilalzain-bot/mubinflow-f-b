@@ -4674,6 +4674,35 @@ export interface PeopleNeed {
   rowNode: string | null
 }
 
+export interface PeopleNote {
+  id: string
+  companyId: string
+  branchId: string
+  fromUserId: string | null
+  fromName: string
+  toJob: string | null
+  lang: string
+  body: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleNoteTranslation {
+  id: string
+  companyId: string
+  branchId: string
+  noteId: string
+  lang: string
+  body: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeoplePay {
   id: string
   companyId: string
@@ -7435,6 +7464,8 @@ export interface DB {
   'people.leaveRequest': PeopleLeaveRequest
   'people.lesson': PeopleLesson
   'people.need': PeopleNeed
+  'people.note': PeopleNote
+  'people.noteTranslation': PeopleNoteTranslation
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
