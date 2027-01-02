@@ -31,7 +31,7 @@ function Asking() {
   const item = overview.data?.items.find((i) => i.ruleKey?.startsWith('alcohol_licence_'))
   if (!item || (reason !== 'licence_missing' && reason !== 'licence_expired')) return null
   return (
-    <Card title={t('alcohol.title')}>
+    <Card title={t('alcohol.licence_title')}>
       <form
         className="grid gap-3"
         onSubmit={(e) => {
