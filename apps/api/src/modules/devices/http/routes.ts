@@ -1,0 +1,44 @@
+import { devicesApi as api } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { claimJobs, hello, report } from '../application/bridge.ts'
+import { display, displayTills, showOnDisplay } from '../application/display.ts'
+import {
+  addPeripheral,
+  hardware,
+  removePeripheral,
+  renameBridge,
+  updatePeripheral,
+} from '../application/hardware.ts'
+import { dismissJob, jobPicture, jobView, listJobs, retryJob } from '../application/jobs.ts'
+import { openDrawer, printLabel, printReceipt, testPeripheral, weigh } from '../application/printing.ts'
+import { scanned } from '../application/scan.ts'
+
+export function devicesRoutes(implement: Implement): void {
+  implement(api.hardware, (ctx) => hardware(ctx))
+  implement(api.addPeripheral, (ctx, { body }) => addPeripheral(ctx, body))
+  implement(api.updatePeripheral, (ctx, { params, body }) => updatePeripheral(ctx, params.id, body))
+  implement(api.removePeripheral, (ctx, { params }) => removePeripheral(ctx, params.id))
+  implement(api.testPeripheral, (ctx, { params }) => testPeripheral(ctx, params.id))
+  implement(api.openDrawerTest, (ctx, { params, body }) =>
+    openDrawer(ctx, { reason: body.reason, printerId: params.id }),
+  )
+  implement(api.renameBridge, (ctx, { params, body }) => renameBridge(ctx, params.id, body.name))
+
+  implement(api.printReceipt, (ctx, { body }) => printReceipt(ctx, body))
+  implement(api.printLabel, (ctx, { body }) => printLabel(ctx, body))
+  implement(api.jobs, (ctx, { query }) => listJobs(ctx, query.show))
+  implement(api.job, (ctx, { params }) => jobView(ctx, params.id))
+  implement(api.jobPicture, (ctx, { params }) => jobPicture(ctx, params.id))
+  implement(api.retryJob, (ctx, { params, body }) => retryJob(ctx, params.id, body.printerId))
+  implement(api.dismissJob, (ctx, { params }) => dismissJob(ctx, params.id))
+  implement(api.weigh, (ctx, { body }) => weigh(ctx, body.tillId))
+  implement(api.scanned, (ctx, { params }) => scanned(ctx, params.code))
+
+  implement(api.showOnDisplay, (ctx, { params, body }) => showOnDisplay(ctx, params.till, body))
+  implement(api.display, (ctx, { params }) => display(ctx, params.till))
+  implement(api.displayTills, (ctx) => displayTills(ctx))
+
+  implement(api.bridgeHello, (ctx, { body }) => hello(ctx, body))
+  implement(api.bridgeJobs, (ctx) => claimJobs(ctx))
+  implement(api.bridgeResult, (ctx, { params, body }) => report(ctx, params.id, body))
+}

@@ -18,6 +18,13 @@ export {
 export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { lateTickets, openOrders } from './application/export.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export {
+  listStations,
+  type PrintedLine,
+  type PrintedTicket,
+  ticketIdsOfLines,
+  ticketsForPrint,
+} from './application/kitchen.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'

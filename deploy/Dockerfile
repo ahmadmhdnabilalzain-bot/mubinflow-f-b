@@ -7,6 +7,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_EXTRA_CA_CERTS=/run/secrets/ca NODE_N
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+COPY apps/bridge/package.json apps/bridge/
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
@@ -27,6 +28,8 @@ COPY --from=server /app ./
 COPY scripts ./scripts
 COPY packages ./packages
 COPY apps/api ./apps/api
+# The words on receipts and tickets: printed paper says what the screens say.
+COPY apps/web/src/shared/i18n/locales ./apps/web/src/shared/i18n/locales
 COPY --from=screens /app/apps/web/dist ./apps/web/dist
 RUN install -d -o node -g node /data
 USER node

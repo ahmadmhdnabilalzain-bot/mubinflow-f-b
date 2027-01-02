@@ -9,6 +9,7 @@ import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { openDrawer } from '../../devices/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { today } from './money.ts'
 import { tillSettings } from './settings.ts'
@@ -343,6 +344,7 @@ export async function useDrawer(ctx: Ctx, input: z.output<typeof DrawerInput>): 
   }
   const amount = kind === 'no_sale' ? 0 : kind === 'pay_in' ? input.amountFils : -input.amountFils
   await writeMovement(ctx, shift, kind, amount, reason)
+  await openDrawer(ctx, { reason: kind })
   await ctx.audit(`payments.${kind}`, {
     entity: 'shift',
     entityId: shift.id,

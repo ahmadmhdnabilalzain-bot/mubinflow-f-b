@@ -1,8 +1,14 @@
-import type { Attempt } from '@mubinflow/contracts'
+import type { Attempt, EventPayload } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import {
+  askTerminalPayment,
+  cancelTerminalPayment,
+  printReceipt,
+  startTerminalPayment,
+  type TerminalPayment,
+} from '../../devices/index.ts'
 import { checkForPayment } from '../../ordering/index.ts'
-import { cardTerminal } from '../infrastructure/terminal.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
 import { takable } from './pay.ts'
@@ -87,6 +93,8 @@ export async function cardResult(
   id: string,
   result: 'approved' | 'declined' | 'unsure',
   slip?: string | null,
+  /** The till that took the card, for its receipt printer. */
+  tillId?: string | null,
 ): Promise<CardResult> {
   const attempt = await cardAttempt(ctx, id)
   if (await findPayment(ctx, id)) return resultOf(ctx, id)
@@ -96,6 +104,12 @@ export async function cardResult(
       await ctx.tx.updateTable('payments.attempt').set({ providerRef: slip }).where('id', '=', id).execute()
     }
     await received(ctx, { ...attempt, providerRef: slip ?? attempt.providerRef })
+    const taken = await resultOf(ctx, id)
+    // The card paid the last of the bill: its receipt comes out without anybody asking.
+    if (attempt.purpose === 'check' && taken.invoiceId) {
+      await printReceipt(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
+    }
+    return taken
   } else if (attempt.state === 'waiting') {
     await finish(
       ctx,
@@ -107,16 +121,44 @@ export async function cardResult(
   return resultOf(ctx, id)
 }
 
-/** Sends the amount to a connected terminal and waits for what it says. */
+/** What the cashier read off the terminal. Anything but "approved" also stops an amount still on its way there. */
+export async function sayCardResult(
+  ctx: Ctx,
+  id: string,
+  result: 'approved' | 'declined' | 'unsure',
+  slip?: string | null,
+): Promise<CardResult> {
+  const written = await cardResult(ctx, id, result, slip)
+  if (result !== 'approved') await cancelTerminalPayment(ctx, id)
+  return written
+}
+
+/** What a terminal's word means for the payment. Cancelled on the terminal: nothing was charged. */
+const meaning = (state: Exclude<TerminalPayment['state'], 'waiting'>) =>
+  state === 'approved' ? 'approved' : state === 'unsure' ? 'unsure' : 'declined'
+
+/** Sends the amount to the terminal of this till. What it says comes later, as devices.terminal_answered. */
 export async function sendToTerminal(ctx: Ctx, id: string): Promise<CardResult> {
   const attempt = await cardAttempt(ctx, id)
   if (attempt.provider !== 'terminal') throw invalid('no_terminal', 'No card terminal is connected')
   if (attempt.state !== 'waiting') return resultOf(ctx, id)
-  const answer = await cardTerminal(ctx.services).sale({
+  const sent = await startTerminalPayment(ctx, {
     attemptId: id,
     amountFils: attempt.amountFils + attempt.tipFils,
   })
-  return cardResult(ctx, id, answer.result, answer.slip)
+  if (!sent) throw invalid('no_terminal', 'No card terminal is connected')
+  if (sent.state === 'waiting') return resultOf(ctx, id)
+  return cardResult(ctx, id, meaning(sent.state), sent.slip)
+}
+
+/** The terminal has spoken, perhaps long after it was asked. Safe to hear twice. */
+export async function terminalAnswered(
+  ctx: Ctx,
+  answer: EventPayload<'devices.terminal_answered'>,
+): Promise<void> {
+  const attempt = await attemptRow(ctx, answer.attemptId)
+  if (!attempt?.checkId || attempt.method !== 'card') return
+  await cardResult(ctx, attempt.id, meaning(answer.result), answer.slip, answer.tillId)
 }
 
 /** A card left waiting, as when the till was closed in the middle. The terminal is asked, if it can be. */
@@ -132,8 +174,9 @@ export async function checkSilentCards(ctx: Ctx): Promise<void> {
     .where('startedAt', '<=', due)
     .execute()
   for (const attempt of silent) {
-    const answer =
-      attempt.provider === 'terminal' ? await cardTerminal(ctx.services).inquire(attempt.id) : null
-    await cardResult(ctx, attempt.id, answer?.result ?? 'unsure', answer?.slip)
+    const said = attempt.provider === 'terminal' ? await askTerminalPayment(ctx, attempt.id) : null
+    // Still on its way: the devices module gives up on it by itself and says so.
+    if (said?.state === 'waiting') continue
+    await cardResult(ctx, attempt.id, said ? meaning(said.state) : 'unsure', said?.slip)
   }
 }

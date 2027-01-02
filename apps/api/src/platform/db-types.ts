@@ -583,6 +583,89 @@ export interface ComplianceVisit {
   rowNode: string | null
 }
 
+export interface DevicesBridge {
+  id: string
+  companyId: string
+  branchId: string
+  label: string | null
+  version: string | null
+  host: string | null
+  platform: string | null
+  found: DefaultedJson
+  seenAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesDisplay {
+  id: string
+  companyId: string
+  branchId: string
+  snapshot: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesJob {
+  id: string
+  companyId: string
+  branchId: string
+  peripheralId: string | null
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  sourceKey: string | null
+  title: string
+  doc: NullableJson
+  refId: string | null
+  amountFils: number | null
+  copy: Generated<boolean>
+  state: Generated<'waiting' | 'sending' | 'done' | 'failed' | 'unsure' | 'cancelled'>
+  error: string | null
+  outcome: 'approved' | 'declined' | 'cancelled' | null
+  grams: number | null
+  attempt: Generated<number>
+  slip: string | null
+  tried: Generated<string[]>
+  queuedAt: string
+  claimedBy: string | null
+  claimedAt: string | null
+  finishedAt: string | null
+  dismissedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesPeripheral {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'printer' | 'terminal' | 'scale'
+  name: string
+  connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
+  address: Generated<string>
+  bridgeId: string | null
+  widthDots: Generated<number>
+  cuts: Generated<boolean>
+  drawer: Generated<boolean>
+  spareId: string | null
+  tillId: string | null
+  provider: 'test' | 'ngenius' | null
+  routes: DefaultedJson
+  status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
+  statusAt: string | null
+  lastPrintedAt: string | null
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface FloorArea {
   id: string
   companyId: string
@@ -4135,6 +4218,10 @@ export interface DB {
   'compliance.sentLine': ComplianceSentLine
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
+  'devices.bridge': DevicesBridge
+  'devices.display': DevicesDisplay
+  'devices.job': DevicesJob
+  'devices.peripheral': DevicesPeripheral
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
