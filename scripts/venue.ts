@@ -244,6 +244,9 @@ try {
     3_600,
   )
   say(`The line is back: the cloud had everything after ${((Date.now() - plugged) / 1_000).toFixed(1)} s`)
+  // What arrived is announced in the cloud, which has its own work to do with it: books, reports, notes.
+  const worked = await drain(cloud.admin.pool, 900)
+  say(`and had worked through what arrived after another ${(worked.ms / 1_000).toFixed(1)} s (${worked.left} left)`)
 
   const promised: Promised = {
     ...second,
