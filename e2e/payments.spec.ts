@@ -1326,7 +1326,7 @@ for (const language of ['en', 'ar'] as const) {
       .click()
 
     await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
-    await page.getByRole('link', { name: ar ? /^التالية/ : /^Next: bill/ }).click()
+    await page.getByRole('link', { name: ar ? /^التالي: / : /^Next: bill/ }).click()
     await expect(page.getByTestId('table-left')).toContainText(ar ? 'المتبقي' : 'Left to pay')
     await expectGoodPage(page)
     await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()

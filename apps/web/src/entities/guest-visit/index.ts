@@ -2,11 +2,14 @@
  * What this browser remembers of a guest who has not signed in: their name and mobile, and the bookings they made here.
  * A number nobody proved shows nothing made anywhere else.
  */
+import type { GuestNeed } from '@mubinflow/contracts'
 import { useState } from 'react'
 
 export interface GuestDetails {
   name: string
   phone: string
+  /** Told once: filled in the next time this browser books. */
+  needs?: GuestNeed[]
 }
 export interface RememberedBooking {
   branchId: string
@@ -76,7 +79,7 @@ function countBooked(branchId: string): void {
 /** Call after a booking made in this browser. */
 export function rememberBooking(branchId: string, manageToken: string, details: GuestDetails): void {
   countBooked(branchId)
-  write(DETAILS, { name: details.name, phone: details.phone })
+  write(DETAILS, { name: details.name, phone: details.phone, needs: details.needs ?? [] })
   const others = rememberedBookings().filter((b) => b.manageToken !== manageToken)
   write(BOOKINGS, [{ branchId, manageToken }, ...others].slice(0, KEPT))
 }

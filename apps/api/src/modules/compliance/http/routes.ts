@@ -23,6 +23,7 @@ import {
   todayView,
 } from '../application/checks.ts'
 import { addFine, addFineStep, changeFine, finesBook } from '../application/fines.ts'
+import { fryers, oilChanged, saveFryerRule } from '../application/fryers.ts'
 import { haccpPlan, reviewHaccp, saveHaccpStep, startHaccp } from '../application/haccp.ts'
 import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
 import { inspection } from '../application/inspection.ts'
@@ -50,6 +51,7 @@ import {
   saveCameraWarnAt,
   saveRating,
 } from '../application/records-book.ts'
+import { saveRenewalCost } from '../application/renewals.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
 import { addSortedWaste, sortedWaste } from '../application/sorting.ts'
 import {
@@ -73,6 +75,9 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.addItem, (ctx, { body }) => addItem(ctx, body))
   implement(complianceApi.item, (ctx, { params }) => itemDetail(ctx, params.id))
   implement(complianceApi.updateItem, (ctx, { params, body }) => updateItem(ctx, params.id, body))
+  implement(complianceApi.saveRenewalCost, (ctx, { params, body }) =>
+    saveRenewalCost(ctx, params.id, body.costFils),
+  )
   implement(complianceApi.addRecord, (ctx, { params, body }) => addRecord(ctx, params.id, body))
   implement(complianceApi.setStep, (ctx, { params, body }) => setStep(ctx, params.id, body))
 
@@ -84,6 +89,9 @@ export function complianceRoutes(implement: Implement): void {
     equipmentDetail(ctx, params.id, query.days),
   )
   implement(complianceApi.saveEquipment, (ctx, { params, body }) => saveEquipment(ctx, params.id, body))
+  implement(complianceApi.fryers, (ctx) => fryers(ctx))
+  implement(complianceApi.saveFryerRule, (ctx, { params, body }) => saveFryerRule(ctx, params.id, body))
+  implement(complianceApi.oilChanged, (ctx, { params }) => oilChanged(ctx, params.id))
   implement(complianceApi.addEquipmentEvent, (ctx, { params, body }) =>
     addEquipmentEvent(ctx, params.id, body),
   )

@@ -220,7 +220,12 @@ describe('imports', () => {
 
   it('builds recipes only when every line of a dish can be read, and undoes them', async () => {
     const company = await t.company()
-    await company.owner.call(setupApi.takeSample)
+    // Dishes with no recipe yet. The sample menu would not do: its dishes come with starter recipes.
+    await bring(company, 'menu', [
+      { section: 'Starters', name: 'Hummus', price: '22' },
+      { section: 'Starters', name: 'Fattoush', price: '28' },
+      { section: 'Desserts', name: 'Kunafa', price: '32' },
+    ])
     await bring(company, 'ingredients', [FLOUR, { name: 'Butter', unit: 'kg' }])
     const result = await bring(company, 'recipes', [
       { dish: 'Hummus', ingredient: 'Flour', quantity: '100', unit: 'g' },

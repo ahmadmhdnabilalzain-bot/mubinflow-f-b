@@ -36,6 +36,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { AreaShape } from './area-shape.tsx'
+import { GuidePriceFields } from './guide-prices.tsx'
 
 const MODES: GuestMode[] = ['look', 'order', 'pay', 'pay_only']
 const CHECKS: GuestTableCheck[] = ['none', 'first_order', 'staff_opens', 'daily_code']
@@ -211,6 +212,10 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
         />
+        <GuidePriceFields
+          value={form.guidePrices}
+          onChange={(guidePrices) => setForm({ ...form, guidePrices })}
+        />
         <TextField
           label={t('guests.venue_url')}
           hint={t('guests.venue_url_hint')}
@@ -330,6 +335,26 @@ function Shop({ current }: { current: ShopState }) {
               onChange={(coverFileId) => set({ coverFileId })}
             />
             <Toggle label={t('guests.pickup')} checked={form.pickup} onChange={(pickup) => set({ pickup })} />
+            {form.pickup && (
+              <>
+                <Toggle
+                  label={t('guests.rounds')}
+                  checked={form.rounds}
+                  onChange={(rounds) => set({ rounds })}
+                />
+                {form.rounds && current.rounds && (
+                  <a
+                    className="text-brand underline"
+                    href={url.replace('/order/', '/round/')}
+                    target="_blank"
+                    rel="noreferrer"
+                    dir="ltr"
+                  >
+                    {url.replace('/order/', '/round/')}
+                  </a>
+                )}
+              </>
+            )}
             <Toggle
               label={t('guests.delivery')}
               checked={form.delivery}

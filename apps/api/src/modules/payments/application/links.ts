@@ -9,6 +9,7 @@ import { getBranch, getCompany } from '../../identity/index.ts'
 import { canMessageGuests, sendGuestLink } from '../../inbox/index.ts'
 import { houseAccountChoices } from '../../ledger/index.ts'
 import { checkForPayment, linkToken, withLink } from '../../ordering/index.ts'
+import { otherWays } from './account.ts'
 import { lockCheckMoney } from './money.ts'
 import { giveUp, onlinePayment, onlinePaymentsOn, startOnlinePayment } from './online.ts'
 
@@ -234,7 +235,11 @@ export function payLinkPage(ctx: PublicCtx, token: string, payment?: string): Pr
     const { paidFils, remainingFils, billOpenFils, orderNumber, state } = await standing(c, link)
     const branch = await getBranch(c, c.branch)
     const company = await getCompany(c)
+    const ways = payable(state) ? await waysFor(c, link) : []
     return {
+      ...(ways.length
+        ? { otherWays: ways.map((w) => ({ id: w.id, name: w.name, asksPhone: w.asksPhone ?? false })) }
+        : {}),
       venue: company.name,
       branch: branch.name,
       branchAr: branch.nameAr,
@@ -253,16 +258,24 @@ export function payLinkPage(ctx: PublicCtx, token: string, payment?: string): Pr
   })
 }
 
+/** Paying later and the like: for what a guest owes, not for a company settling its account. */
+const waysFor = async (ctx: Ctx, link: LinkRow) => (link.purpose === 'house_account' ? [] : otherWays(ctx))
+
 /** Opens the payment company's page for what the link still asks. Pressed twice, it is the same page. */
 export function startLinkPayment(
   ctx: PublicCtx,
   token: string,
   language: 'en' | 'ar',
+  way: { provider?: string | undefined; phone?: string | undefined } = {},
 ): Promise<{ payUrl: string }> {
   return atLink(ctx, token, async (c, link) => {
     const { state, remainingFils } = await standing(c, link)
     if (!payable(state)) throw conflict('link_closed', 'This link can no longer be paid')
     const purpose = link.purpose as 'check' | 'deposit' | 'house_account'
+    // Only what the page offered: any other company of the venue's is not chosen from outside.
+    if (way.provider && !(await waysFor(c, link)).some((w) => w.id === way.provider)) {
+      throw conflict('way_refused', 'This way of paying was not accepted. Choose another')
+    }
     const { payUrl } = await startOnlinePayment(c, {
       purpose,
       ...(purpose === 'check' ? { checkId: link.referenceId } : {}),
@@ -272,6 +285,8 @@ export function startLinkPayment(
       tipFils: 0,
       returnPath: payLinkPath(token),
       language,
+      ...(way.provider ? { provider: way.provider } : {}),
+      ...(way.phone ? { phone: way.phone } : {}),
     })
     return { payUrl }
   })

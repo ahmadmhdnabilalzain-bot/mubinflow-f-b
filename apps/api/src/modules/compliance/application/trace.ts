@@ -19,6 +19,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { guestContact } from '../../guests/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { ingredientsOfDishes } from '../../stock/index.ts'
+import { warnOil } from './fryers.ts'
 import { idOf } from './setup.ts'
 import { own, PENALTY_PARAMS, today } from './shared.ts'
 
@@ -604,6 +605,7 @@ export async function noteSentLines(ctx: Ctx, payload: EventPayload<'ordering.li
     )
     .onConflict((c) => c.columns(['companyId', 'lineId', 'part']).doNothing())
     .execute()
+  await warnOil(ctx)
 }
 
 const DEVIATION_ACTIONS = {

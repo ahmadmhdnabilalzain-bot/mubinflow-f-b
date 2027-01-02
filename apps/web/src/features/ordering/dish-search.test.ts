@@ -10,6 +10,15 @@ const menu = [
 const found = (typed: string) => searchDishes(menu, typed).map((i) => i.id)
 
 describe('finding a dish', () => {
+  it('finds a dish by the number guests order it by', () => {
+    const numbered = [
+      { id: 'dal', name: 'Dal fry', nameAr: null, dishNumber: 14 },
+      { id: 'rice', name: 'Plain rice', nameAr: null, dishNumber: 4 },
+    ]
+    expect(searchDishes(numbered, '14').map((i) => i.id)).toEqual(['dal'])
+    expect(searchDishes(numbered, '١٤').map((i) => i.id)).toEqual(['dal'])
+  })
+
   it('goes by the first letters of the words, in either language', () => {
     expect(found('fl wh')).toEqual(['flat'])
     expect(found('fw')).toEqual(['flat'])

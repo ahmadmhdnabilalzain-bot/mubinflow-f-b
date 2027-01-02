@@ -8,6 +8,7 @@ import { describeNightlifeApprovals } from './application/approval-subjects.ts'
 import { assertNoTabsLeft } from './application/closing.ts'
 import { followOrder } from './application/follow.ts'
 import { noteGiven, takeBack } from './application/given.ts'
+import { remindLastCall } from './application/last-call.ts'
 import { noteDocument, noteOrderOver, voidRefunded } from './application/listeners.ts'
 import { assertMinimumMet } from './application/minimum.ts'
 import { readSettings } from './application/shared.ts'
@@ -51,5 +52,8 @@ export const nightlifeModule: AppModule = {
       noteOrderOver(ctx, order.orderId, false),
     ),
   ],
-  schedules: [{ name: 'nightlife.coal', every: { minutes: 1 }, each: 'branch', run: remindCoal }],
+  schedules: [
+    { name: 'nightlife.coal', every: { minutes: 1 }, each: 'branch', run: remindCoal },
+    { name: 'nightlife.last_call', every: { minutes: 1 }, each: 'branch', run: remindLastCall },
+  ],
 }
