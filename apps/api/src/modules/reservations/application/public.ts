@@ -1,5 +1,12 @@
 import { timingSafeEqual } from 'node:crypto'
-import type { BodyOf, BookingVenue, GuestBooking, QueryOf, reservationsApi } from '@mubinflow/contracts'
+import type {
+  BodyOf,
+  BookingRules,
+  BookingVenue,
+  GuestBooking,
+  QueryOf,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { addDays, normalisePhone } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -11,6 +18,7 @@ import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { walletLinks } from '../../../platform/wallet/index.ts'
 import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { aheadMenu } from '../../ordering/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
@@ -95,6 +103,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
     const [brand] = await listBrands(c)
     const first = await today(c)
     return {
+      extras: await bookingExtras(c, rules),
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
       waitlist: await waitlistOpen(c),
@@ -267,6 +276,20 @@ export async function limitPerPhone(ctx: Ctx, phone: string, source: 'web' | 'pa
   if (Number(upcoming) >= MAX_PER_PHONE || Number(today) >= MAX_MADE_PER_DAY) {
     throw invalid('online_closed', 'We cannot take this booking online. Please call us')
   }
+}
+
+/** The venue's chosen items that can be paid with a booking today. */
+async function bookingExtras(ctx: Ctx, rules: BookingRules): Promise<BookingVenue['extras']> {
+  if (!rules.online || !rules.orderAhead || rules.aheadExtras.length === 0) return []
+  if (!(await takesOnline(ctx))) return []
+  // Whether the table allows alcohol or shisha is decided once there is a table.
+  const menu = await aheadMenu(ctx, { alcohol: rules.aheadAlcohol, shisha: rules.aheadShisha })
+  return rules.aheadExtras.flatMap((id) => {
+    const item = menu.items.find((i) => i.id === id)
+    if (!item || item.soldOut || item.comboSteps.some((step) => step.max > 1)) return []
+    const { name, nameAr, priceFils, allergens, needsId } = item
+    return [{ id, name, nameAr, priceFils, allergens, needsId }]
+  })
 }
 
 /** The queue is open while the venue takes parties today: from half an hour before the first arrival to the last. */

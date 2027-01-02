@@ -139,6 +139,8 @@ export const BookingRules = z.object({
   aheadShisha: z.boolean().default(false),
   /** Alcohol ahead, at a table the licence covers, with the age confirmed and the ID seen at the table. */
   aheadAlcohol: z.boolean().default(false),
+  /** Menu items offered while booking, such as a set menu, a cake or a bottle. Paid as food ordered ahead. */
+  aheadExtras: z.array(Id).max(12).default([]),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -421,6 +423,19 @@ export const BookingVenue = z.object({
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
   pricedByTable: z.boolean().default(false),
+  /** What can be added while booking; empty unless ordering ahead is open. */
+  extras: z
+    .array(
+      z.object({
+        id: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        priceFils: z.int(),
+        allergens: z.array(Allergen),
+        needsId: z.boolean(),
+      }),
+    )
+    .default([]),
   /** The waiting list can be joined from a phone now. */
   waitlist: z.boolean().default(false),
   /** Digits only, with the country code. */

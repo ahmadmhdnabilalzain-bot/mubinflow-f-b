@@ -494,5 +494,13 @@
   "errors.waitlist_closed": "The waiting list is not open now. Please ask the host.",
   "errors.waitlist_full": "The waiting list is full. Please ask the host.",
   "queue.scan": "Scan to join the queue",
-  "rules.waitlist_print": "Print the door sign"
+  "rules.waitlist_print": "Print the door sign",
+  "extras.title": "Add to your booking",
+  "extras.hint": "You pay for these on the next screen.",
+  "extras.id": "ID checked at the table",
+  "extras.not_here": "Something you chose is not served at this table or time. The rest can be paid.",
+  "rules.extras": "Offered while booking (up to 12)",
+  "rules.extras_hint": "Such as a set menu, a cake or a bottle. Guests pay for them as food ordered ahead.",
+  "rules.part.aheadExtras": "Offered while booking",
+  "guest.add_extras": "Pay for what you chose"
 }
