@@ -623,5 +623,6 @@
   "settings.check_keys": "The company does not accept these keys. Copy them again from your account with the company, and check whether test mode is right.",
   "settings.check_unreachable": "The company did not answer. Try again in a few minutes.",
   "errors.unknown_company": "This payment company is not known.",
-  "errors.bad_choice": "Choose one of the choices offered."
+  "errors.bad_choice": "Choose one of the choices offered.",
+  "card.ask": "Ask the card machine"
 }
