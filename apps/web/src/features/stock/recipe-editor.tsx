@@ -93,6 +93,9 @@ function Form({
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)))
   const complete = rows.every((r) => r.ingredientId && (r.mode === 'remove' || r.qty))
   const prep = kind === 'prep' ? byId.get(id) : undefined
+  const unitsOf = (mode: Row['mode']) =>
+    rows.flatMap((r) => (r.mode === mode ? (byId.get(r.ingredientId)?.baseUnit ?? []) : []))
+  const swaps = kind === 'option' && unitsOf('remove').some((unit) => unitsOf('add').includes(unit))
 
   const submit = () => {
     setTried(true)
@@ -216,6 +219,7 @@ function Form({
           )
         })}
       </ul>
+      {swaps && <p className="text-sm text-ink-soft">{t('recipe.swap_hint')}</p>}
       {editable && (
         <Button
           variant="secondary"

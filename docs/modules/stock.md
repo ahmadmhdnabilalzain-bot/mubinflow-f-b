@@ -33,3 +33,5 @@
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
 - A joined ingredient keeps its history under its old id: the weighted average of the keeper does not take in bills still filed under the old one (the other costing methods do).
 - Bought ingredients can be joined only with bought ones, prepared with prepared, in the same unit.
+
+**Swaps.** An option that takes one ingredient out altogether and puts one other of the same unit in (oat drink for milk) is a swap: the new one takes the amount the dish used of the old one, sizes included. The quantity written on the option counts only for a dish that used none. Anything else on the option (another unit, a part taken out) counts as written.

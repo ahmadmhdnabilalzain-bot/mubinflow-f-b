@@ -9,6 +9,7 @@ export interface IngredientFacts {
   stocked: boolean
   usableBp: number
   packaging: boolean
+  baseUnit: string
 }
 
 export interface Recipe {
@@ -38,6 +39,22 @@ const applies = (line: RecipeLine, channel: Channel | undefined) =>
   line.channels.length === 0 || (channel !== undefined && line.channels.includes(channel))
 
 /**
+ * A swap: the option takes one ingredient out altogether and puts another of the same unit in, such as oat drink for
+ * milk. The new one then takes the amount the dish used of the old one, in that size.
+ */
+function swapOf(book: Book, recipe: Recipe): { from: string; to: string } | null {
+  const out = recipe.lines.filter((l) => l.mode === 'remove' && l.qty === 0)
+  const pairs = out.flatMap((from) => {
+    const unit = book.ingredient(from.ingredientId)?.baseUnit
+    const into = recipe.lines.filter(
+      (l) => l.mode === 'add' && unit !== undefined && book.ingredient(l.ingredientId)?.baseUnit === unit,
+    )
+    return into.length === 1 && into[0] ? [{ from: from.ingredientId, to: into[0].ingredientId }] : []
+  })
+  return pairs.length === 1 ? (pairs[0] ?? null) : null
+}
+
+/**
  * The usable quantities that end up in what was sold. Sizes scale the dish (not its packaging), options add
  * or take out ingredients. Returns null when neither the dish nor any chosen option has a recipe.
  */
@@ -60,13 +77,23 @@ export function usableQuantities(book: Book, sold: Sold): Map<string, QtyMilli> 
     const amount = ratio(line.qty, sold.qty, base.outputQty)
     add(line.ingredientId, packaging ? amount : ratio(amount, scale, 10_000))
   }
-  for (const { recipe, count } of options) {
+  // A swap replaces what the dish and the extras used; when they used none of it, the written amount goes in.
+  const swaps = options.map(({ recipe }) => swapOf(book, recipe))
+  options.forEach(({ recipe, count }, index) => {
     for (const line of recipe.lines) {
-      if (line.mode === 'add' && applies(line, sold.channel)) {
+      if (line.mode === 'add' && applies(line, sold.channel) && line.ingredientId !== swaps[index]?.to) {
         add(line.ingredientId, ratio(line.qty * count, portions, 1_000))
       }
     }
-  }
+  })
+  options.forEach(({ recipe, count }, index) => {
+    const swap = swaps[index]
+    const line = recipe.lines.find((l) => l.mode === 'add' && l.ingredientId === swap?.to)
+    if (!swap || !line || !applies(line, sold.channel)) return
+    const replaced = total.get(swap.from)
+    total.delete(swap.from)
+    add(swap.to, replaced ?? ratio(line.qty * count, portions, 1_000))
+  })
   // Leaving something out comes last, so it wins over sizes and extras.
   for (const { recipe } of options) {
     for (const line of recipe.lines) {

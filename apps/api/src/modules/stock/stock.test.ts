@@ -145,6 +145,55 @@ beforeEach(async () => {
 })
 
 describe('selling takes ingredients out of stock', () => {
+  it('uses as much of a swapped milk as the dish and size used of the other, in stock and in cost', async () => {
+    const company = w.company
+    const drinks = { baseUnit: 'ml' as const, category: 'drinks' }
+    const milk = await ingredient(company, { name: 'Full fat milk', ...drinks, allergens: ['milk'] })
+    const oat = await ingredient(company, { name: 'Oat drink', ...drinks, allergens: ['gluten'] })
+    // AED 6 a litre of milk, 12 of oat drink.
+    await bill(w, 'SWAP-1', [
+      [milk, 10_000_000, 6_000],
+      [oat, 10_000_000, 12_000],
+    ])
+    // The fixture's latte stands in for the cappuccino and its mojito for the flat white; Large is half as much again.
+    const cappuccino = w.menu.items.latte
+    const flatWhite = w.menu.items.mojito
+    const large = w.menu.options.Large ?? ''
+    const oatOption = w.menu.options.Oat ?? ''
+    const small = await t.as(company, async (ctx) => {
+      const of = await ctx.tx
+        .selectFrom('catalog.option')
+        .select(['groupId', 'companyId'])
+        .where('id', '=', large)
+        .executeTakeFirstOrThrow()
+      const id = ctx.newId()
+      await ctx.tx
+        .insertInto('catalog.option')
+        .values({ id, ...of, name: 'Small', position: 2 })
+        .execute()
+      return id
+    })
+    await recipe(company, 'item', cappuccino, { lines: [line(milk, 150_000)] })
+    await recipe(company, 'item', flatWhite, { lines: [line(milk, 130_000)] })
+    await recipe(company, 'option', small, { scaleBp: 7_500, lines: [] })
+    await recipe(company, 'option', oatOption, {
+      lines: [line(oat, 180_000), line(milk, 0, { mode: 'remove' })],
+    })
+    const drink = (menuItemId: string, optionIds: string[]) => ({
+      ...sold(menuItemId),
+      options: optionIds.map((optionId) => ({ optionId, qty: 1 })),
+    })
+    const lines = [drink(cappuccino, [large, oatOption]), drink(flatWhite, [small, oatOption])]
+    await emit(company, 'ordering.lines_sent', { ...about(crypto.randomUUID()), lines })
+    await t.drainEvents()
+
+    expect((await row(company, milk)).onHandQty).toBe(10_000_000)
+    // 225 ml in the large cappuccino and 97.5 ml in the small flat white.
+    expect((await row(company, oat)).onHandQty).toBe(10_000_000 - 225_000 - 97_500)
+    const costed = (await events(company, 'stock.sale_costed')).at(-1)
+    expect(costed).toMatchObject({ lines: [{ costFils: 270 }, { costFils: 117 }] })
+  })
+
   it('deducts through sizes, extras, removals and prepared items, once, and freezes the cost', async () => {
     const plain = sold(w.menu.items.margherita)
     const big = sold(w.menu.items.margherita, 2_000, ['Large', 'Extra cheese', 'No onion'])
