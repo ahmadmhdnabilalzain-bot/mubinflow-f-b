@@ -1093,3 +1093,34 @@ test('a saved line is sent only after the waiter has seen what it costs now', as
   const order = await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })
   expect(order.lines.map((l) => [l.state, l.unitPriceFils])).toEqual([['sent', 2_000]])
 })
+
+test('a price change asked from the till shows the manager both prices', async ({ page, browser }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const waiter = await staffScreen(page, browser, branchId)
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  const order = await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await page.goto('/team/staff')
+  await api(waiter.request, identityApi.askApproval, {
+    body: {
+      permission: 'ordering.change_price',
+      branchId,
+      action: {
+        method: 'PUT',
+        path: `/ordering/lines/${order.lines[0]?.id}/price`,
+        body: { unitPriceFils: 100, reason: 'Agreed at the table' },
+      },
+    },
+    branchId,
+  })
+  const asked = page.getByRole('region', { name: 'Waiting for your answer' })
+  await expect(asked).toContainText('Margherita')
+  await expect(asked).toContainText('from AED 45.00 to AED 1.00')
+})
