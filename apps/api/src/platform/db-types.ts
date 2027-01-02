@@ -1691,6 +1691,7 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  payBy: string | null
 }
 
 export interface OrderingGuestVisit {

@@ -95,9 +95,13 @@ export async function sendLines(
   ctx: Ctx,
   order: OrderRow,
   lines: readonly LineRow[],
-  options: { holdCourses?: readonly number[]; rush?: boolean } = {},
+  options: { holdCourses?: readonly number[]; rush?: boolean; paid?: boolean } = {},
 ): Promise<void> {
   if (lines.length === 0) return
+  // The one way into the kitchen, so an order that waits for payment cannot slip in by another door.
+  if (order.payBy && !options.paid) {
+    throw conflict('waiting_for_payment', 'This order goes to the kitchen once it is paid')
+  }
   await checkServing(ctx, order, order.channel, lines)
   const stations = await listStations(ctx)
   const { releaseLeadMinutes } = await readSettings(ctx)

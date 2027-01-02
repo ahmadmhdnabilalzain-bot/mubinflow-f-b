@@ -7,6 +7,7 @@ import { json, withSystem } from '../../../../platform/db.ts'
 import { invalid, notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
 import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
+import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt } from '../../domain/guest.ts'
 import { startVisit } from './visit.ts'
 
@@ -51,6 +52,11 @@ export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: 
   }
   if (settings.enabled && settings.delivery && settings.zones.length === 0) {
     throw invalid('shop_without_area', 'Name at least one delivery area')
+  }
+  if (settings.enabled && (settings.payFirstPickup || settings.payFirstDelivery)) {
+    if (!(await onlinePaymentsOn(ctx))) {
+      throw invalid('online_payments_off', 'Online payment is not set up')
+    }
   }
   await store(ctx, { settings })
   await ctx.audit('ordering.shop_changed', {
@@ -117,6 +123,7 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       leadMinutes: shop.leadMinutes,
       openFrom: shop.openFrom,
       openTo: shop.openTo,
+      payFirst: { pickup: shop.payFirstPickup, delivery: shop.payFirstDelivery },
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
       coverFileId: shop.coverFileId,
     }

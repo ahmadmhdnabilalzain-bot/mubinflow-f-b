@@ -126,6 +126,16 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
+  const money = visit?.orderId
+    ? await ctx.tx
+        .selectFrom('ordering.guestOrder')
+        .select(['status', 'payBy'])
+        .where('id', '=', visit.orderId)
+        .where('branchId', '=', ctx.branch)
+        .executeTakeFirst()
+    : undefined
+  const payBy = money?.status === 'open' ? money.payBy : null
+  const notPaid = money?.status === 'cancelled' && money.payBy !== null
   return {
     visit: at.over ? 'over' : 'open',
     mode,
@@ -134,7 +144,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
     canPayOnline:
       data.place === 'table'
         ? paysByPhone(mode)
-        : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment,
+        : data.place === 'shop' && (payBy !== null || (await shopSettings(ctx)).onlinePayment),
     name: visit?.name ?? null,
     known: known
       ? {
@@ -150,7 +160,10 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       vatBp: profile.vatBp,
       priceBasis: profile.priceBasis,
     },
-    order: mayShow ? await orderFor(ctx, orderId, visit) : null,
+    // Nothing of an order that was given up is on a bill any more.
+    order: mayShow && !notPaid ? await orderFor(ctx, orderId, visit) : null,
+    payBy,
+    notPaid,
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

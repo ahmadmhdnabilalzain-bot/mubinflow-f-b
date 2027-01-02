@@ -502,5 +502,16 @@
   "errors.mobile_needed": "أدخل رقم جوال.",
   "notice.guest_codes_limit": "طلبت الهواتف {count} رمزاً عبر الرسائل خلال ساعة. لن تُرسل رموز أخرى حتى تنقضي الساعة.",
   "guests.cover": "صورة أعلى المتجر",
-  "guests.mode.pay_only": "عرض الفاتورة ودفعها والطلب من النادل"
+  "guests.mode.pay_only": "عرض الفاتورة ودفعها والطلب من النادل",
+  "tables.awaiting_payment": "بانتظار الدفع",
+  "order.awaiting_payment": "بانتظار الدفع حتى {time}. يصل الطلب إلى المطبخ فور دفعه.",
+  "errors.waiting_for_payment": "يُرسل هذا الطلب إلى المطبخ بعد دفعه.",
+  "errors.online_payments_off": "الدفع الإلكتروني غير مفعّل بعد. اربطوا شركة دفع أولاً من قسم الأموال.",
+  "errors.pay_all_first": "ادفعوا كامل الطلب ليُرسل.",
+  "errors.not_paid_in_time": "لم يُدفع الطلب في الوقت المحدد.",
+  "errors.needs_id_ask": "اطلبوا {about} من فريقنا.",
+  "guests.pay_first_pickup": "الاستلام: الدفع قبل بدء التحضير",
+  "guests.pay_first_delivery": "التوصيل: الدفع قبل بدء التحضير",
+  "guests.pay_first_hint": "يُحتفظ بالطلب {count} دقيقة. الطلب غير المدفوع يُلغى ولا يصل إلى المطبخ، ولا يحتاج إلى قبول الفريق.",
+  "guests.kiosk_pay_first": "الكشك: الدفع عند الكاونتر قبل بدء التحضير"
 }

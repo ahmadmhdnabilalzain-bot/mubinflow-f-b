@@ -8,9 +8,11 @@ import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
 export {
+  closeOpenPayments,
   type OnlinePaymentRequest,
   type OnlinePaymentStatus,
   onlinePayment,
+  onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
 

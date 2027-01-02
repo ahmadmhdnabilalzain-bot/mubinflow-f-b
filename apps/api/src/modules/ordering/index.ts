@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
@@ -34,5 +35,6 @@ export const orderingModule: AppModule = {
   ],
   schedules: [
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+    { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
   ],
 }

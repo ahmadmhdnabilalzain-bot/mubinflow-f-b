@@ -206,6 +206,8 @@ export const Order = z.object({
   openedAt: IsoDateTime,
   closedAt: IsoDateTime.nullable(),
   billAskedAt: IsoDateTime.nullable(),
+  /** A guest's order that goes to the kitchen once it is paid, and is given up after this moment. */
+  payBy: IsoDateTime.nullable(),
   /** Something changed after a bill was printed. */
   changedAfterBill: z.boolean(),
   lines: z.array(OrderLine),
@@ -237,6 +239,7 @@ export const OrderSummary = z.object({
   lastVisitAt: IsoDateTime,
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
+  payBy: IsoDateTime.nullable(),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>
 

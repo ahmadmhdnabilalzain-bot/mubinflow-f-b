@@ -29,6 +29,8 @@ export const GuestSettings = z.object({
   /** Areas that differ from the default. */
   areaModes: z.record(Id, GuestMode).default({}),
   callWaiter: z.boolean().default(true),
+  /** A kiosk order is made once it is paid at the counter. */
+  kioskPayFirst: z.boolean().default(false),
 })
 export type GuestSettings = z.infer<typeof GuestSettings>
 
@@ -56,6 +58,9 @@ export const ShopSettings = z.object({
   acceptFirst: z.boolean().default(false),
   /** Guests may pay online after ordering, besides paying on collection or delivery. */
   onlinePayment: z.boolean().default(false),
+  /** Paid online before the kitchen starts, for each way of getting the food. */
+  payFirstPickup: z.boolean().default(false),
+  payFirstDelivery: z.boolean().default(false),
   /** The largest order taken without a phone call. */
   maxOrderFils: z.int().min(1_000).max(100_000_000).default(150_000),
   /** A picture across the top of the shop. Uploaded as a public file, like a menu picture. */
@@ -95,6 +100,7 @@ export const GuestShopInfo = z.object({
   leadMinutes: z.int(),
   openFrom: z.string().nullable(),
   openTo: z.string().nullable(),
+  payFirst: z.object({ pickup: z.boolean(), delivery: z.boolean() }),
   brand: GuestBrand,
   coverFileId: Id.nullable(),
 })
@@ -231,6 +237,10 @@ export const GuestState = z.object({
   canKnow: z.boolean(),
   charges: GuestCharges,
   order: GuestOrder.nullable(),
+  /** The order waits for payment until this moment, and the kitchen has not seen it. */
+  payBy: IsoDateTime.nullable(),
+  /** The order was not paid in time and was not made. */
+  notPaid: z.boolean(),
   /** Invoices paid from this phone or at this table during this visit. */
   receipts: z.array(z.object({ number: z.string(), token: z.string(), totalFils: z.int() })),
 })
@@ -288,7 +298,11 @@ export const GuestOrderSend = z.object({
 })
 export type GuestOrderSend = z.input<typeof GuestOrderSend>
 
-export const GuestSent = z.object({ orderNumber: z.int(), waiting: z.boolean() })
+export const GuestSent = z.object({
+  orderNumber: z.int(),
+  waiting: z.boolean(),
+  payBy: IsoDateTime.nullable(),
+})
 
 export const GuestPayRequest = z.discriminatedUnion('what', [
   z.object({ what: z.literal('all') }),

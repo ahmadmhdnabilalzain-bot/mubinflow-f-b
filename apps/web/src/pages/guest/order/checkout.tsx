@@ -87,7 +87,7 @@ export function Cart({
   shop: GuestShopInfo | null
   kiosk: boolean
   onChange: (cart: Chosen[]) => void
-  onSent: (sent: { orderNumber: number; waiting: boolean }) => void
+  onSent: (sent: { orderNumber: number; waiting: boolean; payBy: string | null }) => void
   onClose: () => void
 }) {
   const x = useText()
@@ -99,6 +99,7 @@ export function Cart({
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
   const total = cartTotal(menu, cart) + fulfilment.fee
+  const payFirst = shop?.payFirst[fulfilment.kind] ?? false
   const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
   const charges = [
     serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
@@ -142,7 +143,9 @@ export function Cart({
             </Button>
           )}
           <Button wide disabled={busy || cart.length === 0 || !fulfilment.ready} onClick={() => send()}>
-            {x.t(shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', { amount: x.money(total) })}
+            {x.t(payFirst ? 'send.pay' : shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', {
+              amount: x.money(total),
+            })}
           </Button>
         </div>
       }
@@ -282,6 +285,7 @@ export function Cart({
             maxLength={30}
           />
         )}
+        {payFirst && <p className="font-medium">{x.t('pay_first.note')}</p>}
         {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
       </div>
     </Sheet>

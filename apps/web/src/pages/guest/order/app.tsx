@@ -190,7 +190,9 @@ function Visit({
   const [tab, setTab] = useState<'menu' | 'order'>(state.mode === 'pay_only' ? 'order' : 'menu')
   const [picked, setPicked] = useState<GuestItem | null>(null)
   const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
-  const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean } | null>(null)
+  const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean; payBy: string | null } | null>(
+    null,
+  )
   useEffect(() => sessionStorage.setItem(saved, JSON.stringify(cart)), [saved, cart])
 
   const reset = useCallback(() => {
@@ -222,7 +224,7 @@ function Visit({
       <div className="grid gap-4 py-16 text-center">
         <h1 className="text-2xl font-bold">{x.t('kiosk.thanks')}</h1>
         <p className="text-6xl font-bold num">{sent.orderNumber}</p>
-        <p className="text-xl">{x.t('kiosk.pay_counter')}</p>
+        <p className="text-xl">{x.t(sent.payBy ? 'kiosk.pay_first' : 'kiosk.pay_counter')}</p>
         <Button onClick={reset}>{x.t('kiosk.next')}</Button>
       </div>
     )
@@ -265,7 +267,20 @@ function Visit({
       {state.mode === 'pay_only' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
-      {sent && (
+      {state.payBy && state.order && (
+        <div role="status" className="grid gap-2 rounded-control bg-warn-soft p-3">
+          <p className="font-semibold">
+            {x.t('pay_first.banner', { number: state.order.orderNumber, time: x.time(state.payBy) })}
+          </p>
+          {state.canPayOnline && (
+            <Button wide onClick={() => setSheet('pay')}>
+              {x.t('pay.open')}
+            </Button>
+          )}
+        </div>
+      )}
+      {state.notPaid && <Problem>{x.t('pay_first.gone')}</Problem>}
+      {sent && !sent.payBy && (
         <div role="status" className="rounded-control bg-brand-soft p-3 font-semibold">
           {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
         </div>
@@ -328,13 +343,15 @@ function Visit({
             if (next.length === 0) setSheet(null)
           }}
           onClose={() => setSheet(null)}
-          onSent={(result) => {
+          onSent={async (result) => {
             setCart([])
             setSheet(null)
             setSent(result)
             setTab('order')
-            refresh()
             scrollTo(0, 0)
+            await refresh()
+            // Nothing is made before the money, so the next step is shown without being asked for.
+            if (result.payBy && !kiosk) setSheet('pay')
           }}
         />
       )}

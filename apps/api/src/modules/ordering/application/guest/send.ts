@@ -4,6 +4,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { json } from '../../../../platform/db.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
 import { guestForOrder } from '../../../guests/index.ts'
+import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { LIMITS, ordersByPhone, timeProblem, within } from '../../domain/guest.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
@@ -12,6 +13,7 @@ import { shopSettings } from './shop.ts'
 import {
   assertNotOver,
   blockedBy,
+  guestSettings,
   lockVisit,
   modeOf,
   type Standing,
@@ -68,6 +70,7 @@ interface ShopOrder {
   fee: { name: string; nameAr: string; fils: number } | null
   minOrderFils: number
   settings: ShopSettings
+  payFirst: boolean
 }
 
 /** Checks the pick-up or delivery of an online order against what the shop offers now. */
@@ -95,7 +98,11 @@ async function readShopOrder(ctx: Ctx, fulfilment: Send['fulfilment']): Promise<
   if (Number(count) >= LIMITS.openPerNumber) {
     throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
   }
-  const base = { name, phone, dueAt: at, settings: shop }
+  const payFirst = kind === 'pickup' ? shop.payFirstPickup : shop.payFirstDelivery
+  if (payFirst && !(await onlinePaymentsOn(ctx))) {
+    throw conflict('shop_closed', 'We cannot take payments right now. Please call us')
+  }
+  const base = { name, phone, dueAt: at, settings: shop, payFirst }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }
   const zone = shop.zones.find((z) => z.name === fulfilment.zone)
   if (!zone) throw invalid('area_needed', 'Choose your delivery area')
@@ -154,7 +161,7 @@ async function addFee(ctx: Ctx, orderId: string, fee: NonNullable<ShopOrder['fee
 export async function sendGuestOrder(
   ctx: Ctx,
   input: Send,
-): Promise<{ orderNumber: number; waiting: boolean }> {
+): Promise<{ orderNumber: number; waiting: boolean; payBy: string | null }> {
   await assertInCharge(ctx)
   const data = visitData(ctx)
   const visit = await lockVisit(ctx)
@@ -190,6 +197,9 @@ export async function sendGuestOrder(
     signedAs: shop?.name ?? name ?? 'Guest',
     ...(known ? { allergic: known.allergies.map((a) => a.allergen as Allergen), avoids: known.avoids } : {}),
     hold: shop ? shop.settings.acceptFirst : undefined,
+    ...(shop?.payFirst || (data.place === 'kiosk' && (await guestSettings(ctx)).kioskPayFirst)
+      ? { payBy: new Date(ctx.now.getTime() + LIMITS.payWithinMinutes * 60_000).toISOString() }
+      : {}),
   })
 
   const { goodsFils } = await ctx.tx
@@ -236,5 +246,5 @@ export async function sendGuestOrder(
       dedupeKey: `ordering.guest_seated:${placed.orderId}`,
     })
   }
-  return { orderNumber: placed.orderNumber, waiting: placed.awaitingStaff }
+  return { orderNumber: placed.orderNumber, waiting: placed.awaitingStaff, payBy: placed.payBy }
 }

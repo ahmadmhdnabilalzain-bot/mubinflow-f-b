@@ -32,6 +32,10 @@ export const LIMITS = {
   /** Messages cost the venue money: all guests of a branch together in an hour. */
   codesPerBranchHour: 100,
   codeMinutes: 10,
+  /** How long an order that must be paid first is held. */
+  payWithinMinutes: 20,
+  /** Longer than this after that, it is given up even when the payment company does not answer. */
+  payGraceMinutes: 30,
   /** How far ahead a "later" order can be. */
   daysAhead: 7,
 } as const

@@ -210,7 +210,8 @@ export function Pay({ state, onClose }: { state: GuestState; onClose: () => void
         <fieldset className="grid grid-cols-2 gap-2">
           <legend className="mb-1 font-semibold">{x.t('pay.what')}</legend>
           {(['all', 'items', 'share', 'amount'] as const)
-            .filter((w) => w !== 'items' || mine.length > 0)
+            // Part of the money does not start an order that waits for it.
+            .filter((w) => (w === 'all' || !state.payBy) && (w !== 'items' || mine.length > 0))
             .map((w) => (
               <button
                 key={w}

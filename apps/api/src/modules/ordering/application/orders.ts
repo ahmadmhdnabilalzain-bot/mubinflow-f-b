@@ -484,6 +484,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,
         totalFils: sumTotals(checks).totalFils,
+        payBy: order.status === 'open' ? order.payBy : null,
       }
     }),
   }

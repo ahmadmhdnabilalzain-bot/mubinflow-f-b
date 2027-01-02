@@ -310,7 +310,14 @@ async function closeCheck(
   const lineIds = check.shares.map((s) => s.lineId)
   // Paid before it was sent, as at a counter: the kitchen gets it now.
   const drafts = state.lines.filter((l) => l.state === 'draft' && lineIds.includes(l.id))
-  await sendLines(ctx, order, drafts)
+  // Once nothing is left to pay, an order that waited for its money is like any other.
+  if (
+    order.payBy &&
+    !state.checks.some((c) => c.row.id !== check.row.id && c.row.status === 'open' && c.shares.length > 0)
+  ) {
+    await ctx.tx.updateTable('ordering.guestOrder').set({ payBy: null }).where('id', '=', order.id).execute()
+  }
+  await sendLines(ctx, order, drafts, { paid: true })
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
 
   const payments = await ctx.tx

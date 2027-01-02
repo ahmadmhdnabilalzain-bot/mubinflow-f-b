@@ -119,6 +119,11 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           checked={form.callWaiter}
           onChange={(callWaiter) => setForm({ ...form, callWaiter })}
         />
+        <Toggle
+          label={t('guests.kiosk_pay_first')}
+          checked={form.kioskPayFirst}
+          onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
+        />
         <div>
           <Button type="submit" busy={save.isPending}>
             {t('common:save')}
@@ -276,6 +281,22 @@ function Shop({ current }: { current: ShopState }) {
                 onChange={(e) => set({ openTo: e.target.value || null })}
               />
             </div>
+            {form.pickup && (
+              <Toggle
+                label={t('guests.pay_first_pickup')}
+                hint={t('guests.pay_first_hint', { count: 20 })}
+                checked={form.payFirstPickup}
+                onChange={(payFirstPickup) => set({ payFirstPickup })}
+              />
+            )}
+            {form.delivery && (
+              <Toggle
+                label={t('guests.pay_first_delivery')}
+                hint={t('guests.pay_first_hint', { count: 20 })}
+                checked={form.payFirstDelivery}
+                onChange={(payFirstDelivery) => set({ payFirstDelivery })}
+              />
+            )}
             <Toggle
               label={t('guests.accept_first')}
               checked={form.acceptFirst}

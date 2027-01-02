@@ -21,11 +21,24 @@ export async function payBill(
   const visit = await lockVisit(ctx)
   const at = await standing(ctx, visit)
   assertNotOver(at)
+  const waiting = visit.orderId
+    ? await ctx.tx
+        .selectFrom('ordering.guestOrder')
+        .select(['status', 'payBy'])
+        .where('id', '=', visit.orderId)
+        .executeTakeFirst()
+    : undefined
+  if (waiting?.status === 'cancelled' && waiting.payBy) {
+    throw conflict('not_paid_in_time', 'The order was not paid in time. Please order again')
+  }
+  const payFirst = waiting?.status === 'open' && waiting.payBy !== null
   const allowed =
     data.place === 'table'
       ? paysByPhone(await modeOf(ctx, data)) && !(await blockedBy(ctx, visit, at))
-      : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment
+      : data.place === 'shop' && (payFirst || (await shopSettings(ctx)).onlinePayment)
   if (!allowed) throw conflict('pay_with_staff', 'Please pay our staff')
+  // Part of the money does not start the kitchen, so it is all of it or nothing.
+  if (payFirst && input.pay.what !== 'all') throw conflict('pay_all_first', 'Pay the whole order to send it')
   if (!at.orderId) throw conflict('nothing_to_pay', 'There is nothing to pay yet')
   const order = await lockOpenOrder(ctx, at.orderId)
   const state = await loadState(ctx, order)

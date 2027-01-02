@@ -502,5 +502,16 @@
   "errors.mobile_needed": "Enter a mobile number.",
   "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
   "guests.cover": "Picture at the top of the shop",
-  "guests.mode.pay_only": "See and pay the bill, order with the waiter"
+  "guests.mode.pay_only": "See and pay the bill, order with the waiter",
+  "tables.awaiting_payment": "Waiting for payment",
+  "order.awaiting_payment": "Waiting for payment until {time}. The kitchen gets it once it is paid.",
+  "errors.waiting_for_payment": "This order goes to the kitchen once it is paid.",
+  "errors.online_payments_off": "Online payment is not set up yet. Connect a payment company under Money first.",
+  "errors.pay_all_first": "Pay the whole order to send it.",
+  "errors.not_paid_in_time": "The order was not paid in time.",
+  "errors.needs_id_ask": "Please order {about} with our staff.",
+  "guests.pay_first_pickup": "Pick-up: paid before the kitchen starts",
+  "guests.pay_first_delivery": "Delivery: paid before the kitchen starts",
+  "guests.pay_first_hint": "Held for {count} minutes. An unpaid order is dropped and never reaches the kitchen. Staff do not need to accept it.",
+  "guests.kiosk_pay_first": "Kiosk: paid at the counter before the kitchen starts"
 }
