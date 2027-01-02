@@ -404,6 +404,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /ledger/loans/:id/settle',
   ],
   'one’s own records': [
+    'POST /insights/home/three/later', // waved away on one's own home page only
     'POST /people/me/announcements/:id/read',
     'POST /people/me/lessons/:id/read',
     'POST /people/me/swaps',

@@ -69,6 +69,7 @@ export const costsApi = {
     path: '/people/cost-prices',
     summary: 'What a renewal and a ticket cost',
     access: 'people.manage_pay',
+    wholeCompany: true,
     only: 'cloud',
     body: StaffCostPrices,
     response: Ok,
