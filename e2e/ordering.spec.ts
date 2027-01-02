@@ -875,7 +875,7 @@ for (const lang of ['en', 'ar'] as const) {
             percent: 'حسب النسبة',
             amount: 'حسب المبلغ',
             items: 'حسب الأصناف',
-            split: 'قسّم',
+            split: 'تقسيم',
             person: (n: number) => `يدفع الشخص ${n}، %`,
             pays: (n: number) => `يدفع الشخص ${n}`,
             more: 'شخص آخر',

@@ -483,8 +483,8 @@ async function invoiceMoney(
   const profile = await feeProfile(ctx, { channel: 'phone' })
   const names = {
     deposit: ['Deposit', 'عربون'],
-    progress: ['Part payment', 'دفعة'],
-    final: ['Balance', 'الرصيد'],
+    progress: ['Part payment', 'دفعة جزئية'],
+    final: ['Balance', 'المبلغ المتبقي'],
   }
   const [en, ar] = names[kind] as [string, string]
   const saleLines: SaleLine[] = shares.map((s) => {

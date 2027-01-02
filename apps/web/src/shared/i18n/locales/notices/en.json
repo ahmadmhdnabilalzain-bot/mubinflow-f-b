@@ -1,6 +1,6 @@
 {
   "title": "Alerts",
-  "cloud": "Alerts on your phone and by email are set up in the cloud. This venue keeps showing them in the app.",
+  "cloud": "Alerts on your phone and by email are set up in the cloud. This branch keeps showing them in the app.",
   "saved": "Saved",
   "push.title": "Alerts on this phone or computer",
   "push.body": "Get alerts even when MubinFlow is closed.",
@@ -21,7 +21,7 @@
   "push.devices_other": "{count} phones or computers get your alerts.",
   "email.none": "Add an email to your account to get alerts by email.",
   "email.ready": "Email goes to {address}.",
-  "email.not_connected": "No email service is connected yet. It is set up under Purchasing, sending.",
+  "email.not_connected": "No email service is connected yet. It is set up under Purchasing, “Sending orders”.",
   "whatsapp.none": "Add a mobile number to your account for WhatsApp or text alerts.",
   "whatsapp.ready": "WhatsApp or text messages are connected.",
   "whatsapp.not_connected": "WhatsApp or text messages are not connected. The WhatsApp text “staff_alert” needs Meta’s approval.",

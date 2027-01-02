@@ -310,11 +310,11 @@
   "report.ahead_note_few": "{count} guests still to come, at {each} a guest",
   "report.ahead_note_many": "{count} guests still to come, at {each} a guest",
   "report.ahead_note_other": "{count} guests still to come, at {each} a guest",
-  "check.email": "Check the e-mail address.",
+  "check.email": "Check the email address.",
   "calendar.before": "Month before",
   "calendar.after": "Next month",
   "calendar.closed": "not available",
-  "guest.email": "E-mail (optional)",
+  "guest.email": "Email (optional)",
   "guest.old_enough": "Everybody in my party is {age} or older",
   "guest.book_table": "Book table {name}",
   "guest.pay_by": "Pay by {time}, or the table is given to somebody else.",
@@ -558,9 +558,9 @@
   "guest.code": "Code we sent to your mobile",
   "guest.code_hint": "Six digits. Then book again.",
   "guest.code_again": "Send the code again",
-  "errors.phone_code_needed": "Enter the code we send to your mobile, then book again",
-  "errors.phone_code_wrong": "This code is not right. Ask for a new one",
-  "errors.code_too_often": "Several codes were sent already. Try again later",
-  "errors.codes_unavailable": "We cannot send messages yet. Please call us",
-  "errors.phone_invalid": "This is not a phone number"
+  "errors.phone_code_needed": "Enter the code we send to your mobile, then book again.",
+  "errors.phone_code_wrong": "This code is not right. Ask for a new one.",
+  "errors.code_too_often": "Several codes were sent already. Try again later.",
+  "errors.codes_unavailable": "We cannot send messages yet. Please call us.",
+  "errors.phone_invalid": "This is not a phone number."
 }

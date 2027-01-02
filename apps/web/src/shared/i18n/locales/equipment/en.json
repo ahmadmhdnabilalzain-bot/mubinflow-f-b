@@ -45,7 +45,7 @@
   "label_printer.name": "Label printer",
   "label_printer.must": "Thermal, understand ESC/POS commands, and connect as the receipt printer does.",
   "terminal.name": "Card terminal",
-  "terminal.must": "The one your bank or payment company gives you. It is not connected to MubinFlow yet: the cashier types the amount into it. Ask for one with its own battery and SIM.",
+  "terminal.must": "The one your bank or payment company gives you. You can always type the amount into it by hand. Sending it from the till works only with some machines and is not yet tried. Ask for one with its own battery and SIM.",
   "buying.title": "What to look for when buying",
   "buying.network": "Network cable (Ethernet): the best for printers. It works from any till and stays put.",
   "buying.usb": "USB: the printer or scale then hangs on one computer, which must stay on.",
