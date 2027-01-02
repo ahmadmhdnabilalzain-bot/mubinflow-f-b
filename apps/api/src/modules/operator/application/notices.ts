@@ -55,7 +55,7 @@ export async function listNotices(staff: StaffCtx): Promise<Notice[]> {
 }
 
 export async function saveNotice(staff: StaffCtx, id: string, input: NoticeInput): Promise<Notice> {
-  staff.require('messages')
+  staff.requireSeller('messages')
   const { startsAt, endsAt } = input
   if (endsAt && endsAt <= startsAt) throw invalid('notice_backwards', 'It ends before it starts')
   if (input.kind === 'maintenance' && !input.emergency) {
@@ -78,7 +78,7 @@ export async function saveNotice(staff: StaffCtx, id: string, input: NoticeInput
 }
 
 export async function resolveNotice(staff: StaffCtx, id: string) {
-  staff.require('messages')
+  staff.requireSeller('messages')
   const row = await staff.tx
     .updateTable('operator.notice')
     .set({ resolvedAt: staff.now.toISOString() })

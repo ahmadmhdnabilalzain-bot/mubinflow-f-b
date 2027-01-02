@@ -1,15 +1,16 @@
-import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
-/** The link a supplier was sent, read from what the server wrote: the practice sender delivers nothing. */
-export function sentOrderLink(orderId: string): string {
-  const host = process.env.MF_TEST_PG_HOST ?? 'localhost:5432'
-  const db = process.env.MF_E2E_DB ?? 'mubinflow_e2e'
-  const out = execFileSync('psql', [
-    `postgres://mubinflow:mubinflow@${host}/${db}`,
-    '-tAc',
-    `select body from purchasing.order_send where order_id = '${orderId.replace(/[^0-9a-f-]/gi, '')}'`,
-  ]).toString()
-  const path = /\/supplier-order\/[\w.-]+/.exec(out)?.[0]
+/**
+ * The link a supplier was sent. The database keeps only a fingerprint of it, so it is read from where the practice
+ * sender puts what it was given.
+ */
+export function sentOrderLink(to: string): string {
+  const port = process.env.MF_E2E_PORT ?? '4900'
+  const sent = readFileSync(`.data/e2e-${port}/practice-mail.log`, 'utf8').trim().split('\n')
+  const email = sent
+    .map((line) => JSON.parse(line) as { to: string; text: string })
+    .findLast((m) => m.to === to)
+  const path = /\/supplier-order\/[\w.-]+/.exec(email?.text ?? '')?.[0]
   if (!path) throw new Error('No link was sent')
   return path
 }

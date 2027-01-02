@@ -74,6 +74,10 @@ describe('an evening at a venue without internet', () => {
     const order = await till.call(orderingApi.openOrder, {
       body: { channel: 'waiter', tableIds: [tables[0] ?? ''], covers: 2 },
     })
+    await till.call(orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    })
     const sent = await till.call(orderingApi.addLines, {
       params: { id: order.id },
       body: { lines: [line(menu.items.latte, 2), line(menu.items.mojito, 2)], send: true },

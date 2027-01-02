@@ -1,34 +1,36 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { appendFile, mkdir } from 'node:fs/promises'
+import path from 'node:path'
 import type { OrderSend, SendingSettings, SendingState, SupplierOrderView } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
-import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
+import { hashToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
-import { checkAddressAndName, RefusedAddress } from '../../../platform/outside.ts'
+import {
+  mailAccount,
+  mailReady,
+  openMail,
+  saveMailAccount,
+  testMailAvailable,
+} from '../../../platform/mail/account.ts'
+import { EmailError } from '../../../platform/mail/sender.ts'
+import { RefusedAddress } from '../../../platform/outside.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { canMessageSupplier, messageStates, sendSupplierMessage } from '../../inbox/index.ts'
 import { orderText } from '../domain/order-message.ts'
-import { EmailError, httpEmail, testEmail } from '../infrastructure/email.ts'
 import { readerReady } from './drafts.ts'
 import { getSupplier } from './suppliers.ts'
 
-/** What the venue needs to know, without the account itself, which stays in the cloud. */
-const READY_KEY = 'purchasing.email_ready'
 const TEMPLATE_KEY = 'purchasing.whatsapp_template'
-const Ready = z.object({ ready: z.boolean(), practice: z.boolean() })
-
-export const testAvailable = (ctx: Ctx) => ctx.services.config.env !== 'production'
-
-const accountOf = (ctx: Ctx) => ctx.tx.selectFrom('purchasing.mailAccount').selectAll().executeTakeFirst()
 
 export async function sendingState(ctx: Ctx): Promise<SendingState> {
-  const account = await accountOf(ctx)
+  const account = await mailAccount(ctx)
   return {
     provider: account?.provider ?? null,
     url: account?.url ?? '',
@@ -36,51 +38,22 @@ export async function sendingState(ctx: Ctx): Promise<SendingState> {
     fromName: account?.fromName ?? '',
     hasToken: Boolean(account?.sealedToken),
     whatsappTemplate: await ctx.setting(TEMPLATE_KEY, z.string(), ''),
-    testAvailable: testAvailable(ctx),
+    testAvailable: testMailAvailable(ctx),
   }
 }
 
 export async function saveSending(ctx: Ctx, input: z.output<typeof SendingSettings>): Promise<SendingState> {
-  if (input.provider === 'test' && !testAvailable(ctx)) {
-    throw invalid('test_sender_off', 'The practice sender is not available on a live system')
-  }
-  if (input.provider === 'http' && input.url) {
-    await checkAddressAndName(input.url).catch((error) => {
-      if (!(error instanceof RefusedAddress)) throw error
-      throw invalid('address_refused', 'This web address is not allowed')
-    })
-  }
-  await ctx.lock('purchasing.mail_account')
-  const before = await accountOf(ctx)
-  const values = {
-    provider: input.provider,
-    url: input.url,
-    fromAddress: input.fromAddress,
-    fromName: input.fromName,
-    sealedToken: input.token ? await ctx.seal(input.token) : (before?.sealedToken ?? null),
-  }
-  await ctx.tx
-    .insertInto('purchasing.mailAccount')
-    .values({
-      id: sql<string>`platform.stable_id('purchasing.mail_account', ${ctx.companyId}::text)`,
-      companyId: ctx.companyId,
-      ...values,
-    })
-    .onConflict((c) => c.column('companyId').doUpdateSet(values))
-    .execute()
-  const practice = input.provider === 'test'
-  const ready = practice || Boolean(values.url && values.fromAddress && values.sealedToken)
-  await ctx.saveSetting(READY_KEY, { ready, practice }, null)
-  await ctx.saveSetting(TEMPLATE_KEY, input.whatsappTemplate, null)
+  const { whatsappTemplate, ...account } = input
+  await saveMailAccount(ctx, account)
+  await ctx.saveSetting(TEMPLATE_KEY, whatsappTemplate, null)
   await ctx.audit('purchasing.sending_saved', { details: { provider: input.provider } })
   await ctx.live('purchasing', { branchId: null })
   return sendingState(ctx)
 }
 
 export async function channels(ctx: Ctx): Promise<{ email: boolean; whatsapp: boolean; reader: boolean }> {
-  const { ready, practice } = await ctx.setting(READY_KEY, Ready, { ready: false, practice: false })
   return {
-    email: ready && (!practice || testAvailable(ctx)),
+    email: await mailReady(ctx),
     whatsapp: await canMessageSupplier(ctx),
     reader: await readerReady(ctx),
   }
@@ -149,6 +122,7 @@ export async function queueSend(ctx: Ctx, orderId: string, channel: 'email' | 'w
       name: supplier.name,
       text: text.body,
       dedupeKey: `order:${id}`,
+      secret: `${id}.${key}`,
       template: template
         ? {
             name: template,
@@ -169,9 +143,9 @@ export async function queueSend(ctx: Ctx, orderId: string, channel: 'email' | 'w
       channel,
       recipient,
       subject: text.subject,
-      body: text.body,
+      sealedBody: channel === 'email' ? await ctx.seal(text.body) : null,
       status: 'queued',
-      linkKey: key,
+      linkHash: hashToken(key),
       messageId,
       sentBy: ctx.actor.name,
     })
@@ -251,7 +225,7 @@ async function deliverNextEmail(services: Services): Promise<boolean> {
     runAs(services, who, async (ctx) => {
       await ctx.tx
         .updateTable('purchasing.orderSend')
-        .set({ status, problem })
+        .set({ status, problem, sealedBody: null })
         .where('id', '=', claimed.id)
         .where('status', '=', 'sending')
         .execute()
@@ -261,20 +235,21 @@ async function deliverNextEmail(services: Services): Promise<boolean> {
     const plan = await runAs(services, who, async (ctx) => {
       const send = await ctx.tx
         .selectFrom('purchasing.orderSend')
-        .select(['recipient', 'subject', 'body'])
+        .select(['recipient', 'subject', 'sealedBody'])
         .where('id', '=', claimed.id)
         .executeTakeFirstOrThrow()
-      const account = await accountOf(ctx)
-      if (!account || (account.provider === 'test' && !testAvailable(ctx))) return null
-      const [token = ''] = await ctx.unseal(account.sealedToken ? [account.sealedToken] : [])
+      const mail = await openMail(ctx)
+      if (!mail) return null
+      const [body = ''] = await ctx.unseal(send.sealedBody ? [send.sealedBody] : [])
       return {
-        sender: account.provider === 'test' ? testEmail : httpEmail({ url: account.url, token }),
+        practice: mail.practice,
+        sender: mail.sender,
         email: {
           to: send.recipient,
-          from: account.fromAddress,
-          fromName: account.fromName,
+          from: mail.from,
+          fromName: mail.fromName,
           subject: send.subject,
-          text: send.body,
+          text: body,
         },
       }
     })
@@ -283,6 +258,12 @@ async function deliverNextEmail(services: Services): Promise<boolean> {
       return true
     }
     await plan.sender.send(plan.email)
+    // The practice sender delivers nothing, so what it was given is put where a person trying it out can read it.
+    if (plan.practice) {
+      const file = path.join(services.config.dataDir, 'practice-mail.log')
+      await mkdir(services.config.dataDir, { recursive: true })
+      await appendFile(file, `${JSON.stringify(plan.email)}\n`)
+    }
     await finish('sent', null)
   } catch (error) {
     services.log.warn({ err: error, send: claimed.id }, 'An order could not be emailed')
@@ -304,7 +285,7 @@ export async function deliverOrderEmails(services: Services): Promise<void> {
   await withSystem(services.db, (tx) =>
     tx
       .updateTable('purchasing.orderSend')
-      .set({ status: 'failed', problem: 'unknown_outcome' })
+      .set({ status: 'failed', problem: 'unknown_outcome', sealedBody: null })
       .where('status', '=', 'sending')
       .where('claimedAt', '<', new Date(services.clock.now().getTime() - STALE_MS).toISOString())
       .execute(),
@@ -352,12 +333,12 @@ async function byLink<T>(
     ? await withSystem(ctx.services.db, (tx) =>
         tx
           .selectFrom('purchasing.orderSend')
-          .select(['companyId', 'branchId', 'linkKey'])
+          .select(['companyId', 'branchId', 'linkHash'])
           .where('id', '=', id)
           .executeTakeFirst(),
       )
     : undefined
-  const [expected, actual] = [Buffer.from(row?.linkKey ?? ''), Buffer.from(key)]
+  const [expected, actual] = [Buffer.from(row?.linkHash ?? ''), Buffer.from(hashToken(key))]
   if (!row || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
     throw notFound('Order')
   }

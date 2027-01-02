@@ -6,8 +6,7 @@ import { catalogRoutes } from './http/routes.ts'
 /** The only file other modules may import from catalog. */
 export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
 export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
-export { listGroups, saveGroup } from './application/groups.ts'
-export { assertMenuChangeAllowed, guardMenuChanges } from './application/guards.ts'
+export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { importItems } from './application/import.ts'
 export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
 export {
@@ -27,7 +26,7 @@ export {
   resolveLines,
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
-export type { LineRequest } from './domain/selection.ts'
+export { type LineRequest, lineAmount } from './domain/selection.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',

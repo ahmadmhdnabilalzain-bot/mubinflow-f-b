@@ -1,6 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { billIfDue } from './application/billing.ts'
-import { entitlementGate } from './application/gate.ts'
+import { entitlementGate, newOrderGate } from './application/gate.ts'
 import { closeIfDue } from './application/leaving.ts'
 import { refreshLicences } from './application/licence.ts'
 import { startTrial } from './application/subscriptions.ts'
@@ -17,6 +17,7 @@ export const operatorModule: AppModule = {
   rawRoutes: (app, services) => {
     exportRoute(app, services)
     services.entitlement = entitlementGate(services)
+    services.newOrder = newOrderGate(services)
     services.supportLog = supportLog(services)
   },
   handlers: [on('identity.company_created', 'operator.start_trial', (ctx) => startTrial(ctx))],

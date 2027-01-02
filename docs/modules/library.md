@@ -15,7 +15,7 @@
 - **Recipes never guess.** An ingredient with the same name and unit is used. Something similar is asked about. Anything else is made new, with the library's yield and allergens. Tap water is left out. Grams against pieces asks for the weight of one piece.
 - **Adding twice adds nothing.** The item remembers its entry (`catalog.item.library_key`); entries the brand has are shown as "On your list".
 - Items are written by catalog's own rules (`addLibraryItem`), so prices need `catalog.manage_prices` and recipes `stock.recipes` (new ingredients also `stock.manage`).
-- **A menu belongs to the brand.** Adding dishes and giving several items photos needs the permission in every branch, and the franchise lock applies (`assertMenuChangeAllowed`).
+- **A menu belongs to the brand.** Adding dishes and giving several items photos needs the permission in every branch (`wholeCompany`), which also keeps a franchisee's own people out.
 
 ## Sizes, extras and "without"
 

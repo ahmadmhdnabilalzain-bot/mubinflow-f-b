@@ -3,7 +3,6 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
-import { assertMenuChangeAllowed } from '../../catalog/index.ts'
 import { addDishes } from '../application/add.ts'
 import { plan, prefill, search } from '../application/dishes.ts'
 import { applyPhotos, matchPhotos, preparePhoto } from '../application/photos.ts'
@@ -12,17 +11,10 @@ import { libraryImage } from '../application/pictures.ts'
 export function libraryRoutes(implement: Implement): void {
   implement(api.preparePhoto, async (ctx, { body }) => ({ fileId: await preparePhoto(ctx, body.fileId) }))
   implement(api.matchPhotos, (ctx, { body }) => matchPhotos(ctx, body.brandId, body.names))
-  implement(api.applyPhotos, async (ctx, { body }) => {
-    await assertMenuChangeAllowed(ctx)
-    return applyPhotos(ctx, body.photos)
-  })
+  implement(api.applyPhotos, (ctx, { body }) => applyPhotos(ctx, body.photos))
   implement(api.search, (ctx, { query }) => search(ctx, query))
   implement(api.plan, (ctx, { body }) => plan(ctx, body.brandId, body.keys))
-  // Both change the menu, so whatever another module forbids about that, such as a franchise's locked menu, holds.
-  implement(api.add, async (ctx, { body }) => {
-    await assertMenuChangeAllowed(ctx)
-    return addDishes(ctx, body)
-  })
+  implement(api.add, (ctx, { body }) => addDishes(ctx, body))
   implement(api.prefill, (ctx, { body }) => prefill(ctx, body.brandId, body.key))
 }
 

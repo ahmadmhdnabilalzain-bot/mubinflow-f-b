@@ -11,9 +11,11 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
 import { listMenus } from '../../catalog/index.ts'
 import { storedAnswers } from '../../compliance/index.ts'
+import { countPeripherals } from '../../devices/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { getBranch, getCompany, listDevices, listUsers, markSetupComplete } from '../../identity/index.ts'
-import { hasPractised, listStations, practiceStatus } from '../../ordering/index.ts'
+import { readNightSettings } from '../../nightlife/index.ts'
+import { hasPractisedSale, listStations, practiceStatus } from '../../ordering/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { currentSample } from './sample.ts'
 
@@ -21,6 +23,19 @@ const LIVE = 'live'
 /** Selling cannot start without these. Everything else can follow while the venue is open. */
 const NEEDED: readonly StepKey[] = ['charges', 'menu']
 const NO_TABLES = ['cloud_kitchen', 'food_truck', 'catering']
+/** Kinds of venue with a pack of their own pages. */
+const WITH_PACK = [
+  'restaurant',
+  'cafe',
+  'bakery',
+  'cloud_kitchen',
+  'food_truck',
+  'catering',
+  'hotel_outlet',
+  'beach_club',
+  'canteen',
+]
+const NIGHT = ['bar', 'lounge', 'nightclub', 'shisha']
 
 const marks = async (ctx: Ctx) =>
   new Map(
@@ -68,7 +83,8 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
       u.hasPin &&
       u.roles.some((r) => r.branchId === null || r.branchId === ctx.branch),
   ).length
-  const tills = (await listDevices(ctx)).filter((d) => d.pairedAt).length
+  const tills = (await listDevices(ctx)).filter((d) => d.pairedAt).length + (await countPeripherals(ctx))
+  const night = (await readNightSettings(ctx)).entryItemId !== null
   const ingredients = (await ingredientIndex(ctx)).filter((i) => i.status === 'active').length
   const answered = (await storedAnswers(ctx, ctx.branch))?.answered ?? false
   const counted = (count: number) => ({ done: count > 0, count })
@@ -77,6 +93,10 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
       done: Boolean((branch.tradeLicenceNo || company.tradeLicenceNo) && branch.address),
       count: null,
     },
+    // Hours and extras are confirmed by a person: an empty answer is an answer too.
+    hours: { done: false, count: null },
+    extras: { done: false, count: null },
+    night: { done: night, count: null },
     // The charges in force are a suggestion until somebody has looked at them.
     charges: { done: false, count: null },
     tables: counted(tables),
@@ -86,7 +106,7 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
     tills: counted(tills),
     licences: { done: answered, count: null },
     stock: counted(ingredients),
-    practice: { done: await hasPractised(ctx), count: null },
+    practice: { done: await hasPractisedSale(ctx), count: null },
   }
 }
 
@@ -95,11 +115,16 @@ export async function setupStatus(ctx: Ctx): Promise<SetupStatus> {
   const marked = await marks(ctx)
   const found = await counts(ctx)
   const noTables = branch.venueTypes.every((t) => NO_TABLES.includes(t))
+  const irrelevant: Partial<Record<StepKey, boolean>> = {
+    tables: noTables,
+    extras: !branch.venueTypes.some((t) => WITH_PACK.includes(t)),
+    night: !branch.venueTypes.some((t) => NIGHT.includes(t)),
+  }
   const steps: SetupStep[] = STEP_KEYS.map((key) => {
     const { done, count } = found[key]
     const mark = marked.get(key)?.value
     const state =
-      key === 'tables' && noTables && !done
+      irrelevant[key] && !done
         ? 'not_needed'
         : done || mark === 'done'
           ? 'done'

@@ -80,6 +80,7 @@ export async function addOpenPrice(
       },
     ],
     send: true,
+    confirmAllergy: false,
     holdCourses: [],
     rush: false,
   })
