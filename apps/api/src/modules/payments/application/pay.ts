@@ -275,6 +275,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     if (!input.accountId) throw invalid('account_required', 'Choose the account')
     await chargeHouseAccount(ctx, {
       accountId: input.accountId,
+      personId: input.personId,
       paymentId: input.paymentId,
       amountFils: amountFils + input.tipFils,
       number: String(check.orderNumber),

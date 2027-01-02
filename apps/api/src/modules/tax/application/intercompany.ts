@@ -1,6 +1,6 @@
 import type { EventPayload, Intercompany, IntercompanyState, LegalEntity } from '@mubinflow/contracts'
 import { applyRate } from '@mubinflow/core'
-import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { vatRateOn } from '@mubinflow/uae-rules'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -98,7 +98,7 @@ async function write(
       fromEntityId: from.id,
       toEntityId: to.id,
       netFils,
-      vatFils: from.trn ? applyRate(netFils, VAT_RATE_BP) : 0,
+      vatFils: from.trn ? applyRate(netFils, vatRateOn(date)) : 0,
       seller: json({ ...party(from), emirate: branch.emirate }),
       buyer: json(party(to)),
     })

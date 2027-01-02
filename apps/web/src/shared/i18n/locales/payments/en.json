@@ -775,5 +775,10 @@
   "meal.save_rules": "Save rules",
   "meal.pause_rules": "Pause rules",
   "meal.pause_min_days": "Shortest pause, in days",
-  "meal.pause_per_year": "Pauses in twelve months"
+  "meal.pause_per_year": "Pauses in twelve months",
+  "pay.who_signs": "Who of {name} is signing?",
+  "pay.choose_signer": "Choose the person",
+  "pay.signer_left": "{name}, {amount} left this month",
+  "errors.person_required": "Say who of this company is signing.",
+  "errors.over_person_limit": "This is more than this person may sign this month."
 }

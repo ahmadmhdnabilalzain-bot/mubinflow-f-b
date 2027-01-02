@@ -405,6 +405,8 @@ export const TakePayment = z.object({
   /** A gift card or store credit code. */
   code: z.string().trim().max(40).nullish(),
   accountId: Id.nullish(),
+  /** Who of a company signs, on an account that names its people. */
+  personId: Id.nullish(),
   depositId: Id.nullish(),
   /** Room number, account or staff name, card slip number. */
   detail: Note.nullish(),
