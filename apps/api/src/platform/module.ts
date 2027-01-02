@@ -38,6 +38,8 @@ export interface AppModule {
   routes?: (implement: Implement) => void
   /** Only for what the contracts cannot describe: uploads, downloads, streams, webhooks. */
   rawRoutes?: (app: FastifyInstance, services: Services) => void
+  /** Addresses outside /api, which search engines and chat apps ask for: a page's HTML, the sitemap. */
+  siteRoutes?: (app: FastifyInstance, services: Services) => void
   handlers?: EventHandler[]
   schedules?: Schedule[]
   /** Starts anything that must run while the server runs. Returns how to stop it. */

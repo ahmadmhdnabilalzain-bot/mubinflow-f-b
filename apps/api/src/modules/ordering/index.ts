@@ -76,10 +76,11 @@ export {
   shopLink,
 } from './application/guest/chat-order.ts'
 export { linkToken, withLink } from './application/guest/links.ts'
+export { menuFor } from './application/guest/menu.ts'
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 /** The only file other modules may import from ordering. */
-export { shopWays } from './application/guest/shop.ts'
+export { shopLocation, shopWays } from './application/guest/shop.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'

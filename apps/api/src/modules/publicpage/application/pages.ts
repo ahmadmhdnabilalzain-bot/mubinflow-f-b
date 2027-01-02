@@ -103,7 +103,8 @@ export function showPage(ctx: PublicCtx, slug: string): Promise<PublicPage> {
   return atPage(ctx, slug, pageView)
 }
 
-async function pageView(c: Ctx): Promise<PublicPage> {
+/** What the page of the context's branch shows. */
+export async function pageView(c: Ctx): Promise<PublicPage> {
   const row = await pageOf(c)
   const content = PageContent.parse(row?.content ?? {})
   const branch = await getBranch(c)

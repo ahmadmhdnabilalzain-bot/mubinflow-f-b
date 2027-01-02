@@ -118,6 +118,9 @@ export async function shopWays(ctx: Ctx): Promise<{ pickup: boolean; delivery: b
   return { pickup: on && shop.pickup, delivery: on && shop.delivery }
 }
 
+/** Where the branch is, as the shop was told. Null where it was not. */
+export const shopLocation = async (ctx: Ctx) => (await shopSettings(ctx)).location
+
 /** Slows the shop down instead of stopping it. */
 export async function slowShop(ctx: Ctx, busy: boolean): Promise<{ ok: true }> {
   await store(ctx, { busy })

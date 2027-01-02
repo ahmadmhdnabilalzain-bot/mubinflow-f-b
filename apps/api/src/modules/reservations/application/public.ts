@@ -99,6 +99,20 @@ export async function bookingPagePath(ctx: Ctx): Promise<string | null> {
   return (await loadRules(ctx)).online ? `/book/${ctx.branch}` : null
 }
 
+/** When tables are served, as the booking page offers it. Nothing where guests cannot book online. */
+export async function bookingHours(
+  ctx: Ctx,
+): Promise<Pick<BookingRules, 'periods' | 'specialDays' | 'closedDates'>> {
+  const { online, periods, specialDays, closedDates } = await loadRules(ctx)
+  if (!online) return { periods: [], specialDays: [], closedDates: [] }
+  const from = await today(ctx)
+  return {
+    periods,
+    specialDays: specialDays.filter((d) => d.to >= from),
+    closedDates: closedDates.filter((d) => d >= from),
+  }
+}
+
 export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVenue> {
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {

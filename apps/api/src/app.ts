@@ -184,6 +184,8 @@ export async function buildApp(
     { prefix: '/api' },
   )
 
+  for (const module of modules) module.siteRoutes?.(http, services)
+
   // A restaurant's own web address opens its shop and booking page.
   http.addHook('onRequest', async (request, reply) => {
     if (request.method !== 'GET') return
