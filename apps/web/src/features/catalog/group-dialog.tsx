@@ -80,6 +80,7 @@ export function GroupDialog({
     nameAr: group?.nameAr ?? '',
     min: group?.min ?? 1,
     max: group?.max ?? 1,
+    allergensChecked: group?.allergensChecked ?? false,
     options: group?.options.map((o) => ({ ...o, name: englishName(o) })) ?? [blankOption()],
   })
   const rows = useFieldArray({ control: form.control, name: 'options', keyName: 'key' })
@@ -150,6 +151,22 @@ export function GroupDialog({
             />
           )}
         </div>
+        {(kind === 'choice' || kind === 'extra') && (
+          <Controller
+            control={form.control}
+            name="allergensChecked"
+            render={({ field }) => (
+              <div className="grid gap-1">
+                <Toggle
+                  label={t('groups.checked')}
+                  checked={field.value ?? false}
+                  onChange={field.onChange}
+                />
+                <p className="text-sm text-ink-soft">{t('groups.checked_hint')}</p>
+              </div>
+            )}
+          />
+        )}
         <h3 className="font-semibold">{t('groups.options')}</h3>
         <ol className="grid gap-3">
           {rows.fields.map((row, i) => (
@@ -250,7 +267,8 @@ export function GroupDialog({
                       })}
                     />
                   )}
-                  {kind === 'extra' && (
+                  {/* A box of six lets one flavour be taken twice. */}
+                  {(kind === 'extra' || kind === 'choice') && (
                     <TextField
                       label={t('groups.max_qty')}
                       type="number"

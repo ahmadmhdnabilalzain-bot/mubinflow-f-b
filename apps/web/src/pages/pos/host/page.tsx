@@ -37,6 +37,7 @@ import {
   IconButton,
   LinkButton,
   QueryView,
+  ScreenBody,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -144,7 +145,7 @@ export default function HostPage() {
           </button>
         ))}
       </div>
-      <main className="min-h-0 flex-1 overflow-y-auto p-3">
+      <ScreenBody className="p-3">
         <QueryView query={day}>
           {(loaded) => (
             <Day
@@ -157,7 +158,7 @@ export default function HostPage() {
             />
           )}
         </QueryView>
-      </main>
+      </ScreenBody>
       {chosen && data && (
         <ReservationDialog
           key={chosen.id}

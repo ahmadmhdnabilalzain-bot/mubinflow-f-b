@@ -197,5 +197,13 @@
   "errors.already_approved": "Guests already see this picture.",
   "audit.picture_added": "Added a photo",
   "audit.picture_removed": "Removed a photo",
-  "audit.picture_approved": "Showed a made picture to guests"
+  "audit.picture_approved": "Showed a made picture to guests",
+  "area.sun": "Sun on the tables",
+  "area.sun_from": "From",
+  "area.sun_to": "Until",
+  "area.noise": "How loud it is",
+  "area.noise_unsaid": "Not said",
+  "area.noise.quiet": "Quiet",
+  "area.noise.lively": "Lively",
+  "area.noise.loud": "Loud"
 }

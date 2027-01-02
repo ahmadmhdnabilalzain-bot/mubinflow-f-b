@@ -1,4 +1,5 @@
 import {
+  CalorieMethod,
   catalogApi,
   englishName,
   type ItemDetail,
@@ -8,7 +9,7 @@ import {
   type OptionGroup,
   stockApi,
 } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { mayBeSealedDrink, newId } from '@mubinflow/core'
 import { Archive, ChevronLeft, Copy, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Controller, FormProvider, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
@@ -121,6 +122,10 @@ function Editor({
     descriptionAr: item?.descriptionAr ?? '',
     type: item?.type ?? 'food',
     soldBy: item?.soldBy ?? 'portion',
+    priceUnit: item?.priceUnit ?? 'kg',
+    minQty: item?.minQty ?? 1,
+    perPerson: item?.perPerson ?? false,
+    marketPrice: item?.marketPrice ?? false,
     priceFils: item?.priceFils ?? (null as unknown as number),
     vatCategory: item?.vatCategory ?? 'S',
     prepArea: item?.prepArea ?? 'kitchen',
@@ -133,6 +138,7 @@ function Editor({
     containsPork: item?.containsPork ?? false,
     minAge: item?.minAge ?? null,
     calories: item?.calories ?? null,
+    calorieMethod: item?.calorieMethod ?? null,
     prepMinutes: item?.prepMinutes ?? null,
     barcode: item?.barcode ?? null,
     sku: item?.sku ?? null,
@@ -275,6 +281,9 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
   const form = useFormContext<Values>()
   const { errors } = form.formState
   const soldBy = useWatch({ control: form.control, name: 'soldBy' })
+  const priceUnit = useWatch({ control: form.control, name: 'priceUnit' })
+  const marketPrice = useWatch({ control: form.control, name: 'marketPrice' })
+  const per100 = soldBy === 'weight' && priceUnit === '100g'
   const brandId = useWatch({ control: form.control, name: 'brandId' })
   const [library, setLibrary] = useState(false)
   // The price stays the venue's own. The allergens have to be confirmed again.
@@ -334,19 +343,46 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
             error={errors.nameAr?.message}
             {...form.register('nameAr')}
           />
-          {soldBy !== 'open' && (
+          {soldBy !== 'open' && !marketPrice && (
             <Controller
               control={form.control}
               name="priceFils"
               render={({ field }) => (
                 <MoneyField
-                  label={soldBy === 'weight' ? t('field.price_kg') : t('field.price')}
+                  label={
+                    per100
+                      ? t('field.price_100g')
+                      : soldBy === 'weight'
+                        ? t('field.price_kg')
+                        : t('field.price')
+                  }
                   hint={priceLocked ? t('items.price_locked') : t('field.price_hint')}
                   error={errors.priceFils?.message}
-                  value={field.value ?? null}
-                  onChange={field.onChange}
+                  // Stored per kilogram; typed per 100 g where the dish is priced so.
+                  value={field.value == null ? null : per100 ? Math.round(field.value / 10) : field.value}
+                  onChange={(next) => field.onChange(next == null || !per100 ? next : next * 10)}
                   disabled={priceLocked}
                 />
+              )}
+            />
+          )}
+          {soldBy !== 'open' && (
+            <Controller
+              control={form.control}
+              name="marketPrice"
+              render={({ field }) => (
+                <div>
+                  <Toggle
+                    label={t('field.market')}
+                    checked={field.value ?? false}
+                    disabled={priceLocked}
+                    onChange={(on) => {
+                      field.onChange(on)
+                      if (on) form.setValue('priceFils', 0, { shouldDirty: true })
+                    }}
+                  />
+                  {field.value && <p className="mt-1 text-sm text-ink-soft">{t('field.market_hint')}</p>}
+                </div>
               )}
             />
           )}
@@ -365,6 +401,7 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
               },
             })}
           />
+          <SealedDrinkWarning />
           {me.brands.length > 1 && !existing && (
             <SelectField
               label={t('field.brand')}
@@ -508,6 +545,7 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
     setTag('')
   }
   const chosen = groupIds.flatMap((id) => groups.find((g) => g.id === id) ?? [])
+  const soldBy = useWatch({ control: form.control, name: 'soldBy' })
   return (
     <>
       <Fold title={t('part.description')}>
@@ -611,6 +649,13 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
             error={errors.calories?.message}
             {...form.register('calories', numberOrNull)}
           />
+          <SelectField
+            label={t('field.calorieMethod')}
+            hint={t('field.calorieMethod_hint')}
+            placeholder={t('calorie_method.none')}
+            options={CalorieMethod.options.map((m) => ({ value: m, label: t(`calorie_method.${m}`) }))}
+            {...form.register('calorieMethod', { setValueAs: (v) => v || null })}
+          />
           <TextField
             label={t('field.minAge')}
             hint={t('field.minAge_hint')}
@@ -645,6 +690,39 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
                 if (e.target.value === 'open') form.setValue('priceFils', 0)
               },
             })}
+          />
+          {soldBy === 'weight' && (
+            <SelectField
+              label={t('field.price_unit')}
+              options={[
+                { value: 'kg', label: t('field.per_kg') },
+                { value: '100g', label: t('field.per_100g') },
+              ]}
+              {...form.register('priceUnit')}
+            />
+          )}
+          {soldBy === 'portion' && (
+            <TextField
+              label={t('field.min_qty')}
+              hint={t('field.min_qty_hint')}
+              type="number"
+              min={1}
+              max={50}
+              dir="ltr"
+              error={errors.minQty?.message}
+              {...form.register('minQty', { valueAsNumber: true })}
+            />
+          )}
+          <Controller
+            control={form.control}
+            name="perPerson"
+            render={({ field }) => (
+              <Toggle
+                label={t('field.per_person')}
+                checked={field.value ?? false}
+                onChange={field.onChange}
+              />
+            )}
           />
           <SelectField
             label={t('field.vat')}
@@ -796,5 +874,17 @@ function Step({
           .map((d) => ({ value: d.id, label: localName(d) }))}
       />
     </fieldset>
+  )
+}
+
+/** A drink that looks like one sold sealed: excise may then apply to it. */
+function SealedDrinkWarning() {
+  const t = useT('catalog')
+  const [type, name, nameAr] = useWatch({ name: ['type', 'name', 'nameAr'] })
+  if (!mayBeSealedDrink({ type, name: name ?? '', nameAr })) return null
+  return (
+    <p role="status" className="rounded-card border border-line bg-warn-soft p-3 text-sm sm:col-span-2">
+      {t('items.excise_sealed')}
+    </p>
   )
 }

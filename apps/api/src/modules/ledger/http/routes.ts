@@ -2,7 +2,7 @@ import { ledgerApi } from '@mubinflow/contracts'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
-import { answerAccruals } from '../application/accruals.ts'
+import { answerAccruals, takeBackAccruals } from '../application/accruals.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
 import { bankReport } from '../application/bank-report.ts'
@@ -22,7 +22,14 @@ import { addLoan, listLoans, payInstalment, settleLoan } from '../application/lo
 import { moneyBalances, transfer } from '../application/money.ts'
 import { monthEnd } from '../application/month-end.ts'
 import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
-import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
+import {
+  budget,
+  corporateTaxPaper,
+  exportJournal,
+  saveBudget,
+  saveCorporateTaxProfile,
+} from '../application/planning.ts'
+import { answerQuestion, askAboutEntry, entryQuestions } from '../application/questions.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
 import { reverseEntry } from '../application/reverse-entry.ts'
@@ -52,6 +59,15 @@ export function ledgerRoutes(implement: Implement): void {
   })
   implement(ledgerApi.postJournal, async (ctx, { body }) => {
     await postManual(ctx, body)
+    return ok
+  })
+  implement(ledgerApi.entryQuestions, (ctx) => entryQuestions(ctx))
+  implement(ledgerApi.askAboutEntry, async (ctx, { params, body }) => {
+    await askAboutEntry(ctx, params.id, body.question)
+    return ok
+  })
+  implement(ledgerApi.answerQuestion, async (ctx, { params, body }) => {
+    await answerQuestion(ctx, params.id, body.answer)
     return ok
   })
   implement(ledgerApi.reverseEntry, async (ctx, { params, body }) => {
@@ -122,6 +138,7 @@ export function ledgerRoutes(implement: Implement): void {
   implement(ledgerApi.corporateTax, (ctx, { query }) =>
     corporateTaxPaper(ctx, query.year, query.addBackFils ?? 0),
   )
+  implement(ledgerApi.saveCorporateTaxProfile, (ctx, { body }) => saveCorporateTaxProfile(ctx, body))
   implement(ledgerApi.budget, (ctx, { query }) => budget(ctx, query.month, query.branchId))
   implement(ledgerApi.saveBudget, async (ctx, { body }) => {
     await saveBudget(ctx, body)
@@ -177,8 +194,9 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
-  implement(ledgerApi.answerAccruals, async (ctx, { body }) => {
-    await answerAccruals(ctx, body)
+  implement(ledgerApi.answerAccruals, (ctx, { body }) => answerAccruals(ctx, body))
+  implement(ledgerApi.takeBackAccruals, async (ctx, { body }) => {
+    await takeBackAccruals(ctx, body.month)
     return ok
   })
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))

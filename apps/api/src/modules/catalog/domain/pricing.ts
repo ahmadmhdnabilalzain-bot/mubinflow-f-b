@@ -7,6 +7,7 @@ export interface PriceRule {
   nameAr: string | null
   itemIds: readonly string[]
   sectionIds: readonly string[]
+  excludeItemIds?: readonly string[]
   itemTypes: readonly string[]
   branchIds: readonly string[] | null
   channels: readonly string[]
@@ -68,9 +69,10 @@ export function ruledPrice(price: Fils, rule: Pick<PriceRule, 'kind' | 'value'>)
 type Priced = { id: string; type: ItemType; priceFils: Fils; sectionIds: readonly string[] }
 
 const covers = (rule: PriceRule, item: Priced) =>
-  rule.itemIds.includes(item.id) ||
-  rule.itemTypes.includes(item.type) ||
-  rule.sectionIds.some((s) => item.sectionIds.includes(s))
+  !rule.excludeItemIds?.includes(item.id) &&
+  (rule.itemIds.includes(item.id) ||
+    rule.itemTypes.includes(item.type) ||
+    rule.sectionIds.some((s) => item.sectionIds.includes(s)))
 
 const first = <T extends { rule: PriceRule; priceFils: Fils }>(found: T[]) =>
   found.sort((a, b) => b.rule.priority - a.rule.priority || a.priceFils - b.priceFils)[0]

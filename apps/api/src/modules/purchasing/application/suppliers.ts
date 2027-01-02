@@ -7,7 +7,7 @@ import {
   type SupplierPrice,
 } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
-import { plasticBan } from '@mubinflow/uae-rules'
+import { plasticBan, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
@@ -238,7 +238,7 @@ export async function buyables(ctx: Ctx) {
   const all = (await ingredientIndex(ctx)).filter((i) => i.status === 'active' && i.kind === 'bought')
   const banned = all.flatMap((i) => {
     const item = PLASTIC_ITEMS.find((p) => p === i.plasticItem)
-    const rule = item && !i.recycled ? plasticBan(item, branch.emirate, day) : undefined
+    const rule = item && !i.recycled ? plasticBan(item, branch.emirate, day, i.thicknessMicrons) : undefined
     return rule
       ? [
           {
@@ -246,11 +246,20 @@ export async function buyables(ctx: Ctx) {
             since: rule.validFrom,
             scope: rule.emirate ? ('emirate' as const) : ('uae' as const),
             source: rule.source,
+            ...(rule.underMicrons === undefined
+              ? {}
+              : { underMicrons: rule.underMicrons, thicknessUnknown: i.thicknessMicrons === null }),
           },
         ]
       : []
   })
-  return { ingredients: all.map((i) => ({ ...i, traceable: needsBatch(i) })), banned }
+  const lapsedSuppliers = (await listSuppliers(ctx)).flatMap((s) => {
+    const licence = supplierLicence(s.licenceExpiresOn, branch.emirate, day)
+    return s.licenceExpiresOn && licence.lapsed
+      ? [{ supplierId: s.id, expiredOn: s.licenceExpiresOn, blocks: licence.blocks }]
+      : []
+  })
+  return { ingredients: all.map((i) => ({ ...i, traceable: needsBatch(i) })), banned, lapsedSuppliers }
 }
 
 /** Once a morning: supplier licences that run out within a month. */

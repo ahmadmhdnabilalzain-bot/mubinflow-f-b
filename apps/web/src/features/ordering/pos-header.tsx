@@ -5,7 +5,6 @@ import {
   Banknote,
   ChefHat,
   GraduationCap,
-  Languages,
   LayoutGrid,
   LogOut,
   Martini,
@@ -17,8 +16,9 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { signInPath, useSession } from '@/entities/session'
-import { call, useAction } from '@/shared/api'
-import { useI18n, useT } from '@/shared/i18n'
+import { StaffLanguagePicker } from '@/features/people/staff-language'
+import { useAction } from '@/shared/api'
+import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { hasTables } from '@/shared/lib/route'
 import { HelpButton, IconButton } from '@/shared/ui'
@@ -47,23 +47,16 @@ export function PosHeader({
   children?: ReactNode
 }) {
   const t = useT('ordering')
-  const common = useT('common')
   const { me, can, branch } = useSession()
   const hasNightlife = useHasFeature()('nightlife')
   const night =
     hasNightlife && branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
-  const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   useIdleLock()
   // Folded away only where the Tables tab leads to a header that has everything. A cloud kitchen has none.
   const folded = compact && hasTables(branch)
   const sound = useSoundSwitch()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
-  const switchLanguage = () => {
-    const next = lang === 'ar' ? 'en' : 'ar'
-    setLang(next)
-    void call(identityApi.setLanguage, { body: { language: next } }).catch(() => undefined)
-  }
   return (
     <header className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
       <nav
@@ -160,9 +153,7 @@ export function PosHeader({
             )}
           </IconButton>
         )}
-        <IconButton size="lg" label={common('language')} onClick={switchLanguage}>
-          <Languages className="size-5" aria-hidden />
-        </IconButton>
+        <StaffLanguagePicker person={me.user.id} signedIn compact />
         <IconButton size="lg" label={t('nav.switch_person')} onClick={() => logout.mutate({})}>
           <LogOut className="size-5 rtl:-scale-x-100" aria-hidden />
         </IconButton>

@@ -233,3 +233,13 @@ On `claude/stage-5` 16abf469: lint and typecheck clean, `vitest run` 461 files, 
 **Proof** on `a6381fb1`: lint and typecheck clean; `vitest run` 3672 passed, 1 skipped, 1 failed; build ok; browser tests `publicpage every-page help reservations guest-ordering` 37 passed. The failure is `statement-budget.test.ts` (sending an order takes 91 statements, 87 allowed), which `claude/stage-5` edcfafa6 fails the same way on its own.
 
 **Not done:** sign-in by code and the guest's account (past visits, orders, points, data download and deletion), own web address opening this page, link preview and search data, gift cards, tickets, waiting list and event requests on the page, counting bookings (`booked`), the full browser suite and the deploy test. Nothing is on `main`.
+
+## Guest account, data rights, link preview, own domain, E3 first slice (2 January 2027)
+
+**A guest can now:** sign in at `/me/<name>` with a code to their mobile, see bookings, receipts and points of all branches, change the name on the table, set their allergies with consent (the venue's host and tables read them from the profile), download their data, delete it, and sign out here or everywhere. A shared `/v/<name>` link shows the venue's name and picture. The venue's own web address opens that page.
+
+**Proof:** `vitest run` on `c1f2ba25` (before allergies): 496 files, 3763 passed, 1 skipped. With allergies: guards, web, guest account and public page tests 344 passed; typecheck and build ok; browser journey `publicpage` passed in English and Arabic.
+
+**Not done:** e-mail sign-in, birthday, preferences, addresses, passes and gift cards in the account; allergies prefilled on the booking page and shop before a code; search data (asked of pay-online); gift cards, tickets, waiting list and event requests on the page; full browser suite and deploy test; no real message account was tried; nothing on `main`.
+
+**For segments' join:** a guest's deletion takes them off bookings through reservations' `guests.erased` listener. If `retention.ts` clears more fields, that listener should clear the same ones.

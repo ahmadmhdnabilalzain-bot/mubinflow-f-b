@@ -20,6 +20,7 @@ import {
   Dialog,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -40,7 +41,7 @@ export default function ShiftPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('shift.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           {closed && <Closed shift={closed} />}
           <CardTips />
@@ -63,7 +64,7 @@ export default function ShiftPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

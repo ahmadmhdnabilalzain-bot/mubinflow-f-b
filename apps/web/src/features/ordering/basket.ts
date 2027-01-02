@@ -176,7 +176,11 @@ export function priceOf(line: BasketLine, items: ReadonlyMap<string, SellableIte
       return s + surcharge + optionsOf(c.menuItemId, c.options)
     }, 0)
   const of = JSON.stringify([line.menuItemId, line.options, line.choices ?? [], line.openPriceFils ?? null])
-  return { unit: item.soldBy === 'open' ? (line.openPriceFils ?? 0) : item.priceFils, extras, of }
+  return {
+    unit: item.soldBy === 'open' || item.priced === false ? (line.openPriceFils ?? 0) : item.priceFils,
+    extras,
+    of,
+  }
 }
 
 /** An estimate for the screen. The server prices the lines when they are sent. */
@@ -202,7 +206,9 @@ export function conflictsOf(
 
 /** Whether a tap can add the item straight away, or something has to be chosen first. */
 export function needsChoice(item: SellableItem, options: ChosenOption[] = defaultOptions(item)): boolean {
-  if (item.soldBy !== 'portion' || item.comboSteps.length > 0) return true
+  // A market price not set today is typed, and a dish taken several at a time starts at that number.
+  if (item.soldBy !== 'portion' || item.comboSteps.length > 0 || item.priced === false) return true
+  if ((item.minQty ?? 1) > 1) return true
   const chosen = new Set(options.map((c) => c.optionId))
   return activeGroups(item.groups, chosen).some(
     (g) => g.min > g.options.filter((o) => chosen.has(o.id)).length,

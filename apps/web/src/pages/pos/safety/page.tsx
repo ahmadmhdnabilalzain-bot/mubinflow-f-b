@@ -28,6 +28,9 @@ const ANY_TIME: CheckKindKey[] = [
   'staff_health',
   'allergen',
   'calibration',
+  'holding',
+  'thawing',
+  'water_tank_inspection',
 ]
 
 export default function SafetyPage() {
@@ -159,6 +162,18 @@ function Board({ data, onOpen }: { data: Today; onOpen: (target: CheckTarget) =>
             }
           />
         ))}
+        {data.timers.map((timed) => (
+          <Tile
+            key={timed.logId}
+            tone="warn"
+            icon={<Clock className="size-6" aria-hidden />}
+            title={`${text(data.kinds[timed.kind]?.name ?? { en: '', ar: '' })}: ${timed.food}`}
+            detail={t(`timer.by.${timed.kind}`, { time: format.dateTime(timed.discardBy) })}
+            onClick={() =>
+              onOpen({ kind: timed.kind, title: timed.food, followsId: timed.logId, stage: 'end' })
+            }
+          />
+        ))}
         {now.map((task) => (
           <Tile
             key={`${task.planId}${task.dueAt}`}
@@ -213,7 +228,11 @@ function Board({ data, onOpen }: { data: Today; onOpen: (target: CheckTarget) =>
                 variant="secondary"
                 onClick={() =>
                   about &&
-                  onOpen({ kind, title: text(about.name), stage: kind === 'cooling' ? 'start' : undefined })
+                  onOpen({
+                    kind,
+                    title: text(about.name),
+                    stage: kind === 'cooling' || about.reads === 'timer' ? 'start' : undefined,
+                  })
                 }
               >
                 {about ? text(about.name) : ''}

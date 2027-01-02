@@ -11,7 +11,7 @@ import {
   paymentsApi,
   reservationsApi,
 } from '@mubinflow/contracts'
-import { coalesce } from '../../apps/web/src/shared/api/coalesce.ts'
+import { coalesce, gapFor } from '../../apps/web/src/shared/api/coalesce.ts'
 import { type Address, addressOf, Caller, Refused, type Stopwatch } from './http.ts'
 import type { Branch, Company, Dish, Screen } from './setup.ts'
 
@@ -112,22 +112,22 @@ class BranchEvening {
   }
 
   /** What a screen shows, and which announcements make it read that again. */
-  #reads(seat: Seat): { topics: string[]; read: () => Promise<unknown> }[] {
+  #reads(seat: Seat): { topics: string[]; path?: string; read: () => Promise<unknown> }[] {
     const c = seat.caller
     const board = () => c.call(orderingApi.board)
     switch (seat.screen.job) {
       case 'till':
         return [
-          { topics: ['ordering'], read: board },
+          { topics: ['ordering'], path: orderingApi.board.path, read: board },
           { topics: ['payments'], read: () => c.call(paymentsApi.till) },
         ]
       case 'waiter':
         return [
-          { topics: ['ordering'], read: board },
+          { topics: ['ordering'], path: orderingApi.board.path, read: board },
           { topics: ['ordering.calls'], read: () => c.call(guestOrderingApi.desk) },
         ]
       case 'kitchen':
-        return [{ topics: ['ordering'], read: () => this.#kitchen(seat) }]
+        return [{ topics: ['ordering'], path: orderingApi.kitchen.path, read: () => this.#kitchen(seat) }]
       case 'host':
         return [
           { topics: ['floor'], read: () => c.call(floorApi.getPlan) },
@@ -147,7 +147,10 @@ class BranchEvening {
     await Promise.all(
       this.#seats.map(async (seat) => {
         // One read at a time for each thing shown, as the web app does.
-        const reads = this.#reads(seat).map(({ topics, read }) => ({ topics, read: coalesce(read) }))
+        const reads = this.#reads(seat).map(({ topics, path, read }) => ({
+          topics,
+          read: coalesce(read, gapFor(path)),
+        }))
         const live = addressOf(this.#base, '/api/live').replace('http', 'ws')
         const socket = new WebSocket(`${live}/api/live`, {
           headers: {

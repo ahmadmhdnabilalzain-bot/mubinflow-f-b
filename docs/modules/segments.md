@@ -79,3 +79,10 @@ A branch of kind `store` sells nothing and is what outlets draw from. A transfer
 ## Testing
 
 `*.test.ts` in the module, `apps/api/test/inquiry-to-books.test.ts`, `e2e/segments.spec.ts`.
+
+## Private events asked for online
+
+Switched on per branch on `/private-events`; the booking page then links to `/events/<branch>`. A guest gives day, time, number of people, a room or the whole venue, name, mobile, and optionally email and a note. It becomes an ordinary private-event enquiry (the room is not held until the team agrees) and the team is told; they answer with the usual quotation. A client who accepted the quotation can pay the rest of its deposit by the venue's own payment company: the money is recorded as held and invoiced on the event at once (method "Paid online"), and the team is told. Money that cannot be invoiced (the event changed meanwhile) stays held and the team is told. Three unanswered requests per phone.
+
+Open: the request is not linked from the venue's `/v/<name>` page; nothing is sent to the guest until the team sends the quotation; online deposit tried with the practice gateway only, and the tax agent should confirm the invoice on receipt.
+

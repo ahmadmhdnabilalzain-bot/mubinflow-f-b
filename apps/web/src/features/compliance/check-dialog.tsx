@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useAction } from '@/shared/api'
 import { ApiError, uploadFile } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
-import { Button, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Button, CheckboxField, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
 import { FilePicker, useDegrees, useText } from './common.tsx'
 import { SignaturePad } from './signature.tsx'
 import { TempPad, toTenths } from './temp-pad.tsx'
@@ -47,6 +47,9 @@ export function CheckDialog({
   const [storage, setStorage] = useState<(typeof STORAGE)[number]>('chilled')
   const [roomTemperature, setRoomTemperature] = useState(false)
   const [minutes, setMinutes] = useState('')
+  const [method, setMethod] = useState<'fridge' | 'cold_water' | null>(null)
+  const [keptAs, setKeptAs] = useState<'hot' | 'chilled' | null>(null)
+  const [freshBatch, setFreshBatch] = useState(false)
   const [action, setAction] = useState('')
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
@@ -67,7 +70,11 @@ export function CheckDialog({
   const { kind } = target
   const delivery = kind === 'delivery'
   const reads = today.kinds[kind]?.reads ?? 'temperature'
-  const temperature = reads !== 'pass' && !(delivery && storage === 'ambient')
+  const timer = reads === 'timer'
+  const starting = timer && !target.followsId
+  const temperature = !timer && reads !== 'pass' && !(delivery && storage === 'ambient')
+  // The server refuses to cool reheated food. Only a newly cooked batch may go on.
+  const recool = save.error instanceof ApiError && save.error.code === 'never_recool'
   const needsUnit = (kind === 'fridge' || kind === 'freezer') && !target.equipmentId
   const units = today.equipment.filter((e) => e.kind === kind)
   const limits = today.limits[kind] ?? {}
@@ -101,8 +108,10 @@ export function CheckDialog({
       correctsId: target.correctsId,
       correctionReason: reason,
       tempTenthC: temperature ? toTenths(typed) : null,
-      passed: temperature ? null : passed,
-      storage: delivery ? storage : null,
+      passed: temperature || starting ? null : passed,
+      storage: delivery ? storage : keptAs,
+      method,
+      freshBatch,
       minutes: kind === 'reheating' && minutes ? Number(minutes) : null,
       roomTemperature,
       correctiveAction: action,
@@ -123,7 +132,11 @@ export function CheckDialog({
   }
 
   const ready =
-    (temperature ? toTenths(typed) !== null : passed !== null) &&
+    (starting
+      ? !!subject.trim() && (kind === 'holding' ? keptAs !== null : method !== null)
+      : temperature
+        ? toTenths(typed) !== null
+        : passed !== null) &&
     (!needsUnit || !!equipmentId) &&
     (!showActions || !!action.trim()) &&
     (!target.correctsId || !!reason.trim())
@@ -166,7 +179,29 @@ export function CheckDialog({
             onChange={(v) => setStorage(v as (typeof STORAGE)[number])}
           />
         )}
-        {temperature ? (
+        {starting && kind === 'holding' && (
+          <Choices
+            label={t('timer.kept')}
+            options={[
+              { value: 'hot', label: t('storage.hot') },
+              { value: 'chilled', label: t('storage.chilled') },
+            ]}
+            value={keptAs ?? undefined}
+            onChange={(v) => setKeptAs(v as 'hot' | 'chilled')}
+          />
+        )}
+        {starting && kind === 'thawing' && (
+          <Choices
+            label={t('timer.method')}
+            options={[
+              { value: 'fridge', label: t('timer.in_fridge') },
+              { value: 'cold_water', label: t('timer.in_water') },
+            ]}
+            value={method ?? undefined}
+            onChange={(v) => setMethod(v as 'fridge' | 'cold_water')}
+          />
+        )}
+        {starting ? null : temperature ? (
           <>
             {(limits.minTenthC !== undefined || limits.maxTenthC !== undefined) && !delivery && (
               <p className="text-lg">
@@ -189,7 +224,7 @@ export function CheckDialog({
               icon={<Check className="size-6" aria-hidden />}
               onClick={() => setPassed(true)}
             >
-              {t('check.yes')}
+              {timer ? t(`timer.used.${kind}`) : t('check.yes')}
             </Button>
             <Button
               size="lg"
@@ -198,7 +233,7 @@ export function CheckDialog({
               icon={<X className="size-6" aria-hidden />}
               onClick={() => setPassed(false)}
             >
-              {t('check.no')}
+              {timer ? t('timer.thrown') : t('check.no')}
             </Button>
           </fieldset>
         )}
@@ -212,6 +247,9 @@ export function CheckDialog({
             value={roomTemperature ? 'room' : 'hot'}
             onChange={(v) => setRoomTemperature(v === 'room')}
           />
+        )}
+        {recool && (
+          <CheckboxField label={t('timer.fresh_batch')} checked={freshBatch} onChange={setFreshBatch} />
         )}
         {kind === 'reheating' && (
           <TextField

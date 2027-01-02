@@ -78,3 +78,38 @@ The unit tests, the other browser tests and the deploy test were not run again o
 - The chosen period of a report is kept when the report is changed straight after it (a browser test failed under load).
 - The payment company journey points at the card company's own form.
 - `PUT /purchasing/sending` is kept out of the replay store.
+
+# Next package: Google reviews, telephone assistant, E39
+
+## What a user can now do
+
+- **Google reviews** stand in the feedback list with a prepared answer in the review's language; the shared assistant can write another. A person approves before anything is published. Read and answer only: no reward can be given for a public review (credit needs a guest on the record, and a review has none).
+- **An assistant answers the telephone** in Arabic and English and takes table bookings. It says it is a machine, passes to a person on 0 or on request, on any mention of an allergy, and after two answers it cannot read. It asks no model.
+- **The owner's assistant on WhatsApp**: a person links their own number from Account with a code, asks about the figures, and changes a price after a yes, with their own rights and the account's limits. Nothing of it is kept with the guests' conversations.
+
+## Never tried with a real account
+
+| What | Check first |
+| --- | --- |
+| Google reviews | Written from search summaries of the reference (the site is blocked here, and no official library with these methods was found). Google must approve the project first |
+| Telephone assistant (Twilio, from its official package) | How well Arabic speech is recognised; whether a UAE number can be had |
+| WhatsApp assistant | Meta account, as for the rest of WhatsApp |
+
+## Not done
+
+Changing or cancelling a booking by telephone; other telephone services than Twilio; questions to the assistant understood by a model rather than the report reader's words; the reviews of other sites.
+
+## Proof
+
+On commit 4dd07bb2 (`claude/stage-5` merged):
+
+```
+$ pnpm lint             Checked 2874 files. No fixes applied.
+$ pnpm typecheck        (exit 0)
+$ pnpm db:types         (no diff)
+$ npx vitest run        Test Files 495 passed (495)   Tests 3760 passed | 1 skipped
+$ pnpm build            (exit 0)
+$ pnpm e2e --trace off  436 passed, 1 failed (24.4m)
+```
+
+The failure, `e2e/first-sale.spec.ts` "a hotel with three outlets sells its first bill", ran out of its 30 seconds in the full run and passed twice on its own (3 of 3 each time). `bash deploy/test.sh` was run on the commit before the last merge (9e062978): All good.

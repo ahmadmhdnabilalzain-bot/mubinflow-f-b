@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
-import { coalesce } from './coalesce.ts'
+import { coalesce, gapFor } from './coalesce.ts'
 
 /** A read that takes longer than this is taken to be lost, for example on a dropped Wi-Fi, and started anew. */
 const LOST_AFTER = 8_000
@@ -13,7 +13,8 @@ export function refreshLive(client: QueryClient, queryKey: QueryKey): void {
   readers.set(client, known)
   let read = known.get(name)
   if (!read) {
-    read = coalesce(() => readAgain(client, queryKey))
+    // The second part of a key is the path of its endpoint (keyOf in hooks.ts).
+    read = coalesce(() => readAgain(client, queryKey), gapFor(queryKey[1]))
     known.set(name, read)
   }
   void read()

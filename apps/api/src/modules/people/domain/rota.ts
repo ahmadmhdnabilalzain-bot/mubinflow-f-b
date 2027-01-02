@@ -1,6 +1,12 @@
 import type { Need, RotaWarning } from '@mubinflow/contracts'
 import { addDays, type Fils, roundDiv } from '@mubinflow/core'
-import { ALCOHOL_SERVICE_AGE, JUVENILE, type LabourRules, OUTDOOR_MIDDAY_BAN } from '@mubinflow/uae-rules'
+import {
+  ALCOHOL_JOBS,
+  ALCOHOL_SERVICE_AGE,
+  JUVENILE,
+  type LabourRules,
+  OUTDOOR_MIDDAY_BAN,
+} from '@mubinflow/uae-rules'
 import { ageOn, minutesInWindow, overlap, shiftMinutes, span, weekday } from './time.ts'
 
 export interface RotaShift {
@@ -22,6 +28,7 @@ export interface RotaPerson {
   outdoor: boolean
   job: string
   healthCardExpiresOn: string | null
+  restDay?: number
 }
 
 export interface RotaContext {
@@ -29,11 +36,14 @@ export interface RotaContext {
   isRamadan: (day: string) => boolean
   onLeave: (staffId: string, day: string) => boolean
   alcoholBranch: boolean
+  /** Abu Dhabi keeps under-21s away from every job that handles drink, not only the bar. */
+  abuDhabi?: boolean
+  holidays?: ReadonlySet<string>
 }
 
 /**
- * What the law or common sense says about a week's plan. `shifts` should also hold the six days before
- * the week, so a missing rest day is seen across the week boundary.
+ * What the law or common sense says about a week's plan. `shifts` should also hold the twenty days before
+ * the week, so a missing rest day and three weeks' hours are seen across the week boundary.
  */
 export function rotaWarnings(
   week: string,
@@ -65,12 +75,16 @@ export function rotaWarnings(
       const limit =
         Math.min(person.dailyHours * 60, rules.dailyMinutes) - (ramadan ? rules.ramadanReductionMinutes : 0)
       if (dayMinutes > limit) add(day, ramadan ? 'ramadan_hours' : 'over_day', dayMinutes - limit)
+      if (dayMinutes > limit + rules.maxOvertimeMinutes) {
+        add(day, 'overtime_limit', dayMinutes - limit - rules.maxOvertimeMinutes)
+      }
       const age = person.birthDate ? ageOn(person.birthDate, day) : null
       if (age !== null && age < JUVENILE.adultAge) {
         const night = today.some(
           (s) => minutesInWindow(span(s.from, s.to), JUVENILE.nightFrom, JUVENILE.nightTo) > 0,
         )
         if (night || dayMinutes > JUVENILE.dailyMinutes) add(day, 'juvenile')
+        if (weekday(day) === person.restDay || context.holidays?.has(day)) add(day, 'juvenile_day')
       }
       for (const shift of today) {
         const [from, to] = span(shift.from, shift.to)
@@ -78,7 +92,8 @@ export function rotaWarnings(
           add(day, 'no_break')
         if (
           context.alcoholBranch &&
-          shift.job === 'bartender' &&
+          (shift.job === 'bartender' ||
+            (context.abuDhabi && (ALCOHOL_JOBS as readonly string[]).includes(shift.job))) &&
           age !== null &&
           age < ALCOHOL_SERVICE_AGE.age
         ) {
@@ -96,6 +111,17 @@ export function rotaWarnings(
       }
       const spans = today.map((s) => span(s.from, s.to))
       if (spans.some((a, i) => spans.some((b, j) => i < j && overlap(a, b) > 0))) add(day, 'overlap')
+    }
+    // Any three weeks that end in this week.
+    for (const day of days) {
+      const from = addDays(day, -20)
+      const worked = mine
+        .filter((s) => s.day >= from && s.day <= day)
+        .reduce((sum, s) => sum + shiftMinutes(s.from, s.to, s.breakMinutes), 0)
+      if (worked > rules.threeWeekMinutes) {
+        add(day, 'over_3_weeks', worked - rules.threeWeekMinutes)
+        break
+      }
     }
     const weekLimit = rules.weeklyMinutes - Math.min(ramadanDays, 6) * rules.ramadanReductionMinutes
     if (weekMinutes > weekLimit) add(week, 'over_week', weekMinutes - weekLimit)

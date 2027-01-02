@@ -36,7 +36,6 @@
   "channel.push": "Phone",
   "channel.email": "Email",
   "channel.whatsapp": "WhatsApp",
-  "area.channels": "Delivery apps",
   "area.insights": "Business alerts and summaries",
   "area.stock": "Stock",
   "area.purchasing": "Purchasing",
@@ -52,5 +51,7 @@
   "area.devices": "Printers and screens",
   "area.people": "Team",
   "area.sync": "Venue servers",
-  "area.catalog": "Menu"
+  "area.channels": "Delivery apps",
+  "area.catalog": "Menu",
+  "area.segments": "Events and venue packs"
 }

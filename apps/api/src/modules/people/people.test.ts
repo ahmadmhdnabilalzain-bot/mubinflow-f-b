@@ -1,4 +1,11 @@
-import { identityApi, ledgerApi, paymentsApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import {
+  channelsApi,
+  identityApi,
+  ledgerApi,
+  paymentsApi,
+  peopleApi,
+  type StaffInput,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -7,13 +14,21 @@ import { seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
 import { saveFile } from '../../platform/files.ts'
 import { lessonForMistake } from './application/lessons.ts'
-import { noteCreditNote, noteSale, remindExpiringDocuments, remindWages } from './application/reminders.ts'
+import {
+  noteCreditNote,
+  noteSale,
+  remindEmiratisation,
+  remindExpiringDocuments,
+  remindWages,
+} from './application/reminders.ts'
 
 let t: TestApp
 beforeAll(async () => {
   t = await createTestApp()
 })
 afterAll(() => t.close())
+
+type Line = { staffId: string; netFils: number }
 
 const staffInput = (branchId: string, more: Partial<StaffInput> = {}) => ({
   name: 'Ravi',
@@ -65,6 +80,17 @@ const events = (company: TestCompany, type: string) =>
   )
 
 describe('staff files', () => {
+  it('refuses to take on anybody under 15', async () => {
+    const company = await t.company()
+    const hired = (birthDate: string) =>
+      company.owner.call(peopleApi.saveStaff, {
+        params: { id: newId() },
+        body: staffInput(company.branchId, { birthDate, startDate: '2027-01-01' }),
+      })
+    await expect(hired('2012-06-01')).rejects.toMatchObject({ code: 'too_young' })
+    await hired('2011-12-31')
+  })
+
   it('keeps pay and document numbers to those allowed, and logs every opening', async () => {
     t.clock.set('2027-01-04T08:00:00Z')
     const company = await t.company()
@@ -553,6 +579,89 @@ describe('payroll', () => {
   })
 })
 
+describe('wages moved by the bank', () => {
+  const approved = async () => {
+    t.clock.set('2027-07-01T06:00:00Z')
+    const company = await t.company()
+    await hire(company, { name: 'Amal' })
+    await hire(company, { name: 'Bea' })
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
+    await company.owner.call(peopleApi.approvePayroll, {
+      params: { id: draft.id },
+      body: { netFils: draft.netFils },
+    })
+    return { company, payroll: await company.owner.call(peopleApi.getPayroll, { params: { id: draft.id } }) }
+  }
+  const move = (company: TestCompany, id: string, staffId: string, amountFils: number) =>
+    company.owner.call(peopleApi.recordTransfers, {
+      params: { id },
+      body: { paidOn: '2027-07-01', lines: [{ staffId, amountFils }] },
+    })
+
+  it('counts each person, and is paid only when nobody is short', async () => {
+    const { company, payroll } = await approved()
+    const [amal, bea] = payroll.lines as unknown as [Line, Line]
+    await move(company, payroll.id, amal.staffId, amal.netFils)
+    const half = await company.owner.call(peopleApi.getPayroll, { params: { id: payroll.id } })
+    expect(half.status).toBe('approved')
+    expect(half.wages).toMatchObject({ shareBp: 5_000, compliant: false })
+    expect(half.wages?.short).toEqual([{ staffId: bea.staffId, shortFils: bea.netFils }])
+    // The same transfer typed twice is refused.
+    await expect(move(company, payroll.id, amal.staffId, amal.netFils)).rejects.toMatchObject({
+      code: 'transfer_too_much',
+    })
+    expect(await events(company, 'people.payroll_paid')).toHaveLength(0)
+    await move(company, payroll.id, bea.staffId, bea.netFils)
+    const done = await company.owner.call(peopleApi.getPayroll, { params: { id: payroll.id } })
+    expect(done).toMatchObject({ status: 'paid', wages: { shareBp: 10_000, compliant: true } })
+    expect(await events(company, 'people.payroll_paid')).toEqual([
+      { payrollId: payroll.id, paidOn: '2027-07-01', netFils: payroll.netFils },
+    ])
+  })
+
+  it('warns at each step while less than the share is out, and about a leaver’s money', async () => {
+    const { company, payroll } = await approved()
+    const kinds = async () =>
+      (await company.owner.call(identityApi.listNotifications, { query: {} })).items.map((i) => i.kind)
+    t.clock.set('2027-07-07T06:00:00Z')
+    await t.as(company, remindWages)
+    expect(await kinds()).toContain('people.wages_stage_permits')
+    t.clock.set('2027-07-18T06:00:00Z')
+    await t.as(company, remindWages)
+    expect(await kinds()).toContain('people.wages_stage_dispute')
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('people.staff')
+        .set({ endDate: '2027-06-30' })
+        .where('id', '=', payroll.lines[0]?.staffId ?? '')
+        .execute(),
+    )
+    await t.as(company, remindWages)
+    expect(await kinds()).toContain('people.final_pay_overdue')
+  })
+
+  it('says once when the twentieth person is taken on, unless the sector is not listed', async () => {
+    t.clock.set('2027-07-01T06:00:00Z')
+    const company = await t.company()
+    for (let i = 0; i < 20; i++) {
+      await company.owner.call(peopleApi.saveStaff, {
+        params: { id: newId() },
+        body: staffInput(company.branchId, { name: `Person ${i}` }),
+      })
+    }
+    await t.as(company, remindEmiratisation)
+    await t.as(company, remindEmiratisation)
+    const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.filter((i) => i.kind === 'people.emiratis_small')).toHaveLength(1)
+    expect(await company.owner.call(peopleApi.overview)).toMatchObject({
+      emiratisRule: 'small',
+      emiratisAskSector: true,
+    })
+    await company.owner.call(peopleApi.savePayrollSettings, { body: { emiratiSector: 'not_listed' } })
+    expect(await company.owner.call(peopleApi.overview)).toMatchObject({ emiratisRule: 'none' })
+  })
+})
+
 describe('tips and service charge shared by hours', () => {
   const sale = (company: TestCompany, day: string, serviceChargeFils: number) =>
     t.as(company, (ctx) =>
@@ -680,6 +789,72 @@ describe('sales per person and checklists', () => {
     const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
     const earned = (kind: string) => draft.lines[0]?.earnings.find((i) => i.kind === kind)?.amountFils
     expect([earned('service_charge'), earned('tips')]).toEqual([3_000, 1_000])
+  })
+
+  it('gives a delivery’s tips to its rider, all of them and outside the pool', async () => {
+    t.clock.set('2027-06-07T08:00:00Z')
+    const company = await t.company()
+    const rider = await member(company, 'Rider')
+    const waiter = await member(company, 'Waiter')
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { tipsThroughPayroll: true, shareBy: 'equal' },
+    })
+    t.clock.set('2027-06-07T20:00:00Z')
+    for (const staffId of [rider.staffId, waiter.staffId]) {
+      await company.owner.call(peopleApi.correctAttendance, {
+        body: { staffId, day: '2027-06-07', from: '10:00', to: '18:00', reason: 'Paper sheet' },
+      })
+    }
+    const driverId = newId()
+    await company.owner.call(channelsApi.saveDriver, {
+      params: { id: driverId },
+      body: { name: 'Rider', userId: rider.client.userId },
+    })
+    const [delivered, byCourier, table] = [newId(), newId(), newId()]
+    await t.as(company, async (ctx) => {
+      for (const [orderId, driver] of [
+        [delivered, driverId],
+        [byCourier, null],
+      ]) {
+        await ctx.tx
+          .insertInto('channels.delivery')
+          .values({
+            id: newId(),
+            companyId: company.companyId,
+            branchId: company.branchId,
+            orderId: orderId as string,
+            orderNumber: 1,
+            driverId: driver ?? null,
+            state: 'delivered',
+            address: 'Villa 1',
+            trackingToken: newId(),
+          })
+          .execute()
+      }
+    })
+    for (const [orderId, tipFils] of [
+      [delivered, 3_000],
+      [byCourier, 500],
+      [table, 1_000],
+    ] as const) {
+      await t.as(company, (ctx) =>
+        noteSale(ctx, {
+          id: newId(),
+          orderId,
+          branchId: company.branchId,
+          staffId: waiter.client.userId,
+          businessDay: '2027-06-07',
+          totals: { netFils: 10_000, serviceChargeFils: 0 },
+          payments: [{ method: 'card', tipFils }],
+        } as unknown as Parameters<typeof noteSale>[1]),
+      )
+    }
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
+    const tips = (staffId: string) =>
+      draft.lines.find((l) => l.staffId === staffId)?.earnings.find((i) => i.kind === 'tips')?.amountFils
+    // The table's 10.00 is shared by two. The delivery's 30.00 is the rider's alone.
+    expect([tips(rider.staffId), tips(waiter.staffId)]).toEqual([3_500, 500])
+    expect(draft.warnings).toContainEqual({ staffId: null, code: 'rider_tips_apart' })
   })
 
   it('does not pay staff a card tip that was given back to the guest', async () => {

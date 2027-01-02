@@ -1,7 +1,14 @@
-import { type GuestShopInfo, type GuestVisit, ShopSettings, type ShopState } from '@mubinflow/contracts'
+import {
+  type ConsumerNotice,
+  type GuestShopInfo,
+  type GuestVisit,
+  ShopSettings,
+  type ShopState,
+} from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../../platform/actor.ts'
+import { CONSUMER_NOTICE, consumerNotice } from '../../../../platform/consumer.ts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { json, withSystem } from '../../../../platform/db.ts'
 import { invalid, notFound } from '../../../../platform/errors.ts'
@@ -94,12 +101,25 @@ export async function pauseShop(ctx: Ctx, paused: boolean): Promise<{ ok: true }
   return { ok: true }
 }
 
+export async function saveConsumerNotice(ctx: Ctx, notice: ConsumerNotice): Promise<{ ok: true }> {
+  await ctx.saveSetting(CONSUMER_NOTICE, notice, ctx.branch)
+  await ctx.audit('ordering.consumer_notice_changed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+    details: { minimumChargeFils: notice.minimumChargeFils },
+  })
+  return { ok: true }
+}
+
 /** How a guest can order from home at this branch, whether or not the kitchen is open this minute. */
 export async function shopWays(ctx: Ctx): Promise<{ pickup: boolean; delivery: boolean }> {
   const shop = await shopSettings(ctx)
   const on = shop.enabled && (await getBranch(ctx)).status === 'active'
   return { pickup: on && shop.pickup, delivery: on && shop.delivery }
 }
+
+/** Where the branch is, as the shop was told. Null where it was not. */
+export const shopLocation = async (ctx: Ctx) => (await shopSettings(ctx)).location
 
 /** Slows the shop down instead of stopping it. */
 export async function slowShop(ctx: Ctx, busy: boolean): Promise<{ ok: true }> {
@@ -167,6 +187,10 @@ export function shopInfo(ctx: PublicCtx, branchId: string, brandId?: string): Pr
       payFirst: { pickup: shop.payFirstPickup, delivery: shop.payFirstDelivery },
       brand: lookOf(brand),
       coverFileId: shop.coverFileId,
+      legalName: company.legalName,
+      tradeLicenceNo: branch.tradeLicenceNo ?? company.tradeLicenceNo,
+      email: branch.email,
+      notice: await consumerNotice(c),
     }
   })
 }
