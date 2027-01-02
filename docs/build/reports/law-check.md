@@ -19,7 +19,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 
 | Authority, emirate | Rule | Start | Source | Where it is kept, and what is missing | Status |
 | --- | --- | --- | --- | --- | --- |
-| FTA, all | Standard rate 5%, from a dated rule | 2018 | [law][LAW] | `U/fees.ts` `VAT_RATE`; `T/dated.test.ts`. One dated figure, not a table of rates over time. `packages/core/src/tax.ts` still has 500 as a default | Partly |
+| FTA, all | Standard rate 5%, from a dated rule | 2018 | [law][LAW] | `U/fees.ts` `VAT_RATES`, a table over time; `vatRateOn(day)` is used for bills, credits, fees, transfers, delivery app commission and free goods; `T/vat-rate.test.ts`, `T/dated.test.ts`. `packages/core/src/tax.ts` keeps 500 only in its example profile | Done |
 | FTA, all | No VAT and no "Tax Invoice" unless registered | 2018 | [FTA][FTAREG] | `A/tax/application/issue-invoice.ts`; `A/tax/invoice.test.ts` | Kept |
 | FTA, all | Register above AED 375,000 in 12 months, may above 187,500, within 30 days | 2018 | [FTA][FTAREG] | Daily alert `A/tax/application/reminders.ts`; `A/tax/deadlines.test.ts`. Sales expected in the next 30 days are not forecast | Kept |
 | FTA, all | Menu prices include VAT | in force | [VATP020][VATP020] | `W/pages/console/charges`, printed menu text; `packages/core/test/tax.test.ts` | Kept |

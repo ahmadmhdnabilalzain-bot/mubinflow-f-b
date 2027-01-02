@@ -103,5 +103,15 @@ export const VAT_RATE: Dated & { rateBp: BasisPoints } = {
     'Federal Decree-Law 8 of 2017, https://mof.gov.ae/wp-content/uploads/2025/12/Federal-Decree-Law-No.-8-of-2017-and-amendments-en-3.12.25.pdf',
   confidence: 'official',
 }
-/** The standard rate, for the sums. */
+/**
+ * The standard rate over time, oldest first. A change of the law is a new row here: the row before it gets its last
+ * day, and everything dated keeps the rate of its own day.
+ */
+export const VAT_RATES: readonly (typeof VAT_RATE)[] = [VAT_RATE]
+
+/** The standard rate of a supply made on a day. Before VAT began there was none. */
+export const vatRateOn = (day: string, rates: readonly (typeof VAT_RATE)[] = VAT_RATES): BasisPoints =>
+  inForce(rates, day)?.rateBp ?? 0
+
+/** The newest rate, for what is not tied to a day, such as an example on a screen. */
 export const VAT_RATE_BP: BasisPoints = VAT_RATE.rateBp
