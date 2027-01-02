@@ -1,4 +1,4 @@
-import { identityApi, type PunchKind, peopleApi } from '@mubinflow/contracts'
+import { identityApi, type PulseAnswer, type PunchKind, peopleApi } from '@mubinflow/contracts'
 import { Client } from '../platform/local-client.ts'
 import type { Moment } from './service.ts'
 import type { DemoClocker, DemoPerson } from './team.ts'
@@ -47,6 +47,17 @@ export class StaffDoor {
     await client.call(peopleApi.readAnnouncement, { params: { id } })
   }
 
+  /** "How was your shift?", tapped on the way out. */
+  async #answer(person: DemoPerson, answer: PulseAnswer): Promise<void> {
+    const client = await this.#signIn(person)
+    await client.call(peopleApi.answerPulse, { body: { answer } })
+  }
+
+  /** What one of the team does on their own page at the shared screen. */
+  signedIn(person: DemoPerson): Promise<Client> {
+    return this.#signIn(person)
+  }
+
   /** One day's clocking: on time as a rule, now and then late, a break in the middle. */
   day(team: DemoClocker[], day: string): Moment[] {
     const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
@@ -68,6 +79,16 @@ export class StaffDoor {
         moment(rest, 'break_start'),
         moment(minutesAfter(rest, 60), 'break_end'),
         moment(minutesAfter(end, ((i + date) % 4) * 3), 'out'),
+        // Most tap an answer on the way out. Fridays are hard more often than not.
+        ...((i + date) % 4 === 0
+          ? []
+          : [
+              {
+                when: minutesAfter(end, 15),
+                happens: () =>
+                  this.#answer(person, weekday === 5 && i % 2 ? 'hard' : i % 5 ? 'good' : 'okay'),
+              },
+            ]),
       ]
     })
   }
