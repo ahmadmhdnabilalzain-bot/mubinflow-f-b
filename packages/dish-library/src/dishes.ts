@@ -5,6 +5,7 @@ import { GULF } from './dishes/gulf.ts'
 import { LEVANT } from './dishes/levant.ts'
 import { MIDDLE_EAST } from './dishes/middle-east.ts'
 import { SOUTH_ASIA } from './dishes/south-asia.ts'
+import { UAE_MENUS } from './dishes/uae-menus.ts'
 import { WESTERN } from './dishes/western.ts'
 import type { LibraryDish } from './types.ts'
 
@@ -17,6 +18,7 @@ export const DISHES: readonly LibraryDish[] = [
   ...WESTERN,
   ...CAFE,
   ...DRINKS,
+  ...UAE_MENUS,
 ]
 
 const BY_KEY = new Map(DISHES.map((d) => [d.key, d]))

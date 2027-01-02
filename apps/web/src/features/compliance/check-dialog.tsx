@@ -32,7 +32,7 @@ export function CheckDialog({
   onClose,
 }: {
   target: CheckTarget
-  today: Pick<Today, 'equipment' | 'limits' | 'kinds' | 'actions'>
+  today: Pick<Today, 'equipment' | 'limits' | 'kinds' | 'actions' | 'recordPosition'>
   onClose: () => void
 }) {
   const t = useT('compliance')
@@ -97,6 +97,7 @@ export function CheckDialog({
       }
     }
     const body: LogInput = {
+      ...(today.recordPosition ? { position: await whereAmI() } : {}),
       kind,
       planId: target.planId,
       dueAt: target.dueAt,
@@ -135,7 +136,7 @@ export function CheckDialog({
     (starting
       ? !!subject.trim() && (kind === 'holding' ? keptAs !== null : method !== null)
       : temperature
-        ? toTenths(typed) !== null
+        ? toTenths(typed) !== null && (kind !== 'dispatch' || keptAs !== null)
         : passed !== null) &&
     (!needsUnit || !!equipmentId) &&
     (!showActions || !!action.trim()) &&
@@ -179,7 +180,7 @@ export function CheckDialog({
             onChange={(v) => setStorage(v as (typeof STORAGE)[number])}
           />
         )}
-        {starting && kind === 'holding' && (
+        {((starting && kind === 'holding') || kind === 'dispatch') && (
           <Choices
             label={t('timer.kept')}
             options={[
@@ -324,3 +325,15 @@ function Choices({
     </fieldset>
   )
 }
+
+/** The tablet's position, when the person allows it. A check is never held up for it. */
+const whereAmI = () =>
+  new Promise<LogInput['position']>((resolve) => {
+    if (!navigator.geolocation) return resolve(null)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        resolve({ lat: coords.latitude, lng: coords.longitude, accuracyM: Math.round(coords.accuracy) }),
+      () => resolve(null),
+      { timeout: 5_000, maximumAge: 300_000 },
+    )
+  })

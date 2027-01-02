@@ -145,3 +145,32 @@ describe('picking a table', () => {
     expect(tablesWith(free, 'gone', 1)).toBeNull()
   })
 })
+
+describe('needs the guest told us', () => {
+  const room = [
+    table('plain', 4),
+    table('ramp', 4, { stepFree: true }),
+    table('hush', 4, { quiet: true }),
+    table('both', 6, { stepFree: true, quiet: true }),
+  ]
+  const at = 0
+  const pick = (needs: ('step_free' | 'quiet' | 'prayer_room')[], busy: string[] = [], party = 2) =>
+    chooseTables(room, busy.length ? [{ tableIds: busy, start: at, end: H }] : [], at, H, party, {
+      seating: 'any',
+      smoking: false,
+      needs,
+    })
+
+  it('keeps the table that answers them, and spares the step-free one from everybody else', () => {
+    expect(pick([])).toEqual(['plain'])
+    expect(pick([], ['plain', 'hush'])).toEqual(['ramp'])
+    expect(pick(['step_free'])).toEqual(['ramp'])
+    expect(pick(['quiet'])).toEqual(['hush'])
+    expect(pick(['step_free', 'quiet'])).toEqual(['both'])
+  })
+
+  it('gives up the quiet corner before the ramp, and seats the party in any case', () => {
+    expect(pick(['step_free', 'quiet'], ['both'])).toEqual(['ramp'])
+    expect(pick(['step_free'], ['ramp', 'both'])).toEqual(['plain'])
+  })
+})

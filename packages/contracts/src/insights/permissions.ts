@@ -27,6 +27,11 @@ export const insightsPermissions = {
     ar: 'إدارة مسابقات المبيعات للموظفين',
     roles: ['manager'],
   },
+  'insights.plan': {
+    en: 'Note changes, try prices and write down what is on in town',
+    ar: 'تدوين التغييرات وتجربة الأسعار وتسجيل فعاليات المدينة',
+    roles: ['manager'],
+  },
   'insights.review_exceptions': {
     en: 'See what is worth a look: cancellations after the bill, drawer openings, repeated discounts',
     ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد طباعة الحساب وفتح الدرج والخصومات المتكررة',

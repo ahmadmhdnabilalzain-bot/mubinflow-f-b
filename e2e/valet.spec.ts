@@ -1,4 +1,5 @@
-import { expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { nightlifeApi, valetApi } from '@mubinflow/contracts'
+import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
 const LOUNGE = { venueTypes: ['lounge' as const] }
 
@@ -34,3 +35,36 @@ test('a car is taken in, asked for from the guest’s phone and handed back', as
   await expect(page.getByText('لا سيارات لدى الصف')).toBeVisible()
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a guest leaves their car overnight and is offered a ride (${lang})`, async ({ page, browser }) => {
+    const company = await signUp(page, { venueTypes: ['lounge'] })
+    const { branchId } = company
+    const { settings } = await api(page.request, nightlifeApi.settings, { branchId })
+    await api(page.request, nightlifeApi.saveSettings, {
+      body: { ...settings, taxiPhone: '800 4 8294' },
+      branchId,
+    })
+    const car = await api(page.request, valetApi.park, { body: { plate: 'AD 5 900' }, branchId })
+
+    const guest = await (await browser.newContext()).newPage()
+    if (lang === 'ar') await useArabic(guest)
+    await guest.goto(new URL(car.url).pathname)
+    await expect(guest.getByRole('link', { name: /800 4 8294/ })).toBeVisible()
+    await guest
+      .getByRole('button', { name: lang === 'ar' ? 'أترك سيارتي هنا الليلة' : 'I leave my car here tonight' })
+      .click()
+    await expect(guest.getByRole('status')).toHaveText(
+      lang === 'ar' ? 'سيارتك تبقى لدينا الليلة' : 'Your car stays with us tonight',
+    )
+    await expectGoodPage(guest)
+    await guest.context().close()
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/valet')
+    await expect(page.locator(`[data-car="${car.number}"]`)).toContainText(
+      lang === 'ar' ? 'تبيت هنا' : 'Staying overnight',
+    )
+    await expectGoodPage(page)
+  })
+}

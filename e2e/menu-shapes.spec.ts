@@ -1,4 +1,4 @@
-import { aiApi, catalogApi, guestOrderingApi, stockApi } from '@mubinflow/contracts'
+import { aiApi, catalogApi, guestOrderingApi, setupApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
 
@@ -133,3 +133,16 @@ test('a description is proposed from the recipe and saved only when a person tak
   const saved = await api(page.request, catalogApi.getItem, { params: { id: menu.items.latte } })
   expect(saved.descriptionAr).toBe('حليب طازج')
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the starter menu shows what each dish costs, marked as an example (${lang})`, async ({ page }) => {
+    const company = await signUp(page, { venueTypes: ['cafe'] })
+    await api(page.request, setupApi.takeSample, { branchId: company.branchId })
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/stock/recipes')
+    const row = page.getByRole('row').filter({ hasText: lang === 'en' ? 'Flat white' : 'فلات وايت' })
+    await expect(row).toContainText(lang === 'en' ? 'Example prices' : 'أسعار مثال')
+    await expect(row).toContainText(/\d\.\d{2}/)
+    await expectGoodPage(page)
+  })
+}

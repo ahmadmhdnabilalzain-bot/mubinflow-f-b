@@ -7,14 +7,17 @@ import { WITHOUT_THE_PERSON } from './forgotten.ts'
  * does not. Runs where the branch's bookings are looked after.
  */
 export async function forgetOldBookings(ctx: Ctx): Promise<void> {
-  // Only a guest who booked online has agreed that their allergies are kept. Others are forgotten after the visit.
+  // A guest who booked online agreed then; others only where staff or the partner recorded their yes.
   await ctx.tx
     .updateTable('reservations.reservation')
-    .set({ allergies: [] })
+    .set({ allergies: [], needs: [] })
     .where('branchId', '=', ctx.branch)
     .where('source', '<>', 'web')
+    .where('allergyConsentAt', 'is', null)
     .where('startsAt', '<', daysAgo(ctx.now, AFTER_VISIT_DAYS).toISOString())
-    .where((eb) => eb(eb.fn('cardinality', ['allergies']), '>', 0))
+    .where((eb) =>
+      eb.or([eb(eb.fn('cardinality', ['allergies']), '>', 0), eb(eb.fn('cardinality', ['needs']), '>', 0)]),
+    )
     .execute()
   const { bookingMonths } = await privacySettings(ctx)
   if (!bookingMonths) return

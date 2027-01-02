@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Ban,
   Banknote,
+  CakeSlice,
   ChefHat,
   GraduationCap,
   LayoutGrid,
@@ -79,6 +80,13 @@ export function PosHeader({
           <NavLink to="/pos/bar" className={tab} aria-label={t('nightlife:nav.night')}>
             <Martini className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nightlife:nav.night')}</span>
+          </NavLink>
+        )}
+        {/* Orders for later are taken and handed out at the counter. */}
+        {can('segments.bakery') && branch.venueTypes.includes('bakery') && (
+          <NavLink to="/bakery" className={tab} aria-label={t('segments:bakery.title')}>
+            <CakeSlice className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('segments:bakery.title')}</span>
           </NavLink>
         )}
         {can('ordering.run_kitchen') && (

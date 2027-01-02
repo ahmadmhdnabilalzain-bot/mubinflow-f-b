@@ -3,6 +3,7 @@ import { Clock, Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { today, useDuration } from '@/features/people/common'
+import { PulseWeeks } from '@/features/people/pulse'
 import { TooMuch } from '@/features/people/strain'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -77,6 +78,7 @@ export default function AttendancePage() {
         }
       />
       <TooMuch />
+      <PulseWeeks />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <TextField
           label={t('att.date')}

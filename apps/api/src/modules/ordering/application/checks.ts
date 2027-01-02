@@ -10,6 +10,7 @@ import {
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
 import { needsBuyerAddress } from '@mubinflow/uae-rules'
+import { consumerNotice } from '../../../platform/consumer.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -345,6 +346,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     lines: check.lines,
     totals: check.totals,
     paidFils: check.paidFils,
+    minimumChargeFils: (await consumerNotice(ctx)).minimumChargeFils,
     // Filled in by the route, which knows whether the venue takes payments online.
     payUrl: null,
   }

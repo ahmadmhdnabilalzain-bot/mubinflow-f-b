@@ -42,6 +42,7 @@ export interface LoadedBook extends Book {
   recipes: Map<string, Recipe & { version: number; method: string | null }>
   /** Cost of one base unit from what was bought. Null when never bought. */
   bought(id: string): UnitCostMicro | null
+  guessed: ReadonlySet<string>
   unit: ReturnType<typeof unitCosts>
 }
 
@@ -52,7 +53,8 @@ export async function loadBook(
   ctx: Ctx,
   method?: CostingMethodInput,
   /** Without prices when only quantities are wanted: it is read often. */
-  options: { prices: boolean } = { prices: true },
+  /** examples: a typical price stands in for what was never bought. For the screen of dish costs alone. */
+  options: { prices: boolean; examples?: boolean } = { prices: true },
 ): Promise<LoadedBook> {
   const used = method ?? (await costingSettings(ctx)).method
   const ingredients = await ctx.tx
@@ -126,10 +128,26 @@ export async function loadBook(
     delivered.map((d) => [d.ingredientId, unitCostFrom(Math.round(d.valueMicro / 10_000), d.qty)]),
   )
 
+  const examples = new Map(
+    options.examples
+      ? (
+          await ctx.tx.selectFrom('stock.examplePrice').select(['ingredientId', 'netFils', 'qty']).execute()
+        ).map((e) => [e.ingredientId, unitCostFrom(e.netFils, e.qty)])
+      : [],
+  )
+  /** Ingredients whose cost came from an example, as the costing asked for them. */
+  const guessed = new Set<string>()
+
   const bought = (asked: string): UnitCostMicro | null => {
     const id = merged.get(asked) ?? asked
     const rows = priceRows.get(id)
-    if (!rows) return fromDelivery.get(id) ?? null
+    if (!rows) {
+      const real = fromDelivery.get(id) ?? null
+      if (real !== null) return real
+      const example = examples.get(id) ?? null
+      if (example !== null) guessed.add(asked)
+      return example
+    }
     if (used.kind === 'weighted_average')
       return averages.get(id) ?? costFromBills(rows, { kind: 'last_bill' })
     return costFromBills(rows, used)
@@ -150,6 +168,7 @@ export async function loadBook(
     ingredient: (id: string) => book.ingredients.get(id),
     recipe: (kind: string, id: string) => book.recipes.get(key(kind, id)),
     bought,
+    guessed,
   } as unknown as LoadedBook
   book.unit = unitCosts(book, bought)
   return book

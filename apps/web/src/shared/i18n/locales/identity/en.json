@@ -335,5 +335,11 @@
   "setting.tax.group": "Tax group",
   "setting.tax.intercompany": "Sales between own companies",
   "setting.tax.refund_claims": "VAT refund claims",
-  "role.partner": "Partner"
+  "role.partner": "Partner",
+  "branch.zone": "Zone",
+  "branch.zone_hint": "DIFC and ADGM have their own rules for fees and personal data.",
+  "branch.zone.mainland": "Mainland",
+  "branch.zone.difc": "DIFC",
+  "branch.zone.adgm": "ADGM",
+  "branch.zone.free_zone": "Other free zone"
 }

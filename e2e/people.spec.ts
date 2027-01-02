@@ -960,3 +960,28 @@ test('somebody who closes late and opens early is shown to the manager', async (
   await expect(page.getByRole('heading', { name: 'ضغط زائد مؤخراً' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('how was your shift: one tap, thanked, and the manager sees no week with too few answers', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByText(/^No name is kept/)).toBeVisible()
+  await expectGoodPage(phone)
+  await phone.getByRole('button', { name: 'Hard', exact: true }).click()
+  await expect(phone.getByText(/Your answer is in, without your name/)).toBeVisible()
+  await phone.reload()
+  await expect(phone.getByRole('button', { name: 'Hard', exact: true })).toHaveCount(0)
+  await useArabic(phone)
+  await phone.reload()
+  await expect(phone.getByRole('heading', { name: 'كيف كانت ورديتك؟' })).toBeVisible()
+  await expectGoodPage(phone)
+
+  await page.goto('/team/attendance')
+  await expect(page.getByTestId('pulse-week').first()).toHaveText('Fewer than five answers')
+  await expectGoodPage(page)
+})

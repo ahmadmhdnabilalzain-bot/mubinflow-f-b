@@ -130,25 +130,29 @@ export interface Standing {
   orderId: string | null
   /** An order of the table or of this phone that is still open. */
   open: boolean
+  /** How the visit's own order stands, as read on the way. Absent when the visit has none yet. */
+  own?: { status: string; payBy: string | null } | undefined
 }
 
 /** Where a visit stands: which order it belongs to, and whether it has ended with the bill. */
 export async function standing(ctx: Ctx, visit: Visit | undefined): Promise<Standing> {
   const data = visitData(ctx)
+  let own: Standing['own']
   if (visit?.orderId) {
     const order = await ctx.tx
       .selectFrom('ordering.guestOrder')
-      .select('status')
+      .select(['status', 'payBy'])
       .where('id', '=', visit.orderId)
       .where('branchId', '=', ctx.branch)
       .executeTakeFirst()
+    own = order
     // An online order or a kiosk order can be followed after it is paid. A table's visit ends with its bill.
     if (order && (order.status === 'open' || (order.status === 'closed' && data.place !== 'table'))) {
-      return { over: false, orderId: visit.orderId, open: order.status === 'open' }
+      return { over: false, orderId: visit.orderId, open: order.status === 'open', own }
     }
-    if (order?.status === 'closed') return { over: true, orderId: visit.orderId, open: false }
+    if (order?.status === 'closed') return { over: true, orderId: visit.orderId, open: false, own }
   }
-  if (!data.tableId) return { over: false, orderId: null, open: false }
+  if (!data.tableId) return { over: false, orderId: null, open: false, own }
   const rows = await ctx.tx
     .selectFrom('ordering.orderTable as t')
     .innerJoin('ordering.guestOrder as o', 'o.id', 't.orderId')
@@ -161,10 +165,10 @@ export async function standing(ctx: Ctx, visit: Visit | undefined): Promise<Stan
     .execute()
   // A party paid and left after this phone scanned: it was their phone, or it is a stale page.
   if (rows.some((r) => r.releasedAt !== null && r.status === 'closed')) {
-    return { over: true, orderId: null, open: false }
+    return { over: true, orderId: null, open: false, own }
   }
   const current = rows.find((r) => r.releasedAt === null)
-  return { over: false, orderId: current?.id ?? null, open: current !== undefined }
+  return { over: false, orderId: current?.id ?? null, open: current !== undefined, own }
 }
 
 /** What stands between this phone and ordering, if the owner switched an extra check on. */

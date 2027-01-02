@@ -13,7 +13,7 @@ import { formatAed, localDate, microToFils } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
-import { itemIndex } from '../../catalog/index.ts'
+import { clearHealthyApproval, itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
 import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
@@ -39,7 +39,7 @@ function costOfDish(book: LoadedBook, menuItemId: string, byWeight: boolean) {
 /** Every menu item with its cost today. */
 export async function dishCosts(ctx: Ctx, method?: CostingMethodInput): Promise<DishCost[]> {
   const settings = await costingSettings(ctx)
-  const book = await loadBook(ctx, method)
+  const book = await loadBook(ctx, method, { prices: true, examples: true })
   const items = await itemIndex(ctx)
   return items
     .filter((i) => i.status === 'active')
@@ -56,6 +56,9 @@ export async function dishCosts(ctx: Ctx, method?: CostingMethodInput): Promise<
         priceFils: item.priceFils,
         netPriceFils: net,
         ...cost,
+        example: [...allIngredients(book, book.recipes.get(`item:${item.id}`)?.lines ?? [])].some((id) =>
+          book.guessed.has(id),
+        ),
         unmarkedAllergens: allergensIn(book, book.recipes.get(`item:${item.id}`)?.lines ?? []).filter(
           (a) => !item.allergens.includes(a),
         ),
@@ -303,6 +306,9 @@ export async function saveRecipe(
     .execute()
   await refreshAllSubstituteAllergens(ctx)
   await recipesChanged(ctx)
+  // What the health authority approved is the recipe as it was: the dish's own, or of something it is made of.
+  if (kind === 'item') await clearHealthyApproval(ctx, [id])
+  if (kind === 'prep') await clearHealthyApproval(ctx, await dishesMadeWith(ctx, id))
   await ctx.audit('stock.recipe_saved', {
     entity: 'recipe',
     entityId: id,
@@ -360,6 +366,9 @@ export async function alertPriceRises(ctx: Ctx, before: readonly DishCost[], bil
     })
   }
 }
+
+const dishesMadeWith = async (ctx: Ctx, ingredientId: string) =>
+  [...(await ingredientsOfDishes(ctx))].flatMap(([dish, found]) => (found.has(ingredientId) ? [dish] : []))
 
 /**
  * Every ingredient each dish with a recipe can ever have contained: every version of its recipe, of its extras

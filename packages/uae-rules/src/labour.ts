@@ -182,6 +182,8 @@ export interface EmiratiRules extends Dated {
   smallEmiratis: number
   /** What a year that was missed costs, by the year missed (MR 455/2023). */
   smallMissedFils: Readonly<Record<string, Fils>>
+  /** The share for 50 or more staff by year: two points more each year (docs/research/02, L3). */
+  largeShareBpByYear: Readonly<Record<string, BasisPoints>>
 }
 
 export const EMIRATI_RULES: readonly EmiratiRules[] = [
@@ -196,6 +198,7 @@ export const EMIRATI_RULES: readonly EmiratiRules[] = [
     smallFrom: 20,
     smallEmiratis: 2,
     smallMissedFils: { '2024': 9_600_000, '2025': 10_800_000 },
+    largeShareBpByYear: { '2022': 200, '2023': 400, '2024': 600, '2025': 800, '2026': 1_000 },
   },
 ]
 

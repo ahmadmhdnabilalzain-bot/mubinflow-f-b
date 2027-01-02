@@ -472,7 +472,7 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await page.goto('/settings/order-rules')
   await expect(page.getByRole('button', { name: 'Staff meal' })).toBeVisible()
   await page.getByLabel('Staff discount limit, percent').fill('15')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
 
   await page.goto('/pos')
@@ -659,6 +659,28 @@ test('a curbside order shows the car, and staff say when it is here', async ({ p
   await tile.click()
   await page.getByRole('button', { name: 'Car is here' }).click()
   await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
+})
+
+test('pressing Start the order twice makes one car order', async ({ page }) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, curbside: true },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Curbside' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Curbside' })
+  await dialog.getByLabel('Car: plate, colour, make').fill('Nissan 1102')
+  // Both presses land before the screen has had a chance to grey the button out.
+  await dialog.getByRole('button', { name: 'Start the order' }).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+  })
+  await expect(page).toHaveURL(/\/pos\/order\//)
+  await page.waitForLoadState('networkidle')
+  const board = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(board.orders.filter((o) => o.car === 'Nissan 1102')).toHaveLength(1)
 })
 
 test('a deposit is taken for an order and shown on it', async ({ page }) => {
