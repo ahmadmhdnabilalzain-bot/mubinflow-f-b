@@ -579,7 +579,7 @@ export async function applyPayment(
   })
   if (payment.amountFils < open) {
     if (options.buyer !== undefined) await setBuyer(ctx, checkId, options.buyer)
-    await touched(ctx, order.id)
+    await touched(ctx, order.id, true)
     return {
       openFils: check.openFils - payment.amountFils,
       invoice: null,
@@ -591,7 +591,7 @@ export async function applyPayment(
     roundingFils: rounding,
     buyer: options.buyer,
   })
-  await touched(ctx, order.id)
+  await touched(ctx, order.id, true)
   return { openFils: 0, invoiceId: closed.invoice?.id ?? null, ...closed }
 }
 

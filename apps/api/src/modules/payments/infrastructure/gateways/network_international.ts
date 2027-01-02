@@ -229,7 +229,7 @@ const company: GatewayCompany = {
       label: { en: 'Outlet reference', ar: 'الرقم المرجعي للمنفذ (Outlet reference)' },
       hint: {
         en: 'N-Genius Online portal: Settings, Organisational hierarchy, your outlet',
-        ar: 'بوابة N-Genius Online: Settings ثم Organisational hierarchy ثم المنفذ الخاص بك',
+        ar: 'بوابة N-Genius Online: Settings ثم Organisational hierarchy ثم المنفذ (Outlet) الخاص بك',
       },
       secret: false,
       need: 'pay',

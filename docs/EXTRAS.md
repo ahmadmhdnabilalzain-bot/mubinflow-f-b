@@ -109,7 +109,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
 | E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | done (claude/x-guest): on the guest’s phone, with the phone’s own voice |
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | done (claude/x-guest): on the booking page and in the host’s dialogs |
-| E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
+| E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | done (claude/x-kitchen): orders paid ahead with a booking; not yet on main |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | done (claude/x-guest): from the table, seen only by managers |
 | E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
 | E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | done (claude/x-guest): dollars at the peg, other rates typed with source and date |
@@ -122,7 +122,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | --- | --- | --- | --- |
 | E55 | Family card: children with age, allergies and birthday, with the parent's yes | Whole families stay | idea |
 | E56 | Promise book: what a manager promised ("the next dessert is on us") is there at the next visit, in every branch | Promises kept | idea |
-| E57 | Complaint to the end: one person in charge, a deadline, what it cost, and a question to the guest afterwards | Complaints turn into regulars | idea |
+| E57 | Complaint to the end: one person in charge, a deadline, what it cost, and a question to the guest afterwards | Complaints turn into regulars | done (x-regulars): on `/guests/feedback`; the question goes by WhatsApp or text message, never tried with a real account |
 | E58 | Why they left: one question to a regular who stopped coming, the answers counted | Shows what to repair first | idea |
 | E59 | First visit to third visit: the three weeks that decide whether someone becomes a regular, followed by themselves | The cheapest growth there is | idea |
 
@@ -139,16 +139,16 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | done (claude/x-stock): top of `/stock/substitutes` |
 | E67 | Energy by hour: electricity, water and gas bills against sales, and what runs while nobody eats | A cost nobody watches | idea |
 | E68 | Repair or replace: each machine's repairs, days out of use and age, with advice | No money into old machines | idea |
-| E69 | Trays and pots that must come home: who has the harees pot, since when, deposit held | Catering stops losing them | idea |
+| E69 | Trays and pots that must come home: who has the harees pot, since when, deposit held | Catering stops losing them | done (claude/x-stock): `/containers` |
 
 ## The team
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | idea |
-| E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | idea |
-| E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | idea |
-| E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | idea |
+| E70 | Ready in one day: a new person's first shift with short tasks on the practice till, signed off | Staff change often here | done (claude/x-team): `/my` and `/team/first-day` |
+| E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | done (claude/x-team): on `/team/attendance` |
+| E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | done (claude/x-team): `/team/costs` |
+| E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |
 | E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
 | E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | idea |
 | E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |
@@ -157,8 +157,8 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E77 | Three things today: only the three actions worth most dirhams this morning, each with its button | An owner has five minutes | idea |
-| E78 | Break-even clock: at what time today the day has paid for itself | Everyone understands it | idea |
+| E77 | Three things today: only the three actions worth most dirhams this morning, each with its button | An owner has five minutes | done (claude/x-decisions) |
+| E78 | Break-even clock: at what time today the day has paid for itself | Everyone understands it | done (claude/x-decisions) |
 | E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
 | E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
 | E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |
@@ -166,19 +166,19 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
-| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | idea |
+| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | done (claude/x-business): `/money/partners`, `/money/my-share`, not yet on main |
 | E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | idea |
-| E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | idea |
+| E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | done (claude/x-decisions) |
 
 ## The authorities
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E89 | Inspection report read in: the paper or PDF is kept, readable and searchable, each remark becomes a task with a person, a deadline and a photo of the repair | The owner's own wish | building (segments) |
-| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | idea |
+| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | done (claude/x-business): `/compliance/fines`, not yet on main |
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
 | E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
-| E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | idea |
+| E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | done (claude/x-business): `/compliance/walk`, not yet on main |
 | E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | idea |
 
 ## Nights, beach and events

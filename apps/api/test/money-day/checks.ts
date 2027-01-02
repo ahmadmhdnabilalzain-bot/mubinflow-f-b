@@ -116,6 +116,24 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
     ).toBe(c.expectedFils)
     // A day with no shift has no count.
     expect(c.countedFils ?? 0, `count on ${day}`).toBe(c.expectedFils)
+    // One drawer, however many shifts: it started with the first float, and with what later shifts had to add.
+    const shifts = tally.shifts.filter((s) => s.day === day)
+    const added = shifts
+      .slice(1)
+      .reduce((sum, _, i) => sum + Math.max(0, 50_000 - (shifts[i]?.cashFils ?? 0)), 0)
+    if (shifts.length) expect(c.floatFils, `float on ${day}`).toBe(50_000 + added)
+  }
+
+  // No tip is offered on a card payment that was given back.
+  for (const offered of await who.call(paymentsApi.cardTips)) {
+    const { back } = await venue.t.as(venue.company, (ctx) =>
+      ctx.tx
+        .selectFrom('payments.refund')
+        .select((eb) => eb.fn.coalesce(eb.fn.sum<string>('amountFils'), eb.lit(0)).as('back'))
+        .where('paymentId', '=', offered.paymentId)
+        .executeTakeFirstOrThrow(),
+    )
+    expect(Number(back), `tip offered on ${offered.invoiceNumber}`).toBeLessThan(offered.amountFils)
   }
 
   // The VAT return against the papers.

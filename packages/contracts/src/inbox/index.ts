@@ -50,6 +50,7 @@ export const TextKind = z.enum([
   'staff_alert',
   'quotation',
   'gift_card',
+  'complaint_followup',
 ])
 export type TextKind = z.infer<typeof TextKind>
 

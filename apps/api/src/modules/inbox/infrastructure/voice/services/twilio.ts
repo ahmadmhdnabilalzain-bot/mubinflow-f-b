@@ -46,7 +46,7 @@ const company: VoiceCompany = {
   confirmed: false,
   note: {
     en: 'Set the address shown below as the voice webhook of a Twilio number, and forward your telephone line to it. Ask Twilio whether you can have a UAE number and what a forwarded call costs.',
-    ar: 'اجعلوا العنوان الظاهر أدناه هو عنوان المكالمات لرقم Twilio، وحوّلوا خط هاتفكم إليه. اسألوا Twilio عن توفر رقم إماراتي وعن تكلفة المكالمة المحولة.',
+    ar: 'اجعل العنوان الظاهر أدناه هو عنوان المكالمات لرقم Twilio، وحوّل خط هاتفك إليه. اسأل Twilio عن توفر رقم إماراتي وعن تكلفة المكالمة المحولة.',
   },
   sources: [
     'npm twilio 6.4.1: TwiML (Gather, Say, Dial, Hangup) and lib/webhooks/webhooks.js (X-Twilio-Signature), read 2027-01-02',

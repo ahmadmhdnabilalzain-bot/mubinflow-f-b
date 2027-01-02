@@ -188,6 +188,20 @@ export const listeners: EventHandler[] = [
       .execute()
   }),
 
+  on('guests.question_for_guest', 'inbox.ask_guest', async (ctx, q, event) => {
+    const guest = await guestContact(ctx, { id: q.guestId })
+    if (!guest?.phone) return
+    await announce(ctx, {
+      kind: q.kind,
+      phone: guest.phone,
+      name: guest.name,
+      guestId: guest.id,
+      language: guest.language,
+      values: { link: q.link },
+      dedupeKey: `question:${q.key}`,
+      expiresAt: new Date(Date.parse(event.occurredAt) + 3 * 24 * 60 * MINUTE),
+    })
+  }),
   on('guests.created', 'inbox.link_guest', async (ctx, { guestId }) => {
     const guest = await guestContact(ctx, { id: guestId })
     if (!guest?.phone) return

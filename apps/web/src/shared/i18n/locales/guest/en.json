@@ -416,5 +416,18 @@
   "filter.without": "Without",
   "filter.title": "Filter the menu",
   "filter.on": "Filter ({n})",
-  "filter.open": "Filter"
+  "filter.open": "Filter",
+  "fair.open": "Split fairly",
+  "fair.title": "Fair split",
+  "fair.person": "Person {number}",
+  "fair.remove": "Remove",
+  "fair.drinks": "Drinks alcohol",
+  "fair.child": "Child",
+  "fair.paid": "Paid {amount}",
+  "fair.pay": "Pay {amount}",
+  "fair.add": "Add a person",
+  "fair.confirm": "This is our table",
+  "fair.who_had": "Who had what?",
+  "error.split_changed": "The split was changed. Look at it once more",
+  "error.share_paid": "This share is already paid"
 }

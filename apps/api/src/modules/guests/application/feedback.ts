@@ -4,7 +4,9 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getCompany } from '../../identity/index.ts'
+import { dueBy, isComplaint, isOverdue } from '../domain/complaints.ts'
 import { preparedAnswer } from '../domain/review-answers.ts'
+import { branchesSeen, complaintSettings } from './complaint-cases.ts'
 import { resolveGuest } from './profiles.ts'
 import { issue } from './value.ts'
 
@@ -32,6 +34,10 @@ export async function addFeedback(
       comment: input.comment || null,
       source: input.source,
       at: ctx.now.toISOString(),
+      // A complaint has its deadline from the moment it is heard of.
+      dueAt: isComplaint(input.rating, false)
+        ? dueBy(ctx.now, (await complaintSettings(ctx)).answerHours).toISOString()
+        : null,
     })
     .execute()
   // A bad visit can still be put right if someone hears of it now.
@@ -46,12 +52,6 @@ export async function addFeedback(
     })
   }
   await ctx.live('guests', { branchId: null })
-}
-
-/** The branches whose feedback this person looks after, or null for all of them. */
-function branchesSeen(ctx: Ctx): string[] | null {
-  if (ctx.actor.kind === 'system' || ctx.actor.everywhere.has('guests.view')) return null
-  return [...ctx.actor.byBranch].filter(([, held]) => held.has('guests.view')).map(([id]) => id)
 }
 
 export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
@@ -80,7 +80,20 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
       'f.replyApprovedAt',
       'f.replySentAt',
       'f.replyProblem',
+      'f.inChargeId',
+      'f.inChargeName',
+      'f.dueAt',
+      'f.costFils',
+      'f.askOk',
+      'f.askedAt',
+      'f.answer',
+      'f.answerComment',
     ])
+    .select((eb) =>
+      eb
+        .exists(eb.selectFrom('guests.phone as p').select('p.id').whereRef('p.guestId', '=', 'f.guestId'))
+        .as('canAsk'),
+    )
     .where('f.companyId', '=', ctx.companyId)
     .orderBy('f.at', 'desc')
     .limit(200)
@@ -98,8 +111,35 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
   if (seen) query = query.where('f.branchId', 'in', seen)
   const company = await getCompany(ctx)
   const items = (await query.execute()).map(
-    ({ externalId, replyDraft, ...row }): Feedback => ({
+    ({
+      externalId,
+      replyDraft,
+      inChargeId,
+      inChargeName,
+      dueAt,
+      costFils,
+      askOk,
+      askedAt,
+      answer,
+      answerComment,
+      canAsk,
+      ...row
+    }): Feedback => ({
       ...row,
+      canAsk: Boolean(canAsk),
+      complaint: isComplaint(row.rating, externalId !== null)
+        ? {
+            inChargeId,
+            inChargeName,
+            dueAt,
+            overdue: isOverdue(dueAt, row.handledAt, ctx.now),
+            otherCostFils: Number(costFils ?? 0),
+            askOk,
+            askedAt,
+            answer: answer as 'yes' | 'no' | null,
+            answerComment,
+          }
+        : null,
       public: externalId !== null,
       suggestion:
         externalId !== null && row.replyApprovedAt === null
@@ -130,11 +170,21 @@ const OFFER_DAYS = 90
  * Notes how a poor visit was answered. With it the guest can be given credit for next time: it waits on their
  * account and the till offers it when they are on the bill.
  */
-export async function handleFeedback(ctx: Ctx, id: string, note: string, offerFils?: number): Promise<void> {
+export async function handleFeedback(
+  ctx: Ctx,
+  id: string,
+  input: {
+    note: string
+    offerFils?: number | undefined
+    costFils?: number | undefined
+    askOk?: boolean | undefined
+  },
+): Promise<void> {
+  const { note, offerFils } = input
   const seen = branchesSeen(ctx)
   let found = ctx.tx
     .selectFrom('guests.feedback')
-    .select(['guestId', 'offerFils'])
+    .select(['guestId', 'offerFils', 'rating', 'externalId', 'branchId', 'inChargeId'])
     .where('id', '=', id)
     .forUpdate()
   if (seen) found = found.where('branchId', 'in', seen)
@@ -156,9 +206,37 @@ export async function handleFeedback(ctx: Ctx, id: string, note: string, offerFi
     })
     offer = { offerFils, offerAccountId }
   }
+  // One question afterwards, only where the guest agreed to it. It goes from the branch they visited.
+  let asking = {}
+  if (input.askOk) {
+    if (!row.guestId || !isComplaint(row.rating, row.externalId !== null)) {
+      throw invalid('ask_needs_guest', 'Nobody to ask: no guest is on this complaint')
+    }
+    const { askAfterDays } = await complaintSettings(ctx)
+    asking = {
+      askOk: true,
+      askAt: new Date(ctx.now.getTime() + askAfterDays * 86_400_000).toISOString(),
+      askedAt: null,
+      questionHash: null,
+      answer: null,
+      answerComment: null,
+      answeredAt: null,
+    }
+  }
+  // Whoever deals with it is the one in charge, if nobody was named.
+  const mine =
+    row.inChargeId || !ctx.actor.id ? {} : { inChargeId: ctx.actor.id, inChargeName: ctx.actor.name }
   await ctx.tx
     .updateTable('guests.feedback')
-    .set({ handledNote: note, handledBy: ctx.actor.name, handledAt: ctx.now.toISOString(), ...offer })
+    .set({
+      handledNote: note,
+      handledBy: ctx.actor.name,
+      handledAt: ctx.now.toISOString(),
+      ...offer,
+      ...(input.costFils === undefined ? {} : { costFils: input.costFils }),
+      ...asking,
+      ...mine,
+    })
     .where('id', '=', id)
     .execute()
   await ctx.audit('guests.feedback_handled', {

@@ -631,6 +631,7 @@ export const WASTE_REASONS = [
   'kitchen_mistake',
   'returned_by_guest',
   'recalled',
+  'order_cancelled',
   'other',
 ] as const
 export const WasteReason = z.enum(WASTE_REASONS)
