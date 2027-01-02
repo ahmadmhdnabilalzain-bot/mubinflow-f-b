@@ -78,6 +78,9 @@ export async function createCluster(s: Settings): Promise<void> {
         '--auth=scram-sha-256',
         '--encoding=UTF8',
         '--locale=C',
+        // Lists sort the way people read, in Arabic too. The same as apps/api/src/platform/migrate.ts.
+        '--locale-provider=icu',
+        '--icu-locale=en-US',
       ]),
       'initdb',
     )
@@ -125,13 +128,16 @@ export async function dump(s: Settings, file: string): Promise<void> {
   await pg(s, 'pg_restore', [`--file=${devNull}`, file])
 }
 
+/** A database that sorts as the app's own does (apps/api/src/platform/migrate.ts), whatever the server was made with. */
+const SORTING = `template template0 locale_provider icu icu_locale 'en-US'`
+
 const drop = (s: Settings, name: string) =>
   query(s, `drop database if exists "${name}" with (force)`, 'postgres')
 
 /** Puts a saved database into a new one beside the real one. */
 export async function restoreInto(s: Settings, file: string, name: string): Promise<void> {
   await drop(s, name)
-  await query(s, `create database "${name}"`, 'postgres')
+  await query(s, `create database "${name}" ${SORTING}`, 'postgres')
   await pg(s, 'pg_restore', ['--exit-on-error', '--no-owner', `--dbname=${name}`, file], name)
 }
 

@@ -64,6 +64,10 @@ export const TillSettings = z.object({
   explainAboveFils: Fils,
   /** manual: the cashier keys the amount into a stand-alone terminal. connected: the till sends it. */
   terminal: z.enum(['manual', 'connected']),
+  /** Money back on one bill above this needs a manager. 0 sets no limit. */
+  refundLimitFils: Fils.default(50_000),
+  /** A pay-out from the drawer above this needs a manager. 0 sets no limit. */
+  payOutLimitFils: Fils.default(20_000),
 })
 export type TillSettings = z.infer<typeof TillSettings>
 

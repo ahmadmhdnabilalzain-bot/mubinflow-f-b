@@ -33,7 +33,7 @@ export * from './manage.ts'
 
 /** Public contract of the catalog module: endpoints, schemas and types. */
 
-export const SellableOption = z.object({
+const PlainOption = z.object({
   id: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -46,17 +46,23 @@ export const SellableOption = z.object({
   /** What it leaves out, for example "onion". */
   removesTag: FoodTag.nullable(),
 })
+
+const group = <T extends z.ZodType>(option: T) =>
+  z.object({
+    id: Id,
+    kind: OptionGroupKind,
+    name: z.string(),
+    nameAr: z.string().nullable(),
+    min: z.int(),
+    max: z.int(),
+    options: z.array(option),
+  })
+
+/** An option may ask one more question of whoever takes it, and that question asks no further one. */
+export const SellableOption = PlainOption.extend({ followUp: group(PlainOption).optional() })
 export type SellableOption = z.infer<typeof SellableOption>
 
-export const SellableGroup = z.object({
-  id: Id,
-  kind: OptionGroupKind,
-  name: z.string(),
-  nameAr: z.string().nullable(),
-  min: z.int(),
-  max: z.int(),
-  options: z.array(SellableOption),
-})
+export const SellableGroup = group(SellableOption)
 export type SellableGroup = z.infer<typeof SellableGroup>
 
 export const SellableItem = z.object({

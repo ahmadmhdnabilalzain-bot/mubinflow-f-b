@@ -88,7 +88,6 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/devices',
   '/setup',
   '/library',
-  '/notices',
   '/upkeep',
   '/insights/home',
   '/insights/heartbeat',

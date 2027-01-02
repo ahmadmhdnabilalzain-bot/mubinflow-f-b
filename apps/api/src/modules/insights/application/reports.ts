@@ -353,30 +353,34 @@ const voids: Builder = async (ctx, { scope }) => {
   return { columns: list, rows, totals }
 }
 
+/**
+ * Who gave money away is whoever gave the discount or wrote the bill off, not whoever served the table. A
+ * reduction with no such record, such as a free coffee from a stamp card, names nobody.
+ */
 const discounts: Builder = async (ctx, { scope }) => {
-  const names = await namesOfPeople(ctx)
   const found = await query(
     ctx,
     sql<{
       id: string
       at: string
       number: string
-      staffId: string | null
+      givenBy: string | null
       amount: string
       reason: string | null
       approvedBy: string | null
     }>`
-    select s.id, s.issued_at as at, s.number, s.staff_id as "staffId", s.discount_fils as amount, d.reason,
+    select s.id, s.issued_at as at, s.number, d.given as "givenBy", s.discount_fils as amount, d.reason,
       d.approved as "approvedBy"
     from insights.sale s
     left join lateral (
-      select string_agg(distinct d.reason, ', ') as reason, string_agg(distinct d.approved_by_name, ', ') as approved
+      select string_agg(distinct d.by_name, ', ') as given, string_agg(distinct d.reason, ', ') as reason,
+        string_agg(distinct d.approved_by_name, ', ') as approved
       from insights.discount d where d.order_id = s.order_id and not d.removed) d on true
     where ${within(scope, 's')} and s.discount_fils <> 0 order by s.issued_at desc`,
   )
   const list = columns([
     ['at', 'time'],
-    ['staff', 'text'],
+    ['given_by', 'text'],
     ['discount', 'money'],
     ['reason', 'text'],
     ['approved_by', 'text'],
@@ -384,13 +388,7 @@ const discounts: Builder = async (ctx, { scope }) => {
   const rows = found.map((r) => ({
     key: r.id,
     name: r.number,
-    values: [
-      new Date(r.at).toISOString(),
-      (r.staffId ? names.get(r.staffId)?.name : null) ?? null,
-      Number(r.amount),
-      r.reason,
-      r.approvedBy,
-    ],
+    values: [new Date(r.at).toISOString(), r.givenBy, Number(r.amount), r.reason, r.approvedBy],
   }))
   return { columns: list, rows, totals: sumColumns(list, rows) }
 }
