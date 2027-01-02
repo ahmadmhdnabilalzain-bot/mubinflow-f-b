@@ -1717,7 +1717,6 @@ export interface InboxBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
-  allergies: Generated<string[]>
 }
 
 export interface InboxChat {

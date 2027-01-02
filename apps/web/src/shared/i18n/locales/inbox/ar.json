@@ -338,6 +338,5 @@
   "kind.driver_on_way": "الطلب في الطريق",
   "kind.staff_alert": "تنبيه لأحد الموظفين",
   "kind.quotation": "عرض سعر",
-  "kind.gift_card": "بطاقة هدية لصديق",
-  "booking_allergies": "حساسية مذكورة في الحجز"
+  "kind.gift_card": "بطاقة هدية لصديق"
 }
