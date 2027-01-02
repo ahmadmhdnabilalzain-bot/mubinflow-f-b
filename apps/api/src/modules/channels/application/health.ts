@@ -28,7 +28,7 @@ export async function deliveryHealth(ctx: Ctx, cloudAway: () => Promise<boolean>
   ]
   if (late.length > 0) return line('bad', 'unanswered', { count: late.length })
   const connected = apps.filter((a) => a.mode !== 'by_hand')
-  if (connected.length > 0 && (await followsCloud(ctx.services)) && (await cloudAway())) {
+  if (connected.length > 0 && (await followsCloud(ctx.services, ctx.tx)) && (await cloudAway())) {
     return line('warn', 'cannot_reach', { names: connected.map((a) => a.name).join(', ') })
   }
   return line('ok', connected.length > 0 ? 'connected' : 'by_hand', { count: apps.length })

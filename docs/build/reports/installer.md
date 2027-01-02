@@ -2,6 +2,19 @@
 
 ## After the first report: the lead's requests on `claude/stage-4`
 
+Proof for this round, all on `19c11bf9` (`claude/installer` with `claude/stage-4` merged up to `3db96ef5`):
+
+```
+pnpm lint        Checked 1886 files in 1007ms. No fixes applied.
+pnpm typecheck   no errors
+pnpm db:types    no diff
+npx vitest run   Test Files  262 passed (262)    Tests  2323 passed (2323)
+pnpm e2e         198 passed (12.3m)
+deploy/test.sh   All good
+```
+
+The sections further down describe the first round, before `stage-4`; where they differ, this section counts.
+
 **The restore test that timed out: no records were lost.** The test asked "is everything settled?", which only says the venue has nothing left to send. The menu made in the cloud after the backup had sometimes not reached the venue yet, so it existed only in the cloud when the backup was put back. The test now waits for it (10 of 10 passes with all processors saturated). `recovered()` cannot come before the last page: the venue awaits every page, then calls it; an interrupted run starts over. Rows that cannot be stored yet wait in `sync_waiting`. What `recover()` refuses is what a push refuses too, and it is shown as a conflict. A real gap found on the way and closed: with the `restored` step forgotten, the cloud could miss that it had lost sales; the venue now says how far the cloud had confirmed (`pushed_position`).
 
 | Request | State |
