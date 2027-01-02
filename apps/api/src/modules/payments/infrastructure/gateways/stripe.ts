@@ -137,6 +137,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: '(sk|rk)_(test|live)_\\w+',
       label: { en: 'Secret key', ar: 'المفتاح السري' },
       hint: { en: 'Stripe dashboard: Developers, API keys', ar: 'لوحة سترايب: Developers ثم API keys' },
       secret: true,
@@ -144,6 +145,7 @@ const company: GatewayCompany = {
     },
     {
       key: 'webhookSecret',
+      shape: 'whsec_\\w+',
       label: { en: 'Webhook signing secret', ar: 'مفتاح توقيع الإشعارات' },
       hint: {
         en: 'Shown when you add our address under Developers, Webhooks',

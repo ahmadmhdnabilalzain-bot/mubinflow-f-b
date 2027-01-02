@@ -1,6 +1,7 @@
 import type { Attempt } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { askTerminalPayment, terminalPayment } from '../../devices/index.ts'
 import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { type AttemptRow, attemptRow, finish, moneyOf, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
@@ -36,7 +37,11 @@ async function viewOf(ctx: Ctx, row: AttemptRow): Promise<Attempt> {
     method: row.method as Attempt['method'],
     state: row.state as Attempt['state'],
     problem: row.problem,
-    received: row.kind === 'charge' && !!(await findPayment(ctx, row.id)),
+    // Money a card machine says never existed is not money that arrived.
+    received:
+      row.kind === 'charge' &&
+      !row.problem?.startsWith('machine_declined') &&
+      !!(await findPayment(ctx, row.id)),
     amountFils: row.amountFils,
     tipFils: row.tipFils,
     startedAt: row.startedAt,
@@ -79,16 +84,21 @@ export async function resolve(
   ctx: Ctx,
   id: string,
   decision: 'taken' | 'not_taken' | 'apply' | 'refund',
+  reason?: string,
 ): Promise<Attempt['state']> {
   const attempt = await lockedAttempt(ctx, id)
   if (attempt.state !== 'in_doubt') throw conflict('already_decided', 'This was already decided')
   await ctx.audit('payments.doubt_decided', {
     entity: 'payment',
     entityId: id,
-    details: { decision, amountFils: attempt.amountFils, tipFils: attempt.tipFils },
+    details: { decision, amountFils: attempt.amountFils, tipFils: attempt.tipFils, reason: reason ?? null },
   })
 
-  if (attempt.kind === 'refund') {
+  if (attempt.problem?.startsWith('machine_declined')) {
+    // The manager has seen it: there is nothing left to decide.
+    if (decision !== 'not_taken') throw wrong()
+    await finish(ctx, attempt, 'failed')
+  } else if (attempt.kind === 'refund') {
     if (decision !== 'taken' && decision !== 'refund') throw wrong()
     await retryRefund(ctx, attempt, decision === 'taken')
   } else if (await findPayment(ctx, id)) {
@@ -101,11 +111,31 @@ export async function resolve(
   } else if (decision === 'taken') {
     // Online money counts only when the payment company says so.
     if (attempt.method !== 'card') throw invalid('only_gateway', 'The payment company must confirm this')
-    await received(ctx, attempt)
+    await takenByHand(ctx, attempt, reason)
   } else {
     throw wrong()
   }
   return ((await attemptRow(ctx, id)) as AttemptRow).state as Attempt['state']
+}
+
+/**
+ * A person says the card was charged. Where the card machine had the sale and never answered, they say why, the
+ * payment is marked as unconfirmed, and the machine is asked once more.
+ */
+async function takenByHand(ctx: Ctx, attempt: AttemptRow, reason: string | undefined): Promise<void> {
+  const machine = attempt.provider === 'terminal' ? await terminalPayment(ctx, attempt.id) : null
+  if (!machine) return received(ctx, attempt)
+  if (machine.state === 'waiting') {
+    throw conflict('machine_working', 'The card machine has this payment. Wait for its answer')
+  }
+  if (machine.state === 'declined' || machine.state === 'cancelled') {
+    throw conflict('machine_answered', 'The card machine answered this payment already')
+  }
+  if (!reason) throw invalid('reason_needed', 'Say why you know the card was charged')
+  const marked = { handReason: reason, handByName: ctx.actor.name }
+  await ctx.tx.updateTable('payments.attempt').set(marked).where('id', '=', attempt.id).execute()
+  await received(ctx, { ...attempt, ...marked })
+  await askTerminalPayment(ctx, attempt.id)
 }
 
 /** Puts money that is already written down on the bill it was meant for. */

@@ -314,7 +314,7 @@ test('a booking whose answer got lost is not made twice after loading anew', asy
   await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
   const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   const fill = async () => {
-    await guest.getByLabel('Date').fill(tomorrow())
+    await pickDay(guest, tomorrow())
     await guest.getByRole('button', { name: '20:00', exact: true }).click()
     await guest.getByLabel('Name').fill('Mariam')
     await guest.getByLabel('Phone').fill('0501239999')

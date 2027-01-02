@@ -24,7 +24,16 @@ export default function OrderPage() {
     live: ['catalog'],
   })
   const failed = order.error ?? menu.error
-  if (order.data && menu.data) return <OrderScreen key={order.data.id} order={order.data} menu={menu.data} />
+  if (order.data && menu.data) {
+    return (
+      <OrderScreen
+        key={order.data.id}
+        order={order.data}
+        menu={menu.data}
+        refreshMenu={async () => (await menu.refetch()).data}
+      />
+    )
+  }
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('nav.order')} />

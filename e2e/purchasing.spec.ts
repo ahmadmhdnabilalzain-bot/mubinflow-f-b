@@ -391,6 +391,13 @@ test('an owner sees what to order tonight, why, and makes the order', async ({ p
   await expect(page.getByText('Nothing needs ordering tonight')).toBeVisible()
   await page.goto('/purchasing/orders')
   await expect(page.getByText(/Order 1/)).toBeVisible()
+  // Cancelling an order is not done by one stray tap.
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)
 })
 
 test('something is asked for, ordered, and shown as ordered', async ({ page }) => {

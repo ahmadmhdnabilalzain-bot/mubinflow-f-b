@@ -8,6 +8,7 @@ import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
+import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
@@ -39,6 +40,7 @@ function Screen() {
       <GuidePanel />
       {has('delivery') && <AppOrdersAlert />}
       <PrintProblems />
+      <HelpRequests />
       <div className="min-h-0 flex-1">
         <Outlet />
       </div>

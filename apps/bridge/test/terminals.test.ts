@@ -115,3 +115,18 @@ describe.each(makers.filter((m) => !m.practice).map((m) => [m.id, m] as const))(
     })
   })
 })
+
+describe('tap, asked a second time after a lost answer', () => {
+  it('does not call it refused when the second try is turned away: the first may have arrived', async () => {
+    const maker = makers.find((m) => m.id === 'tap') as TerminalMaker
+    let calls = 0
+    const send = (async () => {
+      calls += 1
+      if (calls === 1) throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } })
+      return new Response('{}', { status: 400 })
+    }) as unknown as typeof fetch
+    const stand = standIns.get('tap')?.() as StandIn
+    const terminal = setUp(maker, { ...stand, fetch: send }).terminal
+    await expect(terminal.sale(REFERENCE, 11_900)).resolves.toMatchObject({ result: 'unsure' })
+  })
+})

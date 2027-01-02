@@ -118,6 +118,33 @@ describe('the code on a bill', () => {
     expect(b.paymentId).toBe(a.paymentId)
   })
 
+  it('holds the money for as long as its payment page can still be paid', async () => {
+    const { order: placed, checkId, totalFils } = await order()
+    const guest = await scan(await codeOf(checkId))
+    await guest.pay()
+    await company.owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 0 } })
+    t.clock.advance({ minutes: 25 })
+    await expect(
+      company.owner.call(paymentsApi.pay, {
+        params: { id: checkId },
+        body: { paymentId: newId(), method: 'cash', amountFils: totalFils, tipFils: 0 },
+      }),
+    ).rejects.toMatchObject({ code: 'payment_in_progress' })
+    await expect(
+      company.owner.call(orderingApi.split, { params: { id: placed.id }, body: { by: 'even', ways: 2 } }),
+    ).rejects.toMatchObject({ code: 'payment_in_progress' })
+  })
+
+  it('opens no more than a handful of payment pages on one bill at a time', async () => {
+    const { checkId } = await order()
+    const token = await codeOf(checkId)
+    const guest = await scan(token)
+    for (let i = 0; i < 10; i++) await guest.pay({ amountFils: 200, payer: newId() })
+    await expect(guest.pay({ amountFils: 200, payer: newId() })).rejects.toMatchObject({
+      code: 'payment_in_progress',
+    })
+  })
+
   it('asks for the new total when the bill grew, and keeps for a person what was paid on the old one', async () => {
     const { order: placed, checkId, totalFils } = await order(['margherita'])
     const token = await codeOf(checkId)
@@ -164,7 +191,13 @@ describe('the code on a bill', () => {
     const { checkId } = await order()
     const token = await codeOf(checkId)
     t.clock.advance({ hours: 26 })
-    await expect(shown(token)).resolves.toMatchObject({ expired: true, canPay: false })
+    // An old piece of paper shows nothing of what was eaten and hands out no receipt.
+    await expect(shown(token)).resolves.toMatchObject({
+      expired: true,
+      canPay: false,
+      lines: [],
+      receiptToken: null,
+    })
     await expect(openBill(t, token)).rejects.toMatchObject({ code: 'bill_code_old' })
   })
 

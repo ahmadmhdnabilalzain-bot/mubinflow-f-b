@@ -22,6 +22,11 @@ export const ledgerPermissions = {
     ar: 'إدارة عملاء الحساب الآجل وتسجيل ما يدفعونه',
     roles: ['manager', 'accountant'],
   },
+  'ledger.adjust_closed': {
+    en: 'Correct a financial year that is closed but not filed',
+    ar: 'تصحيح سنة مالية مقفلة لم تُقدَّم بعد',
+    roles: ['accountant'],
+  },
   'ledger.manage': {
     en: 'Keep the books: journal, bank, budget and closing periods',
     ar: 'إدارة الدفاتر: القيود والبنك والموازنة وإقفال الفترات',

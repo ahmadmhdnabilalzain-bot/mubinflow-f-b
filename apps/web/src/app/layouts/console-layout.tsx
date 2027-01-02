@@ -11,6 +11,7 @@ import { IconButton } from '@/shared/ui'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
+import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
 import { PaperHead } from '@/widgets/paper-head'
@@ -61,6 +62,7 @@ function Shell() {
       <div className="min-w-0">
         <ConnectionBanner />
         <ServerStatus />
+        <HelpRequests />
         {has('delivery') && <AppOrdersAlert />}
         <AccountBanner />
         {/* Cards and money are refused while practising, here as on the till. */}

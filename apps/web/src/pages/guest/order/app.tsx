@@ -506,6 +506,7 @@ function Visit({
           }}
           onClose={() => setSheet(null)}
           onPartly={refresh}
+          onStale={refresh}
           onSent={async (result) => {
             setCart([])
             setSheet(null)

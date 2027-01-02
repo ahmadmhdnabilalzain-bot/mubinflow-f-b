@@ -24,11 +24,15 @@ beforeAll(async () => {
 afterAll(() => t.close())
 
 const books = async () => {
-  const { trialBalance } = await company.owner.call(ledgerApi.statements, {
+  const { trialBalance, profitAndLoss } = await company.owner.call(ledgerApi.statements, {
     query: { from: '2027-01-01', to: '2029-12-31' },
   })
   expect(trialBalance.reduce((s, a) => s + a.debitFils - a.creditFils, 0)).toBe(0)
-  return Object.fromEntries(trialBalance.map((a) => [a.name, a.debitFils - a.creditFils]))
+  return Object.fromEntries([
+    ...trialBalance.map((a) => [a.name, a.debitFils - a.creditFils]),
+    // Costs over several years: a trial balance starts them anew each year, the profit and loss adds them up.
+    ...profitAndLoss.map((a) => [a.name, a.type === 'income' ? -a.amountFils : a.amountFils]),
+  ]) as Record<string, number>
 }
 
 /** Runs the ledger's nightly job on the given day. */

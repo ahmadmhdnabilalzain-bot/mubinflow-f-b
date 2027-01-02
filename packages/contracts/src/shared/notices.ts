@@ -181,6 +181,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A delivery order is still unanswered',
     ar: 'طلب توصيل ما زال دون رد',
   },
+  'channels.prices_by_hand': {
+    permission: 'channels.manage',
+    en: 'Prices changed: update them on a delivery app',
+    ar: 'تغيّرت الأسعار: حدّثها في تطبيق التوصيل',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',
@@ -241,6 +246,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'reservations.manage',
     en: 'A booking has no table',
     ar: 'حجز بلا طاولة',
+  },
+  'reservations.allergy_changed': {
+    permission: 'reservations.manage',
+    en: 'A guest changed their allergies',
+    ar: 'ضيف غيّر الحساسية',
   },
   'inbox.missed_call': { permission: 'inbox.reply', en: 'Missed call', ar: 'مكالمة فائتة' },
   'inbox.needs_person': {

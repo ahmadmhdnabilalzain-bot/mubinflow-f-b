@@ -1,0 +1,87 @@
+import { catalogApi, identityApi } from '@mubinflow/contracts'
+import type { Page } from '@playwright/test'
+import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+
+/** A dish on a live menu, and its price as it is now. */
+async function oneDish(page: Page) {
+  const me = await api(page.request, identityApi.me)
+  const brandId = me.brands[0]?.id ?? ''
+  const menu = await api(page.request, catalogApi.createMenu, {
+    body: { brandId, name: 'Main menu', nameAr: 'القائمة', channels: [], branchIds: null, schedule: null },
+  })
+  const section = await api(page.request, catalogApi.createSection, {
+    params: { id: menu.id },
+    body: { name: 'Drinks', nameAr: 'المشروبات' },
+  })
+  const { id } = await api(page.request, catalogApi.createItem, {
+    body: {
+      brandId,
+      name: 'Karak tea',
+      nameAr: 'كرك',
+      priceFils: 500,
+      type: 'drink',
+      soldBy: 'portion',
+      vatCategory: 'S',
+      prepArea: 'bar',
+      picture: null,
+      allergens: [],
+      allergensConfirmed: true,
+      diets: [],
+      tags: [],
+      containsAlcohol: false,
+      containsPork: false,
+      minAge: null,
+      calories: null,
+      prepMinutes: null,
+      barcode: null,
+      sku: null,
+      notInBranches: [],
+      groupIds: [],
+      comboSteps: [],
+      sectionId: section.id,
+    },
+  })
+  await api(page.request, catalogApi.publishMenu, { params: { id: menu.id } })
+  return async () => (await api(page.request, catalogApi.getItem, { params: { id } })).priceFils
+}
+
+test('an owner changes a price from the phone, plans another and puts the first one back', async ({
+  page,
+}) => {
+  await signUp(page)
+  const priceNow = await oneDish(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/menu/items')
+
+  await page.getByRole('button', { name: /Change the price of Karak tea/ }).click()
+  const box = page.getByRole('dialog', { name: 'Price of Karak tea' })
+  await box.getByLabel('New price (AED)').fill('6')
+  await expectGoodPage(page)
+  await box.getByRole('button', { name: 'Change the price' }).click()
+  await expect(box).toHaveCount(0)
+  await expect.poll(priceNow).toBe(600)
+
+  await page.getByRole('button', { name: /Change the price of Karak tea/ }).click()
+  await box.getByLabel('New price (AED)').fill('7')
+  await box.getByLabel('On this day').fill('2099-01-02')
+  await box.getByLabel('At', { exact: true }).fill('18:00')
+  await box.getByRole('button', { name: 'Plan the price' }).click()
+  await expect(page.getByText('18:00')).toBeVisible()
+  expect(await priceNow()).toBe(600)
+
+  await page.goto('/menu/prices')
+  await page.getByRole('tab', { name: 'History' }).click()
+  await page.getByRole('button', { name: /Put Karak tea back to/ }).click()
+  await expect.poll(priceNow).toBe(500)
+})
+
+test('the price box reads right in Arabic', async ({ page }) => {
+  await signUp(page)
+  await oneDish(page)
+  await useArabic(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/menu/items')
+  await page.getByRole('button', { name: /غيّر سعر كرك/ }).click()
+  await expect(page.getByRole('dialog', { name: 'سعر كرك' })).toBeVisible()
+  await expectGoodPage(page)
+})

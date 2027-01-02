@@ -168,5 +168,21 @@
   "health.disk_encryption.off": "The disk that holds the database is not encrypted.",
   "health.disk_encryption.unknown": "It is not known whether the disk that holds the database is encrypted.",
   "advice.disk_encryption.off": "Whoever takes this computer can read everything. Turn on BitLocker in Windows, or volume encryption at your host.",
-  "advice.disk_encryption.unknown": "On Windows, turn on BitLocker. At a host, turn on volume encryption, then set MF_DISK_ENCRYPTED=yes. See the installation guide."
+  "advice.disk_encryption.unknown": "On Windows, turn on BitLocker. At a host, turn on volume encryption, then set MF_DISK_ENCRYPTED=yes. See the installation guide.",
+  "help.title": "Support asks",
+  "help.ask.restart_screen": "{who} asks to restart the screen {name}.",
+  "help.ask.test_print": "{who} asks to print a test page on {name}.",
+  "help.allow": "Allow",
+  "help.refuse": "Not now",
+  "help.support_title": "Ask the venue",
+  "help.support_body": "Somebody there has to allow it on their screen within five minutes.",
+  "help.do.restart_screen": "Restart the screen {name}",
+  "help.do.test_print": "Print a test page on {name}",
+  "help.send": "Ask",
+  "help.asked": "The venue has been asked.",
+  "audit.help_asked": "Support asked to restart a screen or print a test page",
+  "audit.help_allowed": "Allowed what support asked",
+  "audit.help_refused": "Refused what support asked",
+  "errors.support_only": "Only support asks for this.",
+  "errors.help_gone": "This request is over."
 }
