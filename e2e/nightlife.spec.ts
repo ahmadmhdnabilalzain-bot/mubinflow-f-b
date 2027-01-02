@@ -415,6 +415,9 @@ test('a second tap after a lost answer lets nobody in twice and pours nothing tw
   // Answered now: the next tap is a new drink.
   await mojito.click()
   await expect(served).toHaveCount(3)
+  // Two mojitos are two taps, also when the second comes before the first is answered.
+  await mojito.dblclick()
+  await expect(served).toHaveCount(5)
 })
 
 for (const lang of ['en', 'ar'] as const) {

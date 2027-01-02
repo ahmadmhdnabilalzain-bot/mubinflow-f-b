@@ -272,7 +272,8 @@ function OpenTab({ tab }: { tab: Tab }) {
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const act = { refreshes: REFRESH }
   const adds = { ...act, once: true as const }
-  const drink = useAction(nightlifeApi.addDrink, adds)
+  // Two mojitos are two taps.
+  const drink = useAction(nightlifeApi.addDrink, { ...act, once: 'taps' })
   const repeat = useAction(nightlifeApi.repeatRound, adds)
   // What is then owed to the card terminal is read from the server, not from these answers.
   const terminal = { refreshes: [...REFRESH, nightlifeApi.terminalTasks] }

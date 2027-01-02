@@ -1,4 +1,5 @@
 import type { Endpoint, ResponseOf } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import {
   keepPreviousData,
   type QueryKey,
@@ -9,7 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { sendingDone, sendingKey } from '../lib/sending-key.ts'
+import { keepUnanswered, sendingDone, sendingKey, takeUnanswered } from '../lib/sending-key.ts'
 import { useApprovalRequest } from './approval.ts'
 import { ApiError, type CallOptions, call, currentBranchId, pathOf } from './client.ts'
 import { subscribeLive } from './live.ts'
@@ -60,8 +61,9 @@ export function useAction<E extends Endpoint>(
     /**
      * For actions that add something each time: the same content keeps its key until it is answered, so a second tap
      * after a lost answer adds nothing. `{ id }` names a field of the body that is made anew for each tap.
+     * `'taps'`: each tap counts, also while one is being sent; only after a lost answer does the next one repeat it.
      */
-    once?: true | { id: string }
+    once?: true | 'taps' | { id: string }
   } = {},
 ): UseMutationResult<ResponseOf<E>, ApiError, CallOptions<E>> {
   const client = useQueryClient()
@@ -70,12 +72,17 @@ export function useAction<E extends Endpoint>(
     mutationFn: async (given) => {
       const { input, sending } = options.once ? keyed(endpoint, given, options.once) : { input: given }
       const answered = <T>(result: T) => {
-        if (sending) sendingDone(sending)
+        if (sending && options.once !== 'taps') sendingDone(sending)
         return result
       }
       try {
         return answered(await call(endpoint, input))
       } catch (error) {
+        // A refusal is an answer; no answer, or a broken one, may have been done all the same.
+        const unanswered = !(error instanceof ApiError) || error.status === 0 || error.status >= 500
+        if (options.once === 'taps' && sending && unanswered) {
+          keepUnanswered(sending, input.requestKey as string)
+        }
         const permission =
           error instanceof ApiError && error.code === 'forbidden' ? error.details.permission : null
         if (!endpoint.approval || typeof permission !== 'string') throw error
@@ -97,12 +104,12 @@ export function useAction<E extends Endpoint>(
   })
 }
 
-function keyed<E extends Endpoint>(endpoint: E, given: CallOptions<E>, once: true | { id: string }) {
-  const field = once === true ? null : once.id
+function keyed<E extends Endpoint>(endpoint: E, given: CallOptions<E>, once: true | 'taps' | { id: string }) {
+  const field = typeof once === 'object' ? once.id : null
   const body = given.body as Record<string, unknown> | undefined
   const said = field ? { ...body, [field]: undefined } : body
   const sending = `${endpoint.method} ${pathOf(endpoint, given.params)} ${JSON.stringify(said ?? null)}`
-  const requestKey = sendingKey(sending, null)
+  const requestKey = once === 'taps' ? (takeUnanswered(sending) ?? newId()) : sendingKey(sending, null)
   const input = field
     ? { ...given, requestKey, body: { ...body, [field]: requestKey } }
     : { ...given, requestKey }
