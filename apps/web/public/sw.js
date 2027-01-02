@@ -50,7 +50,8 @@ self.addEventListener('fetch', (event) => {
     if (/^\/api\/identity\/(log|device\/)/.test(url.pathname)) event.waitUntil(caches.delete(DATA))
     return
   }
-  if (request.mode === 'navigate') {
+  // Only pages of the app are kept as its start page, never a file or export opened from the server.
+  if (request.mode === 'navigate' && !url.pathname.startsWith('/api/')) {
     event.respondWith(networkFirst(request, SHELL, '/index.html'))
   } else if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
