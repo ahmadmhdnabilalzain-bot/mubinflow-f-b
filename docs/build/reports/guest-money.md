@@ -90,3 +90,10 @@ Not done: nothing tried against a real payment company, text message provider, e
 
 Proof on the merged code is in section 9.
 
+
+## 9. Proof after the follow-ups
+
+- On the merge with `claude/stage-4` (3f9313fd): `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 265 files and 2336 tests passed, `pnpm build`, `pnpm e2e --trace off` 200 passed.
+- `bash deploy/test.sh mubinflow:test` ended "All good", on the image built from 13ddac95, before the last merge of stage 4.
+- The new pages were looked at in both languages (gift card page and its status), and the till settings card in English.
+- CI has not run: it runs only on `main` and pull requests.
