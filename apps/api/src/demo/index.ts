@@ -4,6 +4,7 @@ import { buildApp } from '../app.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
 import { Crew } from './crew.ts'
+import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { writeMenu } from './menu.ts'
@@ -55,6 +56,7 @@ export async function seedDemo(
     await playDays(house, guests, calendar, (day) => [...storeRoom.plan(day), ...office.plan(day)], say)
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
+    await openDeliveries(venue, today, now)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {
