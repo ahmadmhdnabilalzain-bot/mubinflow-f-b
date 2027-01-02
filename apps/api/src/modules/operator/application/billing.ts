@@ -1,13 +1,20 @@
 import type { Buyer, PaymentInput, ReceiptDocument, SaleLine } from '@mubinflow/contracts'
-import { addDays } from '@mubinflow/core'
+import { addDays, daysBetween } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getCompany, listBranches, ownerOf } from '../../identity/index.ts'
 import { receiveFromCustomer } from '../../ledger/index.ts'
-import { feeProfile, issueCreditNote, issueInvoice, receiptDocument, taxDocument } from '../../tax/index.ts'
-import { type ChargeLine, chargeLines, PAYMENT_DAYS, periodEnd } from '../domain/billing.ts'
+import {
+  feeProfile,
+  issueCreditNote,
+  issueInvoice,
+  lastSales,
+  receiptDocument,
+  taxDocument,
+} from '../../tax/index.ts'
+import { type ChargeLine, chargeLines, PAYMENT_DAYS, pauseCredit, periodEnd } from '../domain/billing.ts'
 import { changed, findSubscription, lockSubscription, today } from './subscriptions.ts'
 
 const PLAN_NAMES: Record<string, { en: string; ar: string }> = {
@@ -51,7 +58,7 @@ function books(row: { sellerCompanyId: string | null; sellerBranchId: string | n
   return sellerCompanyId && sellerBranchId ? { sellerCompanyId, sellerBranchId } : null
 }
 
-const saleLine = (ctx: Ctx, line: ChargeLine, from: string, to: string): SaleLine => {
+const saleLine = (ctx: Ctx, line: ChargeLine, discountFils: number, from: string, to: string): SaleLine => {
   const name = PLAN_NAMES[line.code] ?? { en: line.code, ar: line.code }
   return {
     lineId: ctx.newId(),
@@ -64,8 +71,8 @@ const saleLine = (ctx: Ctx, line: ChargeLine, from: string, to: string): SaleLin
     unitPriceFils: line.fils,
     options: [],
     grossFils: line.fils,
-    discountFils: 0,
-    amountFils: line.fils,
+    discountFils,
+    amountFils: line.fils - discountFils,
     vatCategory: 'S',
     chargeable: false,
   }
@@ -91,30 +98,35 @@ export async function billIfDue(ctx: Ctx): Promise<string | null> {
   const to = periodEnd(from, subscription.period as 'month' | 'year')
   const company = await getCompany(ctx)
   const branches = await listBranches(ctx)
-  const companyPaused =
-    !!subscription.pausedFrom &&
-    !!subscription.pausedUntil &&
-    from >= subscription.pausedFrom &&
-    from <= subscription.pausedUntil
+  // A branch that sold since the last invoice is charged, whatever it is marked as on the day of this one.
+  const since = addDays(from, subscription.period === 'year' ? -366 : -31)
+  const sold = new Set(
+    (await lastSales(ctx)).filter((s) => s.at.slice(0, 10) >= since).map((s) => s.branchId),
+  )
+  const billed = branches.filter((b) => b.status !== 'closed' || sold.has(b.id))
   const lines = chargeLines(
     subscription.price as { code: string; fils: number }[],
-    branches
-      .filter((b) => b.status !== 'closed')
-      .map((b) => ({
-        id: b.id,
-        name: b.name,
-        nameAr: b.nameAr,
-        venueTypes: b.venueTypes,
-        paused: companyPaused || b.status === 'paused',
-      })),
-    settings.pausePercent,
+    billed.map((b) => ({ id: b.id, name: b.name, nameAr: b.nameAr, venueTypes: b.venueTypes })),
   )
-  const covered = () =>
-    ctx.tx
+  // Paused days that have passed and were not yet given back.
+  const pauses = await ctx.tx.selectFrom('operator.pause').selectAll().execute()
+  const elapsed = pauses.map((p) => {
+    const last = p.untilDate < now ? p.untilDate : addDays(now, -1)
+    const days = last < p.fromDate ? 0 : daysBetween(p.fromDate, last) + 1
+    return { id: p.id, days, fresh: Math.max(0, days - p.creditedDays) }
+  })
+  const pausedDays = elapsed.reduce((sum, p) => sum + p.fresh, 0)
+  const periodDays = daysBetween(from, to) + 1
+  const covered = async () => {
+    for (const { id, days } of elapsed) {
+      await ctx.tx.updateTable('operator.pause').set({ creditedDays: days }).where('id', '=', id).execute()
+    }
+    await ctx.tx
       .updateTable('operator.subscription')
-      .set({ billedThrough: to })
+      .set({ billedThrough: to, adjustFils: 0 })
       .where('id', '=', subscription.id)
       .execute()
+  }
   if (lines.length === 0) {
     await covered()
     return null
@@ -135,7 +147,19 @@ export async function billIfDue(ctx: Ctx): Promise<string | null> {
     const profile = await feeProfile(books, { channel: 'web' })
     // Prices of the plans are before VAT, and the guest rules of fees do not apply between businesses.
     const fees = { ...profile, serviceChargeBp: 0, municipalityFeeBp: 0, priceBasis: 'exclusive' as const }
-    const saleLines = lines.map((line) => saleLine(books, line, from, to))
+    let owed = subscription.adjustFils
+    const saleLines = lines.map((line) => {
+      let off = pauseCredit(line.fils, pausedDays, periodDays, settings.pausePercent)
+      // A change of plan is per branch. A credit comes off as far as the lines can take it.
+      let on = 0
+      if (subscription.adjustFils > 0 && line.code === subscription.plan) on = subscription.adjustFils
+      else if (owed < 0) {
+        const more = Math.min(-owed, line.fils - off)
+        off += more
+        owed += more
+      }
+      return saleLine(books, { ...line, fils: line.fils + on }, off, from, to)
+    })
     const { totals } = taxDocument(saleLines, fees)
     return issueInvoice(books, {
       checkId: null,

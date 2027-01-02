@@ -38,6 +38,7 @@ export type EntitlementGate = (work: {
   endpoint: Endpoint
   companyId: string
   closingHour: number | null
+  branchId: string | null
 }) => Promise<void>
 
 /** Writes down what support looked at, before it is shown. */

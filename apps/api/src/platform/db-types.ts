@@ -1667,6 +1667,7 @@ export interface OperatorPause {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  creditedDays: Generated<number>
 }
 
 export interface OperatorPlan {
@@ -1713,6 +1714,7 @@ export interface OperatorSubscription {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  adjustFils: Generated<number>
 }
 
 export interface OperatorSupportGrant {

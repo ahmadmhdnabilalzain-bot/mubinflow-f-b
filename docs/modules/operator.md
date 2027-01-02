@@ -30,7 +30,7 @@ Changes apply when a business day starts, never during service, and are announce
 | Trial, 30 days | new Company | Everything |
 | Trial over | 7 days after | Office limited. 30 days later: no new Orders |
 | Invoice unpaid | 14 days after due | Office limited. Selling never stops by itself |
-| Pause, at most 120 days a year | from the chosen day | No new Orders, reduced price, ends when the owner says |
+| Pause, at most 120 days a year | from the chosen day | No new Orders, ends when the owner says. The days taken are given back on the next invoice |
 | Announced stop | at least 14 days' notice | No new Orders |
 
 "Office limited" means stock, purchasing, ledger, rota, staff, payroll, campaigns and new branches cannot be changed. Selling, booking, food safety, clocking in, reading and export stay. "No new Orders" lets open ones be added to and paid.
@@ -38,7 +38,7 @@ Changes apply when a business day starts, never during service, and are announce
 ## Decisions
 
 - Selling, menu, tables, payments, tax and the company are in every plan. What else a plan includes is in `contracts/src/operator/features.ts`; prices are in `operator.plan`.
-- A subscription keeps the price agreed. Invoices are in advance, no proration: a branch added mid-period is charged from the next one.
+- A subscription keeps the price agreed. Invoices are in advance. A branch added mid-period is charged from the next one; a change of plan is settled by the day on the next invoice; a closed branch is charged while it still sold since the last one, and opens no new orders.
 - Payment is by transfer, cheque, cash or a link sent by hand, and is recorded by the seller. No card details anywhere.
 - The seller's tables are visible only to work across companies (row-level security). Invoice and note of the charge are written in one transaction.
 - Support is a read-only session of the Company's own screens. It never opens guest health records, pay, identity documents or the export (allergy warnings on open orders do show, as to the kitchen), and reads the cloud's copy of a venue.

@@ -66,24 +66,36 @@ async function write(services: Services, body: LicenceBody): Promise<LicenceFile
   }
 }
 
-/** The key this server believes: the one built in, or the first one it was told. */
-async function trusted(services: Services, told: string): Promise<string> {
+/** The key this server believes: the one built in, or the one of the first licence it accepted. */
+async function knownKey(services: Services): Promise<string | null> {
   if (services.config.licencePublicKey) return services.config.licencePublicKey
-  return withSystem(services.db, async (tx) => {
-    await tx
-      .insertInto('operator.trustedKey')
-      .values({ publicKey: told })
-      .onConflict((c) => c.doNothing())
-      .execute()
-    const row = await tx.selectFrom('operator.trustedKey').select('publicKey').executeTakeFirstOrThrow()
-    return row.publicKey
-  })
+  const row = await withSystem(services.db, (tx) =>
+    tx.selectFrom('operator.trustedKey').select('publicKey').executeTakeFirst(),
+  )
+  return row?.publicKey ?? null
 }
 
-async function read(services: Services, file: LicenceFile): Promise<LicenceBody | null> {
+const signedBy = (publicKey: string, file: LicenceFile): boolean =>
+  verify(null, Buffer.from(file.body), spki(publicKey), Buffer.from(file.signature, 'base64url'))
+
+/**
+ * What a licence says, or null when it does not hold. meet: a licence that came from the cloud may introduce the key.
+ * One loaded by hand may not, or anybody could write their own.
+ */
+async function read(services: Services, file: LicenceFile, meet = false): Promise<LicenceBody | null> {
   try {
-    const key = spki(await trusted(services, file.publicKey))
-    if (!verify(null, Buffer.from(file.body), key, Buffer.from(file.signature, 'base64url'))) return null
+    const known = await knownKey(services)
+    if (!known && !meet) return null
+    if (!signedBy(known ?? file.publicKey, file)) return null
+    if (!known) {
+      await withSystem(services.db, (tx) =>
+        tx
+          .insertInto('operator.trustedKey')
+          .values({ publicKey: file.publicKey })
+          .onConflict((c) => c.doNothing())
+          .execute(),
+      )
+    }
     return JSON.parse(file.body) as LicenceBody
   } catch {
     return null
@@ -105,7 +117,7 @@ export async function licensed(
 ): Promise<Account | null> {
   const row = await ownLicence(tx)
   if (!row) return null
-  const body = await read(services, row)
+  const body = await read(services, row, true)
   if (!body) {
     // Only the office waits: food safety and the rest of service must not depend on a file being intact.
     return { level: 'limited', reason: 'licence_old', warnings: [], features: [...PLAN_FEATURES] }

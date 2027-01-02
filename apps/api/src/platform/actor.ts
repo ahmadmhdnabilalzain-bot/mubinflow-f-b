@@ -47,6 +47,16 @@ export const HIDDEN_FROM_SUPPORT: readonly Permission[] = [
   'people.approve_payroll',
   'people.manage_staff',
   'operator.manage_subscription',
+  // The export of one guest carries their health notes, and the activity log names amounts of pay.
+  'guests.privacy',
+  'identity.view_audit',
+]
+
+/** Reads that hand out the codes guests order with, which would still work after support has left. */
+export const CLOSED_TO_SUPPORT: readonly string[] = [
+  '/floor/qr-cards',
+  '/ordering/guest-desk',
+  '/ordering/guest-settings',
 ]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */

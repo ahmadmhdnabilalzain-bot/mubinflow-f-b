@@ -1,4 +1,4 @@
-import { addDays, applyRate } from '@mubinflow/core'
+import { addDays, roundDiv } from '@mubinflow/core'
 
 /** Days to pay an invoice. */
 export const PAYMENT_DAYS = 14
@@ -20,8 +20,6 @@ export interface BilledBranch {
   name: string
   nameAr: string | null
   venueTypes: readonly string[]
-  /** A branch that is closed for a while, or the whole company paused. */
-  paused: boolean
 }
 
 export interface ChargeLine {
@@ -33,20 +31,31 @@ export interface ChargeLine {
 /** The night-time add-on is only for places that work at night. */
 const NIGHT_VENUES = ['bar', 'lounge', 'nightclub']
 
-/** One line per branch and part of the subscription. A paused branch pays the pause share. */
+/** One line per branch and part of the subscription. */
 export function chargeLines(
   price: readonly { code: string; fils: number }[],
   branches: readonly BilledBranch[],
-  pausePercent: number,
 ): ChargeLine[] {
   return branches.flatMap((branch) =>
     price
       .filter((p) => p.code !== 'nightlife' || branch.venueTypes.some((v) => NIGHT_VENUES.includes(v)))
-      .map((p) => ({
-        branch,
-        code: p.code,
-        fils: branch.paused ? applyRate(p.fils, pausePercent * 100) : p.fils,
-      }))
-      .filter((line) => line.fils > 0),
+      .filter((p) => p.fils > 0)
+      .map((p) => ({ branch, code: p.code, fils: p.fils })),
   )
 }
+
+/** The difference between two monthly prices for a number of days. */
+export const changeFils = (before: number, after: number, days: number): number =>
+  Number(roundDiv(BigInt(after - before) * BigInt(days) * 12n, 365n))
+
+/**
+ * What comes off a line for days the account was paused. Given after the days have passed, for the days actually taken,
+ * so that a pause ended the same morning is worth nothing.
+ */
+export const pauseCredit = (fils: number, days: number, periodDays: number, pausePercent: number): number =>
+  Number(
+    roundDiv(
+      BigInt(fils) * BigInt(Math.min(days, periodDays)) * BigInt(100 - pausePercent),
+      BigInt(periodDays) * 100n,
+    ),
+  )

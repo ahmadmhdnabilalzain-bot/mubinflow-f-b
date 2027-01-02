@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, chargeLines, periodEnd } from './billing.ts'
+import { addMonths, changeFils, chargeLines, pauseCredit, periodEnd } from './billing.ts'
 
 describe('periods', () => {
   it('keeps the day of the month, and the last day when there is none', () => {
@@ -13,20 +13,14 @@ describe('periods', () => {
 })
 
 describe('what a period costs', () => {
-  const branch = (venueTypes: string[], paused = false) => ({
-    id: 'b',
-    name: 'B',
-    nameAr: null,
-    venueTypes,
-    paused,
-  })
+  const branch = (venueTypes: string[]) => ({ id: 'b', name: 'B', nameAr: null, venueTypes })
   const price = [
     { code: 'restaurant', fils: 44_900 },
     { code: 'nightlife', fils: 49_900 },
   ]
 
   it('charges the night add-on only where there is a night', () => {
-    const lines = chargeLines(price, [branch(['restaurant']), branch(['nightclub'])], 25)
+    const lines = chargeLines(price, [branch(['restaurant']), branch(['nightclub'])])
     expect(lines.map((l) => `${l.code} ${l.fils}`)).toEqual([
       'restaurant 44900',
       'restaurant 44900',
@@ -34,11 +28,16 @@ describe('what a period costs', () => {
     ])
   })
 
-  it('charges a paused branch its share, rounded to the fil, and nothing for nothing', () => {
-    expect(chargeLines(price, [branch(['bar'], true)], 25).map((l) => l.fils)).toEqual([11_225, 12_475])
-    expect(chargeLines(price, [branch(['bar'], true)], 0)).toEqual([])
-    expect(chargeLines([{ code: 'start', fils: 19_999 }], [branch([], true)], 25).map((l) => l.fils)).toEqual(
-      [5_000],
-    )
+  it('gives back the share of paused days, rounded to the fil, and never more than the period', () => {
+    // Ten of thirty days at a quarter of the price.
+    expect(pauseCredit(44_900, 10, 30, 25)).toBe(11_225)
+    expect(pauseCredit(44_900, 90, 30, 25)).toBe(33_675)
+    expect(pauseCredit(44_900, 0, 30, 25)).toBe(0)
+  })
+
+  it('settles a change of plan by the day', () => {
+    expect(changeFils(19_900, 89_900, 365)).toBe(840_000)
+    expect(changeFils(89_900, 19_900, 1)).toBe(-2_301)
+    expect(changeFils(19_900, 19_900, 20)).toBe(0)
   })
 })

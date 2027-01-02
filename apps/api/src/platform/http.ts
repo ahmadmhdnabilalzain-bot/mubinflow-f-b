@@ -1,7 +1,7 @@
 import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { type Actor, can, isSupport, reachesBranch } from './actor.ts'
+import { type Actor, CLOSED_TO_SUPPORT, can, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
@@ -89,6 +89,7 @@ async function supportMay(services: Services, request: FastifyRequest, actor: Ac
   if (request.method !== 'GET') {
     throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
   }
+  if (CLOSED_TO_SUPPORT.includes(path.slice('/api'.length))) throw forbidden('support')
   if (!NOT_NOTED.includes(path))
     await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }
@@ -139,7 +140,7 @@ async function gateBranch(services: Services, endpoint: AnyEndpoint, branchId: s
       .where('id', '=', branchId)
       .executeTakeFirst(),
   )
-  if (branch) await services.entitlement?.({ endpoint, ...branch })
+  if (branch) await services.entitlement?.({ endpoint, ...branch, branchId })
 }
 
 const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
@@ -203,7 +204,12 @@ export function createImplement(
         }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
-        await services.entitlement?.({ endpoint, companyId, closingHour: branch?.closingHour ?? null })
+        await services.entitlement?.({
+          endpoint,
+          companyId,
+          closingHour: branch?.closingHour ?? null,
+          branchId: branch?.id ?? actor.homeBranchId,
+        })
         // Support reads the cloud's copy: its grant is not known to a venue's own server.
         if (
           branch &&

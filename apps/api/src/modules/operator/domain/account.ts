@@ -126,12 +126,14 @@ const LIMITED_PATHS = [
 /** What opens a new order. Adding to one that is open, serving and paying stay possible. */
 const OPENS_ORDER = ['POST /ordering/orders', 'POST /guest/orders', 'POST /guest/shop/:branchId/start']
 
+export const opensOrder = (operation: { method: string; path: string }): boolean =>
+  OPENS_ORDER.includes(`${operation.method} ${operation.path}`)
+
 export type Refusal = 'account_limited' | 'selling_stopped'
 
 export function refusalFor(level: AccountLevel, operation: { method: string; path: string }): Refusal | null {
   if (level === 'full' || operation.method === 'GET') return null
-  if (level !== 'limited' && OPENS_ORDER.includes(`${operation.method} ${operation.path}`))
-    return 'selling_stopped'
+  if (level !== 'limited' && opensOrder(operation)) return 'selling_stopped'
   const office = LIMITED_PATHS.some(
     (start) => operation.path === start || operation.path.startsWith(`${start}/`),
   )

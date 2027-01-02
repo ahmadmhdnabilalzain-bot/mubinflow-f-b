@@ -11,6 +11,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { DAYS } from '../domain/account.ts'
+import { changeFils } from '../domain/billing.ts'
 import { COMPANY_CLOSING_HOUR } from './account.ts'
 import { listCharges } from './charges.ts'
 import { refreshLicences } from './licence.ts'
@@ -91,6 +92,10 @@ export async function viewSubscription(ctx: Ctx): Promise<Subscription> {
   }
 }
 
+/** The monthly list price of a set of plan and add-ons. */
+const monthly = (prices: PlanPrice[], codes: string[]) =>
+  codes.reduce((sum, code) => sum + (prices.find((p) => p.code === code)?.monthlyFils ?? 0), 0)
+
 /**
  * Takes a plan. What it includes applies at once; the price applies from the next invoice. The price is kept with the
  * subscription, so a later change of the price list does not change it.
@@ -115,7 +120,18 @@ export async function choosePlan(ctx: Ctx, input: ChoosePlanInput) {
       : freeUntil && freeUntil >= today(ctx)
         ? freeUntil
         : addDays(today(ctx), -1)
+  // What was already paid for is settled by the day on the next invoice, up or down.
+  const adjust =
+    (before?.adjustFils ?? 0) +
+    (before?.status === 'active' && before.billedThrough && before.billedThrough >= today(ctx)
+      ? changeFils(
+          monthly(prices, [before.plan as string, ...before.addons]),
+          monthly(prices, [input.plan, ...addons]),
+          daysBetween(today(ctx), before.billedThrough) + 1,
+        )
+      : 0)
   const values = {
+    adjustFils: adjust,
     status: 'active' as const,
     plan: input.plan,
     addons,
@@ -236,9 +252,16 @@ export async function suspend(ctx: Ctx, input: { from: string; reason: string })
 
 export async function unsuspend(ctx: Ctx) {
   const row = await requireSubscription(ctx)
+  // While it was stopped there was no service to charge for.
+  const stopped = !!row.suspendFrom && row.suspendFrom <= today(ctx)
+  const skipTo = addDays(today(ctx), -1)
   await ctx.tx
     .updateTable('operator.subscription')
-    .set({ suspendFrom: null, suspendReason: null })
+    .set({
+      suspendFrom: null,
+      suspendReason: null,
+      ...(stopped && row.billedThrough && row.billedThrough < skipTo ? { billedThrough: skipTo } : {}),
+    })
     .where('id', '=', row.id)
     .execute()
   await ctx.audit('operator.suspension_lifted')

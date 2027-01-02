@@ -136,7 +136,7 @@
   "subscription.included": "Included",
   "subscription.plan_note": "What the plan includes opens at once. The new price starts with the next invoice. Prices are per branch, before VAT.",
   "pause.title": "Pause for the season",
-  "pause.body": "Closed for the summer? While paused you pay {percent}% and cannot open new orders. {days} days left this year.",
+  "pause.body": "Closed for the summer? No new orders while paused, and you pay {percent}% for those days: the rest comes off your next invoice. {days} days left this year.",
   "pause.from": "First day",
   "pause.until": "Last day",
   "pause.start": "Plan the pause",
