@@ -43,8 +43,8 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | dishes | Arabic wording; then pictures made by image models only, drawn ones removed |
 | pay-online (new) | A registry of payment companies and a driver for each one used in the UAE |
 | pay-venue (new) | QR for one bill, card machines, Aani, Tabby, Tamara |
-| people-rest | the rest of 7.4, 7.20.2, 7.20.5 |
-| operator | 7.18.6, 7.24.5, 7.24.13, 7.24.14, 7.25.6 |
+| people-rest | AI services: one place for keys, limits, cost; reading menus and bills; translation |
+| operator | Real connectors for delivery apps, SMS, e-mail, couriers, Reserve with Google |
 | setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone; one page for all connections of a venue |
 | insights | Done; splits one long browser journey, then what an owner still misses |
 | supply-rest | 7.14.10, 7.14.11, 7.16.9, 7.16.10; supplier links that end |
