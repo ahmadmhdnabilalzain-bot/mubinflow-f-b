@@ -368,5 +368,6 @@
   "pay.use_pass": "استخدام {name} (متبقٍّ {count})",
   "pay.use_code": "استخدام هذا الاشتراك",
   "pay.pass_used": "استُخدمت {count} من الاشتراك",
-  "pay.pass_code": "رمز الاشتراك"
+  "pay.pass_code": "رمز الاشتراك",
+  "errors.deposit_paid": "العربون مدفوع بالفعل."
 }

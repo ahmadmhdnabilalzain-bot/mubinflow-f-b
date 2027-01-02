@@ -368,5 +368,6 @@
   "pay.use_pass": "Use {name} ({count} left)",
   "pay.use_code": "Use this pass",
   "pay.pass_used": "{count} used from the pass",
-  "pay.pass_code": "Pass code"
+  "pay.pass_code": "Pass code",
+  "errors.deposit_paid": "The deposit is already paid."
 }

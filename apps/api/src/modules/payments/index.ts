@@ -6,6 +6,13 @@ import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
+export {
+  bookingMoney,
+  checkBookingPayments,
+  payBookingDeposit,
+  settleBookingMoney,
+  takesOnline,
+} from './application/booking-money.ts'
 /** The only file other modules may import from payments. */
 export {
   type OnlinePaymentRequest,
@@ -13,7 +20,6 @@ export {
   onlinePayment,
   startOnlinePayment,
 } from './application/online.ts'
-
 export { type CardTerminal, setCardTerminal, type TerminalAnswer } from './infrastructure/terminal.ts'
 
 async function checkOnPayments(ctx: Ctx) {

@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -79,6 +80,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         {booking.depositFils > 0 && (
           <p>{t('guest.deposit', { amount: format.money(booking.depositFils) })}</p>
         )}
+        {booking.canPay && (
+          <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
+        )}
         {booking.noShowFeeFils > 0 && (
           <p>{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>
         )}
@@ -89,6 +93,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       </div>
     )
   }
+  const rule = venue.deposits.filter((d) => party >= d.minParty).sort((a, b) => b.minParty - a.minParty)[0]
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const body = OnlineBookInput.safeParse({
@@ -148,6 +153,17 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
       />
+      {rule && (
+        <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
+          {rule.depositPerGuestFils > 0 &&
+            `${t('guest.terms_deposit', { amount: format.money(rule.depositPerGuestFils * party) })} `}
+          {rule.noShowFeePerGuestFils > 0 &&
+            t('guest.terms_fee', {
+              amount: format.money(rule.noShowFeePerGuestFils * party),
+              hours: rule.lateCancelHours,
+            })}
+        </p>
+      )}
       <CheckboxField label={t('guest.consent')} checked={consent} onChange={setConsent} />
       {(problem || book.error) && (
         <p role="alert" className="text-danger">

@@ -3,6 +3,7 @@ import type {
   BookInput,
   BookingRules,
   ChangeInput,
+  DepositRule,
   PartyInput,
   Reservation,
   Slot,
@@ -22,20 +23,31 @@ import {
   NO_WISH,
   paceAllows,
   periodsOn,
+  ruleFor,
   slotsOn,
   stayMinutes,
   type TableSpec,
+  termsFor,
   type Wish,
   waitMinutes,
 } from '../domain/availability.ts'
 import { nextStatus } from '../domain/status.ts'
 import { linkGuest } from '../infrastructure/guests.ts'
-import { type Row, toEvent, toReservation } from '../infrastructure/mapping.ts'
+import { type Row, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
 
 const MINUTE = 60_000
 type Changes = Updateable<ReservationsReservation>
+
+/** What a party owes, and the rule it agreed to, as stored on the booking. */
+function dueValues(rules: readonly DepositRule[], party: number, agreed?: DepositRule | null) {
+  const terms = termsFor(rules, party, agreed)
+  return {
+    ...amountsDue(rules, party, agreed),
+    depositTerms: terms ? JSON.stringify(terms) : null,
+  }
+}
 
 const newLinkKey = () => randomBytes(18).toString('base64url')
 
@@ -226,7 +238,7 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       linkKey: newLinkKey(),
       requestKey: options.requestKey ?? null,
       createdAt: ctx.now.toISOString(),
-      ...amountsDue(rules.deposits, input.partySize),
+      ...dueValues(rules.deposits, input.partySize),
     })
     .returningAll()
     .executeTakeFirstOrThrow()
@@ -315,7 +327,7 @@ export async function change(
     ...(input.notes === undefined ? {} : { notes: input.notes || null }),
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
-    ...(partyChanged ? amountsDue(rules.deposits, party) : {}),
+    ...(partyChanged ? dueValues(rules.deposits, party, termsOf(row)) : {}),
     ...(timeChanged ? { lateMinutes: null, timeGivenAt: ctx.now.toISOString() } : {}),
     ...(force ? { overbooked: true } : {}),
   }
@@ -458,9 +470,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     values.cancelledAt = now
     values.cancelReason = input.reason ?? null
     const rules = await loadRules(ctx)
-    const rule = rules.deposits
-      .filter((d) => row.partySize >= d.minParty)
-      .sort((a, b) => b.minParty - a.minParty)[0]
+    const rule = termsOf(row) ?? ruleFor(rules.deposits, row.partySize)
     // The fee only stands for a cancellation that came too late.
     const late = rule && ctx.now.getTime() > Date.parse(row.startsAt) - rule.lateCancelHours * 60 * MINUTE
     if (!late) values.noShowFeeFils = 0
@@ -471,7 +481,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if (!booked) values.status = 'waiting'
     else {
       const rules = await loadRules(ctx)
-      values.noShowFeeFils = amountsDue(rules.deposits, row.partySize).noShowFeeFils
+      values.noShowFeeFils = amountsDue(rules.deposits, row.partySize, termsOf(row)).noShowFeeFils
       values.tableIds = await place(ctx, {
         start: Date.parse(row.startsAt),
         minutes: row.durationMinutes,

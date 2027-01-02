@@ -8,8 +8,9 @@ import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
-import type { Row } from '../infrastructure/mapping.ts'
+import { type Row, termsOf } from '../infrastructure/mapping.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import { loadRules } from './rules.ts'
@@ -83,6 +84,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       maxParty: rules.onlineMaxParty,
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
+      deposits: rules.deposits,
     }
   })
 }
@@ -122,6 +124,7 @@ export async function onlineTimes(
 
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
+  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
   return {
     branchId: row.branchId,
     at: row.startsAt,
@@ -131,7 +134,10 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     canChange:
       row.status === 'booked' && Date.parse(row.startsAt) - rules.noticeMinutes * MINUTE > ctx.now.getTime(),
     depositFils: row.depositFils,
+    depositPaidFils: paid,
+    canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    lateCancelHours: row.noShowFeeFils > 0 ? (termsOf(row)?.lateCancelHours ?? null) : null,
   }
 }
 
@@ -192,7 +198,23 @@ async function onMine<T>(ctx: PublicCtx, link: string, work: (c: Ctx, row: Row) 
 }
 
 export async function myBooking(ctx: PublicCtx, token: string) {
-  return onMine(ctx, token, guestView)
+  return onMine(ctx, token, async (c, row) => {
+    // A guest coming back from the payment page: hear about it before answering.
+    await checkBookingPayments(c, row.id)
+    return guestView(c, row)
+  })
+}
+
+export async function myDeposit(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, (c, row) => {
+    if (row.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
+    return payBookingDeposit(c, {
+      reservationId: row.id,
+      amountFils: row.depositFils,
+      returnPath: `/book/manage/${link}`,
+      language: row.language as 'en' | 'ar',
+    })
+  })
 }
 
 async function mustBeChangeable(ctx: Ctx, row: Row) {

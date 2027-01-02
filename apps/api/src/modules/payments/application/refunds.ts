@@ -379,6 +379,24 @@ export async function refundDeposit(
   })
 }
 
+/**
+ * Gives part of a deposit back without anybody standing at the till: only money paid online can go that way. False
+ * when it has to be handed back by a person.
+ */
+export async function returnOnlineDeposit(
+  ctx: Ctx,
+  depositId: string,
+  amountFils: number,
+  request: { requestId: string; reason: string },
+): Promise<boolean> {
+  await lockDeposit(ctx, depositId)
+  if (await done(ctx, request.requestId)) return true
+  const [source] = await sourcesWhere(ctx, { paymentId: depositId })
+  if (source?.method !== 'online') return false
+  await give(ctx, [{ source, amountFils, tipFils: 0 }], { ...request, creditNoteId: null, cardDone: false })
+  return true
+}
+
 /** A gift card or credit sale undone: what is still on it comes off, and that money goes back the way it came. */
 export async function refundValue(
   ctx: Ctx,

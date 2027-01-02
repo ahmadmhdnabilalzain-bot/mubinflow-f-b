@@ -3010,6 +3010,7 @@ export interface ReservationsReservation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositTerms: NullableJson
 }
 
 export interface ReservationsRules {

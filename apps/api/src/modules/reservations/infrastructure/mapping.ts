@@ -1,10 +1,13 @@
-import type { Reservation } from '@mubinflow/contracts'
+import { DepositRule, type Reservation } from '@mubinflow/contracts'
 import type { Selectable } from 'kysely'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 
 export type Row = Selectable<ReservationsReservation>
 
-export const toReservation = (r: Row): Reservation => ({
+export const termsOf = (r: Pick<Row, 'depositTerms'>): DepositRule | null =>
+  r.depositTerms ? DepositRule.parse(r.depositTerms) : null
+
+export const toReservation = (r: Row, depositPaidFils = 0): Reservation => ({
   id: r.id,
   businessDay: r.businessDay,
   at: r.startsAt,
@@ -24,6 +27,7 @@ export const toReservation = (r: Row): Reservation => ({
   smoking: r.smoking,
   marketingConsent: r.marketingConsent,
   depositFils: r.depositFils,
+  depositPaidFils,
   noShowFeeFils: r.noShowFeeFils,
   overbooked: r.overbooked,
   lateMinutes: r.lateMinutes,

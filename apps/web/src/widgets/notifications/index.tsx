@@ -20,7 +20,12 @@ function useNoticeText() {
     const [module = '', name = ''] = n.kind.split('.')
     const params = Object.entries(n.params as Record<string, string | number>).map(([key, value]) => [
       key,
-      typeof value === 'string' && MOMENT.test(value) ? format.dateTime(value) : value,
+      typeof value === 'string' && MOMENT.test(value)
+        ? format.dateTime(value)
+        : // Money travels as whole fils.
+          typeof value === 'number' && key.endsWith('Fils')
+          ? format.money(value)
+          : value,
     ])
     return translate(module, `notice.${name}`, Object.fromEntries(params))
   }

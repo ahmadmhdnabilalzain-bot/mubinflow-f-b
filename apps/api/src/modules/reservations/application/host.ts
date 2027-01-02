@@ -1,9 +1,18 @@
 import type { HostDay, ReservationReport, ReservationSource } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { toReservation } from '../infrastructure/mapping.ts'
+import { bookingMoney } from '../../payments/index.ts'
+import { type Row, toReservation } from '../infrastructure/mapping.ts'
 import { holdings, today } from './floor.ts'
 import { loadRules } from './rules.ts'
+
+async function withMoney(ctx: Ctx, rows: Row[]) {
+  const paid = await bookingMoney(
+    ctx,
+    rows.filter((r) => r.depositFils > 0).map((r) => r.id),
+  )
+  return rows.map((r) => toReservation(r, paid.get(r.id)))
+}
 
 export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
   const current = await today(ctx)
@@ -33,7 +42,7 @@ export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
     today: current,
     now: ctx.now.toISOString(),
     graceMinutes: (await loadRules(ctx)).graceMinutes,
-    reservations: rows.map(toReservation),
+    reservations: await withMoney(ctx, rows),
     occupied,
   }
 }
@@ -52,7 +61,7 @@ export async function report(ctx: Ctx, range: { from: string; to: string }): Pro
     .orderBy('id')
     .limit(20_000)
     .execute()
-  const reservations = rows.map(toReservation)
+  const reservations = await withMoney(ctx, rows)
   // People still waiting for a table have not booked anything yet.
   const sum = (list: typeof reservations) => ({
     bookings: list.filter((r) => r.status !== 'waiting' && r.status !== 'ready').length,

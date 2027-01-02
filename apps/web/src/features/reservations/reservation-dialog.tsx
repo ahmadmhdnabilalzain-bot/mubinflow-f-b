@@ -9,7 +9,16 @@ import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, ChipGroup, Dialog, TextArea, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  ChipGroup,
+  Dialog,
+  LinkButton,
+  TextArea,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 import { CAN_OVERBOOK } from './booking-dialog.tsx'
 import { clock, nextAction, StatusBadge, shownName } from './common.tsx'
 import { PartySize } from './party-size.tsx'
@@ -92,7 +101,12 @@ export function ReservationDialog({
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}
           {r.smoking && <Fact label={t('smoking')} value={t('common:yes')} />}
           {r.notes && <Fact label={t('notes')} value={r.notes} />}
-          {r.depositFils > 0 && <Fact label={t('deposit')} value={format.money(r.depositFils)} />}
+          {r.depositFils > 0 && (
+            <>
+              <Fact label={t('deposit')} value={format.money(r.depositFils)} />
+              <Fact label={t('deposit_paid')} value={format.money(r.depositPaidFils)} />
+            </>
+          )}
           {r.noShowFeeFils > 0 && <Fact label={t('no_show_fee')} value={format.money(r.noShowFeeFils)} />}
           {r.overbooked && <Fact label={t('overbooked')} value={t('common:yes')} />}
           {r.quotedMinutes !== null && (
@@ -123,6 +137,7 @@ export function ReservationDialog({
             {errorText(act.error ?? move.error)}
           </p>
         )}
+        {r.status === 'booked' && r.depositPaidFils < r.depositFils && <AskForDeposit reservation={r} />}
         <div className="grid gap-2">
           {next && button(next, 'primary')}
           {(r.status === 'booked' || r.status === 'waiting') && button('seat')}
@@ -138,6 +153,38 @@ export function ReservationDialog({
         </div>
       </div>
     </Dialog>
+  )
+}
+
+/** The deposit is paid on the guest's own page, by the link, or here at the till. */
+function AskForDeposit({ reservation: r }: { reservation: Reservation }) {
+  const t = useT('reservations')
+  const toast = useToast()
+  const link = useApi(reservationsApi.guestLink, { params: { id: r.id } })
+  const till = `/pos/deposits?reservation=${r.id}&name=${encodeURIComponent(r.name)}`
+  return (
+    <div className="grid gap-2">
+      {link.data && (
+        <>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() => {
+              void navigator.clipboard?.writeText(link.data.url)
+              toast('done', t('link_copied'))
+            }}
+          >
+            {t('copy_link')}
+          </Button>
+          <p className="break-all text-sm text-ink-soft" dir="ltr" data-testid="guest-link">
+            {link.data.url}
+          </p>
+        </>
+      )}
+      <LinkButton to={till} size="lg" variant="secondary">
+        {t('deposit_at_till')}
+      </LinkButton>
+    </div>
   )
 }
 
