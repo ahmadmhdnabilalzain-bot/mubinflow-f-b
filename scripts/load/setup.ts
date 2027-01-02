@@ -39,7 +39,7 @@ export interface Talk {
   call<E extends Endpoint>(endpoint: E, options?: { body?: unknown }): Promise<ResponseOf<E>>
 }
 
-/** Gives each person a screen of their own, signed in, and opens the till's shift. */
+/** Gives each person a screen of their own, signed in, and opens the tills' shifts. */
 export async function pairScreens(
   talk: (who: { token?: string; deviceToken?: string; branchId: string }) => Talk,
   ownerToken: string,
@@ -60,10 +60,10 @@ export async function pairScreens(
     })) as { token: string }
     screens.push({ job, token, deviceToken })
   }
-  const till = screens.find((s) => s.job === 'till')
-  if (till) {
+  // Cash goes into the drawer of whoever takes it, so every till has its shift.
+  for (const [n, till] of screens.filter((s) => s.job === 'till').entries()) {
     await talk({ ...till, branchId }).call(paymentsApi.openShift, {
-      body: { drawer: 'Till 1', floatFils: 50_000 },
+      body: { drawer: `Till ${n + 1}`, floatFils: 50_000 },
     })
   }
   return screens
