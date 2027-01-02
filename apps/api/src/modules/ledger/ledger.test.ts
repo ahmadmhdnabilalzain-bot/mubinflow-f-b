@@ -5,7 +5,7 @@ import { Client, createTestApp, type TestApp, type TestCompany } from '../../../
 import { saveFile } from '../../platform/files.ts'
 import { feeProfile, issueCreditNote, issueInvoice } from '../tax/index.ts'
 import { accountIds } from './application/accounts.ts'
-import { closePeriod, writeEntry } from './application/journal.ts'
+import { closePeriod, reverse, writeEntry } from './application/journal.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -693,5 +693,32 @@ describe('closing the books while something is being written', () => {
       sql<{ date: string }>`select date::text from ledger.entry where source_key = 'late'`.execute(ctx.tx),
     )
     expect(rows).toEqual([{ date: '2027-03-01' }])
+  })
+})
+
+describe('the same undo twice at once', () => {
+  it('books one reversal and tells the other it is done', async () => {
+    const company = await registered()
+    const accounts = await company.owner.call(ledgerApi.accounts)
+    const expense = await company.owner.call(ledgerApi.addExpense, {
+      body: {
+        date: '2027-01-01',
+        accountId: accounts.find((a) => a.code === '6140')?.id as string,
+        grossFils: 1_000,
+        paidFrom: 'bank',
+        branchId: company.branchId,
+      },
+    })
+    const entry = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('ledger.expense')
+        .select('entryId')
+        .where('id', '=', expense.id)
+        .executeTakeFirstOrThrow(),
+    )
+    const undo = () => t.as(company, (ctx) => reverse(ctx, entry.entryId, '2027-01-02'))
+    const both = await Promise.allSettled([undo(), undo()])
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect(both.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'already_reversed' } })
   })
 })

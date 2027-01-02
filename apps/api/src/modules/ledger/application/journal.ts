@@ -100,7 +100,8 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
       postedBy: ctx.actor.kind === 'user' ? ctx.actor.id : null,
       postedAt: ctx.now.toISOString(),
     })
-    .onConflict((c) => c.columns(['companyId', 'sourceType', 'sourceKey']).doNothing())
+    // No columns named: a fixed id clashes too when two people book the same thing in the same instant.
+    .onConflict((c) => c.doNothing())
     .returning('id')
     .executeTakeFirst()
   if (!inserted) return null

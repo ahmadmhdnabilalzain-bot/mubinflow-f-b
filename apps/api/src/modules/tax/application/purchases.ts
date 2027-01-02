@@ -25,7 +25,7 @@ const record = (ctx: Ctx, purchase: Purchase) =>
       branchId: ctx.branchId,
       ...purchase,
     })
-    .onConflict((c) => c.columns(['companyId', 'sourceType', 'sourceId']).doNothing())
+    .onConflict((c) => c.doNothing())
     .execute()
 
 export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
@@ -95,7 +95,7 @@ const cashPaid = (ctx: Ctx, sourceId: string, paymentId: string, date: string, a
       date,
       amountFils,
     })
-    .onConflict((c) => c.columns(['companyId', 'paymentId', 'sourceId']).doNothing())
+    .onConflict((c) => c.doNothing())
     .execute()
 
 export async function noteCashPayment(ctx: Ctx, payment: EventPayload<'ledger.supplier_paid'>) {

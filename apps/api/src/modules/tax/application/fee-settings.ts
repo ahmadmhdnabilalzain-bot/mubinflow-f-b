@@ -65,6 +65,8 @@ export async function saveFeeSettings(ctx: Ctx, input: FeeSettingsInput): Promis
     priceBasis: input.priceBasis,
     note: input.note ?? null,
   }
+  // The fixed id would clash, not merge, if two people saved the same day at once.
+  await ctx.lock('tax.fee_profile')
   await ctx.tx
     .insertInto('tax.feeProfile')
     .values({

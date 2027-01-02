@@ -19,7 +19,7 @@ export { creditNoteReceipt, markPrinted, receiptDocument } from './application/d
 export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { feeProfile } from './application/fee-profile.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
-export { reserveSeries, startNewSeries } from './application/number-series.ts'
+export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
