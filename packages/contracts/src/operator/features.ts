@@ -136,7 +136,6 @@ const API_PATHS: [string, PlanFeature][] = [
 export const EVERY_PLAN_PAGES: readonly string[] = [
   // Learning the system is not something a plan withholds.
   'guide',
-  'pos/guide',
   '',
   'account',
   'approvals',
