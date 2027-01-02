@@ -59,7 +59,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   await table(phone, 'T2').click()
   await phone.getByRole('button', { name: 'More', exact: true }).click()
   await phone.getByRole('button', { name: 'Guests, allergies and notes' }).click()
-  await phone.getByRole('dialog').getByRole('button', { name: 'nuts', exact: true }).click()
+  await phone.getByRole('dialog').getByRole('button', { name: 'tree nuts', exact: true }).click()
   await phone.getByRole('button', { name: 'Save' }).click()
   await expect(phone.getByText('Allergy at this table: tree nuts')).toBeVisible()
   await menuItem(phone, 'Margherita').click()
